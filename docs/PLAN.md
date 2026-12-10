@@ -22,8 +22,8 @@ Version 1 · approved by Declan, 10 December 2026 · Plenty Software
 10. [Risks, and what we do about each](#10-risks-and-what-we-do-about-each)
 11. [Decisions made](#11-decisions-made)
 12. [What Declan does by hand](#12-what-declan-does-by-hand)
-14. [The documents](#14-the-documents)
-15. [Words used in these documents](#15-words-used-in-these-documents)
+15. [The documents](#15-the-documents)
+16. [Words used in these documents](#16-words-used-in-these-documents)
 
 ---
 
@@ -286,25 +286,27 @@ Agreed with Declan on 10 December 2026.
 
 ## 12. What Declan does by hand
 
-Chats can't create repos or add secrets. These are the exact commands.
+Chats and the build session can't create repos or add secrets for you. These are the exact commands.
 
 **Create the repo** (run on your computer):
 
 ```
-gh repo create plentysoftware/plenty-core --public --license gpl-3.0 --description "Plenty Core: the Rust library behind every Plenty Software app and the Plenty Connect server (sync, encryption, backups, shared data)"
+gh repo create plentysoftware/plenty-core --public --description "Plenty Core: the Rust workspace every Plenty Software app and the Plenty Connect server are built on"
 ```
 
-**Start the Plenty Core chat:** open a new chat and attach this plan, the Plenty Core guide, the Plenty Software Standard (edition 2) and the new-chat starter. Tell it to begin with Phase 0.
+**Start the Plenty Core design chat:** open a new normal chat and attach this plan, the Plenty Core guide, the Plenty Software Standard (edition 2) and the new-chat starter. It plans Phase 0 with you and picks the toolkits to trial. When you're happy, it writes the handover for the build session.
 
-**Start the server rewrite:** give the Plenty Connect chat the handover ("Plenty Connect in Rust"), with the same documents attached.
+**Set up the build session:** on your Fedora computer, start the build session in `~/plenty/plenty-core` and give it the handover. Its first session walks you through setup (guide §25).
 
-**The toolkit trial (Phase 0):** install the trial apps the Plenty Core chat sends, try them on your Pixel 6a with TalkBack on and with the text size turned right up, and pick one.
+**Start the server rewrite:** give the Plenty Connect chat the handover ("Plenty Connect in Rust"), with the same documents attached. It writes the outline with you; when you're happy, it turns that into the build session handover and the building happens in the build session.
+
+**The toolkit trial (Phase 0):** the build session installs the trial apps on your phone over USB; try them on your Pixel 6a with TalkBack on and with the text size turned right up, and pick one.
 
 **Before the real server switch (Phase 3, later):** take a manual backup from the server's web page (Server › Backups › Back up now), and keep the Node image tag handy. The handover gives the exact Dockge lines at that point.
 
 ---
 
-## 14. The documents
+## 15. The documents
 
 | Document | For | Where it lives |
 |---|---|---|
@@ -317,7 +319,7 @@ gh repo create plentysoftware/plenty-core --public --license gpl-3.0 --descripti
 
 ---
 
-## 15. Words used in these documents
+## 16. Words used in these documents
 
 | Word | Meaning |
 |---|---|
