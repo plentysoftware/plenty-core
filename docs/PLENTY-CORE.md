@@ -614,7 +614,7 @@ Before any code, the first Claude Code session sets up Declan's computer. Do thi
 | # | What | Why | Notes |
 |---|---|---|---|
 | 1 | Claude Code itself | The tool everything is built in | Anthropic's official install steps for Linux |
-| 2 | **Turn off Claude's credit on commits and pull requests** | Rule 1: no Claude credit anywhere. Claude Code adds a credit line to commits by default | Find the current setting in Claude Code's docs, set it for every project, then make a test commit and show Declan the log to prove no credit line is there |
+| 2 | **Turn off Claude's credit on commits and pull requests** | Rule 1: no Claude credit anywhere. Claude Code adds a credit line to commits by default | Two layers, both for every project on the computer: `"attribution": {"commit": "", "pr": ""}` in `~/.claude/settings.json` (check the docs for the current name), and a global git `commit-msg` hook in `~/.config/git/hooks` that deletes any `Co-Authored-By` line naming Claude or anthropic.com, any "Generated with Claude Code" line and any `Claude-Session` line. Then make a test commit and show Declan `git log -1` |
 | 3 | `git` and the GitHub CLI (`gh`); `gh auth login` | Cloning, pushing, releases | Git name and email set to `Declan Plenty <support@plentysoftware.org>` |
 | 4 | A folder for everything: `~/plenty/` | One place for every repo | Clone each repo when its work starts, with submodules (`--recurse-submodules`). Mail and Maps are big: clone them shallow |
 | 5 | Rust through `rustup` | Plenty Core, the apps, the server | `rust-toolchain.toml` in each repo picks the version |
