@@ -1,0 +1,14 @@
+[package]
+name = "plenty-ffi"
+description = "The bindings Kotlin and Swift call (UniFFI)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+plenty-sync = { path = "../plenty-sync" }
+plenty-backup = { path = "../plenty-backup" }
+[lints]
+workspace = true

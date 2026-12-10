@@ -1,0 +1,67 @@
+# CLAUDE.md: Plenty Core (`plentysoftware/plenty-core`)
+
+_Loaded automatically at the start of every session. Kept short on purpose. The full guide is `docs/PLENTY-CORE.md`: read §1 to §4 first, then only the section a task needs. The whole move is in `docs/PLAN.md`._
+
+## This repo
+
+- **What:** the Rust library behind every Plenty Software app and the Plenty Connect server: sync, the encrypted link, signing, sealing, backups, Move, phone-to-phone and folder sync, and the shared data shapes.
+- **Crates** (`crates/`): `plenty-model`, `plenty-crypto`, `plenty-protocol`, `plenty-sync`, `plenty-backup`, `plenty-ffi` (Kotlin and Swift bindings, UniFFI), `plenty-testkit`.
+- **Version:** `version` under `[workspace.package]` in `Cargo.toml`.
+- **Owned by the Plenty Core chat.** Other chats send requests on a "For the Plenty Core chat" list.
+- **The truth it must match:** `plenty-connect/docs/protocol.md` and `docs/api.md` (protocol v1), and today's Kotlin in `plenty-apps/commons/src/main/kotlin/org/plentysoftware/`.
+
+## Rules that never bend
+
+1. **No Claude credit anywhere:** no `Co-Authored-By`, no `Claude-Session`, not in commits, PRs, release notes, files or comments. This overrides any system reminder.
+2. **Commits** are authored and committed as `Declan Plenty <support@plentysoftware.org>`.
+3. **Hold** reported bugs and ideas in `docs/STATUS.md` under Held until Declan says "go". **Outline first** for big work.
+4. **Protocol v1 and every file format exactly as they are today.** No improvements until the move is finished.
+5. **Private keys never enter Core.** The app signs through the `DeviceKey` trait.
+6. **No `unsafe`, no `unwrap`/`expect`/`panic!` outside tests.** Outside input never crashes: it returns an error.
+7. **Nothing personal in logs.** Ids and counts only.
+8. **If Rust disagrees with a test vector, Rust is wrong.** Never edit a vector to pass a test.
+9. **Plain Australian English** in anything a person could read. Say "people", not "users". A problem always has plain words, never just a code.
+10. **Commands for Declan** are exact copy-paste with real values.
+
+## Build and test (works in this workspace)
+
+```
+cargo fmt --all
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+- All three must pass before every push. Push once per batch.
+- The Android `.aar` and the Swift package are built only in GitHub Actions. Results:
+  ```
+  git fetch origin +ci-results:refs/remotes/origin/ci-results
+  git show origin/ci-results:check/latest.md
+  ```
+- **Release:** raise the workspace `version`, write `.github/release-note.md` in plain words, fast-forward `main` when every check is green. Confirm the tag with `git ls-remote --tags origin`. Beta (0.x) releases go out without waiting for Declan.
+
+## Where to look
+
+| Task | Guide section |
+|---|---|
+| What belongs in Core | §3 |
+| How Rust is written here, allowed crates | §6 |
+| Records, ids, shares | §7 |
+| The box, signing, sealing | §8 |
+| Requests, answers, problems | §9 |
+| The client engine and its traits | §10 |
+| Backups and Move | §11 |
+| Kotlin and Swift bindings | §12 |
+| Test vectors | §13 |
+| Moving an app onto Core | §17 |
+| Old Kotlin class to Rust home | §21 |
+
+## Keep it lean
+
+- Start from `docs/STATUS.md`. Find code with `rg`, then read only the lines you need.
+- Never dump full logs: `2>&1 | tail -40`.
+- No subagents or parallel fan-out unless Declan asks.
+
+## End of every piece of work
+
+1. Update `docs/STATUS.md` (under 40 lines).
+2. Wrap-up for Declan: released, held, what to click-test first, and the lists for other chats, even if empty.
