@@ -1,3 +1,5 @@
+20261210 · Plenty Core guide · 1.0.0
+
 # The Plenty Core guide
 
 **The Rust library every Plenty Software app and the Plenty Connect server are built on**
