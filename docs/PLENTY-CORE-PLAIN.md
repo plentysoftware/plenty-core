@@ -16,9 +16,9 @@
 
 ## 1. What it is
 
-Every Plenty app has two halves. One half is what you see: the screens, buttons and Settings. The other half is the engine underneath: the part that keeps your phones in step, locks your backups and talks to your Plenty Connect server.
+Plenty apps, and the Plenty Connect server, are being rewritten in a programming language called Rust. At the centre is **Plenty Core**: one shared library that holds everything the apps have in common. It keeps your phones in step, locks your backups, talks to your Plenty Connect server, and draws the Plenty look.
 
-Until now that engine has been written more than once: once for the Android apps, once for the server, and again for Restock. **Plenty Core is that engine written once**, in a programming language called Rust, and used everywhere: in every app, on Android and iPhone, and inside the server.
+Until now those parts were written more than once: once for the Android apps, once for the server, and again for Restock. With Plenty Core they are written once and used everywhere: in every app, on Android and iPhone, and inside the server.
 
 ## 2. Why we're doing it
 
@@ -26,11 +26,12 @@ Until now that engine has been written more than once: once for the Android apps
 - **It's safer.** Rust is built to prevent whole kinds of crashes and security holes before the software ever runs.
 - **iPhone gets the same engine.** Restock on iPhone, and Plenty Flow, get proper Plenty Connect sync and backups.
 - **The server gets smaller and lighter** on your NAS.
+- **One code base.** The same app code can run on Android and iPhone.
 - **New apps arrive sooner,** because the hard parts are already done.
 
 ## 3. What changes for people who use the apps
 
-Nothing you can see. The apps look the same, the buttons are where they were, and your things stay where they are. Each app gets a few megabytes bigger. An update will say "Now runs on Plenty Core" and that's all.
+As little as we can manage. Apps are rewritten one at a time, slowly. When your app's turn comes, it arrives as an ordinary update: the same app, the same look, with all your things still there. You don't reinstall anything or set anything up again.
 
 ## 4. What changes for a household running Plenty Connect
 
@@ -40,7 +41,7 @@ One day an update to Plenty Connect will swap the server's engine for the new on
 
 1. Plenty Core is built and tested against saved examples from today's software, so we know it behaves identically.
 2. The new server runs quietly beside the old one, on a copy of real data, until the two give the same answers every time.
-3. Apps move over one at a time, simplest first. Apps that have moved and apps that haven't keep working together.
+3. Apps are rewritten one at a time, simplest first. Rewritten apps and apps still waiting their turn keep working together.
 4. The old engine is removed only when nothing uses it any more.
 
 At every step, every released app works with every released server.
@@ -55,7 +56,7 @@ At every step, every released app works with every released server.
 
 ## 7. Questions people ask
 
-**Will the apps be rewritten from scratch?** No. The screens stay as they are. The engine underneath is replaced.
+**Will the apps look different?** They're rewritten to look and work the way they do now. The Plenty Software Standard decides the look, and it hasn't changed.
 
 **Do I need to do anything?** No. Update as usual.
 

@@ -2,9 +2,9 @@
 
 **Moving Plenty Software onto one Rust core**
 
-Version 1 (draft for Declan's approval) · 10 December 2026 · Plenty Software
+Version 1 · approved by Declan, 10 December 2026 · Plenty Software
 
-> **Status: a plan, not yet approved.** Nothing in here is built until Declan says go. Where a decision is still his to make, it is marked **DECISION**.
+> **What this document is for.** It is the map of the whole move. Declan doesn't have to do anything with it except the two things in §12. Every chat working on the move gets it attached, so they all follow the same plan.
 
 ---
 
@@ -20,7 +20,7 @@ Version 1 (draft for Declan's approval) · 10 December 2026 · Plenty Software
 8. [The order the apps move in](#8-the-order-the-apps-move-in)
 9. [How we know nothing broke](#9-how-we-know-nothing-broke)
 10. [Risks, and what we do about each](#10-risks-and-what-we-do-about-each)
-11. [Decisions Declan needs to make](#11-decisions-declan-needs-to-make)
+11. [Decisions made](#11-decisions-made)
 12. [What Declan does by hand](#12-what-declan-does-by-hand)
 14. [The documents](#14-the-documents)
 15. [Words used in these documents](#15-words-used-in-these-documents)
@@ -29,11 +29,13 @@ Version 1 (draft for Declan's approval) · 10 December 2026 · Plenty Software
 
 ## 1. The plan on one page
 
-1. **Build one Rust library, Plenty Core** (`plentysoftware/plenty-core`). It holds the parts every Plenty product needs and that must behave exactly the same everywhere: Plenty Connect sync, the encrypted link, signing, sealing, backups, phone-to-phone and folder sync, and the shared shapes of the data.
-2. **Use it in every new app from the day it's ready.** A new app never writes its own sync, backup or encryption code.
-3. **Rewrite the Plenty Connect server in Rust**, on top of the same core. It speaks exactly the same language to phones as today's server, reads the same data folder, and runs from the same Docker image name. Nobody has to rejoin and nothing is converted.
-4. **Move the existing apps onto Plenty Core gradually**, one at a time, starting with the simplest. The old Kotlin shared code keeps working the whole time. An app that hasn't moved yet keeps syncing with an app that has.
-5. **Move Restock and Plenty Flow** onto it too, so Android, iPhone and the server all run the same sync and backup code.
+**The goal: every Plenty product is written in Rust, screens included.** Another language is used only where there is truly no way to do the job in Rust, and then as little of it as possible.
+
+1. **Build one Rust library, Plenty Core** (`plentysoftware/plenty-core`). It holds what every product needs: Plenty Connect sync, the encrypted link, signing, sealing, backups, phone-to-phone and folder sync, the shared shapes of the data, and the Plenty look as Rust screen components.
+2. **Rewrite the Plenty Connect server in Rust** on that core. It speaks exactly the same language to phones as today's server, reads the same data folder and runs from the same Docker image name. Nobody rejoins and nothing is converted.
+3. **Build every new app in Rust** from the day the core is ready.
+4. **Rewrite the existing apps in Rust, one by one, slowly,** simplest first. Each rewritten app takes over from the old one in place: same app, same data, same look. Apps that haven't been rewritten yet keep working as they are, and keep syncing with the ones that have.
+5. **Rewrite Restock and Plenty Flow** the same way, so Android, iPhone and the server share one code base.
 6. **Retire the old code only when nothing uses it.**
 
 Nothing is switched over in one go. At every step, every released app keeps working with every released server.
@@ -42,22 +44,28 @@ Nothing is switched over in one go. At every step, every released app keeps work
 
 ## 2. What "rewrite in Rust" means here
 
-There are two different jobs inside every app, and the plan treats them differently.
+**Everything we write is Rust:** the engine (sync, encryption, backups, rules, each app's own logic and storage) **and the screens** (bars, lists, Settings, dialogs).
 
-| Part of an app | What it is | What happens to it |
+**The only code that isn't Rust is "the shell":** the thin layer the phone's system insists on. It is written once, shared by every app, and kept as small as possible.
+
+| Thing | Why it can't be Rust | How small we keep it |
 |---|---|---|
-| **The engine** | Sync, encryption, signing, backups, import and export, the rules about who can see what, the shapes of records | **Moves to Rust** (Plenty Core). Written once, used on Android, iPhone and the server. |
-| **The screens** | Everything people see and touch: bars, buttons, lists, Settings, dialogs, notifications, widgets, the camera, the dialler | **Stays native**: Kotlin on Android, Swift on iPhone. The screens call the Rust engine. |
+| The app's entry points on Android (the activity, services, receivers, content providers named in the manifest) | Android starts apps through Java classes | A few lines each that hand straight over to Rust |
+| The Android Keystore and the iPhone Keychain | The phone's private key must never leave them | One small class: "sign this" |
+| Home-screen widgets and Quick Settings tiles | Android draws these itself from its own layouts | Layouts only; Rust supplies what they show |
+| Notifications, alarms, background scheduling, permissions | System services reached through Java or Swift calls | One shared bridge used by every app |
+| Being the default phone, messaging or camera app; Android Auto | System roles with fixed Java interfaces | The smallest class that satisfies the role |
+| The system's pickers and share sheet | Belong to the system | Called through the bridge |
+| The map engine in Plenty Maps (CoMaps, C++) | A huge existing engine in another language | Kept as it is and called from Rust |
+| The server's web page and the two websites | They run in a web browser | Stay as HTML, CSS and JavaScript |
 
-**Why the screens stay native.** This is a recommendation, and Declan can overrule it (see §11, decision 1):
+**Anything not on this list is Rust.** If a chat thinks something else can't be done in Rust, it stops and asks Declan before writing it in another language.
 
-- Android has no Rust screen toolkit that gives the Plenty look, works with TalkBack and the phone's own text size, and supports widgets, Quick Settings tiles, the lock screen, the default phone app and Android Auto. The apps would look and behave worse, and accessibility (standard §13) would go backwards.
-- Several apps are built on other projects' Android code: Fossify (Talk, Calendar, Gallery, Files), Thunderbird (Mail) and CoMaps (Maps, whose engine is C++). Rewriting their screens in Rust means throwing that work away and losing their updates.
-- The bugs that have actually cost time (apps and server disagreeing, memory running out on big files, Restock and Plenty Connect not joining) are all in the engine, not the screens. Moving the engine to Rust fixes those. Moving the screens would not.
+**The screens in Rust.** Screens are built with a Rust screen toolkit, and the Plenty look (bars, cards, buttons, Settings pages, dialogs) is built **once** as a crate called `plenty-ui`, so every app looks the same by construction. Which toolkit is decided by a trial in Phase 0 (§7), because it must pass real tests on a real phone: the screen reader (TalkBack), the phone's text size, the keyboard, smooth scrolling of long lists, and app size. The Standard's accessibility rules (§13) are not relaxed for the rewrite. **If no toolkit passes, the plan stops there and comes back to Declan** before any app is rewritten.
 
-So "the app is rewritten in Rust" means: **its engine is Plenty Core, and its screens are thin**. Over time more of each app's own logic (Budget's sums, Clock's repeat rules, Recipes' unit conversion) can move into Rust too, app by app, where it earns its keep.
+**Apps built on other projects.** Talk, Calendar, Gallery and Files (Fossify), Mail (Thunderbird) and Maps (CoMaps) are rewritten too, which means leaving those bases behind (except Maps' map engine). They are the biggest jobs, so they go last (§8), and each gets its own outline first. Until then they stay as they are.
 
-**The server is different: it is rewritten completely in Rust.** It has no native screens. Its web page (HTML and JavaScript that runs in the browser) is kept as it is.
+**The server** has no shell: it is Rust from top to bottom.
 
 ---
 
@@ -73,12 +81,13 @@ So "the app is rewritten in Rust" means: **its engine is Plenty Core, and its sc
 
 **What it costs**
 
-- **Time.** This is months of work, not weeks (estimates in §7). While it runs, feature work on the apps slows down.
-- **A harder build.** Apps will include a compiled Rust library for four kinds of phone processor. We keep that out of each app's build by publishing the library ready-made (§5).
+- **Time.** The core and the server are months of work (§7). Rewriting all 22 apps, Restock and Plenty Flow, screens included, is realistically **one to two years** at one app after another. While it runs, feature work on the apps slows down.
+- **A harder build.** Each app is compiled for four kinds of phone processor. GitHub Actions does this; the checks take longer.
+- **Leaving other projects' work behind.** The rewritten Talk, Calendar, Gallery, Files and Mail no longer get Fossify's and Thunderbird's fixes for free.
 - **Risk during the move.** Two implementations exist side by side for a while. §9 is how we keep them identical.
-- **Bigger downloads.** Each app grows by roughly 2 to 4 MB.
+- **Download size changes.** Measured in the toolkit trial and reported per app.
 
-**One honest warning about timing.** Little Joey needs to be in testing by mid-January 2027 and trusted before 1 March 2027. Plenty Core will not be proven by then. The plan below does **not** make Little Joey wait for it (see §11, decision 3).
+**One honest warning about timing.** Little Joey needs to be in testing by mid-January 2027 and trusted before 1 March 2027. Plenty Core will not be proven by then, so Little Joey is built on the Kotlin code now and rewritten later (§11).
 
 ---
 
@@ -104,24 +113,24 @@ So "the app is rewritten in Rust" means: **its engine is Plenty Core, and its sc
 ## 5. Where everything ends up
 
 ```
-                        ┌──────────────────────────────────────────┐
-                        │        plenty-core  (Rust, GPL-3.0)       │
-                        │  model · crypto · protocol · sync ·       │
-                        │  backup · ffi · testkit                   │
-                        └───────────────┬──────────────────────────┘
-          ┌────────────────────────────┼─────────────────────────────┐
-          │                            │                             │
-  Android apps (Kotlin screens)   iPhone apps (Swift screens)   Plenty Connect server (Rust)
-  through generated Kotlin        through generated Swift       uses the crates directly
-  bindings, shipped as an         bindings, shipped as a        one small program in the same
-  .aar file                       Swift package                 Docker image name
+                 ┌────────────────────────────────────────────────────┐
+                 │            plenty-core  (Rust, GPL-3.0)             │
+                 │  model · crypto · protocol · sync · backup          │
+                 │  store · ui (the Plenty look) · shell · testkit     │
+                 └───────────────┬────────────────────────────────────┘
+        ┌───────────────────────┼────────────────────────────┐
+        │                       │                            │
+  Every app (Rust)        Plenty Connect server (Rust)   iPhone apps (Rust)
+  screens from plenty-ui  one small program in the       the same app code,
+  + the thin Android      same Docker image name         with the thin iPhone
+  shell                                                   shell
 ```
 
 - **Plenty Core** is a Rust "workspace": several small libraries (crates) in one repo. The Core guide (`docs/PLENTY-CORE.md`) describes each one.
-- **Bindings** are made by a tool called UniFFI. It reads the Rust code and writes the matching Kotlin and Swift, so a Kotlin screen calls `PlentyCore.sync()` like any Kotlin function.
-- **Apps never compile Rust themselves.** Plenty Core's own GitHub Actions build it for every kind of phone and publish a ready-made Android library (`plenty-core-<version>.aar`) and a Swift package with each release. An app names the version it uses, exactly as it names a commit of `plenty-apps` today.
-- **The Kotlin shared code (`plenty-apps`) stays**, but shrinks. It keeps everything that is about screens (Settings pages, dialogs, theme, the join screen). Its sync, crypto and backup classes become thin wrappers that call Plenty Core, with the same names and the same functions, so apps don't have to change when it switches over.
-- **The server** becomes one Rust program in the `plenty-connect` repo, using Plenty Core's crates. The web page files are served as they are.
+- **An app** is a Rust crate in its own repo: its records, its logic, its storage and its screens, built from Plenty Core's pieces. The same app code builds for Android and iPhone.
+- **The shell** (§2) is one shared piece per platform, published by Plenty Core. An app's repo holds almost no Kotlin or Swift of its own.
+- **The Kotlin shared code (`plenty-apps`) stays as it is** for apps not yet rewritten. It gets fixes only. When the last app has been rewritten, it is retired.
+- **The server** is one Rust program in the `plenty-connect` repo, using Plenty Core's crates. The web page files are served as they are.
 
 ---
 
@@ -132,11 +141,14 @@ These never bend. They are repeated in the Standard and in every handover.
 1. **Protocol v1 does not change because of the rewrite.** No new fields, no renamed errors, no "small improvements" slipped in. New features go through `hello.features` as always, and only after the Rust version matches the old one.
 2. **Everything on disk stays readable both ways.** The Rust server opens today's `plenty.db` and `keys.json` without converting them, and the Node server can open them again afterwards. The same goes for backup files, Move files, sealed parcels and folder-sync files on phones. No format changes until the old code is retired.
 3. **Old and new must work together in every pairing:** old app with new server, new app with old server, old app with new app (phone to phone and folder sync).
-4. **The private key never leaves the phone.** Signing stays in the Android Keystore (and the iPhone's Secure Enclave or Keychain). Plenty Core asks the phone to sign; it never holds the key.
-5. **One app moves at a time,** and it is released and watched before the next one starts.
-6. **Every move can be undone.** An app can go back to the Kotlin engine by changing one line. The server can go back to the Node image by changing its tag.
-7. **Tests decide, not opinions.** A piece of Rust replaces a piece of old code only when the shared test files (§9) pass on both.
-8. **All the standing rules still apply:** no the build session credit anywhere; commits as Declan Plenty; hold bugs and ideas until "go"; outline before big work; plain Australian English; beta releases go out when checks pass.
+4. **The private key never leaves the phone.** Signing stays in the Android Keystore (and the iPhone's Keychain). Rust asks the shell to sign; it never holds the key.
+5. **One app at a time,** released and watched before the next one starts. Each rewrite begins with its own outline and Declan's go.
+6. **A rewritten app takes over in place.** Same app ID, same signing key, same name and icon. On first open it brings across everything the old version kept on the phone (its database, files and settings) and checks the counts match before the old copy is cleared. Nobody reinstalls, rejoins or restores.
+7. **A rewritten app does everything the old one did.** No feature is dropped. Its screens match the Standard and the old app closely enough that nobody has to relearn it.
+8. **Every move can be undone.** The last Kotlin version of each app stays published, and the rewritten app keeps the old data untouched for 30 days so going back loses nothing. The server can go back to the Node image by changing its tag.
+9. **Rust first.** Another language only for the shell list in §2. Anything else needs Declan's yes.
+10. **Tests decide, not opinions.** A piece of Rust replaces a piece of old code only when the shared test files (§9) pass on both.
+11. **All the standing rules still apply:** no the build session credit anywhere; commits as Declan Plenty; hold bugs and ideas until "go"; outline before big work; plain Australian English; beta releases go out when checks pass.
 
 ---
 
@@ -144,84 +156,83 @@ These never bend. They are repeated in the Standard and in every handover.
 
 Estimates are working time for one build chat with the GitHub queue as it is now. They are honest guesses, not promises.
 
-### Phase 0: Get ready (about 1 week)
+### Phase 0: Get ready (about 2 to 3 weeks)
 
-- Declan approves this plan and answers §11.
 - Declan creates the repo `plentysoftware/plenty-core` (§12).
 - **Write the test vectors.** Small scripts in the current Kotlin and Node code write out known-good examples of everything that must match byte for byte: an encrypted request and answer, a signed request, a sealed parcel, a locked backup, a folder-sync file, share strings and how they are understood, every error and its words. These files become Plenty Core's test data.
-- **Make the server's tests black-box.** Today's 30 test files are changed (where needed) so they talk to the server only over HTTP, at an address given to them. The same tests can then be pointed at the Node server or the Rust server.
+- **Make the server's tests black-box.** Today's 30 test files are changed (where needed) so they talk to the server only over HTTP. The same tests can then be pointed at the Node server or the Rust server.
+- **The screen toolkit trial.** Build one real screen set (Plenty Calculator's main screen, a long list, a Settings page with a dialog and a text box) in the candidate Rust toolkits, in the Plenty look, and run them on Declan's Pixel 6a. Candidates to try: **Slint** first (draws its own screens, runs on Android, iPhone and desktop, and its GPL-3.0 option fits our licence), then **Dioxus** and **egui** for comparison. Scored on: TalkBack reads and operates everything; the phone's text size and bold text are followed; the keyboard and text selection behave; a 5,000-row list scrolls smoothly; light, dark and true black; app size; build time; how well it reaches widgets, notifications and pickers through the shell.
 
-*Done when:* the vectors are committed in `plenty-core/vectors/`, and the black-box suite passes against the Node server.
+*Done when:* vectors are committed, the black-box suite passes against Node, and Declan has picked a toolkit from the trial report (or stopped the screens part of the plan because none passed).
 
 ### Phase 1: Plenty Core, the foundations (about 3 to 4 weeks)
 
-- `plenty-model`: records, collections, ids, share strings, limits.
-- `plenty-crypto`: the encrypted link (box v1), signature strings v1 and v2 and checking them, sealing for parcels, the backup lock, the folder-sync file format.
-- `plenty-protocol`: every request and answer, every error code with its plain words, feature names.
-- `plenty-testkit`: loads the vectors; a tiny pretend server for tests.
+- `plenty-model`, `plenty-crypto`, `plenty-protocol`, `plenty-testkit` (see the guide).
 
-*Done when:* every vector passes; test coverage of these three crates is high (aim for 90% of lines); `cargo clippy` is clean; no `unsafe` code.
+*Done when:* every vector passes; coverage of these crates is high (aim for 90% of lines); `cargo clippy` is clean; no `unsafe` code.
 
-### Phase 2: Plenty Core, the client (about 4 to 6 weeks)
+### Phase 2: Plenty Core, the engine (about 4 to 6 weeks)
 
-- `plenty-sync`: join, hello, push, pull, restore, conflicts, the "soon" sync, settings copy, files by hash with streaming, feature detection, plain-words problems. Then phone-to-phone and folder sync.
-- `plenty-backup`: the backup file format, locking, keep-the-newest-8, the server copy.
-- `plenty-ffi`: the Kotlin and Swift bindings, the Android `.aar` and Swift package, published by GitHub Actions.
+- `plenty-sync`: join, hello, push, pull, restore, conflicts, settings copy, files with streaming, feature detection, plain-words problems; then phone-to-phone and folder sync.
+- `plenty-backup`: the backup and Move formats, the lock, keep-the-newest-8, the server copy.
+- `plenty-store`: a small local database layer (SQLite) for apps, with the recycle bin and "on this phone only" built in.
 
-*Done when:* a test Android app joins Declan's real server, syncs a collection both ways, and restores a backup, using only Plenty Core; and the household check passes with one phone on the old engine and one on the new.
+*Done when:* a command-line test program joins Declan's real server, syncs a collection both ways and restores a backup; and the household check passes with one side on the old engine and one on the new.
 
-### Phase 3: The Rust server (about 6 to 10 weeks, can overlap Phase 2)
+### Phase 3: The Rust server (about 6 to 10 weeks, can overlap Phases 2 and 4)
 
-Built in the `plenty-connect` repo in a `server/` folder, beside the Node code.
+Built in the `plenty-connect` repo in a `server/` folder, beside the Node code. Steps are in the handover.
 
-1. The spine: config, `plenty.db`, `keys.json`, the box, signing, `hello`, join, sync, files. Black-box tests for these pass.
-2. People, devices, sharing rules, Recently deleted, history, backups, restore, moves.
-3. The web page's API (sign-in, two-step, admin pages, downloads, `/api/v1/mine/*`).
-4. Each area module: calendar links and public links, parcels, maps, budget, plants, music (Lidarr, Music Assistant, Jellyfin accounts), Home Assistant, app switches.
-5. Restock inside the server (see §11, decision 4).
-6. Docker image, health check, updates from the web page.
+*Done when:* the whole black-box suite passes against the Rust server; a copy of Declan's real data folder opens and every phone in the house syncs against it; and it has run beside the Node server as a preview for two weeks with no differences found by the comparison tool (§9).
 
-*Done when:* the whole black-box suite passes against the Rust server; a copy of Declan's real data folder opens and every phone in the house syncs against it; and it has run beside the Node server on the NAS as a preview for two weeks with no differences found by the comparison tool (§9).
+### Phase 4: The Plenty look and the shell in Rust (about 6 to 10 weeks)
 
-### Phase 4: First apps on Plenty Core (about 2 to 3 weeks)
+- `plenty-shell`: the shared Android shell (§2), and later the iPhone one.
+- `plenty-ui`: the Plenty look as Rust components, following the Standard: top and bottom bars, cards, lists, buttons, chips, the search bar, dialogs, menus, pickers, text boxes, messages with Undo, empty screens, first open, the recycle bin, and **the whole shared Settings** (every page in the Standard's §8 order, Plenty Connect page, Your data, Backups, Make it yours with the colour wheel, Accessibility, Format, Privacy and security, About), the join and pairing screens, and Move.
+- A screens check for Rust apps that does what today's does: six variants, screenshots, a report.
 
-- `plenty-apps` gains the wrappers: `ConnectClient`, `ConnectPush`, `ConnectPull`, `ConnectRestore`, `ConnectSync`, `ConnectBox`, `ConnectKeys`, `PlentyBackups`, `PlentySync` keep their names and call Plenty Core underneath, switched on per app by one setting in `gradle.properties` (`plenty.core=true`).
-- The first apps switch (order in §8), one at a time, each with a release.
+*Done when:* a sample app made only of `plenty-ui` pieces passes the screens check and the Standard's accessibility checklist on a real phone, and Declan has click-tested it beside a current Plenty app and can't easily tell them apart.
 
-### Phase 5: Everything else moves (about 2 to 4 months, in the background)
+### Phase 5: The first apps in Rust (about 2 to 3 months)
 
-- The remaining apps switch in their normal update rounds.
-- Restock moves its sync onto Plenty Core on Android, then iPhone.
-- Plenty Flow gets Plenty Connect through the Swift package.
+- **Plenty Calculator** first, then **Clock**, then **To Do** (order and reasons in §8). Each: outline, go, build, takeover test from the installed Kotlin version, all checks, release.
+- New apps that start after this point are written in Rust from the beginning.
+
+### Phase 6: Every other app, one by one (a year or more, in the background)
+
+- The remaining apps in the order of §8, each with its own outline and go.
+- Restock and Plenty Flow.
 - The Rust server becomes the normal image; the Node image stays available for one more release as the way back.
 
-### Phase 6: Retire the old code
+### Phase 7: Retire the old code
 
-- Remove the Kotlin engine code from `plenty-apps` and the Node `src/` from `plenty-connect`, once no released app or server uses them.
+- Remove `plenty-apps` (the Kotlin shared code) and the Node `src/` from `plenty-connect`, once no released app or server uses them.
 - Only now may formats or the protocol change (as protocol v2, with its own plan).
 
 ---
 
-## 8. The order the apps move in
+## 8. The order the apps are rewritten in
 
-Simplest and lowest-risk first. Each must be released and quiet for a few days before the next.
+Simplest and lowest-risk first. Each must be released and quiet for a couple of weeks before the next starts.
 
 | Order | App | Why here |
 |---|---|---|
-| 1 | **A test app** inside `plenty-core` | Proves the bindings before any real app depends on them |
-| 2 | **Plenty Connect's phone app** | Declan's own tool; exercises join, hello and the admin calls |
-| 3 | **Weather** | Syncs two small private records. Almost nothing to break |
-| 4 | **Calculator, Camera** | No Plenty Connect: prove backups and Move only |
-| 5 | **Clock, To Do, Notes** | Ordinary records, sharing, the recycle bin. Notes adds attachments and locked notes |
-| 6 | **Budget, Wallet, Warranty, Recipes, Plants, Voice Recorder** | Files by hash, big files, private-only collections |
-| 7 | **Files, Gallery** | Sealed parcels |
-| 8 | **Music, Mail, Price Tracker** | Settings-style sync, sealed mail backup |
-| 9 | **Calendar, Talk (Phone, Messages, Contacts)** | The most-used and most complicated; go last among Plenty apps |
-| 10 | **Maps** | Its own C++ engine and build; needs care |
-| 11 | **Restock** (Android, then iPhone) | Its own sync code replaced by Plenty Core |
-| 12 | **Plenty Flow** | New Plenty Connect support |
+| 1 | **Calculator** | No sync, no sharing, few screens. Proves screens, Settings, backups and the takeover |
+| 2 | **Clock** | Adds sync, alarms, notifications and the lock-screen: the first real test of the shell |
+| 3 | **To Do** | Sharing, the recycle bin, widgets, Home Assistant lists |
+| 4 | **Plenty Connect's phone app** | Declan's own tool; admin screens and the family door |
+| 5 | **Weather, Wallet, Warranty, Budget** | Ordinary records, files by hash, charts, receipts |
+| 6 | **Notes, Recipes, Plants, Voice Recorder, Price Tracker** | Editors, attachments, locked notes, recording, on-phone text reading |
+| 7 | **Camera, Music** | Heavy use of system features (camera, playback, Android Auto): more shell |
+| 8 | **Files, Gallery** | Leaving Fossify; sealed parcels; big files |
+| 9 | **Calendar** | Leaving Fossify; repeat rules, links, the calendar bridge |
+| 10 | **Talk (Phone, Messages, Contacts)** | Leaving Fossify; default phone and messaging roles. The most-used apps, so nearly last |
+| 11 | **Mail** | Leaving Thunderbird: a whole email engine to replace. Its own research first |
+| 12 | **Maps** | The C++ map engine stays; everything around it becomes Rust |
+| 13 | **Restock** (Android and iPhone together), then the Restock server | One Rust app for both phones |
+| 14 | **Plenty Flow** | iPhone first |
 
-**New apps** (Little Joey, Plenty Find, Plenty News): on Plenty Core from the start **only if** Phase 2 is finished when they begin. See §11, decision 3.
+**New apps** (Plenty Find, Plenty News and later ones) are written in Rust from the start once Phase 5 has released its first app. **Little Joey** is the exception: it is built now on the Kotlin shared code so it's ready for January 2027, and is rewritten in Rust in its turn.
 
 ---
 
@@ -230,9 +241,11 @@ Simplest and lowest-risk first. Each must be released and quiet for a few days b
 1. **Test vectors** (Phase 0). The old code writes the answers; the new code must produce exactly the same bytes or accept exactly the same input.
 2. **The black-box server suite.** One set of tests, run against both servers in GitHub Actions on every push.
 3. **The comparison tool** (`plenty-core/tools/compare`). It sends the same requests to a Node server and a Rust server started from the same copy of the data, and reports any difference in the answers (ignoring times and random values). It runs on a copy of Declan's real data during the preview.
-4. **Mixed household check.** The family's existing household check, run with every pairing: old app and new server, new app and old server, one phone old and one phone new.
-5. **The usual checks for every app release:** unit tests, build, screens (six variants) and household (debug and release). Nothing about the standard's testing rules changes.
-6. **Declan's click-test** on his Pixel 6a, with a short list each time.
+4. **Mixed household check.** The family's existing household check, run with every pairing: old app and new server, new app and old server, one phone on the Kotlin app and one on the Rust app.
+5. **The takeover test.** For every rewritten app: install the last Kotlin release, fill it with test data, update to the Rust build, and compare every record, file and setting. Then the same on a copy of Declan's real phone data before release.
+6. **Side-by-side screens.** The Rust app's screenshots beside the Kotlin app's, screen by screen, in all six variants.
+7. **The usual checks for every app release:** unit tests, build, screens (six variants) and household (debug and release). Nothing about the standard's testing rules changes.
+8. **Declan's click-test** on his Pixel 6a, with a short list each time.
 
 ---
 
@@ -240,30 +253,34 @@ Simplest and lowest-risk first. Each must be released and quiet for a few days b
 
 | Risk | How likely | What we do |
 |---|---|---|
-| The Rust and old code disagree in some small way and a phone stops syncing | Medium | Vectors, black-box suite, comparison tool, one app at a time, one-line way back |
-| The Rust server damages the real database | Low, but serious | It runs on a **copy** during the preview. No table changes until the Node server is retired. The nightly backup keeps running. Declan takes a manual backup before the real switch |
-| Little Joey is late because it waited for Plenty Core | High if it waits | It doesn't wait (decision 3) |
-| Restock inside the server can't run because it's JavaScript | Certain, needs a decision | Decision 4 |
-| App builds get slow or break because of Rust | Medium | Apps use a ready-made `.aar`; they never compile Rust |
-| The keys can't be used from Rust | Low | The phone signs; Core only asks (rule 4). Proved in Phase 2's test app |
-| Other projects' code (Fossify, Thunderbird, CoMaps) is hard to connect | Low | Only the Plenty engine classes change; their screens aren't touched |
-| The work drags and two engines have to be kept for a long time | Medium | Phases have "done when" lines; old engine gets fixes only, no new features, from Phase 4 |
-| F-Droid listing rules about compiled code | Low | Plenty apps ship from Plenty's own F-Droid repos, built by GitHub Actions from public source, so this is allowed. It would matter only if an app went to the main F-Droid.org repo |
-| App downloads get bigger | Certain, small | 2 to 4 MB each; trimmed with size settings in the build |
+| No Rust screen toolkit is good enough on Android (screen reader, text size, keyboard) | **Real.** This is the biggest unknown in the plan | The trial in Phase 0, on a real phone, before anything depends on it. If none passes, stop and come back to Declan |
+| A rewritten app loses or damages what was on the phone | Low, but serious | The takeover test; old data kept untouched for 30 days; the last Kotlin release stays published |
+| A rewritten app is missing something the old one did | Medium | Each rewrite starts with a written list of every screen and feature of the old app, ticked off before release |
+| The Rust and old code disagree and a phone stops syncing | Medium | Vectors, black-box suite, comparison tool, mixed household check |
+| The Rust server damages the real database | Low, but serious | It runs on a **copy** during the preview. No table changes until the Node server is retired. Nightly backups keep running |
+| Leaving Fossify and Thunderbird means their security fixes no longer arrive | Certain, for those apps | They go last; until then they keep taking upstream fixes. After, we watch upstream for security fixes and port what applies |
+| Rewriting Mail's email engine is very large | High | Its own research and outline; use well-tested Rust email crates where they exist; it goes near the end |
+| Things only the system can do (widgets, default phone app, Android Auto) turn out bigger than "thin" | Medium | Clock and To Do prove the shell early; the shell list in §2 is the only place other languages are allowed |
+| The work takes years and two code bases must be kept | High | Old code gets fixes only; one app at a time; every phase has a "done when" line |
+| Little Joey is late | Low now | It's built on the Kotlin code now and rewritten later |
+| Restock inside the server is JavaScript | Certain | The helper program first, then the Restock server in Rust (§11) |
+| App downloads grow | Unknown until the trial | Measured in the trial; size settings in the build |
 
 ---
 
-## 11. Decisions Declan needs to make
+## 11. Decisions made
 
-1. **Screens stay native (Kotlin and Swift), engine in Rust.** Recommended, for the reasons in §2. The other choice, screens in Rust too, would mean rebuilding every screen of every app and losing the Fossify, Thunderbird and CoMaps bases. **Approve, or say otherwise.**
-2. **Where the Rust server lives.** Recommended: in the `plenty-connect` repo (`server/`), so the server and its phone app still share one version number and one release. The other choice is its own repo.
-3. **Little Joey.** Recommended: build Little Joey now on the existing Kotlin shared code, so it's ready for January, and move it to Plenty Core later, like every other app. The other choice is to make it the first Plenty Core app, which risks the January date.
-4. **Restock inside the server.** Today it's Restock's JavaScript server running inside the Node server. Choices:
-   - **(a) Recommended to start:** the Rust server starts Restock's Node code as a small helper program inside the same Docker container and passes its requests through. The image keeps Node in it for now. Nothing changes for Restock.
-   - **(b) Later:** the Restock chat rewrites the Restock server in Rust on Plenty Core, and it becomes part of the server properly. Then Node leaves the image.
-5. **Version numbers.** Recommended: the first Rust server release is **Plenty Connect 0.30.0**, to make the change obvious. Plenty Core starts at **0.1.0**.
-6. **Licence for Plenty Core.** Recommended: GPL-3.0, the same as everything else.
-7. **Who builds what.** Recommended in §13: a new **Plenty Core chat**, and this (Plenty Connect) chat for the server.
+Agreed with Declan on 10 December 2026.
+
+1. **Everything is rewritten in Rust, screens included.** Another language is used only where there is no way to do it in Rust (the shell list in §2). Apps are rewritten one by one, slowly.
+2. **The Rust server lives in the `plenty-connect` repo** (`server/`), so the server and its phone app still share one version number.
+3. **Little Joey is built now on the Kotlin shared code,** to be ready for January 2027, and is rewritten in Rust in its turn.
+4. **Restock inside the server** starts as a helper program run by the Rust server (Node stays in the image for that only). Later the Restock server is rewritten in Rust and Node leaves the image.
+5. **Versions:** the first Rust server release is **Plenty Connect 0.30.0**. Plenty Core starts at **0.1.0**. A rewritten app's first Rust release raises its middle number (Calculator 0.21.0, say) and always a higher version code.
+6. **Licence:** GPL-3.0 for Plenty Core and everything built on it.
+7. **Chats:** a new Plenty Core chat builds the core; the Plenty Connect chat rewrites the server; each app's chat rewrites its app when its turn comes.
+
+**Still to decide, by trial:** which Rust screen toolkit (Phase 0).
 
 ---
 
@@ -277,7 +294,11 @@ Chats can't create repos or add secrets. These are the exact commands.
 gh repo create plentysoftware/plenty-core --public --license gpl-3.0 --description "Plenty Core: the Rust library behind every Plenty Software app and the Plenty Connect server (sync, encryption, backups, shared data)"
 ```
 
-**Let the app repos download the library.** Nothing to do: the `.aar` is published on Plenty Core's public GitHub Releases.
+**Start the Plenty Core chat:** open a new chat and attach this plan, the Plenty Core guide, the Plenty Software Standard (edition 2) and the new-chat starter. Tell it to begin with Phase 0.
+
+**Start the server rewrite:** give the Plenty Connect chat the handover ("Plenty Connect in Rust"), with the same documents attached.
+
+**The toolkit trial (Phase 0):** install the trial apps the Plenty Core chat sends, try them on your Pixel 6a with TalkBack on and with the text size turned right up, and pick one.
 
 **Before the real server switch (Phase 3, later):** take a manual backup from the server's web page (Server › Backups › Back up now), and keep the Node image tag handy. The handover gives the exact Dockge lines at that point.
 
@@ -290,8 +311,8 @@ gh repo create plentysoftware/plenty-core --public --license gpl-3.0 --descripti
 | **The Plenty Rust plan** (this one) | Declan, and every chat, to understand the whole move | `plenty-core/docs/PLAN.md` |
 | **The Plenty Software Standard**, edition 2 | Every build chat. How everything is built, looks and reads, now including Plenty Core | `plenty-apps/docs/PLENTY-SOFTWARE-STANDARD.md` |
 | **The Plenty Software Standard, public version** | People who want to know what Plenty stands for | plentysoftware.org/standard/ |
-| **The Plenty Core guide** | The Plenty Core chat, and any chat building on or moving to Core | `plenty-core/docs/PLENTY-CORE.md` |
-| **Plenty Core in plain words** | People, and Declan, who want the idea without the code | `plenty-core/docs/PLENTY-CORE-PLAIN.md` |
+| **The Plenty Core guide** | The Plenty Core chat, and any chat building a new app or rewriting one in Rust | `plenty-core/docs/PLENTY-CORE.md` |
+| **Plenty Core in plain words** | The public: for the website and READMEs | `plenty-core/docs/PLENTY-CORE-PLAIN.md` |
 | **Plenty Connect in Rust: handover** | The chat that rewrites the server and moves the phone app | `plenty-core/docs/HANDOVER-PLENTY-CONNECT.md` (copied to `plenty-connect/docs/` when work starts) |
 
 ---
@@ -304,12 +325,12 @@ gh repo create plentysoftware/plenty-core --public --license gpl-3.0 --descripti
 | **Crate** | A Rust library. Plenty Core is several crates in one repo |
 | **Workspace** | A repo holding several crates that are built and tested together |
 | **Cargo** | Rust's tool for building, testing and fetching crates |
-| **Binding / FFI** | The join between Rust and another language. "FFI" means foreign function interface |
-| **UniFFI** | The tool that writes the Kotlin and Swift bindings for us |
-| **.aar** | An Android library file. Apps add it like any other library |
-| **Engine** | The part of an app with no screens: sync, encryption, backups, rules |
+| **The shell** | The thin non-Rust layer the phone's system insists on (§2) |
+| **Toolkit** | The Rust library that draws screens |
+| **plenty-ui** | The Plenty look, built once in Rust on that toolkit |
+| **Takeover** | A rewritten app updating over the old one and keeping everything |
+| **Engine** | The part of Plenty Core with no screens: sync, encryption, backups, rules |
 | **Protocol v1** | The exact way phones and the Plenty Connect server talk today |
 | **The box** | Plenty Connect's encrypted link, used even over plain http at home |
 | **Test vector** | A saved example of a correct input and output, used to check a new implementation matches |
 | **Black-box test** | A test that only talks to the server from outside, over HTTP |
-| **Wrapper** | Old-named Kotlin code that now just calls Plenty Core |

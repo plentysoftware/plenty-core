@@ -2,7 +2,7 @@
 
 **How everything Plenty Software makes is built, looks, reads and behaves**
 
-Edition 2 (draft for Declan's approval) · 10 December 2026 · for the chats and people who build Plenty products
+Edition 2 · 10 December 2026 · for the chats and people who build Plenty products
 
 _Baseline: apps at 0.20.4 or newer, Plenty Connect 0.22.0, shared code `plenty-apps` main 9ccc65f, Plenty Core not yet released. This file lives at `plenty-apps/docs/PLENTY-SOFTWARE-STANDARD.md`, so every app repo has it through the submodule. The plain-words version for the public is on plentysoftware.org/standard/ (`docs/PLENTY-SOFTWARE-STANDARD-PUBLIC.md`)._
 
@@ -32,7 +32,7 @@ _Baseline: apps at 0.20.4 or newer, Plenty Connect 0.22.0, shared code `plenty-a
 | 14 | Testing, releases and websites | Checks, releasing, READMEs, the two websites |
 | 15 | Who does what | Anything outside your own repo |
 | 16 | First-release checklist | Before 0.1.0 |
-| 17 | Languages and Plenty Core | Sync, encryption or backup code; a new app's engine |
+| 17 | Languages and Plenty Core | A new app; rewriting an app in Rust |
 | 18 | The family at a glance | Colours, bottom bars and what each app is built on |
 | 19 | Rules while the move to Rust is under way | Until the move is finished |
 
@@ -48,7 +48,7 @@ _Baseline: apps at 0.20.4 or newer, Plenty Connect 0.22.0, shared code `plenty-a
 |---|---|---|---|
 | **Plenty Apps** | The family of everyday Android apps (§3) | Yes, all of it | apps.plentysoftware.org/repo |
 | **Plenty Connect** | The household's own server (Docker) and its phone app | Yes; the server has its own rules (§9) | In the Plenty Apps repo |
-| **Plenty Core** | The Rust library behind every app and the server (`plenty-core`). Being built | Yes, and its own guide (§17) | None: apps include it |
+| **Plenty Core** | The Rust library every app and the server are being rewritten on (`plenty-core`). Being built | Yes, and its own guide (§17) | None: apps include it |
 | **Restock** | Grocery prices at Coles, Woolworths and Aldi | No: its own look and rules. It runs inside Plenty Connect (0.21.0) and keeps its own server too | restock.plentysoftware.org/repo |
 | **Price Tracker** | Any price, at any shop (`plenty-price-tracker`, `org.plentysoftware.pricetracker`) | Yes, except Settings is a bottom tab (Declan's call) | pricetracker.plentysoftware.org/repo |
 | **Little Joey** | Baby tracker (`little-joey`, `org.plentysoftware.littlejoey`). In design, being built | Yes, all of it | Its own, coming soon |
@@ -487,27 +487,38 @@ Every app with Plenty Connect has these where they make sense.
 
 ## 17. Languages and Plenty Core
 
+**The direction: everything Plenty Software writes is Rust, screens included.** Existing apps are rewritten one by one. Until an app's turn comes it stays on Kotlin and the shared code (`plenty-apps`), and sections 1 to 16 apply to it exactly as written. They apply to Rust apps too: the look, words, Settings order, data rules, privacy, security and accessibility are the same whatever the language.
+
 **Which language for what**
 
-| Part | Language | Why |
-|---|---|---|
-| The engine: sync, the encrypted link, signing, sealing, backups, Move, phone-to-phone and folder sync, share and id rules, record shapes | **Rust**, in **Plenty Core** (`plentysoftware/plenty-core`) | One implementation for Android, iPhone and the server, so they can't disagree |
-| Android screens, Settings, notifications, widgets, scheduling, the Keystore | **Kotlin**, on the shared code (`plenty-apps`) | The Plenty look, accessibility, and the apps built on Fossify, Thunderbird and CoMaps |
-| iPhone screens | **Swift** | The same reasons |
-| The Plenty Connect server | **Rust** (being rewritten from JavaScript) | Small, fast, safe, and the same code as the phones |
-| The server's web page and the websites | HTML, CSS and JavaScript in the browser | They run in a browser |
-| Restock's screens | TypeScript, with native Java and Swift layers | As built; its engine moves to Plenty Core through the native layers |
+| Part | Language |
+|---|---|
+| Every new app, and every rewritten app: its engine, storage, logic **and screens** | **Rust**, built on **Plenty Core** (`plentysoftware/plenty-core`) |
+| The Plenty Connect server | **Rust** |
+| The shell: what the phone's system will only take in its own language (list below) | Kotlin on Android, Swift on iPhone, shared and as small as possible |
+| The map engine in Plenty Maps | C++ (CoMaps), kept and called from Rust |
+| The server's web page and the websites | HTML, CSS and JavaScript in the browser |
+| Apps not yet rewritten | Kotlin, on `plenty-apps`, fixes only |
+
+**The shell: the only non-Rust code allowed**
+- The entry points Android starts (activity, services, receivers, content providers), each handing straight to Rust.
+- The Android Keystore and iPhone Keychain (the private key never leaves them).
+- Home-screen widgets and Quick Settings tiles (their layouts).
+- Notifications, alarms, background scheduling and permissions, through one shared bridge.
+- System roles: default phone, messaging and camera app; Android Auto.
+- The system's pickers and share sheet.
+
+Anything else needs Declan's yes before it's written in another language.
 
 **The rules**
 
-1. **A new app never writes its own sync, encryption, backup or Move code.** It uses Plenty Core through the shared code's Kotlin classes (`ConnectSync`, `PlentySync`, `PlentyBackups`), which keep their names.
-2. **Screens never go into Plenty Core,** and Plenty Core never decides how anything looks or reads. It hands back facts and a `Problem` (a code plus plain words); the app shows it with the shared dialogs.
-3. **The phone's private key never leaves the Keystore.** Plenty Core asks the app to sign.
-4. **Records keep fields they don't understand.** Never rebuild a record from a typed class and lose what a newer app added. `null` clears; a missing field is left alone.
-5. **Apps never compile Rust.** They use the ready-made library that Plenty Core's releases publish, pinned to an exact version with its hash, the same way they name a commit of `plenty-apps`.
-6. **An app's own pure logic may move to Rust** (into Plenty Core, by request to the Plenty Core chat) when a second platform needs it. Otherwise it stays in Kotlin.
-7. **Rust code follows the Plenty Core guide** (`plenty-core/docs/PLENTY-CORE.md` §6): no `unsafe`, no `unwrap` outside tests, one error type per crate, nothing personal in logs, tests and vectors for everything that must match.
-8. Plenty Core has its own chat and repo. App chats and the Plenty Connect chat send it requests on a "For the Plenty Core chat" list.
+1. **A new app never writes its own sync, encryption, backup, Move, Settings pages or dialogs.** They come from Plenty Core (`plenty-sync`, `plenty-backup`, `plenty-ui`).
+2. **Every screen is built from `plenty-ui`,** which is the Standard's §5 to §8 and §13 in code. If the look needs something `plenty-ui` lacks, it goes on the "For the Plenty Core chat" list. Never draw your own.
+3. **The phone's private key never leaves the Keystore.** Rust asks the shell to sign.
+4. **Records keep fields they don't understand.** `null` clears; a missing field is left alone.
+5. **A rewritten app takes over in place:** same app ID and signing key; it brings across the old version's data on first open and checks it; nobody reinstalls or rejoins. It does everything the old app did.
+6. **Rust code follows the Plenty Core guide** (`plenty-core/docs/PLENTY-CORE.md` §6): no `unsafe`, no `unwrap` outside tests, nothing personal in logs, tests and vectors for everything that must match.
+7. **Each rewrite starts with an outline** listing every screen and feature of the old app, and waits for Declan's go.
 
 **Where to read more:** the plan (`plenty-core/docs/PLAN.md`), the guide (`PLENTY-CORE.md`), and the plain-words version (`PLENTY-CORE-PLAIN.md`).
 
@@ -553,13 +564,13 @@ Where a row says "from `res/values`", read `plenty_default_accent` in that app. 
 
 ## 19. Rules while the move to Rust is under way
 
-These hold from the day Declan approves the plan until the old engine is retired. The full plan is `plenty-core/docs/PLAN.md`.
+These hold until the old code is retired. The full plan is `plenty-core/docs/PLAN.md`.
 
 1. **Protocol v1 does not change because of the rewrite.** New features still arrive through `hello.features`, and are added to the old and new code together.
-2. **Nothing on disk changes shape:** the server's data folder, backups, Move files, parcels, folder-sync files, settings files.
-3. **Every pairing keeps working:** old app with new server, new app with old server, old app with new app.
-4. **One app moves at a time,** switched by `plenty.core=true` in its `gradle.properties`, with `false` as the way back.
-5. **The old Kotlin engine gets fixes only.** New engine features are written once, in Plenty Core.
-6. **An app's move is not a feature release.** Its note says "Now runs on Plenty Core" and nothing else changes for people.
-7. **Tests decide:** the shared test vectors, the black-box server tests, the mixed household check, and the usual build, screens and household checks.
-8. **Little Joey and other new apps don't wait for Plenty Core** unless Declan says so. They start on the Kotlin shared code and move like everyone else.
+2. **Nothing on disk changes shape:** the server's data folder, backups, Move files, parcels, folder-sync files.
+3. **Every pairing keeps working:** old app with new server, new app with old server, Kotlin app with Rust app.
+4. **One app is rewritten at a time,** in the plan's order, and is released and quiet before the next starts.
+5. **The Kotlin shared code gets fixes only.** New shared features are written once, in Plenty Core.
+6. **A rewrite is not a feature release.** Its note says "Rewritten in Rust on Plenty Core. Everything is where it was." New features wait for the release after.
+7. **Tests decide:** the shared test vectors, the black-box server tests, the takeover test, the mixed household check, and the usual build, screens and household checks.
+8. **Little Joey is built on the Kotlin shared code now** and rewritten in its turn. Other new apps start in Rust once the first Rust app has been released.

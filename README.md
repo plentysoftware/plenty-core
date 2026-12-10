@@ -1,11 +1,12 @@
 # Plenty Core
 
-The Rust library behind every [Plenty Software](https://plentysoftware.org) app and the Plenty Connect server: sync, the encrypted link, backups and the shared data shapes, written once and used on Android, iPhone and the server.
+The Rust workspace every [Plenty Software](https://plentysoftware.org) app and the Plenty Connect server are built on: sync, the encrypted link, backups, the shared data shapes, storage on the phone and the Plenty look, written once and used on Android, iPhone and the server.
 
-**Status:** being planned. Nothing here is ready to use yet.
+**Status:** just started. The plan is agreed and the workspace builds, but nothing here is ready to use yet.
 
+- [In plain words](docs/PLENTY-CORE-PLAIN.md)
 - [The plan](docs/PLAN.md)
 - [The guide](docs/PLENTY-CORE.md)
-- [In plain words](docs/PLENTY-CORE-PLAIN.md)
+- [The Plenty Software Standard, edition 2](docs/PLENTY-SOFTWARE-STANDARD-EDITION-2.md)
 
 Free software under the GPL-3.0. © 2026 Plenty Software.

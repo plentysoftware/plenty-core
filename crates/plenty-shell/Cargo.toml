@@ -1,0 +1,13 @@
+[package]
+name = "plenty-shell"
+description = "The one shared layer that reaches the phone's system (Keystore, notifications, widgets)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+plenty-model = { path = "../plenty-model" }
+[lints]
+workspace = true
