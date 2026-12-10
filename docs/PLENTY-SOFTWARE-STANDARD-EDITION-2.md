@@ -4,6 +4,8 @@
 
 Edition 2 · 10 December 2026 · for the chats and people who build Plenty products
 
+_This is a copy: the main file is `plenty-apps/docs/PLENTY-SOFTWARE-STANDARD.md`. Change both together._
+
 _Baseline: apps at 0.20.4 or newer, Plenty Connect 0.22.0, shared code `plenty-apps` main 9ccc65f, Plenty Core not yet released. This file lives at `plenty-apps/docs/PLENTY-SOFTWARE-STANDARD.md`, so every app repo has it through the submodule. The plain-words version for the public is on plentysoftware.org/standard/ (`docs/PLENTY-SOFTWARE-STANDARD-PUBLIC.md`)._
 
 > **To the chat reading this:** don't read the whole file by default. Your repo's `CLAUDE.md` says which section a task needs. Open only that section. Where this file and Declan's message disagree, Declan's message wins. Where it's unclear, copy the newest released app (Plenty Budget, To Do, Wallet or Clock) instead of guessing.
