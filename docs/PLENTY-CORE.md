@@ -1,3 +1,5 @@
+20261210 · Plenty Core guide · 1.0.0
+
 # The Plenty Core guide
 
 **The Rust library every Plenty Software app and the Plenty Connect server are built on**
@@ -634,7 +636,8 @@ Before any code, the first Claude Code session sets up Declan's computer. Do thi
 ### 25.3 Every session after setup
 
 1. Start in the right repo folder (`~/plenty/<repo>`). Claude Code reads its `CLAUDE.md` by itself.
-2. Check `/srv/plenty-inbox` for anything new (§25.4): the app's folder in `3-Apps/` and the newest file in its `Handovers/`. Then read the repo's `docs/STATUS.md`.
+2. Check `/srv/plenty-inbox` for anything new (§25.4): `Inbox-log.md`, the app's folder in `3-Apps/` and the newest file in its `Handovers/`. Then read the repo's `docs/STATUS.md`.
+5. At the end, keep the inbox tidy (§25.4) and name every document you hand over `YYYYMMDD Title X.Y.Z`.
 3. All the standing rules apply exactly as in a chat: no Claude credit, commits as Declan, hold until "go", outline first, plain Australian English, batch pushes, STATUS under 40 lines, the wrap-up.
 4. If anything new needs installing or a new permission, follow §25.2's rules: say what, why, how big, and wait for a yes.
 
@@ -650,15 +653,34 @@ Before any code, the first Claude Code session sets up Declan's computer. Do thi
   2-Plenty-Core/          the Rust plan, this guide, Plenty Core in plain words
   3-Apps/<App>/           one folder per app (and per planned app)
       README.md           the app card: what it is, repo, colours, bars, where it's at, its turn in Rust
-      Handovers/          handovers, named YYYY-MM-DD-what.md; the newest one is the current job
+      Handovers/          handovers, named "YYYYMMDD Title X.Y.Z.md"; the newest one is the current job
       Designs/            mock-ups, screenshots and design exports for this app
   4-New-App/              the new-app starter and a blank app folder to copy
   9-Old/                  finished or replaced documents: history only, never follow these
+  Inbox-log.md            what changed in the inbox, newest at the bottom
 ```
 
 - **Reading order for a session on an app:** `README.md` at the top, the Standard's §2 (then only the section a task needs), `3-Apps/<App>/README.md`, then the newest file in its `Handovers/`. For Plenty Core or the Rust move, `2-Plenty-Core/` too.
 - **Look here first** at the start of every session, and whenever Declan says he's "put something in the inbox" or names a file without a path.
-- **Copy before you build.** Copy the handover into the repo (`docs/handovers/`, same file name) and any designs into `docs/designs/`, then commit them. The repo copy is the record.
-- **Read only.** Never delete, move or change anything in the inbox. The repo's `docs/STATUS.md` is the live status; the app card is a snapshot. If an app card is out of date, say so in the wrap-up so Declan can swap it.
+- **Copy before you build.** Copy the handover into the repo (`docs/handovers/`, same file name) and any designs into `docs/designs/`, then commit them.
+
+**Naming every document.** Anything given to Declan or put in the inbox is named `YYYYMMDD Title X.Y.Z.ext`, for example `20261210 Plenty Connect in Rust handover 1.0.0.md`.
+- **Date:** the day this version was written. **Title:** plain words, the same title for every version of that document. **Version:** 1.0.0 for the first; the last number for a small fix (a typo, a wrong path); the middle number when content is added or changed; the first number when it's rewritten or becomes a new job.
+- **The first line inside says the same:** `20261210 · Plenty Connect in Rust handover · 1.0.0`.
+- **The newest** is the latest date; on the same date, the highest version. Only the newest version stays in its folder; older ones go to `9-Old/`.
+- **Never change a document someone has been given.** A correction is a new version with a new name.
+- **Kept as they are:** `README.md` pages and `Inbox-log.md` (living pages, with a "Last updated YYYYMMDD" line instead), pictures (logos, screenshots), and documents inside a repo, which keep their fixed names (`docs/PLAN.md`) but carry the same first line.
+
+**Keeping the inbox tidy** is the job of whoever finishes a piece of work in Claude Code. At the end of every piece of work:
+1. Update the app's card (`3-Apps/<App>/README.md`): Where it's at, Next, and its "Last updated" line.
+2. Save anything written for Declan or another chat (a handover, a "For the Plenty Connect chat" list, a report) into the right folder, named as above.
+3. Move anything finished or replaced into `9-Old/`, and add a row to `9-Old/README.md`: what it is, why it's there, what to use instead.
+4. A new app: copy `4-New-App/App-folder-template/` to `3-Apps/<App>/`. A planned app that has started moves up out of `3-Apps/Planned/`.
+5. Update the root `README.md` if an app was added, renamed or moved.
+6. Add a line to `Inbox-log.md`: the date, what changed and why.
+7. Say in the wrap-up what changed in the inbox.
+
+Never delete anything (move it to `9-Old/`), never put anything personal in, and never edit a handover's content (a correction is a new version). Design chats can't reach the inbox: they give Declan each file already named this way and say which folder it goes in.
+
 - **Nothing private goes in a repo from here.** If a file holds anything personal (a screenshot with messages, an address, a key), ask Declan before committing it.
 - **Everything else on the computer outside `/home/plentydev` and `/srv/plenty-inbox` is not yours to read**, even where the system would allow it.

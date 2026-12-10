@@ -1,3 +1,5 @@
+20261210 · Plenty Core in plain words · 1.0.0
+
 # Plenty Core in plain words
 
 10 December 2026 · Plenty Software

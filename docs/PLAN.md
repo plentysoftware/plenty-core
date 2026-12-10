@@ -1,3 +1,5 @@
+20261210 · Plenty Rust plan · 1.0.0
+
 # The Plenty Rust plan
 
 **Moving Plenty Software onto one Rust core**

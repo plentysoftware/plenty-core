@@ -1,3 +1,5 @@
+20261210 · Plenty Software Standard · 2.0.0
+
 # The Plenty Software Standard
 
 **How everything Plenty Software makes is built, looks, reads and behaves**
@@ -78,6 +80,13 @@ _Baseline: apps at 0.20.4 or newer, Plenty Connect 0.22.0, shared code `plenty-a
 - **Releases:** 0.x is beta. Publish as soon as every check passes, without waiting for him. 1.0 and later: he tests first.
 - **Commands for him:** exact copy-paste with real values. If a value is missing, ask for that one value. Never write a placeholder.
 - **Style:** direct and short. Lead with what's done and what he needs to do. No subagents or parallel fan-out unless he asks.
+
+**Naming every document.** Anything given to Declan or put in the inbox is named `YYYYMMDD Title X.Y.Z.ext`, for example `20261210 Plenty Connect in Rust handover 1.0.0.md`.
+- **Date:** the day this version was written. **Title:** plain words, the same title for every version of that document. **Version:** 1.0.0 for the first; the last number for a small fix (a typo, a wrong path); the middle number when content is added or changed; the first number when it's rewritten or becomes a new job.
+- **The first line inside says the same:** `20261210 · Plenty Connect in Rust handover · 1.0.0`.
+- **The newest** is the latest date; on the same date, the highest version. Only the newest version stays in its folder; older ones go to `9-Old/`.
+- **Never change a document someone has been given.** A correction is a new version with a new name.
+- **Kept as they are:** `README.md` pages and `Inbox-log.md` (living pages, with a "Last updated YYYYMMDD" line instead), pictures (logos, screenshots), and documents inside a repo, which keep their fixed names (`docs/PLAN.md`) but carry the same first line.
 
 ---
 
@@ -459,7 +468,7 @@ Every app with Plenty Connect has these where they make sense.
 - **If a feature needs a server change:** say so plainly, build the app side with feature detection so it lights up by itself, and until then show "Your Plenty Connect server needs an update".
 - **The Plenty Connect chat** owns the server, the Plenty Connect app, the shared code, F-Droid, both websites and the organisation profile. It gathers every list and releases them together.
 - **Restock, Price Tracker, Maps and Little Joey** have their own chats. They get handover documents from the Plenty Connect chat.
-- **Where the work happens:** plans and designs in a normal Claude chat; the building in Claude Code on Declan's Fedora computer. Declan puts every handover and design into **`/srv/plenty-inbox`**: the Standard in `1-Standards/`, Plenty Core in `2-Plenty-Core/`, each app in `3-Apps/<App>/` (its card, `Handovers/` and `Designs/`), and Claude Code takes them from there into the repo (Plenty Core guide §25).
+- **Where the work happens:** plans and designs in a normal Claude chat; the building in Claude Code on Declan's Fedora computer. Declan puts every handover and design into **`/srv/plenty-inbox`**: the Standard in `1-Standards/`, Plenty Core in `2-Plenty-Core/`, each app in `3-Apps/<App>/` (its card, `Handovers/` and `Designs/`), and Claude Code takes them from there into the repo, and keeps the inbox tidy as it goes (Plenty Core guide §25.4).
 
 **Wrap-up after every piece of work:**
 - what was released (version and what changed)
