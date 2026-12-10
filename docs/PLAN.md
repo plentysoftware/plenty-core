@@ -316,6 +316,8 @@ Every piece of this plan (Plenty Core, the server, each rewrite, each new app) g
 2. **A handover.** When Declan is happy with the whole plan and every design, the chat writes one handover document. It holds everything Claude Code needs, because Claude Code can't see the chat, past chats or Claude's memory.
 3. **Build in Claude Code on Declan's computer (Fedora Linux).** All the coding, testing, building, pushing and releasing. Claude Code reads each repo's `CLAUDE.md` by itself, so every standing rule still applies.
 
+**Handing over:** Declan saves the handover (and any designs) into **`/srv/plenty-inbox`** on his computer, in a folder named after the project. Claude Code reads it from there and copies it into the repo (Plenty Core guide §25.4).
+
 If building turns up something the handover doesn't cover (a new screen, a changed design, a new setting), Claude Code stops, notes it in `docs/STATUS.md`, and Declan takes it back to a design chat.
 
 **Setting up Claude Code:** the first Claude Code session sets up the computer with Declan before any code. The agent tells him exactly what to do, one step at a time, with copy-paste commands for Fedora. Before every download or install it says what it is, why, how big and where from, and waits for a yes. It never runs `sudo` itself, explains every permission Claude Code asks for, turns off Claude's credit on commits first and proves it with a test commit, and writes down what was installed. The full list and the rules are in the Plenty Core guide, §25.

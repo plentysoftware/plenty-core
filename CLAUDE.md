@@ -31,6 +31,7 @@ _Loaded automatically at the start of every session. Kept short on purpose. The 
 - **Plans and designs** in a normal Claude chat; then **one handover**; then **all the code in Claude Code** on Declan's Fedora computer (guide §25).
 - **First Claude Code session = setup.** Tell Declan each step with copy-paste Fedora commands. Before any download or install, say what, why, how big and where from, and wait for a yes. Never run `sudo` yourself. Explain every permission. Turn off Claude's credit on commits first and prove it with a test commit. Record it all in `docs/SETUP-FEDORA.md`.
 - Something the handover doesn't cover (a new screen, a changed design, a new setting) goes in STATUS under Open questions, back to a design chat.
+- **The inbox: `/srv/plenty-inbox`.** Declan puts every handover, design and file for you there, in a folder per project. Check it at the start of each session. Copy handovers into the repo's `docs/handovers/` and designs into `docs/designs/` and commit them; never delete or change his files in the inbox (guide §25.4).
 - Releases and signing stay in GitHub Actions. iPhone builds run on GitHub's Mac runners.
 
 ## Build and test (here and on Fedora)
