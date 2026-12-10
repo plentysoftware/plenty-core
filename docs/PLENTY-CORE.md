@@ -603,7 +603,7 @@ Before any code, the first Claude Code session sets up Declan's computer. Do thi
 1. **Tell Declan exactly what to do, one step at a time.** Exact copy-paste commands for Fedora, with real values. If a value is missing, ask for that one value.
 2. **Check before installing.** Run the version checks first (`git --version`, `rustc --version`, and so on) and skip anything already there and new enough.
 3. **Before every download or install, say:** what it is, why it's needed, roughly how big it is, and where it comes from. Wait for his yes. Prefer Fedora's own packages (`sudo dnf install …`), then the tool's official installer. Never a script from anywhere else.
-4. **Never run `sudo` yourself.** Anything that needs the administrator password is given to Declan to run, with one line on why it needs it.
+4. **Never run `sudo` yourself** (the `plentydev` account can't anyway). Anything that needs the administrator password is given to Declan to run, with one line on why it needs it.
 5. **Explain every permission.** When Claude Code asks to read a folder, run a command or reach the internet, say in plain words what it's for. Suggest which ones to allow every time and which to keep asking about. Check Anthropic's current Claude Code docs for the exact setting names; never guess them.
 6. **Say what will happen on the computer:** disk space used, anything that runs in the background, anything that changes how the computer starts or connects.
 7. **Leave Fedora's protections on.** SELinux stays on, the firewall stays as it is. If something fails because of them, find the proper fix.
@@ -613,10 +613,10 @@ Before any code, the first Claude Code session sets up Declan's computer. Do thi
 
 | # | What | Why | Notes |
 |---|---|---|---|
-| 1 | Claude Code itself | The tool everything is built in | Anthropic's official install steps for Linux |
+| 1 | Claude Code itself, and its own account | The tool everything is built in | Installed from Anthropic's signed dnf repository. Claude Code runs as its own Linux account, `plentydev`, with no admin rights, so it can't see Declan's own files. Anything that needs `sudo` is run by Declan in his own account |
 | 2 | **Turn off Claude's credit on commits and pull requests** | Rule 1: no Claude credit anywhere. Claude Code adds a credit line to commits by default | Two layers, both for every project on the computer: `"attribution": {"commit": "", "pr": ""}` in `~/.claude/settings.json` (check the docs for the current name), and a global git `commit-msg` hook in `~/.config/git/hooks` that deletes any `Co-Authored-By` line naming Claude or anthropic.com, any "Generated with Claude Code" line and any `Claude-Session` line. Then make a test commit and show Declan `git log -1` |
 | 3 | `git` and the GitHub CLI (`gh`); `gh auth login` | Cloning, pushing, releases | Git name and email set to `Declan Plenty <support@plentysoftware.org>` |
-| 4 | A folder for everything: `~/plenty/` | One place for every repo | Clone each repo when its work starts, with submodules (`--recurse-submodules`). Mail and Maps are big: clone them shallow |
+| 4 | A folder for everything: `~/plenty/` (in `plentydev`'s home) | One place for every repo | Clone each repo when its work starts, with submodules (`--recurse-submodules`). Mail and Maps are big: clone them shallow |
 | 5 | Rust through `rustup` | Plenty Core, the apps, the server | `rust-toolchain.toml` in each repo picks the version |
 | 6 | Android: a JDK, the Android SDK command-line tools, the NDK, `cargo-ndk`, the four Android targets | Building and running apps on this computer | Several gigabytes: say how many before starting |
 | 7 | `adb` (`android-tools`) and the Pixel 6a | Installing builds on the phone, reading its logs | Declan turns on Developer options and USB debugging on the phone; explain each tap |
