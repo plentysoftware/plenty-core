@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<title>Plenty app layout · reference</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{
+    --navy:#0F1F3A; --navy2:#16294A; --navy3:#1E3560; --green:#0B6E4F; --gold:#F5C451; --stone:#F3F6F4;
+    --ink:#E9EEF5; --muted:#9FB0C8; --red:#FF6B6B;
+    /* the example app */
+    --app:#0B6E4F; --accent:#F5C451; --on-accent:#0F1F3A;
+    --black:#000; --card:#161618; --card2:#1F1F22; --line:#2A2A2E; --txt:#F4F4F5; --txt2:#A1A1AA;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--navy);color:var(--ink);font:15px/1.5 "Inter","Segoe UI",Roboto,system-ui,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .page{width:1120px;height:1000px;overflow:hidden;margin:0 auto;padding:40px 48px;break-after:page;page-break-after:always;position:relative}
+  .page:last-child{break-after:auto}
+  h1{font-size:34px;line-height:1.15;margin:0 0 6px;color:#fff}
+  h2{font-size:26px;margin:0 0 4px;color:#fff}
+  h3{font-size:15px;margin:18px 0 6px;color:var(--gold);text-transform:uppercase;letter-spacing:.06em}
+  p{margin:0 0 10px}
+  .lead{color:var(--muted);margin-bottom:22px}
+  .pnum{position:absolute;top:44px;right:48px;color:var(--muted);font-size:13px}
+  .row{display:flex;gap:40px;align-items:flex-start}
+  .notes{flex:1;min-width:0}
+  ol.call{list-style:none;padding:0;margin:0;counter-reset:c}
+  ol.call li{position:relative;padding:0 0 9px 36px;counter-increment:c}
+  ol.call li::before{content:counter(c);position:absolute;left:0;top:1px;width:24px;height:24px;border-radius:12px;background:var(--gold);color:var(--navy);font-weight:700;font-size:13px;display:grid;place-items:center}
+  ol.call li b{color:#fff}
+  ul.tight{margin:0;padding-left:18px} ul.tight li{margin-bottom:5px}
+  .box ul.tight li:has(> b:first-child:only-of-type), .chk li{list-style:none;margin-left:-18px}
+  .box{background:var(--navy2);border:1px solid var(--navy3);border-radius:16px;padding:16px 18px;margin-bottom:14px}
+  .never{border-color:#5a2a35;background:#2a1a24}
+  .never b{color:var(--red)}
+  .tag{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--navy3);color:var(--ink);font-size:12px;margin-right:4px}
+  table{border-collapse:collapse;width:100%;font-size:14px}
+  td,th{text-align:left;padding:6px 8px;border-bottom:1px solid var(--navy3);vertical-align:top}
+  th{color:var(--gold);font-weight:600}
+  code{background:var(--navy3);padding:1px 6px;border-radius:6px;font-size:13px;color:#fff}
+
+  /* ---------- the phone ---------- */
+  .phone{width:340px;flex:none;background:var(--black);border:9px solid #2b2b30;border-radius:44px;overflow:hidden;position:relative;color:var(--txt);font-size:14px}
+  .phone.tall{height:760px} .phone.short{height:690px}
+  .status{height:26px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:12px;font-weight:600;color:#fff}
+  .topbar{background:var(--app);border-radius:0 0 24px 24px;padding-bottom:12px}
+  .tb{height:52px;display:flex;align-items:center;padding:0 8px 0 18px;gap:2px}
+  .tb .title{flex:1;font-size:21px;font-weight:650;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ib{width:40px;height:40px;display:grid;place-items:center;border-radius:20px;color:#fff;flex:none}
+  .ib svg{width:22px;height:22px}
+  .search{margin:2px 14px 0;height:42px;border-radius:21px;background:rgba(255,255,255,.16);display:flex;align-items:center;gap:10px;padding:0 14px;color:rgba(255,255,255,.85)}
+  .search svg{width:18px;height:18px}
+  .chips{display:flex;gap:8px;padding:10px 14px 0}
+  .chip{height:32px;padding:0 14px;border-radius:16px;border:1.5px solid rgba(255,255,255,.55);color:#fff;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:550}
+  .chip.on{background:#fff;color:var(--app);border-color:#fff}
+  .chip svg{width:15px;height:15px}
+  .content{padding:12px 14px}
+  .label{color:var(--txt2);font-size:12.5px;font-weight:600;margin:6px 4px 8px;letter-spacing:.02em}
+  .card{background:var(--card);border-radius:18px;padding:12px 14px;margin-bottom:10px;display:flex;align-items:center;gap:12px}
+  .card .t{font-weight:600} .card .s{color:var(--txt2);font-size:12.5px}
+  .card .grow{flex:1;min-width:0}
+  .tick{width:24px;height:24px;border-radius:12px;border:2px solid #555;flex:none}
+  .tick.done{background:var(--accent);border-color:var(--accent);display:grid;place-items:center;color:var(--on-accent)}
+  .tick.done svg{width:15px;height:15px}
+  .pin{display:flex;gap:8px;padding:12px 14px 0}
+  .pinned{flex:1;background:var(--card);border-radius:14px;padding:8px 10px;font-size:12.5px;display:flex;gap:6px;align-items:center}
+  .pinned svg{width:14px;height:14px;color:var(--accent)}
+  .fab{position:absolute;right:20px;bottom:96px;width:58px;height:58px;border-radius:20px;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+  .fab svg{width:28px;height:28px}
+  .bottombar{position:absolute;left:0;right:0;bottom:0;background:var(--app);border-radius:24px 24px 0 0;height:84px;display:flex;justify-content:space-around;align-items:flex-start;padding-top:10px}
+  .tab{display:flex;flex-direction:column;align-items:center;gap:4px;color:rgba(255,255,255,.82);font-size:12px;font-weight:550;width:80px;text-align:center}
+  .tab .pill{width:58px;height:32px;border-radius:16px;display:grid;place-items:center}
+  .tab.on{color:#fff} .tab.on .pill{background:rgba(255,255,255,.24)}
+  .tab svg{width:22px;height:22px}
+  .snack{position:absolute;left:14px;right:14px;bottom:96px;background:#2A2A2E;border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;font-size:13.5px}
+  .snack b{color:var(--accent)}
+  .callout{position:absolute;width:24px;height:24px;border-radius:12px;background:var(--gold);color:var(--navy);font-weight:800;font-size:13px;display:grid;place-items:center;box-shadow:0 0 0 3px var(--navy);z-index:5}
+
+  /* settings */
+  .sgroup{background:var(--card);border-radius:18px;margin-bottom:10px;overflow:hidden;position:relative}
+  .srow{height:50px;display:flex;align-items:center;gap:14px;padding:0 14px;border-top:1px solid var(--line)}
+  .srow:first-child{border-top:0}
+  .srow svg.i{width:21px;height:21px;color:var(--accent);flex:none}
+  .srow .n{flex:1;font-weight:550}
+  .srow .v{color:var(--txt2);font-size:13px}
+  .srow svg.c{width:16px;height:16px;color:#666}
+  .slabel{color:var(--txt2);font-size:12.5px;font-weight:600;margin:12px 6px 6px}
+  .own{border:2px dashed #5b6b88;background:transparent}
+  .own .srow{color:#c9d3e3}
+  .head{background:var(--card);border-radius:18px;padding:16px;text-align:center;margin-bottom:12px}
+  .head .ic{width:52px;height:52px;border-radius:16px;background:var(--app);display:grid;place-items:center;margin:0 auto 8px;color:#fff}
+  .head .ic svg{width:28px;height:28px}
+  .head .ht{font-weight:700;font-size:16px}
+  .head .hd{color:var(--txt2);font-size:12.5px}
+  .sw{width:42px;height:24px;border-radius:12px;background:var(--accent);position:relative;flex:none}
+  .sw::after{content:"";position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:9px;background:var(--on-accent)}
+  .sw.off{background:#3a3a3f} .sw.off::after{left:3px;right:auto;background:#999}
+  .dot{width:20px;height:20px;border-radius:10px;border:2px solid #fff}
+  .gnum{position:absolute;left:-36px;top:12px}
+
+  /* dialog + parts */
+  .dim{position:absolute;inset:0;background:rgba(0,0,0,.62);z-index:3}
+  .dialog{position:absolute;left:22px;right:22px;top:220px;background:#1C1C1F;border-radius:24px;padding:22px 20px 16px;z-index:4}
+  .dialog .dt{font-size:19px;font-weight:650;margin-bottom:8px}
+  .dialog .dx{color:var(--txt2);font-size:13.5px;margin-bottom:14px}
+  .field{border:1.5px solid var(--accent);border-radius:12px;height:46px;display:flex;align-items:center;padding:0 12px;margin-bottom:18px;color:#fff}
+  .btns{display:flex;justify-content:flex-end;gap:10px}
+  .btn{height:42px;padding:0 20px;border-radius:21px;display:flex;align-items:center;font-weight:650;font-size:14px}
+  .btn.main{background:var(--accent);color:var(--on-accent)}
+  .btn.out{border:1.5px solid #6b6b72;color:#fff}
+  .btn.red{color:var(--red)}
+  .btn span svg{width:22px;height:22px;display:block}
+  .btn.full{justify-content:center;width:100%;margin-bottom:10px}
+  .parts{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .part{background:#000;border-radius:16px;padding:14px;color:var(--txt)}
+  .part .cap{color:var(--muted);font-size:12px;margin-top:8px}
+  .info{width:28px;height:28px;border-radius:14px;border:1.5px solid var(--txt2);display:inline-grid;place-items:center;color:var(--txt2);font-size:14px;font-weight:700}
+  .strip{border-radius:20px;overflow:hidden;background:#000;margin-bottom:10px}
+  .first{padding:40px 26px;text-align:center}
+  .first .bigic{width:84px;height:84px;border-radius:26px;background:var(--app);display:grid;place-items:center;margin:20px auto 14px;color:#fff}
+  .first .bigic svg{width:46px;height:46px}
+  .first h4{font-size:24px;margin:0 0 6px}
+  .first .promise{color:var(--txt2);font-size:13.5px;margin:0 auto 34px;max-width:260px}
+  .empty{text-align:center;padding:90px 30px 0;color:var(--txt2)}
+  .empty .t{color:var(--txt);font-weight:600;font-size:16px;margin-bottom:6px}
+  .logos{display:flex;gap:14px;margin-bottom:22px}
+  .logos svg{width:72px;height:72px;border-radius:18px;box-shadow:0 0 0 1.5px #34507f}
+  .legend{display:flex;gap:16px;flex-wrap:wrap}
+  .sw2{display:flex;align-items:center;gap:12px;font-size:14px;width:100%}
+  .sw2 i{flex:none;width:28px;height:28px;border-radius:8px;display:inline-block;border:1px solid #fff3}
+  @page{size:1120px 1000px;margin:0}
+  .pw{position:relative;padding:0 30px;flex:none}
+  .p4 .pw,.p7 .pw{zoom:.84}
+  .ln{position:absolute;height:2px;background:var(--gold);opacity:.75;z-index:4}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></symbol>
+  <symbol id="filter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></symbol>
+  <symbol id="sort" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h12M4 12h9M4 17h6M18 9v11M15 17l3 3 3-3"/></symbol>
+  <symbol id="more" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></symbol>
+  <symbol id="cog" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5l1.6 2.3 2.7-.7.7 2.7 2.6 1-1 2.6L20.5 12l-1.9 1.6 1 2.6-2.6 1-.7 2.7-2.7-.7L12 21.5l-1.6-2.3-2.7.7-.7-2.7-2.6-1 1-2.6L3.5 12l1.9-1.6-1-2.6 2.6-1 .7-2.7 2.7.7z"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H5M11 5l-7 7 7 7"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="cart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2.5l2.2 11h10.6L20.5 8H7"/><circle cx="9.5" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></symbol>
+  <symbol id="star" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="sync" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.3-4.5M4 4v4h4M4 13a8 8 0 0 0 14.3 4.5M20 20v-4h-4"/></symbol>
+  <symbol id="data" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></symbol>
+  <symbol id="backup" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8M12 12v8M9 15l3-3 3 3"/></symbol>
+  <symbol id="bin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
+  <symbol id="bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol>
+  <symbol id="palette" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.6-1 1.1-2-.6-1.1.2-2.4 1.4-2.4H17a4 4 0 0 0 4-4C21 7 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10.5" cy="7.5" r="1.2" fill="currentColor"/><circle cx="15" cy="7.5" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="a11y" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="4.5" r="1.8" fill="currentColor"/><path d="M5 8.5l7 1.5 7-1.5M12 10v4.5M12 14.5l-3.5 6M12 14.5l3.5 6"/></symbol>
+  <symbol id="lang" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h9M8.5 3v2M6 5c.7 3 3 6 6 7.5M11 5c-.8 3.5-3.4 6.5-7 8M13 21l4-9 4 9M14.5 18h5"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+  <symbol id="key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l2.5 2.5M14.5 8.5L17 11"/></symbol>
+  <symbol id="help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.2-2.5 4"/><circle cx="12" cy="17.3" r=".9" fill="currentColor"/></symbol>
+  <symbol id="feedback" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="about" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".9" fill="currentColor"/></symbol>
+  <symbol id="archive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4.5" rx="1"/><path d="M5 8.5V20h14V8.5M10 12.5h4"/></symbol>
+  <symbol id="leaf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14zM5 19l7-7"/></symbol>
+  <symbol id="phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+  <symbol id="signal" viewBox="0 0 24 24" fill="currentColor"><path d="M2 20h3v-4H2zM7 20h3v-8H7zM12 20h3V8h-3zM17 20h3V4h-3z"/></symbol>
+ </defs>
+</svg>
+
+<!-- ======================= PAGE 1: cover ======================= -->
+<section class="page">
+  <div class="logos"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Plenty Software"><title>Plenty Software</title><rect width="120" height="120" rx="30" fill="#0F1F3A"/><g transform="translate(60 60) scale(0.86) translate(-60 -60)"><path d="M60 14l36 12v32c0 24-15 40-36 48-21-8-36-24-36-48V26z" fill="none" stroke="#F3F6F4" stroke-width="7" stroke-linejoin="round"/><path d="M60 14l36 12v32c0 24-15 40-36 48-21-8-36-24-36-48V26z" fill="#0F1F3A"/><path d="M24 26l36-12 36 12v30c-6 7-12 7-18 0-6 7-12 7-18 0-6 7-12 7-18 0-6 7-12 7-18 0z" fill="#0B6E4F"/><path d="M60 94V40M60 70L44 54M60 60l16-16M44 54V44M60 80l14-12" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="60" cy="36" r="7" fill="#FFFFFF"/><circle cx="44" cy="40" r="7" fill="#FFFFFF"/><circle cx="78" cy="42" r="7" fill="#FFFFFF"/><circle cx="76" cy="66" r="6" fill="#FFFFFF"/></g></svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Plenty Apps"><title>Plenty Apps</title><rect width="120" height="120" rx="30" fill="#0F1F3A"/><g transform="rotate(-8 60 60)"><rect x="13.5" y="13.5" width="25" height="25" rx="7" fill="#0B6E4F"/><rect x="47.5" y="13.5" width="25" height="25" rx="7" fill="#1B3358"/><rect x="81.5" y="13.5" width="25" height="25" rx="7" fill="#F5C451"/><rect x="13.5" y="47.5" width="25" height="25" rx="7" fill="#1B3358"/><rect x="81.5" y="47.5" width="25" height="25" rx="7" fill="#0B6E4F"/><rect x="13.5" y="81.5" width="25" height="25" rx="7" fill="#F5C451"/><rect x="47.5" y="81.5" width="25" height="25" rx="7" fill="#1B3358"/><rect x="81.5" y="81.5" width="25" height="25" rx="7" fill="#0B6E4F"/></g><g transform="translate(60 60) scale(0.42) translate(-60 -60)"><path d="M60 14l36 12v32c0 24-15 40-36 48-21-8-36-24-36-48V26z" fill="none" stroke="#F3F6F4" stroke-width="8" stroke-linejoin="round"/><path d="M60 14l36 12v32c0 24-15 40-36 48-21-8-36-24-36-48V26z" fill="#0F1F3A"/><path d="M24 26l36-12 36 12v30c-6 7-12 7-18 0-6 7-12 7-18 0-6 7-12 7-18 0-6 7-12 7-18 0z" fill="#0B6E4F"/><path d="M60 94V40M60 70L44 54M60 60l16-16M44 54V44M60 80l14-12" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="60" cy="36" r="7" fill="#FFFFFF"/><circle cx="44" cy="40" r="7" fill="#FFFFFF"/><circle cx="78" cy="42" r="7" fill="#FFFFFF"/><circle cx="76" cy="66" r="6" fill="#FFFFFF"/></g></svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Plenty Connect"><title>Plenty Connect</title><rect width="120" height="120" rx="30" fill="#0F1F3A"/><path d="M80.50 24.49A41 41 0 0 1 56.43 100.84" stroke="#0B6E4F" stroke-width="6.5" stroke-linecap="round" fill="none"/><path d="M50.08 99.78L57.46 108.41L58.25 93.48z" fill="#0B6E4F" stroke="#0B6E4F" stroke-width="2" stroke-linejoin="round"/><path d="M39.50 95.51A41 41 0 0 1 63.57 19.16" stroke="#0B6E4F" stroke-width="6.5" stroke-linecap="round" fill="none"/><path d="M69.92 20.22L62.54 11.59L61.75 26.52z" fill="#0B6E4F" stroke="#0B6E4F" stroke-width="2" stroke-linejoin="round"/><g transform="translate(60 61) scale(0.52) translate(-60 -60)"><path d="M60 14l36 12v32c0 24-15 40-36 48-21-8-36-24-36-48V26z" fill="none" stroke="#F3F6F4" stroke-width="8" stroke-linejoin="round"/><path d="M60 14l36 12v32c0 24-15 40-36 48-21-8-36-24-36-48V26z" fill="#0F1F3A"/><path d="M24 26l36-12 36 12v30c-6 7-12 7-18 0-6 7-12 7-18 0-6 7-12 7-18 0-6 7-12 7-18 0z" fill="#0B6E4F"/><path d="M60 94V40M60 70L44 54M60 60l16-16M44 54V44M60 80l14-12" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="60" cy="36" r="7" fill="#FFFFFF"/><circle cx="44" cy="40" r="7" fill="#FFFFFF"/><circle cx="78" cy="42" r="7" fill="#FFFFFF"/><circle cx="76" cy="66" r="6" fill="#FFFFFF"/></g><rect x="70" y="70" width="32" height="32" rx="10" fill="#F5C451" stroke="#0F1F3A" stroke-width="4"/><rect x="76.5" y="77.0" width="19" height="7" rx="2.2" fill="#0F1F3A"/><circle cx="80.3" cy="80.5" r="1.1" fill="#F5C451"/><path d="M85.0 80.5h7.2" stroke="#F5C451" stroke-width="1.1" stroke-linecap="round"/><rect x="76.5" y="87.5" width="19" height="7" rx="2.2" fill="#0F1F3A"/><circle cx="80.3" cy="91.0" r="1.1" fill="#F5C451"/><path d="M85.0 91.0h7.2" stroke="#F5C451" stroke-width="1.1" stroke-linecap="round"/></svg></div>
+  <h1>How a Plenty app looks</h1>
+  <p class="lead">The layout every Plenty app follows: the top bar, the bottom bar, where Settings lives, what Settings looks like and the order it's in. Give this to every chat or Claude Code session that builds or updates a Plenty app. It goes with the Plenty Software Standard (§5 Look, §7 Building blocks, §8 Settings). If the two ever disagree, the Standard wins and this sheet gets fixed.</p>
+
+  <div class="row" style="gap:28px">
+    <div class="notes">
+      <h3>What's in here</h3>
+      <table>
+        <tr><td>2</td><td><b>The main screen</b>: top bar, title, icons, the cog, search, chips, cards, the main button, the bottom bar</td></tr>
+        <tr><td>3</td><td><b>Bars in other places</b>: sub-screens, selecting, apps with no bottom bar</td></tr>
+        <tr><td>4</td><td><b>Settings</b>: the main page and its fixed order</td></tr>
+        <tr><td>5</td><td><b>A Settings sub-page</b>: header card, values, switches</td></tr>
+        <tr><td>6</td><td><b>Dialogs, messages and buttons</b></td></tr>
+        <tr><td>7</td><td><b>First open and empty screens</b></td></tr>
+        <tr><td>8</td><td><b>The checklist</b> to run before handing anything over</td></tr>
+      </table>
+      <h3>About the example</h3>
+      <p>The screens use a made-up app called <b>Example</b>, with a Today / Lists / Shopping bottom bar. It's drawn in the Plenty Software colours so it's easy to read. A real app uses <b>its own app colour and accent</b> (Standard §18), always in the same places.</p>
+    </div>
+    <div class="notes">
+      <h3>Two colours, two jobs</h3>
+      <div class="box">
+        <div class="legend">
+          <span class="sw2"><i style="background:var(--app)"></i><span><b>App colour</b>: the top bar, the bottom bar and the icon. Never buttons.</span></span>
+          <span class="sw2"><i style="background:var(--accent)"></i><span><b>Accent</b>: things you press (main button, switches, chosen values). Never bars.</span></span>
+          <span class="sw2"><i style="background:#000"></i><span><b>True black</b> is the default theme. Light and dark are in Make it yours.</span></span>
+          <span class="sw2"><i style="background:var(--red)"></i><span><b>Red</b> only for Delete, Reset and Leave, as text, never a filled button.</span></span>
+        </div>
+      </div>
+      <h3>Sizes</h3>
+      <ul class="tight">
+        <li>Every button and row is at least <b>48dp</b> to tap, ⓘ buttons included.</li>
+        <li>Sizes, colours and corners come from the shared code (<code>PlentyTheme</code>, <code>PlentyUi</code>), never typed into an app.</li>
+        <li>Every screen works small, normal, tablet, sideways, at the biggest text size and in dim dark. Text wraps; nothing is cut off.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="pnum">Plenty Software · 10 December 2026 · page 1</div>
+</section>
+
+<!-- ======================= PAGE 2: main screen ======================= -->
+<section class="page">
+  <h2>The main screen</h2>
+  <p class="lead">Every app's main screen is built the same way, from the top of the screen to the bottom.</p>
+  <div class="row">
+    <div class="phone tall">
+      <div class="topbar">
+        <div class="status" data-c="6" data-p="right"><span>10:30</span><svg width="16" height="14"><use href="#signal"/></svg></div>
+        <div class="tb">
+          <div class="title" data-c="1" data-p="left">Today</div>
+          <div class="ib" data-c="2" data-p="above"><svg><use href="#filter"/></svg></div>
+          <div class="ib"><svg><use href="#sort"/></svg></div>
+          <div class="ib"><svg><use href="#more"/></svg></div>
+          <div class="ib" data-c="3" data-p="right"><svg><use href="#cog"/></svg></div>
+        </div>
+        <div class="search" data-c="4" data-p="left"><svg><use href="#search"/></svg>Search to-dos</div>
+        <div class="chips" data-c="5" data-p="left"><div class="chip on">All</div><div class="chip"><svg><use href="#star"/></svg>Starred</div><div class="chip">Archived</div></div>
+      </div>
+      <div class="pin" data-c="7" data-p="left"><div class="pinned"><svg><use href="#star"/></svg>Bins out Tuesday</div><div class="pinned"><svg><use href="#star"/></svg>Rego due</div></div>
+      <div class="content">
+        <div class="label">This morning</div>
+        <div class="card"><div class="tick"></div><div class="grow"><div class="t">Book the car service</div><div class="s">Due 9:00 · Errands</div></div></div>
+        <div class="card"><div class="tick done"><svg><use href="#check"/></svg></div><div class="grow"><div class="t" style="text-decoration:line-through;color:var(--txt2)">Feed Lexi</div><div class="s">Home</div></div></div>
+        <div class="label">Later</div>
+        <div class="card"><div class="tick"></div><div class="grow"><div class="t">Call the plumber</div><div class="s">Home</div></div></div>
+      </div>
+      <div class="fab" data-c="8" data-p="right"><svg><use href="#plus"/></svg></div>
+      <div class="bottombar" data-c="9" data-p="right">
+        <div class="tab on" data-c="10" data-p="left"><div class="pill"><svg><use href="#sun"/></svg></div>Today</div>
+        <div class="tab"><div class="pill"><svg><use href="#list"/></svg></div>Lists</div>
+        <div class="tab"><div class="pill"><svg><use href="#cart"/></svg></div>Shopping</div>
+      </div>
+    </div>
+    <div class="notes">
+      <ol class="call">
+        <li><b>Title</b>, on the left, in plain words. On the main screen it's the <b>tab's name</b> ("Today"), not the app's name.</li>
+        <li><b>Icons for this screen only</b>, in this order when present: search, filter (funnel), sort, options (⋮). Leave out any that don't apply. Here search is a bar (4), so there's no search icon.</li>
+        <li><b>The Settings cog</b>: always top right, always a gear, always the <b>last</b> icon. It's on the main screen of every tab. Settings is never a tab.</li>
+        <li><b>Search bar</b> inside the top bar, wherever there's something to search. It says what it searches ("Search to-dos").</li>
+        <li><b>Filter chips</b> (optional) sit in the top bar. The chosen chip is filled.</li>
+        <li><b>The top bar</b>: app colour, edge to edge, behind the status bar, with <b>curved bottom corners</b>. No light/dark toggle, ever.</li>
+        <li><b>Pinned things</b> (optional) sit on the plain background just under the bar. Then the <b>content</b>: rounded cards with space between them, grouped under small grey labels.</li>
+        <li><b>One main action</b> per screen, in the <b>accent</b>: a rounded + at the bottom right, above the bottom bar. (On a form, a full-width button at the foot instead.)</li>
+        <li><b>The bottom bar</b>: app colour, touching the screen's edges, curved <b>top</b> corners. 3 to 5 tabs, each with an icon <b>and</b> a label. Labels wrap rather than cut off. It hides when the keyboard is up and never covers the last row.</li>
+        <li><b>The tab you're on</b> has a filled pill behind its icon, so it reads without colour. Tabs are named after what people do there (Today, Lists, Shopping).</li>
+      </ol>
+    </div>
+  </div>
+  <div class="pnum">page 2</div>
+</section>
+
+<!-- ======================= PAGE 3: bars elsewhere ======================= -->
+<section class="page">
+  <h2>Bars in other places</h2>
+  <p class="lead">The same top bar, changed only where it has to be.</p>
+  <div class="row" style="gap:36px">
+    <div style="width:360px;flex:none">
+      <h3>A sub-screen (a list, a thing's own screen)</h3>
+      <div class="strip"><div class="topbar" style="padding-bottom:12px"><div class="status"><span>10:30</span><svg width="16" height="14"><use href="#signal"/></svg></div>
+        <div class="tb" style="padding-left:6px"><div class="ib"><svg><use href="#back"/></svg></div><div class="title" style="padding-left:4px">Groceries</div><div class="ib"><svg><use href="#search"/></svg></div><div class="ib"><svg><use href="#more"/></svg></div></div></div></div>
+      <ul class="tight"><li>The <b>back arrow</b> goes at the far left. Nothing else moves.</li><li>Title is the thing's name. The most-used actions are icons; the rest go under ⋮.</li><li>No cog on sub-screens: Settings is reached from the main screen.</li><li>Editing saves by itself or with one clear Save. Leaving with unsaved changes asks once.</li></ul>
+
+      <h3>Selecting (after a long-press)</h3>
+      <div class="strip"><div class="topbar" style="padding-bottom:12px"><div class="status"><span>10:30</span><svg width="16" height="14"><use href="#signal"/></svg></div>
+        <div class="tb" style="padding-left:6px"><div class="ib"><svg><use href="#close"/></svg></div><div class="title" style="padding-left:4px">2 selected</div><div class="ib"><svg><use href="#archive"/></svg></div><div class="ib"><svg><use href="#bin"/></svg></div><div class="ib"><svg><use href="#more"/></svg></div></div></div></div>
+      <ul class="tight"><li>The top bar turns into the selection's actions, with a count. ✕ ends selecting.</li><li>Tap opens; long-press selects. Swiping is optional, can be turned off in Accessibility, and anything a swipe does can be done another way.</li></ul>
+    </div>
+    <div class="notes">
+      <h3>Apps that are one list or one tool: no bottom bar</h3>
+      <div class="strip" style="max-width:360px"><div class="topbar" style="padding-bottom:12px"><div class="status"><span>10:30</span><svg width="16" height="14"><use href="#signal"/></svg></div>
+        <div class="tb"><div class="title">Wallet</div><div class="ib"><svg><use href="#sort"/></svg></div><div class="ib"><svg><use href="#cog"/></svg></div></div>
+        <div class="search"><svg><use href="#search"/></svg>Search cards</div>
+        <div class="chips"><div class="chip on">All</div><div class="chip">Loyalty</div><div class="chip">Archived</div></div></div></div>
+      <p>Wallet and Voice Recorder switch with chips in the top bar; Calculator switches by tapping its title. Everything else has a bottom bar.</p>
+
+      <h3>Bottom bars in the family</h3>
+      <table>
+        <tr><th>App</th><th>Tabs</th></tr>
+        <tr><td>To Do</td><td>Today / Lists / Shopping (Shopping only with a shopping list)</td></tr>
+        <tr><td>Plants</td><td>Today / Plants / Scan / Tools</td></tr>
+        <tr><td>Weather</td><td>Today / Hourly / Week / Radar / Alerts</td></tr>
+        <tr><td>Clock</td><td>Alarms / World / Timer / Stopwatch</td></tr>
+        <tr><td>Wallet, Voice Recorder, Calculator</td><td>none (chips or the title)</td></tr>
+      </table>
+      <div class="box never" style="margin-top:14px"><b>Exceptions Declan has agreed to</b>, and only these: Price Tracker has a Settings tab; Mail keeps the Settings tab it inherited from Thunderbird. Every other app reaches Settings from the cog.</div>
+    </div>
+  </div>
+  <div class="pnum">page 3</div>
+</section>
+
+<!-- ======================= PAGE 4: settings main ======================= -->
+<section class="page p4">
+  <h2>Settings: the main page</h2>
+  <p class="lead">Opens from the cog. Identical in every app, built by <code>SharedPages.main(...)</code>. The order is fixed and the screens check enforces it. Shown here as the top of the page, then scrolled down.</p>
+  <div class="row" style="gap:22px">
+    <div class="phone tall" style="height:830px">
+      <div class="topbar">
+        <div class="status"><span>10:30</span><svg width="16" height="14"><use href="#signal"/></svg></div>
+        <div class="tb" style="padding-left:6px"><div class="ib"><svg><use href="#back"/></svg></div><div class="title" style="padding-left:4px">Settings</div></div>
+        <div class="search"><svg><use href="#search"/></svg>Search settings</div>
+      </div>
+      <div class="content">
+        <div class="head" style="padding:12px"><div class="ic" style="width:40px;height:40px;border-radius:12px"><svg style="width:22px;height:22px"><use href="#check"/></svg></div><div class="ht">Example</div><div class="hd">How it looks, syncs and keeps your things</div></div>
+        <div data-c="1" data-p="left" class="sgroup"><div class="srow"><svg class="i"><use href="#sync"/></svg><span class="n">Plenty Connect</span><svg class="c"><use href="#chev"/></svg></div><div class="srow"><svg class="i"><use href="#sync"/></svg><span class="n">Other ways to sync</span><svg class="c"><use href="#chev"/></svg></div></div>
+        <div data-c="2" data-p="left" class="sgroup"><div class="srow"><svg class="i"><use href="#data"/></svg><span class="n">Your data</span><svg class="c"><use href="#chev"/></svg></div><div class="srow"><svg class="i"><use href="#backup"/></svg><span class="n">Backups</span><svg class="c"><use href="#chev"/></svg></div><div class="srow"><svg class="i"><use href="#bin"/></svg><span class="n">Recycle bin</span></div></div>
+        <div class="slabel">Example</div>
+        <div data-c="3" data-p="left" class="sgroup own"><div class="srow"><svg class="i"><use href="#list"/></svg><span class="n">Lists</span><svg class="c"><use href="#chev"/></svg></div><div class="srow"><svg class="i"><use href="#cart"/></svg><span class="n">Shopping</span><svg class="c"><use href="#chev"/></svg></div></div>
+        <div data-c="4" data-p="left" class="sgroup"><div class="srow"><svg class="i"><use href="#bell"/></svg><span class="n">Notifications</span><svg class="c"><use href="#chev"/></svg></div></div>
+        <div data-c="5" data-p="left" class="sgroup"><div class="srow"><svg class="i"><use href="#shield"/></svg><span class="n">Permissions</span><svg class="c"><use href="#chev"/></svg></div></div>
+      </div>
+    </div>
+    <div class="phone tall" style="height:830px">
+      <div class="topbar">
+        <div class="status"><span>10:30</span><svg width="16" height="14"><use href="#signal"/></svg></div>
+        <div class="tb" style="padding-left:6px"><div class="ib"><svg><use href="#back"/></svg></div><div class="title" style="padding-left:4px">Settings</div></div>
+        <div class="search"><svg><use href="#search"/></svg>Search settings</div>
+      </div>
+      <div class="content">
+        <div class="slabel" style="margin-top:4px">Look and feel</div>
+        <div data-c="6" data-p="left" class="sgroup"><div class="srow"><svg class="i"><use href="#palette"/></svg><span class="n">Make it yours</span><svg class="c"><use href="#chev"/></svg></div><div class="srow"><svg class="i"><use href="#a11y"/></svg><span class="n">Accessibility</span><svg class="c"><use href="#chev"/></svg></div><div class="srow"><svg class="i"><use href="#lang"/></svg><span class="n">Language and region</span><svg class="c"><use href="#chev"/></svg></div><div class="srow"><svg class="i"><use href="#globe"/></svg><span class="n">Format</span><svg class="c"><use href="#chev"/></svg></div></div>
+        <div data-c="7" data-p="left" class="sgroup"><div class="srow"><svg class="i"><use href="#lock"/></svg><span class="n">Privacy and security</span><svg class="c"><use href="#chev"/></svg></div></div>
+        <div data-c="8" data-p="left" class="sgroup"><div class="srow"><svg class="i"><use href="#key"/></svg><span class="n">Advanced</span><svg class="c"><use href="#chev"/></svg></div></div>
+        <div class="slabel">Help and About</div>
+        <div data-c="9" data-p="left" class="sgroup"><div class="srow"><svg class="i"><use href="#help"/></svg><span class="n">Help</span></div><div class="srow"><svg class="i"><use href="#feedback"/></svg><span class="n">Send feedback</span></div><div class="srow"><svg class="i"><use href="#about"/></svg><span class="n">About</span><svg class="c"><use href="#chev"/></svg></div></div>
+      </div>
+    </div>
+    <div class="notes" style="font-size:14px">
+      <ol class="call">
+        <li><b>Plenty Connect</b> · Other ways to sync</li>
+        <li><b>Your data</b> · Backups · Recycle bin</li>
+        <li><b>The app's own sections</b> (only here)</li>
+        <li><b>Notifications</b> (reminders inside; Android's settings last)</li>
+        <li><b>Permissions</b> (its own row, never inside Notifications)</li>
+        <li><b>Look and feel</b>: Make it yours · Accessibility · Language and region · Format</li>
+        <li><b>Privacy and security</b></li>
+        <li><b>Advanced</b> (only if the app has real advanced settings)</li>
+        <li><b>Help and About</b>: Help · Send feedback · About</li>
+      </ol>
+      <div class="box" style="margin-top:8px;font-size:13.5px">
+        <ul class="tight">
+          <li>Apps without Plenty Connect skip group 1. Other ways to sync shows only once the app has one.</li>
+          <li>Permissions is hidden only when the app needs none (Calculator).</li>
+          <li>Only "Look and feel" and "Help and About" have labels. The app's own sections may have one.</li>
+          <li>Search bar at the top; no words under rows; icons in the accent; › on rows that open a page.</li>
+          <li>No cog in here: the back arrow returns to the app.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="pnum">page 4</div>
+</section>
+
+<!-- ======================= PAGE 5: settings sub-page ======================= -->
+<section class="page">
+  <h2>A Settings sub-page</h2>
+  <p class="lead">Every page under the main one opens the same way: a centred header card, then rows.</p>
+  <div class="row">
+    <div class="phone short">
+      <div class="topbar">
+        <div class="status"><span>10:30</span><svg width="16" height="14"><use href="#signal"/></svg></div>
+        <div class="tb" style="padding-left:6px"><div class="ib"><svg><use href="#back"/></svg></div><div class="title" style="padding-left:4px">Make it yours</div></div>
+        <div class="search"><svg><use href="#search"/></svg>Search settings</div>
+      </div>
+      <div class="content">
+        <div class="head" data-c="1" data-p="left"><div class="ic"><svg><use href="#palette"/></svg></div><div class="ht">Make it yours</div><div class="hd">Choose how Example looks on this phone</div></div>
+        <div class="sgroup">
+          <div class="srow"><span class="n">Theme</span><span class="v" data-c="2" data-p="right">True black</span></div>
+          <div class="srow"><span class="n">App colour</span><span class="dot" style="background:var(--app)"></span></div>
+          <div class="srow"><span class="n">Accent</span><span class="dot" style="background:var(--accent)"></span></div>
+          <div class="srow"><span class="n">Same colours in every Plenty app</span><span class="sw off" data-c="3" data-p="right"></span></div>
+        </div>
+        <div class="slabel">Widgets</div>
+        <div class="sgroup">
+          <div class="srow"><span class="n">Widget style</span><span class="v">Match the app</span></div>
+          <div class="srow"><span class="n">Show done items</span><span class="sw"></span></div>
+        </div>
+      </div>
+    </div>
+    <div class="notes">
+      <ol class="call">
+        <li><b>Header card</b>, centred: the page's icon, its name, and one short line saying what the page is for.</li>
+        <li><b>Values line up</b> on the right, all in one colour. Tapping the row opens the shared picker (<code>PlentyDialogs.choose</code>).</li>
+        <li><b>Switches</b> are on the right; "on" is shown in the accent.</li>
+      </ol>
+      <h3>Rules for sub-pages</h3>
+      <ul class="tight">
+        <li>A search bar on every settings page.</li>
+        <li>A short line under a row is allowed here (not on the main page) when the name alone isn't clear. An <span class="info">i</span> button explains more, or a limit outside our control.</li>
+        <li>Group rows in cards with small grey labels, like the main page.</li>
+        <li>Destructive rows (<span style="color:var(--red)">Reset all settings</span>) are red text at the bottom of their page, always behind a Plenty dialog.</li>
+      </ul>
+      <h3>What some shared pages hold</h3>
+      <table>
+        <tr><td><b>Your data</b></td><td>Choose what to export · Choose what to import (tick boxes for each kind of data, Settings and Plenty Connect details) · Move to a new phone · the app's own formats · <b>On this phone:</b> What's stored, <span style="color:var(--red)">Reset all settings</span></td></tr>
+        <tr><td><b>Format</b></td><td>Units, temperature, currency, date format, 12/24-hour, first day of the week. Each starts from the region.</td></tr>
+        <tr><td><b>Send feedback</b></td><td>Email Plenty Software (an opt-in tick adds version, phone model and Android version, and shows what's added) · Report on GitHub</td></tr>
+        <tr><td><b>About</b></td><td>Version (tap to copy) · Made by Plenty Software · GPL-3.0 · Source code · What's new · Credits · Privacy</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="pnum">page 5</div>
+</section>
+
+<!-- ======================= PAGE 6: dialogs + parts ======================= -->
+<section class="page">
+  <h2>Dialogs, messages and buttons</h2>
+  <p class="lead">Always the shared ones (<code>PlentyAlertBuilder</code>, <code>PlentyDialogs</code>, <code>PlentyMenu</code>). Never build your own.</p>
+  <div class="row">
+    <div class="phone short">
+      <div class="topbar">
+        <div class="status"><span>10:30</span><svg width="16" height="14"><use href="#signal"/></svg></div>
+        <div class="tb" style="padding-left:6px"><div class="ib"><svg><use href="#back"/></svg></div><div class="title" style="padding-left:4px">Groceries</div><div class="ib"><svg><use href="#more"/></svg></div></div>
+      </div>
+      <div class="content">
+        <div class="card"><div class="tick"></div><div class="grow"><div class="t">Milk</div></div></div>
+        <div class="card"><div class="tick"></div><div class="grow"><div class="t">Bread</div></div></div>
+        <div class="card"><div class="tick"></div><div class="grow"><div class="t">Nappies</div></div></div>
+      </div>
+      <div class="dim"></div>
+      <div class="dialog">
+        <div class="dt">Rename list</div>
+        <div class="dx">Everyone this list is shared with will see the new name.</div>
+        <div class="field">Groceries</div>
+        <div class="btns"><div class="btn out">Cancel</div><div class="btn main">Rename</div></div>
+      </div>
+    </div>
+    <div class="notes">
+      <h3>Dialogs</h3>
+      <ul class="tight">
+        <li>A short title, one or two plain lines, then the buttons at the <b>bottom right</b>.</li>
+        <li><b>Main button filled in the accent</b>, on the right. <b>Cancel outlined</b>, to its left.</li>
+        <li>When something went wrong: say <b>what happened</b> and <b>what to do</b>. Never a raw error code.</li>
+      </ul>
+      <h3>The pieces</h3>
+      <div class="parts">
+        <div class="part"><div class="snack" style="position:static"><span>Moved to the bin</span><b>Undo</b></div><div class="cap">A short message when something worked. Prefer <b>Undo</b> to "Are you sure?" wherever the thing can be put back.</div></div>
+        <div class="part"><div class="btns" style="justify-content:flex-start"><div class="btn main">Save</div><div class="btn out">Cancel</div><div class="btn red">Delete</div></div><div class="cap">Main (accent, filled) · second (outlined) · destructive (red <b>text</b>, never a red filled button, always behind a dialog).</div></div>
+        <div class="part" style="background:var(--app)"><div class="chips" style="padding:0"><div class="chip on">All</div><div class="chip">Starred</div></div><div class="cap" style="color:#e6f2ec">Chips: the chosen one is filled. They're for switching what a screen shows.</div></div>
+        <div class="part"><div style="display:flex;align-items:center;gap:10px"><span>Home Assistant calendars</span><span class="info">i</span></div><div class="cap">ⓘ explains a setting or a limit outside our control ("Home Assistant calendars are one-way"). 48dp like any button.</div></div>
+      </div>
+      <h3>Also</h3>
+      <ul class="tight">
+        <li><b>Recycle bin</b>: deleted things wait 30 days. The first delete explains this once. The bin has Put back and Empty bin.</li>
+        <li><b>Notifications</b> have a plain title, say what to do, and offer one or two actions. Each kind can be turned off in Settings › Notifications.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="pnum">page 6</div>
+</section>
+
+<!-- ======================= PAGE 7: first open + empty ======================= -->
+<section class="page p7">
+  <h2>First open and empty screens</h2>
+  <p class="lead">What someone sees the very first time, and when there's nothing yet.</p>
+  <div class="row" style="gap:28px">
+    <div class="phone short">
+      <div class="status" style="background:#000"><span>10:30</span><svg width="16" height="14"><use href="#signal"/></svg></div>
+      <div class="first">
+        <div class="bigic"><svg><use href="#check"/></svg></div>
+        <h4>Example</h4>
+        <p class="promise">Your lists stay on this phone. Nothing is sent anywhere unless you choose Plenty Connect, and there are no ads or tracking.</p>
+        <div class="btn main full">Start fresh</div>
+        <div class="btn out full">Bring in a backup</div>
+        <div class="btn out full" style="gap:8px"><span style="width:22px;height:22px;display:inline-block"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Plenty Connect"><title>Plenty Connect</title><rect width="120" height="120" rx="30" fill="#0F1F3A"/><path d="M80.50 24.49A41 41 0 0 1 56.43 100.84" stroke="#0B6E4F" stroke-width="6.5" stroke-linecap="round" fill="none"/><path d="M50.08 99.78L57.46 108.41L58.25 93.48z" fill="#0B6E4F" stroke="#0B6E4F" stroke-width="2" stroke-linejoin="round"/><path d="M39.50 95.51A41 41 0 0 1 63.57 19.16" stroke="#0B6E4F" stroke-width="6.5" stroke-linecap="round" fill="none"/><path d="M69.92 20.22L62.54 11.59L61.75 26.52z" fill="#0B6E4F" stroke="#0B6E4F" stroke-width="2" stroke-linejoin="round"/><g transform="translate(60 61) scale(0.52) translate(-60 -60)"><path d="M60 14l36 12v32c0 24-15 40-36 48-21-8-36-24-36-48V26z" fill="none" stroke="#F3F6F4" stroke-width="8" stroke-linejoin="round"/><path d="M60 14l36 12v32c0 24-15 40-36 48-21-8-36-24-36-48V26z" fill="#0F1F3A"/><path d="M24 26l36-12 36 12v30c-6 7-12 7-18 0-6 7-12 7-18 0-6 7-12 7-18 0-6 7-12 7-18 0z" fill="#0B6E4F"/><path d="M60 94V40M60 70L44 54M60 60l16-16M44 54V44M60 80l14-12" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="60" cy="36" r="7" fill="#FFFFFF"/><circle cx="44" cy="40" r="7" fill="#FFFFFF"/><circle cx="78" cy="42" r="7" fill="#FFFFFF"/><circle cx="76" cy="66" r="6" fill="#FFFFFF"/></g><rect x="70" y="70" width="32" height="32" rx="10" fill="#F5C451" stroke="#0F1F3A" stroke-width="4"/><rect x="76.5" y="77.0" width="19" height="7" rx="2.2" fill="#0F1F3A"/><circle cx="80.3" cy="80.5" r="1.1" fill="#F5C451"/><path d="M85.0 80.5h7.2" stroke="#F5C451" stroke-width="1.1" stroke-linecap="round"/><rect x="76.5" y="87.5" width="19" height="7" rx="2.2" fill="#0F1F3A"/><circle cx="80.3" cy="91.0" r="1.1" fill="#F5C451"/><path d="M85.0 91.0h7.2" stroke="#F5C451" stroke-width="1.1" stroke-linecap="round"/></svg></span>Join Plenty Connect</div>
+      </div>
+    </div>
+    <div class="phone short">
+      <div class="topbar">
+        <div class="status"><span>10:30</span><svg width="16" height="14"><use href="#signal"/></svg></div>
+        <div class="tb"><div class="title">Lists</div><div class="ib"><svg><use href="#cog"/></svg></div></div>
+      </div>
+      <div class="empty">
+        <div class="t">No lists yet</div>
+        <p>Lists you make, and lists people share with you, show up here.</p>
+        <div class="btn main" style="display:inline-flex;margin-top:10px">Make a list</div>
+      </div>
+      <div class="bottombar">
+        <div class="tab"><div class="pill"><svg><use href="#sun"/></svg></div>Today</div>
+        <div class="tab on"><div class="pill"><svg><use href="#list"/></svg></div>Lists</div>
+        <div class="tab"><div class="pill"><svg><use href="#cart"/></svg></div>Shopping</div>
+      </div>
+    </div>
+    <div class="notes">
+      <h3>First open, in order</h3>
+      <ol class="call">
+        <li>The app's icon, its name, and <b>the privacy promise</b> in two or three plain lines.</li>
+        <li><b>Start fresh</b> is the main button. <b>Bring in a backup</b> and <b>Join Plenty Connect</b> come second.</li>
+        <li>If this phone already joined Plenty Connect through another Plenty app, ask <b>"Use Plenty Connect?"</b> with the household's name instead. One tap, no QR code.</li>
+        <li>Then only the choices that can't wait (To Do's look, Budget's way of keeping track). Everything else has a sensible default.</li>
+        <li>Permissions are asked for when they're first needed, with a plain reason. Never all at once here.</li>
+      </ol>
+      <h3>Empty screens</h3>
+      <p>One line saying what goes here, and one button to add it (in the accent). No sad faces, no jokes.</p>
+    </div>
+  </div>
+  <div class="pnum">page 7</div>
+</section>
+
+<!-- ======================= PAGE 8: checklist ======================= -->
+<section class="page">
+  <h2>Checklist before handing anything over</h2>
+  <p class="lead">Run through this on every new screen and every update. The screens check (six variants) tests much of it automatically.</p>
+  <div class="row">
+    <div class="notes">
+      <div class="box">
+        <h3 style="margin-top:0">Top and bottom</h3>
+        <ul class="tight chk">
+          <li>☐ Top bar in the app colour, curved bottom corners, behind the status bar</li>
+          <li>☐ Title on the left, in plain words (the tab's name on main screens)</li>
+          <li>☐ Icons in order: search, filter, sort, ⋮, then the <b>cog last</b></li>
+          <li>☐ Search bar wherever there's something to search</li>
+          <li>☐ Bottom bar in the app colour, curved top corners, 3 to 5 tabs with icon and label (or none, for one-list apps)</li>
+          <li>☐ Chosen tab shown by a pill, not colour alone</li>
+          <li>☐ Bottom bar hides with the keyboard; the last row is never covered</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3 style="margin-top:0">Content</h3>
+        <ul class="tight chk">
+          <li>☐ Rounded cards on the plain background</li>
+          <li>☐ One main action, in the accent</li>
+          <li>☐ Empty screens: one line and one button</li>
+          <li>☐ Undo after deleting; things wait 30 days in the bin</li>
+        </ul>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="box">
+        <h3 style="margin-top:0">Settings</h3>
+        <ul class="tight chk">
+          <li>☐ Built with <code>SharedPages.main(...)</code>, in the fixed order (page 4)</li>
+          <li>☐ The app's own sections sit between Recycle bin and Notifications</li>
+          <li>☐ Search bar on every settings page; no words under main-page rows</li>
+          <li>☐ Sub-pages open with a centred header card</li>
+        </ul>
+      </div>
+      <div class="box never">
+        <h3 style="margin-top:0;color:var(--red)">Never</h3>
+        <ul class="tight chk">
+          <li><b>✕</b> A light/dark toggle on a bar</li>
+          <li><b>✕</b> Settings as a bottom tab (except Price Tracker and Mail)</li>
+          <li><b>✕</b> Your own dialog, menu, picker or settings page</li>
+          <li><b>✕</b> The app colour on a button, or the accent on a bar</li>
+          <li><b>✕</b> A red filled button, a raw error code, or a cut-off label</li>
+          <li><b>✕</b> A size, colour or corner typed into the app instead of taken from the shared code</li>
+        </ul>
+      </div>
+      <p style="color:var(--muted);font-size:13px">If something you need isn't in the shared code, build it in the app for now with the comment <code>// Until the shared code has…</code> and put it on the "For the Plenty Connect chat" list.</p>
+    </div>
+  </div>
+  <div class="pnum">page 8</div>
+</section>
+<script>
+document.querySelectorAll('.phone').forEach(ph=>{
+  const w=document.createElement('div');w.className='pw';ph.parentNode.insertBefore(w,ph);w.appendChild(ph);
+  const wr=w.getBoundingClientRect(); const z=parseFloat(getComputedStyle(w).zoom)||1;
+  ph.querySelectorAll('[data-c]').forEach(t=>{
+    const r=t.getBoundingClientRect(), p=t.dataset.p, c=document.createElement('span');
+    c.className='callout';c.textContent=t.dataset.c;
+    const R={top:r.top/z,left:r.left/z,right:r.right/z,height:r.height/z,width:r.width/z}, W={top:wr.top/z,left:wr.left/z,width:wr.width/z}; const cy=R.top+R.height/2-W.top;
+    let x,y=cy-12, lx1,lx2;
+    if(p==='left'){x=2; lx1=26; lx2=R.left-W.left;}
+    else if(p==='right'){x=W.width-26; lx1=R.right-W.left; lx2=W.width-26;}
+    else {x=R.left-W.left+R.width/2-12; y=R.top-W.top-30;}
+    c.style.left=x+'px';c.style.top=y+'px';w.appendChild(c);
+    if(p!=='above'){const l=document.createElement('span');l.className='ln';l.style.left=Math.min(lx1,lx2)+'px';l.style.width=Math.max(0,Math.abs(lx2-lx1))+'px';l.style.top=(cy-1)+'px';w.appendChild(l);}
+  });
+});
+</script>
+</body>
+</html>

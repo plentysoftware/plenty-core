@@ -143,6 +143,8 @@ _Baseline: apps at 0.20.4 or newer, Plenty Connect 0.22.0, shared code `plenty-a
 
 ## 5. Look
 
+**See it drawn:** `docs/look/` (in `plenty-apps` and `plenty-core`): `Plenty-App-Layout.pdf` (also `.html`, and one picture per page) shows the main screen, the bars, Settings in its fixed order, a Settings sub-page, dialogs and first open. Give it to every chat that builds or updates an app.
+
 Every Plenty app should feel like the same hand made it. Someone who has used one should find their way around any other without thinking. This section walks through an app from the top of the screen to the bottom, then through the screens every app has.
 
 **Never hard-code a size, colour or corner.** They come from the shared code (`PlentyTheme`, `PlentyUi`, the shared layouts and dimensions). If you need one that isn't there, it goes on the Plenty Connect chat list.
