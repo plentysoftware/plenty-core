@@ -1,0 +1,13 @@
+[package]
+name = "plenty-model"
+description = "The family's shared data: collections, records, ids, share strings and limits."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

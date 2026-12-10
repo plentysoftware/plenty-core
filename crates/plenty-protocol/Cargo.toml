@@ -1,0 +1,14 @@
+[package]
+name = "plenty-protocol"
+description = "Plenty Connect protocol v1: requests, answers, features and plain-words problems."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+plenty-model = { path = "../plenty-model" }
+plenty-crypto = { path = "../plenty-crypto" }
+[lints]
+workspace = true

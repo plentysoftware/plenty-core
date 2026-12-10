@@ -1,0 +1,15 @@
+[package]
+name = "plenty-sync"
+description = "The client engine: join, hello, push, pull, restore, files, phone-to-phone and folder sync."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+plenty-model = { path = "../plenty-model" }
+plenty-crypto = { path = "../plenty-crypto" }
+plenty-protocol = { path = "../plenty-protocol" }
+[lints]
+workspace = true

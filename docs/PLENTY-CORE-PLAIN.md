@@ -1,0 +1,66 @@
+# Plenty Core in plain words
+
+10 December 2026 · Plenty Software
+
+## Contents
+
+1. What it is
+2. Why we're doing it
+3. What changes for people who use the apps
+4. What changes for a household running Plenty Connect
+5. How the move happens
+6. What stays the same, whatever happens
+7. Questions people ask
+
+---
+
+## 1. What it is
+
+Every Plenty app has two halves. One half is what you see: the screens, buttons and Settings. The other half is the engine underneath: the part that keeps your phones in step, locks your backups and talks to your Plenty Connect server.
+
+Until now that engine has been written more than once: once for the Android apps, once for the server, and again for Restock. **Plenty Core is that engine written once**, in a programming language called Rust, and used everywhere: in every app, on Android and iPhone, and inside the server.
+
+## 2. Why we're doing it
+
+- **Fewer things can go wrong.** When the phone and the server run the same code, they can't misunderstand each other.
+- **It's safer.** Rust is built to prevent whole kinds of crashes and security holes before the software ever runs.
+- **iPhone gets the same engine.** Restock on iPhone, and Plenty Flow, get proper Plenty Connect sync and backups.
+- **The server gets smaller and lighter** on your NAS.
+- **New apps arrive sooner,** because the hard parts are already done.
+
+## 3. What changes for people who use the apps
+
+Nothing you can see. The apps look the same, the buttons are where they were, and your things stay where they are. Each app gets a few megabytes bigger. An update will say "Now runs on Plenty Core" and that's all.
+
+## 4. What changes for a household running Plenty Connect
+
+One day an update to Plenty Connect will swap the server's engine for the new one. You update the way you always do. Nobody has to join again, nothing is converted, and your data folder isn't touched in any way the old server couldn't read. If anything looks wrong, you can go back to the previous version.
+
+## 5. How the move happens
+
+1. Plenty Core is built and tested against saved examples from today's software, so we know it behaves identically.
+2. The new server runs quietly beside the old one, on a copy of real data, until the two give the same answers every time.
+3. Apps move over one at a time, simplest first. Apps that have moved and apps that haven't keep working together.
+4. The old engine is removed only when nothing uses it any more.
+
+At every step, every released app works with every released server.
+
+## 6. What stays the same, whatever happens
+
+- No accounts, no ads, no tracking.
+- Your things stay on your phone, and on your own server if you run one.
+- Your phone's secret key never leaves your phone.
+- Everything is open source under the GPL-3.0.
+- The Plenty Software Standard still decides how everything looks, reads and behaves.
+
+## 7. Questions people ask
+
+**Will the apps be rewritten from scratch?** No. The screens stay as they are. The engine underneath is replaced.
+
+**Do I need to do anything?** No. Update as usual.
+
+**Will my old backups still open?** Yes. The backup format doesn't change during the move.
+
+**Will my phone still sync with someone whose app hasn't updated?** Yes.
+
+**Why Rust?** It's fast, it runs on Android, iPhone and servers alike, and it catches many mistakes before the software is ever released.
