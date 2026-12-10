@@ -12,6 +12,12 @@
 - `docs/PLENTY-SOFTWARE-STANDARD-EDITION-2.md`: the standard, edition 2 (also to go in `plenty-apps/docs/`).
 - Crates: `plenty-model`, `-crypto`, `-protocol`, `-sync`, `-backup`, `-store`, `-ui`, `-shell`, `-testkit`.
 
+## Declan's computer (done 10 December 2026)
+
+- Fedora 44. Claude Code 2.1.332 from Anthropic's dnf repo, running as `plentydev` (no admin rights, can't read Declan's home).
+- Claude's credit off (settings + global commit-msg hook), tested. `gh` signed in. Handovers go in `/srv/plenty-inbox`.
+- Still to set up: Rust, the Android tools, the Pixel 6a over USB, Node 22, Podman (guide §25.2, rows 5 to 11).
+
 ## Held (waiting for Declan's go)
 
 - Nothing reported yet.
