@@ -41,6 +41,7 @@ Edition 1 · 10 December 2026 · Plenty Software · repo `plentysoftware/plenty-
 22. [Checklists](#22-checklists)
 23. [Things that go wrong, and what to do](#23-things-that-go-wrong-and-what-to-do)
 24. [End of every piece of work](#24-end-of-every-piece-of-work)
+25. [Where the work happens: design chats, then Claude Code on Fedora](#25-where-the-work-happens-design-chats-then-claude-code-on-fedora)
 
 ---
 
@@ -67,6 +68,8 @@ Plenty Core is the Rust workspace all of that is built on. It does the jobs ever
 | Every app, on Android and iPhone | As Rust crates. The app itself is a Rust crate |
 | The Plenty Connect server | As Rust crates (model, crypto, protocol, backup) |
 | Apps not yet rewritten | They don't. They stay on the Kotlin shared code until their turn |
+
+**Where the work happens:** designs and plans in a normal Claude chat; then a handover; then all the code in Claude Code on Declan's Fedora computer. The first Claude Code session sets the computer up with Declan, step by step. See §25.
 
 ## 2. The rules that never bend
 
@@ -572,3 +575,65 @@ All paths are under `plenty-apps/commons/src/main/kotlin/org/plentysoftware/`.
 
 1. Update `docs/STATUS.md` (under 40 lines): version, what's released, Held, Next, open questions.
 2. Wrap-up for Declan: what was released (version and changes), what's held, what to click-test first, and the lists for other chats (Plenty Connect chat, app chats), even if empty.
+
+---
+
+## 25. Where the work happens: design chats, then Claude Code on Fedora
+
+### 25.1 The three steps
+
+Every piece of the Rust move (Plenty Core, the server, each app's rewrite, each new app) goes through the same three steps.
+
+| Step | Where | What happens there | What comes out |
+|---|---|---|---|
+| **1. Plan and design** | A normal Claude chat (the Claude app or claude.ai) | Every screen, mock-up, colour, icon and word on screen. The outline (what, research, time, effort). Research. Questions for Declan. No code except mock-ups | Designs and an outline Declan is happy with |
+| **2. Handover** | The same chat | Once Declan says he's happy with the whole plan and every design, the chat writes one handover document | The handover: the only thing the next step needs |
+| **3. Build** | **Claude Code**, on Declan's computer (Fedora Linux) | All the code: writing, testing, building, pushing, releasing, STATUS and wrap-ups | Released software |
+
+**The handover is the source of truth.** Claude Code can't see the chat, the past chats or Claude's memory. Anything not in the handover, the repo's `CLAUDE.md` or these documents doesn't exist for it. So a handover holds: what to build; every design (described in words, with the mock-up files attached or saved into the repo's `docs/designs/`); every decision and the reason; the research already done; the order of work; the checks; and the questions still open.
+
+**What Claude Code may decide on its own:** anything that follows an approved design and the Standard (a spacing fix, a missing label, a plain-words problem message). **What goes back to a chat:** a new screen, a changed design, a new setting, anything the handover doesn't cover. Claude Code stops, writes the question in `docs/STATUS.md` under Open questions, and tells Declan to take it to a design chat. The answer comes back as an addition to the handover.
+
+### 25.2 The first Claude Code session is setup
+
+Before any code, the first Claude Code session sets up Declan's computer. Do this once; later sessions check `docs/SETUP-FEDORA.md` and only fill gaps.
+
+**How to guide Declan (rules for the AI agent):**
+
+1. **Tell Declan exactly what to do, one step at a time.** Exact copy-paste commands for Fedora, with real values. If a value is missing, ask for that one value.
+2. **Check before installing.** Run the version checks first (`git --version`, `rustc --version`, and so on) and skip anything already there and new enough.
+3. **Before every download or install, say:** what it is, why it's needed, roughly how big it is, and where it comes from. Wait for his yes. Prefer Fedora's own packages (`sudo dnf install …`), then the tool's official installer. Never a script from anywhere else.
+4. **Never run `sudo` yourself.** Anything that needs the administrator password is given to Declan to run, with one line on why it needs it.
+5. **Explain every permission.** When Claude Code asks to read a folder, run a command or reach the internet, say in plain words what it's for. Suggest which ones to allow every time and which to keep asking about. Check Anthropic's current Claude Code docs for the exact setting names; never guess them.
+6. **Say what will happen on the computer:** disk space used, anything that runs in the background, anything that changes how the computer starts or connects.
+7. **Leave Fedora's protections on.** SELinux stays on, the firewall stays as it is. If something fails because of them, find the proper fix.
+8. **Keep a record.** Write `docs/SETUP-FEDORA.md` in `plenty-core`: what was installed, which version, from where, and the folder layout. Update it whenever setup changes.
+
+**What setup covers (in this order):**
+
+| # | What | Why | Notes |
+|---|---|---|---|
+| 1 | Claude Code itself | The tool everything is built in | Anthropic's official install steps for Linux |
+| 2 | **Turn off Claude's credit on commits and pull requests** | Rule 1: no Claude credit anywhere. Claude Code adds a credit line to commits by default | Find the current setting in Claude Code's docs, set it for every project, then make a test commit and show Declan the log to prove no credit line is there |
+| 3 | `git` and the GitHub CLI (`gh`); `gh auth login` | Cloning, pushing, releases | Git name and email set to `Declan Plenty <support@plentysoftware.org>` |
+| 4 | A folder for everything: `~/plenty/` | One place for every repo | Clone each repo when its work starts, with submodules (`--recurse-submodules`). Mail and Maps are big: clone them shallow |
+| 5 | Rust through `rustup` | Plenty Core, the apps, the server | `rust-toolchain.toml` in each repo picks the version |
+| 6 | Android: a JDK, the Android SDK command-line tools, the NDK, `cargo-ndk`, the four Android targets | Building and running apps on this computer | Several gigabytes: say how many before starting |
+| 7 | `adb` (`android-tools`) and the Pixel 6a | Installing builds on the phone, reading its logs | Declan turns on Developer options and USB debugging on the phone; explain each tap |
+| 8 | The Android emulator (optional) | Checks without the phone | Needs KVM; check it's available first |
+| 9 | Node 22 | The old server's tests, and the test vectors written from today's Node and Kotlin | Fedora's package if it's version 22, otherwise the official one |
+| 10 | Podman (Fedora's Docker) with `podman-docker` | Building and running the server image locally | Rootless; no Docker daemon needed |
+| 11 | The screen toolkit for the trial | Phase 0 | Only once the Plenty Core design chat has picked the candidates |
+
+**Things that stay as they are:**
+
+- **Releases and signing stay in GitHub Actions.** The signing keys never come onto this computer. Local builds are debug builds for testing.
+- **iPhone builds can't be made on Linux.** Apple's tools only run on a Mac, so iPhone builds run on GitHub's Mac runners. Say so plainly when it comes up; never try to work around it.
+- **Builds can run locally now.** The old "this workspace can't reach Maven or Google" lines in each `CLAUDE.md` are about the cloud workspace. On Fedora, build and test locally before pushing, so GitHub Actions runs once per batch.
+
+### 25.3 Every session after setup
+
+1. Start in the right repo folder (`~/plenty/<repo>`). Claude Code reads its `CLAUDE.md` by itself.
+2. Read `docs/STATUS.md` and the handover for the current piece of work.
+3. All the standing rules apply exactly as in a chat: no Claude credit, commits as Declan, hold until "go", outline first, plain Australian English, batch pushes, STATUS under 40 lines, the wrap-up.
+4. If anything new needs installing or a new permission, follow §25.2's rules: say what, why, how big, and wait for a yes.

@@ -26,7 +26,14 @@ _Loaded automatically at the start of every session. Kept short on purpose. The 
 11. **Apps use `plenty-ui` pieces only.** No app draws its own bar, dialog, menu or Settings page, and no app has Kotlin or Swift of its own.
 12. **A rewrite is not a feature release.** Everything the old app did, the same data, the same app ID and key.
 
-## Build and test (works in this workspace)
+## Where the work happens
+
+- **Plans and designs** in a normal Claude chat; then **one handover**; then **all the code in Claude Code** on Declan's Fedora computer (guide §25).
+- **First Claude Code session = setup.** Tell Declan each step with copy-paste Fedora commands. Before any download or install, say what, why, how big and where from, and wait for a yes. Never run `sudo` yourself. Explain every permission. Turn off Claude's credit on commits first and prove it with a test commit. Record it all in `docs/SETUP-FEDORA.md`.
+- Something the handover doesn't cover (a new screen, a changed design, a new setting) goes in STATUS under Open questions, back to a design chat.
+- Releases and signing stay in GitHub Actions. iPhone builds run on GitHub's Mac runners.
+
+## Build and test (here and on Fedora)
 
 ```
 cargo fmt --all
@@ -35,7 +42,7 @@ cargo test --workspace
 ```
 
 - All three must pass before every push. Push once per batch.
-- Android and iPhone builds run only in GitHub Actions. Results:
+- Android builds run locally on Fedora and in GitHub Actions; iPhone builds only in GitHub Actions. Results:
   ```
   git fetch origin +ci-results:refs/remotes/origin/ci-results
   git show origin/ci-results:check/latest.md
@@ -57,6 +64,7 @@ cargo test --workspace
 | Test vectors | §13 |
 | Starting a new app | §16 |
 | Rewriting an existing app | §17 |
+| Design chats, Claude Code and Fedora setup | §25 |
 | Old Kotlin class to Rust home | §21 |
 
 ## Keep it lean

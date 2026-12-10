@@ -6,7 +6,7 @@
 
 Attach with this: the Plenty Software Standard (edition 2), the Plenty Rust plan (`PLAN.md`) and the Plenty Core guide (`PLENTY-CORE.md`).
 
-> **The plan is approved** (10 December 2026). Your first job is still an outline for Declan: what you'll build first, what you'll research, how long, how much effort. Start building when he says go.
+> **The plan is approved** (10 December 2026). Your first job is still an outline for Declan: what you'll build first, what you'll research, how long, how much effort. **The outline and any design work happen in this chat; the building happens in Claude Code on Declan's Fedora computer** (§20).
 
 ---
 
@@ -31,6 +31,7 @@ Attach with this: the Plenty Software Standard (edition 2), the Plenty Rust plan
 17. [Research before the outline](#17-research-before-the-outline)
 18. [Questions for Declan](#18-questions-for-declan)
 19. [Wrap-up after every piece of work](#19-wrap-up-after-every-piece-of-work)
+20. [Where the work happens: this chat, then Claude Code](#20-where-the-work-happens-this-chat-then-claude-code)
 
 ---
 
@@ -257,3 +258,19 @@ When its turn comes:
 
 1. Update `docs/STATUS.md` (under 40 lines).
 2. Tell Declan: what was released (versions and changes), what's held, what to click-test first, and anything still open, including lists for the Plenty Core chat and the Restock chat.
+
+---
+
+## 20. Where the work happens: this chat, then Claude Code
+
+**In this chat (a normal Claude chat):** the outline (§17 and §18), the research, and any design work. The web page keeps its current look in the rewrite. If anything on it is to change, it's designed here with mock-ups first.
+
+**The Claude Code handover:** when Declan says he's happy with the whole outline, write one handover for Claude Code. Claude Code can't see this chat, past chats or Claude's memory, so the handover holds everything: this document's promises and order of work, every decision made in the outline and why, the research results, the module order, the tests, and the open questions. Save it as `docs/HANDOVER-RUST-SERVER.md` in `plenty-connect` (or give it to Declan to save, if this chat can't push).
+
+**In Claude Code, on Declan's Fedora computer:** all the building: the Rust server, the tests, the comparison runs, the Docker image, the releases.
+
+- **If setup hasn't been done yet,** do it first, exactly as the Plenty Core guide §25 says: tell Declan each step with copy-paste Fedora commands, say what each download is, why, how big and where from, and wait for his yes; never run `sudo` yourself; explain every permission; turn off Claude's credit on commits first and prove it with a test commit.
+- **What the server needs on top:** Node 22 (the old server's tests and the comparison tool), Podman with `podman-docker` (building and running the image), and the `sqlite` command-line tool (looking inside test databases). Ask before each.
+- **Running the preview beside the real server** happens on the NAS, not on Fedora. Give Declan the exact Dockge lines; never reach into the NAS yourself.
+- **Releases** still run in GitHub Actions (`release.yml`), so the image is built and signed there, not on the computer.
+- Anything the handover doesn't cover goes in `docs/STATUS.md` under Open questions, and Declan takes it back to this chat.
