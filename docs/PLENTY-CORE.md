@@ -1,4 +1,4 @@
-20261210 · Plenty Core guide · 1.0.0
+20261210 · Plenty Core guide · 1.1.0
 
 # The Plenty Core guide
 

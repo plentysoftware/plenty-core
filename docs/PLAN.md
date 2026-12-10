@@ -1,4 +1,4 @@
-20261210 · Plenty Rust plan · 1.0.0
+20261210 · Plenty Rust plan · 1.1.0
 
 # The Plenty Rust plan
 
@@ -234,7 +234,7 @@ Simplest and lowest-risk first. Each must be released and quiet for a couple of 
 | 13 | **Restock** (Android and iPhone together), then the Restock server | One Rust app for both phones |
 | 14 | **Plenty Flow** | iPhone first |
 
-**New apps** (Plenty Find, Plenty News and later ones) are written in Rust from the start once Phase 5 has released its first app. **Little Joey** is the exception: it is built now on the Kotlin shared code so it's ready for January 2027, and is rewritten in Rust in its turn.
+**New apps** (Plenty Find, Plenty News, Plenty Health and later ones) are written in Rust from the start once Phase 5 has released its first app. If one is ready to build before then, the build session asks Declan: wait for Plenty Core, or build on the Kotlin shared code now and rewrite it in its turn. **Little Joey** is the exception: it is built now on the Kotlin shared code so it's ready for January 2027, and is rewritten in Rust in its turn.
 
 ---
 
