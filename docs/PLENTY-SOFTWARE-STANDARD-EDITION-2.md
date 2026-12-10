@@ -1,4 +1,4 @@
-20261210 · Plenty Software Standard · 2.0.0
+20261210 · Plenty Software Standard · 2.1.0
 
 # The Plenty Software Standard
 
@@ -115,6 +115,9 @@ _Baseline: apps at 0.20.4 or newer, Plenty Connect 0.22.0, shared code `plenty-a
 | Camera | plenty-camera | camera | nothing (no Plenty Connect) |
 | Price Tracker (its own brand) | plenty-price-tracker | pricetracker | what's watched, price history, settings (always private) |
 | Little Joey (its own brand) | little-joey | littlejoey | being designed: children, entries, timers (§9) |
+| Find | plenty-find | find | being designed: locations, history, places, who sees whom, settings |
+| News | plenty-news | news | being designed: feeds, what's read and where you're up to, liked, saved, settings |
+| Health | plenty-health | health | not designed yet |
 | Plenty Connect (server + app) | plenty-connect | connect | — |
 
 - Debug builds add `.debug` to the app ID.
@@ -468,7 +471,7 @@ Every app with Plenty Connect has these where they make sense.
 - **If a feature needs a server change:** say so plainly, build the app side with feature detection so it lights up by itself, and until then show "Your Plenty Connect server needs an update".
 - **The Plenty Connect chat** owns the server, the Plenty Connect app, the shared code, F-Droid, both websites and the organisation profile. It gathers every list and releases them together.
 - **Restock, Price Tracker, Maps and Little Joey** have their own chats. They get handover documents from the Plenty Connect chat.
-- **Where the work happens:** plans and designs in a normal Claude chat; the building in Claude Code on Declan's Fedora computer. Declan puts every handover and design into **`/srv/plenty-inbox`**: the Standard in `1-Standards/`, Plenty Core in `2-Plenty-Core/`, each app in `3-Apps/<App>/` (its card, `Handovers/` and `Designs/`), and Claude Code takes them from there into the repo, and keeps the inbox tidy as it goes (Plenty Core guide §25.4).
+- **Where the work happens:** plans and designs in a normal Claude chat; the building in Claude Code on Declan's Fedora computer. Declan puts every handover and design into **`/srv/plenty-inbox`**: the Standard, layout sheet and new-app starter in `1-Standards/`, apps not yet released in `2-New-Apps/<App>/`, Plenty Core in `3-Plenty-Core/`, released apps in `4-Apps/<App>/` (each with its card, `Handovers/` and `Designs/`), and Claude Code takes them from there into the repo, and keeps the inbox tidy as it goes (Plenty Core guide §25.4).
 
 **Wrap-up after every piece of work:**
 - what was released (version and what changed)
@@ -569,6 +572,9 @@ Colours are the defaults; people can change them. "Bars" means the bottom bar's 
 | Plenty Connect | #0F1F3A | from `res/values` | Home / Apps / People / Server | New code |
 | Price Tracker | see its repo | see its repo | includes a Settings tab (the one exception) | New code |
 | Little Joey | #B95B3F | #F2A779 | Today / Timeline / Trends / Health / Moments | New code (in design) |
+| Find | #C2452D | #5CC8FF | Map / People / Places | New code (in design); Traccar Client SDK |
+| News | see its handover | see its handover | see its handover | New code (in design); feed reading from Feeder or Read You |
+| Health | not designed yet | | | |
 
 Where a row says "from `res/values`", read `plenty_default_accent` in that app. Each app's `CLAUDE.md` is the last word on its own bars and colours. When picking a colour for a new app, check it against this table: it must be easy to tell from every neighbour on a home screen.
 
@@ -587,4 +593,4 @@ These hold until the old code is retired. The full plan is `plenty-core/docs/PLA
 5. **The Kotlin shared code gets fixes only.** New shared features are written once, in Plenty Core.
 6. **A rewrite is not a feature release.** Its note says "Rewritten in Rust on Plenty Core. Everything is where it was." New features wait for the release after.
 7. **Tests decide:** the shared test vectors, the black-box server tests, the takeover test, the mixed household check, and the usual build, screens and household checks.
-8. **Little Joey is built on the Kotlin shared code now** and rewritten in its turn. Other new apps start in Rust once the first Rust app has been released.
+8. **Little Joey is built on the Kotlin shared code now** and rewritten in its turn. Other new apps (Find, News, Health and later) start in Rust once the first Rust app has been released; one that's ready before then waits for Declan to choose Rust (wait) or Kotlin (now, rewritten later).
