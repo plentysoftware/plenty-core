@@ -487,7 +487,7 @@ One app at a time, in the plan's order. **A rewrite is not a feature release.**
 - The same app crate builds for iPhone with the iPhone shell (`apple/`).
 - The key lives in the Keychain; scheduling uses `BGTaskScheduler`.
 - The family door between apps is Android-only. On iPhone each app joins with its own QR code or code.
-- iPhone builds come after an app's Android release, each with its own go.
+- **Android first.** An app's iPhone version comes only once its Android app is working well and at **1.0.0 or later**, and Declan gives a separate go. iPhone-only documentation is written then, when it's needed. Plenty Flow and Restock are the exceptions (already on iPhone).
 
 ## 19. Restock, Mail, Maps and other special cases
 

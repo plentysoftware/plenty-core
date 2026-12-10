@@ -76,7 +76,7 @@ Nothing is switched over in one go. At every step, every released app keeps work
 **What we get**
 
 - **One implementation instead of three.** Today the same protocol is written in Kotlin (the shared code), JavaScript (the server) and again in Java and TypeScript (Restock). When they disagree, people's phones stop syncing. With one Rust core, the phone and the server run the same code for the encrypted link, signing, record rules and errors.
-- **iPhone for free, later.** Rust builds for iPhone. Restock's iPhone app and Plenty Flow get real Plenty Connect sync and backups without a second rewrite in Swift.
+- **iPhone later, from the same code.** Rust builds for iPhone. Restock's iPhone app and Plenty Flow get real Plenty Connect sync and backups without a second rewrite in Swift. Every other app gets an iPhone version only after its Android app is working well and at 1.0.0 or later, with Declan's go; its iPhone documentation is written then.
 - **A smaller, faster, safer server.** One small program with no Node inside, a smaller Docker image, less memory on the NAS, and a language that rules out whole classes of crash and memory bugs.
 - **Big files handled properly once.** Streaming, sealing and hashing of large files lives in one tested place.
 - **New apps start faster.** Little Joey, Plenty Find and Plenty News get sync, backups and Move by adding one library.

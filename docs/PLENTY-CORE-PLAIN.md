@@ -1,4 +1,4 @@
-20261210 · Plenty Core in plain words · 1.0.0
+20261210 · Plenty Core in plain words · 1.1.0
 
 # Plenty Core in plain words
 
@@ -28,7 +28,7 @@ Until now those parts were written more than once: once for the Android apps, on
 - **It's safer.** Rust is built to prevent whole kinds of crashes and security holes before the software ever runs.
 - **iPhone gets the same engine.** Restock on iPhone, and Plenty Flow, get proper Plenty Connect sync and backups.
 - **The server gets smaller and lighter** on your NAS.
-- **One code base.** The same app code can run on Android and iPhone.
+- **One code base.** The same app code can run on Android and iPhone. Android comes first: an app gets its iPhone version once the Android app is working well and at 1.0.0 or later.
 - **New apps arrive sooner,** because the hard parts are already done.
 
 ## 3. What changes for people who use the apps
