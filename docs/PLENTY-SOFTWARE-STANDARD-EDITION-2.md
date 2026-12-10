@@ -64,7 +64,7 @@ _Baseline: apps at 0.20.4 or newer, Plenty Connect 0.22.0, shared code `plenty-a
 - Nothing is sent anywhere the person didn't choose. No analytics, no ads, no trackers, no accounts with us, no AI services.
 - Someone who knows one Plenty app knows them all.
 - No lock-in: import and export in every workable format.
-- Android 8 or newer, Android only for now (Plenty Flow and Restock's iPhone app are the exceptions).
+- Android 8 or newer. **Android first:** an app's iPhone version comes only once its Android app is working well and at 1.0.0 or later, with Declan's go (§17). Plenty Flow and Restock's iPhone app are the exceptions.
 
 ---
 
@@ -536,6 +536,12 @@ Anything else needs Declan's yes before it's written in another language.
 5. **A rewritten app takes over in place:** same app ID and signing key; it brings across the old version's data on first open and checks it; nobody reinstalls or rejoins. It does everything the old app did.
 6. **Rust code follows the Plenty Core guide** (`plenty-core/docs/PLENTY-CORE.md` §6): no `unsafe`, no `unwrap` outside tests, nothing personal in logs, tests and vectors for everything that must match.
 7. **Each rewrite starts with an outline** listing every screen and feature of the old app, and waits for Declan's go.
+
+**iPhone versions** (Declan, 10 December 2026)
+- Every app is made for **Android first**. An iPhone version comes **only after the Android app is working well and has reached at least 1.0.0** (its first official, hand-tested release).
+- Then Declan gives a separate go for that app's iPhone version. It's released as its own beta, built from the same code (the same Rust app crate with the iPhone shell, once the app is on Plenty Core).
+- iPhone-only documentation (App Store or sideloading, the iPhone shell, what differs on iPhone) is written then, when it's needed, not before. No iPhone work, designs or docs for an app until that go.
+- **Exceptions that already exist:** Plenty Flow (iPhone first) and Restock (already on iPhone). They carry on as they are.
 
 **Where to read more:** the plan (`plenty-core/docs/PLAN.md`), the guide (`PLENTY-CORE.md`), and the plain-words version (`PLENTY-CORE-PLAIN.md`).
 
