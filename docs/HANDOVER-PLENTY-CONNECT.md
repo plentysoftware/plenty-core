@@ -265,11 +265,11 @@ When its turn comes:
 
 **In this chat (a normal Claude chat):** the outline (§17 and §18), the research, and any design work. The web page keeps its current look in the rewrite. If anything on it is to change, it's designed here with mock-ups first.
 
-**The Claude Code handover:** when Declan says he's happy with the whole outline, write one handover for Claude Code. Claude Code can't see this chat, past chats or Claude's memory, so the handover holds everything: this document's promises and order of work, every decision made in the outline and why, the research results, the module order, the tests, and the open questions. Declan saves it into `/srv/plenty-inbox/Plenty Connect/` on his computer.
+**The Claude Code handover:** when Declan says he's happy with the whole outline, write one handover for Claude Code. Claude Code can't see this chat, past chats or Claude's memory, so the handover holds everything: this document's promises and order of work, every decision made in the outline and why, the research results, the module order, the tests, and the open questions. Declan saves it into `/srv/plenty-inbox/3-Apps/Plenty-Connect/Handovers/` on his computer.
 
 **In Claude Code, on Declan's Fedora computer:** all the building: the Rust server, the tests, the comparison runs, the Docker image, the releases.
 
-- **Where your papers are:** `/srv/plenty-inbox/Plenty Connect/` holds this handover, the plan, the Plenty Core guide and the Standard (edition 2). Copy this handover into `plenty-connect/docs/handovers/` and commit it before starting. Check the inbox again whenever Declan says he's added something (guide §25.4).
+- **Where your papers are:** this handover is in `/srv/plenty-inbox/3-Apps/Plenty-Connect/Handovers/`, the plan and the Plenty Core guide in `2-Plenty-Core/`, and the Standard in `1-Standards/`. Copy this handover into `plenty-connect/docs/handovers/` and commit it before starting. Check the inbox again whenever Declan says he's added something (guide §25.4).
 
 - **If setup hasn't been done yet,** do it first, exactly as the Plenty Core guide §25 says: tell Declan each step with copy-paste Fedora commands, say what each download is, why, how big and where from, and wait for his yes; never run `sudo` yourself; explain every permission; turn off Claude's credit on commits first and prove it with a test commit.
 - **What the server needs on top:** Node 22 (the old server's tests and the comparison tool), Podman with `podman-docker` (building and running the image), and the `sqlite` command-line tool (looking inside test databases). Ask before each.

@@ -634,16 +634,31 @@ Before any code, the first Claude Code session sets up Declan's computer. Do thi
 ### 25.3 Every session after setup
 
 1. Start in the right repo folder (`~/plenty/<repo>`). Claude Code reads its `CLAUDE.md` by itself.
-2. Check `/srv/plenty-inbox` for anything new (§25.4). Then read `docs/STATUS.md` and the handover for the current piece of work.
+2. Check `/srv/plenty-inbox` for anything new (§25.4): the app's folder in `3-Apps/` and the newest file in its `Handovers/`. Then read the repo's `docs/STATUS.md`.
 3. All the standing rules apply exactly as in a chat: no Claude credit, commits as Declan, hold until "go", outline first, plain Australian English, batch pushes, STATUS under 40 lines, the wrap-up.
 4. If anything new needs installing or a new permission, follow §25.2's rules: say what, why, how big, and wait for a yes.
 
 ### 25.4 The inbox: where Declan puts handovers and files
 
-**`/srv/plenty-inbox`** is the one folder Declan publishes everything into for Claude Code: handovers, designs and mock-ups, screenshots of problems, and files he wants used. It's shared between his account and `plentydev` (owner `plentydev`, group `declan`, mode 2775). His Desktop has a shortcut to it.
+**`/srv/plenty-inbox`** is the one folder Declan publishes everything into for Claude Code. It's shared between his account and `plentydev` (owner `plentydev`, group `declan`, mode 2775), with a shortcut on his Desktop. It's laid out the same way every time:
 
-- **Look here first** at the start of every session, and whenever Declan says he's "put something in the inbox" or names a file without a path. Folders inside it are named after the project, for example `/srv/plenty-inbox/Plenty Connect/`.
-- **Copy before you build.** Copy a handover into the repo it belongs to (`docs/handovers/<date>-<name>.md`) and any designs into `docs/designs/`, then commit them. The repo copy is the record. The inbox is only the drop-off point.
-- **Never delete or change Declan's files in the inbox.** When a handover has been copied and committed, say so in the wrap-up; Declan tidies the inbox himself.
-- **Nothing private goes in the repo from here.** If a file in the inbox holds anything personal (a screenshot with messages, an address, a key), ask Declan before committing it.
+```
+/srv/plenty-inbox/
+  README.md               start here: the map, and how to start a session
+  1-Standards/            the Plenty Software Standard (one file), the public version,
+                          the app layout sheet and its pictures, Logos/
+  2-Plenty-Core/          the Rust plan, this guide, Plenty Core in plain words
+  3-Apps/<App>/           one folder per app (and per planned app)
+      README.md           the app card: what it is, repo, colours, bars, where it's at, its turn in Rust
+      Handovers/          handovers, named YYYY-MM-DD-what.md; the newest one is the current job
+      Designs/            mock-ups, screenshots and design exports for this app
+  4-New-App/              the new-app starter and a blank app folder to copy
+  9-Old/                  finished or replaced documents: history only, never follow these
+```
+
+- **Reading order for a session on an app:** `README.md` at the top, the Standard's §2 (then only the section a task needs), `3-Apps/<App>/README.md`, then the newest file in its `Handovers/`. For Plenty Core or the Rust move, `2-Plenty-Core/` too.
+- **Look here first** at the start of every session, and whenever Declan says he's "put something in the inbox" or names a file without a path.
+- **Copy before you build.** Copy the handover into the repo (`docs/handovers/`, same file name) and any designs into `docs/designs/`, then commit them. The repo copy is the record.
+- **Read only.** Never delete, move or change anything in the inbox. The repo's `docs/STATUS.md` is the live status; the app card is a snapshot. If an app card is out of date, say so in the wrap-up so Declan can swap it.
+- **Nothing private goes in a repo from here.** If a file holds anything personal (a screenshot with messages, an address, a key), ask Declan before committing it.
 - **Everything else on the computer outside `/home/plentydev` and `/srv/plenty-inbox` is not yours to read**, even where the system would allow it.

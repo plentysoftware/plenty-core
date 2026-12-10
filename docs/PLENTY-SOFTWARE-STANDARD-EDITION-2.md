@@ -457,7 +457,7 @@ Every app with Plenty Connect has these where they make sense.
 - **If a feature needs a server change:** say so plainly, build the app side with feature detection so it lights up by itself, and until then show "Your Plenty Connect server needs an update".
 - **The Plenty Connect chat** owns the server, the Plenty Connect app, the shared code, F-Droid, both websites and the organisation profile. It gathers every list and releases them together.
 - **Restock, Price Tracker, Maps and Little Joey** have their own chats. They get handover documents from the Plenty Connect chat.
-- **Where the work happens:** plans and designs in a normal Claude chat; the building in Claude Code on Declan's Fedora computer. Declan puts every handover and design into **`/srv/plenty-inbox`** (a folder per project), and Claude Code takes them from there into the repo (Plenty Core guide §25).
+- **Where the work happens:** plans and designs in a normal Claude chat; the building in Claude Code on Declan's Fedora computer. Declan puts every handover and design into **`/srv/plenty-inbox`**: the Standard in `1-Standards/`, Plenty Core in `2-Plenty-Core/`, each app in `3-Apps/<App>/` (its card, `Handovers/` and `Designs/`), and Claude Code takes them from there into the repo (Plenty Core guide §25).
 
 **Wrap-up after every piece of work:**
 - what was released (version and what changed)
