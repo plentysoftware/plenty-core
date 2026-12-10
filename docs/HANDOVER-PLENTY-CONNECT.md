@@ -1,12 +1,12 @@
 # Plenty Connect in Rust: handover
 
-**Rewriting the Plenty Connect server in Rust, and moving its phone app onto Plenty Core**
+**Rewriting the Plenty Connect server in Rust, and later its phone app**
 
 10 December 2026 · from the Plenty Connect chat · for the chat that does this work
 
 Attach with this: the Plenty Software Standard (edition 2), the Plenty Rust plan (`PLAN.md`) and the Plenty Core guide (`PLENTY-CORE.md`).
 
-> **Build nothing until Declan says go.** Your first job is an outline for him: what you'll build first, what you'll research, how long, how much effort.
+> **The plan is approved** (10 December 2026). Your first job is still an outline for Declan: what you'll build first, what you'll research, how long, how much effort. Start building when he says go.
 
 ---
 
@@ -36,7 +36,7 @@ Attach with this: the Plenty Software Standard (edition 2), the Plenty Rust plan
 
 ## 1. The job in one paragraph
 
-Plenty Connect's server is about 8,400 lines of JavaScript on Node 22 with no outside packages. Rewrite it as one Rust program that behaves **exactly** the same from the outside: the same addresses, the same requests and answers, the same errors and words, the same data folder, the same Docker image name and settings. Phones must not be able to tell the difference, nobody rejoins, and nothing is converted. Then move the Plenty Connect phone app's engine onto Plenty Core. The Node server stays in the repo and keeps being released until the Rust one has proved itself.
+Plenty Connect's server is about 8,400 lines of JavaScript on Node 22 with no outside packages. Rewrite it as one Rust program that behaves **exactly** the same from the outside: the same addresses, the same requests and answers, the same errors and words, the same data folder, the same Docker image name and settings. Phones must not be able to tell the difference, nobody rejoins, and nothing is converted. Later, in its turn, the Plenty Connect phone app is rewritten in Rust too. The Node server stays in the repo and keeps being released until the Rust one has proved itself.
 
 ## 2. Standing rules
 
@@ -89,7 +89,7 @@ Plenty Connect's server is about 8,400 lines of JavaScript on Node 22 with no ou
 
 ## 5. How the new server is put together
 
-- **Where:** `plenty-connect/server/` (a Cargo project), beside `src/`. Decision 2 in the plan.
+- **Where:** `plenty-connect/server/` (a Cargo project), beside `src/`.
 - **Built with:** `tokio` (async), `axum` (HTTP), `rusqlite` with bundled SQLite (the database), `rustls` (outside HTTPS), `serde`. From Plenty Core: `plenty-model`, `plenty-crypto`, `plenty-protocol`, `plenty-backup`. Pinned to an exact Plenty Core version.
 - **One module per area, with the same names as today** so anyone can find the old code beside the new: `api`, `store`, `auth`, `box_`, `twostep`, `apps`, `files`, `parcels`, `backup`, `restore`, `download`, `links`, `publiclinks`, `repeat`, `fetchguard`, `net`, `addr`, `ha`, `music`, `plants`, `budget`, `maps`, `restock`.
 - **The database** is used from a small pool of blocking threads (`spawn_blocking`), one writer at a time, in the same journal mode the Node server sets (read `store.mjs` for the exact `PRAGMA` lines and copy them).
@@ -171,7 +171,7 @@ For each: read the Node file fully, list its routes and timers in your outline, 
 
 Today `src/restock.mjs` runs Restock's own JavaScript server (`vendor/restock`) inside the Node process, at `/api/v3` on the same addresses, and hands a `restock.code` back when Restock joins (feature `restock-join`).
 
-A Rust program can't run that JavaScript inside itself. The plan's decision 4:
+A Rust program can't run that JavaScript inside itself. Agreed in the plan:
 
 - **(a) To start with:** the Rust server starts Restock's server as a **helper program** (`node vendor/restock/...`) listening only on a local socket inside the container, passes `/api/v3` and Restock's web pages through to it, and stops it when Restock is switched off. Node stays in the Docker image for this only. `PLENTY_RESTOCK_MAX_MB` still applies. Join codes for Restock are made by calling the helper, as `restock.mjs` does in-process today.
 - **(b) Later:** the Restock chat ports the Restock server to Rust, and it's linked in as a crate. Then Node leaves the image.
@@ -214,13 +214,17 @@ Either way, **every Restock release still moves `vendor/restock` on with the sam
 
 ## 15. The phone app
 
-The Plenty Connect phone app is Kotlin on the shared code. It is the **second** thing to move onto Plenty Core (after the test app), because it's Declan's own tool.
+The Plenty Connect phone app is Kotlin on the shared code today. It is **not** part of the server rewrite. It is rewritten in Rust in its turn (fourth in the plan's order, after Calculator, Clock and To Do have proved `plenty-ui` and the shell), following the Plenty Core guide §17.
 
-- Its screens don't change: Home, Apps, People, Server, a page per app (Sync now, Resync), Mine, Sign in, Two-step, Join QR, Settings.
-- `Api.kt` (the admin and web-page calls the app makes) moves onto Plenty Core's client for the box and signing. The admin calls themselves stay in the app, because only this app uses them.
-- The family door (`ConnectFamily`, join-once codes for up to 40 apps, `sync` and `resync`) stays Kotlin.
-- It switches with `plenty.core=true`, passes build, screens and household, and is released with the server as always.
-- Follow the Plenty Core guide §17.
+Until then:
+- It stays Kotlin and keeps being released with the server under one version number.
+- It must keep working against the Rust server with no changes. It is part of the server's test list.
+
+When its turn comes:
+- Its screens are rebuilt from `plenty-ui`: Home, Apps, People, Server, a page per app (Sync now, Resync), Mine, Sign in, Two-step, Join QR, Settings.
+- The admin calls it makes move into a small Rust module of its own, on Plenty Core's client.
+- The family door (join-once codes for up to 40 apps, `sync`, `resync`) is the shell's, shared by every Rust app, and must keep working with Kotlin apps on the same phone.
+- It takes over in place from the Kotlin version: the same app ID and key, and the phone stays joined.
 
 ## 16. What is not part of this job
 
@@ -241,12 +245,13 @@ The Plenty Connect phone app is Kotlin on the shared code. It is the **second** 
 7. Cross-building for `arm64` in GitHub Actions, and the image size reached.
 8. How the web page's "Update" (`PLENTY_UPDATE_URL`, `PLENTY_UPDATE_TOKEN`, `PLENTY_CONTAINER_NAME`) works, so it keeps working.
 
-## 18. Questions for Declan
+## 18. Already decided, and still to ask
 
-- Restock inside the server: start with the helper program (option (a))? 
-- Is `0.30.0` right for the first Rust release?
+**Decided (plan §11):** the Rust server lives in this repo; Restock inside starts as a helper program; the first Rust release is 0.30.0.
+
+**Ask Declan with your outline:**
 - Which machine can run the preview beside the real server, and on which port?
-- Do any household members still run apps older than 0.20.0? (It decides how long version 1 signatures matter.)
+- Does anyone in the household still run apps older than 0.20.0? (It decides how long version 1 signatures matter.)
 
 ## 19. Wrap-up after every piece of work
 

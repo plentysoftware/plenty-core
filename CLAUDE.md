@@ -4,8 +4,9 @@ _Loaded automatically at the start of every session. Kept short on purpose. The 
 
 ## This repo
 
-- **What:** the Rust library behind every Plenty Software app and the Plenty Connect server: sync, the encrypted link, signing, sealing, backups, Move, phone-to-phone and folder sync, and the shared data shapes.
-- **Crates** (`crates/`): `plenty-model`, `plenty-crypto`, `plenty-protocol`, `plenty-sync`, `plenty-backup`, `plenty-ffi` (Kotlin and Swift bindings, UniFFI), `plenty-testkit`.
+- **What:** the Rust workspace every Plenty Software app and the Plenty Connect server are built on: sync, the encrypted link, signing, sealing, backups, Move, phone-to-phone and folder sync, the shared data shapes, storage on the phone, the Plenty look (screens), and the one shared shell that reaches the phone's system.
+- **The direction (agreed 10 December 2026):** everything is Rust, screens included. Another language only for the shell list in guide §12.
+- **Crates** (`crates/`): `plenty-model`, `plenty-crypto`, `plenty-protocol`, `plenty-sync`, `plenty-backup`, `plenty-store`, `plenty-ui`, `plenty-shell`, `plenty-testkit`.
 - **Version:** `version` under `[workspace.package]` in `Cargo.toml`.
 - **Owned by the Plenty Core chat.** Other chats send requests on a "For the Plenty Core chat" list.
 - **The truth it must match:** `plenty-connect/docs/protocol.md` and `docs/api.md` (protocol v1), and today's Kotlin in `plenty-apps/commons/src/main/kotlin/org/plentysoftware/`.
@@ -16,12 +17,14 @@ _Loaded automatically at the start of every session. Kept short on purpose. The 
 2. **Commits** are authored and committed as `Declan Plenty <support@plentysoftware.org>`.
 3. **Hold** reported bugs and ideas in `docs/STATUS.md` under Held until Declan says "go". **Outline first** for big work.
 4. **Protocol v1 and every file format exactly as they are today.** No improvements until the move is finished.
-5. **Private keys never enter Core.** The app signs through the `DeviceKey` trait.
-6. **No `unsafe`, no `unwrap`/`expect`/`panic!` outside tests.** Outside input never crashes: it returns an error.
+5. **Private keys never leave the phone's Keystore or Keychain.** Signing goes through the `DeviceKey` trait, done by `plenty-shell`.
+6. **No `unsafe` (except `plenty-shell`'s reviewed system calls), no `unwrap`/`expect`/`panic!` outside tests.** Outside input never crashes: it returns an error.
 7. **Nothing personal in logs.** Ids and counts only.
 8. **If Rust disagrees with a test vector, Rust is wrong.** Never edit a vector to pass a test.
 9. **Plain Australian English** in anything a person could read. Say "people", not "users". A problem always has plain words, never just a code.
 10. **Commands for Declan** are exact copy-paste with real values.
+11. **Apps use `plenty-ui` pieces only.** No app draws its own bar, dialog, menu or Settings page, and no app has Kotlin or Swift of its own.
+12. **A rewrite is not a feature release.** Everything the old app did, the same data, the same app ID and key.
 
 ## Build and test (works in this workspace)
 
@@ -32,7 +35,7 @@ cargo test --workspace
 ```
 
 - All three must pass before every push. Push once per batch.
-- The Android `.aar` and the Swift package are built only in GitHub Actions. Results:
+- Android and iPhone builds run only in GitHub Actions. Results:
   ```
   git fetch origin +ci-results:refs/remotes/origin/ci-results
   git show origin/ci-results:check/latest.md
@@ -50,9 +53,10 @@ cargo test --workspace
 | Requests, answers, problems | §9 |
 | The client engine and its traits | §10 |
 | Backups and Move | §11 |
-| Kotlin and Swift bindings | §12 |
+| Storage, screens and the shell | §12 |
 | Test vectors | §13 |
-| Moving an app onto Core | §17 |
+| Starting a new app | §16 |
+| Rewriting an existing app | §17 |
 | Old Kotlin class to Rust home | §21 |
 
 ## Keep it lean
