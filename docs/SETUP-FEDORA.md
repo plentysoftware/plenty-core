@@ -36,4 +36,5 @@ _Living record (guide §25.2). Last updated 20261212._
 | 8 | Android emulator | 37.3.10; image `system-images;android-36;google_apis;x86_64` | `dl.google.com` | Virtual phone `plenty-pixel-9a` (Android 16), made with `avdmanager`. Always start it with `-no-metrics`. Boot-tested 12 December 2026 |
 | 9 | Node 22 | Fedora `nodejs22` 22.23.1 | Fedora | Already installed |
 | 10 | Podman | Fedora `podman` 5.8.9, rootless works | Fedora | Already installed. Docker's own engine (`moby-engine`, `docker-cli` 29.9.3) is also installed and running as root; `podman-docker` clashes with it, so it isn't installed. `plentydev` isn't in the `docker` group |
+| — | Headless Chromium | Fedora `chromium-headless` 159.0.8154.58 | Fedora (installed by Declan, 12 December 2026) | `/usr/lib64/chromium-browser/headless_shell`. Prints documents to PDF in the Plenty look: `node tools/docs-pdf/make-pdf.mjs <doc.md> <out.pdf>`. Started only for that, with no profile kept |
 | 11 | Screen toolkits | Phase 0 | | Slint, Dioxus, egui (plan §7). Set up inside the trial, after Declan's go on the Phase 0 outline |
