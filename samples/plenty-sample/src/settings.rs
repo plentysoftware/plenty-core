@@ -107,6 +107,8 @@ impl State {
         let on = matches!(v, Value::Bool(true));
         match key {
             "plenty_theme_mode" => c.theme_mode = int(v),
+            "plenty_accent_color" => c.accent = Some(int(v) as u32),
+            "plenty_bar_color" => c.bar = Some(int(v) as u32),
             "plenty_style" => c.style = int(v),
             "plenty_true_black" => c.true_black = on,
             "plenty_band" => c.band = on,

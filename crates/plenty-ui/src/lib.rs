@@ -9,6 +9,7 @@
 //! ```
 
 pub mod bin;
+pub mod colour;
 pub mod first_open;
 pub mod join;
 pub mod qr;

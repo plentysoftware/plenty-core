@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 mod connect;
 mod moving;
+mod picking;
 mod settings;
 
 use plenty_ui::settings::{Row, Value};
@@ -43,7 +44,7 @@ fn colour(c: u32) -> Color {
     Color::from_rgb_u8((c >> 16) as u8, (c >> 8) as u8, c as u8)
 }
 
-fn apply(w: &SampleWindow, c: &Choices) {
+pub(crate) fn apply(w: &SampleWindow, c: &Choices) {
     let t = Theme::for_app(c, true, 0x0B4F6C, 0xF2994A);
     let g = w.global::<PlentyTheme>();
     let card = if t.dark { if t.page == 0 { 0x1C1C1E } else { 0x1B2433 } } else { 0xFFFFFF };
@@ -168,6 +169,7 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     show_settings(&w, &st.borrow());
                 }
                 Some(Row::Action { id: "move_nearby", .. }) => moving::send(&w),
+                Some(Row::Colour { title, key, palette, chosen, .. }) => picking::open(&w, &title, key, &palette, chosen),
                 Some(Row::Action { id: "move_scan", .. }) => moving::receive(&w),
                 Some(_) => w.set_message("Not in the sample".into()),
                 None => {}
@@ -209,6 +211,7 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
         }
     });
     connect::wire(w, &st);
+    picking::wire(w, &st, &choices);
     w.on_settings_searched({
         let w = w.as_weak();
         let st = st.clone();
