@@ -17,8 +17,6 @@ export global Theme {
     out property <color> red: light ? #D93A3A : #FF6B6B;
     out property <color> outline: light ? #B3471D : #FF8A4C;
     out property <length> touch: 48px;
-    // the phone's text size (Slint sets the window's default font size from Android's font scale)
-    in-out property <length> base: 14px;
 }
 
 // An icon button: 48 px, with a spoken label.
@@ -99,7 +97,7 @@ component SearchBar inherits Rectangle {
         TextInput {
             text <=> root.text;
             color: white;
-            font-size: Theme.base * 1.214;
+            font-size: 1.214rem;
             vertical-alignment: center;
             single-line: true;
             accessible-label: root.hint;
@@ -107,7 +105,7 @@ component SearchBar inherits Rectangle {
             edited => { root.edited(self.text); }
         }
     }
-    if root.text == "": Text { x: 16px; text: root.hint; color: #ffffffcc; font-size: Theme.base * 1.214; vertical-alignment: center; height: parent.height; }
+    if root.text == "": Text { x: 16px; text: root.hint; color: #ffffffcc; font-size: 1.214rem; vertical-alignment: center; height: parent.height; accessible-role: none; }
 }
 
 component KeyButton inherits Rectangle {
@@ -123,8 +121,9 @@ component KeyButton inherits Rectangle {
     accessible-action-default => { pressed(); }
     if shown == "⌫": Image { source: @image-url("../../icons/backspace.svg"); colorize: Theme.text; width: 28px; height: 28px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
     if shown != "⌫": Text {
+        accessible-role: none;
         text: shown;
-        font-size: Theme.base * 1.857;
+        font-size: 1.857rem;
         font-weight: kind == 0 ? 400 : 700;
         color: kind == 3 ? Theme.on-accent : kind == 1 ? Theme.op-text : kind == 2 ? Theme.red : Theme.text;
         horizontal-alignment: center;
@@ -151,7 +150,7 @@ component Calculator inherits Rectangle {
             HorizontalLayout {
                 padding-left: 16px;
                 padding-right: 4px;
-                Text { text: "Basic"; color: white; font-size: Theme.base * 1.571; font-weight: 700; vertical-alignment: center; accessible-role: text; }
+                Text { text: "Basic"; color: white; font-size: 1.571rem; font-weight: 700; vertical-alignment: center; accessible-role: text; }
                 Rectangle { horizontal-stretch: 1; }
                 IconButton { icon: @image-url("../../icons/clock.svg"); label: "History"; clicked => { root.open-history(); } }
                 IconButton { icon: @image-url("../../icons/gear.svg"); label: "Settings"; clicked => { root.open-settings(); } }
@@ -168,14 +167,14 @@ component Calculator inherits Rectangle {
                 VerticalLayout {
                     padding: 20px;
                     alignment: end;
-                    Text { text: root.sum; color: Theme.quiet; font-size: Theme.base * 1.571; horizontal-alignment: right; wrap: word-wrap; accessible-role: text; accessible-label: "Sum " + root.sum; }
-                    Text { text: root.answer; color: Theme.text; font-size: Theme.base * 3.143; horizontal-alignment: right; wrap: word-wrap; accessible-role: text; accessible-label: "Answer " + root.answer; accessible-live-region: polite; }
+                    Text { text: root.sum; color: Theme.quiet; font-size: 1.571rem; horizontal-alignment: right; wrap: word-wrap; accessible-role: text; accessible-label: "Sum " + root.sum; }
+                    Text { text: root.answer; color: Theme.text; font-size: 3.143rem; horizontal-alignment: right; wrap: word-wrap; accessible-role: text; accessible-label: "Answer " + root.answer; accessible-live-region: polite; }
                 }
             }
             for row[r] in root.keys: HorizontalLayout {
                 spacing: 10px;
                 vertical-stretch: 0;
-                height: max(64px, Theme.base * 4.2);
+                height: max(64px, 4.200rem);
                 for k[c] in row: KeyButton { shown: k.shown; spoken: k.spoken; kind: k.kind; pressed => { root.key(r, c); } }
             }
         }
@@ -197,7 +196,7 @@ component History inherits Rectangle {
                 HorizontalLayout {
                     padding-left: 4px;
                     IconButton { icon: @image-url("../../icons/back.svg"); label: "Back"; clicked => { root.go-back(); } }
-                    Text { text: "History"; color: white; font-size: Theme.base * 1.571; font-weight: 700; vertical-alignment: center; }
+                    Text { text: "History"; color: white; font-size: 1.571rem; font-weight: 700; vertical-alignment: center; }
                 }
                 HorizontalLayout {
                     padding-left: 12px;
@@ -223,8 +222,8 @@ component History inherits Rectangle {
                         accessible-action-default => { root.chosen(i); }
                         col := VerticalLayout {
                             padding: 10px;
-                            Text { text: row.sum; color: Theme.text; font-size: Theme.base * 1.286; }
-                            Text { text: row.answer; color: Theme.quiet; font-size: Theme.base * 1.143; }
+                            Text { text: row.sum; color: Theme.text; font-size: 1.286rem; accessible-role: none; }
+                            Text { text: row.answer; color: Theme.quiet; font-size: 1.143rem; accessible-role: none; }
                         }
                         TouchArea { clicked => { root.chosen(i); } }
                     }
@@ -240,7 +239,7 @@ component SettingsRow inherits Rectangle {
     in property <string> value;
     in property <bool> opens;
     callback clicked;
-    min-height: max(56px, Theme.base * 3.4);
+    min-height: max(56px, 3.400rem);
     accessible-role: button;
     accessible-label: value == "" ? label : label + ", " + value;
     accessible-action-default => { clicked(); }
@@ -248,9 +247,9 @@ component SettingsRow inherits Rectangle {
         padding-left: 16px;
         padding-right: 16px;
         spacing: 12px;
-        Text { text: icon; color: Theme.op-text; font-size: Theme.base * 1.429; vertical-alignment: center; }
-        Text { text: label; color: Theme.text; font-size: Theme.base * 1.214; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
-        Text { text: value; color: Theme.op-text; font-size: Theme.base * 1.143; vertical-alignment: center; }
+        Text { text: icon; color: Theme.op-text; font-size: 1.429rem; vertical-alignment: center; accessible-role: none; }
+        Text { text: label; color: Theme.text; font-size: 1.214rem; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: none; }
+        Text { text: value; color: Theme.op-text; font-size: 1.143rem; vertical-alignment: center; accessible-role: none; }
         if opens: Image { source: @image-url("../../icons/chevron.svg"); colorize: Theme.quiet; width: 20px; height: 20px; y: (parent.height - self.height) / 2; }
     }
     TouchArea { clicked => { root.clicked(); } }
@@ -272,7 +271,7 @@ component Settings inherits Rectangle {
                 HorizontalLayout {
                     padding-left: 4px;
                     IconButton { icon: @image-url("../../icons/back.svg"); label: "Back"; clicked => { root.go-back(); } }
-                    Text { text: "Settings"; color: white; font-size: Theme.base * 1.571; font-weight: 700; vertical-alignment: center; }
+                    Text { text: "Settings"; color: white; font-size: 1.571rem; font-weight: 700; vertical-alignment: center; }
                 }
                 HorizontalLayout {
                     padding-left: 12px;
@@ -291,8 +290,8 @@ component Settings inherits Rectangle {
                     border-radius: 20px;
                     VerticalLayout {
                         padding: 16px;
-                        Text { text: "Calculator"; color: Theme.text; font-size: Theme.base * 1.429; font-weight: 700; horizontal-alignment: center; }
-                        Text { text: "How it looks and works"; color: Theme.quiet; font-size: Theme.base * 1.071; horizontal-alignment: center; wrap: word-wrap; }
+                        Text { text: "Calculator"; color: Theme.text; font-size: 1.429rem; font-weight: 700; horizontal-alignment: center; }
+                        Text { text: "How it looks and works"; color: Theme.quiet; font-size: 1.071rem; horizontal-alignment: center; wrap: word-wrap; }
                     }
                 }
                 Rectangle {
@@ -306,8 +305,8 @@ component Settings inherits Rectangle {
                             padding-right: 16px;
                             spacing: 12px;
                             min-height: 56px;
-                            Text { text: "♪"; color: Theme.op-text; font-size: Theme.base * 1.429; vertical-alignment: center; }
-                            Text { text: "Sounds"; color: Theme.text; font-size: Theme.base * 1.214; vertical-alignment: center; horizontal-stretch: 1; }
+                            Text { text: "♪"; color: Theme.op-text; font-size: 1.429rem; vertical-alignment: center; accessible-role: none; }
+                            Text { text: "Sounds"; color: Theme.text; font-size: 1.214rem; vertical-alignment: center; horizontal-stretch: 1; accessible-role: none; }
                             Toggle { on <=> root.sounds; label: "Sounds"; }
                         }
                         SettingsRow { icon: "ⓘ"; label: "About"; value: ""; opens: false; }
@@ -331,14 +330,12 @@ component DialogButton inherits Rectangle {
     accessible-role: button;
     accessible-label: label;
     accessible-action-default => { clicked(); }
-    Text { text: label; color: main ? Theme.on-accent : Theme.text; font-size: Theme.base * 1.143; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+    Text { text: label; color: main ? Theme.on-accent : Theme.text; font-size: 1.143rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
     TouchArea { clicked => { root.clicked(); } }
 }
 
 export component AppWindow inherits Window {
     title: "Trial: Slint";
-    init => { Theme.base = self.default-font-size; }
-    changed default-font-size => { Theme.base = self.default-font-size; }
     background: Theme.background;
     in-out property <int> screen; // 0 calculator, 1 history, 2 settings
     in property <string> sum;
@@ -396,7 +393,7 @@ export component AppWindow inherits Window {
             box := VerticalLayout {
                 padding: 20px;
                 spacing: 12px;
-                Text { text: root.dialog == 1 ? "Theme" : "Decimal places"; color: Theme.text; font-size: Theme.base * 1.571; font-weight: 700; accessible-role: text; }
+                Text { text: root.dialog == 1 ? "Theme" : "Decimal places"; color: Theme.text; font-size: 1.571rem; font-weight: 700; accessible-role: text; }
                 if root.dialog == 1: VerticalLayout {
                     for name[i] in ["True black", "Dark", "Light"]: Rectangle {
                         min-height: Theme.touch;
@@ -407,17 +404,17 @@ export component AppWindow inherits Window {
                         accessible-action-default => { root.theme-choice = i; }
                         HorizontalLayout {
                             spacing: 12px;
-                            Text { text: root.theme-choice == i ? "◉" : "○"; color: Theme.op-text; font-size: Theme.base * 1.571; vertical-alignment: center; }
-                            Text { text: name; color: Theme.text; font-size: Theme.base * 1.214; vertical-alignment: center; horizontal-stretch: 1; horizontal-alignment: left; }
+                            Text { text: root.theme-choice == i ? "◉" : "○"; color: Theme.op-text; font-size: 1.571rem; vertical-alignment: center; accessible-role: none; }
+                            Text { text: name; color: Theme.text; font-size: 1.214rem; vertical-alignment: center; horizontal-stretch: 1; horizontal-alignment: left; accessible-role: none; }
                         }
                         TouchArea { clicked => { root.theme-choice = i; } }
                     }
                 }
                 if root.dialog == 2: VerticalLayout {
                     spacing: 8px;
-                    Text { text: "How many to show, from 0 to 10."; color: Theme.quiet; font-size: Theme.base * 1.071; wrap: word-wrap; }
+                    Text { text: "How many to show, from 0 to 10."; color: Theme.quiet; font-size: 1.071rem; wrap: word-wrap; }
                     LineEdit { text <=> root.places-text; input-type: number; accessible-label: "Decimal places"; }
-                    if root.places-problem != "": Text { text: root.places-problem; color: Theme.red; font-size: Theme.base * 1.071; wrap: word-wrap; accessible-role: text; accessible-live-region: assertive; }
+                    if root.places-problem != "": Text { text: root.places-problem; color: Theme.red; font-size: 1.071rem; wrap: word-wrap; accessible-role: text; accessible-live-region: assertive; }
                 }
                 HorizontalLayout {
                     alignment: end;
