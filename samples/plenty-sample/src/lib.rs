@@ -91,6 +91,8 @@ pub(crate) fn apply(w: &SampleWindow, c: &Choices) {
 /// Runs the sample.
 pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
     w.on_send_another_way(system::send_another_way);
+    w.on_crash_copied(system::crash_copy);
+    system::crash_note(w);
     let weak = w.as_weak();
     w.on_menu_picked(move |i| {
         if let Some(w) = weak.upgrade() {
@@ -268,6 +270,13 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     id: id @ ("choose_folder" | "choose_export" | "choose_import" | "sample_share"),
                     ..
                 }) => system::files(&w, id),
+                Some(Row::Action {
+                    id: "sample_crash", ..
+                }) => {
+                    let none: Option<u8> = None;
+                    // a crash on purpose, to show the crash note (the sample is a test bench)
+                    let _ = none.expect("a crash on purpose, from the sample's checks");
+                }
                 Some(Row::Action {
                     id: "sample_share_sheet",
                     ..

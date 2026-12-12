@@ -25,6 +25,21 @@ pub fn start(app: &slint::android::AndroidApp) -> (Result<(), String>, Option<St
         Err(e) => return (Err(e), None),
     };
     let _ = notify::channel(phone, "sample", "Sample", false);
+    // the crash note: what went wrong is kept on the phone, and offered once next time
+    if let Some(dir) = phone.files() {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as i64)
+            .unwrap_or(0);
+        let offset = plenty_sync::calendar_bridge::Zone::offset(
+            &plenty_shell::zone::PhoneZone::new(phone),
+            now,
+        );
+        if let Some(text) = plenty_shell::crash::take(&dir) {
+            *CRASH.lock().unwrap_or_else(|e| e.into_inner()) = Some(text);
+        }
+        plenty_shell::crash::install(plenty_shell::crash::about(phone), dir, offset);
+    }
     let ran = phone
         .files()
         .and_then(|d| std::fs::read_to_string(d.join("background-ran")).ok());
@@ -184,6 +199,21 @@ pub fn job(job: &str, phone: &Phone) -> bool {
     };
     if notify::allowed(phone) {
         let _ = notify::channel(phone, "sample", "Sample", false);
+        // the crash note: what went wrong is kept on the phone, and offered once next time
+        if let Some(dir) = phone.files() {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis() as i64)
+                .unwrap_or(0);
+            let offset = plenty_sync::calendar_bridge::Zone::offset(
+                &plenty_shell::zone::PhoneZone::new(phone),
+                now,
+            );
+            if let Some(text) = plenty_shell::crash::take(&dir) {
+                *CRASH.lock().unwrap_or_else(|e| e.into_inner()) = Some(text);
+            }
+            plenty_shell::crash::install(plenty_shell::crash::about(phone), dir, offset);
+        }
         let _ = notify::show(
             phone,
             &Note {
@@ -480,4 +510,32 @@ pub fn share_sheet(w: &SampleWindow) {
     });
     show_sheet(w);
     w.set_dialog(10);
+}
+
+/// What went wrong last time, if the sample crashed.
+pub static CRASH: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Shows the crash note once, if there is one.
+pub fn crash_note(w: &SampleWindow) {
+    if CRASH.lock().unwrap_or_else(|e| e.into_inner()).is_none() {
+        return;
+    }
+    let (title, body, copy, _) = plenty_ui::first_open::crash_note("Plenty sample");
+    w.set_crash_title(title.into());
+    w.set_crash_body(body.into());
+    w.set_crash_copy(copy.into());
+    w.set_dialog(11);
+}
+
+/// Copy details.
+pub fn crash_copy() {
+    let Some(phone) = PHONE.get() else { return };
+    if let Some(text) = CRASH.lock().unwrap_or_else(|e| e.into_inner()).take() {
+        let (title, ..) = plenty_ui::first_open::crash_note("Plenty sample");
+        let _ = plenty_shell::crash::copy_details(phone, &title, &text);
+        phone.log(&format!(
+            "crash note: copied {} characters",
+            text.chars().count()
+        ));
+    }
 }

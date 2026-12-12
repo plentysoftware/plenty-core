@@ -200,6 +200,16 @@ impl State {
                             icon: None,
                         },
                         settings::Row::Action {
+                            title: "Crash on purpose".into(),
+                            info: Some(
+                                "Closes the sample; open it again to see the crash note".into(),
+                            ),
+                            id: "sample_crash",
+                            value: None,
+                            danger: true,
+                            icon: None,
+                        },
+                        settings::Row::Action {
                             title: "Share sheet".into(),
                             info: None,
                             id: "sample_share_sheet",
