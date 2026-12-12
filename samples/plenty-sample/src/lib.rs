@@ -278,6 +278,9 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     let _ = none.expect("a crash on purpose, from the sample's checks");
                 }
                 Some(Row::Action {
+                    id: "sample_date", ..
+                }) => system::pick_date(&w),
+                Some(Row::Action {
                     id: "sample_share_sheet",
                     ..
                 }) => system::share_sheet(&w),

@@ -550,3 +550,24 @@ pub fn crash_copy() {
         ));
     }
 }
+
+/// Android's date picker, then its time picker; what was picked goes in the message.
+pub fn pick_date(w: &SampleWindow) {
+    let Some(phone) = PHONE.get() else { return };
+    let weak = w.as_weak();
+    let out = plenty_shell::pickers::date(phone, (2026, 12, 25), move |got| match got {
+        Some((y, m, d)) => {
+            let weak2 = weak.clone();
+            let _ = plenty_shell::pickers::time(phone, (9, 30), true, move |t| {
+                let at = t
+                    .map(|(h, mi)| format!(" at {h:02}:{mi:02}"))
+                    .unwrap_or_default();
+                say(weak2, format!("Picked {y}-{m:02}-{d:02}{at}"));
+            });
+        }
+        None => say(weak, "No date picked".into()),
+    });
+    if let Err(e) = out {
+        w.set_message(e.into());
+    }
+}
