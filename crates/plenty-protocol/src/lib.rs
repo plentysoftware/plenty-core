@@ -1,15 +1,11 @@
-//! Plenty Connect protocol v1: requests, answers, features and plain-words problems.
+//! Plenty Connect's protocol v1 (`plenty-connect/docs/protocol.md`, `docs/api.md`): problems with their plain
+//! words, error answers, and feature names. Part of Plenty Core (`docs/PLENTY-CORE.md` §9).
 //!
-//! Part of Plenty Core. Nothing is built here yet: see `docs/PLAN.md` for the phases and
-//! `docs/PLENTY-CORE.md` for what belongs in this crate.
+//! ```
+//! use plenty_protocol::problem::words_for;
+//! assert_eq!(words_for("full"), "Your space on your Plenty Connect server is full. Make room, or ask an admin for more.");
+//! ```
 
-/// The name of this crate, so the workspace has something to build and test until the real code lands.
-pub const CRATE: &str = "plenty-protocol";
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn has_a_name() {
-        assert_eq!(super::CRATE, "plenty-protocol");
-    }
-}
+pub mod answer;
+pub mod features;
+pub mod problem;

@@ -579,6 +579,9 @@ version = "0.1.0"
 dependencies = [
  "plenty-crypto",
  "plenty-model",
+ "plenty-testkit",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
