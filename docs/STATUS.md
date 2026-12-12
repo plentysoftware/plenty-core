@@ -17,6 +17,12 @@
 - Test phone: **Pixel 9a**, Android 17, over USB. Google's Android tools send usage reports unless `--no-metrics`: use `~/.local/bin/android`, never `sdkmanager`.
 - Screen toolkits: set up inside the Phase 0 trial.
 
+## Phase 0 progress
+
+- Vectors: `box/` and `signing/` from Node and Kotlin; all 111 checks agree. Loader in `plenty-testkit`. Kotlin writer on `plenty-apps` branch `core-vectors` (pushed, not merged).
+- Black-box: `plenty-connect` branch `core-black-box` (pushed; not merged until Declan reviews): test server, helpers, `/__test/` fixtures, guard; 289/289 pass. Next: move the 30 test files onto the helpers.
+- Trial: not started. **Declan, 12 December 2026:** if a toolkit falls short, the report says what design changes would let it pass before any non-Rust option; non-Rust only with his say-so.
+
 ## Held (waiting for Declan's go)
 
 - Nothing reported yet.
@@ -28,5 +34,5 @@
 
 ## Open questions
 
-- For the design chat: the plan and guide say Pixel 6a; the test phone is a Pixel 9a.
+- For the design chat: the plan and guide say Pixel 6a; the test phone is a Pixel 9a. And plan §7/§10 say stop the screens part if no toolkit passes; Declan now wants design changes proposed first, non-Rust only with his say-so.
 - Which screen toolkit: decided by the Phase 0 trial, with Declan judging it on his Pixel 9a.
