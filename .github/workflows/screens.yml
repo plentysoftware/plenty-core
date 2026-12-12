@@ -47,9 +47,9 @@ jobs:
 
       - name: Build the sample (the emulator's x86_64)
         working-directory: samples/plenty-sample
-        env:
-          ANDROID_JAR: ${{ env.ANDROID_HOME }}/platforms/android-36/android.jar
         run: |
+          export ANDROID_JAR="$ANDROID_HOME/platforms/android-36/android.jar"
+          ls "$ANDROID_JAR"
           export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           cargo ndk -t x86_64 -o jniLibs build --release
 
