@@ -69,5 +69,7 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/plenty_file_paths" />
         </provider>
+        <!-- a button on a notification: hands its id to Rust (only this app's own notifications can reach it) -->
+        <receiver android:name="org.plentysoftware.shell.PlentyNotice" android:exported="false" />
     </application>
 </manifest>

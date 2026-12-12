@@ -1,10 +1,16 @@
 //! Notifications (docs/SHELL.md "Notify"): channels, showing one (a tap opens the app), taking it away, and whether
 //! the person allows them. Android's own `Notification.Builder`, which R8 never renames, over JNI.
 
-use jni::objects::{JObject, JValue};
+use jni::objects::{JClass, JObject, JString, JValue};
 use jni::JNIEnv;
 
-use crate::phone::Phone;
+use crate::phone::{class, Phone};
+
+extern "Rust" {
+    /// The app's answer to a button on one of its notifications: `action` is the button's id, `note` the
+    /// notification's number.
+    fn plenty_notification_action(action: &str, note: i32, phone: &Phone);
+}
 
 /// One notification.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,6 +23,8 @@ pub struct Note {
     pub title: String,
     /// Its words (shown in full when opened out).
     pub text: String,
+    /// Up to three buttons, each (its id, its words): a tap comes back to the app's `plenty_notification_action`.
+    pub actions: Vec<(String, String)>,
 }
 
 fn manager<'a>(env: &mut JNIEnv<'a>, c: &JObject<'_>) -> jni::errors::Result<JObject<'a>> {
@@ -124,6 +132,29 @@ pub fn show(phone: &Phone, note: &Note) -> Result<(), String> {
                 .l()?;
             env.call_method(&b, "setContentIntent", format!("(Landroid/app/PendingIntent;){ret}"), &[JValue::Object(&pi)])?;
         }
+
+        // the buttons: each a broadcast to the shell's PlentyNotice, told apart by its action string
+        for (i, (id, words)) in (0..).zip(note.actions.iter().take(3)) {
+            let receiver = class(env, c, "org.plentysoftware.shell.PlentyNotice")?;
+            let intent = env.new_object("android/content/Intent", "(Landroid/content/Context;Ljava/lang/Class;)V", &[JValue::Object(c), JValue::Object(&receiver)])?;
+            let tag = env.new_string(format!("org.plentysoftware.shell.NOTICE.{}.{id}", note.id))?;
+            env.call_method(&intent, "setAction", "(Ljava/lang/String;)Landroid/content/Intent;", &[JValue::Object(&tag)])?;
+            let (k, v) = (env.new_string("action")?, env.new_string(id)?);
+            env.call_method(&intent, "putExtra", "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;", &[JValue::Object(&k), JValue::Object(&v)])?;
+            let k = env.new_string("note")?;
+            env.call_method(&intent, "putExtra", "(Ljava/lang/String;I)Landroid/content/Intent;", &[JValue::Object(&k), JValue::Int(note.id)])?;
+            // PendingIntent.FLAG_IMMUTABLE | FLAG_UPDATE_CURRENT
+            let flags = 0x0400_0000 | 0x0800_0000;
+            let request = note.id.wrapping_mul(8).wrapping_add(i);
+            let pi = env
+                .call_static_method("android/app/PendingIntent", "getBroadcast", "(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;", &[JValue::Object(c), JValue::Int(request), JValue::Object(&intent), JValue::Int(flags)])?
+                .l()?;
+            let label = env.new_string(words)?;
+            let icon = env.call_static_method("android/graphics/drawable/Icon", "createWithResource", "(Landroid/content/Context;I)Landroid/graphics/drawable/Icon;", &[JValue::Object(c), JValue::Int(small)])?.l()?;
+            let ab = env.new_object("android/app/Notification$Action$Builder", "(Landroid/graphics/drawable/Icon;Ljava/lang/CharSequence;Landroid/app/PendingIntent;)V", &[JValue::Object(&icon), JValue::Object(&label), JValue::Object(&pi)])?;
+            let action = env.call_method(&ab, "build", "()Landroid/app/Notification$Action;", &[])?.l()?;
+            env.call_method(&b, "addAction", format!("(Landroid/app/Notification$Action;){ret}"), &[JValue::Object(&action)])?;
+        }
         let n = env.call_method(&b, "build", "()Landroid/app/Notification;", &[])?.l()?;
         env.call_method(&nm, "notify", "(ILandroid/app/Notification;)V", &[JValue::Int(note.id), JValue::Object(&n)])?;
         Ok(())
@@ -148,4 +179,29 @@ pub fn allowed(phone: &Phone) -> bool {
                 .z()
         })
         .unwrap_or(false)
+}
+
+/// Called by `PlentyNotice` when a button is tapped: hands it to the app.
+// The name Android's JNI looks for. Reviewed (docs/SHELL.md "PlentyNotice.action"): only reads what JNI hands it, and
+// calls the app's handler, which its generated stub defines with exactly this signature.
+#[allow(unsafe_code)]
+#[no_mangle]
+pub extern "system" fn Java_org_plentysoftware_shell_PlentyNotice_action<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    context: JObject<'a>,
+    action: JString<'a>,
+    note: i32,
+) {
+    if action.is_null() {
+        return;
+    }
+    let Ok(action) = env.get_string(&action).map(String::from) else {
+        return;
+    };
+    let Ok(phone) = Phone::from_context(&mut env, &context) else {
+        return;
+    };
+    // SAFETY (reviewed): the app's stub defines this function with exactly this signature.
+    unsafe { plenty_notification_action(&action, note, &phone) };
 }

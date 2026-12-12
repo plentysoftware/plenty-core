@@ -6,7 +6,7 @@ _Guide §12. The shell holds no logic and no words; it passes things through. Ea
 |---|---|---|
 | `phone::Phone` | The Java machine and the app's context (and its screen while open), which every call below goes through. Made from the open app, or by the shell for background work. Classes of the app's own (androidx, the shell's) load through its class loader, since a native thread only sees Android's | Every call needs a context |
 | `background::schedule`, `PlentyWorker` | WorkManager: a job by name, once or every so often, on a network if asked. The shell's one Java class `PlentyWorker` (in `crates/plenty-shell/android`) is what WorkManager starts; it loads the app's library and calls `background` in Rust, which runs the app's `plenty_background_job(job, &Phone)`. R8 keep rules for the WorkManager classes Rust calls (and Room's database) are in `android/consumer-rules.pro` | Android only runs background work through a class it starts itself |
-| `notify` | Channels, show (a tap opens the app; the icon is the app's `plenty_notification` drawable, else its icon), cancel, allowed. Android's own `Notification.Builder`, which R8 never renames | Shown from a background job with the app closed |
+| `notify` | Channels, show (a tap opens the app; the icon is the app's `plenty_notification` drawable, else its icon), cancel, allowed; up to three buttons, each coming back through the shell's receiver `PlentyNotice` to the app's `plenty_notification_action`. Android's own `Notification.Builder`, which R8 never renames | Shown from a background job with the app closed |
 | `permission` | `has`, and `ask` (Android's own question over the app; the app checks again after). The app's manifest must declare each one, or Android ignores the ask | |
 | `files` | `pick` (a file to open, a file to make, a folder kept across restarts, a QR code through the camera with the Kotlin's scanner and options: zxing-android-embedded 4.3.0) through the shell's small activity `PlentyPick`, as NativeActivity can't receive an answer; `read`/`write` a picked file; `TreeFolder`, a picked folder as the folder sync's `Folder` (Android's own `DocumentsContract`); `share_text`, and `shared_file` + `share_file` (a file through the shell's `PlentyFiles`, androidx's FileProvider at the Kotlin's `<package>.plentyfiles` address and `cache/plenty` folder; files there go after a day, as the Kotlin's) | Android's pickers answer only an activity |
 | `Phone::log` | A line in the phone's log, tagged `plenty`: ids and counts only (rule 7) | |
@@ -23,6 +23,7 @@ _Guide §12. The shell holds no logic and no words; it passes things through. Ea
 | `files.rs`, `open` | `File::from_raw_fd(ParcelFileDescriptor.detachFd())` | `detachFd` hands the open descriptor over and nothing else keeps or closes it; the `File` owns it and closes it once |
 | `files.rs`, `Java_org_plentysoftware_shell_PlentyPick_picked` | `#[no_mangle]` entry | The name JNI looks for; it only reads what JNI hands it |
 | `family.rs`, `Java_org_plentysoftware_shell_PlentyFamily_answer` | `#[no_mangle]` entry, and calling the app's `plenty_family_door` | The name JNI looks for; it only reads what JNI hands it; the app's stub defines the door with exactly this signature |
+| `notify.rs`, `Java_org_plentysoftware_shell_PlentyNotice_action` | `#[no_mangle]` entry, and calling the app's `plenty_notification_action` | The name JNI looks for; it only reads what JNI hands it; the app's stub defines the handler with exactly this signature |
 | `background.rs`, `Java_org_plentysoftware_shell_PlentyWorker_run` | `#[no_mangle]` entry, and calling the app's `plenty_background_job` | The name JNI looks for; it only reads what JNI hands it; the app's generated stub defines the job runner with exactly this signature |
 
 ## Still to build (outline, 13 December 2026)
@@ -31,7 +32,6 @@ What the rest of the shell needs, and how it reaches the system. Rust over JNI w
 
 | Piece | How | Java class? |
 |---|---|---|
-| Notification actions (a button on a notification) | Through a `BroadcastReceiver` that hands the action's id to Rust | Yes: one small receiver |
 | Widgets, Quick Settings tiles | Layouts plus a data bridge; Rust says what they show | Yes, per widget kind |
 
 Packaging: the Java classes go in one Android library (`crates/plenty-shell/android`), built once and shared; an app's repo holds only its manifest and a generated stub. Testing: each piece in the sample app on the Pixel 9a, then the Standard's accessibility checks. Anything that needs a permission granted on the phone waits for Declan's click-test.
