@@ -10,6 +10,7 @@
 
 pub mod bin;
 pub mod colour;
+pub mod feedback;
 pub mod first_open;
 pub mod join;
 pub mod qr;

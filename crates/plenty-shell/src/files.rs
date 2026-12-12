@@ -396,6 +396,62 @@ pub fn share_file(
     })
 }
 
+fn link_intent<'a>(env: &mut JNIEnv<'a>, link: &str) -> jni::errors::Result<JObject<'a>> {
+    // an email address goes to an email app (SENDTO), anything else to whatever opens it (VIEW)
+    let action = if link.to_ascii_lowercase().starts_with("mailto:") {
+        "android.intent.action.SENDTO"
+    } else {
+        "android.intent.action.VIEW"
+    };
+    let a = env.new_string(action)?;
+    let u = uri(env, link)?;
+    env.new_object(
+        "android/content/Intent",
+        "(Ljava/lang/String;Landroid/net/Uri;)V",
+        &[JValue::Object(&a), JValue::Object(&u)],
+    )
+}
+
+/// Whether some app on the phone opens `link` (an email address, a web page), without opening it.
+pub fn can_open(phone: &Phone, link: &str) -> bool {
+    phone
+        .with("the link couldn't be checked", |env, c| {
+            let i = link_intent(env, link)?;
+            let pm = env
+                .call_method(
+                    c,
+                    "getPackageManager",
+                    "()Landroid/content/pm/PackageManager;",
+                    &[],
+                )?
+                .l()?;
+            let found = env
+                .call_method(
+                    &pm,
+                    "resolveActivity",
+                    "(Landroid/content/Intent;I)Landroid/content/pm/ResolveInfo;",
+                    &[JValue::Object(&i), JValue::Int(0)],
+                )?
+                .l()?;
+            Ok(!found.is_null())
+        })
+        .unwrap_or(false)
+}
+
+/// Opens `link` in the app that takes it (Send feedback's email, a web page). An error when no app does.
+pub fn open_link(phone: &Phone, link: &str) -> Result<(), String> {
+    phone.with_screen("no app here opens that", |env, a| {
+        let i = link_intent(env, link)?;
+        env.call_method(
+            a,
+            "startActivity",
+            "(Landroid/content/Intent;)V",
+            &[JValue::Object(&i)],
+        )?;
+        Ok(())
+    })
+}
+
 const DIR: &str = "vnd.android.document/directory";
 const DC: &str = "android/provider/DocumentsContract";
 
