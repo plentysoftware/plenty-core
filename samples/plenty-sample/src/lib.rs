@@ -469,3 +469,10 @@ pub fn plenty_family_door(
 ) -> Option<Box<dyn plenty_sync::family::Door + '_>> {
     Some(Box::new(system::SampleDoor::new(phone)))
 }
+
+/// The sample's answer to a button on its notifications.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub fn plenty_notification_action(action: &str, note: i32, phone: &plenty_shell::phone::Phone) {
+    system::notice(action, note, phone);
+}

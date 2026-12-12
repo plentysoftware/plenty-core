@@ -170,6 +170,7 @@ pub fn job(job: &str, phone: &Phone) -> bool {
                 channel: "sample".into(),
                 title: "Plenty sample".into(),
                 text: format!("The background job \"{job}\" ran by itself."),
+                actions: vec![("done".into(), "Got it".into())],
             },
         );
     }
@@ -274,4 +275,10 @@ pub fn scan_code(w: &SampleWindow) {
     if let Err(e) = out {
         w.set_message(e.into());
     }
+}
+
+/// A button on the sample's notification: takes it away (ids only in the log).
+pub fn notice(action: &str, note: i32, phone: &Phone) {
+    phone.log(&format!("notice: button {action} on notification {note}"));
+    let _ = notify::cancel(phone, note);
 }
