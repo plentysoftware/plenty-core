@@ -2,6 +2,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- The Plenty apps' own permissions, declared the same in every app (the Kotlin's): "signature", so only apps
+         signed with the Plenty Apps key get them -->
+    <permission android:name="org.plentysoftware.permission.FAMILY" android:label="Plenty Apps"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="org.plentysoftware.permission.FAMILY" />
+    <permission android:name="org.plentysoftware.permission.SHARE_PAIR" android:label="Plenty Apps pairing"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="org.plentysoftware.permission.SHARE_PAIR" />
     <!-- the family door: the Plenty apps this app may see and ask (Android 11 hides other apps otherwise) -->
     <queries>
         <package android:name="org.plentysoftware.talk" />
@@ -71,5 +79,14 @@
         </provider>
         <!-- a button on a notification: hands its id to Rust (only this app's own notifications can reach it) -->
         <receiver android:name="org.plentysoftware.shell.PlentyNotice" android:exported="false" />
+        <!-- join once, the older way: Plenty Connect hands this app a code (only apps with the Plenty Apps key) -->
+        <activity android:name="org.plentysoftware.shell.PlentyJoinOnce" android:exported="true"
+            android:permission="org.plentysoftware.permission.FAMILY" android:excludeFromRecents="true"
+            android:noHistory="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="org.plentysoftware.connect.JOIN_ONCE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

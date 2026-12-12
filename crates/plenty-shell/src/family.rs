@@ -413,3 +413,84 @@ pub fn others(phone: &Phone) -> Vec<String> {
         })
         .unwrap_or_default()
 }
+
+/// Called by `PlentyJoinOnce` (off the main thread): checks who asked (the Kotlin `ConnectAutoJoinActivity`: a Plenty
+/// app, the same kind of build, signed with this app's key), then joins through the app's door. `null` refuses
+/// without a word; otherwise {ok, problem, already}.
+// The name Android's JNI looks for. Reviewed (docs/SHELL.md "PlentyJoinOnce.join"): only reads what JNI hands it, and
+// calls the app's door, which its generated stub defines with exactly this signature.
+#[allow(unsafe_code)]
+#[no_mangle]
+pub extern "system" fn Java_org_plentysoftware_shell_PlentyJoinOnce_join<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    context: JObject<'a>,
+    caller: JString<'a>,
+    link: JString<'a>,
+    device: JString<'a>,
+) -> jobject {
+    let none = std::ptr::null_mut();
+    let Some(caller) = string(&mut env, &caller) else {
+        return none;
+    };
+    let (link, device) = (string(&mut env, &link), string(&mut env, &device));
+    let me = quiet(&mut env, |env| {
+        let n = env
+            .call_method(&context, "getPackageName", "()Ljava/lang/String;", &[])?
+            .l()?;
+        Ok(string(env, &n).unwrap_or_default())
+    })
+    .unwrap_or_default();
+    let same = quiet(&mut env, |env| {
+        let pm = env
+            .call_method(
+                &context,
+                "getPackageManager",
+                "()Landroid/content/pm/PackageManager;",
+                &[],
+            )?
+            .l()?;
+        let (a, b) = (env.new_string(&caller)?, env.new_string(&me)?);
+        Ok(env
+            .call_method(
+                &pm,
+                "checkSignatures",
+                "(Ljava/lang/String;Ljava/lang/String;)I",
+                &[JValue::Object(&a), JValue::Object(&b)],
+            )?
+            .i()?
+            == 0)
+    })
+    .unwrap_or(false);
+    if !rules::app_id(&caller).starts_with("org.plentysoftware.")
+        || caller.ends_with(".debug") != me.ends_with(".debug")
+        || !same
+    {
+        return none;
+    }
+    let Ok(phone) = Phone::from_context(&mut env, &context) else {
+        return none;
+    };
+    // SAFETY (reviewed): the app's stub defines this function with exactly this signature.
+    let Some(door) = (unsafe { plenty_family_door(&phone) }) else {
+        return none;
+    };
+    let a = rules::join_once(door.as_ref(), link.as_deref(), device.as_deref());
+    let yes = |b: bool| if b { "1" } else { "0" };
+    quiet(&mut env, |env| {
+        let arr = env.new_object_array(3, "java/lang/String", JObject::null())?;
+        let parts = [
+            Some(yes(a.ok).to_string()),
+            a.problem.clone(),
+            Some(yes(a.already).to_string()),
+        ];
+        for (i, p) in (0..).zip(parts) {
+            if let Some(p) = p {
+                let s = env.new_string(p)?;
+                env.set_object_array_element(&arr, i, &s)?;
+            }
+        }
+        Ok(arr.into_raw())
+    })
+    .unwrap_or(none)
+}
