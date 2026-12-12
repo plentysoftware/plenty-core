@@ -67,6 +67,16 @@ pub enum Row {
     Note { text: String },
     /// The small picture of the app in the chosen colours.
     Preview,
+    /// The Plenty Connect status card: a headline (in the accent when all's well, red when there's a problem),
+    /// lines under it, and the problem or what it's waiting for.
+    Status {
+        headline: String,
+        lines: Vec<String>,
+        problem: Option<String>,
+        ok: bool,
+    },
+    /// An address: its label above, the whole address below it.
+    Address { label: String, value: String },
 }
 
 impl Row {
@@ -79,6 +89,8 @@ impl Row {
             | Row::Action { title, .. }
             | Row::Colour { title, .. } => title,
             Row::Note { text } => text,
+            Row::Status { headline, .. } => headline,
+            Row::Address { label, .. } => label,
             Row::Preview => "",
         }
     }
@@ -1042,6 +1054,390 @@ pub fn search<'a>(pages: &'a [Page], query: &str) -> Vec<(&'a str, &'a Row)> {
     out
 }
 
+/// Where Sync now is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SyncNow {
+    /// Nothing happening (or it finished a while ago).
+    Idle,
+    /// Syncing.
+    Syncing,
+    /// Just finished.
+    Synced,
+    /// Just failed, with why.
+    Failed(String),
+}
+
+/// How the link to the server is encrypted (`plenty_connect_encrypted_*`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Encrypted {
+    /// Encrypted, the server's key checked.
+    Yes,
+    /// Encrypted, the key not checked.
+    Unchecked,
+    /// Not encrypted.
+    No,
+    /// Joined before encryption: join again.
+    Rejoin,
+}
+
+/// What the Plenty Connect page shows (from the client and the app).
+#[derive(Debug, Clone)]
+pub struct Connect {
+    /// The app's own words under the title, if any.
+    pub description: Option<String>,
+    /// A first note (apps that sync only their settings say so).
+    pub note: Option<String>,
+    /// Joined.
+    pub joined: bool,
+    /// Joined before encryption, key unchecked: must join again.
+    pub needs_rejoin: bool,
+    /// The household's name.
+    pub server: Option<String>,
+    /// Your name there.
+    pub person: Option<String>,
+    /// This phone's name there.
+    pub device: Option<String>,
+    /// The home address.
+    pub home: Option<String>,
+    /// The away address.
+    pub away: Option<String>,
+    /// How the link is encrypted.
+    pub encrypted: Encrypted,
+    /// When the last sync was (ms), or 0.
+    pub last_sync: i64,
+    /// Now (ms).
+    pub now: i64,
+    /// The last sync's problem, as it came.
+    pub last_problem: Option<String>,
+    /// Sync now's state.
+    pub sync_now: SyncNow,
+    /// Why nothing can go yet, if something's in the way.
+    pub waiting_for: Option<String>,
+    /// How often to sync, in minutes.
+    pub every: i64,
+    /// What this app sends: (kind, its words, on).
+    pub kinds: Vec<(String, String, bool)>,
+    /// Another Plenty app here is joined: (your name, the household's name).
+    pub welcome_back: Option<(String, String)>,
+}
+
+/// "5 minutes ago" (Android's own words for these are the phone's; these are close).
+pub fn ago(then: i64, now: i64) -> String {
+    let mins = (now - then).max(0) / 60_000;
+    if mins < 1 {
+        return w("plenty_just_now");
+    }
+    let (n, unit) = if mins < 60 {
+        (mins, "minute")
+    } else if mins < 24 * 60 {
+        (mins / 60, "hour")
+    } else {
+        (mins / (24 * 60), "day")
+    };
+    format!("{n} {unit}{} ago", if n == 1 { "" } else { "s" })
+}
+
+/// A sync's problem in plain words: the usual network troubles said simply, anything else as it came.
+pub fn plain_problem(problem: &str) -> String {
+    let p = problem.to_lowercase();
+    let any = |list: &[&str]| list.iter().any(|x| p.contains(x));
+    if any(&[
+        "unknownhost",
+        "unable to resolve host",
+        "connectexception",
+        "econnrefused",
+        "failed to connect",
+        "network is unreachable",
+        "no route to host",
+        "connection refused",
+        "enetunreach",
+    ]) {
+        w("plenty_connect_problem_offline")
+    } else if any(&["sockettimeout", "timed out", "timeout"]) {
+        w("plenty_connect_problem_slow")
+    } else if any(&["sslhandshake", "sslexception", "certpath", "certificate"]) {
+        w("plenty_connect_problem_secure")
+    } else {
+        problem.chars().take(300).collect()
+    }
+}
+
+/// How often to sync, in words.
+pub fn interval_name(minutes: i64) -> String {
+    w(match minutes {
+        30 => "plenty_connect_every_30",
+        60 => "plenty_connect_every_60",
+        360 => "plenty_connect_every_360",
+        720 => "plenty_connect_every_720",
+        1440 => "plenty_connect_every_1440",
+        _ => "plenty_connect_every_15",
+    })
+}
+
+/// The choices for how often to sync.
+pub const INTERVALS: &[i64] = &[15, 30, 60, 360, 720, 1440];
+
+/// The Plenty Connect page, the same in every app (the Kotlin `ConnectPage`).
+pub fn connect(c: &Connect) -> Page {
+    let mut sections = Vec::new();
+    if let Some(n) = c.note.as_ref().filter(|n| !n.trim().is_empty()) {
+        sections.push(Section {
+            label: None,
+            rows: vec![Row::Note { text: n.clone() }],
+        });
+    }
+    if !c.joined {
+        if let Some((person, house)) = &c.welcome_back {
+            let mut rows = vec![Row::Status {
+                headline: fill("plenty_connect_welcome_back", &[person]),
+                lines: vec![fill("plenty_connect_welcome_back_text", &[house])],
+                problem: None,
+                ok: true,
+            }];
+            rows.extend(c.kinds.iter().map(|(k, title, on)| {
+                Row::Toggle {
+                    title: title.clone(),
+                    info: None,
+                    key: "plenty_connect_sends",
+                    on: *on,
+                    summary: None,
+                }
+                .with_kind(k)
+            }));
+            rows.push(action(
+                "plenty_connect_connect_this",
+                "connect_this",
+                Some("sync"),
+            ));
+            sections.push(Section { label: None, rows });
+        }
+        sections.push(Section {
+            label: c.welcome_back.as_ref().map(|_| w("plenty_connect_or_scan")),
+            rows: vec![
+                Row::Note {
+                    text: w("plenty_connect_how"),
+                },
+                Row::Action {
+                    title: w("plenty_connect_scan"),
+                    info: Some(w("plenty_connect_scan_info")),
+                    id: "scan",
+                    value: None,
+                    danger: false,
+                    icon: None,
+                },
+                action("plenty_connect_paste", "paste", None),
+            ],
+        });
+    } else {
+        let syncing = c.sync_now == SyncNow::Syncing;
+        let problem = match &c.sync_now {
+            SyncNow::Syncing | SyncNow::Synced => None,
+            SyncNow::Failed(p) => Some(plain_problem(p)),
+            SyncNow::Idle => c.last_problem.as_deref().map(plain_problem),
+        };
+        let ok = problem.is_none() && c.last_sync > 0 && c.waiting_for.is_none();
+        let headline = w(if syncing {
+            "plenty_connect_syncing"
+        } else if problem.is_some() {
+            "plenty_connect_card_problem"
+        } else if c.waiting_for.is_some() {
+            "plenty_connect_card_waiting"
+        } else if c.sync_now == SyncNow::Synced && c.last_sync > 0 {
+            "plenty_connect_sync_done"
+        } else if ok {
+            "plenty_connect_card_ok"
+        } else {
+            "plenty_connect_card_waiting"
+        });
+        let server = c.server.clone().unwrap_or_else(|| "Plenty Connect".into());
+        let mut lines = vec![fill(
+            "plenty_connect_card_server",
+            &[&server, c.person.as_deref().unwrap_or("")],
+        )];
+        if let Some(d) = &c.device {
+            lines.push(fill("plenty_connect_card_device", &[d]));
+        }
+        let when = if c.last_sync == 0 {
+            w("plenty_connect_never")
+        } else {
+            ago(c.last_sync, c.now)
+        };
+        lines.push(fill("plenty_connect_card_last", &[&when]));
+        let extra = problem.clone().or_else(|| c.waiting_for.clone());
+        sections.push(Section {
+            label: None,
+            rows: vec![Row::Status {
+                headline,
+                lines,
+                problem: extra,
+                ok,
+            }],
+        });
+        if c.needs_rejoin {
+            sections.push(Section {
+                label: None,
+                rows: vec![
+                    Row::Note {
+                        text: fill(
+                            "plenty_connect_rejoin_note",
+                            &[c.server.as_deref().unwrap_or(word("plenty_connect"))],
+                        ),
+                    },
+                    Row::Action {
+                        title: w("plenty_connect_scan"),
+                        info: Some(w("plenty_connect_scan_info")),
+                        id: "scan",
+                        value: None,
+                        danger: false,
+                        icon: None,
+                    },
+                ],
+            });
+        }
+        let now_value = match &c.sync_now {
+            SyncNow::Syncing => Some(w("plenty_connect_syncing")),
+            SyncNow::Synced => Some(w("plenty_connect_sync_done")),
+            SyncNow::Failed(_) => Some(w("plenty_connect_card_problem")),
+            SyncNow::Idle => None,
+        };
+        sections.push(Section {
+            label: None,
+            rows: vec![
+                Row::Action {
+                    title: w("plenty_connect_sync_now"),
+                    info: None,
+                    id: "sync_now",
+                    value: now_value,
+                    danger: false,
+                    icon: None,
+                },
+                choice(
+                    "plenty_connect_every",
+                    "plenty_connect_every_info",
+                    "sync_minutes",
+                    INTERVALS
+                        .iter()
+                        .map(|m| (Value::Int(*m), interval_name(*m)))
+                        .collect(),
+                    Value::Int(if INTERVALS.contains(&c.every) {
+                        c.every
+                    } else {
+                        15
+                    }),
+                ),
+            ],
+        });
+        let enc = w(match c.encrypted {
+            Encrypted::Rejoin => "plenty_connect_encrypted_rejoin",
+            Encrypted::Yes => "plenty_connect_encrypted_yes",
+            Encrypted::Unchecked => "plenty_connect_encrypted_unchecked",
+            Encrypted::No => "plenty_connect_encrypted_no",
+        });
+        let (none_home, none_away) = (w("plenty_connect_none"), w("plenty_connect_public_none"));
+        sections.push(Section {
+            label: None,
+            rows: vec![
+                Row::Action {
+                    title: w("plenty_connect_encrypted"),
+                    info: Some(w("plenty_connect_encrypted_info")),
+                    id: "",
+                    value: Some(enc),
+                    danger: false,
+                    icon: None,
+                },
+                Row::Address {
+                    label: w("plenty_connect_local"),
+                    value: c
+                        .home
+                        .clone()
+                        .filter(|h| !h.trim().is_empty())
+                        .unwrap_or(none_home),
+                },
+                Row::Address {
+                    label: w("plenty_connect_public"),
+                    value: c
+                        .away
+                        .clone()
+                        .filter(|h| !h.trim().is_empty())
+                        .unwrap_or(none_away),
+                },
+            ],
+        });
+        sections.push(Section {
+            label: Some(w("plenty_connect_what_label")),
+            rows: c
+                .kinds
+                .iter()
+                .map(|(k, title, on)| {
+                    Row::Toggle {
+                        title: title.clone(),
+                        info: None,
+                        key: "plenty_connect_sends",
+                        on: *on,
+                        summary: None,
+                    }
+                    .with_kind(k)
+                })
+                .collect(),
+        });
+        sections.push(Section {
+            label: None,
+            rows: vec![
+                Row::Action {
+                    title: w("plenty_connect_leave"),
+                    info: None,
+                    id: "leave",
+                    value: None,
+                    danger: true,
+                    icon: None,
+                },
+                Row::Action {
+                    title: w("plenty_connect_leave_all"),
+                    info: Some(w("plenty_connect_leave_all_info")),
+                    id: "leave_all",
+                    value: None,
+                    danger: true,
+                    icon: None,
+                },
+            ],
+        });
+    }
+    Page {
+        id: ids::CONNECT.into(),
+        title: w("plenty_connect"),
+        description: c
+            .description
+            .clone()
+            .unwrap_or_else(|| w("plenty_connect_desc")),
+        sections: sections
+            .into_iter()
+            .filter(|s| !s.rows.is_empty())
+            .collect(),
+    }
+}
+
+impl Row {
+    /// A "what this app sends" switch carries its kind in its summary slot's place: kept in `info` as `kind:<k>`.
+    fn with_kind(self, kind: &str) -> Row {
+        match self {
+            Row::Toggle {
+                title,
+                key,
+                on,
+                summary,
+                ..
+            } => Row::Toggle {
+                title,
+                info: Some(format!("kind:{kind}")),
+                key,
+                on,
+                summary,
+            },
+            other => other,
+        }
+    }
+}
+
 /// What kind of row a [Shown] row is, for the screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -1059,6 +1455,10 @@ pub enum Kind {
     Note = 5,
     /// The preview picture.
     Preview = 6,
+    /// The Plenty Connect status card.
+    Status = 7,
+    /// An address, label above value.
+    Address = 8,
 }
 
 /// A row as the screen draws it: plain values only.
@@ -1124,12 +1524,33 @@ impl Row {
                 kind: Kind::Preview,
                 ..base
             },
+            Row::Status {
+                lines, problem, ok, ..
+            } => {
+                let mut all = lines.clone();
+
+                all.extend(problem.clone());
+
+                Shown {
+                    kind: Kind::Status,
+                    line: all.join("\n"),
+                    on: *ok,
+                    danger: problem.is_some(),
+                    ..base
+                }
+            }
+
+            Row::Address { value, .. } => Shown {
+                kind: Kind::Address,
+                value: value.clone(),
+                ..base
+            },
         }
     }
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 mod tests {
     use super::*;
     use crate::words::has;
@@ -1261,6 +1682,89 @@ mod tests {
             }
         }
         assert!(has("plenty_privacy_promise"));
+    }
+
+    fn connect_state(joined: bool) -> Connect {
+        Connect {
+            description: None,
+            note: None,
+            joined,
+            needs_rejoin: false,
+            server: Some("Home".into()),
+            person: Some("Alice".into()),
+            device: Some("Alice's phone".into()),
+            home: Some("http://192.168.1.20:8787".into()),
+            away: None,
+            encrypted: Encrypted::Yes,
+            last_sync: 1_000,
+            now: 1_000 + 5 * 60_000,
+            last_problem: None,
+            sync_now: SyncNow::Idle,
+            waiting_for: None,
+            every: 15,
+            kinds: vec![("notes".into(), "Notes".into(), true)],
+            welcome_back: None,
+        }
+    }
+
+    #[test]
+    fn the_connect_page_joined_and_not() {
+        let p = connect(&connect_state(true));
+        let Row::Status {
+            headline,
+            lines,
+            ok,
+            ..
+        } = &p.sections[0].rows[0]
+        else {
+            panic!()
+        };
+        assert!(*ok);
+        assert_eq!(headline, word("plenty_connect_card_ok"));
+        assert!(
+            lines
+                .iter()
+                .any(|l| l.contains("Home") && l.contains("Alice")),
+            "{lines:?}"
+        );
+        assert!(
+            lines.iter().any(|l| l.contains("5 minutes ago")),
+            "{lines:?}"
+        );
+        let failed = connect(&Connect {
+            sync_now: SyncNow::Failed("java.net.UnknownHostException: x".into()),
+            ..connect_state(true)
+        });
+        let Row::Status { problem, ok, .. } = &failed.sections[0].rows[0] else {
+            panic!()
+        };
+        assert!(!*ok);
+        assert_eq!(
+            problem.as_deref(),
+            Some(word("plenty_connect_problem_offline"))
+        );
+        let out = connect(&Connect {
+            welcome_back: Some(("Alice".into(), "Home".into())),
+            ..connect_state(false)
+        });
+        assert!(out
+            .sections
+            .iter()
+            .flat_map(|s| &s.rows)
+            .any(|r| r.title() == word("plenty_connect_scan")));
+        for page in [p, failed, out] {
+            for r in page.sections.iter().flat_map(|s| &s.rows) {
+                let s = r.shown_row();
+                assert!(
+                    !s.title.contains("plenty_")
+                        && !s.line.contains("plenty_")
+                        && !s.value.contains("plenty_"),
+                    "{s:?}"
+                );
+            }
+        }
+        assert_eq!(ago(0, 59_000), word("plenty_just_now"));
+        assert_eq!(ago(0, 3 * 3_600_000), "3 hours ago");
     }
 
     #[test]

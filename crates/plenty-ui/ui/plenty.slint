@@ -541,6 +541,25 @@ export component SettingsList inherits VerticalLayout {
                     padding: 16px;
                     Text { text: r.title; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
                 }
+                if r.kind == 7: VerticalLayout {
+                    padding: 18px;
+                    spacing: 6px;
+                    accessible-role: AccessibleRole.text;
+                    accessible-label: r.title + ". " + r.line;
+                    accessible-live-region: polite;
+                    Text { text: r.title; color: r.danger ? PlentyTheme.danger : r.on ? PlentyTheme.text-accent : PlentyTheme.text; font-size: 1.571rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
+                    Text { text: r.line; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
+                }
+                if r.kind == 8: VerticalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    padding-top: 10px;
+                    padding-bottom: 10px;
+                    accessible-role: AccessibleRole.text;
+                    accessible-label: r.title + ": " + r.value;
+                    Text { text: r.title; color: PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; accessible-role: none; }
+                    Text { text: r.value; color: PlentyTheme.text-accent; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
+                }
                 if r.kind == 4: Rectangle {
                     min-height: max(56px, 3.4rem);
                     accessible-role: button;
