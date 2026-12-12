@@ -1,6 +1,6 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
 export { PlentyTheme, SettingsSectionData, Point, BinItem }
 
@@ -9,9 +9,10 @@ export struct Thing { name: string, line: string }
 export component SampleWindow inherits PlentyWindow {
     title: "Plenty sample";
     // Back: a dialog first, then the page (Settings goes back a page at a time)
-    depth: (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 ? 1 : 0);
+    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 ? 1 : 0);
     go-back => {
-        if (root.dialog == 8) { root.dialog = 0; root.check-answer(false); }
+        if (root.menu-open) { root.menu-open = false; }
+        else if (root.dialog == 8) { root.dialog = 0; root.check-answer(false); }
         else if (root.dialog != 0) { root.dialog = 0; }
         else if (root.screen == 1) { root.settings-back(); }
         else if (root.screen == 5) { root.settings-tapped(-1, -1); }
@@ -121,6 +122,9 @@ export component SampleWindow inherits PlentyWindow {
     callback sh-place(int);
     callback sh-right(int, int);
     callback sh-finish();
+    in-out property <bool> menu-open;
+    in-out property <int> sort-by;
+    callback menu-picked(int);
     callback settings-tapped(int, int);
     callback settings-toggled(int, int, bool);
     callback settings-back();
@@ -137,6 +141,7 @@ export component SampleWindow inherits PlentyWindow {
             searchable: root.tab == 0;
             search-hint: "Search things";
             IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/sort.svg"); label: "Sort"; }
+            IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/more.svg"); label: "More options"; clicked => { root.menu-open = true; } }
             IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/gear.svg"); label: "Settings"; clicked => { root.settings-tapped(-1, -1); } }
         }
         if root.tab == 0: HorizontalLayout {
@@ -344,5 +349,15 @@ export component SampleWindow inherits PlentyWindow {
         TextBox { label: "Name"; hint: "What is it?"; text <=> root.new-name; problem: root.new-problem; }
         main => { root.add(root.new-name); }
         cancel => { root.dialog = 0; }
+    }
+    if root.menu-open: PlentyMenu {
+        items: [
+            { title: "Newest first", line: "", ticked: root.sort-by == 0, danger: false },
+            { title: "A to Z", line: "", ticked: root.sort-by == 1, danger: false },
+            { title: "Select all", line: "Then share or delete them", ticked: false, danger: false },
+            { title: "Empty Done", line: "", ticked: false, danger: true },
+        ];
+        picked(i) => { root.menu-picked(i); }
+        closed => { root.menu-open = false; }
     }
 }
