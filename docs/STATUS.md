@@ -19,7 +19,7 @@
 
 ## Phase 0 progress
 
-- Vectors: 9 folders (`box`, `signing`, `errors`, `share`, `rights`, `ids`, `sealing`, `phone-sync`, `backup`); 1,003 checks agree; 4 known share differences decided (Rust follows Node). Still to come: parcels and the Mail settings box (need those app repos), protocol (from the black-box suite). Loader in `plenty-testkit`. Kotlin writer on `plenty-apps` branch `core-vectors` (pushed, not merged).
+- Vectors: 9 folders (`box`, `signing`, `errors`, `share`, `rights`, `ids`, `sealing`, `phone-sync`, `backup`); 1,186 checks agree; 4 known share differences decided (Rust follows Node). Parcels and Mail settings from those apps' own code (harness in `tools/make-vectors/kotlin-apps`; no change to their repos). Still to come: protocol (from the black-box suite). Loader in `plenty-testkit`. Kotlin writer on `plenty-apps` branch `core-vectors` (pushed, not merged).
 - Black-box: `plenty-connect` branch `core-black-box` (pushed; not merged until Declan reviews). Fixtures: reset, restart, clock, pretend web, work, logs, data-file. Moved: allday, box, core, hacontrol, v022; webpage labelled (checks the page's files). 23 to go; 291/291 pass.
 - Trial: not started. **Declan, 12 December 2026:** if a toolkit falls short, the report says what design changes would let it pass before any non-Rust option; non-Rust only with his say-so.
 
