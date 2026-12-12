@@ -704,3 +704,68 @@ export component RecycleBin inherits Rectangle {
         }
     }
 }
+
+// The join screen (plenty_ui::join gives the words): what the code joins, where this phone would send its things, whether
+// the server's key is checked, your name, then Join and what happened.
+export component JoinScreen inherits Rectangle {
+    in property <string> bar-title;
+    in property <string> title;
+    in property <string> house;
+    in property <string> text;
+    in property <string> home-label;
+    in property <string> home;
+    in property <string> away-label;
+    in property <string> away;
+    in property <string> checked-line;
+    in property <string> name-hint;
+    in property <string> name-note;
+    in property <bool> name-locked;
+    in property <bool> show-name;
+    in-out property <string> name;
+    in property <string> button;
+    in property <bool> enabled: true;
+    in property <bool> busy;
+    in property <string> status;
+    callback go-back();
+    callback pressed();
+    background: PlentyTheme.page;
+    VerticalLayout {
+        TopBar { title: root.bar-title; back: true; go-back => { root.go-back(); } }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                padding: PlentyTheme.gap;
+                Card {
+                    VerticalLayout {
+                        padding: 20px;
+                        spacing: 8px;
+                        Text { text: root.title; color: PlentyTheme.text; font-size: 1.571rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                        Text { text: root.house; color: PlentyTheme.text-accent; font-size: 1.214rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: polite; }
+                        Text { text: root.text; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                        Rectangle {
+                            background: PlentyTheme.page;
+                            border-radius: 14px * PlentyTheme.corner;
+                            VerticalLayout {
+                                padding: 14px;
+                                spacing: 2px;
+                                accessible-role: AccessibleRole.text;
+                                accessible-label: root.home-label + ": " + root.home + ". " + root.away-label + ": " + root.away;
+                                Text { text: root.home-label; color: PlentyTheme.text; font-size: 1.0rem; font-weight: 700; accessible-role: none; }
+                                Text { text: root.home; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
+                                Text { text: root.away-label; color: PlentyTheme.text; font-size: 1.0rem; font-weight: 700; accessible-role: none; }
+                                Text { text: root.away; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
+                            }
+                        }
+                        Text { text: root.checked-line; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                        if root.show-name && !root.name-locked: TextBox { hint: root.name-hint; text <=> root.name; }
+                        if root.show-name && root.name-locked: Text { text: root.name; color: PlentyTheme.text; font-size: 1.214rem; font-weight: 700; accessible-role: AccessibleRole.text; }
+                        if root.show-name: Text { text: root.name-note; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                        if root.status != "": Text { text: root.status; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: assertive; }
+                        Button { label: root.busy ? "…" : root.button; main: true; clicked => { if (root.enabled) { root.pressed(); } } }
+                    }
+                }
+            }
+        }
+    }
+}

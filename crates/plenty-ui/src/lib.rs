@@ -10,6 +10,7 @@
 
 pub mod bin;
 pub mod first_open;
+pub mod join;
 pub mod region;
 pub mod settings;
 pub mod theme;

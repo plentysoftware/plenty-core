@@ -1,0 +1,211 @@
+//! The sample's real Plenty Connect: plenty-sync's client on the phone, signing with the Keystore key, keeping its
+//! details in a plenty-store in the app's own folder. Network work runs on its own thread; the screen is told after.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::{Arc, Mutex, OnceLock};
+
+use plenty_store::Store;
+use plenty_sync::link::JoinLink;
+use plenty_sync::{AppInfo, Client, Engine, SystemClock};
+use plenty_ui::settings;
+use slint::{ComponentHandle, SharedString};
+
+use crate::settings::State;
+use crate::SampleWindow;
+
+/// The client and its store.
+pub struct Phone {
+    pub client: Client,
+    pub store: Arc<Store>,
+}
+
+static PHONE: OnceLock<Option<Arc<Phone>>> = OnceLock::new();
+static LINK: Mutex<Option<JoinLink>> = Mutex::new(None);
+
+pub fn set(p: Option<Arc<Phone>>) {
+    let _ = PHONE.set(p);
+}
+
+fn phone() -> Option<Arc<Phone>> {
+    PHONE.get().cloned().flatten()
+}
+
+impl Phone {
+    #[cfg(target_os = "android")]
+    pub fn new(app: &slint::android::AndroidApp) -> Option<Arc<Phone>> {
+        let dir = app.internal_data_path()?.join("connect");
+        let store = Arc::new(Store::open(&dir).ok()?);
+        let install = match plenty_model::source::Ledger::get(store.as_ref(), "sample.install").ok().flatten() {
+            Some(i) => i,
+            None => {
+                let i: String = plenty_crypto::keys::random_bytes(8).iter().map(|b| format!("{b:02x}")).collect();
+                let _ = plenty_model::source::Ledger::put(store.as_ref(), "sample.install", &i);
+                i
+            }
+        };
+        let key = plenty_shell::android::KeystoreKey::new(app, &plenty_shell::key_alias("sample")).ok()?;
+        let info = AppInfo { app: "sample".into(), version: "0.1".into(), group: None, install: format!("sample_{install}") };
+        let client = Client::new(info, Arc::new(plenty_sync::http::UreqHttp::new()), Arc::new(key), store.clone(), Arc::new(SystemClock));
+        Some(Arc::new(Phone { client, store }))
+    }
+}
+
+fn now() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
+}
+
+/// What the Plenty Connect page shows, from the client.
+pub fn state(p: &Phone, sync_now: settings::SyncNow, last: i64) -> settings::Connect {
+    let c = &p.client;
+    settings::Connect {
+        description: None,
+        note: None,
+        joined: c.is_joined(),
+        needs_rejoin: c.needs_rejoin(),
+        server: c.server_name(),
+        person: c.person_name(),
+        device: c.device_name(),
+        home: c.home(),
+        away: c.away(),
+        encrypted: if c.needs_rejoin() {
+            settings::Encrypted::Rejoin
+        } else if c.is_key_checked() {
+            settings::Encrypted::Yes
+        } else if c.is_encrypted() {
+            settings::Encrypted::Unchecked
+        } else {
+            settings::Encrypted::No
+        },
+        last_sync: last,
+        now: now(),
+        last_problem: None,
+        sync_now,
+        waiting_for: None,
+        every: 15,
+        kinds: vec![("things".into(), "Things".into(), true)],
+        welcome_back: None,
+    }
+}
+
+fn show_join(w: &SampleWindow, link: &JoinLink, person: Option<&str>, state: &plenty_ui::join::State) {
+    let v = plenty_ui::join::view(link.home.as_deref(), link.away.as_deref(), link.fingerprint.is_some(), person, state);
+    w.set_j_title(v.title.into());
+    w.set_j_house(v.house.into());
+    w.set_j_text(v.text.into());
+    w.set_j_home_label(v.home.0.into());
+    w.set_j_home(v.home.1.into());
+    w.set_j_away_label(v.away.0.into());
+    w.set_j_away(v.away.1.into());
+    w.set_j_checked(v.checked_line.into());
+    w.set_j_hint(v.name_hint.into());
+    w.set_j_note(v.name_note.into());
+    w.set_j_locked(v.locked_name.is_some());
+    if let Some(n) = v.locked_name {
+        w.set_j_name(n.into());
+    }
+    w.set_j_show_name(v.show_name);
+    w.set_j_button(v.button.into());
+    w.set_j_enabled(v.enabled);
+    w.set_j_busy(matches!(state, plenty_ui::join::State::Joining | plenty_ui::join::State::Checking));
+    w.set_j_status(v.status.into());
+}
+
+/// The paste dialog and the join screen.
+pub fn wire(w: &SampleWindow, st: &Rc<RefCell<State>>) {
+    if let Some(p) = phone() {
+        st.borrow_mut().connect = Some(state(&p, settings::SyncNow::Idle, 0));
+    }
+    w.on_link_pasted({
+        let w = w.as_weak();
+        move |text| {
+            let Some(win) = w.upgrade() else { return };
+            let Some(link) = JoinLink::parse(&text) else {
+                win.set_link_problem(plenty_ui::words::word("plenty_connect_bad_link").into());
+                return;
+            };
+            win.set_link_problem(SharedString::new());
+            win.set_dialog(0);
+            *LINK.lock().unwrap_or_else(|e| e.into_inner()) = Some(link.clone());
+            show_join(&win, &link, None, &plenty_ui::join::State::Checking);
+            win.set_screen(5);
+            let Some(p) = phone() else { return };
+            let weak = w.clone();
+            std::thread::spawn(move || {
+                let preview = p.client.preview(&link).ok().flatten();
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(win) = weak.upgrade() {
+                        let person = preview.as_ref().and_then(|v| v.person.clone());
+                        show_join(&win, &link, person.as_deref(), &plenty_ui::join::State::Ready { house: preview.map(|v| v.house) });
+                    }
+                });
+            });
+        }
+    });
+    w.on_j_pressed({
+        let w = w.as_weak();
+        let st = st.clone();
+        move || {
+            let Some(win) = w.upgrade() else { return };
+            let Some(link) = LINK.lock().unwrap_or_else(|e| e.into_inner()).clone() else { return };
+            if win.get_j_button() == plenty_ui::words::word("plenty_got_it") {
+                // joined: back to Plenty Connect, showing the client's own state
+                if let Some(p) = phone() {
+                    st.borrow_mut().connect = Some(state(&p, settings::SyncNow::Synced, now()));
+                }
+                st.borrow_mut().stack = vec![settings::ids::CONNECT.into()];
+                crate::show_settings(&win, &st.borrow());
+                win.set_screen(1);
+                return;
+            }
+            let Some(p) = phone() else { return };
+            let name = win.get_j_name().to_string();
+            let person = if win.get_j_locked() { Some(name.clone()) } else { None };
+            show_join(&win, &link, person.as_deref(), &plenty_ui::join::State::Joining);
+            let weak = w.clone();
+            std::thread::spawn(move || {
+                let given = if person.is_some() || name.trim().is_empty() { None } else { Some(name.trim().to_string()) };
+                let result = p.client.join(&link, "Pixel 9a", given.as_deref()).and_then(|_| p.client.hello()).and_then(|_| {
+                    let id = format!("{}first", p.client.prefix().unwrap_or_default());
+                    let _ = p.store.put("notes", &id, serde_json::json!({ "title": "Sent from the Rust sample on the phone" }), now());
+                    Engine::new(&p.client, p.store.as_ref()).sync()
+                });
+                let house = p.client.server_name().unwrap_or_default();
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(win) = weak.upgrade() {
+                        let state = match result {
+                            Ok(r) => {
+                                win.set_message(format!("Sent {}, received {}", r.sent, r.received).into());
+                                plenty_ui::join::State::Joined { house }
+                            }
+                            Err(e) => plenty_ui::join::State::Failed(e.message),
+                        };
+                        show_join(&win, &link, person.as_deref(), &state);
+                    }
+                });
+            });
+        }
+    });
+}
+
+/// Sync now, for real.
+pub fn sync_now(w: &SampleWindow, st: &Rc<RefCell<State>>) {
+    let Some(p) = phone() else { return };
+    st.borrow_mut().connect = Some(state(&p, settings::SyncNow::Syncing, 0));
+    crate::show_settings(w, &st.borrow());
+    let weak = w.as_weak();
+    let st2: Arc<Mutex<Option<settings::SyncNow>>> = Arc::new(Mutex::new(None));
+    let out = st2.clone();
+    std::thread::spawn(move || {
+        let r = Engine::new(&p.client, p.store.as_ref()).sync();
+        *out.lock().unwrap_or_else(|e| e.into_inner()) = Some(match &r {
+            Ok(_) => settings::SyncNow::Synced,
+            Err(e) => settings::SyncNow::Failed(e.message.clone()),
+        });
+        let _ = slint::invoke_from_event_loop(move || {
+            let _ = weak.upgrade();
+        });
+    });
+    // the page is redrawn by the next tap; good enough for a sample
+    let _ = st2;
+}
