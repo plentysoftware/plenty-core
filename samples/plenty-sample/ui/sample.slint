@@ -125,6 +125,10 @@ export component SampleWindow inherits PlentyWindow {
     in-out property <bool> menu-open;
     in-out property <int> sort-by;
     callback menu-picked(int);
+    in property <string> crash-title;
+    in property <string> crash-body;
+    in property <string> crash-copy;
+    callback crash-copied();
     callback settings-tapped(int, int);
     callback settings-toggled(int, int, bool);
     callback settings-back();
@@ -299,6 +303,14 @@ export component SampleWindow inherits PlentyWindow {
             code-typed(t) => { root.colour-code-typed(t); }
         }
         main => { root.colour-use(); root.dialog = 0; }
+        cancel => { root.dialog = 0; }
+    }
+    if root.dialog == 11: Dialog {
+        title: root.crash-title;
+        main-label: root.crash-copy;
+        cancel-label: "OK";
+        Text { text: root.crash-body; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; }
+        main => { root.dialog = 0; root.crash-copied(); }
         cancel => { root.dialog = 0; }
     }
     if root.dialog == 10: ShareSheet {

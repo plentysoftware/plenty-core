@@ -11,6 +11,9 @@ pub mod inbound;
 /// This phone's address on the Wi-Fi.
 pub mod net;
 
+/// The crash note: what went wrong, kept on the phone and offered once.
+pub mod crash;
+
 /// What the shell needs from Android, in Rust, through JNI.
 #[cfg(target_os = "android")]
 pub mod android;

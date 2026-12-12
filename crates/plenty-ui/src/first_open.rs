@@ -141,6 +141,21 @@ pub fn screen(all: &[Step], i: usize, app: &str, here: Option<&JoinedHere>) -> S
     }
 }
 
+/// The crash note's words (the Kotlin `PlentyCrashNote`): (title, words, Copy details, Copied) for the app `name`.
+///
+/// ```
+/// let (title, _, copy, _) = plenty_ui::first_open::crash_note("Plenty Notes");
+/// assert_eq!((title.as_str(), copy.as_str()), ("Plenty Notes closed unexpectedly", "Copy details"));
+/// ```
+pub fn crash_note(name: &str) -> (String, String, String, String) {
+    (
+        crate::words::fill("plenty_crash_title", &[name]),
+        crate::words::word("plenty_crash_body").to_string(),
+        crate::words::word("plenty_crash_copy").to_string(),
+        crate::words::word("plenty_crash_copied").to_string(),
+    )
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
