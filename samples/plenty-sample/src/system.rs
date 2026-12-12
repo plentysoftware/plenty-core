@@ -63,6 +63,15 @@ pub fn start(app: &slint::android::AndroidApp) -> (Result<(), String>, Option<St
         "family: trusted Plenty apps here: {}",
         plenty_shell::family::others(phone).len()
     ));
+    // links handed in by other apps: the app's own are refused
+    let ask = |u: &str| plenty_shell::inbound::allowed(phone, Some(u));
+    phone.log(&format!(
+        "inbound: own provider {}, own files {}, other provider {}, shared file {}",
+        ask("content://org.plentysoftware.sample.plentyfiles/plenty/x.zip"),
+        ask("file:///data/user/0/org.plentysoftware.sample/files/../files/a"),
+        ask("content://com.android.externalstorage.documents/document/primary%3ADownload"),
+        ask("file:///sdcard/Download/a.zip"),
+    ));
     (schedule(phone, "sample-check", When::Once(5), false), ran)
 }
 
