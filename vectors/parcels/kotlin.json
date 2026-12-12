@@ -1,0 +1,133 @@
+{
+    "about": "Files sent through Plenty Connect, sealed on the phone by Plenty Files (share/Parcel.kt). The file key is wrapped for each recipient phone: 2-byte length | one-off P-256 SPKI | AES-256-GCM(iv 12 | ciphertext | tag) with key = HKDF-SHA256(ECDH, salt = one-off SPKI | recipient SPKI, 'plenty-parcel-v1 key'), AAD 'key'. Names: the same seal with AAD 'name'. Bodies: 'PLP1', then pieces of length (4) | iv (12) | ciphertext | tag, at most 64 KiB of plain each, AAD = piece number (8) | 1 if last else 0; a file always ends with a last piece (an empty file is one empty last piece). sha256 is of the sealed bytes, base64url.",
+    "source": {
+        "writer": "plenty-core tools/make-vectors/kotlin-apps (Plenty Files' Parcel.kt, compiled from the repo)",
+        "plenty_files": "95a425dd814cdc3cf55c61b8339e31296644b056",
+        "java": "17.0.21.1"
+    },
+    "file_key": "AwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISI",
+    "wrapped": [
+        {
+            "inbox_spki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXE4FDp6qZJikQMg6KM1RUR3nH5YnPZaDsQfVYmbEUAgOrW7iQdDn-0iE1AVsCFSXbKfHuIU5RpxkQ0E81ymUMw",
+            "inbox_pkcs8": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgagUxABCGhhSus_vJJQTmYqzi3r8KIlaiYTL3eJkYEqKhRANCAARcTgUOnqpkmKRAyDoozVFRHecflic9loOxB9ViZsRQCA6tbuJB0Of7SITUBWwIVJdsp8e4hTlGnGRDQTzXKZQz",
+            "wrapped": "AFswWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQzvBCaLtAto6X3V5-7X11eQfrejM-s8mKtP3f-qIOQXglyjvqnt-g3lv300JsC0XAMmRFDf6OOS_urexk_frLIVk1eXO2GNWXeRTXOR5u8_Sh2heq4IW9DDiGpKsoQK01gp5gFV05-jMx0jHEhyI367xhoNJNbAnkDoAA3"
+        },
+        {
+            "inbox_spki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEEQ5OS4DGPY78bpLCPrdFD6berb6lcNgzXhH4Q2xUJ5PZvj-J80lH5_D_2A-4dYtGd0qc75tFWm3z4AW3_UhC2w",
+            "inbox_pkcs8": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg3k_5ZP3xKar_CW2jsXQ_tqctgSy2yfEMq62r_TqZzjyhRANCAAQRDk5LgMY9jvxuksI-t0UPpt6tvqVw2DNeEfhDbFQnk9m-P4nzSUfn8P_YD7h1i0Z3Spzvm0VabfPgBbf9SELb",
+            "wrapped": "AFswWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAATx2bphSxn4GVP03xr_VPOxoiBsROysCuFL1pTYMqAtZa7__5fam-p4NXpkv6fwmWHufrHOk-V0uQRjU1y-4m-L55J0qcs0fVH78uzH2lCMzfc-JJD0pKPBRjkBblrzXyRPpb6CspfZ4q_oP3ig6hI10t4wlrZ_q9c6VRek"
+        }
+    ],
+    "names": [
+        {
+            "name": "Holiday photo.jpg",
+            "sealed": "YdldkcbYz8eJ_yTZxbJfOZOaRs5Yd4Ya-0FN_OJQroaA2Y9FfA-8ceuM9ktt",
+            "opens_as": "Holiday photo.jpg"
+        },
+        {
+            "name": "Zoë’s café menu.pdf",
+            "sealed": "fiMGahMRqaW9JqtD6roSQHG9iAGYK01qSKSGnamklSnhxbUZX_abf89EqR5-EZsdH1IS",
+            "opens_as": "Zoë’s café menu.pdf"
+        },
+        {
+            "name": "../../etc/passwd",
+            "sealed": "TfW9WNrqmIq10twYHcyNMXTiaHvNTV_4qcBXfc32fD269ZfUdQp2NP99Fdw",
+            "opens_as": "_.._etc_passwd"
+        },
+        {
+            "name": ".hidden",
+            "sealed": "PbhPAfdc8bXOc6uGZeU9DKazJHNGJZTBviWTRO1pm4hD5L0",
+            "opens_as": "hidden"
+        },
+        {
+            "name": "a\u0007b\\c",
+            "sealed": "dUqo7Bpeot_OCjJREeYEP8TpGrhAHIOZc1bAT92CcdyO",
+            "opens_as": "a_b_c"
+        },
+        {
+            "name": "   ",
+            "sealed": "w5cN7UER9KNSd0e92evZ7dZg6j7eX0h83gSe35-SuA",
+            "opens_as": "File"
+        },
+        {
+            "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.pdf",
+            "sealed": "JPnjnrWtiDZiwxZKpH46IOg1kMwVjD6qzJGTIbhq5YFCsT8GeNWeAVknx0MqFG3xAJ02es4vCo0V6OtLLiWnKMEflieyTsg4x2HYJwh_5Lvr0VCQMpua6mpljlQfPHTBRDd5O_f8VpcAafGSms96FCa_U4B7mHxAMdBB2AjLhF0euzZ0WpKqwBnZcyCfIqHEerBPuHPrjsD4z8xKmrcstBCK",
+            "opens_as": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.pdf"
+        }
+    ],
+    "bodies": [
+        {
+            "size": 0,
+            "plain_is": "bytes(0, start 0): byte k is (k + 0) mod 251",
+            "file_path": "kotlin-body-0.sealed",
+            "sha256": "PyhVgogfyznEZUOv7KcpAWadMTGEv-2wAr5h3iSw538",
+            "sealed_size": 36
+        },
+        {
+            "size": 1,
+            "plain_is": "bytes(1, start 1): byte k is (k + 1) mod 251",
+            "file_path": "kotlin-body-1.sealed",
+            "sha256": "edLJ9rGV_aDetkiqrVuAxrSlhsPJ9xJl6MKtubSYWZY",
+            "sealed_size": 37
+        },
+        {
+            "size": 65536,
+            "plain_is": "bytes(65536, start 2): byte k is (k + 2) mod 251",
+            "file_path": "kotlin-body-65536.sealed",
+            "sha256": "vmfUU4czd-mDAaPdAtvPWcHhDkn8YM67AHT4xPNpFJY",
+            "sealed_size": 65572
+        },
+        {
+            "size": 65537,
+            "plain_is": "bytes(65537, start 3): byte k is (k + 3) mod 251",
+            "file_path": "kotlin-body-65537.sealed",
+            "sha256": "zUzAMDFJ6ocevQXh3Eu1RROQxPVlDrJslybmENVohE4",
+            "sealed_size": 65605
+        },
+        {
+            "size": 200000,
+            "plain_is": "bytes(200000, start 4): byte k is (k + 4) mod 251",
+            "file_path": "kotlin-body-200000.sealed",
+            "sha256": "V8EtZUTeC-7G5H6W87zUbjKqpt2sZRM6tXdnkKxNbvo",
+            "sealed_size": 200132
+        }
+    ],
+    "safe_names": [
+        {
+            "name": "ok.txt",
+            "safe": "ok.txt"
+        },
+        {
+            "name": "a/b.txt",
+            "safe": "a_b.txt"
+        },
+        {
+            "name": "..",
+            "safe": "File"
+        },
+        {
+            "name": "...x",
+            "safe": "x"
+        },
+        {
+            "name": " spaced ",
+            "safe": "spaced"
+        },
+        {
+            "name": "",
+            "safe": "File"
+        },
+        {
+            "name": "\u0000x",
+            "safe": "_x"
+        },
+        {
+            "name": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+            "safe": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+        },
+        {
+            "name": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.tar.gz",
+            "safe": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.gz"
+        }
+    ]
+}

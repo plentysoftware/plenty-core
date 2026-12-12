@@ -60,7 +60,7 @@ export function openLocked(file, password) {
   return Buffer.concat(out);
 }
 
-const bytesFrom = (n, start) => Buffer.from(Array.from({ length: n }, (_, i) => (i + start) % 251));
+export const bytesFrom = (n, start) => Buffer.from(Array.from({ length: n }, (_, i) => (i + start) % 251));
 
 export function checkSealing(v, label, folder) {
   let n = 0;
@@ -143,4 +143,66 @@ export function checkPhoneSync(v, label) {
     });
   }
   return n;
+}
+
+// ---- Plenty Files parcels and Plenty Mail's settings backup (written by the apps' own code) ----
+
+/** iv (12) | ciphertext | tag (16), as Parcel.kt seals. */
+const openIvFirst = (key, blob, aad) => gcmOpen(key, blob.subarray(0, 12), blob.subarray(12), aad);
+
+export function checkParcels(v, label, folder) {
+  let n = 0;
+  const fileKey = un(v.file_key);
+  for (const w of v.wrapped) {
+    const b = un(w.wrapped);
+    const len = b.readUInt16BE(0);
+    const eph = b.subarray(2, 2 + len);
+    const secret = diffieHellman({ privateKey: priv(w.inbox_pkcs8), publicKey: pub(b64u(eph)) });
+    const k = Buffer.from(hkdfSync('sha256', secret, Buffer.concat([eph, un(w.inbox_spki)]), Buffer.from('plenty-parcel-v1 key'), 32));
+    if (!openIvFirst(k, b.subarray(2 + len), Buffer.from('key')).equals(fileKey)) throw new Error(`${label}: wrapped key`);
+    n++;
+  }
+  for (const nm of v.names) {
+    // the sealed name opens to exactly what was sealed; opens_as is that name made safe (checked by safe_names' rule)
+    if (openIvFirst(fileKey, un(nm.sealed), Buffer.from('name')).toString('utf8') !== nm.name) throw new Error(`${label}: name ${nm.name}`);
+    n++;
+  }
+  for (const body of v.bodies) {
+    const sealed = readFileSync(join(folder, body.file_path));
+    if (createHash('sha256').update(sealed).digest('base64url') !== body.sha256) throw new Error(`${label}: sha256 of ${body.size}`);
+    if (sealed.length !== body.sealed_size || sealed.subarray(0, 4).toString('latin1') !== 'PLP1') throw new Error(`${label}: size or magic of ${body.size}`);
+    const parts = [];
+    let at = 4;
+    for (let i = 0; at < sealed.length; i++) {
+      const len = sealed.readUInt32BE(at);
+      const piece = sealed.subarray(at + 4, at + 4 + len);
+      at += 4 + len;
+      const last = at >= sealed.length;
+      const aad = Buffer.alloc(9);
+      aad.writeBigUInt64BE(BigInt(i));
+      aad[8] = last ? 1 : 0;
+      parts.push(openIvFirst(fileKey, piece, aad));
+    }
+    const start = Number(/start (\d+)/.exec(body.plain_is)[1]);
+    if (!Buffer.concat(parts).equals(bytesFrom(body.size, start))) throw new Error(`${label}: body of ${body.size}`);
+    n++;
+  }
+  return n;
+}
+
+export function checkMailSettings(v, label) {
+  const r = v.record;
+  const key = pbkdf2Sync(v.passphrase, un(r.salt), r.iter, 32, 'sha256');
+  if (b64u(key) !== v.key) throw new Error(`${label}: key`);
+  const header = (rec) => Buffer.from(`plenty-mail-backup\n${rec.v}\n${rec.at}\n${rec.device}\n${rec.accounts}\n${rec.salt}\n${rec.iter}`);
+  const plain = gunzipSync(gcmOpen(key, un(r.iv), un(r.box), header(r))).toString('utf8');
+  if (plain !== v.payload) throw new Error(`${label}: payload`);
+  let swappedOpens = true;
+  try {
+    gcmOpen(key, un(r.iv), un(v.swapped_device_record.box), header(v.swapped_device_record));
+  } catch {
+    swappedOpens = false;
+  }
+  if (swappedOpens !== v.swapped_device_opens) throw new Error(`${label}: a changed header opened`);
+  return 3;
 }

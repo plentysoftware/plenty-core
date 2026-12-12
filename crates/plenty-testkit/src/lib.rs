@@ -24,6 +24,8 @@ pub const FOLDERS: &[&str] = &[
     "sealing",
     "phone-sync",
     "backup",
+    "parcels",
+    "mail-settings",
 ];
 
 /// Which old code base wrote a vector file.
@@ -97,7 +99,8 @@ pub struct VectorFile {
 }
 
 impl VectorFile {
-    /// The commit of the old code that wrote it (`plenty_connect` for Node, `plenty_apps` for Kotlin).
+    /// The commit of the old code that wrote it: `plenty_connect` for Node; for Kotlin, `plenty_apps` (the shared
+    /// code), or `plenty_files` / `plenty_mail` (an app's own code).
     ///
     /// ```
     /// let file = plenty_testkit::load("signing", plenty_testkit::Writer::Node)?;
@@ -105,11 +108,12 @@ impl VectorFile {
     /// # Ok::<(), plenty_testkit::Error>(())
     /// ```
     pub fn source_commit(&self) -> Option<&str> {
-        let key = match self.writer {
-            Writer::Node => "plenty_connect",
-            Writer::Kotlin => "plenty_apps",
+        let keys: &[&str] = match self.writer {
+            Writer::Node => &["plenty_connect"],
+            Writer::Kotlin => &["plenty_apps", "plenty_files", "plenty_mail"],
         };
-        self.json.get("source")?.get(key)?.as_str()
+        let source = self.json.get("source")?;
+        keys.iter().find_map(|k| source.get(*k)?.as_str())
     }
 }
 

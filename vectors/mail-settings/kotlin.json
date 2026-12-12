@@ -1,0 +1,33 @@
+{
+    "about": "Plenty Mail's settings backup, the 'mailsettings' record (MailBackupFormat in app-common/.../mail/MailBackup.kt). Key = PBKDF2-HMAC-SHA256(passphrase, salt, iter, 32). box = AES-256-GCM(gzip(payload)) with the tag at the end; AAD = 'plenty-mail-backup\\n1\\n<at>\\n<device>\\n<accounts>\\n<salt as base64url>\\n<iter>'. Open it and compare the payload; don't expect the same gzip bytes. A changed header field or the wrong passphrase must not open it.",
+    "source": {
+        "writer": "plenty-core tools/make-vectors/kotlin-apps (Plenty Mail's MailBackupFormat, compiled from the repo)",
+        "plenty_mail": "5bd042b77e2bfe724161a181e50e37128256b314",
+        "java": "17.0.21.1"
+    },
+    "passphrase": "bin night kettle reef",
+    "key": "9WCSiCO8PvBkz-snmMYiQfqNVbpFnKrRYmL8NllPxm4",
+    "record": {
+        "v": 1,
+        "at": 1797052555000,
+        "device": "Alice's phone",
+        "accounts": 1,
+        "salt": "FRYXGBkaGxwdHh8gISIjJA",
+        "iter": 600000,
+        "iv": "dVbVl-XFgmk33pXY",
+        "box": "-HZ6ukDGa2OeDvVuZ4RKDxdunFUIRkrfJu0dnXdevtXWBDhnnOY2FwwPzPgq1RouSEkSMWmLhAvARI6lKYonOA_MfienrxoDFakPUJibQ8I60NH8y00a7NGVbXboahWM0gffZEB2FeXqfYP6j_FltTukRRWboMpOp-9HmvP2hRQSkModLsnjOq3ek6It29Mn3RneWIHWI2JGO-DQhn6NlTfREvUiO99GhIHuOKpsBM2Se6lzAGJWm1Fw9qEDAs0SKXo-aNWQ-N0lY_8nTOHwVHUM1DvzZUSFwCiMh0dJf92J7qFrdGdJJT9FoyEgbsSssr8hQbh1R1FhzpAIJq_SGqRVJvQVym0"
+    },
+    "payload": "{\"app\":\"mail\",\"thunderbird\":\"<?xml version='1.0' encoding='UTF-8'?>\\n<k9settings format=\\\"1\\\" version=\\\"99\\\"><global><value key=\\\"theme\\\">dark<\\/value><\\/global><accounts><account uuid=\\\"00000000-0000-0000-0000-000000000001\\\"><name>Alice (made up)<\\/name><\\/account><\\/accounts><\\/k9settings>\\n\",\"v\":1,\"look\":{\"black\":true,\"accent\":\"#B04F2C\"}}",
+    "swapped_device_record": {
+        "v": 1,
+        "at": 1797052555000,
+        "device": "Someone else's phone",
+        "accounts": 1,
+        "salt": "FRYXGBkaGxwdHh8gISIjJA",
+        "iter": 600000,
+        "iv": "dVbVl-XFgmk33pXY",
+        "box": "-HZ6ukDGa2OeDvVuZ4RKDxdunFUIRkrfJu0dnXdevtXWBDhnnOY2FwwPzPgq1RouSEkSMWmLhAvARI6lKYonOA_MfienrxoDFakPUJibQ8I60NH8y00a7NGVbXboahWM0gffZEB2FeXqfYP6j_FltTukRRWboMpOp-9HmvP2hRQSkModLsnjOq3ek6It29Mn3RneWIHWI2JGO-DQhn6NlTfREvUiO99GhIHuOKpsBM2Se6lzAGJWm1Fw9qEDAs0SKXo-aNWQ-N0lY_8nTOHwVHUM1DvzZUSFwCiMh0dJf92J7qFrdGdJJT9FoyEgbsSssr8hQbh1R1FhzpAIJq_SGqRVJvQVym0"
+    },
+    "swapped_device_opens": false,
+    "wrong_passphrase_opens": false
+}

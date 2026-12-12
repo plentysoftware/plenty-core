@@ -289,6 +289,8 @@ const FOLDERS = {
   rights: { serverOnly: true, make: () => shareMod.makeRights(CONNECT, source), check: (v, label) => shareMod.checkRights(v, label, CONNECT) },
   sealing: { phoneOnly: true, check: (v, label) => formats.checkSealing(v, label, join(VECTORS, 'sealing')) },
   'phone-sync': { phoneOnly: true, check: (v, label) => formats.checkPhoneSync(v, label) },
+  parcels: { phoneOnly: true, check: (v, label) => formats.checkParcels(v, label, join(VECTORS, 'parcels')) },
+  'mail-settings': { phoneOnly: true, check: (v, label) => formats.checkMailSettings(v, label) },
   backup: { serverOnly: true, make: () => backupMod.makeBackup(CONNECT, source), check: (v, label) => backupMod.checkBackup(v, label, CONNECT) },
   ids: { serverOnly: true, make: () => shareMod.makeIds(CONNECT, source), check: (v, label) => shareMod.checkIds(v, label, CONNECT) },
 };
