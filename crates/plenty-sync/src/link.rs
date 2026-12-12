@@ -32,6 +32,10 @@ fn id_chars(s: &str, min: usize, max: usize) -> bool {
 }
 
 /// Decodes `%xx` and `+` as a form does; `None` if a `%` isn't followed by two hex digits or the text isn't UTF-8.
+pub(crate) fn form_decode_pub(s: &str) -> Option<String> {
+    form_decode(s)
+}
+
 fn form_decode(s: &str) -> Option<String> {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());

@@ -170,6 +170,135 @@ pub fn decode(
     gunzip(&packed, MAX_PLAIN)
 }
 
+/// The folder the records' files go in, next to the sync files: `<app>-files`.
+pub fn files_folder(app: &str) -> String {
+    format!("{app}-files")
+}
+
+/// The end of a file's name in the files folder.
+pub const FILE_SUFFIX: &str = ".plentyfile";
+
+/// A file's name in the files folder.
+pub fn blob_name(hash: &str) -> String {
+    format!("{hash}{FILE_SUFFIX}")
+}
+
+/// The hash a file in the files folder is for, or `None`.
+///
+/// ```
+/// let h = "A".repeat(43);
+/// assert_eq!(plenty_crypto::folder::hash_of(&plenty_crypto::folder::blob_name(&h)), Some(h.as_str()));
+/// ```
+pub fn hash_of(name: &str) -> Option<&str> {
+    name.strip_suffix(FILE_SUFFIX).filter(|h| {
+        h.len() == 43
+            && h.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    })
+}
+
+/// One file into the files folder, a piece at a time: `PLSF` | 1 | 2 | rounds (4) | salt (16) | nonce start (7) |
+/// pieces, with the header and the file's hash as associated data. Not locked: `PLSF` | 1 | 3 | the file.
+pub fn seal_blob(
+    input: &mut impl std::io::Read,
+    out: &mut impl std::io::Write,
+    hash: &str,
+    lock: Option<Lock<'_>>,
+) -> Result<(), CryptoError> {
+    let Some(lock) = lock else {
+        out.write_all(&[MAGIC, &[VERSION, 3][..]].concat())
+            .map_err(|_| CryptoError::TooBig)?;
+        std::io::copy(input, out).map_err(|_| CryptoError::TooBig)?;
+        return Ok(());
+    };
+    if lock.salt.len() != 16 {
+        return Err(CryptoError::BadEncoding);
+    }
+    let prefix = crate::keys::random_bytes(7);
+    let header = [
+        MAGIC,
+        &[VERSION, 2][..],
+        &lock.rounds.to_be_bytes()[..],
+        lock.salt,
+        &prefix,
+    ]
+    .concat();
+    out.write_all(&header).map_err(|_| CryptoError::TooBig)?;
+    crate::locked::seal_pieces(
+        lock.key,
+        &prefix,
+        &[&header[..], hash.as_bytes()].concat(),
+        input,
+        out,
+    )
+}
+
+/// Opens a file from the files folder into `out` (at most `max` bytes). `NotThisFormat` if it isn't one;
+/// `DoesNotOpen` if the password is wrong, it's damaged, or it isn't locked and `allow_plain` is false.
+pub fn open_blob(
+    input: &mut impl std::io::Read,
+    out: &mut impl std::io::Write,
+    hash: &str,
+    key_for: impl Fn(&[u8], u32) -> Option<Key>,
+    allow_plain: bool,
+    max: u64,
+) -> Result<(), CryptoError> {
+    let mut head = [0u8; 6];
+    input
+        .read_exact(&mut head)
+        .map_err(|_| CryptoError::NotThisFormat)?;
+    if head.get(..4) != Some(MAGIC) || head.get(4) != Some(&VERSION) {
+        return Err(CryptoError::NotThisFormat);
+    }
+    let mut limited = Limited { out, left: max };
+    match head.get(5) {
+        Some(3) => {
+            if !allow_plain {
+                return Err(CryptoError::DoesNotOpen);
+            }
+            std::io::copy(input, &mut limited).map_err(|_| CryptoError::TooBig)?;
+            Ok(())
+        }
+        Some(2) => {
+            let mut rest = [0u8; 4 + 16 + 7];
+            input
+                .read_exact(&mut rest)
+                .map_err(|_| CryptoError::NotThisFormat)?;
+            let rounds = u32::from_be_bytes([rest[0], rest[1], rest[2], rest[3]]);
+            if !(1..=MAX_ROUNDS).contains(&rounds) {
+                return Err(CryptoError::NotThisFormat);
+            }
+            let (salt, prefix) = (
+                rest.get(4..20).unwrap_or(&[]),
+                rest.get(20..).unwrap_or(&[]),
+            );
+            let key = key_for(salt, rounds).ok_or(CryptoError::DoesNotOpen)?;
+            let aad = [&head[..], &rest[..], hash.as_bytes()].concat();
+            crate::locked::open_pieces(&key, prefix, &aad, input, &mut limited)
+        }
+        _ => Err(CryptoError::NotThisFormat),
+    }
+}
+
+struct Limited<'a, W: std::io::Write> {
+    out: &'a mut W,
+    left: u64,
+}
+
+impl<W: std::io::Write> std::io::Write for Limited<'_, W> {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        if b.len() as u64 > self.left {
+            return Err(std::io::Error::other("That file is too big."));
+        }
+        self.left -= b.len() as u64;
+        self.out.write_all(b)?;
+        Ok(b.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.out.flush()
+    }
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::indexing_slicing)]
 mod tests {
