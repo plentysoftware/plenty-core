@@ -25,11 +25,17 @@ _Loaded automatically at the start of every session. Kept short on purpose. The 
 10. **Commands for Declan** are exact copy-paste with real values.
 11. **Apps use `plenty-ui` pieces only.** No app draws its own bar, dialog, menu or Settings page, and no app has Kotlin or Swift of its own.
 12. **A rewrite is not a feature release.** Everything the old app did, the same data, the same app ID and key.
+13. **Don't stop to ask: decide and keep going** (Declan, 13 December 2026). Go with your own recommendation, and write each decision with its date and reason in `docs/STATUS.md` under **Decisions made for Declan**, for him to review later. Only stop for:
+    - anything Declan has to do himself (`sudo`, the phone, signing in)
+    - merging a branch into `main` (for example `plenty-connect`'s `core-black-box`), or any official (1.x) release. Plenty Core's own day-to-day commits to its `main` carry on as before (Build and test, below)
+    - deleting anything that can't be got back
+    - Node and Kotlin disagreeing on something new
+    - anything that would change how an app looks or behaves for people (these are still held, rule 3)
 
 ## Where the work happens
 
 - **Plans and designs** in a normal Claude chat; then **one handover**; then **all the code in Claude Code** on Declan's Fedora computer (guide §25).
-- **First Claude Code session = setup.** Tell Declan each step with copy-paste Fedora commands. Before any download or install, say what, why, how big and where from, and wait for a yes. Never run `sudo` yourself. Explain every permission. Turn off Claude's credit on commits first and prove it with a test commit. Record it all in `docs/SETUP-FEDORA.md`.
+- **First Claude Code session = setup.** Tell Declan each step with copy-paste Fedora commands. Before any download or install, say what, why, how big and where from; since 13 December 2026, then go ahead and record it under Decisions made for Declan (rule 13), unless it needs `sudo`. Never run `sudo` yourself. Explain every permission. Turn off Claude's credit on commits first and prove it with a test commit. Record it all in `docs/SETUP-FEDORA.md`.
 - Something the handover doesn't cover (a new screen, a changed design, a new setting) goes in STATUS under Open questions, back to a design chat.
 - **The inbox: `/srv/plenty-inbox`.** Declan puts every handover, design and file for you there: `1-Standards/`, `2-New-Apps/<App>/` (not yet released), `3-Plenty-Core/`, `4-Apps/<App>/` (released), each app with its card, `Handovers/` and `Designs/`; `9-Old/` is history only. Start at its `README.md` and `Inbox-log.md`, every session. Copy handovers into the repo's `docs/handovers/` and designs into `docs/designs/` and commit them. **At the end of each piece of work, keep it tidy:** update the app card, file new documents, move finished ones to `9-Old/`, add a line to `Inbox-log.md`. Never delete anything (guide §25.4).
 - **Every document you hand over** is named `YYYYMMDD Title X.Y.Z` (e.g. `20261210 Plenty Connect in Rust handover 1.0.0.md`), with the same as its first line. A correction is a new version.
