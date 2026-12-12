@@ -959,6 +959,7 @@ dependencies = [
 name = "plenty-ui"
 version = "0.6.0"
 dependencies = [
+ "plenty-model",
  "plenty-testkit",
  "qrcode",
  "serde_json",
