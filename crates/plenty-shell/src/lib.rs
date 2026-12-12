@@ -9,6 +9,18 @@
 #[cfg(target_os = "android")]
 pub mod android;
 
+/// The phone: Android's Java machine and the app's context.
+#[cfg(target_os = "android")]
+pub mod phone;
+
+/// Notifications.
+#[cfg(target_os = "android")]
+pub mod notify;
+
+/// Permissions: having and asking.
+#[cfg(target_os = "android")]
+pub mod permission;
+
 /// Background work through WorkManager.
 #[cfg(target_os = "android")]
 pub mod background;

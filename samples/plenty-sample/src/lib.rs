@@ -8,6 +8,7 @@ mod moving;
 mod pairing;
 mod picking;
 mod settings;
+mod system;
 
 use plenty_ui::settings::{Row, Value};
 use plenty_ui::theme::{Choices, Theme};
@@ -249,6 +250,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                 Some(Row::Action {
                     id: "pair_scan", ..
                 }) => pairing::scan(&w, &st),
+                Some(Row::Action {
+                    id: id @ ("notifications" | "camera"),
+                    ..
+                }) => system::ask(&w, &st, id),
                 Some(Row::Colour {
                     title,
                     key,
@@ -406,16 +411,8 @@ fn android_main(app: slint::android::AndroidApp) {
     if slint::android::init(app).is_err() {
         return;
     }
-    // background work: a one-off job in five seconds, which writes down that it ran (shown on the next open)
-    let ran = app_for_client
-        .internal_data_path()
-        .and_then(|d| std::fs::read_to_string(d.join("background-ran")).ok());
-    let scheduled = plenty_shell::background::schedule(
-        &app_for_client,
-        "sample-check",
-        plenty_shell::background::When::Once(5),
-        false,
-    );
+    // the shell's phone: background work, notifications, permissions (src/system.rs)
+    let (scheduled, ran) = system::start(&app_for_client);
     let phone = connect::Phone::new(&app_for_client);
     if let Ok(w) = SampleWindow::new() {
         w.set_key_line(line.into());
@@ -452,13 +449,10 @@ fn key_check(app: &slint::android::AndroidApp) -> String {
     }
 }
 
-/// The sample's background jobs (WorkManager starts plenty-shell's `PlentyWorker`, which calls this).
+/// The sample's background jobs (WorkManager starts plenty-shell's `PlentyWorker`, which calls this): writes down
+/// that it ran, and says so in a notification.
 #[cfg(target_os = "android")]
 #[no_mangle]
-pub fn plenty_background_job(job: &str, files: &std::path::Path) -> bool {
-    let secs = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    std::fs::write(files.join("background-ran"), format!("{job} {secs}\n")).is_ok()
+pub fn plenty_background_job(job: &str, phone: &plenty_shell::phone::Phone) -> bool {
+    system::job(job, phone)
 }

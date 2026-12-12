@@ -1,0 +1,135 @@
+//! The phone: Android's Java machine and the app's context, which every system call goes through. Made from the open
+//! app (`Phone::from_app`), or by the shell for background work, when there's no screen.
+
+use std::path::PathBuf;
+
+use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
+use jni::{JNIEnv, JavaVM};
+
+/// The phone, for the shell's system calls.
+pub struct Phone {
+    vm: JavaVM,
+    context: GlobalRef,
+    activity: Option<GlobalRef>,
+}
+
+pub(crate) fn fail(what: &str, e: impl std::fmt::Display) -> String {
+    format!("{what} ({e})")
+}
+
+impl Phone {
+    /// From the open app: its context, and its screen for what needs one (asking a permission).
+    pub fn from_app(app: &android_activity::AndroidApp) -> Result<Phone, String> {
+        let f = |e: jni::errors::Error| fail("the phone's system couldn't be reached", e);
+        // SAFETY (reviewed, docs/SHELL.md "The Java machine"): the process's JavaVM pointer, valid for its life.
+        #[allow(unsafe_code)]
+        let vm = unsafe { JavaVM::from_raw(app.vm_as_ptr().cast()) }.map_err(f)?;
+        let (context, activity) = {
+            let mut env = vm.attach_current_thread().map_err(f)?;
+            // SAFETY (reviewed, docs/SHELL.md "The activity"): android-activity's activity object, a global reference
+            // valid while the app runs; only read, to take references of our own (a `JObject` never deletes it).
+            #[allow(unsafe_code)]
+            let raw = unsafe { JObject::from_raw(app.activity_as_ptr().cast()) };
+            let activity = env.new_global_ref(&raw).map_err(f)?;
+            let ctx = env
+                .call_method(
+                    &raw,
+                    "getApplicationContext",
+                    "()Landroid/content/Context;",
+                    &[],
+                )
+                .and_then(|v| v.l());
+            let ctx = match ctx {
+                Ok(c) => c,
+                Err(e) => {
+                    let _ = env.exception_clear();
+                    return Err(f(e));
+                }
+            };
+            (env.new_global_ref(&ctx).map_err(f)?, activity)
+        };
+        Ok(Phone {
+            vm,
+            context,
+            activity: Some(activity),
+        })
+    }
+
+    /// From a context Android handed the shell (background work).
+    pub(crate) fn from_context(
+        env: &mut JNIEnv<'_>,
+        context: &JObject<'_>,
+    ) -> jni::errors::Result<Phone> {
+        Ok(Phone {
+            vm: env.get_java_vm()?,
+            context: env.new_global_ref(context)?,
+            activity: None,
+        })
+    }
+
+    /// The app's own folder (Android's `filesDir`).
+    pub fn files(&self) -> Option<PathBuf> {
+        self.with("the app's folder couldn't be found", |env, c| {
+            let dir = env
+                .call_method(c, "getFilesDir", "()Ljava/io/File;", &[])?
+                .l()?;
+            let path: JString = env
+                .call_method(&dir, "getAbsolutePath", "()Ljava/lang/String;", &[])?
+                .l()?
+                .into();
+            let s: String = env.get_string(&path)?.into();
+            Ok(PathBuf::from(s))
+        })
+        .ok()
+    }
+
+    /// Runs `f` with the app's context on this thread, turning any Java exception into an error (and describing it,
+    /// a class or method name and nothing personal, to the phone's log).
+    pub(crate) fn with<R>(
+        &self,
+        what: &str,
+        f: impl FnOnce(&mut JNIEnv<'_>, &JObject<'_>) -> jni::errors::Result<R>,
+    ) -> Result<R, String> {
+        let mut env = self.vm.attach_current_thread().map_err(|e| fail(what, e))?;
+        let out = f(&mut env, self.context.as_obj());
+        if env.exception_check().unwrap_or(false) {
+            let _ = env.exception_describe();
+            let _ = env.exception_clear();
+        }
+        out.map_err(|e| fail(what, e))
+    }
+
+    /// The same, with the app's screen; an error when it isn't open.
+    pub(crate) fn with_screen<R>(
+        &self,
+        what: &str,
+        f: impl FnOnce(&mut JNIEnv<'_>, &JObject<'_>) -> jni::errors::Result<R>,
+    ) -> Result<R, String> {
+        let Some(a) = &self.activity else {
+            return Err(fail(what, "the app isn't open"));
+        };
+        self.with(what, |env, _| f(env, a.as_obj()))
+    }
+}
+
+/// One of the app's own classes (androidx and the shell's included), through its class loader: on a native thread
+/// JNI's FindClass only sees Android's own.
+pub(crate) fn class<'a>(
+    env: &mut JNIEnv<'a>,
+    context: &JObject<'_>,
+    name: &str,
+) -> jni::errors::Result<JClass<'a>> {
+    let loader = env
+        .call_method(context, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?
+        .l()?;
+    let n = env.new_string(name)?;
+    Ok(env
+        .call_method(
+            &loader,
+            "loadClass",
+            "(Ljava/lang/String;)Ljava/lang/Class;",
+            &[JValue::Object(&n)],
+        )?
+        .l()?
+        .into())
+}
