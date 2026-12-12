@@ -1,0 +1,15 @@
+# Phase 0 screen toolkit trial: Slint (plan §7). Its own workspace: trial code never ships.
+[package]
+name = "plenty-trial-slint"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+slint = { version = "1.19", features = ["backend-android-activity-06"] }
+
+[workspace]
