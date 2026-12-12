@@ -365,8 +365,11 @@ export component Dialog inherits Rectangle {
     in property <string> main-label: "OK";
     in property <string> cancel-label: "Cancel";
     in property <bool> main-danger;
+    // a third choice, in red words on the left (Delete for good)
+    in property <string> other-label;
     callback main();
     callback cancel();
+    callback other();
     background: #00000099;
     TouchArea { }
     Rectangle {
@@ -381,6 +384,10 @@ export component Dialog inherits Rectangle {
             spacing: 12px;
             Text { text: root.title; color: PlentyTheme.text; font-size: 1.571rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; }
             @children
+            if root.other-label != "": HorizontalLayout {
+                alignment: start;
+                Button { label: root.other-label; danger: true; clicked => { root.other(); } }
+            }
             HorizontalLayout {
                 alignment: end;
                 spacing: 12px;
@@ -655,6 +662,44 @@ export component FirstOpen inherits Rectangle {
                 border-radius: 4px;
                 background: i == root.step ? PlentyTheme.accent : PlentyTheme.quiet;
                 accessible-role: none;
+            }
+        }
+    }
+}
+
+export struct BinItem { title: string, line: string }
+
+// The recycle bin: the top bar (back, Empty bin), what the bin is in one line, then what's in it, each with when it
+// was deleted and the days left. Tapping one asks what to do with it (the app shows that dialog).
+export component RecycleBin inherits Rectangle {
+    in property <string> title;
+    in property <string> explain;
+    in property <string> nothing;
+    in property <string> empty-label;
+    in property <[BinItem]> items;
+    callback go-back();
+    callback empty();
+    callback chosen(int);
+    background: PlentyTheme.page;
+    VerticalLayout {
+        TopBar {
+            title: root.title;
+            back: true;
+            go-back => { root.go-back(); }
+            if root.items.length > 0: IconButton { icon: @image-url("icons/bin.svg"); label: root.empty-label; clicked => { root.empty(); } }
+        }
+        if root.items.length == 0: EmptyScreen { line: root.nothing; button: ""; vertical-stretch: 1; }
+        if root.items.length > 0: ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                padding: PlentyTheme.gap;
+                padding-bottom: PlentyTheme.gap + PlentyTheme.inset-bottom;
+                spacing: PlentyTheme.gap;
+                Text { text: root.explain; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                Card {
+                    for it[i] in root.items: Row { label: it.title; line: it.line; clicked => { root.chosen(i); } }
+                }
             }
         }
     }

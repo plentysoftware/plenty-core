@@ -95,6 +95,34 @@ pub fn run(w: &SampleWindow) {
         }
     };
     show_step();
+    // the recycle bin, with two things deleted a while ago
+    {
+        use plenty_ui::words::{fill, word};
+        let now = 1_797_134_700_000i64;
+        let bin = Rc::new(VecModel::from(vec![
+            BinItem { title: "Old shopping list".into(), line: plenty_ui::bin::line(now - 3 * 86_400_000, now, 660, "dd/MM/yyyy", false).into() },
+            BinItem { title: "Draft letter".into(), line: plenty_ui::bin::line(now - 27 * 86_400_000, now, 660, "dd/MM/yyyy", false).into() },
+        ]));
+        w.set_bin_items(ModelRc::from(bin.clone()));
+        w.set_bin_title(word("plenty_bin").into());
+        w.set_bin_explain(fill("plenty_bin_explain", &["30"]).into());
+        w.set_bin_nothing(word("plenty_bin_nothing").into());
+        w.set_bin_empty_label(word("plenty_bin_empty").into());
+        w.set_bin_choose(word("plenty_bin_choose").into());
+        w.set_bin_restore(word("plenty_bin_restore").into());
+        w.set_bin_forget(word("plenty_bin_delete_forever").into());
+        let gone = {
+            let bin = bin.clone();
+            move |i: i32| {
+                if (i as usize) < slint::Model::row_count(bin.as_ref()) {
+                    bin.remove(i as usize);
+                }
+            }
+        };
+        w.on_bin_put_back(gone.clone());
+        w.on_bin_delete(gone);
+        w.on_bin_empty(move || bin.set_vec(Vec::new()));
+    }
     w.on_fo_next({
         let step = step.clone();
         move || {
@@ -126,6 +154,7 @@ pub fn run(w: &SampleWindow) {
                     st.borrow_mut().choosing = Some((key, options.into_iter().map(|(v, _)| v).collect()));
                     w.set_dialog(3);
                 }
+                Some(Row::Action { id: "bin", .. }) => w.set_screen(3),
                 Some(_) => w.set_message("Not in the sample".into()),
                 None => {}
             }
