@@ -62,5 +62,12 @@
              only Plenty apps signed with this app's key, or Restock with its pinned key -->
         <provider android:name="org.plentysoftware.shell.PlentyFamily"
             android:authorities="${applicationId}.plentyconnect" android:exported="true" />
+        <!-- sharing a file with another app, from the cache's plenty folder, at the Kotlin apps' address -->
+        <provider android:name="org.plentysoftware.shell.PlentyFiles"
+            android:authorities="${applicationId}.plentyfiles" android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/plenty_file_paths" />
+        </provider>
     </application>
 </manifest>

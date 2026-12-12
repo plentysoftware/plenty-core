@@ -349,6 +349,8 @@ pub fn ask(
 ) -> Option<Bundle> {
     phone
         .with("the other app couldn't be asked", |env, c| {
+            // an app that isn't here, or too old for the door, is normal: no error in the log
+            Ok(quiet(env, |env| {
             let uri = env.new_string(format!("content://{pkg}{}", rules::AUTHORITY_SUFFIX))?;
             let uri = env.call_static_method("android/net/Uri", "parse", "(Ljava/lang/String;)Landroid/net/Uri;", &[JValue::Object(&uri)])?.l()?;
             let m = env.new_string(method)?;
@@ -368,6 +370,7 @@ pub fn ask(
                 return Ok(None);
             }
             Ok(Some(from_java(env, &got)?))
+            }).flatten())
         })
         .ok()
         .flatten()

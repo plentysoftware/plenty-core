@@ -177,7 +177,22 @@ impl State {
                     vec![],
                 )
             }
-            _ => settings::main(&app),
+            _ => {
+                // the sample's own checks (a test bench only: no app has this)
+                let mut p = settings::main(&app);
+                p.sections.push(settings::Section {
+                    label: Some("Sample checks".into()),
+                    rows: vec![settings::Row::Action {
+                        title: "Share a test file".into(),
+                        info: None,
+                        id: "sample_share",
+                        value: None,
+                        danger: false,
+                        icon: None,
+                    }],
+                });
+                p
+            }
         }
     }
 

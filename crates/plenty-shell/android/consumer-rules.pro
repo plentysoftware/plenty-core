@@ -23,3 +23,5 @@
 -keep public interface androidx.work.Operation
 # The QR scanner's activity is started by name.
 -keep class com.journeyapps.barcodescanner.** { *; }
+# FileProvider.getUriForFile, called from Rust (files.rs share_file).
+-keep public class androidx.core.content.FileProvider { public *; }

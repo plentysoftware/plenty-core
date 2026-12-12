@@ -193,6 +193,15 @@ pub fn files(w: &SampleWindow, id: &str) {
     let Some(phone) = PHONE.get() else { return };
     let weak = w.as_weak();
     let out = match id {
+        "sample_share" => {
+            let made = files::shared_file(phone, "Plenty sample.zip")
+                .zip(crate::moving::file())
+                .and_then(|(path, bytes)| std::fs::write(&path, bytes).ok().map(|()| path));
+            match made {
+                Some(path) => files::share_file(phone, &path, "application/zip", "Share"),
+                None => Err("The file couldn't be made".into()),
+            }
+        }
         "choose_folder" => files::pick(phone, &Pick::Folder, move |got| {
             let Some(tree) = got else {
                 return say(weak, "Nothing picked".into());
