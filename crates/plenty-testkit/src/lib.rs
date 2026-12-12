@@ -174,10 +174,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_folder_has_node_vectors() {
+    fn every_folder_has_vectors_with_their_source() {
+        // Server-only rules have only Node's file, phone-only formats only Kotlin's; most have both.
         for folder in FOLDERS {
-            let file = load(folder, Writer::Node).unwrap();
-            assert!(file.source_commit().is_some(), "{folder}: no source commit");
+            let files: Vec<VectorFile> = Writer::ALL
+                .into_iter()
+                .filter(|w| vectors_dir().join(folder).join(w.file_name()).exists())
+                .map(|w| load(folder, w).unwrap())
+                .collect();
+            assert!(!files.is_empty(), "{folder}: no vectors");
+            for f in files {
+                assert!(
+                    f.source_commit().is_some(),
+                    "{folder}: no source commit in {:?}",
+                    f.writer
+                );
+            }
         }
     }
 
