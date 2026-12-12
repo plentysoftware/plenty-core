@@ -1,4 +1,4 @@
-20261210 · Plenty Core in plain words · 1.1.0
+20261212 · Plenty Core in plain words · 1.2.0
 
 # Plenty Core in plain words
 
@@ -11,8 +11,9 @@
 3. What changes for people who use the apps
 4. What changes for a household running Plenty Connect
 5. How the move happens
-6. What stays the same, whatever happens
-7. Questions people ask
+6. Our own code
+7. What stays the same, whatever happens
+8. Questions people ask
 
 ---
 
@@ -48,7 +49,11 @@ One day an update to Plenty Connect will swap the server's engine for the new on
 
 At every step, every released app works with every released server.
 
-## 6. What stays the same, whatever happens
+## 6. Our own code
+
+Every app is written again from scratch, in our own code. The old app shows what it must do and how it looks, and the design stays the same. We don't copy other apps' code. We do use well-known building blocks other people have published for Rust (for things like encryption, reading email, turning speech into text or reading text in a photo), credited in each app's About page. The one big piece kept is the map engine inside Plenty Maps.
+
+## 7. What stays the same, whatever happens
 
 - No accounts, no ads, no tracking.
 - Your things stay on your phone, and on your own server if you run one.
@@ -56,7 +61,7 @@ At every step, every released app works with every released server.
 - Everything is open source under the GPL-3.0.
 - The Plenty Software Standard still decides how everything looks, reads and behaves.
 
-## 7. Questions people ask
+## 8. Questions people ask
 
 **Will the apps look different?** They're rewritten to look and work the way they do now. The Plenty Software Standard decides the look, and it hasn't changed.
 

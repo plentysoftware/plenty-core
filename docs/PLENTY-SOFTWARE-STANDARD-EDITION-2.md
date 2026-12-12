@@ -1,12 +1,10 @@
-20261210 · Plenty Software Standard · 2.1.0
+20261212 · Plenty Software Standard · 2.2.0
 
 # The Plenty Software Standard
 
 **How everything Plenty Software makes is built, looks, reads and behaves**
 
-Edition 2 · 10 December 2026 · for the chats and people who build Plenty products
-
-_This is a copy: the main file is `plenty-apps/docs/PLENTY-SOFTWARE-STANDARD.md`. Change both together._
+Edition 2 · 12 December 2026 · for the chats and people who build Plenty products
 
 _Baseline: apps at 0.20.4 or newer, Plenty Connect 0.22.0, shared code `plenty-apps` main 9ccc65f, Plenty Core not yet released. This file lives at `plenty-apps/docs/PLENTY-SOFTWARE-STANDARD.md`, so every app repo has it through the submodule. The plain-words version for the public is on plentysoftware.org/standard/ (`docs/PLENTY-SOFTWARE-STANDARD-PUBLIC.md`)._
 
@@ -135,8 +133,8 @@ _Baseline: apps at 0.20.4 or newer, Plenty Connect 0.22.0, shared code `plenty-a
 
 1. **Design first** (§2). Pick one **app colour** (bars and icon background) and an accent. Check the colour isn't too close to another family app's.
 2. **Base code.**
-   - If a good open-source app already does the job (Fossify, Catima, Thunderbird, CoMaps…), build on it and keep its credits and licence.
-   - Otherwise copy the newest Plenty app's structure (Budget, To Do or Wallet).
+   - A new app is our own Rust code on Plenty Core (§17). Other open-source apps can be studied for ideas, but their code is never copied in; published Rust crates may be used (§17, "Our own code").
+   - Little Joey, the one new app still on Kotlin, copies the newest Plenty app's structure (Budget, To Do or Wallet).
 3. **Repo.** Declan creates `plentysoftware/plenty-<app>` (or the brand's own name), because chats can't. Ask him, with the exact name.
 4. **Repo layout:**
    - `app/`, `plenty-apps/` (submodule)
@@ -157,7 +155,7 @@ _Baseline: apps at 0.20.4 or newer, Plenty Connect 0.22.0, shared code `plenty-a
 
 ## 5. Look
 
-**See it drawn:** `docs/look/` (in `plenty-apps` and `plenty-core`): `Plenty-App-Layout.pdf` (also `.html`, and one picture per page) shows the main screen, the bars, Settings in its fixed order, a Settings sub-page, dialogs and first open. Give it to every chat that builds or updates an app.
+**See it drawn:** `docs/look/Plenty-App-Layout.pdf` (also `.html`, and one picture per page) shows the main screen, the bars, Settings in its fixed order, a Settings sub-page, dialogs and first open. Give it to every chat that builds or updates an app.
 
 Every Plenty app should feel like the same hand made it. Someone who has used one should find their way around any other without thinking. This section walks through an app from the top of the screen to the bottom, then through the screens every app has.
 
@@ -513,7 +511,7 @@ Every app with Plenty Connect has these where they make sense.
 | Every new app, and every rewritten app: its engine, storage, logic **and screens** | **Rust**, built on **Plenty Core** (`plentysoftware/plenty-core`) |
 | The Plenty Connect server | **Rust** |
 | The shell: what the phone's system will only take in its own language (list below) | Kotlin on Android, Swift on iPhone, shared and as small as possible |
-| The map engine in Plenty Maps | C++ (CoMaps), kept and called from Rust |
+| The map engine in Plenty Maps | C++ (CoMaps), kept and called from Rust: the only other project's engine kept |
 | The server's web page and the websites | HTML, CSS and JavaScript in the browser |
 | Apps not yet rewritten | Kotlin, on `plenty-apps`, fixes only |
 
@@ -527,6 +525,13 @@ Every app with Plenty Connect has these where they make sense.
 
 Anything else needs Declan's yes before it's written in another language.
 
+**Our own code** (Declan, 12 December 2026)
+- Every app is written from scratch in **our own Rust code**. The old app and its code are a guide to what it does and how it looks, and the design stays the same. **No other app's code is copied in**: not Fossify's, Thunderbird's, Organic Maps' or anyone else's.
+- **Other people's published Rust libraries (crates) may be used** wherever they help, as long as they fit: a licence that works with GPL-3.0 (`cargo deny` checks), they build for Android (and iPhone later), they pass Plenty Core's rules (errors become plain-words problems, nothing crashes on outside input, nothing personal in logs), and they're credited in the app's About and README. Each app's outline lists the crates it wants and why; Declan's go on the outline covers them. Prefer a pure-Rust crate when it's as good; a crate that wraps C or C++ (for example `whisper-rs`) is allowed but the outline says so.
+- **The one engine kept:** Plenty Maps keeps the CoMaps map engine (C++), called from Rust. Everything around it, every screen included, is our own code.
+- **Plenty Mail's email engine is our own**, built on Rust email crates (IMAP, SMTP and message parsing), not Thunderbird's.
+- **Heavy jobs that use existing Rust crates:** transcription in Voice Recorder (a Whisper crate), text reading in Camera, Recipes and Budget (an OCR crate), plant identification in Plants (a crate that runs the model). The app's outline names the crate after testing it on a real phone.
+
 **The rules**
 
 1. **A new app never writes its own sync, encryption, backup, Move, Settings pages or dialogs.** They come from Plenty Core (`plenty-sync`, `plenty-backup`, `plenty-ui`).
@@ -535,7 +540,8 @@ Anything else needs Declan's yes before it's written in another language.
 4. **Records keep fields they don't understand.** `null` clears; a missing field is left alone.
 5. **A rewritten app takes over in place:** same app ID and signing key; it brings across the old version's data on first open and checks it; nobody reinstalls or rejoins. It does everything the old app did.
 6. **Rust code follows the Plenty Core guide** (`plenty-core/docs/PLENTY-CORE.md` §6): no `unsafe`, no `unwrap` outside tests, nothing personal in logs, tests and vectors for everything that must match.
-7. **Each rewrite starts with an outline** listing every screen and feature of the old app, and waits for Declan's go.
+7. **Each rewrite starts with an outline** listing every screen and feature of the old app, and the crates it wants, and waits for Declan's go.
+8. **Our own code:** never copy another app's code; published Rust crates are fine when they fit (see "Our own code" above).
 
 **iPhone versions** (Declan, 10 December 2026)
 - Every app is made for **Android first**. An iPhone version comes **only after the Android app is working well and has reached at least 1.0.0** (its first official, hand-tested release).
