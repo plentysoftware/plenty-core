@@ -182,14 +182,32 @@ impl State {
                 let mut p = settings::main(&app);
                 p.sections.push(settings::Section {
                     label: Some("Sample checks".into()),
-                    rows: vec![settings::Row::Action {
-                        title: "Share a test file".into(),
-                        info: None,
-                        id: "sample_share",
-                        value: None,
-                        danger: false,
-                        icon: None,
-                    }],
+                    rows: vec![
+                        settings::Row::Action {
+                            title: "Share a test file".into(),
+                            info: None,
+                            id: "sample_share",
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
+                        settings::Row::Action {
+                            title: "Send once: a note".into(),
+                            info: None,
+                            id: "sample_send_small",
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
+                        settings::Row::Action {
+                            title: "Send once: a long recipe".into(),
+                            info: None,
+                            id: "sample_send_big",
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
+                    ],
                 });
                 p
             }

@@ -8,6 +8,9 @@
 /// Links handed in by other apps: refused when they point into the app's own storage or providers.
 pub mod inbound;
 
+/// This phone's address on the Wi-Fi.
+pub mod net;
+
 /// What the shell needs from Android, in Rust, through JNI.
 #[cfg(target_os = "android")]
 pub mod android;
