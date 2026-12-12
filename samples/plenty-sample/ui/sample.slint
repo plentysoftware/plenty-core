@@ -8,6 +8,15 @@ export struct Thing { name: string, line: string }
 
 export component SampleWindow inherits PlentyWindow {
     title: "Plenty sample";
+    // Back: a dialog first, then the page (Settings goes back a page at a time)
+    depth: (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 ? 1 : 0);
+    go-back => {
+        if (root.dialog == 8) { root.dialog = 0; root.check-answer(false); }
+        else if (root.dialog != 0) { root.dialog = 0; }
+        else if (root.screen == 1) { root.settings-back(); }
+        else if (root.screen == 5) { root.settings-tapped(-1, -1); }
+        else { root.screen = 1; }
+    }
     in property <[Thing]> things;
     in-out property <int> tab;
     in-out property <int> screen; // 0 main, 1 settings
