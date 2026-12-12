@@ -185,6 +185,15 @@ def first_open(mode):
         tap(go)
 
 
+def scroll_to_top():
+    for _ in range(8):
+        before = signature(dump())
+        shell("input swipe 540 700 540 1700 200")
+        time.sleep(0.6)
+        if signature(dump()) == before:
+            return
+
+
 def scroll():
     shell("input swipe 540 1700 540 700 300")
     time.sleep(0.8)
@@ -216,11 +225,19 @@ def explore(mode, path, depth, done):
             problems.append(f"{mode}: {' › '.join(path + [name])}: the app closed")
             note(f"{name}: the app closed")
             return
+        after = dump()
+        if signature(after) == before or not in_front():
+            # Android's own screens and slow pages take a moment longer
+            time.sleep(1.5)
+            after = dump()
         if not in_front():
             note(f"{name}: opened another app or Android's own screen")
             back()
+            time.sleep(1)
+            if not in_front():
+                launch()
+                return
             continue
-        after = dump()
         now = title(after)
         fresh = set(dict(tappables(after))) - set(dict(tappables(root)))
         if switch and now == page:
@@ -244,6 +261,8 @@ def explore(mode, path, depth, done):
             if depth < 3:
                 explore(mode, path + [name], depth + 1, done)
             back()
+            # the page may be scrolled differently now: start again from its top (what's done stays done)
+            scroll_to_top()
         else:
             shot(f"{mode}: {' › '.join(path + [name])} (over the page)")
             if (set(dict(tappables(after))) - set(dict(tappables(root)))) & DIALOG_BUTTONS:
