@@ -11,5 +11,14 @@ crate-type = ["cdylib"]
 
 [dependencies]
 slint = { version = "1.19", features = ["backend-android-activity-06"] }
+plenty-trial-calc-core = { path = "../calc-core" }
 
 [workspace]
+
+# Plenty Core's size settings (guide §5), so the measured app size is the real one
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

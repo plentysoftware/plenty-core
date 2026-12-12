@@ -1,0 +1,442 @@
+// Phase 0 toolkit trial, Slint: the three screens of trial/SPEC.md in the Plenty look. Trial code only.
+import { LineEdit, ListView, ScrollView } from "std-widgets.slint";
+
+export global Theme {
+    // 0 true black (the default), 1 dark, 2 light
+    in-out property <int> mode: 0;
+    out property <bool> light: mode == 2;
+    out property <color> background: mode == 0 ? #000000 : mode == 1 ? #121212 : #F3F4F8;
+    out property <color> card: mode == 0 ? #1C1C1E : mode == 1 ? #1E1E1E : #FFFFFF;
+    out property <color> text: light ? #14213D : #FFFFFF;
+    out property <color> quiet: light ? #5B6678 : #A8B0BD;
+    out property <color> app: #B3471D;
+    out property <color> accent: #FF8A4C;
+    out property <color> on-accent: #1A1A1A;
+    out property <color> op-text: light ? #B3471D : #FF8A4C;
+    out property <color> op-key: light ? #FFE3D5 : #3A2A22;
+    out property <color> red: light ? #D93A3A : #FF6B6B;
+    out property <color> outline: light ? #B3471D : #FF8A4C;
+    out property <length> touch: 48px;
+    // the phone's text size (Slint sets the window's default font size from Android's font scale)
+    in-out property <length> base: 14px;
+}
+
+// An icon button: 48 px, with a spoken label.
+component IconButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    callback clicked;
+    width: Theme.touch;
+    height: Theme.touch;
+    border-radius: self.width / 2;
+    background: area.pressed ? #ffffff30 : transparent;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { clicked(); }
+    Image { source: icon; colorize: white; width: 24px; height: 24px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+    area := TouchArea { clicked => { root.clicked(); } }
+}
+
+// The top bar: app colour, behind the status bar, curved bottom corners.
+component TopBar inherits Rectangle {
+    in property <string> title;
+    in property <bool> back;
+    in property <length> inset-top;
+    callback go-back;
+    background: Theme.app;
+    border-bottom-left-radius: 24px;
+    border-bottom-right-radius: 24px;
+    VerticalLayout {
+        padding-top: root.inset-top;
+        padding-bottom: 8px;
+        @children
+    }
+}
+
+// A switch in the accent: on is filled, off is outlined; spoken as a switch with its state.
+component Toggle inherits Rectangle {
+    in-out property <bool> on;
+    in property <string> label;
+    width: 52px;
+    height: Theme.touch;
+    accessible-role: switch;
+    accessible-label: label;
+    accessible-checkable: true;
+    accessible-checked: on;
+    accessible-action-default => { on = !on; }
+    Rectangle {
+        width: 52px;
+        height: 30px;
+        y: (parent.height - self.height) / 2;
+        border-radius: 15px;
+        background: root.on ? Theme.accent : transparent;
+        border-width: root.on ? 0 : 2px;
+        border-color: Theme.quiet;
+        Rectangle {
+            width: root.on ? 22px : 16px;
+            height: self.width;
+            border-radius: self.width / 2;
+            x: root.on ? parent.width - self.width - 4px : 7px;
+            y: (parent.height - self.height) / 2;
+            background: root.on ? Theme.on-accent : Theme.quiet;
+            animate x { duration: 120ms; }
+        }
+    }
+    TouchArea { clicked => { root.on = !root.on; } }
+}
+
+// The search bar in the top bar: a rounded field a shade lighter than the bar, white text.
+component SearchBar inherits Rectangle {
+    in property <string> hint;
+    in-out property <string> text;
+    callback edited(string);
+    height: Theme.touch;
+    border-radius: 24px;
+    background: #ffffff2e;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        TextInput {
+            text <=> root.text;
+            color: white;
+            font-size: Theme.base * 1.214;
+            vertical-alignment: center;
+            single-line: true;
+            accessible-label: root.hint;
+            accessible-placeholder-text: root.hint;
+            edited => { root.edited(self.text); }
+        }
+    }
+    if root.text == "": Text { x: 16px; text: root.hint; color: #ffffffcc; font-size: Theme.base * 1.214; vertical-alignment: center; height: parent.height; }
+}
+
+component KeyButton inherits Rectangle {
+    in property <string> shown;
+    in property <string> spoken;
+    in property <int> kind; // 0 digit, 1 operator, 2 clear, 3 equals
+    callback pressed;
+    border-radius: 18px;
+    min-height: Theme.touch;
+    background: kind == 3 ? Theme.accent : kind == 1 ? Theme.op-key : Theme.card;
+    accessible-role: button;
+    accessible-label: spoken;
+    accessible-action-default => { pressed(); }
+    if shown == "⌫": Image { source: @image-url("../../icons/backspace.svg"); colorize: Theme.text; width: 28px; height: 28px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+    if shown != "⌫": Text {
+        text: shown;
+        font-size: Theme.base * 1.857;
+        font-weight: kind == 0 ? 400 : 700;
+        color: kind == 3 ? Theme.on-accent : kind == 1 ? Theme.op-text : kind == 2 ? Theme.red : Theme.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    TouchArea { clicked => { root.pressed(); } }
+}
+
+export struct KeyData { shown: string, spoken: string, kind: int }
+export struct Row { sum: string, answer: string }
+
+component Calculator inherits Rectangle {
+    in property <length> inset-top;
+    in property <string> sum;
+    in property <string> answer;
+    in property <[[KeyData]]> keys;
+    callback key(int, int);
+    callback open-history;
+    callback open-settings;
+    background: Theme.background;
+    VerticalLayout {
+        TopBar {
+            inset-top: root.inset-top;
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 4px;
+                Text { text: "Basic"; color: white; font-size: Theme.base * 1.571; font-weight: 700; vertical-alignment: center; accessible-role: text; }
+                Rectangle { horizontal-stretch: 1; }
+                IconButton { icon: @image-url("../../icons/clock.svg"); label: "History"; clicked => { root.open-history(); } }
+                IconButton { icon: @image-url("../../icons/gear.svg"); label: "Settings"; clicked => { root.open-settings(); } }
+            }
+        }
+        VerticalLayout {
+            padding: 12px;
+            spacing: 10px;
+            Rectangle {
+                background: Theme.card;
+                border-radius: 24px;
+                min-height: 160px;
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: 20px;
+                    alignment: end;
+                    Text { text: root.sum; color: Theme.quiet; font-size: Theme.base * 1.571; horizontal-alignment: right; wrap: word-wrap; accessible-role: text; accessible-label: "Sum " + root.sum; }
+                    Text { text: root.answer; color: Theme.text; font-size: Theme.base * 3.143; horizontal-alignment: right; wrap: word-wrap; accessible-role: text; accessible-label: "Answer " + root.answer; accessible-live-region: polite; }
+                }
+            }
+            for row[r] in root.keys: HorizontalLayout {
+                spacing: 10px;
+                vertical-stretch: 0;
+                height: max(64px, Theme.base * 4.2);
+                for k[c] in row: KeyButton { shown: k.shown; spoken: k.spoken; kind: k.kind; pressed => { root.key(r, c); } }
+            }
+        }
+    }
+}
+
+component History inherits Rectangle {
+    in property <length> inset-top;
+    in property <[Row]> rows;
+    in-out property <string> search;
+    callback go-back;
+    callback chosen(int);
+    callback searched(string);
+    background: Theme.background;
+    VerticalLayout {
+        TopBar {
+            inset-top: root.inset-top;
+            VerticalLayout {
+                HorizontalLayout {
+                    padding-left: 4px;
+                    IconButton { icon: @image-url("../../icons/back.svg"); label: "Back"; clicked => { root.go-back(); } }
+                    Text { text: "History"; color: white; font-size: Theme.base * 1.571; font-weight: 700; vertical-alignment: center; }
+                }
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    SearchBar { hint: "Search history"; text <=> root.search; edited(t) => { root.searched(t); } }
+                }
+            }
+        }
+        ListView {
+            for row[i] in root.rows: Rectangle {
+                height: max(64px, col.preferred-height + 16px);
+                VerticalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    padding-top: 4px;
+                    padding-bottom: 4px;
+                    Rectangle {
+                        background: Theme.card;
+                        border-radius: 16px;
+                        accessible-role: list-item;
+                        accessible-label: row.sum + " " + row.answer;
+                        accessible-item-index: i;
+                        accessible-action-default => { root.chosen(i); }
+                        col := VerticalLayout {
+                            padding: 10px;
+                            Text { text: row.sum; color: Theme.text; font-size: Theme.base * 1.286; }
+                            Text { text: row.answer; color: Theme.quiet; font-size: Theme.base * 1.143; }
+                        }
+                        TouchArea { clicked => { root.chosen(i); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component SettingsRow inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <string> value;
+    in property <bool> opens;
+    callback clicked;
+    min-height: max(56px, Theme.base * 3.4);
+    accessible-role: button;
+    accessible-label: value == "" ? label : label + ", " + value;
+    accessible-action-default => { clicked(); }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 12px;
+        Text { text: icon; color: Theme.op-text; font-size: Theme.base * 1.429; vertical-alignment: center; }
+        Text { text: label; color: Theme.text; font-size: Theme.base * 1.214; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+        Text { text: value; color: Theme.op-text; font-size: Theme.base * 1.143; vertical-alignment: center; }
+        if opens: Image { source: @image-url("../../icons/chevron.svg"); colorize: Theme.quiet; width: 20px; height: 20px; y: (parent.height - self.height) / 2; }
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+component Settings inherits Rectangle {
+    in property <length> inset-top;
+    in property <string> theme-name;
+    in property <int> places;
+    in-out property <bool> sounds;
+    callback go-back;
+    callback pick-theme;
+    callback pick-places;
+    background: Theme.background;
+    VerticalLayout {
+        TopBar {
+            inset-top: root.inset-top;
+            VerticalLayout {
+                HorizontalLayout {
+                    padding-left: 4px;
+                    IconButton { icon: @image-url("../../icons/back.svg"); label: "Back"; clicked => { root.go-back(); } }
+                    Text { text: "Settings"; color: white; font-size: Theme.base * 1.571; font-weight: 700; vertical-alignment: center; }
+                }
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    SearchBar { hint: "Search settings"; }
+                }
+            }
+        }
+        ScrollView {
+            VerticalLayout {
+                alignment: start;
+                padding: 12px;
+                spacing: 12px;
+                Rectangle {
+                    background: Theme.card;
+                    border-radius: 20px;
+                    VerticalLayout {
+                        padding: 16px;
+                        Text { text: "Calculator"; color: Theme.text; font-size: Theme.base * 1.429; font-weight: 700; horizontal-alignment: center; }
+                        Text { text: "How it looks and works"; color: Theme.quiet; font-size: Theme.base * 1.071; horizontal-alignment: center; wrap: word-wrap; }
+                    }
+                }
+                Rectangle {
+                    background: Theme.card;
+                    border-radius: 20px;
+                    VerticalLayout {
+                        SettingsRow { icon: "◐"; label: "Theme"; value: root.theme-name; opens: true; clicked => { root.pick-theme(); } }
+                        SettingsRow { icon: "#"; label: "Decimal places"; value: root.places; opens: true; clicked => { root.pick-places(); } }
+                        HorizontalLayout {
+                            padding-left: 16px;
+                            padding-right: 16px;
+                            spacing: 12px;
+                            min-height: 56px;
+                            Text { text: "♪"; color: Theme.op-text; font-size: Theme.base * 1.429; vertical-alignment: center; }
+                            Text { text: "Sounds"; color: Theme.text; font-size: Theme.base * 1.214; vertical-alignment: center; horizontal-stretch: 1; }
+                            Toggle { on <=> root.sounds; label: "Sounds"; }
+                        }
+                        SettingsRow { icon: "ⓘ"; label: "About"; value: ""; opens: false; }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component DialogButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> main;
+    callback clicked;
+    min-height: Theme.touch;
+    min-width: 96px;
+    border-radius: self.height / 2;
+    background: main ? Theme.accent : transparent;
+    border-width: main ? 0 : 1.5px;
+    border-color: Theme.outline;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { clicked(); }
+    Text { text: label; color: main ? Theme.on-accent : Theme.text; font-size: Theme.base * 1.143; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+export component AppWindow inherits Window {
+    title: "Trial: Slint";
+    init => { Theme.base = self.default-font-size; }
+    changed default-font-size => { Theme.base = self.default-font-size; }
+    background: Theme.background;
+    in-out property <int> screen; // 0 calculator, 1 history, 2 settings
+    in property <string> sum;
+    in property <string> answer;
+    in property <[[KeyData]]> keys;
+    in property <[Row]> rows;
+    in property <string> theme-name: ["True black", "Dark", "Light"][Theme.mode];
+    in-out property <int> places: 10;
+    in-out property <bool> sounds: true;
+    in-out property <int> dialog; // 0 none, 1 theme, 2 decimal places
+    in-out property <int> theme-choice;
+    in-out property <string> places-text;
+    in property <string> places-problem;
+    callback key(int, int);
+    callback chosen(int);
+    callback searched(string);
+    callback save-places(string);
+
+    if screen == 0: Calculator {
+        inset-top: root.safe-area-insets.top;
+        sum: root.sum;
+        answer: root.answer;
+        keys: root.keys;
+        key(r, c) => { root.key(r, c); }
+        open-history => { root.screen = 1; }
+        open-settings => { root.screen = 2; }
+    }
+    if screen == 1: History {
+        inset-top: root.safe-area-insets.top;
+        rows: root.rows;
+        go-back => { root.screen = 0; }
+        chosen(i) => { root.chosen(i); root.screen = 0; }
+        searched(t) => { root.searched(t); }
+    }
+    if screen == 2: Settings {
+        inset-top: root.safe-area-insets.top;
+        theme-name: root.theme-name;
+        places: root.places;
+        sounds <=> root.sounds;
+        go-back => { root.screen = 0; }
+        pick-theme => { root.theme-choice = Theme.mode; root.dialog = 1; }
+        pick-places => { root.places-text = root.places; root.dialog = 2; }
+    }
+
+    if dialog != 0: Rectangle {
+        background: #00000099;
+        TouchArea { }
+        Rectangle {
+            x: 24px;
+            width: parent.width - 48px;
+            y: (parent.height - self.height) / 2;
+            height: box.preferred-height;
+            background: Theme.card;
+            border-radius: 24px;
+            box := VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                Text { text: root.dialog == 1 ? "Theme" : "Decimal places"; color: Theme.text; font-size: Theme.base * 1.571; font-weight: 700; accessible-role: text; }
+                if root.dialog == 1: VerticalLayout {
+                    for name[i] in ["True black", "Dark", "Light"]: Rectangle {
+                        min-height: Theme.touch;
+                        accessible-role: radio-button;
+                        accessible-label: name;
+                        accessible-checkable: true;
+                        accessible-checked: root.theme-choice == i;
+                        accessible-action-default => { root.theme-choice = i; }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Text { text: root.theme-choice == i ? "◉" : "○"; color: Theme.op-text; font-size: Theme.base * 1.571; vertical-alignment: center; }
+                            Text { text: name; color: Theme.text; font-size: Theme.base * 1.214; vertical-alignment: center; horizontal-stretch: 1; horizontal-alignment: left; }
+                        }
+                        TouchArea { clicked => { root.theme-choice = i; } }
+                    }
+                }
+                if root.dialog == 2: VerticalLayout {
+                    spacing: 8px;
+                    Text { text: "How many to show, from 0 to 10."; color: Theme.quiet; font-size: Theme.base * 1.071; wrap: word-wrap; }
+                    LineEdit { text <=> root.places-text; input-type: number; accessible-label: "Decimal places"; }
+                    if root.places-problem != "": Text { text: root.places-problem; color: Theme.red; font-size: Theme.base * 1.071; wrap: word-wrap; accessible-role: text; accessible-live-region: assertive; }
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 12px;
+                    DialogButton { label: "Cancel"; main: false; clicked => { root.dialog = 0; } }
+                    DialogButton {
+                        label: root.dialog == 1 ? "Use" : "Save";
+                        main: true;
+                        clicked => {
+                            if (root.dialog == 1) {
+                                Theme.mode = root.theme-choice;
+                                root.dialog = 0;
+                            } else {
+                                root.save-places(root.places-text);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -12,6 +12,16 @@ android {
     }
     sourceSets["main"].jniLibs.directories.add("../../egui/jniLibs")
     packaging { jniLibs { useLegacyPackaging = false } }
+    // Measured as people would get it: a release build with unused code removed. Signed with this computer's
+    // debug key only so it installs for the trial; real releases are signed in GitHub Actions.
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("debug")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
 }
 
 dependencies {
