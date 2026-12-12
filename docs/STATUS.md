@@ -8,7 +8,7 @@
 
 ## Where it's at
 
-- 0.1.0 not released. `plenty-model` done (every share, ids and rights vector passes). `plenty-crypto` being written (box and signing pass; sealing formats in progress). Then `plenty-protocol`, then release 0.1.0.
+- **0.1.0 (beta) released** 13 Dec 2026 (tag `v0.1.0`): `plenty-model`, `plenty-crypto`, `plenty-protocol`, `plenty-testkit`; every vector passes. Next: Phase 2 (`plenty-store`, `plenty-backup`, `plenty-sync`).
 - Docs: plan, plain words 1.3.0; guide 1.4.0; Standard 2.4.0; `SETUP-FEDORA.md`; Phase 0 outline (go 12 Dec); trial report 1.1.0.
 - Computer: Fedora 44, Rust 1.100.1, Java 17, Android SDK 36, NDK r30, Node 22, Podman, headless Chromium; phone **Pixel 9a** (Android 17). Use `~/.local/bin/android`, never `sdkmanager`.
 - Vectors: 13 folders, 1,186 checks agree; 4 known share differences (Rust follows Node). Kotlin writer on `plenty-apps` branch `core-vectors`.
@@ -30,8 +30,8 @@ _Rule 13 in the working notes: I decide and keep going; each decision here with 
 
 ## Next
 
-1. Finish `plenty-crypto` (locked files, folder sync, pairing, parcels, Mail box); `plenty-protocol`; release 0.1.0.
-2. Phase 2 crates (`plenty-sync`, `plenty-backup`, `plenty-store`); the 12 black-box files and `protocol/` vectors.
+1. Phase 2: `plenty-store`, `plenty-backup`, `plenty-sync` (guide §10–12), then release 0.2.0.
+2. The 12 black-box files and `protocol/` vectors.
 
 ## Open questions
 
