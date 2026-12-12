@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 mod connect;
 mod moving;
-mod picking;
 mod pairing;
+mod picking;
 mod settings;
 
 use plenty_ui::settings::{Row, Value};
@@ -17,7 +17,13 @@ pub(crate) fn show_settings(w: &SampleWindow, st: &settings::State) {
     let p = st.page();
     w.set_settings_title(p.title.clone().into());
     let main = st.stack.is_empty();
-    w.set_settings_header(if !st.query.trim().is_empty() { SharedString::new() } else if main { "Plenty sample".into() } else { p.title.clone().into() });
+    w.set_settings_header(if !st.query.trim().is_empty() {
+        SharedString::new()
+    } else if main {
+        "Plenty sample".into()
+    } else {
+        p.title.clone().into()
+    });
     w.set_settings_line(p.description.clone().into());
     let sections: Vec<SettingsSectionData> = p
         .sections
@@ -29,7 +35,15 @@ pub(crate) fn show_settings(w: &SampleWindow, st: &settings::State) {
                     .iter()
                     .map(|r| {
                         let x = r.shown_row();
-                        SettingsRowData { kind: x.kind as i32, title: x.title.into(), line: x.line.into(), value: x.value.into(), on: x.on, danger: x.danger, colour: colour(x.colour) }
+                        SettingsRowData {
+                            kind: x.kind as i32,
+                            title: x.title.into(),
+                            line: x.line.into(),
+                            value: x.value.into(),
+                            on: x.on,
+                            danger: x.danger,
+                            colour: colour(x.colour),
+                        }
                     })
                     .collect::<Vec<_>>(),
             )),
@@ -47,7 +61,15 @@ fn colour(c: u32) -> Color {
 pub(crate) fn apply(w: &SampleWindow, c: &Choices) {
     let t = Theme::for_app(c, true, 0x0B4F6C, 0xF2994A);
     let g = w.global::<PlentyTheme>();
-    let card = if t.dark { if t.page == 0 { 0x1C1C1E } else { 0x1B2433 } } else { 0xFFFFFF };
+    let card = if t.dark {
+        if t.page == 0 {
+            0x1C1C1E
+        } else {
+            0x1B2433
+        }
+    } else {
+        0xFFFFFF
+    };
     g.set_page(colour(t.page));
     g.set_card(colour(card));
     g.set_text(colour(t.text));
@@ -89,7 +111,15 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
             w.set_fo_title(s.title.into());
             w.set_fo_body(s.body.into());
             w.set_fo_tagline(s.tagline.into());
-            w.set_fo_points(ModelRc::new(VecModel::from(s.points.into_iter().map(|(t, b)| Point { title: t.into(), body: b.into() }).collect::<Vec<_>>())));
+            w.set_fo_points(ModelRc::new(VecModel::from(
+                s.points
+                    .into_iter()
+                    .map(|(t, b)| Point {
+                        title: t.into(),
+                        body: b.into(),
+                    })
+                    .collect::<Vec<_>>(),
+            )));
             w.set_fo_main(s.main.into());
             w.set_fo_second(s.second.into());
             w.set_fo_label(s.step_label.into());
@@ -104,8 +134,16 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
         use plenty_ui::words::{fill, word};
         let now = 1_797_134_700_000i64;
         let bin = Rc::new(VecModel::from(vec![
-            BinItem { title: "Old shopping list".into(), line: plenty_ui::bin::line(now - 3 * 86_400_000, now, 660, "dd/MM/yyyy", false).into() },
-            BinItem { title: "Draft letter".into(), line: plenty_ui::bin::line(now - 27 * 86_400_000, now, 660, "dd/MM/yyyy", false).into() },
+            BinItem {
+                title: "Old shopping list".into(),
+                line: plenty_ui::bin::line(now - 3 * 86_400_000, now, 660, "dd/MM/yyyy", false)
+                    .into(),
+            },
+            BinItem {
+                title: "Draft letter".into(),
+                line: plenty_ui::bin::line(now - 27 * 86_400_000, now, 660, "dd/MM/yyyy", false)
+                    .into(),
+            },
         ]));
         w.set_bin_items(ModelRc::from(bin.clone()));
         w.set_bin_title(word("plenty_bin").into());
@@ -151,11 +189,25 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     st.borrow_mut().stack.push(page);
                     show_settings(&w, &st.borrow());
                 }
-                Some(Row::Choice { title, key, options, chosen, .. }) => {
+                Some(Row::Choice {
+                    title,
+                    key,
+                    options,
+                    chosen,
+                    ..
+                }) => {
                     w.set_choice_title(title.into());
-                    w.set_choice_index(options.iter().position(|(v, _)| *v == chosen).unwrap_or(0) as i32);
-                    w.set_choice_options(ModelRc::new(VecModel::from(options.iter().map(|(_, n)| SharedString::from(n.as_str())).collect::<Vec<_>>())));
-                    st.borrow_mut().choosing = Some((key, options.into_iter().map(|(v, _)| v).collect()));
+                    w.set_choice_index(
+                        options.iter().position(|(v, _)| *v == chosen).unwrap_or(0) as i32
+                    );
+                    w.set_choice_options(ModelRc::new(VecModel::from(
+                        options
+                            .iter()
+                            .map(|(_, n)| SharedString::from(n.as_str()))
+                            .collect::<Vec<_>>(),
+                    )));
+                    st.borrow_mut().choosing =
+                        Some((key, options.into_iter().map(|(v, _)| v).collect()));
                     w.set_dialog(3);
                 }
                 Some(Row::Action { id: "bin", .. }) => w.set_screen(3),
@@ -168,23 +220,45 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     st.borrow_mut().stack.push("move".into());
                     show_settings(&w, &st.borrow());
                 }
-                Some(Row::Action { id: "move_nearby", .. }) => moving::send(&w),
-                Some(Row::Action { id: "open_phone", .. }) => {
-                    st.borrow_mut().stack.push(plenty_ui::settings::PHONE.into());
+                Some(Row::Action {
+                    id: "move_nearby", ..
+                }) => moving::send(&w),
+                Some(Row::Action {
+                    id: "open_phone", ..
+                }) => {
+                    st.borrow_mut()
+                        .stack
+                        .push(plenty_ui::settings::PHONE.into());
                     show_settings(&w, &st.borrow());
                 }
-                Some(Row::Action { id: "open_folder", .. }) => {
-                    st.borrow_mut().stack.push(plenty_ui::settings::FOLDER.into());
+                Some(Row::Action {
+                    id: "open_folder", ..
+                }) => {
+                    st.borrow_mut()
+                        .stack
+                        .push(plenty_ui::settings::FOLDER.into());
                     show_settings(&w, &st.borrow());
                 }
                 Some(Row::Action { id: "pair", .. }) => {
                     st.borrow_mut().stack.push("pair".into());
                     show_settings(&w, &st.borrow());
                 }
-                Some(Row::Action { id: "pair_show", .. }) => pairing::show(&w),
-                Some(Row::Action { id: "pair_scan", .. }) => pairing::scan(&w, &st),
-                Some(Row::Colour { title, key, palette, chosen, .. }) => picking::open(&w, &title, key, &palette, chosen),
-                Some(Row::Action { id: "move_scan", .. }) => moving::receive(&w),
+                Some(Row::Action {
+                    id: "pair_show", ..
+                }) => pairing::show(&w),
+                Some(Row::Action {
+                    id: "pair_scan", ..
+                }) => pairing::scan(&w, &st),
+                Some(Row::Colour {
+                    title,
+                    key,
+                    palette,
+                    chosen,
+                    ..
+                }) => picking::open(&w, &title, key, &palette, chosen),
+                Some(Row::Action {
+                    id: "move_scan", ..
+                }) => moving::receive(&w),
                 Some(_) => w.set_message("Not in the sample".into()),
                 None => {}
             }
@@ -250,9 +324,18 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
     let names = ["Follow the phone", "Light", "Dark", "True black"];
     w.set_theme_name(names[0].into());
     let things = Rc::new(VecModel::from(vec![
-        Thing { name: "Bins out".into(), line: "Tuesday night".into() },
-        Thing { name: "Renew the car registration".into(), line: "Due 3 January".into() },
-        Thing { name: "Call the plumber".into(), line: String::new().into() },
+        Thing {
+            name: "Bins out".into(),
+            line: "Tuesday night".into(),
+        },
+        Thing {
+            name: "Renew the car registration".into(),
+            line: "Due 3 January".into(),
+        },
+        Thing {
+            name: "Call the plumber".into(),
+            line: String::new().into(),
+        },
     ]));
     w.set_things(ModelRc::from(things.clone()));
     let removed: Rc<RefCell<Option<Thing>>> = Rc::new(RefCell::new(None));
@@ -290,7 +373,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                 return;
             }
             w.set_new_problem(SharedString::new());
-            things.push(Thing { name: name.into(), line: SharedString::new() });
+            things.push(Thing {
+                name: name.into(),
+                line: SharedString::new(),
+            });
             w.set_dialog(0);
             w.set_message("Added".into());
         }
@@ -320,9 +406,24 @@ fn android_main(app: slint::android::AndroidApp) {
     if slint::android::init(app).is_err() {
         return;
     }
+    // background work: a one-off job in five seconds, which writes down that it ran (shown on the next open)
+    let ran = app_for_client
+        .internal_data_path()
+        .and_then(|d| std::fs::read_to_string(d.join("background-ran")).ok());
+    let scheduled = plenty_shell::background::schedule(
+        &app_for_client,
+        "sample-check",
+        plenty_shell::background::When::Once(5),
+        false,
+    );
     let phone = connect::Phone::new(&app_for_client);
     if let Ok(w) = SampleWindow::new() {
         w.set_key_line(line.into());
+        match (scheduled, ran) {
+            (Err(e), _) => w.set_message(e.into()),
+            (Ok(()), Some(r)) => w.set_message(format!("Background job ran: {}", r.trim()).into()),
+            _ => {}
+        }
         run(&w, phone);
     }
 }
@@ -331,7 +432,8 @@ fn android_main(app: slint::android::AndroidApp) {
 #[cfg(target_os = "android")]
 fn key_check(app: &slint::android::AndroidApp) -> String {
     use plenty_crypto::signing::DeviceKey;
-    let key = match plenty_shell::android::KeystoreKey::new(app, &plenty_shell::key_alias("sample")) {
+    let key = match plenty_shell::android::KeystoreKey::new(app, &plenty_shell::key_alias("sample"))
+    {
         Ok(k) => k,
         Err(e) => return format!("Couldn't reach the Keystore: {e}"),
     };
@@ -341,8 +443,22 @@ fn key_check(app: &slint::android::AndroidApp) -> String {
     }
     let message = b"plenty-connect-v2 sample check";
     match key.sign(message) {
-        Ok(sig) if plenty_crypto::signing::verify(&spki, message, &sig) => format!("In the Keystore; signs and checks ({} byte public key)", spki.len()),
+        Ok(sig) if plenty_crypto::signing::verify(&spki, message, &sig) => format!(
+            "In the Keystore; signs and checks ({} byte public key)",
+            spki.len()
+        ),
         Ok(_) => "Signed, but the signature didn't check".into(),
         Err(e) => format!("Couldn't sign: {e}"),
     }
+}
+
+/// The sample's background jobs (WorkManager starts plenty-shell's `PlentyWorker`, which calls this).
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub fn plenty_background_job(job: &str, files: &std::path::Path) -> bool {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    std::fs::write(files.join("background-ran"), format!("{job} {secs}\n")).is_ok()
 }

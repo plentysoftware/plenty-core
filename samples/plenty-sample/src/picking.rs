@@ -30,7 +30,9 @@ fn rgb(c: u32) -> Color {
 
 fn wheel(v: f32) -> Image {
     let px = colour::wheel_rgba(WHEEL, v);
-    Image::from_rgba8(SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&px, WHEEL, WHEEL))
+    Image::from_rgba8(SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(
+        &px, WHEEL, WHEEL,
+    ))
 }
 
 fn show(w: &SampleWindow, p: &Picking, code_too: bool) {
@@ -42,9 +44,17 @@ fn show(w: &SampleWindow, p: &Picking, code_too: bool) {
 
 pub fn open(w: &SampleWindow, title: &str, key: &'static str, palette: &[u32], chosen: u32) {
     let (hue, sat, v) = colour::to_hsv(chosen);
-    let p = Picking { key, palette: palette.to_vec(), colour: chosen, hue, sat };
+    let p = Picking {
+        key,
+        palette: palette.to_vec(),
+        colour: chosen,
+        hue,
+        sat,
+    };
     w.set_colour_title(title.into());
-    w.set_colour_palette(ModelRc::new(VecModel::from(palette.iter().map(|c| rgb(*c)).collect::<Vec<_>>())));
+    w.set_colour_palette(ModelRc::new(VecModel::from(
+        palette.iter().map(|c| rgb(*c)).collect::<Vec<_>>(),
+    )));
     w.set_colour_brightness(v.max(0.05));
     w.set_colour_wheel(wheel(v.max(0.05)));
     w.set_colour_swatch(word("plenty_colour_swatch").into());
@@ -60,7 +70,10 @@ pub fn wire(w: &SampleWindow, st: &Rc<RefCell<State>>, choices: &Rc<RefCell<Choi
     {
         let weak = w.as_weak();
         w.on_colour_swatch_chosen(move |i| {
-            if let (Some(win), Some(p)) = (weak.upgrade(), NOW.lock().unwrap_or_else(|e| e.into_inner()).as_mut()) {
+            if let (Some(win), Some(p)) = (
+                weak.upgrade(),
+                NOW.lock().unwrap_or_else(|e| e.into_inner()).as_mut(),
+            ) {
                 if let Some(c) = p.palette.get(i as usize) {
                     p.colour = *c;
                     let (h, s, v) = colour::to_hsv(*c);
@@ -75,7 +88,10 @@ pub fn wire(w: &SampleWindow, st: &Rc<RefCell<State>>, choices: &Rc<RefCell<Choi
     {
         let weak = w.as_weak();
         w.on_colour_picked(move |x, y, size| {
-            if let (Some(win), Some(p)) = (weak.upgrade(), NOW.lock().unwrap_or_else(|e| e.into_inner()).as_mut()) {
+            if let (Some(win), Some(p)) = (
+                weak.upgrade(),
+                NOW.lock().unwrap_or_else(|e| e.into_inner()).as_mut(),
+            ) {
                 if let Some((h, s)) = colour::pick(x, y, size) {
                     (p.hue, p.sat) = (h, s);
                     p.colour = colour::from_hsv(h, s, win.get_colour_brightness());
@@ -87,7 +103,10 @@ pub fn wire(w: &SampleWindow, st: &Rc<RefCell<State>>, choices: &Rc<RefCell<Choi
     {
         let weak = w.as_weak();
         w.on_colour_brightness_moved(move |v| {
-            if let (Some(win), Some(p)) = (weak.upgrade(), NOW.lock().unwrap_or_else(|e| e.into_inner()).as_mut()) {
+            if let (Some(win), Some(p)) = (
+                weak.upgrade(),
+                NOW.lock().unwrap_or_else(|e| e.into_inner()).as_mut(),
+            ) {
                 p.colour = colour::from_hsv(p.hue, p.sat, v);
                 win.set_colour_wheel(wheel(v));
                 show(&win, p, true);
@@ -97,7 +116,10 @@ pub fn wire(w: &SampleWindow, st: &Rc<RefCell<State>>, choices: &Rc<RefCell<Choi
     {
         let weak = w.as_weak();
         w.on_colour_code_typed(move |t| {
-            if let (Some(win), Some(p)) = (weak.upgrade(), NOW.lock().unwrap_or_else(|e| e.into_inner()).as_mut()) {
+            if let (Some(win), Some(p)) = (
+                weak.upgrade(),
+                NOW.lock().unwrap_or_else(|e| e.into_inner()).as_mut(),
+            ) {
                 if let Some(c) = colour::parse_hex(&t) {
                     p.colour = c;
                     let (h, s, _) = colour::to_hsv(c);
@@ -113,7 +135,9 @@ pub fn wire(w: &SampleWindow, st: &Rc<RefCell<State>>, choices: &Rc<RefCell<Choi
         let choices = choices.clone();
         w.on_colour_use(move || {
             let Some(win) = weak.upgrade() else { return };
-            let Some(p) = NOW.lock().unwrap_or_else(|e| e.into_inner()).take() else { return };
+            let Some(p) = NOW.lock().unwrap_or_else(|e| e.into_inner()).take() else {
+                return;
+            };
             st.borrow_mut().set(p.key, &Value::Int(i64::from(p.colour)));
             let c = st.borrow().choices.clone();
             *choices.borrow_mut() = c.clone();

@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
-    <application android:label="Plenty sample" android:hasCode="false" android:extractNativeLibs="false">
+    <application android:label="Plenty sample" android:extractNativeLibs="false">
+        <!-- the Rust library plenty-shell's Worker loads when the app isn't open -->
+        <meta-data android:name="org.plentysoftware.rust_lib" android:value="plenty_sample" />
         <activity android:name="android.app.NativeActivity" android:exported="true"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|density|fontScale|uiMode">
             <meta-data android:name="android.app.lib_name" android:value="plenty_sample" />
