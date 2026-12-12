@@ -1,15 +1,16 @@
-//! The family's shared data: collections, records, ids, share strings and limits.
+//! The family's shared data: collections, record ids, share strings, rights, records and limits.
 //!
-//! Part of Plenty Core. Nothing is built here yet: see `docs/PLAN.md` for the phases and
-//! `docs/PLENTY-CORE.md` for what belongs in this crate.
+//! Part of Plenty Core (`docs/PLENTY-CORE.md` §7). Everything here matches today's Node server and Kotlin shared
+//! code; the test vectors (`vectors/`) are the truth, and if Rust disagrees with a vector, Rust is wrong.
+//!
+//! ```
+//! use plenty_model::share::Share;
+//! assert_eq!(Share::parse(Some("household")).format(), "household");
+//! ```
 
-/// The name of this crate, so the workspace has something to build and test until the real code lands.
-pub const CRATE: &str = "plenty-model";
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn has_a_name() {
-        assert_eq!(super::CRATE, "plenty-model");
-    }
-}
+pub mod collections;
+pub mod ids;
+pub mod limits;
+pub mod record;
+pub mod rights;
+pub mod share;
