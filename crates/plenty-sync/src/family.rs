@@ -308,6 +308,51 @@ pub fn answer(
     })
 }
 
+/// What join-once (the older way, from Plenty Connect 0.2: the `JOIN_ONCE` intent) answers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JoinOnce {
+    /// It joined, or already was.
+    pub ok: bool,
+    /// What went wrong, in words (`bad-link` for a code it can't read).
+    pub problem: Option<String>,
+    /// It was already joined.
+    pub already: bool,
+}
+
+/// Join-once (the Kotlin `ConnectAutoJoinActivity`), in its order: a code it can't read, then already joined, then
+/// joining as `device` (60 characters at most).
+pub fn join_once(door: &dyn Door, link: Option<&str>, device: Option<&str>) -> JoinOnce {
+    let Some(link) = link.and_then(JoinLink::parse) else {
+        return JoinOnce {
+            ok: false,
+            problem: Some("bad-link".into()),
+            already: false,
+        };
+    };
+    if door.status().joined {
+        return JoinOnce {
+            ok: true,
+            problem: None,
+            already: true,
+        };
+    }
+    let device: String = device
+        .map(|d| d.chars().take(60).collect())
+        .unwrap_or_default();
+    match door.join(&link, &device, None) {
+        Ok(()) => JoinOnce {
+            ok: true,
+            problem: None,
+            already: false,
+        },
+        Err(e) => JoinOnce {
+            ok: false,
+            problem: Some(if e.is_empty() { "failed".into() } else { e }),
+            already: false,
+        },
+    }
+}
+
 /// The Kotlin's words for another app's answer to `sync`/`resync`/`join`: `None` when it worked.
 pub fn said(answer: Option<&Bundle>, failed: &str) -> Option<String> {
     match answer {
@@ -413,6 +458,25 @@ mod tests {
                 && !c.iter().any(|p| p == "org.plentysoftware.notes.debug")
         );
         assert_eq!(c.len(), SYNCING.len());
+    }
+
+    #[test]
+    fn join_once_in_the_kotlin_order() {
+        let joined = Fake {
+            joined: true,
+            ..Fake::default()
+        };
+        // a code it can't read comes first, even when joined
+        assert_eq!(
+            join_once(&joined, Some("nonsense"), None)
+                .problem
+                .as_deref(),
+            Some("bad-link")
+        );
+        assert_eq!(
+            join_once(&joined, None, None).problem.as_deref(),
+            Some("bad-link")
+        );
     }
 
     #[test]
