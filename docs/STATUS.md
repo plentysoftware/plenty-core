@@ -9,7 +9,7 @@
 ## Where it's at
 
 - **0.5.0 (beta) released** 13 Dec (`v0.5.0`): the engine, the Plenty look, the Keystore key, and the shared screens (Settings with search, Plenty Connect, joining, first open, the bin, Move with QR codes, the colour picker), every word from the Kotlin, checked on the Pixel 9a.
-- 13 Dec: **the whole stack on the phone**: the sample joined a test server (Node on this computer, reached over USB with `adb reverse`) from its join screen, signing with its Keystore key over the encrypted link, and synced a note; the server shows the person and the note.
+- 13 Dec: **the whole stack on the phone**: the sample joined a test server (Node on this computer, reached over USB with `adb reverse`) from its join screen, signing with its Keystore key over the encrypted link, and synced a note; the server shows the person and the note. Since 0.5.0: pairing (the Rust handshake and the person's check), background work (WorkManager, also with the app closed), notifications and permissions, all on the Pixel 9a.
 - Computer: Fedora 44, Rust 1.100.1, Java 17 (`~/opt/jdk-17`), Android SDK 36, NDK r30, Node 22; phone **Pixel 9a**. Use `~/.local/bin/android`, never `sdkmanager`.
 - Vectors: 13 folders, 1,186 checks agree; 4 known share differences (Rust follows Node). Kotlin writer on `plenty-apps` branch `core-vectors`.
 - Black-box: `plenty-connect` draft PR #2 (not merged until Declan reviews): 17 of 29 files moved, suite passes both ways; 12 left (paused 13 Dec for the crates: those test server modules from inside).
@@ -23,6 +23,7 @@ _Rule 13 in the working notes: I decide and keep going; each decision here with 
 - 13 Dec: `SyncSource`, `Ledger`, `FileHash` live in `plenty-model` (§4 keeps the store below sync). `SyncSource` is `pending`/`sent(mark)`/`apply`, not marks kept by sync: a change made while sending, or refused, stays waiting; a change waiting here wins over the server's copy. `DeviceKey` gains `forget` (leaving).
 - 13 Dec: HTTP is `ureq` 3 with rustls on **ring** (rustls marks ring as lacking post-quantum exchange; aws-lc-rs needs cmake for Android). Revisit when building for the phone. Rust reads addresses a little more strictly than Java (`10.1`, `user@`): only ever means "use https".
 - 13 Dec: Phone-to-phone and folder sync are tested Rust-to-Kotlin with `tools/interop/kotlin-phone` (the real plenty-apps sync files compiled from the clone; only `ConnectPush.deletes`, in an Android file, is stood in for, same rule). Why: the household must mix old and new phones during the move.
+- 13 Dec: The shell's Java is one Android library (`crates/plenty-shell/android`: `PlentyWorker` so far, WorkManager 2.10.0 as the Kotlin apps use) with R8 keep rules for what Rust calls; notifications use Android's own `Notification.Builder` (no androidx to keep). I allowed the **sample app's** notifications on the Pixel 9a (its own permission, gone when it's uninstalled; no phone setting changed). Why: to prove a background job's notification.
 - 13 Dec: Small crates added, each for a format that needs it: `flate2` (gzip), `zip`, `ureq`+`rustls`, `qrcode` (making QR codes only; pure Rust, MIT/Apache). Region defaults are a table the Kotlin `PlentyFormatDefaults` writes on Java 17 (`vectors/region/`); Android's own locale data may differ (Australia's first day: Sunday here). To check on the phone in Phase 4.
 
 ## Held (waiting for Declan's go)
@@ -33,7 +34,7 @@ _Rule 13 in the working notes: I decide and keep going; each decision here with 
 
 ## Next
 
-1. The pairing screen; the rest of `plenty-shell` (outline in `docs/SHELL.md`). Later: the 12 black-box files (they test server modules from inside: each needs redesigning around the API), `protocol/` vectors.
+1. The rest of `plenty-shell` (`docs/SHELL.md`): files and the share sheet, the camera for codes, the family door, notification buttons, widgets; then 0.6.0. Later: the 12 black-box files (they test server modules from inside: each needs redesigning around the API), `protocol/` vectors.
 
 ## Open questions
 
