@@ -353,6 +353,44 @@ pub fn join_once(door: &dyn Door, link: Option<&str>, device: Option<&str>) -> J
     }
 }
 
+/// Whether to ask "Welcome back" now (the Kotlin `ConnectWelcomeBack.maybeAsk`): once a run, never after "No, leave
+/// separate", on the main screen only, after the first-start welcome (which asks the same), and only when not joined.
+/// Then the app finds a joined app with [`joined_here`] and, if there is one, asks.
+pub fn ask_welcome_back(
+    asked_this_run: bool,
+    never: bool,
+    main_screen: bool,
+    welcome_done: bool,
+    joined: bool,
+) -> bool {
+    !asked_this_run && !never && main_screen && welcome_done && !joined
+}
+
+/// The first app among `answers` (each app's `status` answer, in the order asked) that's joined.
+pub fn joined_here(answers: Vec<(String, Option<Bundle>)>) -> Option<(String, Status)> {
+    answers.into_iter().find_map(|(pkg, b)| {
+        b.map(|b| Status::from_bundle(&b))
+            .filter(|s| s.joined)
+            .map(|s| (pkg, s))
+    })
+}
+
+/// The join link in another app's answer to `code` (the Kotlin `codeFrom` and `joinThrough`), or what went wrong in
+/// its words.
+pub fn code_from(answer: Option<&Bundle>) -> Result<JoinLink, String> {
+    let Some(b) = answer else {
+        return Err(
+            "Couldn't ask the other Plenty app. Update it, or scan the QR code instead.".into(),
+        );
+    };
+    let Some(link) = text(b, "link") else {
+        return Err(text(b, "problem")
+            .unwrap_or_else(|| "Couldn't get a code. Scan the QR code instead.".into()));
+    };
+    JoinLink::parse(&link)
+        .ok_or_else(|| "That code didn't work. Scan the QR code instead.".to_string())
+}
+
 /// The Kotlin's words for another app's answer to `sync`/`resync`/`join`: `None` when it worked.
 pub fn said(answer: Option<&Bundle>, failed: &str) -> Option<String> {
     match answer {
@@ -477,6 +515,45 @@ mod tests {
             join_once(&joined, None, None).problem.as_deref(),
             Some("bad-link")
         );
+    }
+
+    #[test]
+    fn welcome_back_as_the_kotlin() {
+        assert!(ask_welcome_back(false, false, true, true, false));
+        for (a, n, m, w, j) in [
+            (true, false, true, true, false),
+            (false, true, true, true, false),
+            (false, false, false, true, false),
+            (false, false, true, false, false),
+            (false, false, true, true, true),
+        ] {
+            assert!(!ask_welcome_back(a, n, m, w, j));
+        }
+        let joined = Status {
+            joined: true,
+            house: Some("Home".into()),
+            ..Status::default()
+        }
+        .to_bundle();
+        let not = Status::default().to_bundle();
+        let found = joined_here(vec![
+            ("a".into(), None),
+            ("b".into(), Some(not)),
+            ("c".into(), Some(joined)),
+        ])
+        .unwrap();
+        assert_eq!(
+            (found.0.as_str(), found.1.house.as_deref()),
+            ("c", Some("Home"))
+        );
+        assert!(code_from(None).unwrap_err().contains("Update it"));
+        assert_eq!(
+            code_from(Some(&problem("not joined"))).unwrap_err(),
+            "not joined"
+        );
+        let mut b = Bundle::new();
+        b.insert("link".into(), Value::Text("nonsense".into()));
+        assert!(code_from(Some(&b)).unwrap_err().contains("didn't work"));
     }
 
     #[test]
