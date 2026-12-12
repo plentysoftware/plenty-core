@@ -6,7 +6,7 @@
 
 ## What's here
 
-- `docs/PLAN.md`, `docs/PLENTY-CORE.md`, `docs/PLENTY-CORE-PLAIN.md` (1.3.0), `docs/HANDOVER-PLENTY-CONNECT.md`, the Standard (edition 2).
+- `docs/PLAN.md`, `docs/PLENTY-CORE.md`, `docs/PLENTY-CORE-PLAIN.md` (1.3.0), `docs/HANDOVER-PLENTY-CONNECT.md`, the Standard (2.3.0).
 - `docs/SETUP-FEDORA.md`: the computer's setup record.
 - `docs/outlines/20261212 Plenty Core Phase 0 outline 1.0.0.md`: Declan said go on 12 December 2026.
 
@@ -34,5 +34,6 @@
 
 ## Open questions
 
-- Still saying Pixel 6a (not changed; Declan asked only for the plan, guide and plain words, now 1.3.0): the Standard 2.2.0, the new-app starter 2.2.0, the build session quick start 1.1.0, the Little Joey handover 2.1.1, and the Camera, Maps and Plants rewrite handovers 1.1.0.
+- Still saying Pixel 6a (handovers are never edited; a fix is a new version by their chat): the Little Joey handover 2.1.1, and the Camera, Maps and Plants rewrite handovers 1.1.0.
+- The quick start 1.2.0 has no PDF yet: needs a browser engine (Declan to decide).
 - Which screen toolkit: decided by the Phase 0 trial, with Declan judging it on his Pixel 9a.
