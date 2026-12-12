@@ -1,13 +1,25 @@
 [package]
 name = "plenty-shell"
-description = "The one shared layer that reaches the phone's system (Keystore, notifications, widgets)."
+description = "The one shared layer that reaches the phone's system: the Keystore key, and (next) notifications, background work, pickers and the family door."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
 
-[dependencies]
-plenty-model = { path = "../plenty-model" }
-[lints]
-workspace = true
+[target.'cfg(target_os = "android")'.dependencies]
+plenty-crypto = { path = "../plenty-crypto" }
+jni = "0.21"
+android-activity = { version = "0.6", features = ["native-activity"] }
+
+# The workspace's lints, except that unsafe code is denied (not forbidden) so this crate's reviewed system calls can be
+# allowed one by one, each with why (docs/SHELL.md). Every other crate forbids it.
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"

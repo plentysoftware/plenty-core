@@ -105,10 +105,32 @@ pub fn run(w: &SampleWindow) {
 #[cfg(target_os = "android")]
 #[no_mangle]
 fn android_main(app: slint::android::AndroidApp) {
+    let line = key_check(&app);
     if slint::android::init(app).is_err() {
         return;
     }
     if let Ok(w) = SampleWindow::new() {
+        w.set_key_line(line.into());
         run(&w);
+    }
+}
+
+/// Makes (or finds) this app's key in the Keystore, signs with it, and checks the signature with its public half.
+#[cfg(target_os = "android")]
+fn key_check(app: &slint::android::AndroidApp) -> String {
+    use plenty_crypto::signing::DeviceKey;
+    let key = match plenty_shell::android::KeystoreKey::new(app, &plenty_shell::key_alias("sample")) {
+        Ok(k) => k,
+        Err(e) => return format!("Couldn't reach the Keystore: {e}"),
+    };
+    let spki = key.public_spki();
+    if spki.is_empty() {
+        return "The Keystore made no key".into();
+    }
+    let message = b"plenty-connect-v2 sample check";
+    match key.sign(message) {
+        Ok(sig) if plenty_crypto::signing::verify(&spki, message, &sig) => format!("In the Keystore; signs and checks ({} byte public key)", spki.len()),
+        Ok(_) => "Signed, but the signature didn't check".into(),
+        Err(e) => format!("Couldn't sign: {e}"),
     }
 }

@@ -21,6 +21,7 @@ export component SampleWindow inherits PlentyWindow {
     in-out property <bool> bold;
     in-out property <bool> high-contrast;
     in-out property <bool> big-touch;
+    in property <string> key-line: "Not checked";
     callback use-theme(int);
     callback add(string);
     callback undo();
@@ -82,6 +83,7 @@ export component SampleWindow inherits PlentyWindow {
         SectionTitle { text: "About"; }
         Card {
             Row { label: "Plenty sample"; line: "Made only of plenty-ui pieces"; }
+            Row { label: "This phone's key"; line: root.key-line; }
         }
     }
 
