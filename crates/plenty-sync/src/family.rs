@@ -212,6 +212,133 @@ pub trait Door {
     fn leave(&self);
     /// Sets the sync interval (minutes).
     fn interval(&self, minutes: i32);
+    /// Pair once for the whole phone: this app's pairings, for another Plenty app to offer (see [`pairs_json`]).
+    /// None for an app without phone-to-phone sync.
+    fn pairings(&self) -> Vec<Pairing> {
+        Vec::new()
+    }
+    /// Removes the pairing `id` (another Plenty app unpaired it everywhere): true when there was one.
+    fn unpair(&self, _id: &str) -> bool {
+        false
+    }
+}
+
+/// One of an app's pairings, as another Plenty app on the phone sees it (the Kotlin `PairFamily.pairsJson`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pairing {
+    /// Its id, made from the root key.
+    pub id: String,
+    /// The other phone's name.
+    pub name: String,
+    /// The pairing's root key (each app makes its own key from it).
+    pub root: Vec<u8>,
+    /// Which side this phone is (0 or 1).
+    pub side: i32,
+    /// When it was made (ms).
+    pub created: i64,
+}
+
+/// An app's pairings as its door answers `pairs` (the Kotlin's JSON, field for field).
+pub fn pairs_json(pairs: &[Pairing]) -> String {
+    serde_json::Value::Array(
+        pairs
+            .iter()
+            .map(|p| serde_json::json!({"id": p.id, "name": p.name, "root": plenty_crypto::encoding::b64u(&p.root), "side": p.side, "created": p.created}))
+            .collect(),
+    )
+    .to_string()
+}
+
+/// A pairing another Plenty app here has that this one could use (the Kotlin `PairFamily.Offer`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PairOffer {
+    /// The pairing.
+    pub pairing: Pairing,
+    /// The package it came from.
+    pub from: String,
+}
+
+/// The offers in one app's `pairs` answer (the Kotlin `PairFamily.offers`): only a pairing whose id matches its root
+/// key, that this app doesn't have (`mine`) and hasn't been offered already (`seen`); names to 60 characters, the
+/// side 0 or 1.
+pub fn offers_in(
+    from: &str,
+    answer: Option<&Bundle>,
+    mine: &[String],
+    seen: &mut Vec<String>,
+) -> Vec<PairOffer> {
+    let Some(list) = answer.and_then(|b| text(b, "pairs")) else {
+        return Vec::new();
+    };
+    let Ok(serde_json::Value::Array(arr)) = serde_json::from_str::<serde_json::Value>(&list) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for o in arr {
+        let Some(id) = o.get("id").and_then(|v| v.as_str()) else {
+            continue;
+        };
+        let Some(root) = o
+            .get("root")
+            .and_then(|v| v.as_str())
+            .and_then(|r| plenty_crypto::encoding::unb64u(r).ok())
+            .filter(|r| r.len() == 32)
+        else {
+            continue;
+        };
+        if plenty_crypto::pairing::pair_id(&root) != id
+            || mine.iter().any(|m| m == id)
+            || seen.iter().any(|s| s == id)
+        {
+            continue;
+        }
+        seen.push(id.to_string());
+        let name: String = o
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .chars()
+            .take(60)
+            .collect();
+        let side = o
+            .get("side")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0)
+            .clamp(0, 1);
+        let created = o.get("created").and_then(|v| v.as_i64()).unwrap_or(0);
+        out.push(PairOffer {
+            pairing: Pairing {
+                id: id.to_string(),
+                name,
+                root,
+                side: i32::try_from(side).unwrap_or(0),
+                created,
+            },
+            from: from.to_string(),
+        });
+    }
+    out
+}
+
+/// The pairing door's answer (the Kotlin `PlentyPairProvider.call`): `pairs`, `has` and `unpair`; None for anything
+/// else.
+pub fn pair_answer(door: &dyn Door, method: &str, arg: Option<&str>) -> Option<Bundle> {
+    let mut b = Bundle::new();
+    match method {
+        "pairs" => {
+            b.insert("pairs".into(), Value::Text(pairs_json(&door.pairings())));
+        }
+        "has" => {
+            let has = arg.is_some_and(|id| door.pairings().iter().any(|p| p.id == id));
+            b.insert("has".into(), Value::Bool(has));
+        }
+        "unpair" => {
+            let gone = arg.is_some_and(|id| door.unpair(id));
+            b.insert("ok".into(), Value::Bool(gone));
+        }
+        _ => return None,
+    }
+    Some(b)
 }
 
 fn ok() -> Bundle {
@@ -554,6 +681,57 @@ mod tests {
         let mut b = Bundle::new();
         b.insert("link".into(), Value::Text("nonsense".into()));
         assert!(code_from(Some(&b)).unwrap_err().contains("didn't work"));
+    }
+
+    #[test]
+    fn pair_once_as_the_kotlin() {
+        let root = vec![7u8; 32];
+        let id = plenty_crypto::pairing::pair_id(&root);
+        let good = Pairing {
+            id: id.clone(),
+            name: "x".repeat(80),
+            root: root.clone(),
+            side: 1,
+            created: 5,
+        };
+        let forged = Pairing {
+            id: "someone-elses".into(),
+            ..good.clone()
+        };
+        let mut b = Bundle::new();
+        b.insert(
+            "pairs".into(),
+            Value::Text(pairs_json(&[good.clone(), forged, good.clone()])),
+        );
+        let mut seen = Vec::new();
+        let got = offers_in("org.plentysoftware.notes", Some(&b), &[], &mut seen);
+        // the forged id and the repeat are dropped; the name is cut to 60
+        assert_eq!(got.len(), 1);
+        assert_eq!(
+            (
+                got[0].pairing.name.chars().count(),
+                got[0].pairing.side,
+                got[0].from.as_str()
+            ),
+            (60, 1, "org.plentysoftware.notes")
+        );
+        // one this app already has isn't offered
+        assert!(offers_in("p", Some(&b), &[id], &mut Vec::new()).is_empty());
+        // the door: an app without pairings
+        let f = Fake::default();
+        assert_eq!(
+            pair_answer(&f, "pairs", None).unwrap().get("pairs"),
+            Some(&Value::Text("[]".into()))
+        );
+        assert_eq!(
+            pair_answer(&f, "has", Some("x")).unwrap().get("has"),
+            Some(&Value::Bool(false))
+        );
+        assert_eq!(
+            pair_answer(&f, "unpair", Some("x")).unwrap().get("ok"),
+            Some(&Value::Bool(false))
+        );
+        assert!(pair_answer(&f, "other", None).is_none());
     }
 
     #[test]
