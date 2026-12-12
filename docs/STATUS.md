@@ -33,8 +33,7 @@ _Rule 13 in the working notes: I decide and keep going; each decision here with 
 
 ## Next
 
-1. Phase 2: `plenty-store`, `plenty-backup`, `plenty-sync` (guide §10–12), then release 0.2.0.
-2. The 12 black-box files and `protocol/` vectors.
+1. Release 0.2.0; the command-line test program; then Phase 4 (`plenty-ui` on Slint, `plenty-shell`). Later: 12 black-box files, `protocol/` vectors.
 
 ## Open questions
 
