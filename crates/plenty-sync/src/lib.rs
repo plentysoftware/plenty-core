@@ -15,6 +15,7 @@ pub mod files;
 pub mod http;
 pub mod link;
 pub mod net;
+pub mod phone;
 pub mod restore;
 pub mod settings_copy;
 

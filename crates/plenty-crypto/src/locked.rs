@@ -109,6 +109,81 @@ fn piece_nonce(prefix: &[u8], i: u32, last: bool) -> Vec<u8> {
     [prefix, &i.to_be_bytes()[..], &[u8::from(last)][..]].concat()
 }
 
+/// Seals a stream in 1 MiB pieces (the Kotlin `PlentyChunks`): each piece AES-256-GCM with the nonce `prefix` (7)
+/// | piece number (4) | 1 if it's the last, and `aad` as associated data. Used by `PLNTYLK2` and folder-sync files.
+pub fn seal_pieces(
+    key: &Key,
+    prefix: &[u8],
+    aad: &[u8],
+    input: &mut impl Read,
+    out: &mut impl Write,
+) -> Result<(), CryptoError> {
+    let mut buf = vec![0u8; PIECE];
+    let mut next = vec![0u8; PIECE];
+    let mut n = read_full(input, &mut buf)?;
+    let mut i: u32 = 0;
+    loop {
+        // read the next piece first: that's how the last one is known
+        let m = if n < PIECE {
+            0
+        } else {
+            read_full(input, &mut next)?
+        };
+        let last = m == 0;
+        let sealed = gcm_seal(
+            key,
+            &piece_nonce(prefix, i, last),
+            buf.get(..n).unwrap_or(&[]),
+            aad,
+        )?;
+        out.write_all(&sealed).map_err(|_| CryptoError::TooBig)?;
+        if last {
+            return Ok(());
+        }
+        std::mem::swap(&mut buf, &mut next);
+        n = m;
+        i = i.checked_add(1).ok_or(CryptoError::TooBig)?;
+    }
+}
+
+/// Opens what [seal_pieces] made. Anything changed, reordered or cut off doesn't open.
+pub fn open_pieces(
+    key: &Key,
+    prefix: &[u8],
+    aad: &[u8],
+    input: &mut impl Read,
+    out: &mut impl Write,
+) -> Result<(), CryptoError> {
+    let mut buf = vec![0u8; PIECE + TAG];
+    let mut next = vec![0u8; PIECE + TAG];
+    let mut n = read_full(input, &mut buf)?;
+    let mut i: u32 = 0;
+    loop {
+        if n < TAG {
+            return Err(CryptoError::DoesNotOpen);
+        }
+        let m = if n < PIECE + TAG {
+            0
+        } else {
+            read_full(input, &mut next)?
+        };
+        let last = m == 0;
+        let plain = gcm_open(
+            key,
+            &piece_nonce(prefix, i, last),
+            buf.get(..n).unwrap_or(&[]),
+            aad,
+        )?;
+        out.write_all(&plain).map_err(|_| CryptoError::TooBig)?;
+        if last {
+            return Ok(());
+        }
+        std::mem::swap(&mut buf, &mut next);
+        n = m;
+        i = i.checked_add(1).ok_or(CryptoError::TooBig)?;
+    }
+}
+
 /// Locks a stream a piece at a time (`PLNTYLK2`), for files of any size, with a given salt and nonce prefix.
 ///
 /// ```
@@ -130,31 +205,7 @@ pub fn lock_stream_with(
     let header = [MAGIC2, &rounds.to_be_bytes()[..], salt, prefix].concat();
     let key = password_key(password, salt, rounds);
     out.write_all(&header).map_err(|_| CryptoError::TooBig)?;
-    let mut buf = vec![0u8; PIECE];
-    let mut next = vec![0u8; PIECE];
-    let mut n = read_full(input, &mut buf)?;
-    let mut i: u32 = 0;
-    loop {
-        let m = if n < PIECE {
-            0
-        } else {
-            read_full(input, &mut next)?
-        };
-        let last = m == 0;
-        let sealed = gcm_seal(
-            &key,
-            &piece_nonce(prefix, i, last),
-            buf.get(..n).unwrap_or(&[]),
-            &header,
-        )?;
-        out.write_all(&sealed).map_err(|_| CryptoError::TooBig)?;
-        if last {
-            return Ok(());
-        }
-        std::mem::swap(&mut buf, &mut next);
-        n = m;
-        i = i.checked_add(1).ok_or(CryptoError::TooBig)?;
-    }
+    seal_pieces(&key, prefix, &header, input, out)
 }
 
 /// Opens a locked file of either kind from a stream into `out`.
@@ -203,34 +254,7 @@ pub fn unlock_stream(
     );
     let header = [&magic[..], &rest[..]].concat();
     let key = password_key(password, salt, rounds);
-    let mut buf = vec![0u8; PIECE + TAG];
-    let mut next = vec![0u8; PIECE + TAG];
-    let mut n = read_full(input, &mut buf)?;
-    let mut i: u32 = 0;
-    loop {
-        if n < TAG {
-            return Err(CryptoError::DoesNotOpen);
-        }
-        let m = if n < PIECE + TAG {
-            0
-        } else {
-            read_full(input, &mut next)?
-        };
-        let last = m == 0;
-        let plain = gcm_open(
-            &key,
-            &piece_nonce(prefix, i, last),
-            buf.get(..n).unwrap_or(&[]),
-            &header,
-        )?;
-        out.write_all(&plain).map_err(|_| CryptoError::TooBig)?;
-        if last {
-            return Ok(());
-        }
-        std::mem::swap(&mut buf, &mut next);
-        n = m;
-        i = i.checked_add(1).ok_or(CryptoError::TooBig)?;
-    }
+    open_pieces(&key, prefix, &header, input, out)
 }
 
 /// Opens a locked file of either kind held in memory.
