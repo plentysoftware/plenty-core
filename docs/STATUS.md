@@ -29,6 +29,7 @@ _Rule 13 in the working notes: I decide and keep going; each decision here with 
 ## Held (waiting for Declan's go)
 
 - **For Declan:** Phase 2 is done when `plenty-check` joins your real server: make a QR code on its web page, then `cargo run -p plenty-sync --example plenty-check -- join '<link>' ~/plenty/check` (then `sync ~/plenty/check notes`). Needs you (sign-in).
+- **For Declan (phone settings):** click-test `samples/` (the Plenty sample app is on the Pixel 9a) with TalkBack on and the largest text; I left the phone's settings alone.
 - Idea (after the move): the server's `not-yours` and `gone` answers to a phone renaming records carry no words (found writing `vectors/errors/`).
 
 ## Next
@@ -37,4 +38,4 @@ _Rule 13 in the working notes: I decide and keep going; each decision here with 
 
 ## Open questions
 
-- None.
+- For a design chat: the real Plenty icon set. `plenty-ui/ui/icons` has 12 plain stand-ins (search, filter, sort, more, plus...).
