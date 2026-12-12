@@ -12,14 +12,13 @@
 - 13 Dec: **the whole stack on the phone**: the sample joined a test server (Node on this computer, reached over USB with `adb reverse`) from its join screen, signing with its Keystore key over the encrypted link, and synced a note; the server shows the person and the note.
 - Computer: Fedora 44, Rust 1.100.1, Java 17 (`~/opt/jdk-17`), Android SDK 36, NDK r30, Node 22; phone **Pixel 9a**. Use `~/.local/bin/android`, never `sdkmanager`.
 - Vectors: 13 folders, 1,186 checks agree; 4 known share differences (Rust follows Node). Kotlin writer on `plenty-apps` branch `core-vectors`.
-- Black-box: `plenty-connect` draft PR #2 (not merged until Declan reviews): 17 of 29 files moved, suite passes both ways; 12 files left.
+- Black-box: `plenty-connect` draft PR #2 (not merged until Declan reviews): 17 of 29 files moved, suite passes both ways; 12 left (paused 13 Dec for the crates: those test server modules from inside).
 
 ## Decisions made for Declan
 
 _Rule 13 in the working notes: I decide and keep going; each decision here with its reason._
 
 - 13 Dec: **Screen toolkit: Slint**, pinned to its screen-reader changes (fidderr/slint@a7e3398, one 14 MB tarball in `~/plenty/trial-deps`) until released. Why: with them Android sees every control; best fit for the plan. Open: bold text, dialogs hiding the page for screen readers, dialogs above the keyboard, Back (shell).
-- 13 Dec: Black-box conversions paused at 17 of 29 (12 heavy files left) to build the Rust crates. Why: the suite passes both ways, and the crates are Plenty Core itself. Draft PR #2 so CI runs both ways.
 - 13 Dec: "Merging into main" means merging a branch; Plenty Core's own commits carry on. Shared-gap rule in the working notes (rule 14) and Standard 2.4.0; guide 1.4.0 and starter 2.4.0 brought into line. Why: the guide had no rule to raise an app's Core pin; the starter's named link was stale.
 - 13 Dec: `SyncSource`, `Ledger`, `FileHash` live in `plenty-model` (§4 keeps the store below sync). `SyncSource` is `pending`/`sent(mark)`/`apply`, not marks kept by sync: a change made while sending, or refused, stays waiting; a change waiting here wins over the server's copy. `DeviceKey` gains `forget` (leaving).
 - 13 Dec: HTTP is `ureq` 3 with rustls on **ring** (rustls marks ring as lacking post-quantum exchange; aws-lc-rs needs cmake for Android). Revisit when building for the phone. Rust reads addresses a little more strictly than Java (`10.1`, `user@`): only ever means "use https".
