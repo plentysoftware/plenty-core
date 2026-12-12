@@ -1,0 +1,393 @@
+//! The Plenty look's colours (the Kotlin `PlentyTheme`): the app colour on the bars, one accent for things you press,
+//! and light, dark or true-black pages. Colours are 0xRRGGBB. Everything a person chooses in Make it yours and
+//! Accessibility is in [Choices], read from the same settings keys the Kotlin apps use.
+
+/// Follow the phone's light or dark.
+pub const FOLLOW_PHONE: i32 = 0;
+/// Always light.
+pub const LIGHT: i32 = 1;
+/// Always dark.
+pub const DARK: i32 = 2;
+/// Always true black.
+pub const BLACK: i32 = 3;
+
+/// The Plenty Apps family colours.
+pub const FAMILY_BAR: u32 = 0x0F1F3A;
+/// The family accent.
+pub const FAMILY_ACCENT: u32 = 0x2FBF71;
+/// Home Assistant blue.
+pub const HA_BLUE: u32 = 0x18BCF2;
+
+/// Bar colours offered first: each dark enough for white text on it.
+pub const BAR_COLOURS: &[(u32, &str)] = &[
+    (0x13233F, "Navy"),
+    (0x1F2937, "Slate"),
+    (0x0F3D2E, "Forest"),
+    (0x0B4F6C, "Ocean"),
+    (0x3B1E4A, "Plum"),
+    (0x5A1F2B, "Wine"),
+    (0x4A3B12, "Bronze"),
+    (0x000000, "Black"),
+];
+/// Accent colours offered first: each reads on light and dark pages.
+pub const ACCENT_COLOURS: &[(u32, &str)] = &[
+    (0x2FBF71, "Green"),
+    (0x1FB5A8, "Teal"),
+    (0x4C8DF6, "Blue"),
+    (0x8B6CF2, "Violet"),
+    (0xE5566B, "Rose"),
+    (0xF2994A, "Orange"),
+    (0xE3B341, "Gold"),
+    (0x8A9A5B, "Olive"),
+];
+
+const LIGHT_PAGE: u32 = 0xF4F6F9;
+const LIGHT_TEXT: u32 = 0x13233F;
+const DARK_PAGE: u32 = 0x0F1724;
+const DARK_TEXT: u32 = 0xF2F5F9;
+const WHITE: u32 = 0xFFFFFF;
+const BLACK_C: u32 = 0x000000;
+
+/// What the person chose (settings keys in brackets, as the Kotlin apps keep them).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Choices {
+    /// `plenty_theme_mode`: [FOLLOW_PHONE], [LIGHT], [DARK] or [BLACK].
+    pub theme_mode: i32,
+    /// `plenty_true_black`: a black page in dark mode (on to start with).
+    pub true_black: bool,
+    /// `plenty_style`: 0 the Plenty look, 1 Simple.
+    pub style: i32,
+    /// `plenty_band`: Simple style keeps the coloured band in dark mode.
+    pub band: bool,
+    /// `plenty_bar_color`, or the app's own (or the family's).
+    pub bar: Option<u32>,
+    /// `plenty_accent_color`, or the app's own.
+    pub accent: Option<u32>,
+    /// `plenty_family_colours`: every app in the family colours.
+    pub family: bool,
+    /// `plenty_high_contrast`.
+    pub high_contrast: bool,
+    /// `plenty_bold`.
+    pub bold: bool,
+    /// `plenty_spacing`.
+    pub spacing: bool,
+    /// `plenty_big_touch`.
+    pub big_touch: bool,
+    /// `plenty_no_swiping`.
+    pub no_swiping: bool,
+    /// `plenty_reduce_motion`.
+    pub reduce_motion: bool,
+    /// `plenty_long_messages`.
+    pub long_messages: bool,
+    /// `plenty_roundness`: 0 square, 1 soft, 2 normal, 3 extra.
+    pub roundness: i32,
+    /// `plenty_density`: 0 compact, 1 normal, 2 roomy.
+    pub density: i32,
+    /// `plenty_tab_labels`: 0 always, 1 only the tab you're on.
+    pub tab_labels: i32,
+    /// `font_size`: 0 small, 1 normal, 2 large, 3 extra large (on top of the phone's own text size).
+    pub font_size: i32,
+}
+
+impl Default for Choices {
+    fn default() -> Self {
+        Choices {
+            theme_mode: FOLLOW_PHONE,
+            true_black: true,
+            style: 0,
+            band: true,
+            bar: None,
+            accent: None,
+            family: false,
+            high_contrast: false,
+            bold: false,
+            spacing: false,
+            big_touch: false,
+            no_swiping: false,
+            reduce_motion: false,
+            long_messages: false,
+            roundness: 2,
+            density: 1,
+            tab_labels: 0,
+            font_size: 1,
+        }
+    }
+}
+
+/// The colours and sizes a screen is drawn with, worked out from [Choices].
+#[derive(Debug, Clone, PartialEq)]
+pub struct Theme {
+    /// Whether it's dark.
+    pub dark: bool,
+    /// The page.
+    pub page: u32,
+    /// Text on the page.
+    pub text: u32,
+    /// The bars (app colour), as shown.
+    pub bar: u32,
+    /// Text and icons on the bars.
+    pub on_bar: u32,
+    /// The accent exactly as chosen: filled buttons, switches, the selected tab.
+    pub accent: u32,
+    /// Text and icons on the accent.
+    pub on_accent: u32,
+    /// The accent for text and thin lines: readable on the page.
+    pub text_accent: u32,
+    /// Corner factor (0 square .. 1.4 extra; 0 in Simple).
+    pub corner: f32,
+    /// Space factor (0.75 compact, 1 normal, 1.3 roomy).
+    pub space: f32,
+    /// Text size factor from `font_size`.
+    pub text_size: f32,
+    /// The smallest touch target, in dp (48, or 56 with bigger buttons).
+    pub touch: f32,
+}
+
+impl Theme {
+    /// The theme for `choices`, with `phone_dark` the phone's own light or dark, and the app's own colours.
+    pub fn for_app(c: &Choices, phone_dark: bool, app_bar: u32, app_accent: u32) -> Theme {
+        let dark = match c.theme_mode {
+            LIGHT => false,
+            DARK | BLACK => true,
+            _ => phone_dark,
+        };
+        let simple = c.style == 1;
+        let page = if c.theme_mode == BLACK || (dark && (c.true_black || simple)) {
+            BLACK_C
+        } else if dark {
+            if c.high_contrast {
+                BLACK_C
+            } else {
+                DARK_PAGE
+            }
+        } else if simple || c.high_contrast {
+            WHITE
+        } else {
+            LIGHT_PAGE
+        };
+        let text = match (dark, c.high_contrast) {
+            (true, true) => WHITE,
+            (true, false) => DARK_TEXT,
+            (false, true) => BLACK_C,
+            (false, false) => LIGHT_TEXT,
+        };
+        let (def_bar, def_accent) = if c.family {
+            (FAMILY_BAR, FAMILY_ACCENT)
+        } else {
+            (app_bar, app_accent)
+        };
+        let bar_chosen = c.bar.unwrap_or(def_bar) & 0xFFFFFF;
+        let bar = if simple && dark && !c.band {
+            BLACK_C
+        } else {
+            bar_chosen
+        };
+        let button = c.accent.unwrap_or(def_accent) & 0xFFFFFF;
+        let accent = if c.high_contrast {
+            readable_accent(button, page, true)
+        } else {
+            button
+        };
+        let corner = if simple {
+            0.0
+        } else {
+            match c.roundness {
+                0 => 0.0,
+                1 => 0.5,
+                3 => 1.4,
+                _ => 1.0,
+            }
+        };
+        let space = match c.density {
+            0 => 0.75,
+            2 => 1.3,
+            _ => 1.0,
+        };
+        let text_size = match c.font_size {
+            0 => 0.85,
+            2 => 1.15,
+            3 => 1.3,
+            _ => 1.0,
+        };
+        Theme {
+            dark,
+            page,
+            text,
+            bar,
+            on_bar: on_colour(bar),
+            accent,
+            on_accent: on_colour(accent),
+            text_accent: readable_accent(button, page, c.high_contrast),
+            corner,
+            space,
+            text_size,
+            touch: if c.big_touch { 56.0 } else { 48.0 },
+        }
+    }
+
+    /// The theme with the family colours as the app's own.
+    pub fn from(c: &Choices, phone_dark: bool) -> Theme {
+        Theme::for_app(c, phone_dark, FAMILY_BAR, FAMILY_ACCENT)
+    }
+
+    /// Softer words (hints, the line under a row) on `behind`, readable at 4.5:1.
+    pub fn hint_on(&self, behind: u32) -> u32 {
+        readable_hint(self.text, behind, 4.5, 0.5)
+    }
+}
+
+fn channel(c: u32) -> f64 {
+    let v = f64::from(c) / 255.0;
+    if v <= 0.03928 {
+        v / 12.92
+    } else {
+        ((v + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+/// Relative luminance (WCAG).
+pub fn luminance(c: u32) -> f64 {
+    0.2126 * channel((c >> 16) & 0xFF)
+        + 0.7152 * channel((c >> 8) & 0xFF)
+        + 0.0722 * channel(c & 0xFF)
+}
+
+/// The contrast ratio of two colours (WCAG).
+///
+/// ```
+/// assert!((plenty_ui::theme::contrast(0xFFFFFF, 0x000000) - 21.0).abs() < 0.01);
+/// ```
+pub fn contrast(a: u32, b: u32) -> f64 {
+    let (la, lb) = (luminance(a) + 0.05, luminance(b) + 0.05);
+    if la > lb {
+        la / lb
+    } else {
+        lb / la
+    }
+}
+
+/// `from` moved `amount` of the way to `to` (each channel cut to a whole number, as Kotlin's `toInt`).
+pub fn mix(from: u32, to: u32, amount: f32) -> u32 {
+    let ch = |shift: u32| {
+        let (f, t) = (
+            ((from >> shift) & 0xFF) as i32,
+            ((to >> shift) & 0xFF) as i32,
+        );
+        (f + ((t - f) as f32 * amount) as i32).clamp(0, 255) as u32
+    };
+    (ch(16) << 16) | (ch(8) << 8) | ch(0)
+}
+
+/// White or black, whichever reads better on `c`.
+pub fn on_colour(c: u32) -> u32 {
+    if contrast(WHITE, c) >= contrast(BLACK_C, c) {
+        WHITE
+    } else {
+        BLACK_C
+    }
+}
+
+/// The accent as shown on `page`: darkened or lightened until it reads (3:1, or 4.5:1 with high contrast).
+pub fn readable_accent(accent: u32, page: u32, high_contrast: bool) -> u32 {
+    let needed = if high_contrast { 4.5 } else { 3.0 };
+    let towards = if luminance(page) > 0.5 {
+        BLACK_C
+    } else {
+        WHITE
+    };
+    let mut c = accent & 0xFFFFFF;
+    let mut step = 0;
+    while contrast(c, page) < needed && step < 20 {
+        c = mix(c, towards, 0.08);
+        step += 1;
+    }
+    c
+}
+
+/// Softer words in `text`'s colour, faded toward `behind` as far as they can while still reading at `needed`:1.
+pub fn readable_hint(text: u32, behind: u32, needed: f64, softest: f32) -> u32 {
+    let mut amount = softest;
+    while amount > 0.0 {
+        let c = mix(text, behind, amount);
+        if contrast(c, behind) >= needed {
+            return c;
+        }
+        amount -= 0.05;
+    }
+    if contrast(text, behind) >= needed {
+        text
+    } else {
+        on_colour(behind)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pages_for_each_choice() {
+        let c = Choices::default();
+        assert_eq!(Theme::from(&c, true).page, BLACK_C);
+        assert_eq!(Theme::from(&c, false).page, LIGHT_PAGE);
+        let no_black = Choices {
+            true_black: false,
+            ..Choices::default()
+        };
+        assert_eq!(Theme::from(&no_black, true).page, DARK_PAGE);
+        let simple_light = Choices {
+            style: 1,
+            ..Choices::default()
+        };
+        assert_eq!(Theme::from(&simple_light, false).page, WHITE);
+        let simple_dark_no_band = Choices {
+            style: 1,
+            band: false,
+            ..Choices::default()
+        };
+        assert_eq!(Theme::from(&simple_dark_no_band, true).bar, BLACK_C);
+        assert_eq!(
+            Theme::from(
+                &Choices {
+                    theme_mode: BLACK,
+                    ..Choices::default()
+                },
+                false
+            )
+            .page,
+            BLACK_C
+        );
+    }
+
+    #[test]
+    fn every_offered_colour_reads() {
+        for (bar, name) in BAR_COLOURS {
+            assert!(contrast(WHITE, *bar) >= 4.5, "white on {name}");
+        }
+        for (accent, name) in ACCENT_COLOURS {
+            for page in [LIGHT_PAGE, DARK_PAGE, BLACK_C, WHITE] {
+                assert!(
+                    contrast(readable_accent(*accent, page, false), page) >= 3.0,
+                    "{name} on {page:06x}"
+                );
+                assert!(
+                    contrast(readable_accent(*accent, page, true), page) >= 4.5,
+                    "{name} high contrast on {page:06x}"
+                );
+            }
+            assert!(
+                contrast(on_colour(*accent), *accent) >= 4.5,
+                "text on {name}"
+            );
+        }
+        let t = Theme::from(&Choices::default(), false);
+        assert!(contrast(t.hint_on(0xFFFFFF), 0xFFFFFF) >= 4.5);
+    }
+
+    #[test]
+    fn gold_becomes_readable_on_light_pages() {
+        let gold = 0xE3B341;
+        assert!(contrast(gold, LIGHT_PAGE) < 3.0);
+        assert!(contrast(readable_accent(gold, LIGHT_PAGE, false), LIGHT_PAGE) >= 3.0);
+    }
+}

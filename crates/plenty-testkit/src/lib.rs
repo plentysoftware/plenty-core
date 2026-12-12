@@ -26,6 +26,7 @@ pub const FOLDERS: &[&str] = &[
     "backup",
     "parcels",
     "mail-settings",
+    "region",
 ];
 
 /// Which old code base wrote a vector file.

@@ -1,15 +1,13 @@
-//! The Plenty look as Rust components, and the screens every app shares.
+//! The Plenty look (`docs/PLENTY-CORE.md` §12, the Standard's §5 to §8 and §13): the theme's colours and the
+//! person's choices in Make it yours and Accessibility, the region's formats, the shared words, and (on Slint) the
+//! pieces every screen is made of. Apps use these only: no app draws its own bar, dialog, menu or Settings page.
 //!
-//! Part of Plenty Core. Nothing is built here yet: see `docs/PLAN.md` for the phases and
-//! `docs/PLENTY-CORE.md` for what belongs in this crate.
+//! ```
+//! use plenty_ui::theme::{Choices, Theme};
+//! let t = Theme::from(&Choices::default(), true);
+//! assert_eq!(t.page, 0x000000, "true black is the default");
+//! ```
 
-/// The name of this crate, so the workspace has something to build and test until the real code lands.
-pub const CRATE: &str = "plenty-ui";
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn has_a_name() {
-        assert_eq!(super::CRATE, "plenty-ui");
-    }
-}
+pub mod region;
+pub mod theme;
+pub mod words;

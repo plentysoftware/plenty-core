@@ -81,6 +81,31 @@ fun main(args: Array<String>) {
                 }
             }
         }
+        "region" -> {
+            val commit = ProcessBuilder("git", "-C", System.getProperty("user.home") + "/plenty/plenty-apps", "rev-parse", "HEAD").start().inputStream.bufferedReader().readText().trim()
+            val out = buildJsonObject {
+                put("about", "What each region writes by default (Settings, Format), from the Kotlin PlentyFormatDefaults on the JVM's locale data: units, temperature, currency, date format, 24-hour time, first day of the week (1 = Sunday), and the decimal and thousands marks. Rust carries this table as it is.")
+                put("source", buildJsonObject { put("writer", "tools/interop/kotlin-phone (region)"); put("plenty_apps", commit); put("java", System.getProperty("java.version")) })
+                put("countries", buildJsonObject {
+                    java.util.Locale.getISOCountries().sorted().forEach { cc ->
+                        val d = org.plentysoftware.theme.PlentyFormatDefaults.forCountry(cc)
+                        val s = org.plentysoftware.theme.PlentyFormatDefaults.separatorsFor(cc)
+                        put(cc, buildJsonObject {
+                            put("name", java.util.Locale("", cc).getDisplayCountry(java.util.Locale.ENGLISH))
+                            put("metric", d.metric); put("fahrenheit", d.fahrenheit); put("currency", d.currency)
+                            put("date", d.dateFormat); put("h24", d.use24Hour); put("first_day", d.firstDayOfWeek)
+                            put("decimal", s.decimal.toString()); put("thousands", s.thousands.toString())
+                        })
+                    }
+                })
+                put("date_format_for", buildJsonObject {
+                    listOf("d/MM/yy", "M/d/yy", "y-MM-dd", "dd.MM.yy", "dd-MM-yy", "yy/MM/dd", "", "d MMM y").forEach { put(it, org.plentysoftware.theme.PlentyFormatDefaults.dateFormatFor(it)) }
+                })
+            }
+            File(args[1], "region").mkdirs()
+            File(args[1], "region/kotlin.json").writeText(Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), out) + "\n")
+            println("wrote region")
+        }
         "folder" -> {
             val folder = File(args[1])
             val pw = args[2].toCharArray()
