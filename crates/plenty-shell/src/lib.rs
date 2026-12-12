@@ -1,15 +1,19 @@
-//! The one shared layer that reaches the phone's system (Keystore, notifications, widgets).
+//! The one shared layer that reaches the phone's system (`docs/PLENTY-CORE.md` §12, `docs/SHELL.md`). It holds no
+//! logic and no words: it passes things through.
 //!
-//! Part of Plenty Core. Nothing is built here yet: see `docs/PLAN.md` for the phases and
-//! `docs/PLENTY-CORE.md` for what belongs in this crate.
+//! So far: the phone's own key in the Android Keystore ([`android::KeystoreKey`]), the same key the Kotlin apps
+//! make (`plenty-connect-<app>`), so a rewritten app keeps its key and its place on the server. The private half
+//! never leaves the Keystore: Rust only ever sees the public half and signatures.
 
-/// The name of this crate, so the workspace has something to build and test until the real code lands.
-pub const CRATE: &str = "plenty-shell";
+/// What the shell needs from Android, in Rust, through JNI.
+#[cfg(target_os = "android")]
+pub mod android;
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn has_a_name() {
-        assert_eq!(super::CRATE, "plenty-shell");
-    }
+/// The Keystore alias an app's Plenty Connect key has (the Kotlin `ConnectKeys("plenty-connect-$app")`).
+///
+/// ```
+/// assert_eq!(plenty_shell::key_alias("notes"), "plenty-connect-notes");
+/// ```
+pub fn key_alias(app: &str) -> String {
+    format!("plenty-connect-{app}")
 }

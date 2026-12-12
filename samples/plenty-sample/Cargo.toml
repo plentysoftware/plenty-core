@@ -13,6 +13,8 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 plenty-ui = { path = "../../crates/plenty-ui" }
+plenty-crypto = { path = "../../crates/plenty-crypto" }
+plenty-shell = { path = "../../crates/plenty-shell" }
 slint = { path = "/home/dev/plenty/trial-deps/slint-a11y-a7e339888/api/rs/slint", default-features = false, features = ["std", "compat-1-2", "backend-android-activity-06", "accessibility", "renderer-femtovg"] }
 
 [build-dependencies]
