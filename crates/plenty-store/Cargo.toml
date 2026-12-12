@@ -1,6 +1,6 @@
 [package]
 name = "plenty-store"
-description = "An app's storage on the phone: records, the recycle bin and files by hash."
+description = "An app's storage on the phone: records, revs, the recycle bin, on this phone only, files by hash."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,6 +9,14 @@ authors.workspace = true
 
 [dependencies]
 plenty-model = { path = "../plenty-model" }
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde_json = "1"
+sha2 = "0.10"
+base64 = "0.22"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"
 
 [lints]
 workspace = true
