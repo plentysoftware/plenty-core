@@ -126,6 +126,32 @@ pub fn view(
     }
 }
 
+/// "Welcome back" (the Kotlin `ConnectWelcomeBack`): (title, words, Connect this app, No leave separate), for the
+/// person and household another app on this phone is joined as.
+///
+/// ```
+/// let (title, _, yes, no) = plenty_ui::join::welcome_back(Some("Declan"), Some("Home"));
+/// assert_eq!((title.as_str(), yes.as_str(), no.as_str()), ("Welcome back, Declan", "Connect this app", "No, leave separate"));
+/// ```
+pub fn welcome_back(person: Option<&str>, house: Option<&str>) -> (String, String, String, String) {
+    (
+        crate::words::fill("plenty_connect_welcome_back", &[person.unwrap_or("")]),
+        crate::words::fill("plenty_connect_welcome_back_ask", &[house.unwrap_or("")]),
+        crate::words::word("plenty_connect_connect_this").to_string(),
+        crate::words::word("plenty_connect_leave_separate").to_string(),
+    )
+}
+
+/// What's said after "Connect this app": connecting, then joined (or the problem; with none, the Kotlin's words).
+pub fn welcome_back_said(house: Option<&str>, result: Option<Result<(), String>>) -> String {
+    match result {
+        None => crate::words::word("plenty_connect_connecting").to_string(),
+        Some(Ok(())) => crate::words::fill("plenty_connect_joined", &[house.unwrap_or("")]),
+        Some(Err(e)) if !e.is_empty() => e,
+        Some(Err(_)) => crate::words::word("plenty_connect_failed").to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

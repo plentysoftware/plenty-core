@@ -377,6 +377,19 @@ pub fn ask(
         .flatten()
 }
 
+/// Another Plenty app on this phone that's joined, to join through ("Welcome back"; the Kotlin `joinedHere`).
+pub fn joined_here(phone: &Phone) -> Option<(String, rules::Status)> {
+    rules::joined_here(
+        others(phone)
+            .into_iter()
+            .map(|p| {
+                let b = ask(phone, &p, "status", None, None);
+                (p, b)
+            })
+            .collect(),
+    )
+}
+
 /// The other Plenty apps on this phone that sync (and Plenty Connect) that this app trusts (the Kotlin `others`).
 pub fn others(phone: &Phone) -> Vec<String> {
     phone
