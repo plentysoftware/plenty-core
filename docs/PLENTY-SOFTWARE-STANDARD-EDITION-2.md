@@ -1,4 +1,4 @@
-20261212 · Plenty Software Standard · 2.2.0
+20261212 · Plenty Software Standard · 2.3.0
 
 # The Plenty Software Standard
 
@@ -74,7 +74,7 @@ _Baseline: apps at 0.20.4 or newer, Plenty Connect 0.22.0, shared code `plenty-a
 - **Outline before big work.** Before a big change or a new app, say what you'll build, what you'll research, how long it'll take and how much effort. Wait for his go.
 - **Designs before code** for a new app or new screens: concept screens, then icon options, then colours. Design canvases are his to review.
 - **Think it through.** Never do the bare minimum. Check what else a change touches, across every app that shares the code or the data.
-- **Testing.** Run the code checks thoroughly (§13). Declan click-tests on his Pixel 6a, so don't do a full manual click-through unless he asks.
+- **Testing.** Run the code checks thoroughly (§13). Declan click-tests on his Pixel 9a (stock Android), so don't do a full manual click-through unless he asks.
 - **Releases:** 0.x is beta. Publish as soon as every check passes, without waiting for him. 1.0 and later: he tests first.
 - **Commands for him:** exact copy-paste with real values. If a value is missing, ask for that one value. Never write a placeholder.
 - **Style:** direct and short. Lead with what's done and what he needs to do. No subagents or parallel fan-out unless he asks.
@@ -524,6 +524,8 @@ Every app with Plenty Connect has these where they make sense.
 - The system's pickers and share sheet.
 
 Anything else needs Declan's yes before it's written in another language.
+
+**Rust over design** (Declan, 12 December 2026): if Rust can't do something well enough (a screen toolkit, a crate), the design changes to suit it first: a simpler layout or a different control, agreed in a design chat. Another language is the last resort, and only with Declan's say-so.
 
 **Our own code** (Declan, 12 December 2026)
 - Every app is written from scratch in **our own Rust code**. The old app and its code are a guide to what it does and how it looks, and the design stays the same. **No other app's code is copied in**: not Fossify's, Thunderbird's, Organic Maps' or anyone else's.
