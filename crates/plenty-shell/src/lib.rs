@@ -25,6 +25,10 @@ pub mod permission;
 #[cfg(target_os = "android")]
 pub mod files;
 
+/// The family door: answering and asking the other Plenty apps.
+#[cfg(target_os = "android")]
+pub mod family;
+
 /// Background work through WorkManager.
 #[cfg(target_os = "android")]
 pub mod background;

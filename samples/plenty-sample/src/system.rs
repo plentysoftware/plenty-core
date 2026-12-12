@@ -28,7 +28,83 @@ pub fn start(app: &slint::android::AndroidApp) -> (Result<(), String>, Option<St
     let ran = phone
         .files()
         .and_then(|d| std::fs::read_to_string(d.join("background-ran")).ok());
+    // the family door: ask the second copy of the sample, if it's here (ids and counts only in the log)
+    let other = "org.plentysoftware.sample.two";
+    if let Some(b) = plenty_shell::family::ask(phone, other, "status", None, None) {
+        let s = plenty_sync::family::Status::from_bundle(&b);
+        phone.log(&format!(
+            "family: status from the other app: {} values, joined {}, can {}",
+            b.len(),
+            s.joined,
+            s.can.len()
+        ));
+        let answer = plenty_shell::family::ask(phone, other, "interval", Some("30"), None);
+        phone.log(&format!(
+            "family: interval: {:?}",
+            plenty_sync::family::said(answer.as_ref(), "failed")
+        ));
+        let answer = plenty_shell::family::ask(
+            phone,
+            other,
+            "join",
+            None,
+            Some(&plenty_sync::family::join_extras(
+                "nonsense", "Pixel", 15, None,
+            )),
+        );
+        phone.log(&format!(
+            "family: join with a bad link: {:?}",
+            plenty_sync::family::said(answer.as_ref(), "failed")
+        ));
+    } else {
+        phone.log("family: no answer from the other app");
+    }
+    phone.log(&format!(
+        "family: trusted Plenty apps here: {}",
+        plenty_shell::family::others(phone).len()
+    ));
     (schedule(phone, "sample-check", When::Once(5), false), ran)
+}
+
+/// The sample's door: not joined, and says what it was asked (ids and counts only).
+pub struct SampleDoor<'a>(&'a Phone);
+
+impl<'a> SampleDoor<'a> {
+    /// The door.
+    pub fn new(phone: &'a Phone) -> Self {
+        SampleDoor(phone)
+    }
+}
+
+impl plenty_sync::family::Door for SampleDoor<'_> {
+    fn status(&self) -> plenty_sync::family::Status {
+        self.0.log("door: asked for status");
+        plenty_sync::family::Status {
+            device: Some("Pixel 9a".into()),
+            ..Default::default()
+        }
+    }
+    fn can_sync_now(&self) -> bool {
+        true
+    }
+    fn sync(&self, resync: bool) {
+        self.0.log(&format!("door: sync (resync {resync})"));
+    }
+    fn code(&self, _app: &str) -> Result<Option<String>, String> {
+        Ok(None)
+    }
+    fn join(
+        &self,
+        _link: &plenty_sync::link::JoinLink,
+        _device: &str,
+        _interval: Option<i32>,
+    ) -> Result<(), String> {
+        Err("the sample doesn't join through its door".into())
+    }
+    fn leave(&self) {}
+    fn interval(&self, minutes: i32) {
+        self.0.log(&format!("door: interval {minutes}"));
+    }
 }
 
 /// Whether the app has `perm`.

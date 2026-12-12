@@ -9,6 +9,8 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1-sample"
+        // -PappSuffix=.two makes a second copy, to try the family door between two apps
+        providers.gradleProperty("appSuffix").orNull?.let { applicationIdSuffix = it }
     }
     sourceSets["main"].jniLibs.directories.add("../../plenty-sample/jniLibs")
     packaging { jniLibs { useLegacyPackaging = false } }

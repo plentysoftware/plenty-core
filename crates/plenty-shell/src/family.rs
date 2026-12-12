@@ -1,0 +1,412 @@
+//! The family door on Android (docs/SHELL.md "The family door"): answering other Plenty apps through the shell's
+//! `PlentyFamily` provider, and asking them. Who may ask is Android's word (the caller's package, checked against its
+//! uid, and its signing key); the rules are `plenty_sync::family`, the same as the Kotlin's.
+
+use jni::objects::{JClass, JObject, JObjectArray, JString, JValue};
+use jni::sys::jobject;
+use jni::JNIEnv;
+use plenty_sync::family::{self as rules, Bundle, Door, Value};
+
+use crate::phone::Phone;
+
+extern "Rust" {
+    /// The app's door (its Plenty Connect client and sync), or `None` for an app that doesn't sync.
+    fn plenty_family_door<'a>(phone: &'a Phone) -> Option<Box<dyn Door + 'a>>;
+}
+
+/// Runs `f`, and on a Java exception (an app that isn't installed...) clears it and gives `None`.
+fn quiet<'a, T>(
+    env: &mut JNIEnv<'a>,
+    f: impl FnOnce(&mut JNIEnv<'a>) -> jni::errors::Result<T>,
+) -> Option<T> {
+    let out = f(env).ok();
+    if env.exception_check().unwrap_or(false) {
+        let _ = env.exception_clear();
+    }
+    out
+}
+
+fn string(env: &mut JNIEnv<'_>, o: &JObject<'_>) -> Option<String> {
+    if o.is_null() {
+        return None;
+    }
+    let s = JString::from(env.new_local_ref(o).ok()?);
+    let out: String = env.get_string(&s).ok()?.into();
+    Some(out)
+}
+
+/// Android's `Bundle` as the door's.
+fn from_java(env: &mut JNIEnv<'_>, b: &JObject<'_>) -> jni::errors::Result<Bundle> {
+    let mut out = Bundle::new();
+    if b.is_null() {
+        return Ok(out);
+    }
+    let keys = env
+        .call_method(b, "keySet", "()Ljava/util/Set;", &[])?
+        .l()?;
+    let arr = JObjectArray::from(
+        env.call_method(&keys, "toArray", "()[Ljava/lang/Object;", &[])?
+            .l()?,
+    );
+    for i in 0..env.get_array_length(&arr)? {
+        let k = env.get_object_array_element(&arr, i)?;
+        let Some(key) = string(env, &k) else { continue };
+        let v = env
+            .call_method(
+                b,
+                "get",
+                "(Ljava/lang/String;)Ljava/lang/Object;",
+                &[JValue::Object(&k)],
+            )?
+            .l()?;
+        if v.is_null() {
+            continue;
+        }
+        let value = if env.is_instance_of(&v, "java/lang/String")? {
+            string(env, &v).map(Value::Text)
+        } else if env.is_instance_of(&v, "java/lang/Boolean")? {
+            Some(Value::Bool(
+                env.call_method(&v, "booleanValue", "()Z", &[])?.z()?,
+            ))
+        } else if env.is_instance_of(&v, "java/lang/Long")? {
+            Some(Value::Long(
+                env.call_method(&v, "longValue", "()J", &[])?.j()?,
+            ))
+        } else if env.is_instance_of(&v, "java/lang/Integer")? {
+            Some(Value::Int(
+                env.call_method(&v, "intValue", "()I", &[])?.i()?,
+            ))
+        } else if env.is_instance_of(&v, "java/util/ArrayList")? {
+            let n = env.call_method(&v, "size", "()I", &[])?.i()?;
+            let mut list = Vec::new();
+            for j in 0..n {
+                let e = env
+                    .call_method(&v, "get", "(I)Ljava/lang/Object;", &[JValue::Int(j)])?
+                    .l()?;
+                if let Some(s) = string(env, &e) {
+                    list.push(s);
+                }
+            }
+            Some(Value::List(list))
+        } else {
+            None
+        };
+        if let Some(value) = value {
+            out.insert(key, value);
+        }
+    }
+    Ok(out)
+}
+
+/// The door's `Bundle` as Android's.
+fn to_java<'a>(env: &mut JNIEnv<'a>, b: &Bundle) -> jni::errors::Result<JObject<'a>> {
+    let out = env.new_object("android/os/Bundle", "()V", &[])?;
+    for (k, v) in b {
+        let key = env.new_string(k)?;
+        match v {
+            Value::Bool(x) => {
+                env.call_method(
+                    &out,
+                    "putBoolean",
+                    "(Ljava/lang/String;Z)V",
+                    &[JValue::Object(&key), JValue::Bool(u8::from(*x))],
+                )?;
+            }
+            Value::Text(s) => {
+                let s = env.new_string(s)?;
+                env.call_method(
+                    &out,
+                    "putString",
+                    "(Ljava/lang/String;Ljava/lang/String;)V",
+                    &[JValue::Object(&key), JValue::Object(&s)],
+                )?;
+            }
+            Value::Long(n) => {
+                env.call_method(
+                    &out,
+                    "putLong",
+                    "(Ljava/lang/String;J)V",
+                    &[JValue::Object(&key), JValue::Long(*n)],
+                )?;
+            }
+            Value::Int(n) => {
+                env.call_method(
+                    &out,
+                    "putInt",
+                    "(Ljava/lang/String;I)V",
+                    &[JValue::Object(&key), JValue::Int(*n)],
+                )?;
+            }
+            Value::List(l) => {
+                let list = env.new_object("java/util/ArrayList", "()V", &[])?;
+                for s in l {
+                    let s = env.new_string(s)?;
+                    env.call_method(&list, "add", "(Ljava/lang/Object;)Z", &[JValue::Object(&s)])?;
+                }
+                env.call_method(
+                    &out,
+                    "putStringArrayList",
+                    "(Ljava/lang/String;Ljava/util/ArrayList;)V",
+                    &[JValue::Object(&key), JValue::Object(&list)],
+                )?;
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// The SHA-256 of each certificate `pkg` is signed with now (lower-case hex; the Kotlin `ConnectTrust.certs`).
+fn certs(env: &mut JNIEnv<'_>, c: &JObject<'_>, pkg: &str) -> Vec<String> {
+    quiet(env, |env| {
+        let pm = env
+            .call_method(
+                c,
+                "getPackageManager",
+                "()Landroid/content/pm/PackageManager;",
+                &[],
+            )?
+            .l()?;
+        let p = env.new_string(pkg)?;
+        // PackageManager.GET_SIGNING_CERTIFICATES
+        let info = env
+            .call_method(
+                &pm,
+                "getPackageInfo",
+                "(Ljava/lang/String;I)Landroid/content/pm/PackageInfo;",
+                &[JValue::Object(&p), JValue::Int(0x0800_0000)],
+            )?
+            .l()?;
+        let si = env
+            .get_field(&info, "signingInfo", "Landroid/content/pm/SigningInfo;")?
+            .l()?;
+        if si.is_null() {
+            return Ok(Vec::new());
+        }
+        let many = env
+            .call_method(&si, "hasMultipleSigners", "()Z", &[])?
+            .z()?;
+        let sigs = JObjectArray::from(if many {
+            env.call_method(
+                &si,
+                "getApkContentsSigners",
+                "()[Landroid/content/pm/Signature;",
+                &[],
+            )?
+            .l()?
+        } else {
+            env.call_method(
+                &si,
+                "getSigningCertificateHistory",
+                "()[Landroid/content/pm/Signature;",
+                &[],
+            )?
+            .l()?
+        });
+        let n = env.get_array_length(&sigs)?;
+        // with one signer, only its current certificate (the last in its history)
+        let from = if many { 0 } else { (n - 1).max(0) };
+        let mut out = Vec::new();
+        for i in from..n {
+            let s = env.get_object_array_element(&sigs, i)?;
+            let bytes = env.call_method(&s, "toByteArray", "()[B", &[])?.l()?;
+            let bytes = env.convert_byte_array(jni::objects::JByteArray::from(bytes))?;
+            out.push(
+                plenty_crypto::encoding::sha256(&bytes)
+                    .iter()
+                    .map(|b| format!("{b:02x}"))
+                    .collect(),
+            );
+        }
+        Ok(out)
+    })
+    .unwrap_or_default()
+}
+
+/// Whether this app trusts `pkg` (installed) through the door, both ways.
+fn trusted(env: &mut JNIEnv<'_>, c: &JObject<'_>, pkg: &str) -> bool {
+    let Some(me) = quiet(env, |env| {
+        let n = env
+            .call_method(c, "getPackageName", "()Ljava/lang/String;", &[])?
+            .l()?;
+        Ok(string(env, &n).unwrap_or_default())
+    }) else {
+        return false;
+    };
+    let same = quiet(env, |env| {
+        let pm = env
+            .call_method(
+                c,
+                "getPackageManager",
+                "()Landroid/content/pm/PackageManager;",
+                &[],
+            )?
+            .l()?;
+        let (a, b) = (env.new_string(pkg)?, env.new_string(&me)?);
+        // PackageManager.SIGNATURE_MATCH
+        Ok(env
+            .call_method(
+                &pm,
+                "checkSignatures",
+                "(Ljava/lang/String;Ljava/lang/String;)I",
+                &[JValue::Object(&a), JValue::Object(&b)],
+            )?
+            .i()?
+            == 0)
+    })
+    .unwrap_or(false);
+    let theirs = if same || rules::app_id(pkg) != rules::RESTOCK {
+        Vec::new()
+    } else {
+        certs(env, c, pkg)
+    };
+    rules::trusts(&me, pkg, same, &theirs)
+}
+
+/// Whether `uid` (Android's word for who's calling) really is `caller`.
+fn owns(env: &mut JNIEnv<'_>, c: &JObject<'_>, uid: i32, caller: &str) -> bool {
+    quiet(env, |env| {
+        let pm = env
+            .call_method(
+                c,
+                "getPackageManager",
+                "()Landroid/content/pm/PackageManager;",
+                &[],
+            )?
+            .l()?;
+        let arr = env
+            .call_method(
+                &pm,
+                "getPackagesForUid",
+                "(I)[Ljava/lang/String;",
+                &[JValue::Int(uid)],
+            )?
+            .l()?;
+        if arr.is_null() {
+            return Ok(false);
+        }
+        let arr = JObjectArray::from(arr);
+        for i in 0..env.get_array_length(&arr)? {
+            let p = env.get_object_array_element(&arr, i)?;
+            if string(env, &p).as_deref() == Some(caller) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    })
+    .unwrap_or(false)
+}
+
+/// Called by `PlentyFamily.call`: checks who asked, then the app's door answers.
+// The name Android's JNI looks for. Reviewed (docs/SHELL.md "PlentyFamily.answer"): only reads what JNI hands it, and
+// calls the app's door, which its generated stub defines with exactly this signature.
+#[allow(unsafe_code)]
+#[no_mangle]
+pub extern "system" fn Java_org_plentysoftware_shell_PlentyFamily_answer<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    context: JObject<'a>,
+    method: JString<'a>,
+    arg: JString<'a>,
+    extras: JObject<'a>,
+    caller: JString<'a>,
+    uid: i32,
+) -> jobject {
+    let none = std::ptr::null_mut();
+    let (Some(method), Some(caller)) = (string(&mut env, &method), string(&mut env, &caller))
+    else {
+        return none;
+    };
+    let arg = string(&mut env, &arg);
+    if !owns(&mut env, &context, uid, &caller) || !trusted(&mut env, &context, &caller) {
+        return none;
+    }
+    let Some(extras) = quiet(&mut env, |env| from_java(env, &extras)) else {
+        return none;
+    };
+    let Ok(phone) = Phone::from_context(&mut env, &context) else {
+        return none;
+    };
+    // SAFETY (reviewed): the app's stub defines this function with exactly this signature.
+    let Some(door) = (unsafe { plenty_family_door(&phone) }) else {
+        return none;
+    };
+    let Some(answer) = rules::answer(door.as_ref(), &method, arg.as_deref(), &extras, &caller)
+    else {
+        return none;
+    };
+    quiet(&mut env, |env| to_java(env, &answer))
+        .map(JObject::into_raw)
+        .unwrap_or(none)
+}
+
+/// Asks the app `pkg` through its door; `None` when it has no door (an older version) or isn't there.
+pub fn ask(
+    phone: &Phone,
+    pkg: &str,
+    method: &str,
+    arg: Option<&str>,
+    extras: Option<&Bundle>,
+) -> Option<Bundle> {
+    phone
+        .with("the other app couldn't be asked", |env, c| {
+            let uri = env.new_string(format!("content://{pkg}{}", rules::AUTHORITY_SUFFIX))?;
+            let uri = env.call_static_method("android/net/Uri", "parse", "(Ljava/lang/String;)Landroid/net/Uri;", &[JValue::Object(&uri)])?.l()?;
+            let m = env.new_string(method)?;
+            let a = match arg {
+                Some(a) => JObject::from(env.new_string(a)?),
+                None => JObject::null(),
+            };
+            let x = match extras {
+                Some(b) => to_java(env, b)?,
+                None => JObject::null(),
+            };
+            let cr = env.call_method(c, "getContentResolver", "()Landroid/content/ContentResolver;", &[])?.l()?;
+            let got = env
+                .call_method(&cr, "call", "(Landroid/net/Uri;Ljava/lang/String;Ljava/lang/String;Landroid/os/Bundle;)Landroid/os/Bundle;", &[JValue::Object(&uri), JValue::Object(&m), JValue::Object(&a), JValue::Object(&x)])?
+                .l()?;
+            if got.is_null() {
+                return Ok(None);
+            }
+            Ok(Some(from_java(env, &got)?))
+        })
+        .ok()
+        .flatten()
+}
+
+/// The other Plenty apps on this phone that sync (and Plenty Connect) that this app trusts (the Kotlin `others`).
+pub fn others(phone: &Phone) -> Vec<String> {
+    phone
+        .with("the other Plenty apps couldn't be listed", |env, c| {
+            let me = env
+                .call_method(c, "getPackageName", "()Ljava/lang/String;", &[])?
+                .l()?;
+            let me = string(env, &me).unwrap_or_default();
+            let mut out = Vec::new();
+            for pkg in rules::candidates(&me) {
+                let installed = quiet(env, |env| {
+                    let pm = env
+                        .call_method(
+                            c,
+                            "getPackageManager",
+                            "()Landroid/content/pm/PackageManager;",
+                            &[],
+                        )?
+                        .l()?;
+                    let p = env.new_string(&pkg)?;
+                    env.call_method(
+                        &pm,
+                        "getPackageInfo",
+                        "(Ljava/lang/String;I)Landroid/content/pm/PackageInfo;",
+                        &[JValue::Object(&p), JValue::Int(0)],
+                    )?;
+                    Ok(())
+                })
+                .is_some();
+                if installed && trusted(env, c, &pkg) {
+                    out.push(pkg);
+                }
+            }
+            Ok(out)
+        })
+        .unwrap_or_default()
+}
