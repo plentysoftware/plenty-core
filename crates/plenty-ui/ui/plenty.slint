@@ -429,16 +429,26 @@ export component Choice inherits Rectangle {
 export component Message inherits Rectangle {
     in property <string> text;
     in property <bool> can-undo;
+    // how long it stays (longer with Accessibility's Messages stay longer); gone() then says to take it away
+    in property <duration> stays: 4s;
     callback undo();
+    callback gone();
     background: PlentyTheme.text;
     border-radius: 14px * PlentyTheme.corner;
-    min-height: PlentyTheme.touch;
+    height: max(PlentyTheme.touch, line.preferred-height);
     accessible-role: AccessibleRole.text;
     accessible-label: text;
     accessible-live-region: polite;
-    HorizontalLayout {
+    Timer {
+        interval: root.stays;
+        running: root.text != "";
+        triggered => { root.gone(); }
+    }
+    line := HorizontalLayout {
         padding-left: 16px;
         padding-right: 4px;
+        padding-top: 6px;
+        padding-bottom: 6px;
         Text { text: root.text; color: PlentyTheme.page; font-size: 1.071rem; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: none; }
         if root.can-undo: Rectangle {
             min-width: 72px;
@@ -767,5 +777,54 @@ export component JoinScreen inherits Rectangle {
                 }
             }
         }
+    }
+}
+
+// A QR code to scan (the app gives the picture, made by plenty_ui::qr): dark on light with its border, whatever the
+// theme, as big as fits, and a spoken label saying what it's for.
+export component QrCode inherits HorizontalLayout {
+    in property <image> code;
+    in property <string> label;
+    in property <length> size: 260px;
+    alignment: center;
+    Rectangle {
+        width: root.size;
+        height: root.size;
+        background: white;
+        border-radius: 12px;
+        accessible-role: AccessibleRole.image;
+        accessible-label: root.label;
+        Image { x: 8px; y: 8px; source: root.code; width: root.size - 16px; height: root.size - 16px; image-rendering: pixelated; accessible-role: none; }
+    }
+}
+
+// The bottom of a screen's content: the main action (the round + in the accent) and the "done" message, placed
+// together so they never overlap: while a message shows, the + moves up above it. Put it over the content.
+export component ActionAndMessage inherits Rectangle {
+    in property <bool> has-action: true;
+    in property <string> action-label;
+    in property <string> message;
+    in property <bool> can-undo;
+    in property <duration> stays: 4s;
+    callback action();
+    callback undo();
+    callback gone();
+    msg := Message {
+        visible: root.message != "";
+        text: root.message;
+        can-undo: root.can-undo;
+        stays: root.stays;
+        x: 12px;
+        width: root.width - 24px;
+        y: root.height - self.height - 12px;
+        undo => { root.undo(); }
+        gone => { root.gone(); }
+    }
+    if root.has-action: MainAction {
+        label: root.action-label;
+        x: root.width - self.width - 16px;
+        y: root.height - self.height - 16px - (root.message != "" ? msg.height + 12px : 0px);
+        animate y { duration: PlentyTheme.reduce-motion ? 0ms : 150ms; }
+        clicked => { root.action(); }
     }
 }

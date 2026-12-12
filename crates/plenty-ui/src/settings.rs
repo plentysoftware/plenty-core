@@ -1410,6 +1410,86 @@ impl Row {
     }
 }
 
+/// Move to a new phone (the Kotlin `PlentyTransferActivity`'s page): everything, out (a file, sharing, a phone
+/// nearby) or in (a file, a phone nearby). `internet`: the app may use the Wi-Fi (Calculator can't).
+pub fn move_page(app: &str, internet: bool) -> Page {
+    let mut out = vec![
+        Row::Action {
+            title: w("plenty_move_save"),
+            info: Some(w("plenty_move_save_info")),
+            id: "move_save",
+            value: None,
+            danger: false,
+            icon: None,
+        },
+        Row::Action {
+            title: w("plenty_move_share"),
+            info: Some(w("plenty_move_share_info")),
+            id: "move_share",
+            value: None,
+            danger: false,
+            icon: None,
+        },
+    ];
+    if internet {
+        out.push(Row::Action {
+            title: w("plenty_move_nearby"),
+            info: Some(w("plenty_move_nearby_info")),
+            id: "move_nearby",
+            value: None,
+            danger: false,
+            icon: None,
+        });
+    }
+    let mut inn = vec![Row::Action {
+        title: w("plenty_move_from_file"),
+        info: Some(w("plenty_move_from_file_info")),
+        id: "move_from_file",
+        value: None,
+        danger: false,
+        icon: None,
+    }];
+    if internet {
+        inn.push(Row::Action {
+            title: w("plenty_move_scan"),
+            info: Some(w("plenty_move_scan_info")),
+            id: "move_scan",
+            value: None,
+            danger: false,
+            icon: None,
+        });
+    }
+    inn.push(Row::Note {
+        text: w("plenty_move_note"),
+    });
+    Page {
+        id: "move".into(),
+        title: w("plenty_move_data"),
+        description: fill("plenty_move_desc", &[app]),
+        sections: vec![
+            Section {
+                label: None,
+                rows: vec![
+                    Row::Note {
+                        text: fill("plenty_move_warning", &[app]),
+                    },
+                    Row::Note {
+                        text: w("plenty_move_same_version"),
+                    },
+                ],
+            },
+            Section {
+                label: Some(w("plenty_move_out")),
+                rows: out,
+            },
+            Section {
+                label: Some(w("plenty_move_in")),
+                rows: inn,
+            },
+        ],
+    }
+}
+
 /// One thing the app may ask the phone to allow (the Kotlin `PlentyPermissions.Need`): its words, why it's needed,
 /// and whether it's allowed now (the shell knows).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2321,6 +2401,28 @@ mod tests {
             }
         }
         assert_eq!(other_sync(&o).sections[0].rows.len(), 2);
+    }
+
+    #[test]
+    fn the_move_page() {
+        for p in [
+            move_page("Plenty Notes", true),
+            move_page("Plenty Calculator", false),
+        ] {
+            for r in p.sections.iter().flat_map(|s| &s.rows) {
+                let s = r.shown_row();
+                assert!(
+                    !s.title.contains("plenty_") && !s.title.contains('%'),
+                    "{s:?}"
+                );
+            }
+            assert!(!p.description.contains('%'));
+        }
+        assert!(!move_page("x", false)
+            .sections
+            .iter()
+            .flat_map(|s| &s.rows)
+            .any(|r| r.title() == word("plenty_move_nearby")));
     }
 
     #[test]

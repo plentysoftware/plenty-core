@@ -64,6 +64,7 @@ impl State {
             settings::ids::PRIVACY => settings::privacy(false, 0, self.hide_screens),
             settings::ids::ABOUT => settings::about(&app, "GPL-3.0", &["Slint"]),
             settings::ids::YOUR_DATA => settings::your_data(vec![]),
+            "move" => settings::move_page("Plenty sample", true),
             settings::ids::CONNECT => settings::connect(&self.connect.clone().unwrap_or(settings::Connect {
                 description: None,
                 note: None,
