@@ -18,6 +18,7 @@ Every file has `about` (what it covers, in a line) and `source` (the writer, and
 |---|---|---|
 | `box/` | The encrypted link: keys, sealed request and answer bodies, headers, tampered blobs | Node, Kotlin |
 | `signing/` | Signing strings v1 and v2, signatures, `Authorization` headers | Node, Kotlin |
+| `errors/` | Every problem the server gives (status, code, words, where), real error answers, and the words phones show for each code | Node, Kotlin |
 
 Random values are recorded as they came out. A sealed blob carries its own IV (its first 12 bytes), so Rust can rebuild the exact bytes. ECDSA signatures are random by design: check them, never expect the same bytes.
 
