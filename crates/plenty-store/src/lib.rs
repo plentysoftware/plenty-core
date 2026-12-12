@@ -21,7 +21,7 @@ use std::sync::{Mutex, MutexGuard};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use plenty_model::record::{Change, Record};
-use plenty_model::source::{FileHash, Ledger, SourceError, SyncSource};
+use plenty_model::source::{FileHash, Ledger, Pending, SourceError, SyncSource};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
@@ -93,6 +93,7 @@ impl Store {
                coll TEXT NOT NULL, id TEXT NOT NULL, rev INTEGER NOT NULL DEFAULT 0, owner TEXT NOT NULL DEFAULT '',
                share TEXT NOT NULL DEFAULT 'private', deleted INTEGER NOT NULL DEFAULT 0, deleted_at INTEGER,
                here_only INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL, changed INTEGER NOT NULL DEFAULT 0,
+               sent INTEGER NOT NULL DEFAULT 0,
                PRIMARY KEY (coll, id));
              CREATE INDEX IF NOT EXISTS records_changed ON records (coll, changed);
              CREATE TABLE IF NOT EXISTS ledger (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -328,18 +329,13 @@ impl SyncSource for Store {
             .unwrap_or_default()
     }
 
-    fn changed_since(
-        &self,
-        collection: &str,
-        mark: u64,
-    ) -> Result<(Vec<Change>, u64), SourceError> {
+    fn pending(&self, collection: &str) -> Result<Vec<Pending>, SourceError> {
         let db = self.db();
-        let from = i64::try_from(mark).unwrap_or(i64::MAX);
         let mut stmt = db
-            .prepare("SELECT id, rev, share, deleted, data, changed FROM records WHERE coll = ?1 AND changed > ?2 AND here_only = 0 ORDER BY changed")
+            .prepare("SELECT id, rev, share, deleted, data, changed FROM records WHERE coll = ?1 AND changed > sent AND here_only = 0 ORDER BY changed")
             .map_err(StoreError::from)?;
         let rows = stmt
-            .query_map(params![collection, from], |r| {
+            .query_map(params![collection], |r| {
                 Ok((
                     r.get::<_, String>(0)?,
                     r.get::<_, i64>(1)?,
@@ -351,16 +347,14 @@ impl SyncSource for Store {
             })
             .map_err(StoreError::from)?;
         let mut out = Vec::new();
-        let mut last = from;
         for r in rows {
             let (id, rev, share, deleted, text, changed) = r.map_err(StoreError::from)?;
-            last = last.max(changed);
             let data = if deleted {
                 None
             } else {
                 Some(serde_json::from_str(&text).map_err(|_| StoreError::Damaged)?)
             };
-            out.push(Change {
+            let change = Change {
                 c: collection.to_string(),
                 id,
                 base: Some(rev),
@@ -369,28 +363,51 @@ impl SyncSource for Store {
                 data,
                 owner: None,
                 other: Map::new(),
+            };
+            out.push(Pending {
+                change,
+                mark: u64::try_from(changed).unwrap_or(0),
             });
         }
-        Ok((out, u64::try_from(last).unwrap_or(0)))
+        Ok(out)
     }
 
-    fn apply(&self, record: &Record) -> Result<(), SourceError> {
+    fn sent(&self, collection: &str, id: &str, rev: i64, mark: u64) -> Result<(), SourceError> {
         let db = self.db();
-        let text = serde_json::to_string(&record.data).map_err(|_| StoreError::Damaged)?;
-        // from the server: it takes its rev, owner and share, and isn't marked to be sent back
+        let mark = i64::try_from(mark).unwrap_or(i64::MAX);
         db.execute(
-            "INSERT INTO records (coll, id, rev, owner, share, deleted, deleted_at, data) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
-             ON CONFLICT (coll, id) DO UPDATE SET rev = excluded.rev, owner = excluded.owner, share = excluded.share,
-               deleted = excluded.deleted, deleted_at = excluded.deleted_at,
-               data = CASE WHEN excluded.deleted = 1 THEN records.data ELSE excluded.data END",
-            params![record.c, record.id, record.rev, record.owner, record.share, i64::from(record.deleted), record.deleted.then_some(record.updated.unwrap_or(0)), text],
+            "UPDATE records SET rev = ?3, sent = MAX(sent, ?4) WHERE coll = ?1 AND id = ?2",
+            params![collection, id, rev, mark],
         )
         .map_err(StoreError::from)?;
         Ok(())
     }
 
-    fn base_rev(&self, collection: &str, id: &str) -> Result<i64, SourceError> {
-        Ok(self.get(collection, id)?.map(|s| s.rev).unwrap_or(0))
+    fn apply(&self, record: &Record) -> Result<(), SourceError> {
+        let db = self.db();
+        if record.gone.as_deref() == Some("unshared") {
+            // this person can't see it any more: it goes from the phone (not to the bin)
+            db.execute(
+                "DELETE FROM records WHERE coll = ?1 AND id = ?2",
+                params![record.c, record.id],
+            )
+            .map_err(StoreError::from)?;
+            return Ok(());
+        }
+        let text = serde_json::to_string(&record.data).map_err(|_| StoreError::Damaged)?;
+        // from the server: it takes its rev, owner and share, and isn't marked to be sent back. A change still waiting
+        // to be sent from here wins (it goes on top of this rev next push), so only the rev and owner are taken then.
+        db.execute(
+            "INSERT INTO records (coll, id, rev, owner, share, deleted, deleted_at, data) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+             ON CONFLICT (coll, id) DO UPDATE SET rev = excluded.rev, owner = excluded.owner,
+               share = CASE WHEN records.changed > records.sent THEN records.share ELSE excluded.share END,
+               deleted = CASE WHEN records.changed > records.sent THEN records.deleted ELSE excluded.deleted END,
+               deleted_at = CASE WHEN records.changed > records.sent THEN records.deleted_at ELSE excluded.deleted_at END,
+               data = CASE WHEN records.changed > records.sent OR excluded.deleted = 1 THEN records.data ELSE excluded.data END",
+            params![record.c, record.id, record.rev, record.owner, record.share, i64::from(record.deleted), record.deleted.then_some(record.updated.unwrap_or(0)), text],
+        )
+        .map_err(StoreError::from)?;
+        Ok(())
     }
 
     fn open_file(&self, hash: &FileHash) -> Result<Box<dyn Read + Send>, SourceError> {
@@ -484,18 +501,19 @@ mod tests {
         assert!(s.get("notes", "n1").unwrap().is_none());
     }
 
+    fn ids(p: &[Pending]) -> Vec<&str> {
+        p.iter().map(|x| x.change.id.as_str()).collect()
+    }
+
     #[test]
     fn on_this_phone_only_never_leaves() {
         let (_d, s) = store();
         s.put("notes", "mine", json!({ "t": 1 }), 0).unwrap();
         s.put("notes", "shared", json!({ "t": 2 }), 0).unwrap();
         s.set_here_only("notes", "mine", true).unwrap();
-        let (changes, mark) = s.changed_since("notes", 0).unwrap();
-        assert_eq!(
-            changes.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(),
-            vec!["shared"]
-        );
-        assert!(s.stays_here(&Change {
+        let p = s.pending("notes").unwrap();
+        assert_eq!(ids(&p), vec!["shared"]);
+        let mine = Change {
             c: "notes".into(),
             id: "mine".into(),
             base: None,
@@ -503,9 +521,24 @@ mod tests {
             deleted: false,
             data: None,
             owner: None,
-            other: Map::new()
-        }));
-        assert!(s.changed_since("notes", mark).unwrap().0.is_empty());
+            other: Map::new(),
+        };
+        assert!(s.stays_here(&mine));
+        s.sent("notes", "shared", 3, p[0].mark).unwrap();
+        assert!(s.pending("notes").unwrap().is_empty());
+        assert_eq!(s.get("notes", "shared").unwrap().unwrap().rev, 3);
+    }
+
+    #[test]
+    fn a_change_made_while_sending_is_still_waiting() {
+        let (_d, s) = store();
+        s.put("notes", "n", json!({ "t": 1 }), 0).unwrap();
+        let p = s.pending("notes").unwrap();
+        s.put("notes", "n", json!({ "t": 2 }), 0).unwrap();
+        s.sent("notes", "n", 5, p[0].mark).unwrap();
+        let again = s.pending("notes").unwrap();
+        assert_eq!(again[0].change.base, Some(5));
+        assert_eq!(again[0].change.data, Some(json!({ "t": 2 })));
     }
 
     #[test]
@@ -513,9 +546,9 @@ mod tests {
         let (_d, s) = store();
         let r: Record = serde_json::from_value(json!({ "c": "notes", "id": "x", "rev": 7, "owner": "per_aaaaaaaa", "share": "household", "data": { "t": "hi", "new": 1 } })).unwrap();
         s.apply(&r).unwrap();
-        assert_eq!(s.base_rev("notes", "x").unwrap(), 7);
+        assert_eq!(s.get("notes", "x").unwrap().unwrap().rev, 7);
         assert_eq!(s.get("notes", "x").unwrap().unwrap().data["new"], 1);
-        assert!(s.changed_since("notes", 0).unwrap().0.is_empty());
+        assert!(s.pending("notes").unwrap().is_empty());
         let gone: Record = serde_json::from_value(json!({ "c": "notes", "id": "x", "rev": 8, "owner": "per_aaaaaaaa", "share": "household", "deleted": true, "updated": 5, "data": null })).unwrap();
         s.apply(&gone).unwrap();
         assert_eq!(
@@ -523,6 +556,23 @@ mod tests {
             1,
             "a delete from the server goes to the bin"
         );
+        let unshared: Record = serde_json::from_value(json!({ "c": "notes", "id": "x", "rev": 9, "owner": "per_aaaaaaaa", "share": "private", "deleted": true, "data": null, "gone": "unshared" })).unwrap();
+        s.apply(&unshared).unwrap();
+        assert!(
+            s.get("notes", "x").unwrap().is_none(),
+            "no longer shared: gone from the phone"
+        );
+    }
+
+    #[test]
+    fn a_change_waiting_here_wins_over_the_servers_copy() {
+        let (_d, s) = store();
+        s.put("notes", "x", json!({ "t": "mine" }), 0).unwrap();
+        let r: Record = serde_json::from_value(json!({ "c": "notes", "id": "x", "rev": 4, "owner": "per_aaaaaaaa", "share": "household", "data": { "t": "theirs" } })).unwrap();
+        s.apply(&r).unwrap();
+        let p = s.pending("notes").unwrap();
+        assert_eq!(p[0].change.data, Some(json!({ "t": "mine" })));
+        assert_eq!(p[0].change.base, Some(4), "sent on top of the server's rev");
     }
 
     #[test]
