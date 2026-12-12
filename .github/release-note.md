@@ -1,12 +1,14 @@
-# Plenty Core 0.5.0 (beta)
+# Plenty Core 0.6.0 (beta)
 
-More of the shared screens, and the first proof that the whole new engine runs on a phone. Nothing changes for anyone using the apps yet; no app uses it so far.
+The parts that reach the phone's own system, so a Rust app can do everything today's apps do. Nothing changes for anyone using the apps yet; no app uses it so far.
 
 **What's new**
-- **Joining Plenty Connect**: the join screen shows what a code joins, exactly where the phone would send its things, whether the server's key is checked, and your name (filled in and locked when the code was made for you). On a Pixel 9a the sample app joined a test server with it and synced a note, signing every request with the key kept in Android's secure Keystore.
-- **Moving to a new phone**: the Move page, and a QR code for sending everything to a phone nearby; on the Pixel 9a the sample sent its Export everything file and received and opened it.
-- **Make it yours**: the colour picker (ready-made colours, the colour wheel, brightness and the colour code) and the preview of the app in your colours; a new colour shows everywhere at once.
-- **Settings**: the Permissions page, and Other ways to sync (your other phone, and a shared folder).
-- **Smaller things**: the "done" message now goes by itself after a few seconds (longer with Messages stay longer) and the + button moves up out of its way.
+- **Pairing your phones**: the Pair a phone page and the check of the six digits, with today's words. On a Pixel 9a the sample app paired using the Rust handshake.
+- **Working in the background**: syncs and scheduled backups can run on their own, even with the app closed (Android starts it for the job).
+- **Notifications and permissions**: notifications (a tap opens the app), and asking for a permission with Android's own question; the Permissions page shows what's allowed.
+- **Files and folders**: Android's own pickers for a file or a folder, and a picked folder works for syncing through a folder (on the Pixel 9a the sample wrote, read back and removed a file in one).
+- **Scanning QR codes**: the same scanner and words as today's apps.
+- **Join once for the whole phone**: the door between Plenty apps, at the same address and with the same rules as today's apps, so new and old apps can join and sync together. Two Rust apps asked each other through it on the Pixel 9a.
+- **Messages on Settings pages**: "Saved", "Paired with…" and problems now show over any Settings page, as today's apps do.
 
-**Not yet:** the pairing screen, and the rest of the phone's system parts (notifications, background syncing, the camera, the door between Plenty apps).
+**Not yet:** buttons on notifications, sharing a file (sharing words works), widgets and Quick Settings tiles, and the Back button.
