@@ -8,7 +8,7 @@
 
 ## Where it's at
 
-- **0.7.0 (beta) released** 13 Dec (`v0.7.0`): the engine, the Plenty look, the shared screens (Settings, Connect, joining, Move, the share sheet, Send once), and the phone's system parts (Keystore key, background work, notifications, permissions, pickers and folders, QR codes, Back, the family and pairing doors), every word from the Kotlin, each checked on the Pixel 9a.
+- **0.8.0 (beta) released** 13 Dec (`v0.8.0`): the engine, the Plenty look, every shared screen (Settings, Connect, joining, Move, the share sheet, Send once, the ⋮ menu, the crash note) and the phone's system parts (Keystore key, background work, notifications, permissions, pickers, folders, QR codes, Back, the doors between Plenty apps), every word from the Kotlin, each checked on the Pixel 9a. The screens check (`tools/screens.py`, CI's Screens workflow) walks the sample's Settings with no problems.
 - 13 Dec: **the whole stack on the phone**: the sample joined a test server (Node on this computer, reached over USB with `adb reverse`) from its join screen, signing with its Keystore key over the encrypted link, and synced a note; the server shows the person and the note. Pairing, background work (also with the app closed), a picked folder for folder sync, and the family door (two Rust apps asked each other) also ran on it.
 - Computer: Fedora 44, Rust 1.100.1, Java 17 (`~/opt/jdk-17`), Android SDK 36, NDK r30, Node 22; phone **Pixel 9a**. Use `~/.local/bin/android`, never `sdkmanager`. Vectors: 14 folders (now `protocol/`: 162 real calls from the black-box tests, every answer understood), 1,186 checks agree; 4 known share differences (Rust follows Node). Kotlin writer on `plenty-apps` branch `core-vectors`. Black-box: `plenty-connect` draft PR #2 (not merged until Declan reviews): 17 of 29 files moved, suite passes both ways; 12 left (paused 13 Dec for the crates: those test server modules from inside).
 
@@ -33,7 +33,7 @@ _Rule 13 in CLAUDE.md: I decide and keep going; each decision here with its reas
 
 ## Next
 
-1. **In flight (13 Dec, about 6:45 am):** the screens check (`tools/screens.py`) walked all of the sample's Settings on the Pixel 9a (63 screenshots, no problems; shots deleted); its CI run (`.github/workflows/screens.yml`) is on its second try (first: Android's platform path, fixed in `484b485`): if it passes, read its "screens" download. The date and time pickers work on the phone. Then 0.8.0 (the ⋮ menu, crash note, Send feedback, pickers, screens check, protocol vectors). Later: widgets and tiles, the shared contacts, app by app (Decisions); the 12 black-box files on Declan's PR.
+1. Screens check: large text loses its way after Move's nested page (noted in its report). Later: widgets and tiles, the shared contacts and default-app guide, app by app (Decisions); the 12 black-box files on Declan's PR. Then Phase 5: Plenty Calculator, the first app.
 
 ## Open questions
 
