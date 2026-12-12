@@ -1,4 +1,4 @@
-20261212 · Plenty Core in plain words · 1.2.0
+20261212 · Plenty Core in plain words · 1.3.0
 
 # Plenty Core in plain words
 
@@ -63,12 +63,14 @@ Every app is written again from scratch, in our own code. The old app shows what
 
 ## 8. Questions people ask
 
-**Will the apps look different?** They're rewritten to look and work the way they do now. The Plenty Software Standard decides the look, and it hasn't changed.
+**Will the apps look different?** They're rewritten to look and work the way they do now. The Plenty Software Standard decides the look, and it hasn't changed. If something on a screen can't be done well in Rust, we'd rather make that screen a little simpler than leave Rust.
 
 **Do I need to do anything?** No. Update as usual.
 
 **Will my old backups still open?** Yes. The backup format doesn't change during the move.
 
 **Will my phone still sync with someone whose app hasn't updated?** Yes.
+
+**What if Rust can't draw something well enough?** We change the design to suit it first: a simpler layout, or a different kind of control. Another language is only ever the last resort, and only if Declan agrees.
 
 **Why Rust?** It's fast, it runs on Android, iPhone and servers alike, and it catches many mistakes before the software is ever released.

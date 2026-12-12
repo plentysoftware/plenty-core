@@ -6,7 +6,7 @@
 
 ## What's here
 
-- `docs/PLAN.md`, `docs/PLENTY-CORE.md`, `docs/PLENTY-CORE-PLAIN.md` (1.2.0), `docs/HANDOVER-PLENTY-CONNECT.md`, the Standard (edition 2).
+- `docs/PLAN.md`, `docs/PLENTY-CORE.md`, `docs/PLENTY-CORE-PLAIN.md` (1.3.0), `docs/HANDOVER-PLENTY-CONNECT.md`, the Standard (edition 2).
 - `docs/SETUP-FEDORA.md`: the computer's setup record.
 - `docs/outlines/20261212 Plenty Core Phase 0 outline 1.0.0.md`: Declan said go on 12 December 2026.
 
@@ -34,5 +34,5 @@
 
 ## Open questions
 
-- For the design chat: the plan and guide say Pixel 6a; the test phone is a Pixel 9a. And plan §7/§10 say stop the screens part if no toolkit passes; Declan now wants design changes proposed first, non-Rust only with his say-so.
+- Still saying Pixel 6a (not changed; Declan asked only for the plan, guide and plain words, now 1.3.0): the Standard 2.2.0, the new-app starter 2.2.0, the Claude Code quick start 1.1.0, the Little Joey handover 2.1.1, and the Camera, Maps and Plants rewrite handovers 1.1.0.
 - Which screen toolkit: decided by the Phase 0 trial, with Declan judging it on his Pixel 9a.

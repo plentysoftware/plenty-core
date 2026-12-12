@@ -1,4 +1,4 @@
-20261212 · Plenty Rust plan · 1.2.0
+20261212 · Plenty Rust plan · 1.3.0
 
 # The Plenty Rust plan
 
@@ -65,7 +65,7 @@ Nothing is switched over in one go. At every step, every released app keeps work
 
 **Anything not on this list is Rust.** If a chat thinks something else can't be done in Rust, it stops and asks Declan before writing it in another language.
 
-**The screens in Rust.** Screens are built with a Rust screen toolkit, and the Plenty look (bars, cards, buttons, Settings pages, dialogs) is built **once** as a crate called `plenty-ui`, so every app looks the same by construction. Which toolkit is decided by a trial in Phase 0 (§7), because it must pass real tests on a real phone: the screen reader (TalkBack), the phone's text size, the keyboard, smooth scrolling of long lists, and app size. The Standard's accessibility rules (§13) are not relaxed for the rewrite. **If no toolkit passes, the plan stops there and comes back to Declan** before any app is rewritten.
+**The screens in Rust.** Screens are built with a Rust screen toolkit, and the Plenty look (bars, cards, buttons, Settings pages, dialogs) is built **once** as a crate called `plenty-ui`, so every app looks the same by construction. Which toolkit is decided by a trial in Phase 0 (§7), because it must pass real tests on a real phone: the screen reader (TalkBack), the phone's text size, the keyboard, smooth scrolling of long lists, and app size. The Standard's accessibility rules (§13) are not relaxed for the rewrite. **If a toolkit falls short, the designs change to fit it, rather than leaving Rust** (Declan, 12 December 2026): the trial report says, toolkit by toolkit, what design changes (simpler layouts, different controls) would let it pass. A non-Rust option is the last resort, and only with Declan's say-so.
 
 **Our own code** (Declan, 12 December 2026). Every app is rewritten from scratch in our own Rust code, with the old app only as a guide and the design kept the same. No other app's code is copied in. Other people's published Rust crates may be used when they fit (licence, Android, Plenty Core's rules, credited; guide §6). Maps keeps the CoMaps map engine; Mail gets our own email engine on Rust email crates; transcription, text reading and image models use existing Rust crates.
 
@@ -167,9 +167,9 @@ Estimates are working time for one build chat with the GitHub queue as it is now
 - Declan creates the repo `plentysoftware/plenty-core` (§12).
 - **Write the test vectors.** Small scripts in the current Kotlin and Node code write out known-good examples of everything that must match byte for byte: an encrypted request and answer, a signed request, a sealed parcel, a locked backup, a folder-sync file, share strings and how they are understood, every error and its words. These files become Plenty Core's test data.
 - **Make the server's tests black-box.** Today's 30 test files are changed (where needed) so they talk to the server only over HTTP. The same tests can then be pointed at the Node server or the Rust server.
-- **The screen toolkit trial.** Build one real screen set (Plenty Calculator's main screen, a long list, a Settings page with a dialog and a text box) in the candidate Rust toolkits, in the Plenty look, and run them on Declan's Pixel 6a. Candidates to try: **Slint** first (draws its own screens, runs on Android, iPhone and desktop, and its GPL-3.0 option fits our licence), then **Dioxus** and **egui** for comparison. Scored on: TalkBack reads and operates everything; the phone's text size and bold text are followed; the keyboard and text selection behave; a 5,000-row list scrolls smoothly; light, dark and true black; app size; build time; how well it reaches widgets, notifications and pickers through the shell.
+- **The screen toolkit trial.** Build one real screen set (Plenty Calculator's main screen, a long list, a Settings page with a dialog and a text box) in the candidate Rust toolkits, in the Plenty look, and run them on Declan's test phone, a Pixel 9a on stock Android. Candidates to try: **Slint** first (draws its own screens, runs on Android, iPhone and desktop, and its GPL-3.0 option fits our licence), then **Dioxus** and **egui** for comparison. Scored on: TalkBack reads and operates everything; the phone's text size and bold text are followed; the keyboard and text selection behave; a 5,000-row list scrolls smoothly; light, dark and true black; app size; build time; how well it reaches widgets, notifications and pickers through the shell.
 
-*Done when:* vectors are committed, the black-box suite passes against Node, and Declan has picked a toolkit from the trial report (or stopped the screens part of the plan because none passed).
+*Done when:* vectors are committed, the black-box suite passes against Node, and Declan has picked a toolkit from the trial report. If none passes as it stands, the report proposes the design changes that would let one pass, and Declan decides; a non-Rust option only with his say-so.
 
 ### Phase 1: Plenty Core, the foundations (about 3 to 4 weeks)
 
@@ -251,7 +251,7 @@ Simplest and lowest-risk first. Each must be released and quiet for a couple of 
 5. **The takeover test.** For every rewritten app: install the last Kotlin release, fill it with test data, update to the Rust build, and compare every record, file and setting. Then the same on a copy of Declan's real phone data before release.
 6. **Side-by-side screens.** The Rust app's screenshots beside the Kotlin app's, screen by screen, in all six variants.
 7. **The usual checks for every app release:** unit tests, build, screens (six variants) and household (debug and release). Nothing about the standard's testing rules changes.
-8. **Declan's click-test** on his Pixel 6a, with a short list each time.
+8. **Declan's click-test** on his Pixel 9a, with a short list each time.
 
 ---
 
@@ -259,7 +259,7 @@ Simplest and lowest-risk first. Each must be released and quiet for a couple of 
 
 | Risk | How likely | What we do |
 |---|---|---|
-| No Rust screen toolkit is good enough on Android (screen reader, text size, keyboard) | **Real.** This is the biggest unknown in the plan | The trial in Phase 0, on a real phone, before anything depends on it. If none passes, stop and come back to Declan |
+| No Rust screen toolkit is good enough on Android (screen reader, text size, keyboard) | **Real.** This is the biggest unknown in the plan | The trial in Phase 0, on a real phone, before anything depends on it. If one falls short, change the designs to fit it (the report lists what would let it pass). Non-Rust only as a last resort, with Declan's say-so |
 | A rewritten app loses or damages what was on the phone | Low, but serious | The takeover test; old data kept untouched for 30 days; the last Kotlin release stays published |
 | A rewritten app is missing something the old one did | Medium | Each rewrite starts with a written list of every screen and feature of the old app, ticked off before release |
 | The Rust and old code disagree and a phone stops syncing | Medium | Vectors, black-box suite, comparison tool, mixed household check |
@@ -285,6 +285,8 @@ Agreed with Declan on 10 December 2026.
 5. **Versions:** the first Rust server release is **Plenty Connect 0.30.0**. Plenty Core starts at **0.1.0**. A rewritten app's first Rust release raises its middle number (Calculator 0.21.0, say) and always a higher version code.
 6. **Licence:** GPL-3.0 for Plenty Core and everything built on it.
 7. **Chats:** a new Plenty Core chat builds the core; the Plenty Connect chat rewrites the server; each app's chat rewrites its app when its turn comes.
+8. **The test phone** is a Pixel 9a on stock Android (12 December 2026).
+9. **Rust over design** (12 December 2026): if a Rust toolkit or piece falls short, the designs are changed to fit it first. A non-Rust option is the last resort, and only with Declan's say-so.
 
 **Still to decide, by trial:** which Rust screen toolkit (Phase 0).
 
@@ -306,7 +308,7 @@ gh repo create plentysoftware/plenty-core --public --description "Plenty Core: t
 
 **Start the server rewrite:** give the Plenty Connect chat the handover ("Plenty Connect in Rust"), with the same documents attached. It writes the outline with you; when you're happy, it turns that into the Claude Code handover and the building happens in Claude Code.
 
-**The toolkit trial (Phase 0):** Claude Code installs the trial apps on your phone over USB; try them on your Pixel 6a with TalkBack on and with the text size turned right up, and pick one.
+**The toolkit trial (Phase 0):** Claude Code installs the trial apps on your phone over USB; try them on your Pixel 9a with TalkBack on and with the text size turned right up, and pick one.
 
 **Before the real server switch (Phase 3, later):** take a manual backup from the server's web page (Server › Backups › Back up now), and keep the Node image tag handy. The handover gives the exact Dockge lines at that point.
 
