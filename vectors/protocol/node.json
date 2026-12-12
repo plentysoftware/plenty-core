@@ -1,0 +1,3611 @@
+{
+ "about": "Real calls a phone makes (protocol v1: method, path, request, status and the opened answer), recorded from the Node server's black-box tests",
+ "source": "plenty-connect core-black-box 1bd98e133dd1: PLENTY_RECORD=<folder> node --test (the test files that join phones), merged",
+ "files": {
+  "allday": [
+   {
+    "method": "POST",
+    "path": "/api/v1/sync",
+    "request": {
+     "lastWins": false,
+     "changes": [
+      {
+       "c": "events",
+       "id": "ev_allday1",
+       "data": {
+        "title": "t",
+        "allDay": true,
+        "start": 1796428800000,
+        "end": 1796515200000
+       }
+      }
+     ]
+    },
+    "status": 200,
+    "answer": {
+     "results": [
+      {
+       "c": "events",
+       "id": "ev_allday1",
+       "ok": true,
+       "rev": 1,
+       "owner": "per_g7zA8BCd",
+       "share": "private"
+      }
+     ],
+     "rev": 1
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/mine/download/events",
+    "request": null,
+    "status": 200,
+    "answer": null
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/sync",
+    "request": {
+     "lastWins": false,
+     "changes": [
+      {
+       "c": "events",
+       "id": "ev_allday1",
+       "deleted": true,
+       "base": 1
+      }
+     ]
+    },
+    "status": 200,
+    "answer": {
+     "results": [
+      {
+       "c": "events",
+       "id": "ev_allday1",
+       "ok": true,
+       "rev": 2,
+       "owner": "per_g7zA8BCd",
+       "share": "private"
+      }
+     ],
+     "rev": 2
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/sync",
+    "request": {
+     "lastWins": false,
+     "changes": [
+      {
+       "c": "events",
+       "id": "ev_allday2",
+       "data": {
+        "title": "t",
+        "allDay": true,
+        "start": 1796392800000,
+        "end": 1796522400000,
+        "tz": "Australia/Brisbane"
+       }
+      }
+     ]
+    },
+    "status": 200,
+    "answer": {
+     "results": [
+      {
+       "c": "events",
+       "id": "ev_allday2",
+       "ok": true,
+       "rev": 3,
+       "owner": "per_g7zA8BCd",
+       "share": "private"
+      }
+     ],
+     "rev": 3
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/mine/download/events",
+    "request": null,
+    "status": 200,
+    "answer": null
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/sync",
+    "request": {
+     "lastWins": false,
+     "changes": [
+      {
+       "c": "events",
+       "id": "ev_allday2",
+       "deleted": true,
+       "base": 3
+      }
+     ]
+    },
+    "status": 200,
+    "answer": {
+     "results": [
+      {
+       "c": "events",
+       "id": "ev_allday2",
+       "ok": true,
+       "rev": 4,
+       "owner": "per_g7zA8BCd",
+       "share": "private"
+      }
+     ],
+     "rev": 4
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/sync",
+    "request": {
+     "lastWins": false,
+     "changes": [
+      {
+       "c": "events",
+       "id": "ev_allday3",
+       "data": {
+        "title": "t",
+        "allDay": true,
+        "start": 1796400000000,
+        "end": 1796529600000,
+        "tz": "Australia/Perth"
+       }
+      }
+     ]
+    },
+    "status": 200,
+    "answer": {
+     "results": [
+      {
+       "c": "events",
+       "id": "ev_allday3",
+       "ok": true,
+       "rev": 5,
+       "owner": "per_g7zA8BCd",
+       "share": "private"
+      }
+     ],
+     "rev": 5
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/mine/download/events",
+    "request": null,
+    "status": 200,
+    "answer": null
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/sync",
+    "request": {
+     "lastWins": false,
+     "changes": [
+      {
+       "c": "events",
+       "id": "ev_allday3",
+       "deleted": true,
+       "base": 5
+      }
+     ]
+    },
+    "status": 200,
+    "answer": {
+     "results": [
+      {
+       "c": "events",
+       "id": "ev_allday3",
+       "ok": true,
+       "rev": 6,
+       "owner": "per_g7zA8BCd",
+       "share": "private"
+      }
+     ],
+     "rev": 6
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/sync",
+    "request": {
+     "lastWins": false,
+     "changes": [
+      {
+       "c": "events",
+       "id": "ev_allday4",
+       "data": {
+        "title": "t",
+        "allDay": true,
+        "start": 1796457600000,
+        "end": 1796587200000,
+        "tz": "America/Los_Angeles"
+       }
+      }
+     ]
+    },
+    "status": 200,
+    "answer": {
+     "results": [
+      {
+       "c": "events",
+       "id": "ev_allday4",
+       "ok": true,
+       "rev": 7,
+       "owner": "per_g7zA8BCd",
+       "share": "private"
+      }
+     ],
+     "rev": 7
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/mine/download/events",
+    "request": null,
+    "status": 200,
+    "answer": null
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/sync",
+    "request": {
+     "lastWins": false,
+     "changes": [
+      {
+       "c": "events",
+       "id": "ev_allday4",
+       "deleted": true,
+       "base": 7
+      }
+     ]
+    },
+    "status": 200,
+    "answer": {
+     "results": [
+      {
+       "c": "events",
+       "id": "ev_allday4",
+       "ok": true,
+       "rev": 8,
+       "owner": "per_g7zA8BCd",
+       "share": "private"
+      }
+     ],
+     "rev": 8
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/sync",
+    "request": {
+     "lastWins": false,
+     "changes": [
+      {
+       "c": "events",
+       "id": "ev_allday5",
+       "data": {
+        "title": "t",
+        "allDay": true,
+        "start": 1796428800000
+       }
+      }
+     ]
+    },
+    "status": 200,
+    "answer": {
+     "results": [
+      {
+       "c": "events",
+       "id": "ev_allday5",
+       "ok": true,
+       "rev": 9,
+       "owner": "per_g7zA8BCd",
+       "share": "private"
+      }
+     ],
+     "rev": 9
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/mine/download/events",
+    "request": null,
+    "status": 200,
+    "answer": null
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/sync",
+    "request": {
+     "lastWins": false,
+     "changes": [
+      {
+       "c": "events",
+       "id": "ev_allday5",
+       "deleted": true,
+       "base": 9
+      }
+     ]
+    },
+    "status": 200,
+    "answer": {
+     "results": [
+      {
+       "c": "events",
+       "id": "ev_allday5",
+       "ok": true,
+       "rev": 10,
+       "owner": "per_g7zA8BCd",
+       "share": "private"
+      }
+     ],
+     "rev": 10
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/sync",
+    "request": {
+     "lastWins": false,
+     "changes": [
+      {
+       "c": "events",
+       "id": "ev_allday6",
+       "data": {
+        "title": "t",
+        "allDay": true,
+        "start": 1796392800000,
+        "tz": "Not/AZone"
+       }
+      }
+     ]
+    },
+    "status": 200,
+    "answer": {
+     "results": [
+      {
+       "c": "events",
+       "id": "ev_allday6",
+       "ok": true,
+       "rev": 11,
+       "owner": "per_g7zA8BCd",
+       "share": "private"
+      }
+     ],
+     "rev": 11
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/mine/download/events",
+    "request": null,
+    "status": 200,
+    "answer": null
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/sync",
+    "request": {
+     "lastWins": false,
+     "changes": [
+      {
+       "c": "events",
+       "id": "ev_allday6",
+       "deleted": true,
+       "base": 11
+      }
+     ]
+    },
+    "status": 200,
+    "answer": {
+     "results": [
+      {
+       "c": "events",
+       "id": "ev_allday6",
+       "ok": true,
+       "rev": 12,
+       "owner": "per_g7zA8BCd",
+       "share": "private"
+      }
+     ],
+     "rev": 12
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/sync",
+    "request": {
+     "lastWins": false,
+     "changes": [
+      {
+       "c": "events",
+       "id": "ev_allday7",
+       "data": {
+        "title": "t",
+        "allDay": true,
+        "start": 1796428800000,
+        "tz": "Australia/Brisbane"
+       }
+      }
+     ]
+    },
+    "status": 200,
+    "answer": {
+     "results": [
+      {
+       "c": "events",
+       "id": "ev_allday7",
+       "ok": true,
+       "rev": 13,
+       "owner": "per_g7zA8BCd",
+       "share": "private"
+      }
+     ],
+     "rev": 13
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/mine/download/events",
+    "request": null,
+    "status": 200,
+    "answer": null
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/sync",
+    "request": {
+     "lastWins": false,
+     "changes": [
+      {
+       "c": "events",
+       "id": "ev_allday7",
+       "deleted": true,
+       "base": 13
+      }
+     ]
+    },
+    "status": 200,
+    "answer": {
+     "results": [
+      {
+       "c": "events",
+       "id": "ev_allday7",
+       "ok": true,
+       "rev": 14,
+       "owner": "per_g7zA8BCd",
+       "share": "private"
+      }
+     ],
+     "rev": 14
+    }
+   }
+  ],
+  "blackbox": [
+   {
+    "method": "POST",
+    "path": "/api/v1/sync",
+    "request": {
+     "lastWins": false,
+     "changes": [
+      {
+       "c": "notes",
+       "id": "n_blackbox1",
+       "data": {
+        "title": "Shopping"
+       }
+      }
+     ]
+    },
+    "status": 200,
+    "answer": {
+     "results": [
+      {
+       "c": "notes",
+       "id": "n_blackbox1",
+       "ok": true,
+       "rev": 1,
+       "owner": "per_i3t5nb1f",
+       "share": "private"
+      }
+     ],
+     "rev": 1
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/sync?c=notes&since=0&limit=500",
+    "request": null,
+    "status": 200,
+    "answer": {
+     "changes": [
+      {
+       "c": "notes",
+       "id": "n_blackbox1",
+       "rev": 1,
+       "owner": "per_i3t5nb1f",
+       "share": "private",
+       "deleted": false,
+       "updated": 1797106822410,
+       "data": {
+        "title": "Shopping"
+       }
+      }
+     ],
+     "until": 1,
+     "more": false
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/hello",
+    "request": null,
+    "status": 200,
+    "answer": {
+     "serverId": "srv_5N2juAah_KldzGyI",
+     "version": "0.22.0",
+     "box": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEW6JHGyiYUKEw5TSy1jxrg9u18WBRl4PqQv6D31E1Tz-fPrZ0N5dsesGboWTCWWwTgpi7yQ2RmS8G_qbvMlKLqQ",
+     "house": "Home",
+     "you": {
+      "device": "dev_E2GYeC9H1408",
+      "prefix": "dev_E2GYeC9H.",
+      "deviceName": "Carol's phone",
+      "person": {
+       "id": "per_3_Kc-cAv",
+       "name": "Carol",
+       "admin": false,
+       "hasPassphrase": false,
+       "gone": null,
+       "deleteAt": null
+      },
+      "apps": [
+       {
+        "app": "notes",
+        "version": "0.20.0",
+        "synced": null
+       }
+      ]
+     },
+     "restore": [],
+     "people": [
+      {
+       "id": "per_sPK81LJ3",
+       "name": "Alice",
+       "admin": true,
+       "hasPassphrase": true,
+       "gone": null,
+       "deleteAt": null
+      },
+      {
+       "id": "per_i3t5nb1f",
+       "name": "Bob",
+       "admin": false,
+       "hasPassphrase": false,
+       "gone": null,
+       "deleteAt": null
+      },
+      {
+       "id": "per_3_Kc-cAv",
+       "name": "Carol",
+       "admin": false,
+       "hasPassphrase": false,
+       "gone": null,
+       "deleteAt": null
+      }
+     ],
+     "addresses": {
+      "home": "http://192.168.1.20:8787",
+      "away": null
+     },
+     "rev": 1,
+     "collections": [
+      "contacts",
+      "calls",
+      "messages",
+      "calendars",
+      "events",
+      "notes",
+      "todo",
+      "places",
+      "tracks",
+      "settings",
+      "alarms",
+      "recordings",
+      "wallet",
+      "recipes",
+      "mealplan",
+      "warranties",
+      "photoshares",
+      "planthomes",
+      "plants",
+      "weather",
+      "mailsettings",
+      "budget",
+      "pricetracker"
+     ],
+     "backups": {
+      "keepMonths": 3
+     },
+     "homeAssistant": {
+      "connected": false
+     },
+     "maps": {
+      "preferServer": true
+     },
+     "signing": {
+      "versions": [
+       1,
+       2
+      ],
+      "yours": 2
+     },
+     "features": [
+      "weather",
+      "mailsettings",
+      "parcels",
+      "ha-control",
+      "music-accounts",
+      "nowplaying",
+      "links",
+      "history-names",
+      "call-notes",
+      "keep-left-out",
+      "feed-expiry",
+      "container-delete",
+      "budget",
+      "parcel-limits",
+      "parcel-share-body",
+      "budget-receipt-photos",
+      "pricetracker",
+      "app-switches",
+      "public-links",
+      "settings-copy",
+      "restock-join",
+      "mine"
+     ],
+     "apps": {
+      "calendar": true,
+      "notes": true,
+      "todo": true,
+      "talk": true,
+      "restock": false,
+      "recipes": true,
+      "wallet": true,
+      "budget": true,
+      "pricetracker": true,
+      "music": true,
+      "maps": true,
+      "plants": true,
+      "clock": true,
+      "recorder": true,
+      "warranty": true,
+      "weather": true,
+      "mail": true,
+      "files": true,
+      "gallery": true
+     },
+     "limits": {
+      "parcels": {
+       "maxBytes": 2147483648,
+       "perPersonBytes": 10737418240
+      }
+     }
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/hello",
+    "request": null,
+    "status": 401,
+    "answer": {
+     "error": "clock",
+     "message": "This phone's clock is more than 10 minutes out. Check its date and time."
+    }
+   }
+  ],
+  "hacontrol": [
+   {
+    "method": "GET",
+    "path": "/api/v1/ha/entities?domains=light",
+    "request": null,
+    "status": 409,
+    "answer": {
+     "error": "ha-off",
+     "message": "Home Assistant isn't connected to Plenty Connect. An admin connects it on the server's Home Assistant tab."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/service",
+    "request": {
+     "domain": "light",
+     "service": "turn_on",
+     "data": {
+      "entity_id": "light.bedroom"
+     }
+    },
+    "status": 409,
+    "answer": {
+     "error": "ha-off",
+     "message": "Home Assistant isn't connected to Plenty Connect. An admin connects it on the server's Home Assistant tab."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {}
+    },
+    "status": 409,
+    "answer": {
+     "error": "ha-off",
+     "message": "Home Assistant isn't connected to Plenty Connect. An admin connects it on the server's Home Assistant tab."
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/ha/entities?domains=light,scene,script,switch",
+    "request": null,
+    "status": 200,
+    "answer": {
+     "entities": [
+      {
+       "entity": "light.bedroom",
+       "name": "Bedroom light",
+       "domain": "light"
+      },
+      {
+       "entity": "scene.wake_up",
+       "name": "Wake up",
+       "domain": "scene"
+      },
+      {
+       "entity": "script.coffee",
+       "name": "Coffee",
+       "domain": "script"
+      }
+     ]
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/ha/entities?domains=scene",
+    "request": null,
+    "status": 200,
+    "answer": {
+     "entities": [
+      {
+       "entity": "scene.wake_up",
+       "name": "Wake up",
+       "domain": "scene"
+      }
+     ]
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/ha/entities?domains=lock",
+    "request": null,
+    "status": 400,
+    "answer": {
+     "error": "domains",
+     "message": "Ask for light, scene, script or switch."
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/ha/entities?domains=light,todo",
+    "request": null,
+    "status": 400,
+    "answer": {
+     "error": "domains",
+     "message": "Ask for light, scene, script or switch."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/service",
+    "request": {
+     "domain": "light",
+     "service": "turn_on",
+     "data": {
+      "entity_id": "light.bedroom",
+      "brightness_pct": 30,
+      "transition": 600
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/service",
+    "request": {
+     "domain": "scene",
+     "service": "turn_on",
+     "data": {
+      "entity_id": "scene.wake_up"
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/service",
+    "request": {
+     "domain": "script",
+     "service": "turn_off",
+     "data": {
+      "entity_id": "script.coffee"
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/service",
+    "request": {
+     "domain": "lock",
+     "service": "unlock",
+     "data": {
+      "entity_id": "lock.front_door"
+     }
+    },
+    "status": 400,
+    "answer": {
+     "error": "domain",
+     "message": "Only light, scene, script or switch."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/service",
+    "request": {
+     "domain": "light",
+     "service": "toggle",
+     "data": {
+      "entity_id": "light.bedroom"
+     }
+    },
+    "status": 400,
+    "answer": {
+     "error": "service",
+     "message": "Only turn_on or turn_off."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/service",
+    "request": {
+     "domain": "scene",
+     "service": "turn_off",
+     "data": {
+      "entity_id": "scene.wake_up"
+     }
+    },
+    "status": 400,
+    "answer": {
+     "error": "service",
+     "message": "A scene can only be turned on."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/service",
+    "request": {
+     "domain": "light",
+     "service": "turn_on",
+     "data": {
+      "entity_id": "light.hall"
+     }
+    },
+    "status": 403,
+    "answer": {
+     "error": "not-allowed",
+     "message": "An admin hasn't let apps use that. They can tick it on the server's Home Assistant tab."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/service",
+    "request": {
+     "domain": "switch",
+     "service": "turn_on",
+     "data": {
+      "entity_id": "switch.pool_pump"
+     }
+    },
+    "status": 403,
+    "answer": {
+     "error": "not-allowed",
+     "message": "An admin hasn't let apps use that. They can tick it on the server's Home Assistant tab."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/service",
+    "request": {
+     "domain": "light",
+     "service": "turn_on",
+     "data": {
+      "entity_id": "scene.wake_up"
+     }
+    },
+    "status": 400,
+    "answer": {
+     "error": "entity_id",
+     "message": "entity_id must be one light."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/service",
+    "request": {
+     "domain": "light",
+     "service": "turn_on",
+     "data": {
+      "entity_id": [
+       "light.bedroom",
+       "light.hall"
+      ]
+     }
+    },
+    "status": 400,
+    "answer": {
+     "error": "entity_id",
+     "message": "entity_id must be one light."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/service",
+    "request": {
+     "domain": "light",
+     "service": "turn_on",
+     "data": {
+      "entity_id": "light.bedroom",
+      "color_name": "red"
+     }
+    },
+    "status": 400,
+    "answer": {
+     "error": "data",
+     "message": "color_name can't be sent here."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/service",
+    "request": {
+     "domain": "light",
+     "service": "turn_on",
+     "data": {
+      "entity_id": "light.bedroom",
+      "brightness_pct": 101
+     }
+    },
+    "status": 400,
+    "answer": {
+     "error": "brightness_pct",
+     "message": "brightness_pct is a whole number from 0 to 100."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/service",
+    "request": {
+     "domain": "light",
+     "service": "turn_on",
+     "data": {
+      "entity_id": "light.bedroom",
+      "brightness_pct": 50.5
+     }
+    },
+    "status": 400,
+    "answer": {
+     "error": "brightness_pct",
+     "message": "brightness_pct is a whole number from 0 to 100."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/service",
+    "request": {
+     "domain": "light",
+     "service": "turn_on",
+     "data": {
+      "entity_id": "light.bedroom",
+      "brightness_pct": "50"
+     }
+    },
+    "status": 400,
+    "answer": {
+     "error": "brightness_pct",
+     "message": "brightness_pct must be a number."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/service",
+    "request": {
+     "domain": "light",
+     "service": "turn_on",
+     "data": {
+      "entity_id": "light.bedroom",
+      "transition": 7201
+     }
+    },
+    "status": 400,
+    "answer": {
+     "error": "transition",
+     "message": "transition is 0 to 7200 seconds."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/service",
+    "request": {
+     "domain": "light",
+     "service": "turn_on",
+     "data": {
+      "entity_id": "light.bedroom",
+      "transition": -1
+     }
+    },
+    "status": 400,
+    "answer": {
+     "error": "transition",
+     "message": "transition is 0 to 7200 seconds."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/service",
+    "request": {
+     "domain": "script",
+     "service": "turn_on",
+     "data": {
+      "entity_id": "script.coffee",
+      "brightness_pct": 10
+     }
+    },
+    "status": 400,
+    "answer": {
+     "error": "data",
+     "message": "brightness_pct can't be sent here."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/service",
+    "request": {
+     "domain": "light",
+     "service": "turn_on"
+    },
+    "status": 400,
+    "answer": {
+     "error": "data",
+     "message": "Send data: { entity_id }."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "event": "rang",
+      "alarm_id": "a1",
+      "label": "Work",
+      "time": "06:30",
+      "wake_up": true,
+      "device": "Pixel 8",
+      "person": "Someone else"
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "call_service",
+     "data": {}
+    },
+    "status": 400,
+    "answer": {
+     "error": "type",
+     "message": "The event type must start with plenty_ (lower-case letters and _)."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_Clock",
+     "data": {}
+    },
+    "status": 400,
+    "answer": {
+     "error": "type",
+     "message": "The event type must start with plenty_ (lower-case letters and _)."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "data": {}
+    },
+    "status": 400,
+    "answer": {
+     "error": "type",
+     "message": "The event type must start with plenty_ (lower-case letters and _)."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "nested": {
+       "a": 1
+      }
+     }
+    },
+    "status": 400,
+    "answer": {
+     "error": "data",
+     "message": "Event data values are words, numbers or true/false (nothing inside them)."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "list": [
+       1,
+       2
+      ]
+     }
+    },
+    "status": 400,
+    "answer": {
+     "error": "data",
+     "message": "Event data values are words, numbers or true/false (nothing inside them)."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "bad key": 1
+     }
+    },
+    "status": 400,
+    "answer": {
+     "error": "data",
+     "message": "Event data names are letters, digits and _ (up to 40)."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": [
+      1
+     ]
+    },
+    "status": 400,
+    "answer": {
+     "error": "data",
+     "message": "Event data is a flat object."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "label": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     }
+    },
+    "status": 413,
+    "answer": {
+     "error": "too-big",
+     "message": "Event data must be under 2 KB."
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/ha/entities",
+    "request": null,
+    "status": 403,
+    "answer": {
+     "error": "ha-access",
+     "message": "An admin hasn't given you Home Assistant on this server."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/service",
+    "request": {
+     "domain": "light",
+     "service": "turn_on",
+     "data": {
+      "entity_id": "light.bedroom"
+     }
+    },
+    "status": 403,
+    "answer": {
+     "error": "ha-access",
+     "message": "An admin hasn't given you Home Assistant on this server."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {}
+    },
+    "status": 403,
+    "answer": {
+     "error": "ha-access",
+     "message": "An admin hasn't given you Home Assistant on this server."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 0
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 1
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 2
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 3
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 4
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 5
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 6
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 7
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 8
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 9
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 10
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 11
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 12
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 13
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 14
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 15
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 16
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 17
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 18
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 19
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 20
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 21
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 22
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 23
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 24
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 25
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 26
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 27
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 28
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 29
+     }
+    },
+    "status": 200,
+    "answer": {
+     "ok": true
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/ha/event",
+    "request": {
+     "type": "plenty_clock_alarm",
+     "data": {
+      "i": 30
+     }
+    },
+    "status": 429,
+    "answer": {
+     "error": "slow",
+     "message": "You've done that a lot just now. Try again in a little while."
+    }
+   }
+  ],
+  "links020": [
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "School terms",
+     "url": "webcal://calendar.example.com/qld.ics",
+     "color": "#112233",
+     "refresh": "daily"
+    },
+    "status": 200,
+    "answer": {
+     "id": "cal_R-OOsyUDoIMt",
+     "share": "household:view",
+     "owner": "per_TT4js_-T",
+     "ok": true,
+     "count": 1
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/sync?c=calendars,events&since=0",
+    "request": null,
+    "status": 200,
+    "answer": {
+     "changes": [
+      {
+       "c": "calendars",
+       "id": "cal_R-OOsyUDoIMt",
+       "rev": 1,
+       "owner": "per_TT4js_-T",
+       "share": "household:view",
+       "deleted": false,
+       "updated": 1797106822268,
+       "data": {
+        "name": "School terms",
+        "color": "#112233",
+        "kind": "link",
+        "refresh": "daily"
+       }
+      },
+      {
+       "c": "events",
+       "id": "link_Yw-IrvW08J_CX5A2XOehabUfJXfu4Id",
+       "rev": 2,
+       "owner": "per_TT4js_-T",
+       "share": "household:view",
+       "deleted": false,
+       "updated": 1797106822288,
+       "data": {
+        "calendar": "cal_R-OOsyUDoIMt",
+        "title": "Term 1 starts",
+        "start": 1801008000000,
+        "end": 1801008000000,
+        "allDay": true,
+        "tz": null,
+        "location": null,
+        "notes": null,
+        "rrule": null,
+        "readOnly": true
+       }
+      }
+     ],
+     "until": 2,
+     "more": false
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/sync",
+    "request": {
+     "lastWins": false,
+     "changes": [
+      {
+       "c": "events",
+       "id": "link_Yw-IrvW08J_CX5A2XOehabUfJXfu4Id",
+       "base": 2,
+       "data": {
+        "calendar": "cal_R-OOsyUDoIMt",
+        "title": "Mine now",
+        "start": 1801008000000,
+        "end": 1801008000000,
+        "allDay": true,
+        "tz": null,
+        "location": null,
+        "notes": null,
+        "rrule": null,
+        "readOnly": true
+       }
+      }
+     ]
+    },
+    "status": 200,
+    "answer": {
+     "results": [
+      {
+       "c": "events",
+       "id": "link_Yw-IrvW08J_CX5A2XOehabUfJXfu4Id",
+       "error": "view-only",
+       "message": "That's only shared with you to look at, so it can't be changed."
+      }
+     ],
+     "rev": 2
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/sync?c=calendars&since=0",
+    "request": null,
+    "status": 200,
+    "answer": {
+     "changes": [
+      {
+       "c": "calendars",
+       "id": "cal_R-OOsyUDoIMt",
+       "rev": 1,
+       "owner": "per_TT4js_-T",
+       "share": "household:view",
+       "deleted": false,
+       "updated": 1797106822268,
+       "data": {
+        "name": "School terms",
+        "color": "#112233",
+        "kind": "link",
+        "url": "webcal://calendar.example.com/qld.ics",
+        "refresh": "daily"
+       }
+      }
+     ],
+     "until": 1,
+     "more": false
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "Footy",
+     "url": "https://calendar.example.com/footy.ics",
+     "share": "people:per_kavU2xJl=edit"
+    },
+    "status": 200,
+    "answer": {
+     "id": "cal_hrCmsyUqLV9G",
+     "share": "people:per_kavU2xJl=view",
+     "owner": "per_AFl3uXEw",
+     "ok": true,
+     "count": 1
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/sync?c=calendars&since=0&limit=500",
+    "request": null,
+    "status": 200,
+    "answer": {
+     "changes": [
+      {
+       "c": "calendars",
+       "id": "cal_R-OOsyUDoIMt",
+       "rev": 1,
+       "owner": "per_TT4js_-T",
+       "share": "household:view",
+       "deleted": false,
+       "updated": 1797106822268,
+       "data": {
+        "name": "School terms",
+        "color": "#112233",
+        "kind": "link",
+        "refresh": "daily"
+       }
+      },
+      {
+       "c": "calendars",
+       "id": "cal_hrCmsyUqLV9G",
+       "rev": 3,
+       "owner": "per_AFl3uXEw",
+       "share": "people:per_kavU2xJl=view",
+       "deleted": false,
+       "updated": 1797106822455,
+       "data": {
+        "name": "Footy",
+        "color": "#F2B53A",
+        "kind": "link",
+        "url": "https://calendar.example.com/footy.ics",
+        "refresh": "daily"
+       }
+      }
+     ],
+     "until": 3,
+     "more": false
+    }
+   },
+   {
+    "method": "PATCH",
+    "path": "/api/v1/links/cal_hrCmsyUqLV9G",
+    "request": {
+     "name": "Mine"
+    },
+    "status": 403,
+    "answer": {
+     "error": "not-owner",
+     "message": "Only whoever added a calendar link can change or remove it."
+    }
+   },
+   {
+    "method": "DELETE",
+    "path": "/api/v1/links/cal_hrCmsyUqLV9G",
+    "request": null,
+    "status": 403,
+    "answer": {
+     "error": "not-owner",
+     "message": "Only whoever added a calendar link can change or remove it."
+    }
+   },
+   {
+    "method": "PATCH",
+    "path": "/api/v1/links/cal_hrCmsyUqLV9G",
+    "request": {
+     "name": "x"
+    },
+    "status": 404,
+    "answer": {
+     "error": "not-found",
+     "message": "That calendar link isn't on this server."
+    }
+   },
+   {
+    "method": "PATCH",
+    "path": "/api/v1/links/cal_hrCmsyUqLV9G",
+    "request": {
+     "name": "Footy fixtures",
+     "refresh": "hourly"
+    },
+    "status": 200,
+    "answer": {
+     "ok": true,
+     "rev": 5,
+     "share": "people:per_kavU2xJl=view"
+    }
+   },
+   {
+    "method": "PATCH",
+    "path": "/api/v1/links/cal_hrCmsyUqLV9G",
+    "request": {
+     "refresh": "every minute"
+    },
+    "status": 400,
+    "answer": {
+     "error": "refresh",
+     "message": "Pick hourly, daily or weekly."
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/sync?c=calendars&since=0&limit=500",
+    "request": null,
+    "status": 200,
+    "answer": {
+     "changes": [
+      {
+       "c": "calendars",
+       "id": "cal_R-OOsyUDoIMt",
+       "rev": 1,
+       "owner": "per_TT4js_-T",
+       "share": "household:view",
+       "deleted": false,
+       "updated": 1797106822268,
+       "data": {
+        "name": "School terms",
+        "color": "#112233",
+        "kind": "link",
+        "refresh": "daily"
+       }
+      },
+      {
+       "c": "calendars",
+       "id": "cal_hrCmsyUqLV9G",
+       "rev": 5,
+       "owner": "per_AFl3uXEw",
+       "share": "people:per_kavU2xJl=view",
+       "deleted": false,
+       "updated": 1797106822630,
+       "data": {
+        "name": "Footy fixtures",
+        "color": "#F2B53A",
+        "kind": "link",
+        "url": "https://calendar.example.com/footy.ics",
+        "refresh": "hourly"
+       }
+      }
+     ],
+     "until": 5,
+     "more": false
+    }
+   },
+   {
+    "method": "DELETE",
+    "path": "/api/v1/links/cal_hrCmsyUqLV9G",
+    "request": null,
+    "status": 200,
+    "answer": {
+     "ok": true,
+     "events": 1
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/sync?c=calendars&since=0&limit=500",
+    "request": null,
+    "status": 200,
+    "answer": {
+     "changes": [
+      {
+       "c": "calendars",
+       "id": "cal_R-OOsyUDoIMt",
+       "rev": 1,
+       "owner": "per_TT4js_-T",
+       "share": "household:view",
+       "deleted": false,
+       "updated": 1797106822268,
+       "data": {
+        "name": "School terms",
+        "color": "#112233",
+        "kind": "link",
+        "refresh": "daily"
+       }
+      },
+      {
+       "c": "calendars",
+       "id": "cal_hrCmsyUqLV9G",
+       "rev": 7,
+       "owner": "per_AFl3uXEw",
+       "share": "people:per_kavU2xJl=view",
+       "deleted": true,
+       "updated": 1797106822685,
+       "data": null
+      }
+     ],
+     "until": 7,
+     "more": false
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "Nas",
+     "url": "http://127.0.0.1:8123/cal.ics"
+    },
+    "status": 400,
+    "answer": {
+     "error": "link-address",
+     "message": "Couldn't get that calendar. Check the link: it has to be a public address on the internet (an admin can add links to things on your home network)."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "Nas",
+     "url": "http://192.168.1.5/cal.ics"
+    },
+    "status": 400,
+    "answer": {
+     "error": "link-address",
+     "message": "Couldn't get that calendar. Check the link: it has to be a public address on the internet (an admin can add links to things on your home network)."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "Nas",
+     "url": "http://nas.local/cal.ics"
+    },
+    "status": 400,
+    "answer": {
+     "error": "link-address",
+     "message": "Couldn't get that calendar. Check the link: it has to be a public address on the internet (an admin can add links to things on your home network)."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "Nas",
+     "url": "http://localhost/cal.ics"
+    },
+    "status": 400,
+    "answer": {
+     "error": "link-address",
+     "message": "Couldn't get that calendar. Check the link: it has to be a public address on the internet (an admin can add links to things on your home network)."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "Nas",
+     "url": "http://[::1]/x.ics"
+    },
+    "status": 400,
+    "answer": {
+     "error": "link-address",
+     "message": "Couldn't get that calendar. Check the link: it has to be a public address on the internet (an admin can add links to things on your home network)."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "Nas",
+     "url": "http://169.254.169.254/latest"
+    },
+    "status": 400,
+    "answer": {
+     "error": "link-address",
+     "message": "Couldn't get that calendar. Check the link: it has to be a public address on the internet (an admin can add links to things on your home network)."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "x",
+     "url": "ftp://calendar.example.com/a.ics"
+    },
+    "status": 400,
+    "answer": {
+     "error": "link-url",
+     "message": "Use an https://, http:// or webcal:// link to a calendar."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "Home",
+     "url": "http://calendar.example.com/home.ics",
+     "owner": "household"
+    },
+    "status": 200,
+    "answer": {
+     "id": "cal_3PiYCHvPG7OA",
+     "share": "household:view",
+     "owner": "household",
+     "ok": true,
+     "count": 1
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "L0",
+     "url": "https://calendar.example.com/a.ics",
+     "share": "private"
+    },
+    "status": 200,
+    "answer": {
+     "id": "cal_PiDGlX9nD_iV",
+     "share": "private",
+     "owner": "per_jkmPDhhU",
+     "ok": true,
+     "count": 1
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "L1",
+     "url": "https://calendar.example.com/a.ics",
+     "share": "private"
+    },
+    "status": 200,
+    "answer": {
+     "id": "cal_tfdaludHWA6W",
+     "share": "private",
+     "owner": "per_jkmPDhhU",
+     "ok": true,
+     "count": 1
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "L2",
+     "url": "https://calendar.example.com/a.ics",
+     "share": "private"
+    },
+    "status": 200,
+    "answer": {
+     "id": "cal_HEfKPA0ssTH_",
+     "share": "private",
+     "owner": "per_jkmPDhhU",
+     "ok": true,
+     "count": 1
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "L3",
+     "url": "https://calendar.example.com/a.ics",
+     "share": "private"
+    },
+    "status": 200,
+    "answer": {
+     "id": "cal_jDrORRo-2Ngh",
+     "share": "private",
+     "owner": "per_jkmPDhhU",
+     "ok": true,
+     "count": 1
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "L4",
+     "url": "https://calendar.example.com/a.ics",
+     "share": "private"
+    },
+    "status": 200,
+    "answer": {
+     "id": "cal_ZQfF95oa4ua-",
+     "share": "private",
+     "owner": "per_jkmPDhhU",
+     "ok": true,
+     "count": 1
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "L5",
+     "url": "https://calendar.example.com/a.ics",
+     "share": "private"
+    },
+    "status": 200,
+    "answer": {
+     "id": "cal_vQtFe-pD2nBQ",
+     "share": "private",
+     "owner": "per_jkmPDhhU",
+     "ok": true,
+     "count": 1
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "L6",
+     "url": "https://calendar.example.com/a.ics",
+     "share": "private"
+    },
+    "status": 200,
+    "answer": {
+     "id": "cal_I43ESt4uTdYY",
+     "share": "private",
+     "owner": "per_jkmPDhhU",
+     "ok": true,
+     "count": 1
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "L7",
+     "url": "https://calendar.example.com/a.ics",
+     "share": "private"
+    },
+    "status": 200,
+    "answer": {
+     "id": "cal_XjLZY9tguYsq",
+     "share": "private",
+     "owner": "per_jkmPDhhU",
+     "ok": true,
+     "count": 1
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "L8",
+     "url": "https://calendar.example.com/a.ics",
+     "share": "private"
+    },
+    "status": 200,
+    "answer": {
+     "id": "cal_vt36ySCzbC4Z",
+     "share": "private",
+     "owner": "per_jkmPDhhU",
+     "ok": true,
+     "count": 1
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "L9",
+     "url": "https://calendar.example.com/a.ics",
+     "share": "private"
+    },
+    "status": 200,
+    "answer": {
+     "id": "cal_O_GgYTFWrrME",
+     "share": "private",
+     "owner": "per_jkmPDhhU",
+     "ok": true,
+     "count": 1
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "L10",
+     "url": "https://calendar.example.com/a.ics",
+     "share": "private"
+    },
+    "status": 200,
+    "answer": {
+     "id": "cal_WiplubjFTnfm",
+     "share": "private",
+     "owner": "per_jkmPDhhU",
+     "ok": true,
+     "count": 1
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "L11",
+     "url": "https://calendar.example.com/a.ics",
+     "share": "private"
+    },
+    "status": 200,
+    "answer": {
+     "id": "cal_8FT9UenuWNqk",
+     "share": "private",
+     "owner": "per_jkmPDhhU",
+     "ok": true,
+     "count": 1
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "L12",
+     "url": "https://calendar.example.com/a.ics",
+     "share": "private"
+    },
+    "status": 200,
+    "answer": {
+     "id": "cal_xFTwyzw5Bh2E",
+     "share": "private",
+     "owner": "per_jkmPDhhU",
+     "ok": true,
+     "count": 1
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "L13",
+     "url": "https://calendar.example.com/a.ics",
+     "share": "private"
+    },
+    "status": 200,
+    "answer": {
+     "id": "cal_GhoV3jeMZXvc",
+     "share": "private",
+     "owner": "per_jkmPDhhU",
+     "ok": true,
+     "count": 1
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "L14",
+     "url": "https://calendar.example.com/a.ics",
+     "share": "private"
+    },
+    "status": 200,
+    "answer": {
+     "id": "cal_E-7BmuiasEak",
+     "share": "private",
+     "owner": "per_jkmPDhhU",
+     "ok": true,
+     "count": 1
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "L15",
+     "url": "https://calendar.example.com/a.ics",
+     "share": "private"
+    },
+    "status": 200,
+    "answer": {
+     "id": "cal_BHJFVa5OGJVT",
+     "share": "private",
+     "owner": "per_jkmPDhhU",
+     "ok": true,
+     "count": 1
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "L16",
+     "url": "https://calendar.example.com/a.ics",
+     "share": "private"
+    },
+    "status": 200,
+    "answer": {
+     "id": "cal_tvu-d5p55jhn",
+     "share": "private",
+     "owner": "per_jkmPDhhU",
+     "ok": true,
+     "count": 1
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "L17",
+     "url": "https://calendar.example.com/a.ics",
+     "share": "private"
+    },
+    "status": 200,
+    "answer": {
+     "id": "cal_9ex3TS5LRCw8",
+     "share": "private",
+     "owner": "per_jkmPDhhU",
+     "ok": true,
+     "count": 1
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "L18",
+     "url": "https://calendar.example.com/a.ics",
+     "share": "private"
+    },
+    "status": 200,
+    "answer": {
+     "id": "cal_tYMDh3yo-uRl",
+     "share": "private",
+     "owner": "per_jkmPDhhU",
+     "ok": true,
+     "count": 1
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "L19",
+     "url": "https://calendar.example.com/a.ics",
+     "share": "private"
+    },
+    "status": 200,
+    "answer": {
+     "id": "cal_MproJBzWvazm",
+     "share": "private",
+     "owner": "per_jkmPDhhU",
+     "ok": true,
+     "count": 1
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "One more",
+     "url": "https://calendar.example.com/b.ics"
+    },
+    "status": 409,
+    "answer": {
+     "error": "too-many",
+     "message": "You have 20 calendar links on the server already. Remove one to add another."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "Fast",
+     "url": "https://calendar.example.com/c.ics",
+     "refresh": "minutely"
+    },
+    "status": 400,
+    "answer": {
+     "error": "refresh",
+     "message": "Pick hourly, daily or weekly."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/links",
+    "request": {
+     "name": "Bin days",
+     "url": "https://calendar.example.com/bins.ics",
+     "share": "household"
+    },
+    "status": 200,
+    "answer": {
+     "id": "cal_0k1xU1AcLumT",
+     "share": "household:view",
+     "owner": "per_BL0VyTla",
+     "ok": true,
+     "count": 1
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/sync?c=calendars&since=0",
+    "request": null,
+    "status": 200,
+    "answer": {
+     "changes": [
+      {
+       "c": "calendars",
+       "id": "cal_R-OOsyUDoIMt",
+       "rev": 1,
+       "owner": "per_TT4js_-T",
+       "share": "household:view",
+       "deleted": false,
+       "updated": 1797106822268,
+       "data": {
+        "name": "School terms",
+        "color": "#112233",
+        "kind": "link",
+        "refresh": "daily"
+       }
+      },
+      {
+       "c": "calendars",
+       "id": "cal_3PiYCHvPG7OA",
+       "rev": 8,
+       "owner": "household",
+       "share": "household:view",
+       "deleted": false,
+       "updated": 1797106822898,
+       "data": {
+        "name": "Home",
+        "color": "#F2B53A",
+        "kind": "link",
+        "refresh": "daily"
+       }
+      },
+      {
+       "c": "calendars",
+       "id": "cal_0k1xU1AcLumT",
+       "rev": 50,
+       "owner": "per_BL0VyTla",
+       "share": "household:view",
+       "deleted": false,
+       "updated": 1797178823671,
+       "data": {
+        "name": "Bin days",
+        "color": "#F2B53A",
+        "kind": "link",
+        "refresh": "daily"
+       }
+      }
+     ],
+     "until": 50,
+     "more": false
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/sync",
+    "request": {
+     "lastWins": false,
+     "changes": [
+      {
+       "c": "calendars",
+       "id": "dev_N3Bs0BHU.c1",
+       "data": {
+        "name": "Mine"
+       }
+      }
+     ]
+    },
+    "status": 200,
+    "answer": {
+     "results": [
+      {
+       "c": "calendars",
+       "id": "dev_N3Bs0BHU.c1",
+       "ok": true,
+       "rev": 53,
+       "owner": "per_iwGuT3pq",
+       "share": "private"
+      }
+     ],
+     "rev": 53
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/feeds/calendars/dev_N3Bs0BHU.c1",
+    "request": {
+     "expiresDays": 30
+    },
+    "status": 200,
+    "answer": {
+     "token": "rUriLCgV0DPR5gDsRo5VIuK2jylM4D2f",
+     "url": "http://192.168.1.20:8787/api/v1/feed/rUriLCgV0DPR5gDsRo5VIuK2jylM4D2f.ics",
+     "webcal": "webcal://192.168.1.20:8787/api/v1/feed/rUriLCgV0DPR5gDsRo5VIuK2jylM4D2f.ics",
+     "outside": false,
+     "expires": 1799770823805
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/feeds/calendars/dev_N3Bs0BHU.c1",
+    "request": {},
+    "status": 403,
+    "answer": {
+     "error": "share-links-off",
+     "message": "An admin has turned off sharing calendar links for you."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/feeds/calendars/dev_N3Bs0BHU.c1",
+    "request": {},
+    "status": 200,
+    "answer": {
+     "token": "TykLAbZLoDe-ESuenNX0BaO6haDGlY42",
+     "url": "http://192.168.1.20:8787/api/v1/feed/TykLAbZLoDe-ESuenNX0BaO6haDGlY42.ics",
+     "webcal": "webcal://192.168.1.20:8787/api/v1/feed/TykLAbZLoDe-ESuenNX0BaO6haDGlY42.ics",
+     "outside": false,
+     "expires": null
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/sync",
+    "request": {
+     "lastWins": false,
+     "changes": [
+      {
+       "c": "calendars",
+       "id": "dev_PswbAjf_.c1",
+       "data": {
+        "name": "Trip"
+       }
+      }
+     ]
+    },
+    "status": 200,
+    "answer": {
+     "results": [
+      {
+       "c": "calendars",
+       "id": "dev_PswbAjf_.c1",
+       "ok": true,
+       "rev": 1,
+       "owner": "per_Txooz8YS",
+       "share": "private"
+      }
+     ],
+     "rev": 1
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/feeds/calendars/dev_PswbAjf_.c1",
+    "request": {
+     "expiresDays": 1
+    },
+    "status": 200,
+    "answer": {
+     "token": "7pZqz7N27x8yblrdFlzlvnXxRVzc6-b5",
+     "url": "http://192.168.1.20:8787/api/v1/feed/7pZqz7N27x8yblrdFlzlvnXxRVzc6-b5.ics",
+     "webcal": "webcal://192.168.1.20:8787/api/v1/feed/7pZqz7N27x8yblrdFlzlvnXxRVzc6-b5.ics",
+     "outside": false,
+     "expires": 1797193223972
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/feeds/calendars/dev_PswbAjf_.c1",
+    "request": null,
+    "status": 200,
+    "answer": {
+     "token": null
+    }
+   }
+  ],
+  "v022": [
+   {
+    "method": "GET",
+    "path": "/api/v1/hello?app=notes",
+    "request": null,
+    "status": 200,
+    "answer": {
+     "serverId": "srv_9Y-kTZg7P1OkrV_C",
+     "version": "0.22.0",
+     "box": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEhS-wQrzp1N9E5ehbkj8vx8FT3Gd1o0DSlbR4SZW1valKxoWmOFCy8rr_eWZuhQIWW9Nb4Fhgk3x8k0nE2bz52Q",
+     "house": "Home",
+     "you": {
+      "device": "dev_O94eav9TVna7",
+      "prefix": "dev_O94eav9T.",
+      "deviceName": "Declan's phone",
+      "person": {
+       "id": "per_iwf2kI0j",
+       "name": "Declan",
+       "admin": false,
+       "hasPassphrase": false,
+       "gone": null,
+       "deleteAt": null
+      },
+      "apps": [
+       {
+        "app": "notes",
+        "version": "0.20.0",
+        "synced": null
+       },
+       {
+        "app": "org.plentysoftware.restock",
+        "version": "1.4.0",
+        "synced": null
+       }
+      ]
+     },
+     "restore": [],
+     "people": [
+      {
+       "id": "per_tU39XJUL",
+       "name": "Alice",
+       "admin": true,
+       "hasPassphrase": true,
+       "gone": null,
+       "deleteAt": null
+      },
+      {
+       "id": "per_iwf2kI0j",
+       "name": "Declan",
+       "admin": false,
+       "hasPassphrase": false,
+       "gone": null,
+       "deleteAt": null
+      }
+     ],
+     "addresses": {
+      "home": "http://192.168.1.20:8787",
+      "away": null
+     },
+     "rev": 0,
+     "collections": [
+      "contacts",
+      "calls",
+      "messages",
+      "calendars",
+      "events",
+      "notes",
+      "todo",
+      "places",
+      "tracks",
+      "settings",
+      "alarms",
+      "recordings",
+      "wallet",
+      "recipes",
+      "mealplan",
+      "warranties",
+      "photoshares",
+      "planthomes",
+      "plants",
+      "weather",
+      "mailsettings",
+      "budget",
+      "pricetracker"
+     ],
+     "backups": {
+      "keepMonths": 3
+     },
+     "homeAssistant": {
+      "connected": false
+     },
+     "maps": {
+      "preferServer": true
+     },
+     "signing": {
+      "versions": [
+       1,
+       2
+      ],
+      "yours": 2
+     },
+     "features": [
+      "weather",
+      "mailsettings",
+      "parcels",
+      "ha-control",
+      "music-accounts",
+      "nowplaying",
+      "links",
+      "history-names",
+      "call-notes",
+      "keep-left-out",
+      "feed-expiry",
+      "container-delete",
+      "budget",
+      "parcel-limits",
+      "parcel-share-body",
+      "budget-receipt-photos",
+      "pricetracker",
+      "app-switches",
+      "public-links",
+      "settings-copy",
+      "restock-join",
+      "mine"
+     ],
+     "apps": {
+      "calendar": true,
+      "notes": true,
+      "todo": true,
+      "talk": true,
+      "restock": true,
+      "recipes": true,
+      "wallet": true,
+      "budget": true,
+      "pricetracker": true,
+      "music": true,
+      "maps": true,
+      "plants": true,
+      "clock": true,
+      "recorder": true,
+      "warranty": true,
+      "weather": true,
+      "mail": true,
+      "files": true,
+      "gallery": true
+     },
+     "limits": {
+      "parcels": {
+       "maxBytes": 2147483648,
+       "perPersonBytes": 10737418240
+      }
+     }
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/join-codes",
+    "request": {
+     "apps": [
+      "org.plentysoftware.todo",
+      "org.plentysoftware.restock"
+     ]
+    },
+    "status": 200,
+    "answer": {
+     "codes": {
+      "org.plentysoftware.todo": "plentyconnect://join?s=srv_9Y-kTZg7P1OkrV_C&c=GhR0ApCE-qGoO6FOt-7s5_xb&k=g_nqIoDGVdo2a2xsa80vyCJLOUo9ppcznIwbpn_cSao&h=http%3A%2F%2F192.168.1.20%3A8787",
+      "org.plentysoftware.restock": "plentyconnect://join?s=srv_9Y-kTZg7P1OkrV_C&c=6vVVfCpTThOxWFuyk0PVZSjt&k=g_nqIoDGVdo2a2xsa80vyCJLOUo9ppcznIwbpn_cSao&h=http%3A%2F%2F192.168.1.20%3A8787"
+     }
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/leave",
+    "request": {},
+    "status": 200,
+    "answer": {
+     "ok": true,
+     "left": [
+      "org.plentysoftware.restock"
+     ]
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/hello?app=notes",
+    "request": null,
+    "status": 200,
+    "answer": {
+     "serverId": "srv_9Y-kTZg7P1OkrV_C",
+     "version": "0.22.0",
+     "box": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEhS-wQrzp1N9E5ehbkj8vx8FT3Gd1o0DSlbR4SZW1valKxoWmOFCy8rr_eWZuhQIWW9Nb4Fhgk3x8k0nE2bz52Q",
+     "house": "Home",
+     "you": {
+      "device": "dev_FV67sVc2DAeW",
+      "prefix": "dev_FV67sVc2.",
+      "deviceName": "Mina's phone",
+      "person": {
+       "id": "per_9OFXpL-V",
+       "name": "Mina",
+       "admin": false,
+       "hasPassphrase": false,
+       "gone": null,
+       "deleteAt": null
+      },
+      "apps": [
+       {
+        "app": "notes",
+        "version": "0.20.0",
+        "synced": null
+       }
+      ]
+     },
+     "restore": [],
+     "people": [
+      {
+       "id": "per_tU39XJUL",
+       "name": "Alice",
+       "admin": true,
+       "hasPassphrase": true,
+       "gone": null,
+       "deleteAt": null
+      },
+      {
+       "id": "per_iwf2kI0j",
+       "name": "Declan",
+       "admin": false,
+       "hasPassphrase": false,
+       "gone": null,
+       "deleteAt": null
+      },
+      {
+       "id": "per_9OFXpL-V",
+       "name": "Mina",
+       "admin": false,
+       "hasPassphrase": false,
+       "gone": null,
+       "deleteAt": null
+      },
+      {
+       "id": "per_jKUh_8LG",
+       "name": "Bodhi",
+       "admin": false,
+       "hasPassphrase": false,
+       "gone": null,
+       "deleteAt": null
+      }
+     ],
+     "addresses": {
+      "home": "http://192.168.1.20:8787",
+      "away": null
+     },
+     "rev": 0,
+     "collections": [
+      "contacts",
+      "calls",
+      "messages",
+      "calendars",
+      "events",
+      "notes",
+      "todo",
+      "places",
+      "tracks",
+      "settings",
+      "alarms",
+      "recordings",
+      "wallet",
+      "recipes",
+      "mealplan",
+      "warranties",
+      "photoshares",
+      "planthomes",
+      "plants",
+      "weather",
+      "mailsettings",
+      "budget",
+      "pricetracker"
+     ],
+     "backups": {
+      "keepMonths": 3
+     },
+     "homeAssistant": {
+      "connected": false
+     },
+     "maps": {
+      "preferServer": true
+     },
+     "signing": {
+      "versions": [
+       1,
+       2
+      ],
+      "yours": 2
+     },
+     "features": [
+      "weather",
+      "mailsettings",
+      "parcels",
+      "ha-control",
+      "music-accounts",
+      "nowplaying",
+      "links",
+      "history-names",
+      "call-notes",
+      "keep-left-out",
+      "feed-expiry",
+      "container-delete",
+      "budget",
+      "parcel-limits",
+      "parcel-share-body",
+      "budget-receipt-photos",
+      "pricetracker",
+      "app-switches",
+      "public-links",
+      "settings-copy",
+      "restock-join",
+      "mine"
+     ],
+     "apps": {
+      "calendar": true,
+      "notes": true,
+      "todo": true,
+      "talk": true,
+      "restock": true,
+      "recipes": true,
+      "wallet": true,
+      "budget": true,
+      "pricetracker": true,
+      "music": true,
+      "maps": true,
+      "plants": true,
+      "clock": true,
+      "recorder": true,
+      "warranty": true,
+      "weather": true,
+      "mail": true,
+      "files": true,
+      "gallery": true
+     },
+     "limits": {
+      "parcels": {
+       "maxBytes": 2147483648,
+       "perPersonBytes": 10737418240
+      }
+     }
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/sync",
+    "request": {
+     "lastWins": false,
+     "changes": [
+      {
+       "c": "notes",
+       "id": "dev_FV67sVc2..note1",
+       "base": 0,
+       "data": {
+        "title": "Shed list",
+        "text": "hinges"
+       }
+      }
+     ]
+    },
+    "status": 200,
+    "answer": {
+     "results": [
+      {
+       "c": "notes",
+       "id": "dev_FV67sVc2..note1",
+       "ok": true,
+       "rev": 1,
+       "owner": "per_9OFXpL-V",
+       "share": "private"
+      }
+     ],
+     "rev": 1
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/hello?app=notes",
+    "request": null,
+    "status": 200,
+    "answer": {
+     "serverId": "srv_9Y-kTZg7P1OkrV_C",
+     "version": "0.22.0",
+     "box": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEhS-wQrzp1N9E5ehbkj8vx8FT3Gd1o0DSlbR4SZW1valKxoWmOFCy8rr_eWZuhQIWW9Nb4Fhgk3x8k0nE2bz52Q",
+     "house": "Home",
+     "you": {
+      "device": "dev_-25KiHb3curX",
+      "prefix": "dev_-25KiHb3.",
+      "deviceName": "Bodhi's phone",
+      "person": {
+       "id": "per_jKUh_8LG",
+       "name": "Bodhi",
+       "admin": false,
+       "hasPassphrase": false,
+       "gone": null,
+       "deleteAt": null
+      },
+      "apps": [
+       {
+        "app": "notes",
+        "version": "0.20.0",
+        "synced": null
+       }
+      ]
+     },
+     "restore": [],
+     "people": [
+      {
+       "id": "per_tU39XJUL",
+       "name": "Alice",
+       "admin": true,
+       "hasPassphrase": true,
+       "gone": null,
+       "deleteAt": null
+      },
+      {
+       "id": "per_iwf2kI0j",
+       "name": "Declan",
+       "admin": false,
+       "hasPassphrase": false,
+       "gone": null,
+       "deleteAt": null
+      },
+      {
+       "id": "per_9OFXpL-V",
+       "name": "Mina",
+       "admin": false,
+       "hasPassphrase": false,
+       "gone": null,
+       "deleteAt": null
+      },
+      {
+       "id": "per_jKUh_8LG",
+       "name": "Bodhi",
+       "admin": false,
+       "hasPassphrase": false,
+       "gone": null,
+       "deleteAt": null
+      }
+     ],
+     "addresses": {
+      "home": "http://192.168.1.20:8787",
+      "away": null
+     },
+     "rev": 1,
+     "collections": [
+      "contacts",
+      "calls",
+      "messages",
+      "calendars",
+      "events",
+      "notes",
+      "todo",
+      "places",
+      "tracks",
+      "settings",
+      "alarms",
+      "recordings",
+      "wallet",
+      "recipes",
+      "mealplan",
+      "warranties",
+      "photoshares",
+      "planthomes",
+      "plants",
+      "weather",
+      "mailsettings",
+      "budget",
+      "pricetracker"
+     ],
+     "backups": {
+      "keepMonths": 3
+     },
+     "homeAssistant": {
+      "connected": false
+     },
+     "maps": {
+      "preferServer": true
+     },
+     "signing": {
+      "versions": [
+       1,
+       2
+      ],
+      "yours": 2
+     },
+     "features": [
+      "weather",
+      "mailsettings",
+      "parcels",
+      "ha-control",
+      "music-accounts",
+      "nowplaying",
+      "links",
+      "history-names",
+      "call-notes",
+      "keep-left-out",
+      "feed-expiry",
+      "container-delete",
+      "budget",
+      "parcel-limits",
+      "parcel-share-body",
+      "budget-receipt-photos",
+      "pricetracker",
+      "app-switches",
+      "public-links",
+      "settings-copy",
+      "restock-join",
+      "mine"
+     ],
+     "apps": {
+      "calendar": true,
+      "notes": true,
+      "todo": true,
+      "talk": true,
+      "restock": true,
+      "recipes": true,
+      "wallet": true,
+      "budget": true,
+      "pricetracker": true,
+      "music": true,
+      "maps": true,
+      "plants": true,
+      "clock": true,
+      "recorder": true,
+      "warranty": true,
+      "weather": true,
+      "mail": true,
+      "files": true,
+      "gallery": true
+     },
+     "limits": {
+      "parcels": {
+       "maxBytes": 2147483648,
+       "perPersonBytes": 10737418240
+      }
+     }
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/sync",
+    "request": {
+     "lastWins": false,
+     "changes": [
+      {
+       "c": "notes",
+       "id": "dev_-25KiHb3..note2",
+       "base": 0,
+       "data": {
+        "title": "Bodhi note",
+        "text": "x"
+       }
+      }
+     ]
+    },
+    "status": 200,
+    "answer": {
+     "results": [
+      {
+       "c": "notes",
+       "id": "dev_-25KiHb3..note2",
+       "ok": true,
+       "rev": 2,
+       "owner": "per_jKUh_8LG",
+       "share": "private"
+      }
+     ],
+     "rev": 2
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/sync",
+    "request": {
+     "lastWins": true,
+     "changes": [
+      {
+       "c": "notes",
+       "id": "dev_FV67sVc2..note1",
+       "base": 1,
+       "deleted": true
+      }
+     ]
+    },
+    "status": 200,
+    "answer": {
+     "results": [
+      {
+       "c": "notes",
+       "id": "dev_FV67sVc2..note1",
+       "ok": true,
+       "rev": 3,
+       "owner": "per_9OFXpL-V",
+       "share": "private"
+      }
+     ],
+     "rev": 3
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/sync",
+    "request": {
+     "lastWins": true,
+     "changes": [
+      {
+       "c": "notes",
+       "id": "dev_-25KiHb3..note2",
+       "base": 1,
+       "deleted": true
+      }
+     ]
+    },
+    "status": 200,
+    "answer": {
+     "results": [
+      {
+       "c": "notes",
+       "id": "dev_-25KiHb3..note2",
+       "ok": true,
+       "rev": 4,
+       "owner": "per_jKUh_8LG",
+       "share": "private",
+       "replaced": true
+      }
+     ],
+     "rev": 4
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/mine/deleted",
+    "request": null,
+    "status": 200,
+    "answer": {
+     "items": [
+      {
+       "c": "notes",
+       "id": "dev_FV67sVc2..note1",
+       "name": "Shed list",
+       "hidden": false,
+       "kind": "Notes",
+       "deleted": 1797106824050
+      }
+     ],
+     "days": 30
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/mine/deleted/restore",
+    "request": {
+     "c": "notes",
+     "id": "dev_FV67sVc2..note1"
+    },
+    "status": 404,
+    "answer": {
+     "error": "not-kept",
+     "message": "There's no copy of that to put back (copies are kept for 30 days)."
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/mine/deleted/restore",
+    "request": {
+     "c": "notes",
+     "id": "dev_FV67sVc2..note1"
+    },
+    "status": 200,
+    "answer": {
+     "ok": true,
+     "back": [
+      {
+       "c": "notes",
+       "id": "dev_FV67sVc2..note1"
+      }
+     ]
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/mine/deleted",
+    "request": null,
+    "status": 200,
+    "answer": {
+     "items": [],
+     "days": 30
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/mine/download/notes",
+    "request": {},
+    "status": 200,
+    "answer": null
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/mine/download/all",
+    "request": null,
+    "status": 200,
+    "answer": null
+   },
+   {
+    "method": "GET",
+    "path": "/api/v1/hello?app=notes",
+    "request": null,
+    "status": 200,
+    "answer": {
+     "serverId": "srv_9Y-kTZg7P1OkrV_C",
+     "version": "0.22.0",
+     "box": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEhS-wQrzp1N9E5ehbkj8vx8FT3Gd1o0DSlbR4SZW1valKxoWmOFCy8rr_eWZuhQIWW9Nb4Fhgk3x8k0nE2bz52Q",
+     "house": "Home",
+     "you": {
+      "device": "dev_FV67sVc2DAeW",
+      "prefix": "dev_FV67sVc2.",
+      "deviceName": "Mina's phone",
+      "person": {
+       "id": "per_9OFXpL-V",
+       "name": "Mina",
+       "admin": false,
+       "hasPassphrase": false,
+       "gone": null,
+       "deleteAt": null
+      },
+      "apps": [
+       {
+        "app": "notes",
+        "version": "0.20.0",
+        "synced": 1797106824050
+       }
+      ]
+     },
+     "restore": [],
+     "people": [
+      {
+       "id": "per_tU39XJUL",
+       "name": "Alice",
+       "admin": true,
+       "hasPassphrase": true,
+       "gone": null,
+       "deleteAt": null
+      },
+      {
+       "id": "per_iwf2kI0j",
+       "name": "Declan",
+       "admin": false,
+       "hasPassphrase": false,
+       "gone": null,
+       "deleteAt": null
+      },
+      {
+       "id": "per_9OFXpL-V",
+       "name": "Mina",
+       "admin": false,
+       "hasPassphrase": false,
+       "gone": null,
+       "deleteAt": null
+      },
+      {
+       "id": "per_jKUh_8LG",
+       "name": "Bodhi",
+       "admin": false,
+       "hasPassphrase": false,
+       "gone": null,
+       "deleteAt": null
+      }
+     ],
+     "addresses": {
+      "home": "http://192.168.1.20:8787",
+      "away": null
+     },
+     "rev": 5,
+     "collections": [
+      "contacts",
+      "calls",
+      "messages",
+      "calendars",
+      "events",
+      "notes",
+      "todo",
+      "places",
+      "tracks",
+      "settings",
+      "alarms",
+      "recordings",
+      "wallet",
+      "recipes",
+      "mealplan",
+      "warranties",
+      "photoshares",
+      "planthomes",
+      "plants",
+      "weather",
+      "mailsettings",
+      "budget",
+      "pricetracker"
+     ],
+     "backups": {
+      "keepMonths": 3
+     },
+     "homeAssistant": {
+      "connected": false
+     },
+     "maps": {
+      "preferServer": true
+     },
+     "signing": {
+      "versions": [
+       1,
+       2
+      ],
+      "yours": 2
+     },
+     "features": [
+      "weather",
+      "mailsettings",
+      "parcels",
+      "ha-control",
+      "music-accounts",
+      "nowplaying",
+      "links",
+      "history-names",
+      "call-notes",
+      "keep-left-out",
+      "feed-expiry",
+      "container-delete",
+      "budget",
+      "parcel-limits",
+      "parcel-share-body",
+      "budget-receipt-photos",
+      "pricetracker",
+      "app-switches",
+      "public-links",
+      "settings-copy",
+      "restock-join",
+      "mine"
+     ],
+     "apps": {
+      "calendar": true,
+      "notes": true,
+      "todo": true,
+      "talk": true,
+      "restock": true,
+      "recipes": true,
+      "wallet": true,
+      "budget": true,
+      "pricetracker": true,
+      "music": true,
+      "maps": true,
+      "plants": true,
+      "clock": true,
+      "recorder": true,
+      "warranty": true,
+      "weather": true,
+      "mail": true,
+      "files": true,
+      "gallery": true
+     },
+     "limits": {
+      "parcels": {
+       "maxBytes": 2147483648,
+       "perPersonBytes": 10737418240
+      }
+     }
+    }
+   }
+  ]
+ }
+}
