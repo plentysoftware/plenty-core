@@ -22,6 +22,8 @@ pub trait DeviceKey: Send + Sync {
     fn public_spki(&self) -> Vec<u8>;
     /// ECDSA P-256 / SHA-256 signature over `message`, DER encoded.
     fn sign(&self, message: &[u8]) -> Result<Vec<u8>, CryptoError>;
+    /// Forgets the key (leaving a server). The shell deletes it from the Keystore or Keychain.
+    fn forget(&self) {}
 }
 
 /// base64url(sha256(body)): what a signature covers for the body.

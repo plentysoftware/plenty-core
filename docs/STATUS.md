@@ -22,7 +22,8 @@ _Rule 13 in the working notes: I decide and keep going; each decision here with 
 - 13 Dec: Black-box conversions paused at 17 of 29 (12 heavy files left) to build the Rust crates. Why: the suite passes both ways, and the crates are Plenty Core itself. Draft PR #2 so CI runs both ways.
 - 13 Dec: Shared-gap rule in the working notes (rule 14) and Standard 2.4.0; guide 1.4.0 and starter 2.4.0 brought into line. Why: the guide had no rule to raise an app's Core pin; the starter's named link was stale.
 - 13 Dec: "Merging into main" means merging a branch; Plenty Core's own commits to its `main` carry on. Why: how this repo has always worked.
-- 13 Dec: `SyncSource`, `Ledger` and `FileHash` live in `plenty-model`, not `plenty-sync`; `SyncSource` gains `base_rev` (and `sent`). Why: guide §10 has the store implement sync's traits, but §4 says the store depends only on the model; this keeps both true. Push needs the server's rev for `base`, and to record it afterwards.
+- 13 Dec: `SyncSource`, `Ledger`, `FileHash` live in `plenty-model` (§4 keeps the store below sync). `SyncSource` is `pending`/`sent(mark)`/`apply`, not marks kept by sync: a change made while sending, or refused, stays waiting; a change waiting here wins over the server's copy. `DeviceKey` gains `forget` (leaving).
+- 13 Dec: HTTP is `ureq` 3 with rustls on **ring** (rustls marks ring as lacking post-quantum exchange; aws-lc-rs needs cmake for Android). Revisit when building for the phone. Rust reads addresses a little more strictly than Java (`10.1`, `user@`): only ever means "use https".
 - 13 Dec: `flate2` (pure-Rust engine) added to `plenty-crypto` for the gzip in folder-sync files and Mail's box. Why: not on the guide's crate list, but those formats need gzip.
 
 ## Held (waiting for Declan's go)

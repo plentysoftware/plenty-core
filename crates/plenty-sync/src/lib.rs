@@ -1,15 +1,45 @@
-//! The client engine: join, hello, push, pull, restore, files, phone-to-phone and folder sync.
+//! The client engine (`docs/PLENTY-CORE.md` §10): joining a Plenty Connect server, the signed and encrypted calls,
+//! home and away addresses, files of any size, and push and pull for an app's records.
 //!
-//! Part of Plenty Core. Nothing is built here yet: see `docs/PLAN.md` for the phases and
-//! `docs/PLENTY-CORE.md` for what belongs in this crate.
+//! Blocking by design: run it on a background thread (the shell schedules it), never the screen's.
+//!
+//! ```
+//! use plenty_sync::link::JoinLink;
+//! assert!(JoinLink::parse("https://example.com").is_none());
+//! ```
 
-/// The name of this crate, so the workspace has something to build and test until the real code lands.
-pub const CRATE: &str = "plenty-sync";
+pub mod client;
+pub mod engine;
+pub mod error;
+pub mod files;
+pub mod http;
+pub mod link;
+pub mod net;
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn has_a_name() {
-        assert_eq!(super::CRATE, "plenty-sync");
+pub use client::{AppInfo, Client};
+pub use engine::{Engine, Report};
+pub use error::SyncError;
+
+/// Time, passed in so tests are exact.
+pub trait Clock: Send + Sync {
+    /// Now, in ms since 1970.
+    fn now_ms(&self) -> i64;
+    /// Waits (between tries).
+    fn sleep_ms(&self, ms: u64);
+}
+
+/// The phone's own clock.
+pub struct SystemClock;
+
+impl Clock for SystemClock {
+    fn now_ms(&self) -> i64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+            .unwrap_or(0)
+    }
+
+    fn sleep_ms(&self, ms: u64) {
+        std::thread::sleep(std::time::Duration::from_millis(ms));
     }
 }

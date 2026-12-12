@@ -44,17 +44,27 @@ impl std::fmt::Display for SourceError {
 
 impl std::error::Error for SourceError {}
 
+/// A change waiting to be sent, with the source's own mark for it (handed back to [SyncSource::sent], so a change
+/// made while it was on its way still counts as waiting).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pending {
+    /// The change, with `base` set to the server's rev the phone has (0 if new).
+    pub change: Change,
+    /// The source's mark for this version of it.
+    pub mark: u64,
+}
+
 /// The app's own records, however it stores them.
 pub trait SyncSource: Send + Sync {
     /// The collections this app syncs.
     fn collections(&self) -> Vec<String>;
-    /// Everything changed on this phone since `mark` (Core keeps the mark), with the mark to keep next.
-    fn changed_since(&self, collection: &str, mark: u64)
-        -> Result<(Vec<Change>, u64), SourceError>;
-    /// A change from the server to apply here. Deletes go to the app's recycle bin.
+    /// Everything in a collection changed on this phone and not yet sent (never anything "on this phone only").
+    fn pending(&self, collection: &str) -> Result<Vec<Pending>, SourceError>;
+    /// The server kept a change at `rev`: it's sent, unless it changed again after `mark`.
+    fn sent(&self, collection: &str, id: &str, rev: i64, mark: u64) -> Result<(), SourceError>;
+    /// A change from the server to apply here. Deletes go to the app's recycle bin; something no longer shared with
+    /// this person (`gone: "unshared"`) goes from the phone. A change waiting to be sent from here wins.
     fn apply(&self, record: &Record) -> Result<(), SourceError>;
-    /// The server's rev for a record this phone holds (0 if new here), to send as `base`.
-    fn base_rev(&self, collection: &str, id: &str) -> Result<i64, SourceError>;
     /// Opens a file to send (streamed).
     fn open_file(&self, hash: &FileHash) -> Result<Box<dyn Read + Send>, SourceError>;
     /// Saves a file that arrived (streamed).

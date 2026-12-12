@@ -1,0 +1,207 @@
+//! What a QR code from the server's web page holds, and the order to try addresses in (the Kotlin
+//! `ConnectProtocol`): `plentyconnect://join?s=<server id>&c=<code>&k=<fingerprint>&h=<home>&a=<away>`.
+//!
+//! ```
+//! use plenty_sync::link::JoinLink;
+//! let l = JoinLink::parse("plentyconnect://join?s=srv_AAAAAAAAAAAAAAAA&c=ABCDEFGHIJKLMNOP&h=http%3A%2F%2F192.168.1.20%3A8787").unwrap();
+//! assert_eq!(l.home.as_deref(), Some("http://192.168.1.20:8787"));
+//! assert!(l.away.is_none());
+//! ```
+
+use crate::net::{is_local, parse_url};
+
+/// What a join QR code holds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JoinLink {
+    /// The server's id (`srv_` and 16 characters).
+    pub server_id: String,
+    /// The one-use join code.
+    pub code: String,
+    /// The address at home, if it's a safe one.
+    pub home: Option<String>,
+    /// The address away from home (always https), if any.
+    pub away: Option<String>,
+    /// The server key's fingerprint (0.2.0 on).
+    pub fingerprint: Option<String>,
+}
+
+fn id_chars(s: &str, min: usize, max: usize) -> bool {
+    (min..=max).contains(&s.len())
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+/// Decodes `%xx` and `+` as a form does; `None` if a `%` isn't followed by two hex digits or the text isn't UTF-8.
+fn form_decode(s: &str) -> Option<String> {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while let Some(&c) = b.get(i) {
+        match c {
+            b'+' => out.push(b' '),
+            b'%' => {
+                let hex = std::str::from_utf8(b.get(i + 1..i + 3)?).ok()?;
+                out.push(u8::from_str_radix(hex, 16).ok()?);
+                i += 2;
+            }
+            _ => out.push(c),
+        }
+        i += 1;
+    }
+    String::from_utf8(out).ok()
+}
+
+/// Encodes text for a query as Java's `URLEncoder` does (space as `+`).
+///
+/// ```
+/// assert_eq!(plenty_sync::link::form_encode("0.1 beta/2"), "0.1+beta%2F2");
+/// ```
+pub fn form_encode(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for b in s.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'.' | b'-' | b'*' | b'_' => {
+                out.push(char::from(b))
+            }
+            b' ' => out.push('+'),
+            _ => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
+}
+
+impl JoinLink {
+    /// Reads a join link, or `None` if it isn't one (or has no address the phone may use).
+    pub fn parse(text: &str) -> Option<JoinLink> {
+        let text = text.trim();
+        if text.chars().any(|c| c.is_whitespace() || c.is_control()) {
+            return None;
+        }
+        let (scheme, after) = text.split_once("://")?;
+        if !scheme.eq_ignore_ascii_case("plentyconnect") {
+            return None;
+        }
+        let (before_query, query) = after.split_once('?')?;
+        let query = query.split('#').next().unwrap_or("");
+        let host = before_query.split('/').next().unwrap_or("");
+        if host != "join" {
+            return None;
+        }
+        let mut q: Vec<(&str, String)> = Vec::new();
+        for part in query.split('&') {
+            let Some(i) = part.find('=') else { continue };
+            if i == 0 {
+                continue;
+            }
+            let (k, v) = part.split_at(i);
+            let v = form_decode(v.get(1..).unwrap_or(""))?;
+            // a key named twice keeps its last value, as Kotlin's toMap does
+            q.retain(|(kk, _)| *kk != k);
+            q.push((k, v));
+        }
+        let get = |k: &str| q.iter().find(|(kk, _)| *kk == k).map(|(_, v)| v.clone());
+        let s = get("s")?;
+        let c = get("c")?;
+        if !(s.starts_with("srv_") && s.len() == 20 && id_chars(&s, 20, 20))
+            || !id_chars(&c, 16, 64)
+        {
+            return None;
+        }
+        let home = get("h").filter(|h| ok_address(h, false));
+        let away = get("a").filter(|a| ok_address(a, true));
+        if home.is_none() && away.is_none() {
+            return None;
+        }
+        let fingerprint = get("k").filter(|k| id_chars(k, 43, 43));
+        Some(JoinLink {
+            server_id: s,
+            code: c,
+            home,
+            away,
+            fingerprint,
+        })
+    }
+}
+
+/// Phones only use http:// at home; away from home is always https://.
+///
+/// ```
+/// use plenty_sync::link::ok_address;
+/// assert!(ok_address("http://192.168.1.20:8787", false));
+/// assert!(!ok_address("http://192.168.1.20:8787", true));
+/// assert!(ok_address("https://home.example.com", true));
+/// ```
+pub fn ok_address(address: &str, away: bool) -> bool {
+    let Some(u) = parse_url(address) else {
+        return false;
+    };
+    if away {
+        u.scheme == "https"
+    } else {
+        u.scheme == "https" || (u.scheme == "http" && is_local(&u.host))
+    }
+}
+
+/// Addresses to try, home first, then away; or the one that worked last time first.
+///
+/// ```
+/// use plenty_sync::link::address_order;
+/// assert_eq!(address_order(Some("h"), Some("a"), Some("a")), vec!["a", "h"]);
+/// ```
+pub fn address_order(
+    home: Option<&str>,
+    away: Option<&str>,
+    last_worked: Option<&str>,
+) -> Vec<String> {
+    let mut all: Vec<String> = Vec::new();
+    for a in [home, away].into_iter().flatten() {
+        if !all.iter().any(|x| x == a) {
+            all.push(a.to_string());
+        }
+    }
+    match last_worked {
+        Some(l) if all.iter().any(|x| x == l) => {
+            let mut out = vec![l.to_string()];
+            out.extend(all.into_iter().filter(|x| x != l));
+            out
+        }
+        _ => all,
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    const S: &str = "srv_AAAAAAAAAAAAAAAA";
+
+    #[test]
+    fn join_links() {
+        let ok = format!("plentyconnect://join?s={S}&c=ABCDEFGHIJKLMNOP&k={}&h=http://nas.lan:8787&a=https://x.example", "A".repeat(43));
+        let l = JoinLink::parse(&ok).unwrap();
+        assert_eq!(l.away.as_deref(), Some("https://x.example"));
+        assert_eq!(l.fingerprint.unwrap().len(), 43);
+        assert!(JoinLink::parse(&ok.replace("join?", "other?")).is_none());
+        assert!(JoinLink::parse(&format!(
+            "plentyconnect://join?s={S}&c=short&h=http://nas.lan"
+        ))
+        .is_none());
+        assert!(
+            JoinLink::parse(&format!(
+                "plentyconnect://join?s={S}&c=ABCDEFGHIJKLMNOP&h=http://example.com"
+            ))
+            .is_none(),
+            "http away from home"
+        );
+        assert!(JoinLink::parse(&format!(
+            "plentyconnect://join?s={S}&c=ABCDEFGHIJKLMNOP&h=%zz"
+        ))
+        .is_none());
+        let bad_k = JoinLink::parse(&format!(
+            "PLENTYCONNECT://join?s={S}&c=ABCDEFGHIJKLMNOP&k=short&a=https://x.example"
+        ))
+        .unwrap();
+        assert!(bad_k.fingerprint.is_none());
+    }
+}
