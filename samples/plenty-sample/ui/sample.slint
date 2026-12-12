@@ -1,8 +1,8 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyWindow, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyWindow, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
-export { PlentyTheme }
+export { PlentyTheme, SettingsSectionData }
 
 export struct Thing { name: string, line: string }
 
@@ -22,6 +22,17 @@ export component SampleWindow inherits PlentyWindow {
     in-out property <bool> high-contrast;
     in-out property <bool> big-touch;
     in property <string> key-line: "Not checked";
+    in property <string> settings-title;
+    in property <string> settings-header;
+    in property <string> settings-line;
+    in property <[SettingsSectionData]> settings-sections;
+    in property <string> choice-title;
+    in property <[string]> choice-options;
+    in-out property <int> choice-index;
+    callback settings-tapped(int, int);
+    callback settings-toggled(int, int, bool);
+    callback settings-back();
+    callback choose(int);
     callback use-theme(int);
     callback add(string);
     callback undo();
@@ -33,7 +44,7 @@ export component SampleWindow inherits PlentyWindow {
             searchable: root.tab == 0;
             search-hint: "Search things";
             IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/sort.svg"); label: "Sort"; }
-            IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/gear.svg"); label: "Settings"; clicked => { root.screen = 1; } }
+            IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/gear.svg"); label: "Settings"; clicked => { root.settings-tapped(-1, -1); } }
         }
         if root.tab == 0: HorizontalLayout {
             vertical-stretch: 0;
@@ -67,24 +78,23 @@ export component SampleWindow inherits PlentyWindow {
     }
 
     if root.screen == 1: SettingsPage {
-        header: "Plenty sample";
-        header-line: "How it looks and works";
-        go-back => { root.screen = 0; }
-        SectionTitle { text: "Make it yours"; }
-        Card {
-            Row { label: "Theme"; value: root.theme-name; opens: true; clicked => { root.dialog = 1; } }
+        title: root.settings-title;
+        header: root.settings-header;
+        header-line: root.settings-line;
+        go-back => { root.settings-back(); }
+        SettingsList {
+            sections: root.settings-sections;
+            tapped(s, r) => { root.settings-tapped(s, r); }
+            toggled(s, r, on) => { root.settings-toggled(s, r, on); }
         }
-        SectionTitle { text: "Accessibility"; }
-        Card {
-            SwitchRow { label: "Bold text"; on <=> root.bold; toggled => { root.accessibility-changed(); } }
-            SwitchRow { label: "High contrast"; line: "Stronger colours for text and lines"; on <=> root.high-contrast; toggled => { root.accessibility-changed(); } }
-            SwitchRow { label: "Bigger buttons"; on <=> root.big-touch; toggled => { root.accessibility-changed(); } }
-        }
-        SectionTitle { text: "About"; }
-        Card {
-            Row { label: "Plenty sample"; line: "Made only of plenty-ui pieces"; }
-            Row { label: "This phone's key"; line: root.key-line; }
-        }
+    }
+
+    if root.dialog == 3: Dialog {
+        title: root.choice-title;
+        main-label: "Use";
+        for name[i] in root.choice-options: Choice { label: name; chosen: root.choice-index == i; clicked => { root.choice-index = i; } }
+        main => { root.choose(root.choice-index); root.dialog = 0; }
+        cancel => { root.dialog = 0; }
     }
 
     if root.dialog == 1: Dialog {

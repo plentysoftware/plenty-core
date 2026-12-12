@@ -533,7 +533,7 @@ pub fn accessibility(c: &Choices, switch_marks: bool) -> Page {
             "plenty_high_contrast_info",
             "plenty_high_contrast",
             c.high_contrast,
-            Some("plenty_high_contrast_summary"),
+            None,
         ),
         toggle(
             "plenty_spacing",
@@ -570,7 +570,7 @@ pub fn accessibility(c: &Choices, switch_marks: bool) -> Page {
             "plenty_reduce_motion_info",
             "plenty_reduce_motion",
             c.reduce_motion,
-            Some("plenty_reduce_motion_summary"),
+            None,
         ),
         toggle(
             "plenty_long_messages",
@@ -1042,6 +1042,92 @@ pub fn search<'a>(pages: &'a [Page], query: &str) -> Vec<(&'a str, &'a Row)> {
     out
 }
 
+/// What kind of row a [Shown] row is, for the screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// Opens a page.
+    Page = 0,
+    /// A switch.
+    Toggle = 1,
+    /// A choice (opens a dialog of options).
+    Choice = 2,
+    /// An action.
+    Action = 3,
+    /// A colour.
+    Colour = 4,
+    /// Words only.
+    Note = 5,
+    /// The preview picture.
+    Preview = 6,
+}
+
+/// A row as the screen draws it: plain values only.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Shown {
+    /// The kind.
+    pub kind: Kind,
+    /// Its words.
+    pub title: String,
+    /// The line under it (a switch's summary), or "".
+    pub line: String,
+    /// The value on the right, or "".
+    pub value: String,
+    /// A switch's state.
+    pub on: bool,
+    /// Red words.
+    pub danger: bool,
+    /// A colour row's colour.
+    pub colour: u32,
+}
+
+impl Row {
+    /// The row as the screen draws it.
+    pub fn shown_row(&self) -> Shown {
+        let base = Shown {
+            kind: Kind::Note,
+            title: self.title().to_string(),
+            line: String::new(),
+            value: String::new(),
+            on: false,
+            danger: false,
+            colour: 0,
+        };
+        match self {
+            Row::Page { .. } => Shown {
+                kind: Kind::Page,
+                ..base
+            },
+            Row::Toggle { on, summary, .. } => Shown {
+                kind: Kind::Toggle,
+                on: *on,
+                line: summary.clone().unwrap_or_default(),
+                ..base
+            },
+            Row::Choice { .. } => Shown {
+                kind: Kind::Choice,
+                value: self.shown().unwrap_or("").to_string(),
+                ..base
+            },
+            Row::Action { value, danger, .. } => Shown {
+                kind: Kind::Action,
+                value: value.clone().unwrap_or_default(),
+                danger: *danger,
+                ..base
+            },
+            Row::Colour { chosen, .. } => Shown {
+                kind: Kind::Colour,
+                colour: *chosen,
+                ..base
+            },
+            Row::Note { .. } => base,
+            Row::Preview => Shown {
+                kind: Kind::Preview,
+                ..base
+            },
+        }
+    }
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::indexing_slicing)]
 mod tests {
@@ -1144,6 +1230,23 @@ mod tests {
                         r.title(),
                         p.id
                     );
+                    let shown = r.shown_row();
+                    assert!(
+                        !shown.line.starts_with("plenty_") && !shown.value.starts_with("plenty_"),
+                        "{:?} on {}",
+                        shown,
+                        p.id
+                    );
+                    if let Row::Toggle { info, .. }
+                    | Row::Choice { info, .. }
+                    | Row::Action { info, .. } = r
+                    {
+                        assert!(
+                            !info.as_deref().unwrap_or("").starts_with("plenty_"),
+                            "info of {}",
+                            r.title()
+                        );
+                    }
                     if let Row::Choice {
                         options, chosen, ..
                     } = r

@@ -1,0 +1,107 @@
+//! The sample's Settings: the shared pages from plenty-ui, a page at a time, with a way back.
+
+use plenty_ui::region::{self, Region};
+use plenty_ui::settings::{self, App, Kind, Page, Row, Value};
+use plenty_ui::theme::Choices;
+
+/// Everything the sample's Settings reads and changes.
+pub struct State {
+    pub choices: Choices,
+    pub region: region::Choices,
+    pub switch_marks: bool,
+    pub hide_screens: bool,
+    pub stack: Vec<String>,
+    /// The choice row a dialog is open for: (key, its options' values).
+    pub choosing: Option<(&'static str, Vec<Value>)>,
+}
+
+pub fn app() -> App {
+    App {
+        name: "Plenty sample".into(),
+        description: "How it looks and works".into(),
+        connect: true,
+        other_sync: false,
+        backups: true,
+        bin: true,
+        own: vec![],
+        notifications: true,
+        permissions: true,
+        advanced: false,
+        help_page: None,
+        version: "0.1 (sample)".into(),
+        home_assistant: false,
+    }
+}
+
+impl State {
+    pub fn new() -> State {
+        State { choices: Choices::default(), region: region::Choices::default(), switch_marks: false, hide_screens: false, stack: Vec::new(), choosing: None }
+    }
+
+    /// The page on top.
+    pub fn page(&self) -> Page {
+        let id = self.stack.last().map(String::as_str).unwrap_or(settings::ids::MAIN);
+        let app = app();
+        let r = Region::new(self.region.clone(), "AU", None, None);
+        match id {
+            settings::ids::MAKE_IT_YOURS => settings::make_it_yours(&self.choices, &app, self.choices.bar.unwrap_or(0x0B4F6C), self.choices.accent.unwrap_or(0xF2994A)),
+            settings::ids::ACCESSIBILITY => settings::accessibility(&self.choices, self.switch_marks),
+            settings::ids::LANGUAGE => settings::language(&self.region, "AU"),
+            settings::ids::FORMAT => settings::format(&r, &self.region, (2026, 12, 13)),
+            settings::ids::PRIVACY => settings::privacy(false, 0, self.hide_screens),
+            settings::ids::ABOUT => settings::about(&app, "GPL-3.0", &["Slint"]),
+            settings::ids::YOUR_DATA => settings::your_data(vec![]),
+            _ => settings::main(&app),
+        }
+    }
+
+    pub fn row(&self, s: usize, r: usize) -> Option<Row> {
+        self.page().sections.get(s)?.rows.get(r).cloned()
+    }
+
+    /// Sets a setting by its key (the Kotlin apps' keys).
+    pub fn set(&mut self, key: &str, v: &Value) {
+        let c = &mut self.choices;
+        let int = |v: &Value| match v {
+            Value::Int(i) => *i as i32,
+            _ => 0,
+        };
+        let text = |v: &Value| match v {
+            Value::Text(t) => t.clone(),
+            _ => String::new(),
+        };
+        let on = matches!(v, Value::Bool(true));
+        match key {
+            "plenty_theme_mode" => c.theme_mode = int(v),
+            "plenty_style" => c.style = int(v),
+            "plenty_true_black" => c.true_black = on,
+            "plenty_band" => c.band = on,
+            "plenty_family_colours" => c.family = on,
+            "plenty_roundness" => c.roundness = int(v),
+            "plenty_density" => c.density = int(v),
+            "plenty_tab_labels" => c.tab_labels = int(v),
+            "font_size" => c.font_size = int(v),
+            "plenty_bold" => c.bold = on,
+            "plenty_high_contrast" => c.high_contrast = on,
+            "plenty_spacing" => c.spacing = on,
+            "plenty_big_touch" => c.big_touch = on,
+            "plenty_no_swiping" => c.no_swiping = on,
+            "plenty_reduce_motion" => c.reduce_motion = on,
+            "plenty_long_messages" => c.long_messages = on,
+            "show_checkmarks_on_switches" => self.switch_marks = on,
+            "plenty_secure_screen" => self.hide_screens = on,
+            "plenty_region_country" => self.region.country = text(v),
+            "plenty_region_units" => self.region.units = text(v),
+            "plenty_format_temperature" => self.region.temperature = text(v),
+            "plenty_format_currency" => self.region.currency = text(v),
+            "plenty_region_date" => self.region.date = text(v),
+            "plenty_region_hours" => self.region.hours = text(v),
+            "plenty_region_week" => self.region.week = text(v),
+            _ => {}
+        }
+    }
+
+    pub fn kind_of(&self, s: usize, r: usize) -> Option<Kind> {
+        self.row(s, r).map(|x| x.shown_row().kind)
+    }
+}
