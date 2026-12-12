@@ -1,4 +1,4 @@
-20261212 · Plenty Core guide · 1.2.0
+20261212 · Plenty Core guide · 1.3.0
 
 # The Plenty Core guide
 
@@ -397,6 +397,7 @@ Rules:
 - Sizes, colours and corners come from `Theme`. Nothing is hard-coded in an app.
 - Every piece must pass the Standard's accessibility rules on a real phone with TalkBack before it's released.
 - The toolkit underneath is chosen by the Phase 0 trial (see `PLAN.md`). `plenty-ui` hides it: apps use `plenty-ui` types only, so the toolkit can be changed later without rewriting apps.
+- **If the toolkit falls short** (in the trial or later), the design changes to fit it, rather than leaving Rust: say what change (a simpler layout, a different control) would make it pass, and take that to a design chat. A non-Rust screen is the last resort, and only with Declan's say-so.
 
 ### plenty-shell
 
