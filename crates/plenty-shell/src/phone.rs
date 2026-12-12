@@ -69,10 +69,17 @@ impl Phone {
 
     /// The app's own folder (Android's `filesDir`).
     pub fn files(&self) -> Option<PathBuf> {
+        self.dir("getFilesDir")
+    }
+
+    /// The app's cache folder (Android's `cacheDir`): Android may clear it when space runs low.
+    pub fn cache(&self) -> Option<PathBuf> {
+        self.dir("getCacheDir")
+    }
+
+    fn dir(&self, getter: &str) -> Option<PathBuf> {
         self.with("the app's folder couldn't be found", |env, c| {
-            let dir = env
-                .call_method(c, "getFilesDir", "()Ljava/io/File;", &[])?
-                .l()?;
+            let dir = env.call_method(c, getter, "()Ljava/io/File;", &[])?.l()?;
             let path: JString = env
                 .call_method(&dir, "getAbsolutePath", "()Ljava/lang/String;", &[])?
                 .l()?

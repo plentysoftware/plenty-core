@@ -251,6 +251,151 @@ pub fn share_text(phone: &Phone, title: &str, words: &str) -> Result<(), String>
     })
 }
 
+/// How long a shared file is kept for the app it went to (the Kotlin `PlentyFileProvider.KEEP_MS`): it can be a full,
+/// unlocked copy of everything, so it doesn't stay.
+const KEEP: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+
+fn shared_dir(phone: &Phone) -> Option<std::path::PathBuf> {
+    Some(phone.cache()?.join("plenty"))
+}
+
+/// Removes shared files older than a day. Never fails.
+pub fn sweep(phone: &Phone) {
+    let Some(dir) = shared_dir(phone) else { return };
+    let Ok(list) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in list.flatten() {
+        let old = e
+            .metadata()
+            .ok()
+            .and_then(|m| m.modified().ok())
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|age| age > KEEP);
+        if old {
+            let p = e.path();
+            let _ = if p.is_dir() {
+                std::fs::remove_dir_all(p)
+            } else {
+                std::fs::remove_file(p)
+            };
+        }
+    }
+}
+
+/// A file in the shared folder (the cache's `plenty` folder), ready to write and then share with [`share_file`]. Its
+/// name keeps only letters, digits, `.`, `_` and `-`, as the Kotlin's. Older shared files are swept first.
+pub fn shared_file(phone: &Phone, name: &str) -> Option<std::path::PathBuf> {
+    sweep(phone);
+    let dir = shared_dir(phone)?;
+    std::fs::create_dir_all(&dir).ok()?;
+    let safe: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    Some(dir.join(safe))
+}
+
+/// Android's share sheet with a file made by [`shared_file`] (an export, Send once): the app it goes to may read it.
+pub fn share_file(
+    phone: &Phone,
+    path: &std::path::Path,
+    mime: &str,
+    title: &str,
+) -> Result<(), String> {
+    let path = path.to_string_lossy().into_owned();
+    phone.with_screen("the share sheet couldn't be opened", |env, a| {
+        let fp = class(env, a, "androidx.core.content.FileProvider")?;
+        let pkg = env
+            .call_method(a, "getPackageName", "()Ljava/lang/String;", &[])?
+            .l()?;
+        let pkg = text(env, &pkg)?;
+        let authority = env.new_string(format!("{pkg}.plentyfiles"))?;
+        let p = env.new_string(&path)?;
+        let file = env.new_object(
+            "java/io/File",
+            "(Ljava/lang/String;)V",
+            &[JValue::Object(&p)],
+        )?;
+        let uri = env
+            .call_static_method(
+                &fp,
+                "getUriForFile",
+                "(Landroid/content/Context;Ljava/lang/String;Ljava/io/File;)Landroid/net/Uri;",
+                &[
+                    JValue::Object(a),
+                    JValue::Object(&authority),
+                    JValue::Object(&file),
+                ],
+            )?
+            .l()?;
+        let action = env.new_string("android.intent.action.SEND")?;
+        let i = env.new_object(
+            "android/content/Intent",
+            "(Ljava/lang/String;)V",
+            &[JValue::Object(&action)],
+        )?;
+        let m = env.new_string(mime)?;
+        env.call_method(
+            &i,
+            "setType",
+            "(Ljava/lang/String;)Landroid/content/Intent;",
+            &[JValue::Object(&m)],
+        )?;
+        let k = env.new_string("android.intent.extra.STREAM")?;
+        env.call_method(
+            &i,
+            "putExtra",
+            "(Ljava/lang/String;Landroid/os/Parcelable;)Landroid/content/Intent;",
+            &[JValue::Object(&k), JValue::Object(&uri)],
+        )?;
+        // the app it goes to may read it (Intent.FLAG_GRANT_READ_URI_PERMISSION), through the share sheet too
+        let label = env.new_string("")?;
+        let clip = env
+            .call_static_method(
+                "android/content/ClipData",
+                "newRawUri",
+                "(Ljava/lang/CharSequence;Landroid/net/Uri;)Landroid/content/ClipData;",
+                &[JValue::Object(&label), JValue::Object(&uri)],
+            )?
+            .l()?;
+        env.call_method(
+            &i,
+            "setClipData",
+            "(Landroid/content/ClipData;)V",
+            &[JValue::Object(&clip)],
+        )?;
+        env.call_method(
+            &i,
+            "addFlags",
+            "(I)Landroid/content/Intent;",
+            &[JValue::Int(1)],
+        )?;
+        let t = env.new_string(title)?;
+        let chooser = env
+            .call_static_method(
+                "android/content/Intent",
+                "createChooser",
+                "(Landroid/content/Intent;Ljava/lang/CharSequence;)Landroid/content/Intent;",
+                &[JValue::Object(&i), JValue::Object(&t)],
+            )?
+            .l()?;
+        env.call_method(
+            a,
+            "startActivity",
+            "(Landroid/content/Intent;)V",
+            &[JValue::Object(&chooser)],
+        )?;
+        Ok(())
+    })
+}
+
 const DIR: &str = "vnd.android.document/directory";
 const DC: &str = "android/provider/DocumentsContract";
 

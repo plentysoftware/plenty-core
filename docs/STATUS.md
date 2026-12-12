@@ -33,7 +33,7 @@ _Rule 13 in CLAUDE.md: I decide and keep going; each decision here with its reas
 
 ## Next
 
-1. The rest of `plenty-shell` (`docs/SHELL.md`): notification buttons, sharing a file, the Connect app's auto-join, widgets and tiles. Later: the 12 black-box files (they test server modules from inside: each needs redesigning around the API), `protocol/` vectors.
+1. The rest of `plenty-shell` (`docs/SHELL.md`): notification buttons, the Connect app's auto-join, widgets and tiles. Later: the 12 black-box files (they test server modules from inside: each needs redesigning around the API), `protocol/` vectors.
 
 ## Open questions
 

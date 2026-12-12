@@ -255,7 +255,7 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     ..
                 }) => system::ask(&w, &st, id),
                 Some(Row::Action {
-                    id: id @ ("choose_folder" | "choose_export" | "choose_import"),
+                    id: id @ ("choose_folder" | "choose_export" | "choose_import" | "sample_share"),
                     ..
                 }) => system::files(&w, id),
                 Some(Row::Colour {
