@@ -67,6 +67,41 @@ pub fn run(w: &SampleWindow) {
     let choices = Rc::new(RefCell::new(Choices::default()));
     apply(w, &choices.borrow());
     let st = Rc::new(RefCell::new(settings::State::new()));
+    // first open, a step at a time
+    let all = plenty_ui::first_open::steps(true, false);
+    let step = Rc::new(RefCell::new(0usize));
+    let show_step = {
+        let w = w.as_weak();
+        let all = all.clone();
+        let step = step.clone();
+        move || {
+            let Some(w) = w.upgrade() else { return };
+            let i = *step.borrow();
+            if i >= all.len() {
+                w.set_screen(0);
+                return;
+            }
+            let s = plenty_ui::first_open::screen(&all, i, "Plenty sample", None);
+            w.set_fo_title(s.title.into());
+            w.set_fo_body(s.body.into());
+            w.set_fo_tagline(s.tagline.into());
+            w.set_fo_points(ModelRc::new(VecModel::from(s.points.into_iter().map(|(t, b)| Point { title: t.into(), body: b.into() }).collect::<Vec<_>>())));
+            w.set_fo_main(s.main.into());
+            w.set_fo_second(s.second.into());
+            w.set_fo_label(s.step_label.into());
+            w.set_fo_step(i as i32);
+            w.set_fo_steps(all.len() as i32);
+            w.set_screen(2);
+        }
+    };
+    show_step();
+    w.on_fo_next({
+        let step = step.clone();
+        move || {
+            *step.borrow_mut() += 1;
+            show_step();
+        }
+    });
     w.on_settings_tapped({
         let w = w.as_weak();
         let st = st.clone();

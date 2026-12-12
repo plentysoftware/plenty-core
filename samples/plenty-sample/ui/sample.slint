@@ -1,8 +1,8 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyWindow, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyWindow, FirstOpen, Point, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
-export { PlentyTheme, SettingsSectionData }
+export { PlentyTheme, SettingsSectionData, Point }
 
 export struct Thing { name: string, line: string }
 
@@ -29,6 +29,16 @@ export component SampleWindow inherits PlentyWindow {
     in property <string> choice-title;
     in property <[string]> choice-options;
     in-out property <int> choice-index;
+    in property <string> fo-title;
+    in property <string> fo-body;
+    in property <string> fo-tagline;
+    in property <[Point]> fo-points;
+    in property <string> fo-main;
+    in property <string> fo-second;
+    in property <string> fo-label;
+    in property <int> fo-step;
+    in property <int> fo-steps;
+    callback fo-next();
     callback settings-tapped(int, int);
     callback settings-toggled(int, int, bool);
     callback settings-back();
@@ -75,6 +85,22 @@ export component SampleWindow inherits PlentyWindow {
             tabs: [{ label: "Things", icon: @image-url("../../../crates/plenty-ui/ui/icons/check.svg") }, { label: "Later", icon: @image-url("../../../crates/plenty-ui/ui/icons/clock.svg") }, { label: "Done", icon: @image-url("../../../crates/plenty-ui/ui/icons/info.svg") }];
             current <=> root.tab;
         }
+    }
+
+    if root.screen == 2: FirstOpen {
+        icon: @image-url("../../../crates/plenty-ui/ui/icons/check.svg");
+        show-icon: root.fo-step == 0;
+        title: root.fo-title;
+        body: root.fo-body;
+        tagline: root.fo-tagline;
+        points: root.fo-points;
+        main: root.fo-main;
+        second: root.fo-second;
+        step-label: root.fo-label;
+        step: root.fo-step;
+        steps: root.fo-steps;
+        main-pressed => { root.fo-next(); }
+        second-pressed => { root.fo-next(); }
     }
 
     if root.screen == 1: SettingsPage {
