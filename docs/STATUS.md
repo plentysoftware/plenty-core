@@ -8,7 +8,7 @@
 
 ## Where it's at
 
-- **0.3.0 (beta) released** 13 Dec (`v0.3.0`). Since (on `main`, for 0.4.0): the shared Settings as data with every word from the Kotlin (`words/en.json`), drawn by `SettingsList`; Plenty Connect, Notifications, Backups pages; first open; recycle bin. All on the sample, checked on the Pixel 9a.
+- **0.4.0 (beta) released** 13 Dec (`v0.4.0`): the engine, the Plenty look, the Keystore key, and the shared screens (Settings with search, Plenty Connect, first open, the recycle bin), every word from the Kotlin (`words/en.json`), checked on the Pixel 9a.
 - Computer: Fedora 44, Rust 1.100.1, Java 17 (`~/opt/jdk-17`), Android SDK 36, NDK r30, Node 22; phone **Pixel 9a**. Use `~/.local/bin/android`, never `sdkmanager`.
 - Vectors: 13 folders, 1,186 checks agree; 4 known share differences (Rust follows Node). Kotlin writer on `plenty-apps` branch `core-vectors`.
 - Black-box: `plenty-connect` draft PR #2 (not merged until Declan reviews): 17 of 29 files moved, suite passes both ways; 12 files left.
@@ -33,7 +33,7 @@ _Rule 13 in CLAUDE.md: I decide and keep going; each decision here with its reas
 
 ## Next
 
-1. Release 0.4.0. Then: Settings search and the colour wheel; Permissions, Other ways to sync; the join, pair and Move screens; the rest of `plenty-shell` (outline in `docs/SHELL.md`). Later: the 12 black-box files (they test server modules from inside: each needs redesigning around the API), `protocol/` vectors.
+1. The colour wheel and Make it yours' preview; Permissions, Other ways to sync; the join, pair and Move screens; the rest of `plenty-shell` (outline in `docs/SHELL.md`). Later: the 12 black-box files (they test server modules from inside: each needs redesigning around the API), `protocol/` vectors.
 
 ## Open questions
 
