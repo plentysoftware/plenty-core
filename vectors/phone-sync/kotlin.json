@@ -2,7 +2,7 @@
     "about": "Phone-to-phone sync from the Kotlin shared code (SyncCrypto; sync-engine.md). Pairing: transcript, root key, the six-digit check code, message keys, app key, pair id. Each round: session keys from the app key, a fresh ECDH secret and the hello. Frames: AES-256-GCM, IV = 4 zero bytes then the frame number (8 bytes), AAD = label|number. Keys are vectors/keys.json's.",
     "source": {
         "writer": "plenty-apps commons/src/test/kotlin/org/plentysoftware/connect/CoreVectorsTest.kt",
-        "plenty_apps": "af139bb87ed00d40da032d225bbe82c8eabc7199",
+        "plenty_apps": "9b75fe6813467530c6ae90882a898468e360781d",
         "java": "17.0.21.1"
     },
     "app": "notes",

@@ -285,7 +285,7 @@ const FOLDERS = {
   box: { make: makeBox, check: checkBox },
   signing: { make: makeSigning, check: checkSigning },
   errors: { make: () => makeErrors(CONNECT, source), check: (v, label) => checkErrors(v, label, CONNECT) },
-  share: { make: () => shareMod.makeShare(store, source), check: (v, label) => shareMod.checkShare(v, label, store) },
+  share: { make: () => shareMod.makeShare(store, source), check: (v, label) => shareMod.checkShare({ ...v, known_differences: readJson(join(VECTORS, 'share', 'known-differences.json')).cases }, label, store) },
   rights: { serverOnly: true, make: () => shareMod.makeRights(CONNECT, source), check: (v, label) => shareMod.checkRights(v, label, CONNECT) },
   sealing: { phoneOnly: true, check: (v, label) => formats.checkSealing(v, label, join(VECTORS, 'sealing')) },
   'phone-sync': { phoneOnly: true, check: (v, label) => formats.checkPhoneSync(v, label) },

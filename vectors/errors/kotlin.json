@@ -2,7 +2,7 @@
     "about": "What the Kotlin shared code shows people for a server problem (ConnectProblem). The server's own words win when it sends some; otherwise these. A code it doesn't know gets the fallback, never the code itself. Rust apps must show the same.",
     "source": {
         "writer": "plenty-apps commons/src/test/kotlin/org/plentysoftware/connect/CoreVectorsTest.kt",
-        "plenty_apps": "af139bb87ed00d40da032d225bbe82c8eabc7199",
+        "plenty_apps": "9b75fe6813467530c6ae90882a898468e360781d",
         "java": "17.0.21.1"
     },
     "words": {
