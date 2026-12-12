@@ -460,3 +460,12 @@ fn key_check(app: &slint::android::AndroidApp) -> String {
 pub fn plenty_background_job(job: &str, phone: &plenty_shell::phone::Phone) -> bool {
     system::job(job, phone)
 }
+
+/// The sample's family door (plenty-shell's `PlentyFamily` asks it when another Plenty app knocks).
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub fn plenty_family_door(
+    phone: &plenty_shell::phone::Phone,
+) -> Option<Box<dyn plenty_sync::family::Door + '_>> {
+    Some(Box::new(system::SampleDoor::new(phone)))
+}

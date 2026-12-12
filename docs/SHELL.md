@@ -10,6 +10,7 @@ _Guide §12. The shell holds no logic and no words; it passes things through. Ea
 | `permission` | `has`, and `ask` (Android's own question over the app; the app checks again after). The app's manifest must declare each one, or Android ignores the ask | |
 | `files` | `pick` (a file to open, a file to make, a folder kept across restarts, a QR code through the camera with the Kotlin's scanner and options: zxing-android-embedded 4.3.0) through the shell's small activity `PlentyPick`, as NativeActivity can't receive an answer; `read`/`write` a picked file; `TreeFolder`, a picked folder as the folder sync's `Folder` (Android's own `DocumentsContract`); `share_text` (the share sheet) | Android's pickers answer only an activity |
 | `Phone::log` | A line in the phone's log, tagged `plenty`: ids and counts only (rule 7) | |
+| `family` | The family door at the Kotlin's address (`content://<package>.plentyconnect`), through the shell's provider `PlentyFamily`: Rust checks the caller (its package against its uid; the same key, or Restock's pinned certificate), then the app's `plenty_family_door` answers by `plenty_sync::family`'s rules, the Kotlin's word for word. `ask` and `others` for asking the other apps. The manifest lists the Plenty packages under `<queries>` (Android 11 hides other apps) | Android only lets apps ask each other through a class it starts itself |
 | `android::KeystoreKey` | The Android Keystore, through JNI: make a P-256 signing key (`plenty-connect-<app>`, the same alias the Kotlin `ConnectKeys` uses), give its public half, sign, forget | The private key must never leave the Keystore (rule 5); only the Keystore can make and use it. Same alias, so a rewritten app keeps its key (rule 12) |
 
 ## Reviewed `unsafe`
@@ -21,6 +22,7 @@ _Guide §12. The shell holds no logic and no words; it passes things through. Ea
 | `phone.rs`, `Phone::from_app` | `JavaVM::from_raw` and `JObject::from_raw(app.activity_as_ptr())` | The process's JavaVM, as above; the activity is android-activity's global reference, only read to take global references of our own (a `JObject` has no drop) |
 | `files.rs`, `open` | `File::from_raw_fd(ParcelFileDescriptor.detachFd())` | `detachFd` hands the open descriptor over and nothing else keeps or closes it; the `File` owns it and closes it once |
 | `files.rs`, `Java_org_plentysoftware_shell_PlentyPick_picked` | `#[no_mangle]` entry | The name JNI looks for; it only reads what JNI hands it |
+| `family.rs`, `Java_org_plentysoftware_shell_PlentyFamily_answer` | `#[no_mangle]` entry, and calling the app's `plenty_family_door` | The name JNI looks for; it only reads what JNI hands it; the app's stub defines the door with exactly this signature |
 | `background.rs`, `Java_org_plentysoftware_shell_PlentyWorker_run` | `#[no_mangle]` entry, and calling the app's `plenty_background_job` | The name JNI looks for; it only reads what JNI hands it; the app's generated stub defines the job runner with exactly this signature |
 
 ## Still to build (outline, 13 December 2026)
@@ -31,7 +33,6 @@ What the rest of the shell needs, and how it reaches the system. Rust over JNI w
 |---|---|---|
 | Notification actions (a button on a notification) | Through a `BroadcastReceiver` that hands the action's id to Rust | Yes: one small receiver |
 | Sharing a file (not just words) | Needs a `FileProvider` in the shell's manifest, then the share sheet as `files::share_text` does | No, a manifest entry |
-| The family door | The same signature-protected `ContentProvider` as the Kotlin `ConnectFamily` (`status`, `code`, `join`, `leave`, `sync`, `resync`), answering from Rust, so Kotlin and Rust apps join each other | Yes: the provider class, answering through JNI |
 | Widgets, Quick Settings tiles | Layouts plus a data bridge; Rust says what they show | Yes, per widget kind |
 
 Packaging: the Java classes go in one Android library (`crates/plenty-shell/android`), built once and shared; an app's repo holds only its manifest and a generated stub. Testing: each piece in the sample app on the Pixel 9a, then the Standard's accessibility checks. Anything that needs a permission granted on the phone waits for Declan's click-test.

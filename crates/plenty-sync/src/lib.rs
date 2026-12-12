@@ -11,6 +11,7 @@
 pub mod client;
 pub mod engine;
 pub mod error;
+pub mod family;
 pub mod files;
 pub mod http;
 pub mod link;

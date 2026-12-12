@@ -3,6 +3,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- the second copy of the sample, for trying the family door -->
+    <queries>
+        <package android:name="org.plentysoftware.sample.two" />
+        <package android:name="org.plentysoftware.sample" />
+    </queries>
     <application android:label="Plenty sample" android:extractNativeLibs="false">
         <!-- the Rust library plenty-shell's Worker loads when the app isn't open -->
         <meta-data android:name="org.plentysoftware.rust_lib" android:value="plenty_sample" />

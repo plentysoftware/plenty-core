@@ -2,6 +2,55 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- the family door: the Plenty apps this app may see and ask (Android 11 hides other apps otherwise) -->
+    <queries>
+        <package android:name="org.plentysoftware.talk" />
+        <package android:name="org.plentysoftware.talk.debug" />
+        <package android:name="org.plentysoftware.phone" />
+        <package android:name="org.plentysoftware.phone.debug" />
+        <package android:name="org.plentysoftware.messages" />
+        <package android:name="org.plentysoftware.messages.debug" />
+        <package android:name="org.plentysoftware.contacts" />
+        <package android:name="org.plentysoftware.contacts.debug" />
+        <package android:name="org.plentysoftware.calendar" />
+        <package android:name="org.plentysoftware.calendar.debug" />
+        <package android:name="org.plentysoftware.notes" />
+        <package android:name="org.plentysoftware.notes.debug" />
+        <package android:name="org.plentysoftware.todo" />
+        <package android:name="org.plentysoftware.todo.debug" />
+        <package android:name="org.plentysoftware.restock" />
+        <package android:name="org.plentysoftware.restock.debug" />
+        <package android:name="org.plentysoftware.budget" />
+        <package android:name="org.plentysoftware.budget.debug" />
+        <package android:name="org.plentysoftware.maps" />
+        <package android:name="org.plentysoftware.maps.debug" />
+        <package android:name="org.plentysoftware.clock" />
+        <package android:name="org.plentysoftware.clock.debug" />
+        <package android:name="org.plentysoftware.recorder" />
+        <package android:name="org.plentysoftware.recorder.debug" />
+        <package android:name="org.plentysoftware.wallet" />
+        <package android:name="org.plentysoftware.wallet.debug" />
+        <package android:name="org.plentysoftware.music" />
+        <package android:name="org.plentysoftware.music.debug" />
+        <package android:name="org.plentysoftware.recipes" />
+        <package android:name="org.plentysoftware.recipes.debug" />
+        <package android:name="org.plentysoftware.files" />
+        <package android:name="org.plentysoftware.files.debug" />
+        <package android:name="org.plentysoftware.warranty" />
+        <package android:name="org.plentysoftware.warranty.debug" />
+        <package android:name="org.plentysoftware.gallery" />
+        <package android:name="org.plentysoftware.gallery.debug" />
+        <package android:name="org.plentysoftware.plants" />
+        <package android:name="org.plentysoftware.plants.debug" />
+        <package android:name="org.plentysoftware.mail" />
+        <package android:name="org.plentysoftware.mail.debug" />
+        <package android:name="org.plentysoftware.weather" />
+        <package android:name="org.plentysoftware.weather.debug" />
+        <package android:name="org.plentysoftware.pricetracker" />
+        <package android:name="org.plentysoftware.pricetracker.debug" />
+        <package android:name="org.plentysoftware.connect" />
+        <package android:name="org.plentysoftware.connect.debug" />
+    </queries>
     <application>
         <!-- Android's pickers answer only an activity: this one hands the answer to Rust (docs/SHELL.md) -->
         <activity android:name="org.plentysoftware.shell.PlentyPick" android:exported="false"
@@ -9,5 +58,9 @@
         <!-- the camera for QR codes turns with the phone, as in the Kotlin apps -->
         <activity android:name="com.journeyapps.barcodescanner.CaptureActivity"
             android:screenOrientation="fullSensor" tools:replace="android:screenOrientation" />
+        <!-- the family door, at the same address as the Kotlin apps' (content://<package>.plentyconnect): Rust lets in
+             only Plenty apps signed with this app's key, or Restock with its pinned key -->
+        <provider android:name="org.plentysoftware.shell.PlentyFamily"
+            android:authorities="${applicationId}.plentyconnect" android:exported="true" />
     </application>
 </manifest>
