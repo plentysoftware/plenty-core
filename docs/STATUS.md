@@ -8,9 +8,9 @@
 
 ## Where it's at
 
-- **0.1.0 (beta) released** 13 Dec 2026 (tag `v0.1.0`): `plenty-model`, `plenty-crypto`, `plenty-protocol`, `plenty-testkit`; every vector passes. Next: Phase 2 (`plenty-store`, `plenty-backup`, `plenty-sync`).
+- **0.1.0 (beta) released** 13 Dec (`v0.1.0`). Since: `plenty-store`, `plenty-backup`, `plenty-sync` (server, restore, settings copy, phone-to-phone, folder), tested against the Node server and a Kotlin phone. Next: release 0.2.0, then Phase 4 (`plenty-ui`, `plenty-shell`).
 - Docs: plan, plain words 1.3.0; guide 1.4.0; Standard 2.4.0; `SETUP-FEDORA.md`; Phase 0 outline (go 12 Dec); trial report 1.1.0.
-- Computer: Fedora 44, Rust 1.100.1, Java 17, Android SDK 36, NDK r30, Node 22, Podman, headless Chromium; phone **Pixel 9a** (Android 17). Use `~/.local/bin/android`, never `sdkmanager`.
+- Computer: Fedora 44, Rust 1.100.1, Java 17 (`~/opt/jdk-17`), Android SDK 36, NDK r30, Node 22; phone **Pixel 9a**. Use `~/.local/bin/android`, never `sdkmanager`.
 - Vectors: 13 folders, 1,186 checks agree; 4 known share differences (Rust follows Node). Kotlin writer on `plenty-apps` branch `core-vectors`.
 - Black-box: `plenty-connect` draft PR #2 (not merged until Declan reviews): 17 of 29 files moved, suite passes both ways; 12 files left.
 
