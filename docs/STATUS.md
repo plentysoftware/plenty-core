@@ -19,12 +19,13 @@
 
 ## Phase 0 progress
 
-- Vectors: `box/`, `signing/`, `errors/` from Node and Kotlin; all 561 checks agree. Loader in `plenty-testkit`. Kotlin writer on `plenty-apps` branch `core-vectors` (pushed, not merged).
+- Vectors: `box/`, `signing/`, `errors/`, `share/` (Node and Kotlin), `rights/`, `ids/` (Node, server-only rules). 955 checks agree; 4 share checks disagree (Held). Loader in `plenty-testkit`. Kotlin writer on `plenty-apps` branch `core-vectors` (pushed, not merged).
 - Black-box: `plenty-connect` branch `core-black-box` (pushed; not merged until Declan reviews): test server, helpers, `/__test/` fixtures, guard; 289/289 pass. Next: move the 30 test files onto the helpers.
 - Trial: not started. **Declan, 12 December 2026:** if a toolkit falls short, the report says what design changes would let it pass before any non-Rust option; non-Rust only with his say-so.
 
 ## Held (waiting for Declan's go)
 
+- **Node and Kotlin disagree on share strings** (4 of 170 checks, `vectors/share/`): a share naming a person id not in the server's form (a space, a dot, `ë`, over 64 characters) is "private" to Node but kept as written by Kotlin. Real person ids (`per_` and 8) agree everywhere. Which should Rust follow? Suggest Node's (stricter; a phone would show such a share as "Only you").
 - Idea (after the move, protocol frozen till then): the server's `not-yours` and `gone` answers to a phone renaming its records carry no words, so phones show the general "Your Plenty Connect server didn't keep this." (found writing `vectors/errors/`).
 
 ## Next

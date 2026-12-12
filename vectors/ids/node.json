@@ -1,0 +1,442 @@
+{
+  "about": "Which record ids each kind of person may make (plenty-connect/src/api.mjs, POST /api/v1/sync), from a real server driven the way phones drive it. who: 'admin' or 'bob' (not an admin). In id_form, {who} is one letter (a for admin, b for bob, so lengths are exact), {own phone} is the first 12 characters of the phone's own id (dev_ and 8), {other phone} is the other person's, {me} and {other person} are person ids. Each case was the first time that id was used.",
+  "source": {
+    "writer": "tools/make-vectors/node/make.mjs",
+    "plenty_connect": "94e1cccbee66f3258ae3e3b762dcb2e5e528f4c3",
+    "node": "v22.23.1"
+  },
+  "rows": [
+    {
+      "who": "admin",
+      "c": "notes",
+      "id_form": "n_{who}1",
+      "what": "a random id",
+      "ok": true,
+      "error": null,
+      "message": null
+    },
+    {
+      "who": "admin",
+      "c": "notes",
+      "id_form": "{own phone}.n1",
+      "what": "starts with this phone",
+      "ok": true,
+      "error": null,
+      "message": null
+    },
+    {
+      "who": "admin",
+      "c": "notes",
+      "id_form": "{other phone}.n1",
+      "what": "starts with someone else's phone",
+      "ok": false,
+      "error": "taken",
+      "message": "That belongs to someone else on this server, so it can't be used."
+    },
+    {
+      "who": "admin",
+      "c": "notes",
+      "id_form": "{me}.n1",
+      "what": "starts with my person id",
+      "ok": true,
+      "error": null,
+      "message": null
+    },
+    {
+      "who": "admin",
+      "c": "notes",
+      "id_form": "{other person}.n1",
+      "what": "starts with someone else's person id",
+      "ok": false,
+      "error": "taken",
+      "message": "That belongs to someone else on this server, so it can't be used."
+    },
+    {
+      "who": "admin",
+      "c": "settings",
+      "id_form": "files-{me}",
+      "what": "an app name, then my person id (Files and Gallery settings)",
+      "ok": true,
+      "error": null,
+      "message": null
+    },
+    {
+      "who": "admin",
+      "c": "settings",
+      "id_form": "files-{other person}",
+      "what": "an app name, then someone else's person id",
+      "ok": false,
+      "error": "taken",
+      "message": "That belongs to someone else on this server, so it can't be used."
+    },
+    {
+      "who": "admin",
+      "c": "notes",
+      "id_form": "household.{who}1",
+      "what": "the household's",
+      "ok": true,
+      "error": null,
+      "message": null
+    },
+    {
+      "who": "admin",
+      "c": "notes",
+      "id_form": "ha.{who}1",
+      "what": "Home Assistant's",
+      "ok": false,
+      "error": "taken",
+      "message": "That belongs to someone else on this server, so it can't be used."
+    },
+    {
+      "who": "admin",
+      "c": "notes",
+      "id_form": "ha_{who}1",
+      "what": "Home Assistant's",
+      "ok": false,
+      "error": "taken",
+      "message": "That belongs to someone else on this server, so it can't be used."
+    },
+    {
+      "who": "admin",
+      "c": "notes",
+      "id_form": "link_{who}1",
+      "what": "a calendar link's",
+      "ok": false,
+      "error": "taken",
+      "message": "That belongs to someone else on this server, so it can't be used."
+    },
+    {
+      "who": "admin",
+      "c": "notes",
+      "id_form": "__proto__",
+      "what": "a reserved word",
+      "ok": false,
+      "error": "bad",
+      "message": "The server couldn't take that one: its name or kind isn't one it knows."
+    },
+    {
+      "who": "admin",
+      "c": "notes",
+      "id_form": "a b{who}",
+      "what": "a space",
+      "ok": false,
+      "error": "bad",
+      "message": "The server couldn't take that one: its name or kind isn't one it knows."
+    },
+    {
+      "who": "admin",
+      "c": "notes",
+      "id_form": "{who}xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "what": "128 characters, the most",
+      "ok": true,
+      "error": null,
+      "message": null
+    },
+    {
+      "who": "admin",
+      "c": "notes",
+      "id_form": "{who}xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "what": "129 characters, one too many",
+      "ok": false,
+      "error": "bad",
+      "message": "The server couldn't take that one: its name or kind isn't one it knows."
+    },
+    {
+      "who": "admin",
+      "c": "notes",
+      "id_form": "",
+      "what": "empty",
+      "ok": false,
+      "error": "bad",
+      "message": "The server couldn't take that one: its name or kind isn't one it knows."
+    },
+    {
+      "who": "admin",
+      "c": "weather",
+      "id_form": "{me}.places",
+      "what": "Weather's places, mine",
+      "ok": true,
+      "error": null,
+      "message": null
+    },
+    {
+      "who": "admin",
+      "c": "weather",
+      "id_form": "{me}.settings",
+      "what": "Weather's settings, mine",
+      "ok": true,
+      "error": null,
+      "message": null
+    },
+    {
+      "who": "admin",
+      "c": "weather",
+      "id_form": "{other person}.places",
+      "what": "Weather's places, someone else's",
+      "ok": false,
+      "error": "taken",
+      "message": "That belongs to someone else on this server, so it can't be used."
+    },
+    {
+      "who": "admin",
+      "c": "weather",
+      "id_form": "w_{who}1",
+      "what": "Weather, any other id",
+      "ok": false,
+      "error": "taken",
+      "message": "That belongs to someone else on this server, so it can't be used."
+    },
+    {
+      "who": "admin",
+      "c": "mailsettings",
+      "id_form": "{own phone}.mail",
+      "what": "a Mail settings backup named by this phone",
+      "ok": true,
+      "error": null,
+      "message": null
+    },
+    {
+      "who": "admin",
+      "c": "mailsettings",
+      "id_form": "m_{who}1",
+      "what": "a Mail settings backup with any other id",
+      "ok": false,
+      "error": "taken",
+      "message": "That belongs to someone else on this server, so it can't be used."
+    },
+    {
+      "who": "admin",
+      "c": "zzz",
+      "id_form": "z_{who}1",
+      "what": "a collection this server doesn't have",
+      "ok": false,
+      "error": "unknown-collection",
+      "message": "This server doesn't have that collection yet. Update it, and the app tries again later."
+    },
+    {
+      "who": "admin",
+      "c": "Zzz!",
+      "id_form": "z_{who}1",
+      "what": "a collection name that can never be one",
+      "ok": false,
+      "error": "bad",
+      "message": "The server couldn't take that one: its name or kind isn't one it knows."
+    },
+    {
+      "who": "bob",
+      "c": "notes",
+      "id_form": "n_{who}1",
+      "what": "a random id",
+      "ok": true,
+      "error": null,
+      "message": null
+    },
+    {
+      "who": "bob",
+      "c": "notes",
+      "id_form": "{own phone}.n1",
+      "what": "starts with this phone",
+      "ok": true,
+      "error": null,
+      "message": null
+    },
+    {
+      "who": "bob",
+      "c": "notes",
+      "id_form": "{other phone}.n1",
+      "what": "starts with someone else's phone",
+      "ok": false,
+      "error": "taken",
+      "message": "That belongs to someone else on this server, so it can't be used."
+    },
+    {
+      "who": "bob",
+      "c": "notes",
+      "id_form": "{me}.n1",
+      "what": "starts with my person id",
+      "ok": true,
+      "error": null,
+      "message": null
+    },
+    {
+      "who": "bob",
+      "c": "notes",
+      "id_form": "{other person}.n1",
+      "what": "starts with someone else's person id",
+      "ok": false,
+      "error": "taken",
+      "message": "That belongs to someone else on this server, so it can't be used."
+    },
+    {
+      "who": "bob",
+      "c": "settings",
+      "id_form": "files-{me}",
+      "what": "an app name, then my person id (Files and Gallery settings)",
+      "ok": true,
+      "error": null,
+      "message": null
+    },
+    {
+      "who": "bob",
+      "c": "settings",
+      "id_form": "files-{other person}",
+      "what": "an app name, then someone else's person id",
+      "ok": false,
+      "error": "taken",
+      "message": "That belongs to someone else on this server, so it can't be used."
+    },
+    {
+      "who": "bob",
+      "c": "notes",
+      "id_form": "household.{who}1",
+      "what": "the household's",
+      "ok": false,
+      "error": "taken",
+      "message": "That belongs to someone else on this server, so it can't be used."
+    },
+    {
+      "who": "bob",
+      "c": "notes",
+      "id_form": "ha.{who}1",
+      "what": "Home Assistant's",
+      "ok": false,
+      "error": "taken",
+      "message": "That belongs to someone else on this server, so it can't be used."
+    },
+    {
+      "who": "bob",
+      "c": "notes",
+      "id_form": "ha_{who}1",
+      "what": "Home Assistant's",
+      "ok": false,
+      "error": "taken",
+      "message": "That belongs to someone else on this server, so it can't be used."
+    },
+    {
+      "who": "bob",
+      "c": "notes",
+      "id_form": "link_{who}1",
+      "what": "a calendar link's",
+      "ok": false,
+      "error": "taken",
+      "message": "That belongs to someone else on this server, so it can't be used."
+    },
+    {
+      "who": "bob",
+      "c": "notes",
+      "id_form": "__proto__",
+      "what": "a reserved word",
+      "ok": false,
+      "error": "bad",
+      "message": "The server couldn't take that one: its name or kind isn't one it knows."
+    },
+    {
+      "who": "bob",
+      "c": "notes",
+      "id_form": "a b{who}",
+      "what": "a space",
+      "ok": false,
+      "error": "bad",
+      "message": "The server couldn't take that one: its name or kind isn't one it knows."
+    },
+    {
+      "who": "bob",
+      "c": "notes",
+      "id_form": "{who}xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "what": "128 characters, the most",
+      "ok": true,
+      "error": null,
+      "message": null
+    },
+    {
+      "who": "bob",
+      "c": "notes",
+      "id_form": "{who}xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "what": "129 characters, one too many",
+      "ok": false,
+      "error": "bad",
+      "message": "The server couldn't take that one: its name or kind isn't one it knows."
+    },
+    {
+      "who": "bob",
+      "c": "notes",
+      "id_form": "",
+      "what": "empty",
+      "ok": false,
+      "error": "bad",
+      "message": "The server couldn't take that one: its name or kind isn't one it knows."
+    },
+    {
+      "who": "bob",
+      "c": "weather",
+      "id_form": "{me}.places",
+      "what": "Weather's places, mine",
+      "ok": true,
+      "error": null,
+      "message": null
+    },
+    {
+      "who": "bob",
+      "c": "weather",
+      "id_form": "{me}.settings",
+      "what": "Weather's settings, mine",
+      "ok": true,
+      "error": null,
+      "message": null
+    },
+    {
+      "who": "bob",
+      "c": "weather",
+      "id_form": "{other person}.places",
+      "what": "Weather's places, someone else's",
+      "ok": false,
+      "error": "taken",
+      "message": "That belongs to someone else on this server, so it can't be used."
+    },
+    {
+      "who": "bob",
+      "c": "weather",
+      "id_form": "w_{who}1",
+      "what": "Weather, any other id",
+      "ok": false,
+      "error": "taken",
+      "message": "That belongs to someone else on this server, so it can't be used."
+    },
+    {
+      "who": "bob",
+      "c": "mailsettings",
+      "id_form": "{own phone}.mail",
+      "what": "a Mail settings backup named by this phone",
+      "ok": true,
+      "error": null,
+      "message": null
+    },
+    {
+      "who": "bob",
+      "c": "mailsettings",
+      "id_form": "m_{who}1",
+      "what": "a Mail settings backup with any other id",
+      "ok": false,
+      "error": "taken",
+      "message": "That belongs to someone else on this server, so it can't be used."
+    },
+    {
+      "who": "bob",
+      "c": "zzz",
+      "id_form": "z_{who}1",
+      "what": "a collection this server doesn't have",
+      "ok": false,
+      "error": "unknown-collection",
+      "message": "This server doesn't have that collection yet. Update it, and the app tries again later."
+    },
+    {
+      "who": "bob",
+      "c": "Zzz!",
+      "id_form": "z_{who}1",
+      "what": "a collection name that can never be one",
+      "ok": false,
+      "error": "bad",
+      "message": "The server couldn't take that one: its name or kind isn't one it knows."
+    }
+  ]
+}

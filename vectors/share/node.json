@@ -1,0 +1,662 @@
+{
+  "about": "Share strings (plenty-connect/src/store.mjs parseShare, formatShare, rightOf, viewOnlyShare; docs/protocol.md). 'formatted' is the tidy form the server keeps; 'right_of' is what each person can do (edit, view or null), not counting owning it. People are made-up ids.",
+  "source": {
+    "writer": "tools/make-vectors/node/make.mjs",
+    "plenty_connect": "94e1cccbee66f3258ae3e3b762dcb2e5e528f4c3",
+    "node": "v22.23.1"
+  },
+  "people": {
+    "alice": "per_alice001",
+    "bob": "per_bob00001",
+    "carol": "per_carol001",
+    "dave": "per_dave0001"
+  },
+  "cases": [
+    {
+      "share": null,
+      "parsed": {
+        "kind": "private",
+        "view": false,
+        "people": [],
+        "rights": {}
+      },
+      "formatted": "private",
+      "view_only": "private",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": null,
+        "per_carol001": null,
+        "per_dave0001": null
+      }
+    },
+    {
+      "share": "",
+      "parsed": {
+        "kind": "private",
+        "view": false,
+        "people": [],
+        "rights": {}
+      },
+      "formatted": "private",
+      "view_only": "private",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": null,
+        "per_carol001": null,
+        "per_dave0001": null
+      }
+    },
+    {
+      "share": "private",
+      "parsed": {
+        "kind": "private",
+        "view": false,
+        "people": [],
+        "rights": {}
+      },
+      "formatted": "private",
+      "view_only": "private",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": null,
+        "per_carol001": null,
+        "per_dave0001": null
+      }
+    },
+    {
+      "share": "household",
+      "parsed": {
+        "kind": "household",
+        "view": false,
+        "people": [],
+        "rights": {}
+      },
+      "formatted": "household",
+      "view_only": "household:view",
+      "right_of": {
+        "per_alice001": "edit",
+        "per_bob00001": "edit",
+        "per_carol001": "edit",
+        "per_dave0001": "edit"
+      }
+    },
+    {
+      "share": "household:view",
+      "parsed": {
+        "kind": "household",
+        "view": true,
+        "people": [],
+        "rights": {}
+      },
+      "formatted": "household:view",
+      "view_only": "household:view",
+      "right_of": {
+        "per_alice001": "view",
+        "per_bob00001": "view",
+        "per_carol001": "view",
+        "per_dave0001": "view"
+      }
+    },
+    {
+      "share": "household;per_bob00001=view",
+      "parsed": {
+        "kind": "household",
+        "view": false,
+        "people": [
+          "per_bob00001"
+        ],
+        "rights": {
+          "per_bob00001": "view"
+        }
+      },
+      "formatted": "household;per_bob00001=view",
+      "view_only": "household:view",
+      "right_of": {
+        "per_alice001": "edit",
+        "per_bob00001": "view",
+        "per_carol001": "edit",
+        "per_dave0001": "edit"
+      }
+    },
+    {
+      "share": "household:view;per_bob00001=edit",
+      "parsed": {
+        "kind": "household",
+        "view": true,
+        "people": [
+          "per_bob00001"
+        ],
+        "rights": {
+          "per_bob00001": "edit"
+        }
+      },
+      "formatted": "household:view;per_bob00001=edit",
+      "view_only": "household:view",
+      "right_of": {
+        "per_alice001": "view",
+        "per_bob00001": "edit",
+        "per_carol001": "view",
+        "per_dave0001": "view"
+      }
+    },
+    {
+      "share": "household:view;per_bob00001=view",
+      "parsed": {
+        "kind": "household",
+        "view": true,
+        "people": [
+          "per_bob00001"
+        ],
+        "rights": {
+          "per_bob00001": "view"
+        }
+      },
+      "formatted": "household:view",
+      "view_only": "household:view",
+      "right_of": {
+        "per_alice001": "view",
+        "per_bob00001": "view",
+        "per_carol001": "view",
+        "per_dave0001": "view"
+      }
+    },
+    {
+      "share": "household;per_bob00001=view,per_carol001=view",
+      "parsed": {
+        "kind": "household",
+        "view": false,
+        "people": [
+          "per_bob00001",
+          "per_carol001"
+        ],
+        "rights": {
+          "per_bob00001": "view",
+          "per_carol001": "view"
+        }
+      },
+      "formatted": "household;per_bob00001=view,per_carol001=view",
+      "view_only": "household:view",
+      "right_of": {
+        "per_alice001": "edit",
+        "per_bob00001": "view",
+        "per_carol001": "view",
+        "per_dave0001": "edit"
+      }
+    },
+    {
+      "share": "household;",
+      "parsed": {
+        "kind": "household",
+        "view": false,
+        "people": [],
+        "rights": {}
+      },
+      "formatted": "household",
+      "view_only": "household:view",
+      "right_of": {
+        "per_alice001": "edit",
+        "per_bob00001": "edit",
+        "per_carol001": "edit",
+        "per_dave0001": "edit"
+      }
+    },
+    {
+      "share": "household;per_bob00001",
+      "parsed": {
+        "kind": "household",
+        "view": false,
+        "people": [
+          "per_bob00001"
+        ],
+        "rights": {
+          "per_bob00001": "edit"
+        }
+      },
+      "formatted": "household",
+      "view_only": "household:view",
+      "right_of": {
+        "per_alice001": "edit",
+        "per_bob00001": "edit",
+        "per_carol001": "edit",
+        "per_dave0001": "edit"
+      }
+    },
+    {
+      "share": "household:view;per_bob00001",
+      "parsed": {
+        "kind": "household",
+        "view": true,
+        "people": [
+          "per_bob00001"
+        ],
+        "rights": {
+          "per_bob00001": "view"
+        }
+      },
+      "formatted": "household:view",
+      "view_only": "household:view",
+      "right_of": {
+        "per_alice001": "view",
+        "per_bob00001": "view",
+        "per_carol001": "view",
+        "per_dave0001": "view"
+      }
+    },
+    {
+      "share": "people:per_bob00001",
+      "parsed": {
+        "kind": "people",
+        "view": false,
+        "people": [
+          "per_bob00001"
+        ],
+        "rights": {
+          "per_bob00001": "edit"
+        }
+      },
+      "formatted": "people:per_bob00001=edit",
+      "view_only": "people:per_bob00001=view",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": "edit",
+        "per_carol001": null,
+        "per_dave0001": null
+      }
+    },
+    {
+      "share": "people:per_bob00001,per_carol001:view",
+      "parsed": {
+        "kind": "people",
+        "view": true,
+        "people": [
+          "per_bob00001",
+          "per_carol001"
+        ],
+        "rights": {
+          "per_bob00001": "view",
+          "per_carol001": "view"
+        }
+      },
+      "formatted": "people:per_bob00001=view,per_carol001=view",
+      "view_only": "people:per_bob00001=view,per_carol001=view",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": "view",
+        "per_carol001": "view",
+        "per_dave0001": null
+      }
+    },
+    {
+      "share": "people:per_bob00001=edit,per_carol001=view",
+      "parsed": {
+        "kind": "people",
+        "view": false,
+        "people": [
+          "per_bob00001",
+          "per_carol001"
+        ],
+        "rights": {
+          "per_bob00001": "edit",
+          "per_carol001": "view"
+        }
+      },
+      "formatted": "people:per_bob00001=edit,per_carol001=view",
+      "view_only": "people:per_bob00001=view,per_carol001=view",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": "edit",
+        "per_carol001": "view",
+        "per_dave0001": null
+      }
+    },
+    {
+      "share": "people:per_bob00001=view,per_carol001=view",
+      "parsed": {
+        "kind": "people",
+        "view": true,
+        "people": [
+          "per_bob00001",
+          "per_carol001"
+        ],
+        "rights": {
+          "per_bob00001": "view",
+          "per_carol001": "view"
+        }
+      },
+      "formatted": "people:per_bob00001=view,per_carol001=view",
+      "view_only": "people:per_bob00001=view,per_carol001=view",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": "view",
+        "per_carol001": "view",
+        "per_dave0001": null
+      }
+    },
+    {
+      "share": "people:per_bob00001=admin",
+      "parsed": {
+        "kind": "people",
+        "view": false,
+        "people": [
+          "per_bob00001"
+        ],
+        "rights": {
+          "per_bob00001": "edit"
+        }
+      },
+      "formatted": "people:per_bob00001=edit",
+      "view_only": "people:per_bob00001=view",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": "edit",
+        "per_carol001": null,
+        "per_dave0001": null
+      }
+    },
+    {
+      "share": "people:",
+      "parsed": {
+        "kind": "people",
+        "view": false,
+        "people": [],
+        "rights": {}
+      },
+      "formatted": "private",
+      "view_only": "private",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": null,
+        "per_carol001": null,
+        "per_dave0001": null
+      }
+    },
+    {
+      "share": "people:,,",
+      "parsed": {
+        "kind": "people",
+        "view": false,
+        "people": [],
+        "rights": {}
+      },
+      "formatted": "private",
+      "view_only": "private",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": null,
+        "per_carol001": null,
+        "per_dave0001": null
+      }
+    },
+    {
+      "share": "people:per_bob00001,per_bob00001=view",
+      "parsed": {
+        "kind": "people",
+        "view": true,
+        "people": [
+          "per_bob00001"
+        ],
+        "rights": {
+          "per_bob00001": "view"
+        }
+      },
+      "formatted": "people:per_bob00001=view",
+      "view_only": "people:per_bob00001=view",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": "view",
+        "per_carol001": null,
+        "per_dave0001": null
+      }
+    },
+    {
+      "share": "people:per_bob00001=edit;per_carol001=view",
+      "parsed": {
+        "kind": "people",
+        "view": false,
+        "people": [
+          "per_bob00001"
+        ],
+        "rights": {
+          "per_bob00001": "edit"
+        }
+      },
+      "formatted": "people:per_bob00001=edit",
+      "view_only": "people:per_bob00001=view",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": "edit",
+        "per_carol001": null,
+        "per_dave0001": null
+      }
+    },
+    {
+      "share": "people:bob smith=edit",
+      "parsed": {
+        "kind": "people",
+        "view": false,
+        "people": [],
+        "rights": {}
+      },
+      "formatted": "private",
+      "view_only": "private",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": null,
+        "per_carol001": null,
+        "per_dave0001": null
+      }
+    },
+    {
+      "share": "people:per.dot0001=edit",
+      "parsed": {
+        "kind": "people",
+        "view": false,
+        "people": [],
+        "rights": {}
+      },
+      "formatted": "private",
+      "view_only": "private",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": null,
+        "per_carol001": null,
+        "per_dave0001": null
+      }
+    },
+    {
+      "share": "people:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx=edit",
+      "parsed": {
+        "kind": "people",
+        "view": false,
+        "people": [
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        ],
+        "rights": {
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": "edit"
+        }
+      },
+      "formatted": "people:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx=edit",
+      "view_only": "people:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx=view",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": null,
+        "per_carol001": null,
+        "per_dave0001": null
+      }
+    },
+    {
+      "share": "people:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx=edit",
+      "parsed": {
+        "kind": "people",
+        "view": false,
+        "people": [],
+        "rights": {}
+      },
+      "formatted": "private",
+      "view_only": "private",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": null,
+        "per_carol001": null,
+        "per_dave0001": null
+      }
+    },
+    {
+      "share": "people:zoë=edit",
+      "parsed": {
+        "kind": "people",
+        "view": false,
+        "people": [],
+        "rights": {}
+      },
+      "formatted": "private",
+      "view_only": "private",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": null,
+        "per_carol001": null,
+        "per_dave0001": null
+      }
+    },
+    {
+      "share": "people:=edit",
+      "parsed": {
+        "kind": "people",
+        "view": false,
+        "people": [],
+        "rights": {}
+      },
+      "formatted": "private",
+      "view_only": "private",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": null,
+        "per_carol001": null,
+        "per_dave0001": null
+      }
+    },
+    {
+      "share": "people:per_bob00001=b=c",
+      "parsed": {
+        "kind": "people",
+        "view": false,
+        "people": [
+          "per_bob00001"
+        ],
+        "rights": {
+          "per_bob00001": "edit"
+        }
+      },
+      "formatted": "people:per_bob00001=edit",
+      "view_only": "people:per_bob00001=view",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": "edit",
+        "per_carol001": null,
+        "per_dave0001": null
+      }
+    },
+    {
+      "share": "HOUSEHOLD",
+      "parsed": {
+        "kind": "private",
+        "view": false,
+        "people": [],
+        "rights": {}
+      },
+      "formatted": "private",
+      "view_only": "private",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": null,
+        "per_carol001": null,
+        "per_dave0001": null
+      }
+    },
+    {
+      "share": "household:VIEW",
+      "parsed": {
+        "kind": "private",
+        "view": false,
+        "people": [],
+        "rights": {}
+      },
+      "formatted": "private",
+      "view_only": "private",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": null,
+        "per_carol001": null,
+        "per_dave0001": null
+      }
+    },
+    {
+      "share": "household:view:view",
+      "parsed": {
+        "kind": "private",
+        "view": false,
+        "people": [],
+        "rights": {}
+      },
+      "formatted": "private",
+      "view_only": "private",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": null,
+        "per_carol001": null,
+        "per_dave0001": null
+      }
+    },
+    {
+      "share": " household",
+      "parsed": {
+        "kind": "private",
+        "view": false,
+        "people": [],
+        "rights": {}
+      },
+      "formatted": "private",
+      "view_only": "private",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": null,
+        "per_carol001": null,
+        "per_dave0001": null
+      }
+    },
+    {
+      "share": "everyone",
+      "parsed": {
+        "kind": "private",
+        "view": false,
+        "people": [],
+        "rights": {}
+      },
+      "formatted": "private",
+      "view_only": "private",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": null,
+        "per_carol001": null,
+        "per_dave0001": null
+      }
+    },
+    {
+      "share": "people",
+      "parsed": {
+        "kind": "private",
+        "view": false,
+        "people": [],
+        "rights": {}
+      },
+      "formatted": "private",
+      "view_only": "private",
+      "right_of": {
+        "per_alice001": null,
+        "per_bob00001": null,
+        "per_carol001": null,
+        "per_dave0001": null
+      }
+    }
+  ]
+}

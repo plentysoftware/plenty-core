@@ -30,6 +30,7 @@ const box = await load('src/box.mjs');
 const auth = await load('src/auth.mjs');
 const store = await load('src/store.mjs');
 const { makeErrors, checkErrors } = await import('./errors.mjs');
+const shareMod = await import('./share.mjs');
 
 const b64u = (b) => Buffer.from(b).toString('base64url');
 const unb64u = (s) => Buffer.from(s, 'base64url');
@@ -282,21 +283,35 @@ const FOLDERS = {
   box: { make: makeBox, check: checkBox },
   signing: { make: makeSigning, check: checkSigning },
   errors: { make: () => makeErrors(CONNECT, source), check: (v, label) => checkErrors(v, label, CONNECT) },
+  share: { make: () => shareMod.makeShare(store, source), check: (v, label) => shareMod.checkShare(v, label, store) },
+  rights: { serverOnly: true, make: () => shareMod.makeRights(CONNECT, source), check: (v, label) => shareMod.checkRights(v, label, CONNECT) },
+  ids: { serverOnly: true, make: () => shareMod.makeIds(CONNECT, source), check: (v, label) => shareMod.checkIds(v, label, CONNECT) },
 };
 
 if (CHECK) {
   let total = 0;
+  let disagree = 0;
   for (const [folder, f] of Object.entries(FOLDERS)) {
     for (const who of ['node', 'kotlin']) {
       const p = join(VECTORS, folder, `${who}.json`);
       if (!existsSync(p)) {
+        if (who === 'kotlin' && f.serverOnly) continue; // rules only the server applies: phones have nothing to compare
         console.log(`${folder}/${who}.json: not there yet`);
         continue;
       }
-      const n = await f.check(readJson(p), `${folder}/${who}.json`);
-      console.log(`${folder}/${who}.json: ${n} checks agree with Node`);
-      total += n;
+      try {
+        const n = await f.check(readJson(p), `${folder}/${who}.json`);
+        console.log(`${folder}/${who}.json: ${n} checks agree with Node`);
+        total += n;
+      } catch (e) {
+        console.log(`${folder}/${who}.json: DISAGREES WITH NODE\n  ${String(e.message).split('\n').join('\n  ')}`);
+        disagree++;
+      }
     }
+  }
+  if (disagree) {
+    console.log(`${total} checks agree; ${disagree} file(s) disagree with Node (held for Declan: see docs/STATUS.md).`);
+    process.exit(1);
   }
   console.log(`All ${total} checks agree.`);
 } else {
