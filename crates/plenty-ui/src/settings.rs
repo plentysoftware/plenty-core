@@ -1054,6 +1054,129 @@ pub fn search<'a>(pages: &'a [Page], query: &str) -> Vec<(&'a str, &'a Row)> {
     out
 }
 
+/// The Notifications page: the app's own rows, then Android's notification settings for this app (last).
+pub fn notifications(own: Vec<Section>, android: bool) -> Page {
+    let mut sections: Vec<Section> = own.into_iter().filter(|s| !s.rows.is_empty()).collect();
+    if sections.is_empty() && !android {
+        sections.push(Section {
+            label: None,
+            rows: vec![Row::Note {
+                text: w("plenty_notifications_none"),
+            }],
+        });
+    }
+    if android {
+        sections.push(Section {
+            label: Some(w("plenty_notifications_android_label")),
+            rows: vec![Row::Action {
+                title: w("plenty_notifications_system"),
+                info: Some(w("plenty_notifications_system_info")),
+                id: "android_notifications",
+                value: None,
+                danger: false,
+                icon: Some("bell"),
+            }],
+        });
+    }
+    Page {
+        id: ids::NOTIFICATIONS.into(),
+        title: w("plenty_section_notifications"),
+        description: w("plenty_notifications_desc"),
+        sections,
+    }
+}
+
+/// Scheduled backups' settings, as the Backups page shows them (the Kotlin `PlentyBackups.rows`).
+#[derive(Debug, Clone)]
+pub struct Backups {
+    /// The folder's name, if one is chosen.
+    pub folder: Option<String>,
+    /// How often: "OFF", "DAILY", "WEEKLY".
+    pub every: String,
+    /// The backup password is set.
+    pub password: bool,
+    /// Joined to Plenty Connect (the copy there is offered).
+    pub joined: bool,
+    /// A copy goes to Plenty Connect.
+    pub to_connect: bool,
+    /// When the last backup was (ms), or 0.
+    pub last: i64,
+    /// Now (ms).
+    pub now: i64,
+    /// The last backup's problem, in plain words.
+    pub problem: Option<String>,
+}
+
+/// The Backups page.
+pub fn backups(b: &Backups) -> Page {
+    let mut rows = vec![
+        Row::Action {
+            title: w("plenty_backups_folder"),
+            info: Some(w("plenty_backups_folder_info")),
+            id: "backup_folder",
+            value: Some(
+                b.folder
+                    .clone()
+                    .unwrap_or_else(|| w("plenty_backups_folder_none")),
+            ),
+            danger: false,
+            icon: None,
+        },
+        Row::Choice {
+            title: w("plenty_backups_every"),
+            info: Some(fill("plenty_backups_every_info", &["8"])),
+            key: "every",
+            options: vec![
+                (Value::Text("OFF".into()), w("plenty_backups_off")),
+                (Value::Text("DAILY".into()), w("plenty_backups_daily")),
+                (Value::Text("WEEKLY".into()), w("plenty_backups_weekly")),
+            ],
+            chosen: Value::Text(if ["DAILY", "WEEKLY"].contains(&b.every.as_str()) {
+                b.every.clone()
+            } else {
+                "OFF".into()
+            }),
+        },
+        Row::Toggle {
+            title: w("plenty_backup_password"),
+            info: Some(w("plenty_backup_password_info")),
+            key: "plenty_backup_password",
+            on: b.password,
+            summary: None,
+        },
+    ];
+    if b.joined {
+        rows.push(Row::Toggle {
+            title: w("plenty_backups_to_connect"),
+            info: Some(w("plenty_backups_to_connect_info")),
+            key: "to_connect",
+            on: b.to_connect,
+            summary: None,
+        });
+    }
+    let when = b.problem.clone().unwrap_or_else(|| {
+        if b.last == 0 {
+            w("plenty_backups_never")
+        } else {
+            ago(b.last, b.now)
+        }
+    });
+    rows.push(Row::Action {
+        title: w("plenty_backups_now"),
+        info: Some(w("plenty_backups_now_info")),
+        id: "backup_now",
+        value: Some(when),
+        danger: false,
+        icon: None,
+    });
+    Page {
+        id: ids::BACKUPS.into(),
+        title: w("plenty_backups"),
+        description: w("plenty_backups_desc"),
+        sections: vec![Section { label: None, rows }],
+    }
+}
+
 /// Where Sync now is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SyncNow {
@@ -1765,6 +1888,41 @@ mod tests {
         }
         assert_eq!(ago(0, 59_000), word("plenty_just_now"));
         assert_eq!(ago(0, 3 * 3_600_000), "3 hours ago");
+    }
+
+    #[test]
+    fn notifications_and_backups() {
+        let n = notifications(vec![], true);
+        assert_eq!(n.sections.len(), 1);
+        assert_eq!(
+            n.sections[0].rows[0].title(),
+            word("plenty_notifications_system")
+        );
+        assert!(
+            notifications(vec![], false).sections[0].rows[0].title()
+                == word("plenty_notifications_none")
+        );
+        let b = backups(&Backups {
+            folder: None,
+            every: "DAILY".into(),
+            password: true,
+            joined: true,
+            to_connect: false,
+            last: 0,
+            now: 0,
+            problem: None,
+        });
+        for r in b.sections.iter().flat_map(|s| &s.rows) {
+            let s = r.shown_row();
+            assert!(
+                !s.title.contains("plenty_") && !s.value.contains("plenty_"),
+                "{s:?}"
+            );
+        }
+        assert_eq!(
+            b.sections[0].rows[1].shown(),
+            Some(word("plenty_backups_daily"))
+        );
     }
 
     #[test]
