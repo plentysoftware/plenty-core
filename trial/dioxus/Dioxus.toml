@@ -1,0 +1,6 @@
+[application]
+name = "plenty-trial-dioxus"
+
+[bundle]
+identifier = "org.plentysoftware.trial.dioxus"
+publisher = "Plenty Software"
