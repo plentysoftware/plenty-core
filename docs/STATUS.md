@@ -24,7 +24,7 @@ _Rule 13 in CLAUDE.md: I decide and keep going; each decision here with its reas
 - 13 Dec: `SyncSource`, `Ledger`, `FileHash` live in `plenty-model` (§4 keeps the store below sync). `SyncSource` is `pending`/`sent(mark)`/`apply`, not marks kept by sync: a change made while sending, or refused, stays waiting; a change waiting here wins over the server's copy. `DeviceKey` gains `forget` (leaving).
 - 13 Dec: HTTP is `ureq` 3 with rustls on **ring** (rustls marks ring as lacking post-quantum exchange; aws-lc-rs needs cmake for Android). Revisit when building for the phone. Rust reads addresses a little more strictly than Java (`10.1`, `user@`): only ever means "use https".
 - 13 Dec: Phone-to-phone and folder sync are tested Rust-to-Kotlin with `tools/interop/kotlin-phone` (the real plenty-apps sync files compiled from the clone; only `ConnectPush.deletes`, in an Android file, is stood in for, same rule). Why: the household must mix old and new phones during the move.
-- 13 Dec: `flate2` (pure-Rust engine) added to `plenty-crypto` for the gzip in folder-sync files and Mail's box. Why: not on the guide's crate list, but those formats need gzip.
+- 13 Dec: Small crates added, each for a format that needs it: `flate2` (gzip), `zip`, `ureq`+`rustls`. Region defaults are a table the Kotlin `PlentyFormatDefaults` writes on Java 17 (`vectors/region/`); Android's own locale data may differ (Australia's first day: Sunday here). To check on the phone in Phase 4.
 
 ## Held (waiting for Declan's go)
 

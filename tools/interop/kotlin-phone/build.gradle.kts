@@ -1,7 +1,8 @@
 // A Kotlin "phone" for checking that Rust phones and today's Kotlin phones sync with each other. It compiles the
 // REAL phone-sync code from the plenty-apps clone at build time (nothing copied by hand): SyncWire, SyncLedger,
 // SyncCore, SyncCrypto, SyncFolderFile, FileRef, PlentyChunks, ConnectBox, ConnectProtocol, PlentyNet. Only
-// ConnectPush.deletes (in an Android file) is stood in for, with the same rule.
+// ConnectPush.deletes (in an Android file) is stood in for, with the same rule. It also writes vectors/region (the
+// region defaults for every country, from PlentyFormatDefaults and the JVM's locale data): `region <vectors dir>`.
 // Build (from plenty-core):
 //   ../plenty-apps/gradlew -p tools/interop/kotlin-phone installDist
 // Then the Rust test finds build/install/plenty-kotlin-phone/bin/plenty-kotlin-phone.
@@ -19,7 +20,7 @@ val appsRepo = file((findProperty("appsRepo") as String?) ?: "$home/plenty/plent
 val generated = layout.buildDirectory.dir("generated/real")
 val real = listOf(
     "sync/SyncWire.kt", "sync/SyncLedger.kt", "sync/SyncCore.kt", "sync/SyncCrypto.kt", "sync/SyncFolderFile.kt", "sync/FileRef.kt",
-    "share/PlentyChunks.kt", "connect/ConnectBox.kt", "connect/ConnectProtocol.kt", "PlentyNet.kt",
+    "share/PlentyChunks.kt", "connect/ConnectBox.kt", "connect/ConnectProtocol.kt", "PlentyNet.kt", "theme/PlentyFormatDefaults.kt",
 )
 
 val realSources by tasks.registering {
