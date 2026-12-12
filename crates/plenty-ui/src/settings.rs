@@ -1490,6 +1490,73 @@ pub fn move_page(app: &str, internet: bool) -> Page {
     }
 }
 
+/// Pair with your other phone (the Kotlin `PlentyPairActivity`'s page): show this phone's code, or scan the other's.
+pub fn pair_page(app: &str) -> Page {
+    Page {
+        id: "pair".into(),
+        title: w("plenty_sync_pair_title"),
+        description: w("plenty_sync_pair_desc"),
+        sections: vec![
+            Section {
+                label: None,
+                rows: vec![Row::Note {
+                    text: fill("plenty_sync_pair_intro", &[app]),
+                }],
+            },
+            Section {
+                label: None,
+                rows: vec![
+                    Row::Action {
+                        title: w("plenty_sync_show_code"),
+                        info: Some(w("plenty_sync_show_code_info")),
+                        id: "pair_show",
+                        value: None,
+                        danger: false,
+                        icon: None,
+                    },
+                    Row::Action {
+                        title: w("plenty_sync_scan_code"),
+                        info: Some(w("plenty_sync_scan_code_info")),
+                        id: "pair_scan",
+                        value: None,
+                        danger: false,
+                        icon: None,
+                    },
+                ],
+            },
+        ],
+    }
+}
+
+/// The check both people make while pairing: (title, words with the six digits as "123 456", match, differs).
+///
+/// ```
+/// let (_, body, _, _) = plenty_ui::settings::pair_check("Bob's phone", "123456");
+/// assert!(body.contains("123 456") && body.contains("Bob's phone"));
+/// ```
+pub fn pair_check(name: &str, code: &str) -> (String, String, String, String) {
+    let name = if name.is_empty() {
+        w("plenty_sync_phone")
+    } else {
+        name.to_string()
+    };
+    let shown = if code.len() == 6 {
+        format!(
+            "{} {}",
+            code.get(..3).unwrap_or(""),
+            code.get(3..).unwrap_or("")
+        )
+    } else {
+        code.to_string()
+    };
+    (
+        w("plenty_sync_check_title"),
+        fill("plenty_sync_check_body", &[&name, &shown]),
+        w("plenty_sync_matches"),
+        w("plenty_sync_differs"),
+    )
+}
+
 /// One thing the app may ask the phone to allow (the Kotlin `PlentyPermissions.Need`): its words, why it's needed,
 /// and whether it's allowed now (the shell knows).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2426,6 +2493,22 @@ mod tests {
             .iter()
             .flat_map(|s| &s.rows)
             .any(|r| r.title() == word("plenty_move_nearby")));
+    }
+
+    #[test]
+    fn the_pair_page_and_check() {
+        for r in pair_page("Plenty Notes")
+            .sections
+            .iter()
+            .flat_map(|s| &s.rows)
+        {
+            assert!(!r.title().contains("plenty_") && !r.title().contains('%'));
+        }
+        let (t, b, y, n) = pair_check("", "654321");
+        for s in [t, b.clone(), y, n] {
+            assert!(!s.contains("plenty_") && !s.contains('%'), "{s}");
+        }
+        assert!(b.contains("654 321"));
     }
 
     #[test]
