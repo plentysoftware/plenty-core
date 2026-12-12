@@ -35,4 +35,4 @@ What the rest of the shell needs, and how it reaches the system. Rust over JNI w
 |---|---|---|
 | Widgets, Quick Settings tiles | Layouts plus a data bridge; Rust says what they show | Yes, per widget kind |
 
-Packaging: the Java classes go in one Android library (`crates/plenty-shell/android`), built once and shared; an app's repo holds only its manifest and a generated stub. Testing: each piece in the sample app on the Pixel 9a, then the Standard's accessibility checks. Anything that needs a permission granted on the phone waits for Declan's click-test.
+Packaging: the Java classes go in one Android library (`crates/plenty-shell/android`), built once and shared; an app's repo holds only its manifest and its stub, `plenty_shell::app_hooks!` (its background jobs, family door and notification buttons, under the names the shell calls; `plenty_shell::defaults` for what it doesn't need). An app crate sets `unsafe_code = "deny"`, not "forbid", so the stub's three exports can be allowed. Testing: each piece in the sample app on the Pixel 9a, then the Standard's accessibility checks. Anything that needs a permission granted on the phone waits for Declan's click-test.

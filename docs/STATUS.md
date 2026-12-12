@@ -33,7 +33,7 @@ _Rule 13 in the working notes: I decide and keep going; each decision here with 
 
 ## Next
 
-1. The rest of `plenty-shell` (`docs/SHELL.md`): widgets and tiles; the generated app stub (`plenty_background_job`, `plenty_family_door`, `plenty_notification_action`). Later: the 12 black-box files (they test server modules from inside: each needs redesigning around the API), `protocol/` vectors.
+1. The rest of `plenty-shell` (`docs/SHELL.md`): widgets and tiles (app by app, when the first app needs one). Later: the 12 black-box files (they test server modules from inside: each needs redesigning around the API), `protocol/` vectors.
 
 ## Open questions
 

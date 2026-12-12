@@ -453,26 +453,9 @@ fn key_check(app: &slint::android::AndroidApp) -> String {
     }
 }
 
-/// The sample's background jobs (WorkManager starts plenty-shell's `PlentyWorker`, which calls this): writes down
-/// that it ran, and says so in a notification.
-#[cfg(target_os = "android")]
-#[no_mangle]
-pub fn plenty_background_job(job: &str, phone: &plenty_shell::phone::Phone) -> bool {
-    system::job(job, phone)
-}
-
-/// The sample's family door (plenty-shell's `PlentyFamily` asks it when another Plenty app knocks).
-#[cfg(target_os = "android")]
-#[no_mangle]
-pub fn plenty_family_door(
-    phone: &plenty_shell::phone::Phone,
-) -> Option<Box<dyn plenty_sync::family::Door + '_>> {
-    Some(Box::new(system::SampleDoor::new(phone)))
-}
-
-/// The sample's answer to a button on its notifications.
-#[cfg(target_os = "android")]
-#[no_mangle]
-pub fn plenty_notification_action(action: &str, note: i32, phone: &plenty_shell::phone::Phone) {
-    system::notice(action, note, phone);
+// The functions the shell calls in the sample, with the right names and signatures.
+plenty_shell::app_hooks! {
+    background: system::job,
+    door: system::door,
+    notification: system::notice,
 }

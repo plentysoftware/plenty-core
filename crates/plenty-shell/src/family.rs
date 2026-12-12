@@ -5,7 +5,8 @@
 use jni::objects::{JClass, JObject, JObjectArray, JString, JValue};
 use jni::sys::jobject;
 use jni::JNIEnv;
-use plenty_sync::family::{self as rules, Bundle, Door, Value};
+pub use plenty_sync::family::Door;
+use plenty_sync::family::{self as rules, Bundle, Value};
 
 use crate::phone::Phone;
 

@@ -41,3 +41,66 @@ pub mod background;
 pub fn key_alias(app: &str) -> String {
     format!("plenty-connect-{app}")
 }
+
+/// What an app that doesn't need a hook gives [`app_hooks!`].
+#[cfg(target_os = "android")]
+pub mod defaults {
+    use crate::phone::Phone;
+    use plenty_sync::family::Door;
+
+    /// No background jobs: every job is done.
+    pub fn background(_job: &str, _phone: &Phone) -> bool {
+        true
+    }
+
+    /// No family door: other Plenty apps get no answer, as from an app without Plenty Connect.
+    pub fn door(_phone: &Phone) -> Option<Box<dyn Door + '_>> {
+        None
+    }
+
+    /// No notification buttons.
+    pub fn notification(_action: &str, _note: i32, _phone: &Phone) {}
+}
+
+/// The three functions the shell calls in the app, under the names and with exactly the signatures it expects (the
+/// "generated stub", docs/SHELL.md): the app's background jobs, its family door, and its notification buttons. Use
+/// [`defaults`] for what an app doesn't need. These are the app's only exported functions, a reviewed exception to
+/// "no unsafe": an app sets `unsafe_code = "deny"` (not "forbid"), as plenty-shell does.
+///
+/// ```ignore
+/// plenty_shell::app_hooks! {
+///     background: jobs::run,
+///     door: connect::door,
+///     notification: plenty_shell::defaults::notification,
+/// }
+/// ```
+#[macro_export]
+macro_rules! app_hooks {
+    (background: $background:path, door: $door:path, notification: $notification:path $(,)?) => {
+        /// The app's background jobs (plenty-shell's `PlentyWorker` calls this).
+        #[cfg(target_os = "android")]
+        #[allow(unsafe_code)]
+        #[no_mangle]
+        pub fn plenty_background_job(job: &str, phone: &$crate::phone::Phone) -> bool {
+            $background(job, phone)
+        }
+
+        /// The app's family door (plenty-shell's `PlentyFamily` and `PlentyJoinOnce` call this).
+        #[cfg(target_os = "android")]
+        #[allow(unsafe_code)]
+        #[no_mangle]
+        pub fn plenty_family_door<'a>(
+            phone: &'a $crate::phone::Phone,
+        ) -> Option<Box<dyn $crate::family::Door + 'a>> {
+            $door(phone)
+        }
+
+        /// The app's answer to a button on its notifications (plenty-shell's `PlentyNotice` calls this).
+        #[cfg(target_os = "android")]
+        #[allow(unsafe_code)]
+        #[no_mangle]
+        pub fn plenty_notification_action(action: &str, note: i32, phone: &$crate::phone::Phone) {
+            $notification(action, note, phone)
+        }
+    };
+}
