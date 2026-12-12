@@ -11,3 +11,19 @@ _Guide §12. The shell holds no logic and no words; it passes things through. Ea
 | Where | What | Why it's safe |
 |---|---|---|
 | `android.rs`, `KeystoreKey::new` | `JavaVM::from_raw(app.vm_as_ptr())` | android-activity gives the process's `JavaVM` pointer, valid for the whole process; `from_raw` only wraps it (it checks for null), and every use attaches the calling thread first |
+
+## Still to build (outline, 13 December 2026)
+
+What the rest of the shell needs, and how it reaches the system. Rust over JNI wherever Android allows it; a Java class only where Android insists on one (a class it starts itself, named in the manifest).
+
+| Piece | How | Java class? |
+|---|---|---|
+| `Notify`: channels, show, cancel, the one or two actions | `NotificationManager` and `NotificationCompat` calls over JNI; actions come back through a `BroadcastReceiver` | Yes: one small receiver that hands the action's id to Rust |
+| `Schedule`: background sync and scheduled backups | WorkManager over JNI (periodic, with "on a network"); the work itself runs Rust | Yes: one `Worker` that loads the app's library and calls Rust |
+| `Permissions`: ask, with the app's plain reason | `requestPermissions` on the activity over JNI; the answer comes back through the activity | No (NativeActivity's callbacks), to be checked |
+| `Pick`, `ShareOut`: files, folders, the share sheet | Intents over JNI; results through the activity | No, to be checked |
+| `ScanCode`: the camera for QR codes | CameraX is Java-only: a small activity that returns the text | Yes |
+| The family door | The same signature-protected `ContentProvider` as the Kotlin `ConnectFamily` (`status`, `code`, `join`, `leave`, `sync`, `resync`), answering from Rust, so Kotlin and Rust apps join each other | Yes: the provider class, answering through JNI |
+| Widgets, Quick Settings tiles | Layouts plus a data bridge; Rust says what they show | Yes, per widget kind |
+
+Packaging: the Java classes go in one Android library (`crates/plenty-shell/android`), built once and shared; an app's repo holds only its manifest and a generated stub. Testing: each piece in the sample app on the Pixel 9a, then the Standard's accessibility checks. Anything that needs a permission granted on the phone waits for Declan's click-test.
