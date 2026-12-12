@@ -1,4 +1,4 @@
-20261210 · Plenty Core guide · 1.1.0
+20261212 · Plenty Core guide · 1.2.0
 
 # The Plenty Core guide
 
@@ -102,7 +102,7 @@ Plenty Core is the Rust workspace all of that is built on. It does the jobs ever
 
 **Never in Core**
 - One app's private logic, unless a second app needs it.
-- Other projects' code copied in. Use their published crates, credited, with licences that fit GPL-3.0.
+- Other projects' code copied in. Use their published crates, credited, with licences that fit GPL-3.0 (§6, "Crates from other people").
 
 If you're unsure where something goes, ask: *"Would two apps doing this differently confuse someone, or hurt their data?"* If yes, it belongs in Core.
 
@@ -200,6 +200,26 @@ git show origin/ci-results:check/latest.md
 | The phone's storage | `rusqlite` (bundled SQLite) |
 | Calling Android and iPhone | `jni`, `ndk`; `objc2` |
 | Server only (in `plenty-connect`) | `tokio`, `axum`, `rusqlite` (bundled SQLite) |
+
+**Crates from other people** (Declan, 12 December 2026). Every app is our own code, written from scratch; no other app's code is ever copied in. Apps (and Core) may use other people's published Rust crates wherever they help, as long as each one:
+- has a licence that fits GPL-3.0 and no known advisory (`cargo deny`);
+- builds for Android (and iPhone, for later), in release mode at a sensible size;
+- is wrapped so its errors become our `Problem`s, outside input can't crash the app, and nothing personal reaches a log;
+- is credited in the app's About and README;
+- is named in the app's outline with why, and covered by Declan's go on it. Prefer pure Rust when it's as good; a crate that wraps C or C++ is allowed, and the outline says so.
+
+Crates to try first for the heavy jobs (test each on a real phone before choosing; the outline records the result):
+
+| Job | Apps | Try first |
+|---|---|---|
+| Speech to text | Voice Recorder | `whisper-rs` (wraps whisper.cpp, reads FUTO's models as they are); a pure-Rust Whisper (Candle) to compare |
+| Reading text in pictures | Camera, Recipes, Budget, Files | `ocrs` (pure Rust, early but improving); Tesseract through a crate to compare |
+| Running an image model | Plants (identify, diagnose), Camera (processing) | `tract` or `rten` (pure Rust) |
+| Email | Mail | `async-imap`, `mail-parser`, `mail-builder`, `lettre` (SMTP) |
+| Barcodes and QR codes | Wallet, Camera, Files | a pure-Rust reader and writer (for example `rxing`) |
+| Audio and video | Music, Voice Recorder, Gallery | `symphonia` (decoding); the phone's own encoders and players through the shell where Rust has none |
+| PDF | Files, Camera, Recipes | `lopdf` or `pdf-writer` |
+| Maps | Maps | the CoMaps engine (C++), kept and called from Rust |
 
 - **`cargo deny`** runs in CI: only licences that fit GPL-3.0, and no crate with a known security advisory.
 - **Secrets** (derived keys, passphrases) live in types that wipe themselves (`zeroize`) and never implement `Debug` or `Display`.
@@ -492,8 +512,9 @@ One app at a time, in the plan's order. **A rewrite is not a feature release.**
 ## 19. Restock, Mail, Maps and other special cases
 
 - **Restock** is rewritten as one Rust app for Android and iPhone. No feature is ever removed (themes and holiday animations included): they are moved to the right place and made to look right. Its own server conversation (`/api/v3`) is ported as it is, and the Restock server is rewritten in Rust after.
-- **Mail** needs a Rust email engine (IMAP, SMTP, message storage, search) in place of Thunderbird's. This is its own research and outline, using well-tested Rust crates where they exist. It never starts without Declan's go.
-- **Maps** keeps the CoMaps map engine (C++), called from Rust. Everything around it is rewritten.
+- **Mail** gets **our own email engine** (Declan, 12 December 2026): accounts, IMAP, SMTP, message storage, search and sync written by us, on Rust email crates for the protocols and message parsing (§6). Nothing is taken from Thunderbird or K-9 except as a guide to what they do. This is its own research and outline, and never starts without Declan's go.
+- **Maps** keeps the CoMaps map engine (C++), called from Rust (Declan, 12 December 2026). Everything around it, every screen included, is our own Rust code; Organic Maps' Android app code is not copied.
+- **Voice Recorder, Camera, Plants, Recipes and Budget** use existing Rust crates for transcription, text reading and image models (§6).
 - **Talk** needs the system roles for the default phone and messaging app in the shell.
 - **Camera** and **Music** lean on system features (the camera, playback, Android Auto) through the shell.
 

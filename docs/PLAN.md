@@ -1,4 +1,4 @@
-20261210 · Plenty Rust plan · 1.1.0
+20261212 · Plenty Rust plan · 1.2.0
 
 # The Plenty Rust plan
 
@@ -64,6 +64,8 @@ Nothing is switched over in one go. At every step, every released app keeps work
 **Anything not on this list is Rust.** If a chat thinks something else can't be done in Rust, it stops and asks Declan before writing it in another language.
 
 **The screens in Rust.** Screens are built with a Rust screen toolkit, and the Plenty look (bars, cards, buttons, Settings pages, dialogs) is built **once** as a crate called `plenty-ui`, so every app looks the same by construction. Which toolkit is decided by a trial in Phase 0 (§7), because it must pass real tests on a real phone: the screen reader (TalkBack), the phone's text size, the keyboard, smooth scrolling of long lists, and app size. The Standard's accessibility rules (§13) are not relaxed for the rewrite. **If no toolkit passes, the plan stops there and comes back to Declan** before any app is rewritten.
+
+**Our own code** (Declan, 12 December 2026). Every app is rewritten from scratch in our own Rust code, with the old app only as a guide and the design kept the same. No other app's code is copied in. Other people's published Rust crates may be used when they fit (licence, Android, Plenty Core's rules, credited; guide §6). Maps keeps the CoMaps map engine; Mail gets our own email engine on Rust email crates; transcription, text reading and image models use existing Rust crates.
 
 **Apps built on other projects.** Talk, Calendar, Gallery and Files (Fossify), Mail (Thunderbird) and Maps (CoMaps) are rewritten too, which means leaving those bases behind (except Maps' map engine). They are the biggest jobs, so they go last (§8), and each gets its own outline first. Until then they stay as they are.
 
@@ -261,7 +263,7 @@ Simplest and lowest-risk first. Each must be released and quiet for a couple of 
 | The Rust and old code disagree and a phone stops syncing | Medium | Vectors, black-box suite, comparison tool, mixed household check |
 | The Rust server damages the real database | Low, but serious | It runs on a **copy** during the preview. No table changes until the Node server is retired. Nightly backups keep running |
 | Leaving Fossify and Thunderbird means their security fixes no longer arrive | Certain, for those apps | They go last; until then they keep taking upstream fixes. After, we watch upstream for security fixes and port what applies |
-| Rewriting Mail's email engine is very large | High | Its own research and outline; use well-tested Rust email crates where they exist; it goes near the end |
+| Writing our own email engine for Mail is very large | High | Its own research and outline; built on well-tested Rust email crates; it goes near the end |
 | Things only the system can do (widgets, default phone app, Android Auto) turn out bigger than "thin" | Medium | Clock and To Do prove the shell early; the shell list in §2 is the only place other languages are allowed |
 | The work takes years and two code bases must be kept | High | Old code gets fixes only; one app at a time; every phase has a "done when" line |
 | Little Joey is late | Low now | It's built on the Kotlin code now and rewritten later |
