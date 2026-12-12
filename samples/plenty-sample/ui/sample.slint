@@ -1,6 +1,6 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
 export { PlentyTheme, SettingsSectionData, Point, BinItem }
 
@@ -110,6 +110,17 @@ export component SampleWindow inherits PlentyWindow {
     in property <string> send-another;
     in property <string> send-done;
     callback send-another-way();
+    in property <[SharePlace]> sh-places;
+    in property <string> sh-note;
+    in property <[SharePerson]> sh-people;
+    in property <string> sh-info;
+    in property <string> sh-off;
+    in property <string> sh-view;
+    in property <string> sh-edit;
+    in property <string> sh-done;
+    callback sh-place(int);
+    callback sh-right(int, int);
+    callback sh-finish();
     callback settings-tapped(int, int);
     callback settings-toggled(int, int, bool);
     callback settings-back();
@@ -283,6 +294,22 @@ export component SampleWindow inherits PlentyWindow {
             code-typed(t) => { root.colour-code-typed(t); }
         }
         main => { root.colour-use(); root.dialog = 0; }
+        cancel => { root.dialog = 0; }
+    }
+    if root.dialog == 10: ShareSheet {
+        title: "Where it's kept and who sees it";
+        main-label: root.sh-done;
+        cancel-label: "Cancel";
+        places: root.sh-places;
+        family-note: root.sh-note;
+        people: root.sh-people;
+        rights-info: root.sh-info;
+        off-label: root.sh-off;
+        view-label: root.sh-view;
+        edit-label: root.sh-edit;
+        place-picked(i) => { root.sh-place(i); }
+        right-picked(i, r) => { root.sh-right(i, r); }
+        main => { root.dialog = 0; root.sh-finish(); }
         cancel => { root.dialog = 0; }
     }
     if root.dialog == 9: SendOnceDialog {

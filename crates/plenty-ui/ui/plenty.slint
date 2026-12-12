@@ -298,12 +298,17 @@ export component MainAction inherits Rectangle {
 // A filter chip: chosen is filled. As wide as its words.
 export component Chip inherits Rectangle {
     in property <string> label;
+    // what a screen reader says, when the words alone don't say whose it is ("Sarah: View")
+    in property <string> spoken: root.label;
     in property <bool> chosen;
+    // when not chosen (a chip on a card: the share sheet's soft accent, as the Kotlin's)
+    in property <color> off-background: PlentyTheme.card;
+    in property <color> off-text: PlentyTheme.text;
     callback clicked;
     min-height: PlentyTheme.touch;
     horizontal-stretch: 0;
     accessible-role: button;
-    accessible-label: label;
+    accessible-label: root.spoken;
     accessible-checkable: true;
     accessible-checked: chosen;
     accessible-action-default => { clicked(); }
@@ -312,11 +317,11 @@ export component Chip inherits Rectangle {
         padding-bottom: (PlentyTheme.touch - 34px) / 2;
         Rectangle {
             border-radius: 17px;
-            background: root.chosen ? PlentyTheme.accent : PlentyTheme.card;
+            background: root.chosen ? PlentyTheme.accent : root.off-background;
             HorizontalLayout {
                 padding-left: 14px;
                 padding-right: 14px;
-                Text { text: root.label; color: root.chosen ? PlentyTheme.on-accent : PlentyTheme.text; font-size: 1.071rem; vertical-alignment: center; accessible-role: none; }
+                Text { text: root.label; color: root.chosen ? PlentyTheme.on-accent : root.off-text; font-size: 1.071rem; vertical-alignment: center; accessible-role: none; }
             }
         }
     }
@@ -1006,4 +1011,78 @@ export component SendOnceDialog inherits Dialog {
     cancel-label: root.done;
     if root.has-code: QrCode { code: root.code; label: root.code-label; }
     Text { text: root.line; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; }
+}
+
+// One place in the share sheet, and one person (or Everyone) with their right: 0 off, 1 view, 2 edit.
+export struct SharePlace { title: string, info: string, on: bool, warn: bool }
+export struct SharePerson { name: string, sub: string, right: int, allow-off: bool }
+
+// Where it's kept and who sees it (the Kotlin ShareSheet): the places, then, for "Shared with family", Everyone and
+// each person with Off, View or Edit, and what the rights mean. Its rules and words are plenty_ui::share::Sheet; the
+// app sets main-label (Done) and cancel-label.
+export component ShareSheet inherits Dialog {
+    in property <[SharePlace]> places;
+    in property <string> family-note;
+    in property <[SharePerson]> people;
+    in property <string> rights-info;
+    in property <string> off-label;
+    in property <string> view-label;
+    in property <string> edit-label;
+    callback place-picked(int);
+    callback right-picked(int, int);
+    for p[i] in root.places: Rectangle {
+        border-radius: 16px * PlentyTheme.corner;
+        background: p.on ? PlentyTheme.card.mix(PlentyTheme.accent, 0.75) : PlentyTheme.card;
+        border-width: p.on ? 2px : 0px;
+        border-color: PlentyTheme.accent;
+        accessible-role: button;
+        accessible-label: p.title;
+        accessible-description: p.info;
+        accessible-checkable: true;
+        accessible-checked: p.on;
+        accessible-action-default => { root.place-picked(i); }
+        HorizontalLayout {
+            padding: 14px;
+            spacing: 12px;
+            Text { text: p.on ? "●" : "○"; color: p.on ? PlentyTheme.text-accent : PlentyTheme.quiet; font-size: 1.286rem; vertical-alignment: center; accessible-role: none; }
+            VerticalLayout {
+                Text { text: p.title; color: PlentyTheme.text; font-size: 1.143rem; font-weight: p.on ? 700 : 400; wrap: word-wrap; accessible-role: none; }
+                Text { text: p.info; color: p.warn ? PlentyTheme.danger : PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: none; }
+            }
+        }
+        TouchArea { clicked => { root.place-picked(i); } }
+    }
+    if root.family-note != "": Text { text: root.family-note; color: PlentyTheme.quiet; font-size: 0.964rem; wrap: word-wrap; }
+    for person[i] in root.people: HorizontalLayout {
+        spacing: 8px;
+        padding-top: 4px;
+        padding-bottom: 4px;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: person.name; color: PlentyTheme.text; font-size: 1.143rem; font-weight: 700; wrap: word-wrap; }
+            if person.sub != "": Text { text: person.sub; color: PlentyTheme.quiet; font-size: 0.893rem; wrap: word-wrap; }
+        }
+        // the chips keep their own height, centred on the name beside them
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            HorizontalLayout {
+                spacing: 8px;
+                if person.allow-off: Chip { label: root.off-label; spoken: person.name + ": " + root.off-label; chosen: person.right == 0; off-background: PlentyTheme.card.mix(PlentyTheme.accent, 0.75); off-text: PlentyTheme.text-accent; clicked => { root.right-picked(i, 0); } }
+                Chip { label: root.view-label; spoken: person.name + ": " + root.view-label; chosen: person.right == 1; off-background: PlentyTheme.card.mix(PlentyTheme.accent, 0.75); off-text: PlentyTheme.text-accent; clicked => { root.right-picked(i, 1); } }
+                Chip { label: root.edit-label; spoken: person.name + ": " + root.edit-label; chosen: person.right == 2; off-background: PlentyTheme.card.mix(PlentyTheme.accent, 0.75); off-text: PlentyTheme.text-accent; clicked => { root.right-picked(i, 2); } }
+            }
+        }
+    }
+    if root.people.length > 0: Rectangle {
+        border-radius: 14px * PlentyTheme.corner;
+        background: PlentyTheme.card.mix(PlentyTheme.accent, 0.75);
+        HorizontalLayout {
+            padding: 12px;
+            spacing: 10px;
+            Text { text: "ⓘ"; color: PlentyTheme.text-accent; font-weight: 700; font-size: 1.143rem; accessible-role: none; }
+            Text { text: root.rights-info; color: PlentyTheme.text; font-size: 0.929rem; wrap: word-wrap; }
+        }
+    }
 }
