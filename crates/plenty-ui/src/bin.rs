@@ -1,0 +1,97 @@
+//! The recycle bin every app has (the Standard's §5.3; the Kotlin `PlentyBin`): deleted things wait 30 days, then
+//! go for good. Each shows when it was deleted and how many days it has left.
+
+use crate::words::fill;
+
+/// Days something waits in the bin.
+pub const DAYS: i64 = 30;
+const DAY_MS: i64 = 24 * 3_600_000;
+
+/// Days left for something deleted at `deleted_at` (ms), never below 0.
+///
+/// ```
+/// assert_eq!(plenty_ui::bin::days_left(0, 0), 30);
+/// assert_eq!(plenty_ui::bin::days_left(0, 31 * 86_400_000), 0);
+/// ```
+pub fn days_left(deleted_at: i64, now: i64) -> i64 {
+    (DAYS - (now - deleted_at) / DAY_MS).max(0)
+}
+
+/// (year, month, day, hour, minute) for `ms` since 1970, `offset_minutes` from UTC (the phone's time zone).
+pub fn local_parts(ms: i64, offset_minutes: i64) -> (i32, u32, u32, u32, u32) {
+    let t = ms.div_euclid(60_000) + offset_minutes;
+    let (days, mins) = (t.div_euclid(1440), t.rem_euclid(1440));
+    // days since 1970-01-01 to a date (Howard Hinnant's civil_from_days)
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    (
+        y as i32,
+        m as u32,
+        d as u32,
+        (mins / 60) as u32,
+        (mins % 60) as u32,
+    )
+}
+
+/// A time of day, 12- or 24-hour ("3:05 pm", "15:05").
+pub fn show_time(hour: u32, minute: u32, h24: bool) -> String {
+    if h24 {
+        format!("{hour:02}:{minute:02}")
+    } else {
+        let h = if hour.is_multiple_of(12) {
+            12
+        } else {
+            hour % 12
+        };
+        format!("{h}:{minute:02} {}", if hour < 12 { "am" } else { "pm" })
+    }
+}
+
+/// The line under a thing in the bin: when it was deleted, and the days it has left.
+pub fn line(
+    deleted_at: i64,
+    now: i64,
+    offset_minutes: i64,
+    date_format: &str,
+    h24: bool,
+) -> String {
+    let (y, m, d, hh, mm) = local_parts(deleted_at, offset_minutes);
+    let when = format!(
+        "{} {}",
+        crate::settings::show_date(date_format, (y, m, d)),
+        show_time(hh, mm, h24)
+    );
+    format!(
+        "{when} · {}",
+        fill(
+            "plenty_bin_days_left",
+            &[&days_left(deleted_at, now).to_string()]
+        )
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dates_and_lines() {
+        assert_eq!(local_parts(0, 0), (1970, 1, 1, 0, 0));
+        // 13 December 2026, 3:05 pm in Sydney (UTC+11)
+        let ms = 1_797_134_700_000;
+        assert_eq!(local_parts(ms, 660), (2026, 12, 13, 15, 5));
+        assert_eq!(
+            line(ms, ms + 2 * DAY_MS, 660, "dd/MM/yyyy", false),
+            "13/12/2026 3:05 pm · 28 days left"
+        );
+        assert_eq!(show_time(0, 7, false), "12:07 am");
+        assert_eq!(show_time(0, 7, true), "00:07");
+    }
+}

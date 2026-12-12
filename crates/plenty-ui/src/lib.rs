@@ -8,6 +8,7 @@
 //! assert_eq!(t.page, 0x000000, "true black is the default");
 //! ```
 
+pub mod bin;
 pub mod first_open;
 pub mod region;
 pub mod settings;
