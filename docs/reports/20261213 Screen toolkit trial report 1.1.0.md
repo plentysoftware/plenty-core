@@ -1,10 +1,21 @@
-20261213 · Screen toolkit trial report · 1.0.0
+20261213 · Screen toolkit trial report · 1.1.0
 
 # Screen toolkit trial report
 
 Phase 0 of the Plenty Rust plan (§7): the same three screens built in **Slint**, **egui** and **Dioxus**, in the Plenty look, run and measured on Declan's Pixel 9a (Android 17). The screens, the shared maths and the drawn icons are in `plenty-core/trial/`; what all three build is `trial/SPEC.md`. Trial code only: nothing here is a design decision for the real apps.
 
-## In short
+## The choice: Slint (added in 1.1.0)
+
+Declan chose to test Slint's in-progress screen-reader changes first (13 December 2026). I built the same Slint trial against them (slint-ui/slint pull request #14976, `fidderr/slint@a7e3398`, Slint 1.20.0 in development) and ran it on the Pixel 9a:
+
+- **Android now sees every control**: the title, History and Settings, every key by its spoken name, the search bars as text fields with their hints, each Settings row with its value ("Theme, True black"), the switch as a toggle that's on, and the Theme dialog's three choices as radio buttons with the chosen one marked. After a fix in my markup (the text inside each control is now hidden from screen readers), each control is read once.
+- **Still missing in that change:** while a dialog is open, the page behind it is still in the screen reader's reach. Parts 3 and 4 of the same series fix that; they're open too.
+- **Text sizes:** in Slint 1.20 the window's default font size reads as 0 to the app, so all trial sizes now use Slint's `rem` unit (relative to the phone's text size), which works in 1.19 and 1.20 alike. Same look as before.
+- **Size:** the library is 12.6 MB (1 MB more than Slint 1.19); the app 12.6 MB.
+
+**Decision (Claude Code under rule 13, recorded in `docs/STATUS.md`): Slint is the toolkit.** It passes the deciding test with these changes, and it was already the best fit for the plan (it draws its own screens in Rust; it follows the text size; it handles the status bar, icons and scrolling by itself). Until the changes are in a Slint release, Plenty Core pins that exact commit; `plenty-ui` hides the toolkit, so the pin can move to a release without touching any app. Still to cover: bold text (no toolkit follows it: a Plenty "Bold text" setting in Accessibility), dialogs hiding the page behind them for screen readers (Slint parts 3 and 4), dialogs moving up above the keyboard (our layout), and the Back gesture (the shell).
+
+## In short (1.0.0)
 
 - **No toolkit passes everything today.** The deciding test is the screen reader (Standard §13), and each toolkit falls short somewhere else.
 - **Dioxus passes the most**: TalkBack can see and work everything, it follows the phone's text size, its text box and keyboard behave best, and its app is the smallest. But its screens are drawn by Android's web view (the phone's built-in browser engine), not by Rust, and it brings the most non-Rust code.
