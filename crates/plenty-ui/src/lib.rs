@@ -9,6 +9,7 @@
 //! ```
 
 pub mod region;
+pub mod settings;
 pub mod theme;
 pub mod words;
 

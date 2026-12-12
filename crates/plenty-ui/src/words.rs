@@ -1,68 +1,123 @@
-//! Every shared word, in plain Australian English, in one place (the Kotlin shared strings). Apps add only their own.
-//! Say "people", not "users"; a problem always says what happened and what to do.
+//! Every shared word, exactly as today's apps say it: the Kotlin shared code's strings, carried in `words/en.json`
+//! (written by `tools/words/extract.mjs`, never by hand; a test checks it's still the Kotlin's). Apps add only their
+//! own words.
+//!
+//! ```
+//! use plenty_ui::words::{word, fill};
+//! assert_eq!(word("plenty_bold"), "Bold text");
+//! assert_eq!(fill("plenty_device_default_value", &["Australia"]), "As the phone: Australia");
+//! ```
 
-/// Words for the pieces every app shares.
-pub mod shared {
-    /// The main button that confirms.
-    pub const OK: &str = "OK";
-    /// Cancel.
-    pub const CANCEL: &str = "Cancel";
-    /// Save.
-    pub const SAVE: &str = "Save";
-    /// Undo, on a message.
-    pub const UNDO: &str = "Undo";
-    /// Settings (the cog's spoken label).
-    pub const SETTINGS: &str = "Settings";
-    /// Search.
-    pub const SEARCH: &str = "Search";
-    /// Back (the arrow's spoken label).
-    pub const BACK: &str = "Back";
-    /// More options (the ⋮).
-    pub const MORE: &str = "More options";
-    /// Filter (the funnel).
-    pub const FILTER: &str = "Filter";
-    /// Sort.
-    pub const SORT: &str = "Sort";
-    /// Something went wrong that the app can't explain better.
-    pub const FAILED: &str = "That didn't work. Try again.";
-    /// The recycle bin, explained once.
-    pub const BIN_TOLD: &str =
-        "Deleted things wait in the recycle bin for 30 days, then go for good.";
-    /// Moved to the bin.
-    pub const MOVED_TO_BIN: &str = "Moved to the bin";
-    /// Put back from the bin.
-    pub const PUT_BACK: &str = "Put back";
-    /// Empty the bin.
-    pub const EMPTY_BIN: &str = "Empty bin";
-    /// First open's main button.
-    pub const START_FRESH: &str = "Start fresh";
-    /// First open: bring in a backup.
-    pub const BRING_IN_BACKUP: &str = "Bring in a backup";
-    /// First open: join Plenty Connect.
-    pub const JOIN_CONNECT: &str = "Join Plenty Connect";
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+const EN: &str = include_str!("../words/en.json");
+
+fn all() -> &'static BTreeMap<String, String> {
+    static W: OnceLock<BTreeMap<String, String>> = OnceLock::new();
+    W.get_or_init(|| {
+        serde_json::from_str::<serde_json::Value>(EN)
+            .ok()
+            .and_then(|v| {
+                v.get("words").and_then(|w| w.as_object()).map(|m| {
+                    m.iter()
+                        .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string())))
+                        .collect()
+                })
+            })
+            .unwrap_or_default()
+    })
 }
 
-/// The order of the shared Settings (the Standard's §8), each with its title.
-pub const SETTINGS_ORDER: &[&str] = &[
-    "Plenty Connect",
-    "Your data",
-    "Backups",
-    "Make it yours",
-    "Accessibility",
-    "Language and region",
-    "Format",
-    "Notifications",
-    "Privacy and security",
-    "About",
-];
+/// A shared word by its name. A name that isn't there gives the name itself, so a gap shows (and a test catches it).
+pub fn word(name: &str) -> &str {
+    all().get(name).map(String::as_str).unwrap_or(name)
+}
+
+/// Whether a shared word exists.
+pub fn has(name: &str) -> bool {
+    all().contains_key(name)
+}
+
+/// A shared word with its blanks (`%1$s`, `%2$d`, `%s`, `%d`) filled in order.
+pub fn fill(name: &str, args: &[&str]) -> String {
+    let w = word(name);
+    let mut out = String::with_capacity(w.len());
+    let mut next = 0usize;
+    let mut chars = w.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '%' {
+            out.push(c);
+            continue;
+        }
+        let mut spec = String::new();
+        while let Some(&d) = chars.peek() {
+            if d.is_ascii_digit() || d == '$' || d == '.' {
+                spec.push(d);
+                chars.next();
+            } else {
+                break;
+            }
+        }
+        match chars.next() {
+            Some('%') => out.push('%'),
+            Some('s' | 'd' | 'f') => {
+                let i = spec
+                    .split('$')
+                    .next()
+                    .and_then(|n| n.parse::<usize>().ok())
+                    .filter(|_| spec.contains('$'))
+                    .map(|n| n.saturating_sub(1))
+                    .unwrap_or_else(|| {
+                        let i = next;
+                        next += 1;
+                        i
+                    });
+                out.push_str(args.get(i).copied().unwrap_or(""));
+            }
+            Some(other) => {
+                out.push('%');
+                out.push_str(&spec);
+                out.push(other);
+            }
+            None => out.push('%'),
+        }
+    }
+    out
+}
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
-    fn plain_words() {
-        for w in [super::shared::FAILED, super::shared::BIN_TOLD] {
-            assert!(!w.to_lowercase().contains("user"), "say people, not users");
-            assert!(w.ends_with('.'));
+    fn the_kotlin_words_are_here() {
+        assert!(all().len() > 600);
+        assert_eq!(word("plenty_theme_light"), "Light");
+        assert_eq!(word("no_such_word"), "no_such_word");
+        assert!(fill("plenty_about_desc", &["Plenty Notes"]).contains("Plenty Notes"));
+    }
+
+    #[test]
+    fn they_still_match_the_kotlin_shared_code() {
+        // only checked when plenty-apps is cloned beside plenty-core
+        let apps = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../plenty-apps");
+        let script =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/words/extract.mjs");
+        if !apps.exists() {
+            return;
+        }
+        if let Ok(out) = std::process::Command::new("node")
+            .arg(script)
+            .arg(&apps)
+            .arg("--check")
+            .output()
+        {
+            assert!(
+                out.status.success(),
+                "{}",
+                String::from_utf8_lossy(&out.stdout)
+            );
         }
     }
 }
