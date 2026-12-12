@@ -90,6 +90,7 @@ pub(crate) fn apply(w: &SampleWindow, c: &Choices) {
 
 /// Runs the sample.
 pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
+    w.on_send_another_way(system::send_another_way);
     connect::set(client);
     let choices = Rc::new(RefCell::new(Choices::default()));
     apply(w, &choices.borrow());
@@ -258,6 +259,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     id: id @ ("choose_folder" | "choose_export" | "choose_import" | "sample_share"),
                     ..
                 }) => system::files(&w, id),
+                Some(Row::Action {
+                    id: id @ ("sample_send_small" | "sample_send_big"),
+                    ..
+                }) => system::send_once(&w, id == "sample_send_big"),
                 Some(Row::Colour {
                     title,
                     key,

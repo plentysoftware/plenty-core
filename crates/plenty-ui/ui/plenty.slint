@@ -992,3 +992,18 @@ export component ColourPicker inherits VerticalLayout {
         Rectangle { width: 56px; height: 56px; y: (parent.height - self.height); border-radius: 12px; background: root.chosen; border-width: 1px; border-color: PlentyTheme.quiet; accessible-role: none; }
     }
 }
+
+// Send once (the Kotlin SendOnce): the thing in a QR code (or its one-time Wi-Fi link), the line under it, then
+// "Bluetooth or another app" (Android's share sheet) and "Done". Every word comes from plenty_ui::send_once::plan.
+export component SendOnceDialog inherits Dialog {
+    in property <image> code;
+    in property <bool> has-code;
+    in property <string> code-label;
+    in property <string> line;
+    in property <string> another-way;
+    in property <string> done;
+    main-label: root.another-way;
+    cancel-label: root.done;
+    if root.has-code: QrCode { code: root.code; label: root.code-label; }
+    Text { text: root.line; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; }
+}

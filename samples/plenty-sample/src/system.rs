@@ -296,3 +296,69 @@ pub fn notice(action: &str, note: i32, phone: &Phone) {
 pub fn door(phone: &Phone) -> Option<Box<dyn plenty_sync::family::Door + '_>> {
     Some(Box::new(SampleDoor::new(phone)))
 }
+
+/// Send once from the sample: a note goes in the code itself; a long recipe goes over the Wi-Fi, and the sample then
+/// fetches it itself over its Wi-Fi address (standing in for the other phone), logging how much came.
+pub fn send_once(w: &SampleWindow, big: bool) {
+    let Some(phone) = PHONE.get() else { return };
+    let text = if big {
+        "Pumpkin soup. ".repeat(400)
+    } else {
+        "Bins out on Tuesday".to_string()
+    };
+    let title = if big { "Pumpkin soup" } else { "Bins" };
+    let s = plenty_ui::send_once::plan(title, &text, || {
+        let host = plenty_shell::net::local_address(phone)?.to_string();
+        let (offer, sender) = plenty_backup::lan::send(
+            &host,
+            "org.plentysoftware.sample",
+            title,
+            text.clone().into_bytes(),
+        )
+        .ok()?;
+        let fetch = offer.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            let mut got = Vec::new();
+            let ok = plenty_backup::lan::receive(&fetch, &mut got).is_ok();
+            if let Some(p) = PHONE.get() {
+                p.log(&format!(
+                    "send once over Wi-Fi: fetched {ok}, {} bytes, sender done {:?}",
+                    got.len(),
+                    sender.join().ok()
+                ));
+            }
+        });
+        Some(offer.link())
+    });
+    phone.log(&format!(
+        "send once: in the code {}, over Wi-Fi {}",
+        s.qr.is_some(),
+        s.wifi
+    ));
+    if let Some((wd, ht, px)) = s.qr.as_deref().and_then(|q| plenty_ui::qr::rgba(q, 6)) {
+        w.set_qr(slint::Image::from_rgba8(slint::SharedPixelBuffer::<
+            slint::Rgba8Pixel,
+        >::clone_from_slice(
+            &px, wd, ht
+        )));
+    }
+    *SENDING.lock().unwrap_or_else(|e| e.into_inner()) = Some((title.to_string(), text));
+    w.set_send_has_code(s.qr.is_some());
+    w.set_send_another(s.another_way.into());
+    w.set_send_done(s.done.into());
+    w.set_qr_title(s.title.into());
+    w.set_qr_label(s.qr_label.into());
+    w.set_qr_hint(s.line.into());
+    w.set_dialog(9);
+}
+
+static SENDING: std::sync::Mutex<Option<(String, String)>> = std::sync::Mutex::new(None);
+
+/// "Bluetooth or another app": Android's share sheet with what's being sent.
+pub fn send_another_way() {
+    let Some(phone) = PHONE.get() else { return };
+    if let Some((title, text)) = SENDING.lock().unwrap_or_else(|e| e.into_inner()).take() {
+        let _ = plenty_shell::files::share_text(phone, &title, &text);
+    }
+}

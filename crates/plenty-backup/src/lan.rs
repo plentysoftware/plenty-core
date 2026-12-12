@@ -185,6 +185,29 @@ fn read_line(r: &mut impl BufRead) -> std::io::Result<String> {
         .to_string())
 }
 
+/// Offers `bytes` once over the Wi-Fi from `host` (this phone's address; the Kotlin `PlentyLan.send`): gives the offer
+/// (its link goes in a QR code) and the sender, which ends true once the other phone had it, or false after [WAIT].
+pub fn send(
+    host: &str,
+    app: &str,
+    name: &str,
+    bytes: Vec<u8>,
+) -> std::io::Result<(Offer, std::thread::JoinHandle<bool>)> {
+    let listener = TcpListener::bind((host, 0))?;
+    let port = listener.local_addr()?.port();
+    let offer = Offer::new(host, port, app, name);
+    let theirs = offer.clone();
+    let bytes = std::sync::Arc::new(bytes);
+    let size = bytes.len() as u64;
+    let sender = std::thread::spawn(move || {
+        let open = || -> std::io::Result<Box<dyn Read>> {
+            Ok(Box::new(std::io::Cursor::new(bytes.as_ref().clone())))
+        };
+        serve(&listener, &theirs, size, &open)
+    });
+    Ok((offer, sender))
+}
+
 /// Serves one fetch of the file (`open` gives it from the start, `size` long), then stops: true once the other phone
 /// had it. Another device asking with the wrong token gets nothing. Stops after [WAIT].
 pub fn serve(
@@ -372,6 +395,22 @@ mod tests {
         receive(&offer, &mut got).unwrap();
         assert!(h.join().unwrap());
         assert!(got == data, "{size} bytes came across exactly");
+    }
+
+    #[test]
+    fn send_once_over_wifi_round_trip() {
+        let (offer, sender) = send(
+            "127.0.0.1",
+            "org.plentysoftware.notes",
+            "Recipe",
+            b"a long recipe".to_vec(),
+        )
+        .unwrap();
+        let link = offer.link();
+        let mut got = Vec::new();
+        receive(&Offer::parse(&link).unwrap(), &mut got).unwrap();
+        assert_eq!(got, b"a long recipe");
+        assert!(sender.join().unwrap());
     }
 
     #[test]
