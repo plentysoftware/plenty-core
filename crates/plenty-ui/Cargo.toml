@@ -8,6 +8,7 @@ repository.workspace = true
 authors.workspace = true
 
 [dependencies]
+plenty-model = { path = "../plenty-model" }
 serde_json = "1"
 qrcode = { version = "0.15", default-features = false, features = ["std"] }
 
