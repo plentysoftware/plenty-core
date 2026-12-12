@@ -901,7 +901,6 @@ name = "plenty-protocol"
 version = "0.3.0"
 dependencies = [
  "plenty-testkit",
- "serde",
  "serde_json",
 ]
 
