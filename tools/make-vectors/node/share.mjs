@@ -59,8 +59,11 @@ export function checkShare(v, label, store) {
       n++;
     }
   }
-  if (differ.length) throw new Error(`${differ.length} of ${n} share checks differ:\n${differ.join('\n')}`);
-  return n;
+  // Differences Declan has decided (vectors/share/known-differences.json: Rust follows Node) are accepted; any other fails.
+  const known = new Set((v.known_differences ?? []).map((k) => `format ${JSON.stringify(k.share)}: Node says ${JSON.stringify(k.node)}, file says ${JSON.stringify(k.kotlin)}`));
+  const unknown = differ.filter((d) => !known.has(d));
+  if (unknown.length) throw new Error(`${unknown.length} of ${n} share checks differ:\n${unknown.join('\n')}`);
+  return n - differ.length;
 }
 
 // ---- rights: the real store ----

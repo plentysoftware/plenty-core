@@ -1,0 +1,27 @@
+{
+  "about": "Cases where the Kotlin shared code and the Node server read a share string differently. Decided by Declan, 12 December 2026: Rust follows Node (a person id not in the server's form makes the share private). Kotlin's behaviour is recorded here; no app changes. Checkers accept exactly these differences and fail on any other.",
+  "decided": "2026-12-12",
+  "rust_follows": "node",
+  "cases": [
+    {
+      "share": "people:bob smith=edit",
+      "node": "private",
+      "kotlin": "people:bob smith=edit"
+    },
+    {
+      "share": "people:per.dot0001=edit",
+      "node": "private",
+      "kotlin": "people:per.dot0001=edit"
+    },
+    {
+      "share": "people:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx=edit",
+      "node": "private",
+      "kotlin": "people:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx=edit"
+    },
+    {
+      "share": "people:zoë=edit",
+      "node": "private",
+      "kotlin": "people:zoë=edit"
+    }
+  ]
+}
