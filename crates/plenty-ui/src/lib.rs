@@ -16,6 +16,7 @@ pub mod qr;
 pub mod region;
 pub mod send_once;
 pub mod settings;
+pub mod share;
 pub mod theme;
 pub mod words;
 
