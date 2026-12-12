@@ -63,7 +63,8 @@ pub fn show(w: &SampleWindow) {
 /// Scans the code shown (as the camera would), and asks the person to check the six digits.
 pub fn scan(w: &SampleWindow, st: &Rc<RefCell<State>>) {
     let Some(offer) = OFFER.lock().unwrap_or_else(|e| e.into_inner()).clone() else {
-        w.set_message("Show a code first".into());
+        // no code shown on this phone: the camera, for another phone's code
+        crate::system::scan_code(w);
         return;
     };
     let (tx, rx) = mpsc::channel::<bool>();

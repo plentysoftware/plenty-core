@@ -167,3 +167,26 @@ pub fn files(w: &SampleWindow, id: &str) {
         w.set_message(e.into());
     }
 }
+
+/// The camera for another phone's pairing code: says how long the code it read was (never the code itself).
+pub fn scan_code(w: &SampleWindow) {
+    let Some(phone) = PHONE.get() else { return };
+    let weak = w.as_weak();
+    let prompt = plenty_ui::words::word("plenty_sync_scan_prompt").to_string();
+    let out = plenty_shell::files::pick(
+        phone,
+        &plenty_shell::files::Pick::Code(prompt),
+        move |got| {
+            say(
+                weak,
+                match got {
+                    Some(code) => format!("Read a code ({} characters)", code.chars().count()),
+                    None => "Nothing scanned".into(),
+                },
+            );
+        },
+    );
+    if let Err(e) = out {
+        w.set_message(e.into());
+    }
+}

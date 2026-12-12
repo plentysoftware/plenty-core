@@ -18,4 +18,7 @@ android {
 dependencies {
     // the same WorkManager the Kotlin apps use (plenty-apps gradle/libs.versions.toml)
     implementation("androidx.work:work-runtime:2.10.0")
+    // scanning QR codes with the camera: the same library and versions the Kotlin apps use
+    implementation("com.google.zxing:core:3.5.3")
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0") { isTransitive = false }
 }

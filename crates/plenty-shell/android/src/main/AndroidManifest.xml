@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.CAMERA" />
     <application>
         <!-- Android's pickers answer only an activity: this one hands the answer to Rust (docs/SHELL.md) -->
         <activity android:name="org.plentysoftware.shell.PlentyPick" android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- the camera for QR codes turns with the phone, as in the Kotlin apps -->
+        <activity android:name="com.journeyapps.barcodescanner.CaptureActivity"
+            android:screenOrientation="fullSensor" tools:replace="android:screenOrientation" />
     </application>
 </manifest>

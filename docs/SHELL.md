@@ -8,7 +8,7 @@ _Guide §12. The shell holds no logic and no words; it passes things through. Ea
 | `background::schedule`, `PlentyWorker` | WorkManager: a job by name, once or every so often, on a network if asked. The shell's one Java class `PlentyWorker` (in `crates/plenty-shell/android`) is what WorkManager starts; it loads the app's library and calls `background` in Rust, which runs the app's `plenty_background_job(job, &Phone)`. R8 keep rules for the WorkManager classes Rust calls (and Room's database) are in `android/consumer-rules.pro` | Android only runs background work through a class it starts itself |
 | `notify` | Channels, show (a tap opens the app; the icon is the app's `plenty_notification` drawable, else its icon), cancel, allowed. Android's own `Notification.Builder`, which R8 never renames | Shown from a background job with the app closed |
 | `permission` | `has`, and `ask` (Android's own question over the app; the app checks again after). The app's manifest must declare each one, or Android ignores the ask | |
-| `files` | `pick` (a file to open, a file to make, a folder kept across restarts) through the shell's small activity `PlentyPick`, as NativeActivity can't receive an answer; `read`/`write` a picked file; `TreeFolder`, a picked folder as the folder sync's `Folder` (Android's own `DocumentsContract`); `share_text` (the share sheet) | Android's pickers answer only an activity |
+| `files` | `pick` (a file to open, a file to make, a folder kept across restarts, a QR code through the camera with the Kotlin's scanner and options: zxing-android-embedded 4.3.0) through the shell's small activity `PlentyPick`, as NativeActivity can't receive an answer; `read`/`write` a picked file; `TreeFolder`, a picked folder as the folder sync's `Folder` (Android's own `DocumentsContract`); `share_text` (the share sheet) | Android's pickers answer only an activity |
 | `Phone::log` | A line in the phone's log, tagged `plenty`: ids and counts only (rule 7) | |
 | `android::KeystoreKey` | The Android Keystore, through JNI: make a P-256 signing key (`plenty-connect-<app>`, the same alias the Kotlin `ConnectKeys` uses), give its public half, sign, forget | The private key must never leave the Keystore (rule 5); only the Keystore can make and use it. Same alias, so a rewritten app keeps its key (rule 12) |
 
@@ -31,7 +31,6 @@ What the rest of the shell needs, and how it reaches the system. Rust over JNI w
 |---|---|---|
 | Notification actions (a button on a notification) | Through a `BroadcastReceiver` that hands the action's id to Rust | Yes: one small receiver |
 | Sharing a file (not just words) | Needs a `FileProvider` in the shell's manifest, then the share sheet as `files::share_text` does | No, a manifest entry |
-| `ScanCode`: the camera for QR codes | CameraX is Java-only: a small activity that returns the text | Yes |
 | The family door | The same signature-protected `ContentProvider` as the Kotlin `ConnectFamily` (`status`, `code`, `join`, `leave`, `sync`, `resync`), answering from Rust, so Kotlin and Rust apps join each other | Yes: the provider class, answering through JNI |
 | Widgets, Quick Settings tiles | Layouts plus a data bridge; Rust says what they show | Yes, per widget kind |
 
