@@ -158,6 +158,25 @@ impl State {
                     welcome_back: None,
                 }))
             }
+            settings::ids::PERMISSIONS => {
+                let need = |id: &'static str, key: &str, perm: &str| settings::Need {
+                    id,
+                    title: plenty_ui::words::word(key).to_string(),
+                    why: plenty_ui::words::word(&format!("{key}_why")).to_string(),
+                    allowed: crate::system::has(perm),
+                };
+                settings::permissions(
+                    &[
+                        need(
+                            "notifications",
+                            "plenty_perm_notifications",
+                            "android.permission.POST_NOTIFICATIONS",
+                        ),
+                        need("camera", "plenty_perm_camera", "android.permission.CAMERA"),
+                    ],
+                    vec![],
+                )
+            }
             _ => settings::main(&app),
         }
     }
