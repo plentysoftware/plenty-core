@@ -148,9 +148,7 @@ pub fn write<W: Write + Seek>(
     let mut included: Vec<String> = Vec::new();
     let mut skipped: Vec<Skipped> = Vec::new();
     let mut zip = ZipWriter::new(out);
-    let opts = SimpleFileOptions::default()
-        .compression_method(CompressionMethod::Deflated)
-        .large_file(true);
+    let opts = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
     for part in parts {
         let entry = match (part.make)() {
             Ok(e) => e,
