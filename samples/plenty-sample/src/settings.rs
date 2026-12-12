@@ -12,6 +12,8 @@ pub struct State {
     pub hide_screens: bool,
     pub stack: Vec<String>,
     pub query: String,
+    /// What the real Plenty Connect client says, for the Plenty Connect page.
+    pub connect: Option<settings::Connect>,
     /// The choice row a dialog is open for: (key, its options' values).
     pub choosing: Option<(&'static str, Vec<Value>)>,
 }
@@ -36,7 +38,7 @@ pub fn app() -> App {
 
 impl State {
     pub fn new() -> State {
-        State { choices: Choices::default(), region: region::Choices::default(), switch_marks: false, hide_screens: false, stack: Vec::new(), query: String::new(), choosing: None }
+        State { choices: Choices::default(), region: region::Choices::default(), switch_marks: false, hide_screens: false, stack: Vec::new(), query: String::new(), connect: None, choosing: None }
     }
 
     /// The page on top.
@@ -45,7 +47,7 @@ impl State {
             let mut all = vec![settings::main(&app())];
             let keep = self.stack.clone();
             for id in [settings::ids::CONNECT, settings::ids::MAKE_IT_YOURS, settings::ids::ACCESSIBILITY, settings::ids::LANGUAGE, settings::ids::FORMAT, settings::ids::PRIVACY, settings::ids::ABOUT, settings::ids::YOUR_DATA] {
-                let s = State { stack: vec![id.to_string()], query: String::new(), choosing: None, region: self.region.clone(), choices: self.choices.clone(), switch_marks: self.switch_marks, hide_screens: self.hide_screens };
+                let s = State { stack: vec![id.to_string()], query: String::new(), connect: self.connect.clone(), choosing: None, region: self.region.clone(), choices: self.choices.clone(), switch_marks: self.switch_marks, hide_screens: self.hide_screens };
                 all.push(s.page());
             }
             let _ = keep;
@@ -62,26 +64,26 @@ impl State {
             settings::ids::PRIVACY => settings::privacy(false, 0, self.hide_screens),
             settings::ids::ABOUT => settings::about(&app, "GPL-3.0", &["Slint"]),
             settings::ids::YOUR_DATA => settings::your_data(vec![]),
-            settings::ids::CONNECT => settings::connect(&settings::Connect {
+            settings::ids::CONNECT => settings::connect(&self.connect.clone().unwrap_or(settings::Connect {
                 description: None,
                 note: None,
-                joined: true,
+                joined: false,
                 needs_rejoin: false,
-                server: Some("Home".into()),
-                person: Some("Sample".into()),
-                device: Some("Pixel 9a".into()),
-                home: Some("http://192.168.1.20:8787".into()),
+                server: None,
+                person: None,
+                device: None,
+                home: None,
                 away: None,
-                encrypted: settings::Encrypted::Yes,
-                last_sync: 1_000,
-                now: 1_000 + 5 * 60_000,
+                encrypted: settings::Encrypted::No,
+                last_sync: 0,
+                now: 0,
                 last_problem: None,
                 sync_now: settings::SyncNow::Idle,
                 waiting_for: None,
                 every: 15,
                 kinds: vec![("things".into(), "Things".into(), true)],
                 welcome_back: None,
-            }),
+            })),
             _ => settings::main(&app),
         }
     }

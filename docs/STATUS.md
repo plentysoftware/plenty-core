@@ -9,6 +9,7 @@
 ## Where it's at
 
 - **0.4.0 (beta) released** 13 Dec (`v0.4.0`): the engine, the Plenty look, the Keystore key, and the shared screens (Settings with search, Plenty Connect, first open, the recycle bin), every word from the Kotlin (`words/en.json`), checked on the Pixel 9a.
+- 13 Dec: **the whole stack on the phone**: the sample joined a test server (Node on this computer, reached over USB with `adb reverse`) from its join screen, signing with its Keystore key over the encrypted link, and synced a note; the server shows the person and the note.
 - Computer: Fedora 44, Rust 1.100.1, Java 17 (`~/opt/jdk-17`), Android SDK 36, NDK r30, Node 22; phone **Pixel 9a**. Use `~/.local/bin/android`, never `sdkmanager`.
 - Vectors: 13 folders, 1,186 checks agree; 4 known share differences (Rust follows Node). Kotlin writer on `plenty-apps` branch `core-vectors`.
 - Black-box: `plenty-connect` draft PR #2 (not merged until Declan reviews): 17 of 29 files moved, suite passes both ways; 12 files left.

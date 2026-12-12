@@ -1,0 +1,174 @@
+//! The join screen (the Kotlin `ConnectJoinActivity`): what a QR code would join, where this phone would send its
+//! things (each address on its own line, so a link from elsewhere can't hide it), whether the server's key was
+//! checked, your name (locked when the code was made for you), then joining and what happened.
+
+use crate::words::{fill, word};
+
+/// Where the join is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum State {
+    /// Asking the server who the code is for.
+    Checking,
+    /// Ready to join; `house` from the server's answer, if it gave one.
+    Ready {
+        /// The household's name.
+        house: Option<String>,
+    },
+    /// Joining.
+    Joining,
+    /// Joined.
+    Joined {
+        /// The household's name.
+        house: String,
+    },
+    /// It didn't work: the problem in plain words.
+    Failed(String),
+}
+
+/// What the join screen shows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct View {
+    /// The heading.
+    pub title: String,
+    /// The household line, in the accent.
+    pub house: String,
+    /// What joining does.
+    pub text: String,
+    /// The home address's label and value.
+    pub home: (String, String),
+    /// The away address's label and value.
+    pub away: (String, String),
+    /// Whether the server's key will be checked against the QR code.
+    pub checked_line: String,
+    /// The name box's hint.
+    pub name_hint: String,
+    /// The line under the name box.
+    pub name_note: String,
+    /// The name, when the code was made for a person (then it can't be changed).
+    pub locked_name: Option<String>,
+    /// The button's words.
+    pub button: String,
+    /// What happened, or "".
+    pub status: String,
+    /// Whether the name box shows.
+    pub show_name: bool,
+    /// Whether the button can be pressed.
+    pub enabled: bool,
+}
+
+fn w(k: &str) -> String {
+    word(k).to_string()
+}
+
+/// The host part of an address ("192.168.1.20:8787"), as the Kotlin shows it.
+pub fn host(url: &str) -> String {
+    let rest = url.split_once("://").map(|(_, r)| r).unwrap_or(url);
+    rest.split(['/', '?', '#'])
+        .next()
+        .unwrap_or(rest)
+        .to_string()
+}
+
+/// The screen for a link's addresses and whether it carries the key's fingerprint, the person it was made for (from
+/// the server's answer), and where the join is.
+pub fn view(
+    home: Option<&str>,
+    away: Option<&str>,
+    fingerprint: bool,
+    person: Option<&str>,
+    state: &State,
+) -> View {
+    let house = match state {
+        State::Checking => w("plenty_connect_checking"),
+        State::Ready { house: Some(h) } | State::Joined { house: h } if !h.is_empty() => {
+            fill("plenty_connect_join_house", &[h])
+        }
+        _ => w("plenty_connect"),
+    };
+    let joined = matches!(state, State::Joined { .. });
+    let status = match state {
+        State::Joined { house } => fill("plenty_connect_joined", &[house]),
+        State::Failed(p) => p.clone(),
+        _ => String::new(),
+    };
+    View {
+        title: w("plenty_connect_join_title"),
+        house,
+        text: w("plenty_connect_join_text"),
+        home: (
+            w("plenty_connect_local"),
+            home.map(host).unwrap_or_else(|| w("plenty_connect_none")),
+        ),
+        away: (
+            w("plenty_connect_public"),
+            away.map(host)
+                .unwrap_or_else(|| w("plenty_connect_public_none")),
+        ),
+        checked_line: w(if fingerprint {
+            "plenty_connect_join_verified"
+        } else {
+            "plenty_connect_join_unverified"
+        }),
+        name_hint: w("plenty_connect_your_name"),
+        name_note: match person {
+            Some(p) => fill("plenty_connect_name_locked", &[p]),
+            None => w("plenty_connect_name_note"),
+        },
+        locked_name: person.map(str::to_string),
+        button: w(if joined {
+            "plenty_got_it"
+        } else {
+            "plenty_connect_join"
+        }),
+        status,
+        show_name: !joined,
+        enabled: !matches!(state, State::Joining | State::Checking),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_join_screen_says_what_it_will_do() {
+        let v = view(
+            Some("http://192.168.1.20:8787/"),
+            None,
+            true,
+            Some("Alice"),
+            &State::Ready {
+                house: Some("Home".into()),
+            },
+        );
+        assert_eq!(v.home.1, "192.168.1.20:8787");
+        assert!(v.house.contains("Home"));
+        assert!(v.name_note.contains("Alice"));
+        assert_eq!(v.locked_name.as_deref(), Some("Alice"));
+        let done = view(
+            None,
+            Some("https://x.example"),
+            false,
+            None,
+            &State::Joined {
+                house: "Home".into(),
+            },
+        );
+        assert!(!done.show_name && done.status.contains("Home"));
+        for t in [
+            &v.title,
+            &v.house,
+            &v.text,
+            &v.checked_line,
+            &v.name_hint,
+            &v.name_note,
+            &v.button,
+            &done.status,
+            &done.button,
+            &done.home.1,
+            &done.checked_line,
+        ] {
+            assert!(!t.contains("plenty_") && !t.contains('%'), "{t}");
+        }
+    }
+}

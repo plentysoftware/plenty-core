@@ -3,13 +3,14 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+mod connect;
 mod settings;
 
 use plenty_ui::settings::{Row, Value};
 use plenty_ui::theme::{Choices, Theme};
 use slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel};
 
-fn show_settings(w: &SampleWindow, st: &settings::State) {
+pub(crate) fn show_settings(w: &SampleWindow, st: &settings::State) {
     let p = st.page();
     w.set_settings_title(p.title.clone().into());
     let main = st.stack.is_empty();
@@ -63,7 +64,8 @@ fn apply(w: &SampleWindow, c: &Choices) {
 }
 
 /// Runs the sample.
-pub fn run(w: &SampleWindow) {
+pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
+    connect::set(client);
     let choices = Rc::new(RefCell::new(Choices::default()));
     apply(w, &choices.borrow());
     let st = Rc::new(RefCell::new(settings::State::new()));
@@ -155,6 +157,11 @@ pub fn run(w: &SampleWindow) {
                     w.set_dialog(3);
                 }
                 Some(Row::Action { id: "bin", .. }) => w.set_screen(3),
+                Some(Row::Action { id: "paste", .. }) => {
+                    w.set_link_text(SharedString::new());
+                    w.set_dialog(5);
+                }
+                Some(Row::Action { id: "sync_now", .. }) => connect::sync_now(&w, &st),
                 Some(_) => w.set_message("Not in the sample".into()),
                 None => {}
             }
@@ -194,6 +201,7 @@ pub fn run(w: &SampleWindow) {
             show_settings(&w, &st.borrow());
         }
     });
+    connect::wire(w, &st);
     w.on_settings_searched({
         let w = w.as_weak();
         let st = st.clone();
@@ -284,12 +292,14 @@ pub fn run(w: &SampleWindow) {
 #[no_mangle]
 fn android_main(app: slint::android::AndroidApp) {
     let line = key_check(&app);
+    let app_for_client = app.clone();
     if slint::android::init(app).is_err() {
         return;
     }
+    let phone = connect::Phone::new(&app_for_client);
     if let Ok(w) = SampleWindow::new() {
         w.set_key_line(line.into());
-        run(&w);
+        run(&w, phone);
     }
 }
 

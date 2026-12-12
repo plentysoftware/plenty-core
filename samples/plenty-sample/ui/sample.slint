@@ -1,6 +1,6 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyWindow, FirstOpen, Point, RecycleBin, BinItem, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyWindow, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
 export { PlentyTheme, SettingsSectionData, Point, BinItem }
 
@@ -51,6 +51,27 @@ export component SampleWindow inherits PlentyWindow {
     callback bin-put-back(int);
     callback bin-delete(int);
     callback bin-empty();
+    in-out property <string> link-text;
+    in property <string> link-problem;
+    callback link-pasted(string);
+    in property <string> j-house;
+    in property <string> j-text;
+    in property <string> j-home-label;
+    in property <string> j-home;
+    in property <string> j-away-label;
+    in property <string> j-away;
+    in property <string> j-checked;
+    in property <string> j-hint;
+    in property <string> j-note;
+    in property <bool> j-locked;
+    in property <bool> j-show-name;
+    in-out property <string> j-name;
+    in property <string> j-button;
+    in property <bool> j-enabled;
+    in property <bool> j-busy;
+    in property <string> j-status;
+    in property <string> j-title;
+    callback j-pressed();
     callback settings-tapped(int, int);
     callback settings-toggled(int, int, bool);
     callback settings-back();
@@ -127,6 +148,29 @@ export component SampleWindow inherits PlentyWindow {
         chosen(i) => { root.bin-chosen = i; root.dialog = 4; }
     }
 
+    if root.screen == 5: JoinScreen {
+        bar-title: "Plenty Connect";
+        title: root.j-title;
+        house: root.j-house;
+        text: root.j-text;
+        home-label: root.j-home-label;
+        home: root.j-home;
+        away-label: root.j-away-label;
+        away: root.j-away;
+        checked-line: root.j-checked;
+        name-hint: root.j-hint;
+        name-note: root.j-note;
+        name-locked: root.j-locked;
+        show-name: root.j-show-name;
+        name <=> root.j-name;
+        button: root.j-button;
+        enabled: root.j-enabled;
+        busy: root.j-busy;
+        status: root.j-status;
+        go-back => { root.settings-tapped(-1, -1); }
+        pressed => { root.j-pressed(); }
+    }
+
     if root.screen == 1: SettingsPage {
         title: root.settings-title;
         header: root.settings-header;
@@ -162,6 +206,13 @@ export component SampleWindow inherits PlentyWindow {
         Text { text: root.bin-choose; color: PlentyTheme.text; font-size: 1.143rem; wrap: word-wrap; }
         main => { root.bin-put-back(root.bin-chosen); root.dialog = 0; }
         other => { root.bin-delete(root.bin-chosen); root.dialog = 0; }
+        cancel => { root.dialog = 0; }
+    }
+    if root.dialog == 5: Dialog {
+        title: "Paste a link";
+        main-label: "Use";
+        TextBox { hint: "plentyconnect://join?…"; text <=> root.link-text; problem: root.link-problem; }
+        main => { root.link-pasted(root.link-text); }
         cancel => { root.dialog = 0; }
     }
     if root.dialog == 2: Dialog {
