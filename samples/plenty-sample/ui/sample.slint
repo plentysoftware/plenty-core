@@ -54,6 +54,7 @@ export component SampleWindow inherits PlentyWindow {
     callback settings-tapped(int, int);
     callback settings-toggled(int, int, bool);
     callback settings-back();
+    callback settings-searched(string);
     callback choose(int);
     callback use-theme(int);
     callback add(string);
@@ -131,6 +132,7 @@ export component SampleWindow inherits PlentyWindow {
         header: root.settings-header;
         header-line: root.settings-line;
         go-back => { root.settings-back(); }
+        searched(text) => { root.settings-searched(text); }
         SettingsList {
             sections: root.settings-sections;
             tapped(s, r) => { root.settings-tapped(s, r); }

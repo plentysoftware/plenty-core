@@ -13,7 +13,7 @@ fn show_settings(w: &SampleWindow, st: &settings::State) {
     let p = st.page();
     w.set_settings_title(p.title.clone().into());
     let main = st.stack.is_empty();
-    w.set_settings_header(if main { "Plenty sample".into() } else { p.title.clone().into() });
+    w.set_settings_header(if !st.query.trim().is_empty() { SharedString::new() } else if main { "Plenty sample".into() } else { p.title.clone().into() });
     w.set_settings_line(p.description.clone().into());
     let sections: Vec<SettingsSectionData> = p
         .sections
@@ -191,6 +191,15 @@ pub fn run(w: &SampleWindow) {
             let c = st.borrow().choices.clone();
             *choices.borrow_mut() = c.clone();
             apply(&w, &c);
+            show_settings(&w, &st.borrow());
+        }
+    });
+    w.on_settings_searched({
+        let w = w.as_weak();
+        let st = st.clone();
+        move |text| {
+            let Some(w) = w.upgrade() else { return };
+            st.borrow_mut().query = text.to_string();
             show_settings(&w, &st.borrow());
         }
     });
