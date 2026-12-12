@@ -1,2 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Android's pickers answer only an activity: this one hands the answer to Rust (docs/SHELL.md) -->
+        <activity android:name="org.plentysoftware.shell.PlentyPick" android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+    </application>
+</manifest>

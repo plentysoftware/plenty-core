@@ -8,6 +8,8 @@ _Guide §12. The shell holds no logic and no words; it passes things through. Ea
 | `background::schedule`, `PlentyWorker` | WorkManager: a job by name, once or every so often, on a network if asked. The shell's one Java class `PlentyWorker` (in `crates/plenty-shell/android`) is what WorkManager starts; it loads the app's library and calls `background` in Rust, which runs the app's `plenty_background_job(job, &Phone)`. R8 keep rules for the WorkManager classes Rust calls (and Room's database) are in `android/consumer-rules.pro` | Android only runs background work through a class it starts itself |
 | `notify` | Channels, show (a tap opens the app; the icon is the app's `plenty_notification` drawable, else its icon), cancel, allowed. Android's own `Notification.Builder`, which R8 never renames | Shown from a background job with the app closed |
 | `permission` | `has`, and `ask` (Android's own question over the app; the app checks again after). The app's manifest must declare each one, or Android ignores the ask | |
+| `files` | `pick` (a file to open, a file to make, a folder kept across restarts) through the shell's small activity `PlentyPick`, as NativeActivity can't receive an answer; `read`/`write` a picked file; `TreeFolder`, a picked folder as the folder sync's `Folder` (Android's own `DocumentsContract`); `share_text` (the share sheet) | Android's pickers answer only an activity |
+| `Phone::log` | A line in the phone's log, tagged `plenty`: ids and counts only (rule 7) | |
 | `android::KeystoreKey` | The Android Keystore, through JNI: make a P-256 signing key (`plenty-connect-<app>`, the same alias the Kotlin `ConnectKeys` uses), give its public half, sign, forget | The private key must never leave the Keystore (rule 5); only the Keystore can make and use it. Same alias, so a rewritten app keeps its key (rule 12) |
 
 ## Reviewed `unsafe`
@@ -17,6 +19,8 @@ _Guide §12. The shell holds no logic and no words; it passes things through. Ea
 | `android.rs`, `KeystoreKey::new` | `JavaVM::from_raw(app.vm_as_ptr())` | android-activity gives the process's `JavaVM` pointer, valid for the whole process; `from_raw` only wraps it (it checks for null), and every use attaches the calling thread first |
 
 | `phone.rs`, `Phone::from_app` | `JavaVM::from_raw` and `JObject::from_raw(app.activity_as_ptr())` | The process's JavaVM, as above; the activity is android-activity's global reference, only read to take global references of our own (a `JObject` has no drop) |
+| `files.rs`, `open` | `File::from_raw_fd(ParcelFileDescriptor.detachFd())` | `detachFd` hands the open descriptor over and nothing else keeps or closes it; the `File` owns it and closes it once |
+| `files.rs`, `Java_org_plentysoftware_shell_PlentyPick_picked` | `#[no_mangle]` entry | The name JNI looks for; it only reads what JNI hands it |
 | `background.rs`, `Java_org_plentysoftware_shell_PlentyWorker_run` | `#[no_mangle]` entry, and calling the app's `plenty_background_job` | The name JNI looks for; it only reads what JNI hands it; the app's generated stub defines the job runner with exactly this signature |
 
 ## Still to build (outline, 13 December 2026)
@@ -26,7 +30,7 @@ What the rest of the shell needs, and how it reaches the system. Rust over JNI w
 | Piece | How | Java class? |
 |---|---|---|
 | Notification actions (a button on a notification) | Through a `BroadcastReceiver` that hands the action's id to Rust | Yes: one small receiver |
-| `Pick`, `ShareOut`: files, folders, the share sheet | Intents over JNI; results through the activity | No, to be checked |
+| Sharing a file (not just words) | Needs a `FileProvider` in the shell's manifest, then the share sheet as `files::share_text` does | No, a manifest entry |
 | `ScanCode`: the camera for QR codes | CameraX is Java-only: a small activity that returns the text | Yes |
 | The family door | The same signature-protected `ContentProvider` as the Kotlin `ConnectFamily` (`status`, `code`, `join`, `leave`, `sync`, `resync`), answering from Rust, so Kotlin and Rust apps join each other | Yes: the provider class, answering through JNI |
 | Widgets, Quick Settings tiles | Layouts plus a data bridge; Rust says what they show | Yes, per widget kind |

@@ -1,0 +1,79 @@
+package org.plentysoftware.shell;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.util.Log;
+
+/**
+ * Android's own pickers (a file to open, a file to make, a folder), whose answer only comes back to an activity: Rust
+ * starts this with the kind of pick, and this hands the chosen address (or nothing) straight back to Rust. No logic
+ * here (docs/SHELL.md).
+ */
+public final class PlentyPick extends Activity {
+    private static native void picked(int request, String uri);
+
+    private int request;
+    private String kind;
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        Intent in = getIntent();
+        request = in.getIntExtra("request", 0);
+        kind = in.getStringExtra("kind");
+        try {
+            PlentyRust.load(this);
+        } catch (Throwable t) {
+            Log.w("PlentyPick", "the app's Rust library couldn't be loaded", t);
+            finish();
+            return;
+        }
+        if (saved != null) return; // the picker is already open (the screen turned)
+        String mime = in.getStringExtra("mime");
+        Intent i;
+        if ("folder".equals(kind)) {
+            i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        } else {
+            i = new Intent("create".equals(kind) ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType(mime != null ? mime : "*/*");
+            String name = in.getStringExtra("name");
+            if (name != null) i.putExtra(Intent.EXTRA_TITLE, name);
+        }
+        try {
+            startActivityForResult(i, 1);
+        } catch (Throwable t) {
+            answer(null);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
+        if (uri != null && "folder".equals(kind)) {
+            try {
+                // keep the folder after the phone restarts
+                getContentResolver().takePersistableUriPermission(uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            } catch (Throwable ignored) {
+                // still usable until the phone restarts
+            }
+        }
+        answer(uri == null ? null : uri.toString());
+    }
+
+    private void answer(String uri) {
+        try {
+            picked(request, uri);
+        } catch (Throwable t) {
+            // never a crash; what went wrong (a class or method name, nothing personal) to the phone's log
+            Log.w("PlentyPick", "the answer couldn't reach Rust", t);
+        }
+        finish();
+    }
+}

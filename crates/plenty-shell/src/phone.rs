@@ -83,6 +83,20 @@ impl Phone {
         .ok()
     }
 
+    /// A line in the phone's log, tagged `plenty`. Ids and counts only: never anything personal (rule 7).
+    pub fn log(&self, line: &str) {
+        let _ = self.with("the log couldn't be written", |env, _| {
+            let (tag, msg) = (env.new_string("plenty")?, env.new_string(line)?);
+            env.call_static_method(
+                "android/util/Log",
+                "i",
+                "(Ljava/lang/String;Ljava/lang/String;)I",
+                &[JValue::Object(&tag), JValue::Object(&msg)],
+            )?;
+            Ok(())
+        });
+    }
+
     /// Runs `f` with the app's context on this thread, turning any Java exception into an error (and describing it,
     /// a class or method name and nothing personal, to the phone's log).
     pub(crate) fn with<R>(

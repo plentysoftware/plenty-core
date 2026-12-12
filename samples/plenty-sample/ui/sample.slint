@@ -208,6 +208,8 @@ export component SampleWindow inherits PlentyWindow {
         title: root.settings-title;
         header: root.settings-header;
         header-line: root.settings-line;
+        message <=> root.message;
+        stays: root.long-messages ? 10s : 4s;
         go-back => { root.settings-back(); }
         searched(text) => { root.settings-searched(text); }
         SettingsList {

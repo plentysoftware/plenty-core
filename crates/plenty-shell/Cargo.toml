@@ -9,6 +9,7 @@ authors.workspace = true
 
 [target.'cfg(target_os = "android")'.dependencies]
 plenty-crypto = { path = "../plenty-crypto" }
+plenty-sync = { path = "../plenty-sync" }
 jni = "0.21"
 android-activity = { version = "0.6", features = ["native-activity"] }
 

@@ -21,6 +21,10 @@ pub mod notify;
 #[cfg(target_os = "android")]
 pub mod permission;
 
+/// Files: pickers, reading and writing, a picked folder, the share sheet.
+#[cfg(target_os = "android")]
+pub mod files;
+
 /// Background work through WorkManager.
 #[cfg(target_os = "android")]
 pub mod background;
