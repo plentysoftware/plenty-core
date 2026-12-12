@@ -63,6 +63,18 @@ pub fn start(app: &slint::android::AndroidApp) -> (Result<(), String>, Option<St
         "family: trusted Plenty apps here: {}",
         plenty_shell::family::others(phone).len()
     ));
+    // the phone's time zone (the calendar bridge's all-day days): the zone's name isn't logged, only its offset's shape
+    let z = plenty_shell::zone::PhoneZone::new(phone);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0);
+    let off = plenty_sync::calendar_bridge::Zone::offset(&z, now);
+    phone.log(&format!(
+        "zone: offset is whole quarter hours {}, named {}",
+        off % 900_000 == 0,
+        !plenty_sync::calendar_bridge::Zone::id(&z).is_empty()
+    ));
     // links handed in by other apps: the app's own are refused
     let ask = |u: &str| plenty_shell::inbound::allowed(phone, Some(u));
     phone.log(&format!(
