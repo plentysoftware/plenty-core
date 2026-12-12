@@ -23,14 +23,18 @@ pub enum Pick {
     Create(String, String),
     /// A folder, kept across restarts (folder sync, backups).
     Folder,
+    /// A QR code, through the camera (joining Plenty Connect, pairing, Move): the words shown over the camera. The
+    /// answer is the code's text.
+    Code(String),
 }
 
 type Answer = Box<dyn FnOnce(Option<String>) + Send>;
 static WAITING: Mutex<Vec<(i32, Answer)>> = Mutex::new(Vec::new());
 static NEXT: AtomicI32 = AtomicI32::new(1);
 
-/// Opens Android's picker; `then` gets the address picked (a `content://` address), or `None` when the person backed
-/// out. Needs the app open. `then` runs on Android's main thread: hand anything for the screen to the screen's own.
+/// Opens Android's picker (or the camera); `then` gets the address picked (a `content://` address) or the code's
+/// text, or `None` when the person backed out. Needs the app open. `then` runs on Android's main thread: hand anything
+/// for the screen to the screen's own.
 pub fn pick(
     phone: &Phone,
     what: &Pick,
@@ -76,6 +80,10 @@ pub fn pick(
                 put_s(env, "name", name)?;
             }
             Pick::Folder => put_s(env, "kind", "folder")?,
+            Pick::Code(prompt) => {
+                put_s(env, "kind", "code")?;
+                put_s(env, "prompt", prompt)?;
+            }
         }
         env.call_method(
             a,

@@ -6,8 +6,11 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
 
+import com.journeyapps.barcodescanner.ScanIntentResult;
+import com.journeyapps.barcodescanner.ScanOptions;
+
 /**
- * Android's own pickers (a file to open, a file to make, a folder), whose answer only comes back to an activity: Rust
+ * Android's own pickers (a file to open, a file to make, a folder) and the camera for a QR code, whose answer only comes back to an activity: Rust
  * starts this with the kind of pick, and this hands the chosen address (or nothing) straight back to Rust. No logic
  * here (docs/SHELL.md).
  */
@@ -33,7 +36,12 @@ public final class PlentyPick extends Activity {
         if (saved != null) return; // the picker is already open (the screen turned)
         String mime = in.getStringExtra("mime");
         Intent i;
-        if ("folder".equals(kind)) {
+        if ("code".equals(kind)) {
+            // as the Kotlin apps scan: QR codes only, the app's prompt, no beep, any way up
+            ScanOptions o = new ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                .setPrompt(in.getStringExtra("prompt")).setBeepEnabled(false).setOrientationLocked(false);
+            i = o.createScanIntent(this);
+        } else if ("folder".equals(kind)) {
             i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
@@ -54,6 +62,10 @@ public final class PlentyPick extends Activity {
     @Override
     protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
+        if ("code".equals(kind)) {
+            answer(ScanIntentResult.parseActivityResult(result, data).getContents());
+            return;
+        }
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
         if (uri != null && "folder".equals(kind)) {
             try {

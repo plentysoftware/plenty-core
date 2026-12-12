@@ -21,3 +21,5 @@
 -keep public class androidx.work.OneTimeWorkRequest { public *; }
 -keep public class androidx.work.PeriodicWorkRequest { public *; }
 -keep public interface androidx.work.Operation
+# The QR scanner's activity is started by name.
+-keep class com.journeyapps.barcodescanner.** { *; }
