@@ -1144,6 +1144,340 @@ pub fn notifications(own: Vec<Section>, android: bool) -> Page {
     }
 }
 
+/// A phone this app syncs with, for the "Sync with your other phone" page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Paired {
+    /// Its name.
+    pub name: String,
+    /// When it last synced (ms), or 0.
+    pub last: i64,
+    /// Its last problem, in plain words.
+    pub problem: Option<String>,
+}
+
+/// What the ways to sync know about themselves.
+#[derive(Debug, Clone)]
+pub struct OtherSync {
+    /// The app's name.
+    pub app: String,
+    /// The app offers phone-to-phone sync.
+    pub phone: bool,
+    /// The app offers folder sync.
+    pub folder: bool,
+    /// The phones paired.
+    pub paired: Vec<Paired>,
+    /// A sync is running now.
+    pub running: bool,
+    /// The folder's name, if one is chosen.
+    pub folder_name: Option<String>,
+    /// How folder files are locked: "backup", "own" or "none".
+    pub lock: String,
+    /// The folder's last sync (ms), or 0, and its problem.
+    pub folder_last: i64,
+    /// The folder's last problem.
+    pub folder_problem: Option<String>,
+    /// How often to sync, in minutes.
+    pub every: i64,
+    /// Now (ms).
+    pub now: i64,
+}
+
+fn sync_status(o: &OtherSync, last: i64, problem: &Option<String>) -> String {
+    if o.running {
+        w("plenty_sync_syncing")
+    } else if let Some(p) = problem {
+        p.clone()
+    } else if last > 0 {
+        fill("plenty_sync_last", &[&ago(last, o.now)])
+    } else {
+        w("plenty_sync_never")
+    }
+}
+
+/// Page ids for the ways to sync (the Kotlin ones).
+pub const PHONE: &str = "plenty_other_sync_phone";
+/// The folder page.
+pub const FOLDER: &str = "plenty_other_sync_folder";
+
+/// Other ways to sync: each way the app offers, with whether it's on.
+pub fn other_sync(o: &OtherSync) -> Page {
+    let mut rows = Vec::new();
+    if o.phone {
+        let value = if o.paired.is_empty() {
+            w("plenty_sync_off")
+        } else {
+            fill("plenty_sync_phones_count", &[&o.paired.len().to_string()])
+        };
+        rows.push(
+            Row::Page {
+                title: w("plenty_sync_phone"),
+                icon: "sync",
+                page: PHONE.into(),
+            }
+            .with_value(value, w("plenty_sync_phone_info")),
+        );
+    }
+    if o.folder {
+        let value = w(if o.folder_name.is_some() {
+            "plenty_sync_on"
+        } else {
+            "plenty_sync_off"
+        });
+        rows.push(
+            Row::Page {
+                title: w("plenty_sync_folder"),
+                icon: "sync",
+                page: FOLDER.into(),
+            }
+            .with_value(value, w("plenty_sync_folder_info")),
+        );
+    }
+    Page {
+        id: ids::OTHER_SYNC.into(),
+        title: w("plenty_other_sync"),
+        description: w("plenty_other_sync_desc"),
+        sections: vec![Section { label: None, rows }],
+    }
+}
+
+/// Sync with your other phone.
+pub fn phone_sync(o: &OtherSync) -> Page {
+    let interval = interval_name(o.every);
+    let interval = {
+        let mut c = interval.chars();
+        c.next()
+            .map(|f| f.to_lowercase().collect::<String>() + c.as_str())
+            .unwrap_or_default()
+    };
+    let phones: Vec<Row> = if o.paired.is_empty() {
+        vec![Row::Note {
+            text: w("plenty_sync_none_paired"),
+        }]
+    } else {
+        o.paired
+            .iter()
+            .map(|p| Row::Action {
+                title: if p.name.is_empty() {
+                    "?".into()
+                } else {
+                    p.name.clone()
+                },
+                info: None,
+                id: "unpair",
+                value: Some(sync_status(o, p.last, &p.problem)),
+                danger: false,
+                icon: None,
+            })
+            .collect()
+    };
+    let mut actions = vec![Row::Action {
+        title: w("plenty_sync_pair"),
+        info: Some(w("plenty_sync_pair_info")),
+        id: "pair",
+        value: None,
+        danger: false,
+        icon: None,
+    }];
+    if !o.paired.is_empty() {
+        actions.push(Row::Action {
+            title: w("plenty_sync_now"),
+            info: Some(w("plenty_sync_now_info")),
+            id: "phone_sync_now",
+            value: o.running.then(|| w("plenty_sync_syncing")),
+            danger: false,
+            icon: None,
+        });
+    }
+    Page {
+        id: PHONE.into(),
+        title: w("plenty_sync_phone"),
+        description: fill("plenty_sync_phone_desc", &[&o.app]),
+        sections: vec![
+            Section {
+                label: None,
+                rows: vec![Row::Note {
+                    text: fill("plenty_sync_phone_intro", &[&interval]),
+                }],
+            },
+            Section {
+                label: Some(w("plenty_sync_paired")),
+                rows: phones,
+            },
+            Section {
+                label: None,
+                rows: actions,
+            },
+            Section {
+                label: None,
+                rows: vec![Row::Note {
+                    text: w("plenty_sync_keys_note"),
+                }],
+            },
+        ],
+    }
+}
+
+/// Sync through a folder.
+pub fn folder_sync(o: &OtherSync) -> Page {
+    let set = o.folder_name.is_some();
+    let lock = w(match o.lock.as_str() {
+        "own" => "plenty_sync_lock_own",
+        "none" => "plenty_sync_lock_none",
+        _ => "plenty_sync_lock_backup",
+    });
+    let mut rows = vec![
+        Row::Action {
+            title: w("plenty_sync_choose_folder"),
+            info: Some(w("plenty_sync_choose_folder_info")),
+            id: "choose_folder",
+            value: Some(
+                o.folder_name
+                    .clone()
+                    .unwrap_or_else(|| w("plenty_sync_no_folder")),
+            ),
+            danger: false,
+            icon: None,
+        },
+        Row::Action {
+            title: w("plenty_sync_lock"),
+            info: Some(w("plenty_sync_lock_info")),
+            id: "folder_lock",
+            value: Some(lock),
+            danger: false,
+            icon: None,
+        },
+    ];
+    if set {
+        rows.push(Row::Action {
+            title: w("plenty_sync_status"),
+            info: None,
+            id: "folder_sync_now",
+            value: Some(sync_status(o, o.folder_last, &o.folder_problem)),
+            danger: false,
+            icon: None,
+        });
+        rows.push(Row::Action {
+            title: w("plenty_sync_now"),
+            info: None,
+            id: "folder_sync_now",
+            value: None,
+            danger: false,
+            icon: None,
+        });
+        rows.push(Row::Action {
+            title: w("plenty_sync_folder_stop"),
+            info: Some(w("plenty_sync_folder_stop_info")),
+            id: "folder_stop",
+            value: None,
+            danger: true,
+            icon: None,
+        });
+    }
+    Page {
+        id: FOLDER.into(),
+        title: w("plenty_sync_folder"),
+        description: fill("plenty_sync_folder_desc", &[&o.app]),
+        sections: vec![
+            Section {
+                label: None,
+                rows: vec![Row::Note {
+                    text: w("plenty_sync_folder_intro"),
+                }],
+            },
+            Section { label: None, rows },
+        ],
+    }
+}
+
+impl Row {
+    /// A page row that shows a value and an ⓘ (the ways to sync), as an action that opens its page.
+    fn with_value(self, value: String, info: String) -> Row {
+        match self {
+            Row::Page { title, page, .. } => Row::Action {
+                title,
+                info: Some(info),
+                id: if page == PHONE {
+                    "open_phone"
+                } else {
+                    "open_folder"
+                },
+                value: Some(value),
+                danger: false,
+                icon: None,
+            },
+            other => other,
+        }
+    }
+}
+
+/// One thing the app may ask the phone to allow (the Kotlin `PlentyPermissions.Need`): its words, why it's needed,
+/// and whether it's allowed now (the shell knows).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Need {
+    /// What the shell asks for when tapped (`notifications`, `camera`...).
+    pub id: &'static str,
+    /// Its words.
+    pub title: String,
+    /// Why the app needs it, in plain words.
+    pub why: String,
+    /// Allowed now.
+    pub allowed: bool,
+}
+
+/// The Permissions page: each thing the app may ask for, allowed or not (tap to ask), then Android's own page.
+pub fn permissions(needs: &[Need], more: Vec<Row>) -> Page {
+    let rows: Vec<Row> = needs
+        .iter()
+        .map(|n| Row::Action {
+            title: n.title.clone(),
+            info: Some(n.why.clone()),
+            id: n.id,
+            value: Some(w(if n.allowed {
+                "plenty_perm_allowed"
+            } else {
+                "plenty_perm_not_allowed"
+            })),
+            danger: false,
+            icon: None,
+        })
+        .collect();
+    let mut sections = Vec::new();
+    if rows.is_empty() && more.is_empty() {
+        sections.push(Section {
+            label: None,
+            rows: vec![Row::Note {
+                text: w("plenty_perm_none"),
+            }],
+        });
+    }
+    if !rows.is_empty() {
+        sections.push(Section { label: None, rows });
+    }
+    if !more.is_empty() {
+        sections.push(Section {
+            label: None,
+            rows: more,
+        });
+    }
+    sections.push(Section {
+        label: Some(w("plenty_notifications_android_label")),
+        rows: vec![Row::Action {
+            title: w("plenty_permissions_system"),
+            info: Some(w("plenty_permissions_system_info")),
+            id: "android_permissions",
+            value: None,
+            danger: false,
+            icon: Some("shield"),
+        }],
+    });
+    Page {
+        id: ids::PERMISSIONS.into(),
+        title: w("plenty_section_permissions"),
+        description: w("plenty_perm_desc"),
+        sections,
+    }
+}
+
 /// Scheduled backups' settings, as the Backups page shows them (the Kotlin `PlentyBackups.rows`).
 #[derive(Debug, Clone)]
 pub struct Backups {
@@ -1946,6 +2280,74 @@ mod tests {
         }
         assert_eq!(ago(0, 59_000), word("plenty_just_now"));
         assert_eq!(ago(0, 3 * 3_600_000), "3 hours ago");
+    }
+
+    #[test]
+    fn the_ways_to_sync() {
+        let o = OtherSync {
+            app: "Plenty Notes".into(),
+            phone: true,
+            folder: true,
+            paired: vec![Paired {
+                name: "Bob's phone".into(),
+                last: 0,
+                problem: None,
+            }],
+            running: false,
+            folder_name: None,
+            lock: "backup".into(),
+            folder_last: 0,
+            folder_problem: None,
+            every: 60,
+            now: 0,
+        };
+        for p in [other_sync(&o), phone_sync(&o), folder_sync(&o)] {
+            assert!(
+                !p.title.contains("plenty_")
+                    && !p.description.contains("plenty_")
+                    && !p.description.contains('%'),
+                "{}",
+                p.description
+            );
+            for r in p.sections.iter().flat_map(|s| &s.rows) {
+                let s = r.shown_row();
+                assert!(
+                    !s.title.contains("plenty_")
+                        && !s.value.contains("plenty_")
+                        && !s.title.contains('%')
+                        && !s.value.contains('%'),
+                    "{s:?}"
+                );
+            }
+        }
+        assert_eq!(other_sync(&o).sections[0].rows.len(), 2);
+    }
+
+    #[test]
+    fn permissions_page() {
+        let p = permissions(
+            &[Need {
+                id: "camera",
+                title: "Camera".into(),
+                why: "To scan QR codes.".into(),
+                allowed: false,
+            }],
+            vec![],
+        );
+        assert_eq!(
+            p.sections[0].rows[0].shown(),
+            Some(word("plenty_perm_not_allowed"))
+        );
+        let none = permissions(&[], vec![]);
+        assert_eq!(none.sections[0].rows[0].title(), word("plenty_perm_none"));
+        for r in none
+            .sections
+            .iter()
+            .chain(&p.sections)
+            .flat_map(|s| &s.rows)
+        {
+            assert!(!r.shown_row().title.contains("plenty_"));
+        }
     }
 
     #[test]
