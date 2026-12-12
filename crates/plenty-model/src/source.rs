@@ -82,3 +82,18 @@ pub trait Ledger: Send + Sync {
     /// Removes a value.
     fn remove(&self, key: &str) -> Result<(), SourceError>;
 }
+
+/// What an app does with its own things coming back after a reinstall or on a new phone (`plenty-sync`'s restore).
+pub trait RestoreApp: Send + Sync {
+    /// The collections this app's own things are in, parents first (`calendars`, `events`).
+    fn restore_collections(&self) -> Vec<String>;
+    /// Whether a record of this install's own name is on the phone already (`local_id`: after this install's prefix).
+    fn is_here(&self, record: &Record, local_id: &str) -> bool;
+    /// Makes this thing again on the phone; returns its local id (what comes after this install's prefix), or `None`
+    /// to leave it out. References to a parent already name the parent's new id.
+    fn restore(&self, record: &Record) -> Option<String>;
+    /// The server moved it onto this install's name (`id`) at `rev`: it's this phone's own now, already on the server.
+    fn moved(&self, collection: &str, id: &str, rev: i64);
+    /// The server said no to moving it: take back what [RestoreApp::restore] made.
+    fn discard(&self, record: &Record, local_id: &str);
+}

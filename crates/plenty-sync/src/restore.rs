@@ -1,0 +1,287 @@
+//! Your own things back on the phone after a reinstall, the new app ID or a new phone (the Kotlin `ConnectRestore`,
+//! protocol.md "Move"). The server says where this app can take things back from; everything of yours from there is
+//! made again on the phone (parents first), then moved onto this install's name on the server with its history,
+//! sharing and what's inside it. It also puts back things of this install's own name that aren't on the phone.
+//!
+//! Every app that syncs its own things runs it at the start of each sync, before sending: it does nothing unless
+//! there's something to take back.
+
+use std::collections::{BTreeMap, HashSet};
+
+use plenty_model::record::Record;
+use plenty_model::source::RestoreApp;
+use serde_json::{json, Map, Value};
+
+use crate::client::Client;
+use crate::error::SyncError;
+
+/// How many syncs a source with failures is looked at again before it's left.
+pub const MAX_TRIES: i64 = 5;
+const OWN: &str = "own";
+/// The fields that name another record (the server's `REFERS`).
+const REFS: &[&str] = &[
+    "calendar", "listId", "folder", "group", "recipe", "homeId", "parentId",
+];
+
+/// What came back.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Restored {
+    /// Things taken back.
+    pub restored: usize,
+    /// Things that couldn't be.
+    pub failed: usize,
+}
+
+fn keys(client: &Client, app: &dyn RestoreApp) -> (String, String) {
+    let d = client.device_id().unwrap_or_default();
+    let c = app.restore_collections().join(",");
+    (
+        format!("connect.restore.own_{d}_{c}"),
+        format!("connect.restore.done_{d}_{c}"),
+    )
+}
+
+fn done_set(client: &Client, key: &str) -> Vec<String> {
+    client
+        .ledger()
+        .get(key)
+        .ok()
+        .flatten()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
+}
+
+/// Parents before what's in them: the app's collections in order, and in each, lists, folders and groups first.
+fn order(app_collections: &[String], r: &Record) -> usize {
+    let kind = r.data.get("kind").and_then(Value::as_str);
+    let container = matches!(kind, Some("list" | "folder" | "group"));
+    app_collections.iter().position(|c| *c == r.c).unwrap_or(0) * 2 + usize::from(!container)
+}
+
+/// The data with references to moved records naming their new ids.
+fn renamed(data: &Value, moved: &BTreeMap<String, String>) -> Value {
+    let Value::Object(map) = data else {
+        return data.clone();
+    };
+    if moved.is_empty() {
+        return data.clone();
+    }
+    let out: Map<String, Value> = map
+        .iter()
+        .map(|(k, v)| {
+            let to = v
+                .as_str()
+                .filter(|_| REFS.contains(&k.as_str()))
+                .and_then(|s| moved.get(s));
+            (
+                k.clone(),
+                to.map(|t| Value::String(t.clone()))
+                    .unwrap_or_else(|| v.clone()),
+            )
+        })
+        .collect();
+    Value::Object(out)
+}
+
+impl Client {
+    /// Whether [Client::restore] has anything to do.
+    pub fn restore_needed(&self, app: &dyn RestoreApp) -> bool {
+        if !self.is_joined() {
+            return false;
+        }
+        let (own, done) = keys(self, app);
+        if self.ledger().get(&own).ok().flatten().is_none() {
+            return true;
+        }
+        let done = done_set(self, &done);
+        self.restore_sources()
+            .iter()
+            .any(|s| !done.contains(&s.prefix))
+    }
+
+    /// Takes your things back if there's anything to take.
+    pub fn restore(&self, app: &dyn RestoreApp) -> Result<Restored, SyncError> {
+        if !self.restore_needed(app) {
+            return Ok(Restored::default());
+        }
+        let (Some(me), Some(own)) = (self.person_id(), self.prefix()) else {
+            return Ok(Restored::default());
+        };
+        let sources: HashSet<String> = self
+            .restore_sources()
+            .into_iter()
+            .map(|s| s.prefix)
+            .collect();
+        let (own_key, done_key) = keys(self, app);
+        let check_own = self.ledger().get(&own_key).ok().flatten().is_none();
+        let cols = app.restore_collections();
+
+        // 1. everything of yours in this app's collections, from the start; the newest of each record
+        let mut latest: Vec<Record> = Vec::new();
+        let mut since = 0i64;
+        for _ in 0..200 {
+            let a = self.call(
+                "GET",
+                &format!("/api/v1/sync?c={}&since={since}&limit=1000", cols.join(",")),
+                None,
+            )?;
+            for ch in a
+                .get("changes")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+            {
+                let Ok(r) = serde_json::from_value::<Record>(ch.clone()) else {
+                    continue;
+                };
+                latest.retain(|x| !(x.c == r.c && x.id == r.id));
+                latest.push(r);
+            }
+            let until = a.get("until").and_then(Value::as_i64).unwrap_or(since);
+            if a.get("more").and_then(Value::as_bool) != Some(true) || until <= since {
+                break;
+            }
+            since = until;
+        }
+        let source_of = |id: &str| {
+            id.get(..13)
+                .filter(|p| sources.contains(*p))
+                .map(str::to_string)
+        };
+        let mut todo: Vec<Record> = latest
+            .into_iter()
+            .filter(|r| {
+                if r.deleted || !r.data.is_object() || r.owner != me {
+                    return false;
+                }
+                if source_of(&r.id).is_some() {
+                    return true;
+                }
+                check_own
+                    && r.id
+                        .strip_prefix(&own)
+                        .is_some_and(|local| !app.is_here(r, local))
+            })
+            .collect();
+        todo.sort_by_key(|r| (order(&cols, r), r.rev));
+
+        // 2. each made again (parents first), then moved onto this install's name
+        let mut moved: BTreeMap<String, String> = BTreeMap::new();
+        let mut result = Restored::default();
+        let mut failed_from: HashSet<String> = HashSet::new();
+        let mut batch: Vec<(Record, String, String)> = Vec::new();
+        let flush = |batch: &mut Vec<(Record, String, String)>,
+                     moved: &mut BTreeMap<String, String>,
+                     result: &mut Restored,
+                     failed_from: &mut HashSet<String>| {
+            if batch.is_empty() {
+                return;
+            }
+            let moves: Vec<Value> = batch
+                .iter()
+                .map(|(r, _, to)| json!({ "c": r.c, "from": r.id, "to": to }))
+                .collect();
+            // the server couldn't be reached part way: every one is taken back and tried again next time
+            let results = self
+                .call("POST", "/api/v1/move", Some(&json!({ "moves": moves })))
+                .ok()
+                .and_then(|a| a.get("results").and_then(Value::as_array).cloned())
+                .unwrap_or_default();
+            for (i, (r, local, to)) in batch.drain(..).enumerate() {
+                let res = results.get(i);
+                if res.and_then(|x| x.get("ok")).and_then(Value::as_bool) == Some(true) {
+                    app.moved(
+                        &r.c,
+                        &to,
+                        res.and_then(|x| x.get("rev"))
+                            .and_then(Value::as_i64)
+                            .unwrap_or(0),
+                    );
+                    moved.insert(r.id.clone(), to);
+                    result.restored += 1;
+                } else {
+                    result.failed += 1;
+                    failed_from.insert(source_of(&r.id).unwrap_or_else(|| OWN.to_string()));
+                    app.discard(&r, &local);
+                }
+            }
+        };
+        let mut last_order = usize::MAX;
+        for r0 in todo {
+            let o = order(&cols, &r0);
+            if o != last_order {
+                flush(&mut batch, &mut moved, &mut result, &mut failed_from);
+            }
+            last_order = o;
+            let mut r = r0.clone();
+            r.data = renamed(&r0.data, &moved);
+            let Some(local) = app.restore(&r) else {
+                result.failed += 1;
+                failed_from.insert(source_of(&r0.id).unwrap_or_else(|| OWN.to_string()));
+                continue;
+            };
+            let to = format!("{own}{local}");
+            batch.push((r, local, to));
+            if batch.len() >= 500 {
+                flush(&mut batch, &mut moved, &mut result, &mut failed_from);
+            }
+        }
+        flush(&mut batch, &mut moved, &mut result, &mut failed_from);
+
+        // 3. each source once; one with failures again next sync, up to MAX_TRIES times
+        let ledger = self.ledger();
+        let mut done = done_set(self, &done_key);
+        let mut all: Vec<String> = sources.into_iter().collect();
+        if check_own {
+            all.push(OWN.to_string());
+        }
+        for src in all {
+            let tries_key = format!("connect.restore.tries_{done_key}_{src}");
+            let tries: i64 = ledger
+                .get(&tries_key)
+                .ok()
+                .flatten()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0);
+            if !failed_from.contains(&src) || tries + 1 >= MAX_TRIES {
+                if src == OWN {
+                    ledger.put(&own_key, "1").map_err(SyncError::store)?;
+                } else if !done.contains(&src) {
+                    done.push(src);
+                }
+                ledger.remove(&tries_key).map_err(SyncError::store)?;
+            } else {
+                ledger
+                    .put(&tries_key, &(tries + 1).to_string())
+                    .map_err(SyncError::store)?;
+            }
+        }
+        ledger
+            .put(&done_key, &serde_json::to_string(&done).unwrap_or_default())
+            .map_err(SyncError::store)?;
+        if result.restored > 0 {
+            let _ = self.hello();
+        }
+        Ok(result)
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn references_follow_moved_records() {
+        let moved =
+            BTreeMap::from([("dev_old00000.c1".to_string(), "dev_new00000.c1".to_string())]);
+        let d = renamed(
+            &json!({ "calendar": "dev_old00000.c1", "title": "dev_old00000.c1" }),
+            &moved,
+        );
+        assert_eq!(
+            d,
+            json!({ "calendar": "dev_new00000.c1", "title": "dev_old00000.c1" })
+        );
+    }
+}
