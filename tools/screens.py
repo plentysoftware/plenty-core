@@ -185,17 +185,29 @@ def first_open(mode):
         tap(go)
 
 
+def screen():
+    """The screen's width and height in pixels (the phone 1080 by 2424, CI's emulator smaller)."""
+    m = re.search(r"(\d+)x(\d+)", shell("wm size").split("Override size:")[-1])
+    return (int(m.group(1)), int(m.group(2))) if m else (1080, 2400)
+
+
+def swipe(up):
+    w, h = screen()
+    a, b = (int(h * 0.7), int(h * 0.3)) if up else (int(h * 0.3), int(h * 0.7))
+    shell(f"input swipe {w // 2} {a} {w // 2} {b} 250")
+
+
 def scroll_to_top():
     for _ in range(8):
         before = signature(dump())
-        shell("input swipe 540 700 540 1700 200")
+        swipe(False)
         time.sleep(0.6)
         if signature(dump()) == before:
             return
 
 
 def scroll():
-    shell("input swipe 540 1700 540 700 300")
+    swipe(True)
     time.sleep(0.8)
 
 
