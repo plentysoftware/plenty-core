@@ -3125,10 +3125,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
+name = "plenty-trial-calc-core"
+version = "0.1.0"
+
+[[package]]
 name = "plenty-trial-dioxus"
 version = "0.1.0"
 dependencies = [
  "dioxus",
+ "plenty-trial-calc-core",
 ]
 
 [[package]]
