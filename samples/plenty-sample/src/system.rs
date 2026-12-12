@@ -1,6 +1,7 @@
 //! The sample's use of plenty-shell: the phone, background work, notifications and permissions.
 
 use std::cell::RefCell;
+use std::io::{Read, Write};
 use std::rc::Rc;
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -97,4 +98,72 @@ pub fn job(job: &str, phone: &Phone) -> bool {
         );
     }
     std::fs::write(dir.join("background-ran"), format!("{job} {secs}\n")).is_ok()
+}
+
+/// Says `line` in the message bar (from any thread).
+fn say(weak: slint::Weak<SampleWindow>, line: String) {
+    let _ = slint::invoke_from_event_loop(move || {
+        if let Some(w) = weak.upgrade() {
+            w.set_message(line.into());
+        }
+    });
+}
+
+/// The files rows: choose a folder (and check it: write, list, read back, remove a test file), export everything to
+/// a file the person picks, and open it again.
+pub fn files(w: &SampleWindow, id: &str) {
+    use plenty_shell::files::{self, Pick, TreeFolder};
+    use plenty_sync::phone::folder::Folder;
+    let Some(phone) = PHONE.get() else { return };
+    let weak = w.as_weak();
+    let out = match id {
+        "choose_folder" => files::pick(phone, &Pick::Folder, move |got| {
+            let Some(tree) = got else {
+                return say(weak, "Nothing picked".into());
+            };
+            let f = TreeFolder::new(phone, &tree);
+            let check = || -> std::io::Result<String> {
+                let name = "plenty-sample-check.txt";
+                f.write(None, name)?.write_all(b"hello from Rust")?;
+                let listed = f.list(None)?.iter().any(|l| l.name == name);
+                let mut back = String::new();
+                f.read(None, name)?.read_to_string(&mut back)?;
+                f.remove(None, name)?;
+                let gone = !f.list(None)?.iter().any(|l| l.name == name);
+                Ok(format!(
+                    "The folder works: listed {listed}, read back {}, removed {gone}",
+                    back == "hello from Rust"
+                ))
+            };
+            let line = check().unwrap_or_else(|e| e.to_string());
+            phone.log(&format!("folder check done: {line}"));
+            say(weak, line);
+        }),
+        "choose_export" => files::pick(
+            phone,
+            &Pick::Create("application/zip".into(), "Plenty sample.zip".into()),
+            move |got| {
+                let Some(at) = got else { return };
+                let line = match crate::moving::file() {
+                    Some(bytes) => files::write(phone, &at, &bytes)
+                        .map(|()| format!("Saved ({} bytes)", bytes.len()))
+                        .unwrap_or_else(|e| e),
+                    None => "Nothing to save".into(),
+                };
+                say(weak, line);
+            },
+        ),
+        _ => files::pick(phone, &Pick::Open("application/zip".into()), move |got| {
+            let Some(at) = got else { return };
+            say(
+                weak,
+                files::read(phone, &at)
+                    .map(crate::moving::opened)
+                    .unwrap_or_else(|e| e),
+            );
+        }),
+    };
+    if let Err(e) = out {
+        w.set_message(e.into());
+    }
 }

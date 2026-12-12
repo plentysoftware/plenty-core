@@ -13,7 +13,8 @@ use crate::SampleWindow;
 
 static OFFER: Mutex<Option<Offer>> = Mutex::new(None);
 
-fn file() -> Option<Vec<u8>> {
+/// The sample's Export everything file.
+pub fn file() -> Option<Vec<u8>> {
     let info = Info {
         app: "org.plentysoftware.sample".into(),
         app_name: "Plenty sample".into(),
@@ -103,4 +104,18 @@ pub fn receive(w: &SampleWindow) {
             }
         });
     });
+}
+
+/// What an everything file holds, in a line.
+pub fn opened(got: Vec<u8>) -> String {
+    let mut data = Vec::new();
+    match everything::open(Cursor::new(got), &mut data) {
+        Ok(Some(o)) => format!(
+            "Opened: {} ({} bytes of data)",
+            o.parts().join(", "),
+            data.len()
+        ),
+        Ok(None) => word("plenty_move_not_understood").to_string(),
+        Err(e) => e.to_string(),
+    }
 }

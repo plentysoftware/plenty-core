@@ -254,6 +254,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     id: id @ ("notifications" | "camera"),
                     ..
                 }) => system::ask(&w, &st, id),
+                Some(Row::Action {
+                    id: id @ ("choose_folder" | "choose_export" | "choose_import"),
+                    ..
+                }) => system::files(&w, id),
                 Some(Row::Colour {
                     title,
                     key,

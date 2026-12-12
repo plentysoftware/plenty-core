@@ -1,0 +1,464 @@
+//! Files (docs/SHELL.md "Pick, ShareOut"): Android's pickers (a file to open, a file to make, a folder), reading and
+//! writing what was picked, a picked folder as the folder sync's [`Folder`], and the share sheet. Android's own
+//! `DocumentsContract`, which R8 never renames, over JNI; the picker's answer comes back through the shell's one small
+//! activity, `PlentyPick`.
+
+use std::fs::File;
+use std::io::{Read, Write};
+use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::Mutex;
+
+use jni::objects::{JClass, JObject, JString, JValue};
+use jni::JNIEnv;
+use plenty_sync::phone::folder::{Folder, Listed};
+
+use crate::phone::{class, Phone};
+
+/// What to pick.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Pick {
+    /// A file to open, of this kind (`*/*` for any, `application/zip`...).
+    Open(String),
+    /// A file to make: its kind and the name offered.
+    Create(String, String),
+    /// A folder, kept across restarts (folder sync, backups).
+    Folder,
+}
+
+type Answer = Box<dyn FnOnce(Option<String>) + Send>;
+static WAITING: Mutex<Vec<(i32, Answer)>> = Mutex::new(Vec::new());
+static NEXT: AtomicI32 = AtomicI32::new(1);
+
+/// Opens Android's picker; `then` gets the address picked (a `content://` address), or `None` when the person backed
+/// out. Needs the app open. `then` runs on Android's main thread: hand anything for the screen to the screen's own.
+pub fn pick(
+    phone: &Phone,
+    what: &Pick,
+    then: impl FnOnce(Option<String>) + Send + 'static,
+) -> Result<(), String> {
+    let request = NEXT.fetch_add(1, Ordering::Relaxed);
+    WAITING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push((request, Box::new(then)));
+    let out = phone.with_screen("the picker couldn't be opened", |env, a| {
+        let cls = class(env, a, "org.plentysoftware.shell.PlentyPick")?;
+        let i = env.new_object(
+            "android/content/Intent",
+            "(Landroid/content/Context;Ljava/lang/Class;)V",
+            &[JValue::Object(a), JValue::Object(&cls)],
+        )?;
+        let put_s = |env: &mut JNIEnv<'_>, k: &str, v: &str| -> jni::errors::Result<()> {
+            let (k, v) = (env.new_string(k)?, env.new_string(v)?);
+            env.call_method(
+                &i,
+                "putExtra",
+                "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;",
+                &[JValue::Object(&k), JValue::Object(&v)],
+            )?;
+            Ok(())
+        };
+        let k = env.new_string("request")?;
+        env.call_method(
+            &i,
+            "putExtra",
+            "(Ljava/lang/String;I)Landroid/content/Intent;",
+            &[JValue::Object(&k), JValue::Int(request)],
+        )?;
+        match what {
+            Pick::Open(mime) => {
+                put_s(env, "kind", "open")?;
+                put_s(env, "mime", mime)?;
+            }
+            Pick::Create(mime, name) => {
+                put_s(env, "kind", "create")?;
+                put_s(env, "mime", mime)?;
+                put_s(env, "name", name)?;
+            }
+            Pick::Folder => put_s(env, "kind", "folder")?,
+        }
+        env.call_method(
+            a,
+            "startActivity",
+            "(Landroid/content/Intent;)V",
+            &[JValue::Object(&i)],
+        )?;
+        Ok(())
+    });
+    if out.is_err() {
+        WAITING
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|(r, _)| *r != request);
+    }
+    out
+}
+
+/// Called by `PlentyPick` with the picker's answer.
+// The name Android's JNI looks for. Reviewed (docs/SHELL.md "PlentyPick.picked"): only reads what JNI hands it.
+#[allow(unsafe_code)]
+#[no_mangle]
+pub extern "system" fn Java_org_plentysoftware_shell_PlentyPick_picked<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    request: i32,
+    uri: JString<'a>,
+) {
+    let uri: Option<String> = if uri.is_null() {
+        None
+    } else {
+        env.get_string(&uri).ok().map(Into::into)
+    };
+    let found = {
+        let mut w = WAITING.lock().unwrap_or_else(|e| e.into_inner());
+        w.iter()
+            .position(|(r, _)| *r == request)
+            .map(|i| w.remove(i).1)
+    };
+    if let Some(then) = found {
+        then(uri);
+    }
+}
+
+fn uri<'a>(env: &mut JNIEnv<'a>, s: &str) -> jni::errors::Result<JObject<'a>> {
+    let s = env.new_string(s)?;
+    env.call_static_method(
+        "android/net/Uri",
+        "parse",
+        "(Ljava/lang/String;)Landroid/net/Uri;",
+        &[JValue::Object(&s)],
+    )?
+    .l()
+}
+
+fn text(env: &mut JNIEnv<'_>, o: &JObject<'_>) -> jni::errors::Result<String> {
+    if o.is_null() {
+        return Ok(String::new());
+    }
+    let s: JString = env
+        .call_method(o, "toString", "()Ljava/lang/String;", &[])?
+        .l()?
+        .into();
+    let out: String = env.get_string(&s)?.into();
+    Ok(out)
+}
+
+fn resolver<'a>(env: &mut JNIEnv<'a>, c: &JObject<'_>) -> jni::errors::Result<JObject<'a>> {
+    env.call_method(
+        c,
+        "getContentResolver",
+        "()Landroid/content/ContentResolver;",
+        &[],
+    )?
+    .l()
+}
+
+/// Opens what's at `address` as a file: `r` to read, `w` to write, `wt` to write over.
+fn open(phone: &Phone, address: &str, mode: &str) -> Result<File, String> {
+    let fd = phone.with("the file couldn't be opened", |env, c| {
+        let u = uri(env, address)?;
+        let cr = resolver(env, c)?;
+        let m = env.new_string(mode)?;
+        let pfd = env
+            .call_method(
+                &cr,
+                "openFileDescriptor",
+                "(Landroid/net/Uri;Ljava/lang/String;)Landroid/os/ParcelFileDescriptor;",
+                &[JValue::Object(&u), JValue::Object(&m)],
+            )?
+            .l()?;
+        if pfd.is_null() {
+            return Err(jni::errors::Error::NullPtr("openFileDescriptor"));
+        }
+        env.call_method(&pfd, "detachFd", "()I", &[])?.i()
+    })?;
+    if fd < 0 {
+        return Err("the file couldn't be opened".into());
+    }
+    // SAFETY (reviewed, docs/SHELL.md "detachFd"): `detachFd` hands the open file descriptor over, and nothing else
+    // keeps or closes it; the File owns it from here and closes it once.
+    #[allow(unsafe_code)]
+    let f = unsafe { <File as std::os::fd::FromRawFd>::from_raw_fd(fd) };
+    Ok(f)
+}
+
+/// Reads what's at a picked address.
+pub fn read(phone: &Phone, address: &str) -> Result<Vec<u8>, String> {
+    let mut out = Vec::new();
+    open(phone, address, "r")?
+        .read_to_end(&mut out)
+        .map_err(|e| format!("the file couldn't be read ({e})"))?;
+    Ok(out)
+}
+
+/// Writes over what's at a picked address.
+pub fn write(phone: &Phone, address: &str, bytes: &[u8]) -> Result<(), String> {
+    open(phone, address, "wt")?
+        .write_all(bytes)
+        .map_err(|e| format!("the file couldn't be written ({e})"))
+}
+
+/// Android's share sheet with `words` (a note, a link).
+pub fn share_text(phone: &Phone, title: &str, words: &str) -> Result<(), String> {
+    phone.with_screen("the share sheet couldn't be opened", |env, a| {
+        let action = env.new_string("android.intent.action.SEND")?;
+        let i = env.new_object(
+            "android/content/Intent",
+            "(Ljava/lang/String;)V",
+            &[JValue::Object(&action)],
+        )?;
+        let mime = env.new_string("text/plain")?;
+        env.call_method(
+            &i,
+            "setType",
+            "(Ljava/lang/String;)Landroid/content/Intent;",
+            &[JValue::Object(&mime)],
+        )?;
+        let (k, v) = (
+            env.new_string("android.intent.extra.TEXT")?,
+            env.new_string(words)?,
+        );
+        env.call_method(
+            &i,
+            "putExtra",
+            "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;",
+            &[JValue::Object(&k), JValue::Object(&v)],
+        )?;
+        let t = env.new_string(title)?;
+        let chooser = env
+            .call_static_method(
+                "android/content/Intent",
+                "createChooser",
+                "(Landroid/content/Intent;Ljava/lang/CharSequence;)Landroid/content/Intent;",
+                &[JValue::Object(&i), JValue::Object(&t)],
+            )?
+            .l()?;
+        env.call_method(
+            a,
+            "startActivity",
+            "(Landroid/content/Intent;)V",
+            &[JValue::Object(&chooser)],
+        )?;
+        Ok(())
+    })
+}
+
+const DIR: &str = "vnd.android.document/directory";
+const DC: &str = "android/provider/DocumentsContract";
+
+/// One thing in a picked folder.
+struct Doc {
+    id: String,
+    name: String,
+    dir: bool,
+    len: u64,
+    modified: i64,
+}
+
+/// A picked folder (`Pick::Folder`) as the folder sync's and backups' [`Folder`].
+pub struct TreeFolder<'a> {
+    phone: &'a Phone,
+    tree: String,
+}
+
+fn io(e: String) -> std::io::Error {
+    std::io::Error::other(e)
+}
+
+impl<'a> TreeFolder<'a> {
+    /// The folder at a picked folder's address.
+    pub fn new(phone: &'a Phone, tree: &str) -> TreeFolder<'a> {
+        TreeFolder {
+            phone,
+            tree: tree.to_string(),
+        }
+    }
+
+    fn root(&self) -> Result<String, String> {
+        self.phone.with("the folder couldn't be reached", |env, _| {
+            let t = uri(env, &self.tree)?;
+            let id = env
+                .call_static_method(
+                    DC,
+                    "getTreeDocumentId",
+                    "(Landroid/net/Uri;)Ljava/lang/String;",
+                    &[JValue::Object(&t)],
+                )?
+                .l()?;
+            text(env, &id)
+        })
+    }
+
+    /// The address of one of its things.
+    fn doc(env: &mut JNIEnv<'_>, tree: &str, id: &str) -> jni::errors::Result<String> {
+        let t = uri(env, tree)?;
+        let i = env.new_string(id)?;
+        let u = env
+            .call_static_method(
+                DC,
+                "buildDocumentUriUsingTree",
+                "(Landroid/net/Uri;Ljava/lang/String;)Landroid/net/Uri;",
+                &[JValue::Object(&t), JValue::Object(&i)],
+            )?
+            .l()?;
+        text(env, &u)
+    }
+
+    fn children(&self, parent: &str) -> Result<Vec<Doc>, String> {
+        self.phone.with("the folder couldn't be listed", |env, c| {
+            let t = uri(env, &self.tree)?;
+            let p = env.new_string(parent)?;
+            let kids = env.call_static_method(DC, "buildChildDocumentsUriUsingTree", "(Landroid/net/Uri;Ljava/lang/String;)Landroid/net/Uri;", &[JValue::Object(&t), JValue::Object(&p)])?.l()?;
+            let cols = ["document_id", "_display_name", "mime_type", "_size", "last_modified"];
+            let arr = env.new_object_array(5, "java/lang/String", JObject::null())?;
+            for (i, col) in (0..).zip(cols) {
+                let s = env.new_string(col)?;
+                env.set_object_array_element(&arr, i, &s)?;
+            }
+            let cr = resolver(env, c)?;
+            let cur = env
+                .call_method(&cr, "query", "(Landroid/net/Uri;[Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Landroid/database/Cursor;", &[JValue::Object(&kids), JValue::Object(&arr), JValue::Object(&JObject::null()), JValue::Object(&JObject::null()), JValue::Object(&JObject::null())])?
+                .l()?;
+            let mut out = Vec::new();
+            if cur.is_null() {
+                return Ok(out);
+            }
+            while env.call_method(&cur, "moveToNext", "()Z", &[])?.z()? {
+                let s = |env: &mut JNIEnv<'_>, i: i32| -> jni::errors::Result<String> {
+                    let o = env.call_method(&cur, "getString", "(I)Ljava/lang/String;", &[JValue::Int(i)])?.l()?;
+                    text(env, &o)
+                };
+                let (id, name, mime) = (s(env, 0)?, s(env, 1)?, s(env, 2)?);
+                let len = env.call_method(&cur, "getLong", "(I)J", &[JValue::Int(3)])?.j()?;
+                let modified = env.call_method(&cur, "getLong", "(I)J", &[JValue::Int(4)])?.j()?;
+                out.push(Doc { id, name, dir: mime == DIR, len: u64::try_from(len).unwrap_or(0), modified });
+            }
+            env.call_method(&cur, "close", "()V", &[])?;
+            Ok(out)
+        })
+    }
+
+    /// The folder's id for `sub` (or itself), made when `make` is true and it's missing.
+    fn dir(&self, sub: Option<&str>, make: bool) -> Result<Option<String>, String> {
+        let root = self.root()?;
+        let Some(sub) = sub else {
+            return Ok(Some(root));
+        };
+        if let Some(d) = self
+            .children(&root)?
+            .into_iter()
+            .find(|d| d.dir && d.name == sub)
+        {
+            return Ok(Some(d.id));
+        }
+        if !make {
+            return Ok(None);
+        }
+        self.create(&root, DIR, sub).map(Some)
+    }
+
+    /// Makes a thing in `parent`; gives its id.
+    fn create(&self, parent: &str, mime: &str, name: &str) -> Result<String, String> {
+        self.phone.with("the file couldn't be made", |env, c| {
+            let p = Self::doc(env, &self.tree, parent)?;
+            let p = uri(env, &p)?;
+            let cr = resolver(env, c)?;
+            let (m, n) = (env.new_string(mime)?, env.new_string(name)?);
+            let made = env
+                .call_static_method(DC, "createDocument", "(Landroid/content/ContentResolver;Landroid/net/Uri;Ljava/lang/String;Ljava/lang/String;)Landroid/net/Uri;", &[JValue::Object(&cr), JValue::Object(&p), JValue::Object(&m), JValue::Object(&n)])?
+                .l()?;
+            if made.is_null() {
+                return Err(jni::errors::Error::NullPtr("createDocument"));
+            }
+            let id = env.call_static_method(DC, "getDocumentId", "(Landroid/net/Uri;)Ljava/lang/String;", &[JValue::Object(&made)])?.l()?;
+            text(env, &id)
+        })
+    }
+
+    fn find(&self, sub: Option<&str>, name: &str) -> Result<Option<(String, Doc)>, String> {
+        let Some(dir) = self.dir(sub, false)? else {
+            return Ok(None);
+        };
+        Ok(self
+            .children(&dir)?
+            .into_iter()
+            .find(|d| !d.dir && d.name == name)
+            .map(|d| (dir, d)))
+    }
+
+    fn address(&self, id: &str) -> Result<String, String> {
+        self.phone.with("the file couldn't be reached", |env, _| {
+            Self::doc(env, &self.tree, id)
+        })
+    }
+}
+
+impl Folder for TreeFolder<'_> {
+    fn list(&self, sub: Option<&str>) -> std::io::Result<Vec<Listed>> {
+        let Some(dir) = self.dir(sub, false).map_err(io)? else {
+            return Ok(Vec::new());
+        };
+        Ok(self
+            .children(&dir)
+            .map_err(io)?
+            .into_iter()
+            .filter(|d| !d.dir)
+            .map(|d| Listed {
+                name: d.name,
+                modified: d.modified,
+                len: d.len,
+            })
+            .collect())
+    }
+
+    fn read(&self, sub: Option<&str>, name: &str) -> std::io::Result<Box<dyn Read>> {
+        let (_, d) = self
+            .find(sub, name)
+            .map_err(io)?
+            .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))?;
+        Ok(Box::new(
+            open(self.phone, &self.address(&d.id).map_err(io)?, "r").map_err(io)?,
+        ))
+    }
+
+    fn write(&self, sub: Option<&str>, name: &str) -> std::io::Result<Box<dyn Write>> {
+        let (id, mode) = match self.find(sub, name).map_err(io)? {
+            Some((_, d)) => (d.id, "wt"),
+            None => {
+                let dir = self
+                    .dir(sub, true)
+                    .map_err(io)?
+                    .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))?;
+                (
+                    self.create(&dir, "application/octet-stream", name)
+                        .map_err(io)?,
+                    "w",
+                )
+            }
+        };
+        Ok(Box::new(
+            open(self.phone, &self.address(&id).map_err(io)?, mode).map_err(io)?,
+        ))
+    }
+
+    fn remove(&self, sub: Option<&str>, name: &str) -> std::io::Result<()> {
+        let Some((_, d)) = self.find(sub, name).map_err(io)? else {
+            return Ok(());
+        };
+        let address = self.address(&d.id).map_err(io)?;
+        self.phone
+            .with("the file couldn't be removed", |env, c| {
+                let u = uri(env, &address)?;
+                let cr = resolver(env, c)?;
+                env.call_static_method(
+                    DC,
+                    "deleteDocument",
+                    "(Landroid/content/ContentResolver;Landroid/net/Uri;)Z",
+                    &[JValue::Object(&cr), JValue::Object(&u)],
+                )?
+                .z()
+            })
+            .map_err(io)
+            .map(|_| ())
+    }
+}

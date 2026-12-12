@@ -492,6 +492,9 @@ export component SettingsPage inherits Rectangle {
     in property <string> header;
     in property <string> header-line;
     in-out property <string> search;
+    // a message over the page ("Saved", "Paired with…", a problem), as the Kotlin's toasts; it goes by itself
+    in-out property <string> message;
+    in property <duration> stays: 4s;
     callback go-back;
     callback searched(string);
     background: PlentyTheme.page;
@@ -521,6 +524,14 @@ export component SettingsPage inherits Rectangle {
                 @children
             }
         }
+    }
+    if root.message != "": Message {
+        text: root.message;
+        stays: root.stays;
+        x: 12px;
+        width: root.width - 24px;
+        y: root.height - self.height - 12px - PlentyTheme.inset-bottom;
+        gone => { root.message = ""; }
     }
 }
 

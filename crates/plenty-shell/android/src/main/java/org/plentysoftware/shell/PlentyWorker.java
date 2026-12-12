@@ -1,8 +1,6 @@
 package org.plentysoftware.shell;
 
 import android.content.Context;
-import android.content.pm.ApplicationInfo;
-import android.content.pm.PackageManager;
 
 import androidx.annotation.NonNull;
 import androidx.work.Worker;
@@ -25,10 +23,8 @@ public final class PlentyWorker extends Worker {
     public Result doWork() {
         Context c = getApplicationContext();
         try {
-            // the app's Rust library, named in its manifest (android.app.lib_name), loaded if the app isn't open
-            ApplicationInfo info = c.getPackageManager().getApplicationInfo(c.getPackageName(), PackageManager.GET_META_DATA);
-            String lib = info.metaData != null ? info.metaData.getString("org.plentysoftware.rust_lib") : null;
-            if (lib != null) System.loadLibrary(lib);
+            // the app's Rust library, loaded if the app isn't open
+            PlentyRust.load(c);
             String job = getInputData().getString("job");
             return run(c, job == null ? "" : job) ? Result.success() : Result.retry();
         } catch (Throwable t) {
