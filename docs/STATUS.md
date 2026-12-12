@@ -8,8 +8,8 @@
 
 ## Where it's at
 
-- **0.5.0 (beta) released** 13 Dec (`v0.5.0`): the engine, the Plenty look, the Keystore key, and the shared screens (Settings with search, Plenty Connect, joining, first open, the bin, Move with QR codes, the colour picker), every word from the Kotlin, checked on the Pixel 9a.
-- 13 Dec: **the whole stack on the phone**: the sample joined a test server (Node on this computer, reached over USB with `adb reverse`) from its join screen, signing with its Keystore key over the encrypted link, and synced a note; the server shows the person and the note. Since 0.5.0: pairing, background work (also with the app closed), notifications, permissions, Android's pickers and a picked folder for folder sync, the camera for QR codes, and the family door (two Rust apps asked each other), all on the Pixel 9a.
+- **0.6.0 (beta) released** 13 Dec (`v0.6.0`): the engine, the Plenty look, the shared screens, and the phone's system parts (Keystore key, background work, notifications, permissions, pickers and folders, QR codes, the family door), every word from the Kotlin, checked on the Pixel 9a.
+- 13 Dec: **the whole stack on the phone**: the sample joined a test server (Node on this computer, reached over USB with `adb reverse`) from its join screen, signing with its Keystore key over the encrypted link, and synced a note; the server shows the person and the note. Pairing, background work (also with the app closed), a picked folder for folder sync, and the family door (two Rust apps asked each other) also ran on it.
 - Computer: Fedora 44, Rust 1.100.1, Java 17 (`~/opt/jdk-17`), Android SDK 36, NDK r30, Node 22; phone **Pixel 9a**. Use `~/.local/bin/android`, never `sdkmanager`.
 - Vectors: 13 folders, 1,186 checks agree; 4 known share differences (Rust follows Node). Kotlin writer on `plenty-apps` branch `core-vectors`. Black-box: `plenty-connect` draft PR #2 (not merged until Declan reviews): 17 of 29 files moved, suite passes both ways; 12 left (paused 13 Dec for the crates: those test server modules from inside).
 
