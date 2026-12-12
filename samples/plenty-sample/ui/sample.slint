@@ -1,6 +1,6 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyWindow, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyWindow, ActionAndMessage, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
 export { PlentyTheme, SettingsSectionData, Point, BinItem }
 
@@ -21,6 +21,7 @@ export component SampleWindow inherits PlentyWindow {
     in-out property <bool> bold;
     in-out property <bool> high-contrast;
     in-out property <bool> big-touch;
+    in property <bool> long-messages;
     in property <string> key-line: "Not checked";
     in property <string> settings-title;
     in property <string> settings-header;
@@ -72,6 +73,10 @@ export component SampleWindow inherits PlentyWindow {
     in property <string> j-status;
     in property <string> j-title;
     callback j-pressed();
+    in property <image> qr;
+    in property <string> qr-title;
+    in property <string> qr-label;
+    in property <string> qr-hint;
     callback settings-tapped(int, int);
     callback settings-toggled(int, int, bool);
     callback settings-back();
@@ -112,8 +117,16 @@ export component SampleWindow inherits PlentyWindow {
             }
             if root.tab == 1: EmptyScreen { line: "Things for later go here."; button: "Add a thing"; add => { root.new-name = ""; root.dialog = 2; } }
             if root.tab == 2: EmptyScreen { line: "Finished things go here."; button: ""; }
-            if root.tab == 0: MainAction { label: "Add a thing"; x: parent.width - self.width - 16px; y: parent.height - self.height - 16px; clicked => { root.new-name = ""; root.dialog = 2; } }
-            if root.message != "": Message { text: root.message; can-undo: true; x: 12px; width: parent.width - 24px; y: parent.height - self.height - 12px; undo => { root.undo(); } }
+            ActionAndMessage {
+                has-action: root.tab == 0;
+                action-label: "Add a thing";
+                message: root.message;
+                can-undo: true;
+                stays: root.long-messages ? 10s : 4s;
+                action => { root.new-name = ""; root.dialog = 2; }
+                undo => { root.undo(); }
+                gone => { root.message = ""; }
+            }
         }
         BottomBar {
             tabs: [{ label: "Things", icon: @image-url("../../../crates/plenty-ui/ui/icons/check.svg") }, { label: "Later", icon: @image-url("../../../crates/plenty-ui/ui/icons/clock.svg") }, { label: "Done", icon: @image-url("../../../crates/plenty-ui/ui/icons/info.svg") }];
@@ -207,6 +220,14 @@ export component SampleWindow inherits PlentyWindow {
         main => { root.bin-put-back(root.bin-chosen); root.dialog = 0; }
         other => { root.bin-delete(root.bin-chosen); root.dialog = 0; }
         cancel => { root.dialog = 0; }
+    }
+    if root.dialog == 6: Dialog {
+        title: root.qr-title;
+        main-label: "Done";
+        cancel-label: "";
+        QrCode { code: root.qr; label: root.qr-label; }
+        Text { text: root.qr-hint; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; }
+        main => { root.dialog = 0; }
     }
     if root.dialog == 5: Dialog {
         title: "Paste a link";
