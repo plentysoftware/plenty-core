@@ -2117,6 +2117,9 @@ impl Row {
             Row::Note { .. } => base,
             Row::Preview => Shown {
                 kind: Kind::Preview,
+                title: w("plenty_preview_title"),
+                line: w("plenty_preview_card"),
+                value: w("plenty_preview_button"),
                 ..base
             },
             Row::Status {

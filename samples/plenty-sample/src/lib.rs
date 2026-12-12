@@ -26,7 +26,6 @@ pub(crate) fn show_settings(w: &SampleWindow, st: &settings::State) {
             rows: ModelRc::new(VecModel::from(
                 s.rows
                     .iter()
-                    .filter(|r| !matches!(r, Row::Preview))
                     .map(|r| {
                         let x = r.shown_row();
                         SettingsRowData { kind: x.kind as i32, title: x.title.into(), line: x.line.into(), value: x.value.into(), on: x.on, danger: x.danger, colour: colour(x.colour) }
