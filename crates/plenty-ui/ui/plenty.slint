@@ -585,3 +585,77 @@ export component SettingsList inherits VerticalLayout {
         }
     }
 }
+
+export struct Point { title: string, body: string }
+
+// First open: one step at a time (plenty_ui::first_open gives the words). The app's icon on the first step, the
+// heading, the words, the promises, then the main button (filled) and the other choice (outlined), and dots saying
+// which step this is.
+export component FirstOpen inherits Rectangle {
+    in property <image> icon;
+    in property <bool> show-icon;
+    in property <string> title;
+    in property <string> body;
+    in property <string> tagline;
+    in property <[Point]> points;
+    in property <string> main;
+    in property <string> second;
+    in property <string> step-label;
+    in property <int> step;
+    in property <int> steps;
+    callback main-pressed();
+    callback second-pressed();
+    background: PlentyTheme.page;
+    VerticalLayout {
+        padding-top: PlentyTheme.inset-top + 24px;
+        padding-bottom: PlentyTheme.inset-bottom + 16px;
+        padding-left: 20px;
+        padding-right: 20px;
+        spacing: 16px;
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: center;
+                spacing: 14px;
+                if root.show-icon: HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 96px;
+                        height: 96px;
+                        border-radius: 26px;
+                        background: PlentyTheme.bar;
+                        Image { source: root.icon; width: 56px; height: 56px; colorize: PlentyTheme.on-bar; accessible-role: none; }
+                    }
+                }
+                Text { text: root.title; color: PlentyTheme.text; font-size: 1.857rem; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                Text { text: root.body; color: PlentyTheme.quiet; font-size: 1.143rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                if root.tagline != "": Text { text: root.tagline; color: PlentyTheme.text-accent; font-size: 1.071rem; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                for p in root.points: Card {
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 4px;
+                        accessible-role: AccessibleRole.text;
+                        accessible-label: p.title + ". " + p.body;
+                        Text { text: p.title; color: PlentyTheme.text; font-size: 1.214rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
+                        Text { text: p.body; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
+                    }
+                }
+            }
+        }
+        Button { label: root.main; main: true; clicked => { root.main-pressed(); } }
+        if root.second != "": Button { label: root.second; clicked => { root.second-pressed(); } }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+            accessible-role: AccessibleRole.text;
+            accessible-label: root.step-label;
+            for i in root.steps: Rectangle {
+                width: i == root.step ? 22px : 8px;
+                height: 8px;
+                border-radius: 4px;
+                background: i == root.step ? PlentyTheme.accent : PlentyTheme.quiet;
+                accessible-role: none;
+            }
+        }
+    }
+}
