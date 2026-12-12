@@ -1,15 +1,22 @@
-//! Keys, the encrypted link (the box), signing strings and sealing.
+//! Keys, the encrypted link ("the box"), signing and sealing, exactly as today's Plenty Connect server and Kotlin
+//! shared code do them (`docs/PLENTY-CORE.md` §8). Every format here has test vectors (`vectors/`), written by the
+//! old code; if Rust disagrees with a vector, Rust is wrong.
 //!
-//! Part of Plenty Core. Nothing is built here yet: see `docs/PLAN.md` for the phases and
-//! `docs/PLENTY-CORE.md` for what belongs in this crate.
+//! Private keys of a phone never come here: signing goes through [`signing::DeviceKey`], done by `plenty-shell`.
+//!
+//! ```
+//! assert_eq!(plenty_crypto::encoding::b64u(b"hi"), "aGk");
+//! ```
 
-/// The name of this crate, so the workspace has something to build and test until the real code lands.
-pub const CRATE: &str = "plenty-crypto";
+pub mod boxv1;
+pub mod encoding;
+mod error;
+pub mod folder;
+pub mod keys;
+pub mod locked;
+pub mod mailbox;
+pub mod pairing;
+pub mod parcel;
+pub mod signing;
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn has_a_name() {
-        assert_eq!(super::CRATE, "plenty-crypto");
-    }
-}
+pub use error::CryptoError;
