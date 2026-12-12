@@ -210,6 +210,14 @@ impl State {
                             icon: None,
                         },
                         settings::Row::Action {
+                            title: "Pick a date".into(),
+                            info: None,
+                            id: "sample_date",
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
+                        settings::Row::Action {
                             title: "Share sheet".into(),
                             info: None,
                             id: "sample_share_sheet",

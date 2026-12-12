@@ -1,0 +1,307 @@
+#!/usr/bin/env python3
+"""
+The screens check for Rust apps made of plenty-ui pieces (the Rust twin of plenty-apps' tools/screens.py).
+
+It goes through first open, every tab, and every Settings page and button, the way a person would: taps it, takes a
+screenshot, and notes what happened (opened a page, opened a dialog, did nothing, or the app closed). It finds things
+by what a screen reader hears (Slint gives each button its words), so it also shows where something has no words.
+Everything goes in <out>/report.md and <out>/shots/.
+
+Usage: screens.py <apk or package> <out dir>
+
+PLENTY_SCREEN_VARIANTS: which screens to check, comma separated, of normal, large-text (text 1.5 times as big) and
+dark. Anything but "normal" changes the device's display settings, so it runs only on an emulator (CI); on a real
+phone the check refuses, and runs "normal" only with PLENTY_SCREENS_ON_PHONE=1, never tapping anything that leaves
+the app (pickers, sharing, permissions, crashes on purpose).
+"""
+import os
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+TARGET, OUT = sys.argv[1], sys.argv[2]
+ADB = os.environ.get("ADB", "adb")
+SHOTS = os.path.join(OUT, "shots")
+os.makedirs(SHOTS, exist_ok=True)
+report, problems = [], []
+shot_no = [0]
+
+# Never tapped: they would wipe, leave, or send something somewhere.
+SKIP = re.compile(r"delete|clear|erase|reset|remove|forget|leave|disconnect|sign out|empty|send feedback|"
+                  r"\bcall\b|github|website|source code|privacy policy|licen[cs]e|donate|\brate\b|crash", re.I)
+# On a real phone, nothing that opens another app or Android's own screens either.
+SKIP_ON_PHONE = re.compile(r"choose|export|import|share|send|pair|scan|join|permission|notification|camera|allow|"
+                           r"app permissions|move|open in|browser|email", re.I)
+TAPPABLE = ("android.widget.Button", "android.widget.CheckBox", "android.widget.Switch", "android.widget.RadioButton",
+            "android.widget.ToggleButton", "android.widget.ImageButton")
+
+
+def sh(*args, timeout=60):
+    try:
+        return subprocess.run(args, capture_output=True, text=True, timeout=timeout).stdout
+    except subprocess.TimeoutExpired:
+        return ""
+
+
+def shell(cmd, timeout=60):
+    return sh(ADB, "shell", cmd, timeout=timeout)
+
+
+def on_emulator():
+    return shell("getprop ro.kernel.qemu").strip() == "1" or "emulator" in sh(ADB, "get-serialno")
+
+
+PHONE = not on_emulator()
+if os.path.isfile(TARGET):
+    out = sh(ADB, "install", "-r", TARGET, timeout=300)
+    if "Success" not in out:
+        print("couldn't install:", out.strip()[-300:])
+        sys.exit(1)
+    badging = sh(os.environ.get("AAPT", "aapt2"), "dump", "badging", TARGET)
+    m = re.search(r"package: name='([^']+)'", badging)
+    PKG = m.group(1) if m else ""
+else:
+    PKG = TARGET
+if not PKG:
+    print("couldn't tell the app's package")
+    sys.exit(1)
+
+
+def dump():
+    for _ in range(3):
+        shell("uiautomator dump /sdcard/plenty-screens.xml >/dev/null 2>&1")
+        xml = shell("cat /sdcard/plenty-screens.xml")
+        shell("rm -f /sdcard/plenty-screens.xml")
+        try:
+            return ET.fromstring(xml)
+        except ET.ParseError:
+            time.sleep(1)
+    return ET.fromstring("<hierarchy/>")
+
+
+def nodes(root):
+    return [n for n in root.iter("node") if n.get("package") == PKG]
+
+
+def label(n):
+    return (n.get("text") or n.get("content-desc") or "").strip()
+
+
+def bounds(n):
+    m = re.findall(r"\d+", n.get("bounds") or "")
+    return tuple(int(v) for v in m) if len(m) == 4 else None
+
+
+def tappables(root):
+    """The buttons and rows on screen, top to bottom (Slint's reach Android as buttons with their words)."""
+    out, seen = [], set()
+    for n in nodes(root):
+        if n.get("clickable") != "true" and (n.get("class") or "") not in TAPPABLE:
+            continue
+        b, name = bounds(n), label(n)
+        if not b or b[3] - b[1] < 20:
+            continue
+        if not name:
+            problems.append(f"A button with no words at {b} (a screen reader can't name it)")
+            continue
+        if name not in seen:
+            seen.add(name)
+            out.append((b[1], name, n))
+    return [(name, n) for _, name, n in sorted(out, key=lambda x: x[0])]
+
+
+def signature(root):
+    # words, and whether each switch is on: turning one on is a change
+    return [label(n) + ("✓" if n.get("checked") == "true" else "") for n in nodes(root) if label(n)]
+
+
+def title(root):
+    """The top bar's title: the first words on screen that aren't a button."""
+    for n in nodes(root):
+        if (n.get("class") or "") not in TAPPABLE and label(n):
+            return label(n)
+    return ""
+
+
+def alive():
+    return bool(shell(f"pidof {PKG}").strip())
+
+
+def in_front():
+    return PKG in shell("dumpsys activity activities | grep -m1 topResumedActivity")
+
+
+def tap(n):
+    b = bounds(n)
+    shell(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
+    time.sleep(1.2)
+
+
+def back():
+    shell("input keyevent KEYCODE_BACK")
+    time.sleep(1)
+
+
+def shot(name):
+    if not in_front():
+        # never a picture of anything but the app (another app, or the phone's own screens)
+        return
+    shot_no[0] += 1
+    f = f"{shot_no[0]:03d}.png"
+    with open(os.path.join(SHOTS, f), "wb") as fh:
+        fh.write(subprocess.run([ADB, "exec-out", "screencap", "-p"], capture_output=True).stdout)
+    report.append(f"- `{f}` {name}")
+
+
+def note(line):
+    report.append(f"  - {line}")
+
+
+def launch():
+    shell(f"am force-stop {PKG}")
+    shell(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
+    time.sleep(4)
+
+
+def skipped(name):
+    return bool(SKIP.search(name) or (PHONE and SKIP_ON_PHONE.search(name)))
+
+
+DIALOG_BUTTONS = {"Cancel", "OK", "Done", "Close", "Not now", "It doesn't", "No, leave separate"}
+FIRST_OPEN = ("Let's start", "I agree, carry on", "Start fresh", "Not now", "Sticky note", "Got it", "Done", "OK", "Next")
+
+
+def first_open(mode):
+    for i in range(8):
+        root = dump()
+        # the plain choice each time, as the Kotlin check makes
+        here = dict(tappables(root))
+        go = next((here[c] for c in FIRST_OPEN if c in here), None)
+        if go is None:
+            return
+        shot(f"{mode}: first open {i + 1}")
+        tap(go)
+
+
+def scroll():
+    shell("input swipe 540 1700 540 700 300")
+    time.sleep(0.8)
+
+
+def explore(mode, path, depth, done):
+    """Every button on this page, then the ones below the fold, each opened, pictured and closed again. Each is found
+    afresh by its words right before it's tapped (the page may have moved since)."""
+    page = title(dump())
+    scrolls = 0
+    while scrolls < 10:
+        root = dump()
+        todo = [(name, n) for name, n in tappables(root) if (page, name) not in done]
+        if not todo:
+            before = signature(root)
+            scroll()
+            scrolls += 1
+            if signature(dump()) == before:
+                break
+            continue
+        name, n = todo[0]
+        done.add((page, name))
+        if skipped(name) or name in ("Back", "Search settings"):
+            continue
+        before = signature(root)
+        switch = n.get("checkable") == "true"
+        tap(n)
+        if not alive():
+            problems.append(f"{mode}: {' › '.join(path + [name])}: the app closed")
+            note(f"{name}: the app closed")
+            return
+        if not in_front():
+            note(f"{name}: opened another app or Android's own screen")
+            back()
+            continue
+        after = dump()
+        now = title(after)
+        fresh = set(dict(tappables(after))) - set(dict(tappables(root)))
+        if switch and now == page:
+            shot(f"{mode}: {' › '.join(path + [name])} (switched)")
+            note(f"{name}: switched {'on' if signature(after) != before else '(no change shown)'}, then back")
+            # put it back as it was
+            again = dict(tappables(after)).get(name)
+            if again is not None:
+                tap(again)
+            continue
+        if signature(after) == before:
+            note(f"{name}: did nothing on screen")
+        elif now == page and len(fresh) > 8:
+            # a list to choose from (a region, a language): one picture, then closed without choosing
+            shot(f"{mode}: {' › '.join(path + [name])} (a list of {len(fresh)})")
+            note(f"{name}: opened a list of {len(fresh)} choices")
+            back()
+        elif now != page:
+            shot(f"{mode}: {' › '.join(path + [name])}")
+            note(f"{name}: opened {now}")
+            if depth < 3:
+                explore(mode, path + [name], depth + 1, done)
+            back()
+        else:
+            shot(f"{mode}: {' › '.join(path + [name])} (over the page)")
+            if (set(dict(tappables(after))) - set(dict(tappables(root)))) & DIALOG_BUTTONS:
+                note(f"{name}: opened a dialog")
+                back()
+            else:
+                note(f"{name}: changed the page")
+        if title(dump()) != page:
+            note(f"(came back to {title(dump())}, not {page})")
+            return
+
+
+def run(mode):
+    report.append(f"\n## {mode}\n")
+    launch()
+    first_open(mode)
+    shot(f"{mode}: main screen")
+    root = dump()
+    settings = [n for name, n in tappables(root) if name == "Settings"]
+    if not settings:
+        problems.append(f"{mode}: no Settings button on the main screen")
+        return
+    tap(settings[0])
+    shot(f"{mode}: Settings")
+    explore(mode, ["Settings"], 1, set())
+
+
+def variant(mode):
+    if mode == "large-text":
+        shell("settings put system font_scale 1.5")
+    elif mode == "dark":
+        shell("cmd uimode night yes")
+    time.sleep(2)
+
+
+def restore():
+    shell("settings put system font_scale 1.0")
+    shell("cmd uimode night no")
+
+
+modes = [m.strip() for m in os.environ.get("PLENTY_SCREEN_VARIANTS", "normal").split(",") if m.strip()]
+if PHONE:
+    if os.environ.get("PLENTY_SCREENS_ON_PHONE") != "1" or modes != ["normal"]:
+        print("This is a real phone: only PLENTY_SCREEN_VARIANTS=normal with PLENTY_SCREENS_ON_PHONE=1 (no settings are changed).")
+        sys.exit(2)
+try:
+    for m in modes:
+        if not PHONE:
+            variant(m)
+        run(m)
+        if not PHONE:
+            restore()
+finally:
+    if not PHONE:
+        restore()
+with open(os.path.join(OUT, "report.md"), "w") as fh:
+    fh.write(f"# Screens check: {PKG}\n\n")
+    fh.write("## Problems\n\n" + ("\n".join(f"- {p}" for p in sorted(set(problems))) or "None.") + "\n")
+    fh.write("\n".join(report) + "\n")
+print(f"{shot_no[0]} screenshots, {len(set(problems))} problems: {os.path.join(OUT, 'report.md')}")
+sys.exit(1 if problems else 0)

@@ -33,7 +33,7 @@ _Rule 13 in CLAUDE.md: I decide and keep going; each decision here with its reas
 
 ## Next
 
-1. Widgets and tiles, and the shared contacts, app by app (Decisions). Later: the 12 black-box files (they test server modules from inside: each needs redesigning around the API), `protocol/` vectors.
+1. **In flight (13 Dec, about 6:40 am):** (a) `tools/screens.py`, the screens check for Rust apps (first open, every Settings page and button, switches put back, long lists closed; variants only on an emulator, on a phone only `PLENTY_SCREENS_ON_PHONE=1` normal). A run on the Pixel 9a was going; then read its report, fix what's wrong, delete its shots (`~/.claude/jobs/91074a2c/tmp/screens`). (b) `.github/workflows/screens.yml` runs it in CI (Slint fork fetched by SHA-256, x86_64 build, Gradle 9.8.2, emulator API 35): first run untested, watch it. (c) `plenty_shell::pickers` (Android's date and time pickers, `PlentyPickers.java`) and the sample's "Pick a date" row: built, not yet tried on the phone. Then 0.8.0 (menu, crash note, feedback, pickers, screens check, protocol vectors). Later: widgets and tiles, the shared contacts, app by app (Decisions); the 12 black-box files on Declan's PR.
 
 ## Open questions
 

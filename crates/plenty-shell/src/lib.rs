@@ -42,6 +42,10 @@ pub mod family;
 #[cfg(target_os = "android")]
 pub mod zone;
 
+/// Android's own date and time pickers.
+#[cfg(target_os = "android")]
+pub mod pickers;
+
 /// Background work through WorkManager.
 #[cfg(target_os = "android")]
 pub mod background;
