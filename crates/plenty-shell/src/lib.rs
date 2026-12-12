@@ -9,6 +9,10 @@
 #[cfg(target_os = "android")]
 pub mod android;
 
+/// Background work through WorkManager.
+#[cfg(target_os = "android")]
+pub mod background;
+
 /// The Keystore alias an app's Plenty Connect key has (the Kotlin `ConnectKeys("plenty-connect-$app")`).
 ///
 /// ```

@@ -15,3 +15,6 @@ dependencyResolutionManagement {
 }
 rootProject.name = "plenty-sample"
 include(":app")
+// plenty-shell's Android classes (the Worker)
+include(":shell")
+project(":shell").projectDir = file("../../crates/plenty-shell/android")

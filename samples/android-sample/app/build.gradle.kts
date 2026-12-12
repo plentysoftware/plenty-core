@@ -21,3 +21,5 @@ android {
         }
     }
 }
+
+dependencies { implementation(project(":shell")) }

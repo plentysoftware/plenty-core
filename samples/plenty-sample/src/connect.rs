@@ -36,23 +36,44 @@ impl Phone {
     pub fn new(app: &slint::android::AndroidApp) -> Option<Arc<Phone>> {
         let dir = app.internal_data_path()?.join("connect");
         let store = Arc::new(Store::open(&dir).ok()?);
-        let install = match plenty_model::source::Ledger::get(store.as_ref(), "sample.install").ok().flatten() {
+        let install = match plenty_model::source::Ledger::get(store.as_ref(), "sample.install")
+            .ok()
+            .flatten()
+        {
             Some(i) => i,
             None => {
-                let i: String = plenty_crypto::keys::random_bytes(8).iter().map(|b| format!("{b:02x}")).collect();
+                let i: String = plenty_crypto::keys::random_bytes(8)
+                    .iter()
+                    .map(|b| format!("{b:02x}"))
+                    .collect();
                 let _ = plenty_model::source::Ledger::put(store.as_ref(), "sample.install", &i);
                 i
             }
         };
-        let key = plenty_shell::android::KeystoreKey::new(app, &plenty_shell::key_alias("sample")).ok()?;
-        let info = AppInfo { app: "sample".into(), version: "0.1".into(), group: None, install: format!("sample_{install}") };
-        let client = Client::new(info, Arc::new(plenty_sync::http::UreqHttp::new()), Arc::new(key), store.clone(), Arc::new(SystemClock));
+        let key = plenty_shell::android::KeystoreKey::new(app, &plenty_shell::key_alias("sample"))
+            .ok()?;
+        let info = AppInfo {
+            app: "sample".into(),
+            version: "0.1".into(),
+            group: None,
+            install: format!("sample_{install}"),
+        };
+        let client = Client::new(
+            info,
+            Arc::new(plenty_sync::http::UreqHttp::new()),
+            Arc::new(key),
+            store.clone(),
+            Arc::new(SystemClock),
+        );
         Some(Arc::new(Phone { client, store }))
     }
 }
 
 fn now() -> i64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
 }
 
 /// What the Plenty Connect page shows, from the client.
@@ -88,8 +109,19 @@ pub fn state(p: &Phone, sync_now: settings::SyncNow, last: i64) -> settings::Con
     }
 }
 
-fn show_join(w: &SampleWindow, link: &JoinLink, person: Option<&str>, state: &plenty_ui::join::State) {
-    let v = plenty_ui::join::view(link.home.as_deref(), link.away.as_deref(), link.fingerprint.is_some(), person, state);
+fn show_join(
+    w: &SampleWindow,
+    link: &JoinLink,
+    person: Option<&str>,
+    state: &plenty_ui::join::State,
+) {
+    let v = plenty_ui::join::view(
+        link.home.as_deref(),
+        link.away.as_deref(),
+        link.fingerprint.is_some(),
+        person,
+        state,
+    );
     w.set_j_title(v.title.into());
     w.set_j_house(v.house.into());
     w.set_j_text(v.text.into());
@@ -107,7 +139,10 @@ fn show_join(w: &SampleWindow, link: &JoinLink, person: Option<&str>, state: &pl
     w.set_j_show_name(v.show_name);
     w.set_j_button(v.button.into());
     w.set_j_enabled(v.enabled);
-    w.set_j_busy(matches!(state, plenty_ui::join::State::Joining | plenty_ui::join::State::Checking));
+    w.set_j_busy(matches!(
+        state,
+        plenty_ui::join::State::Joining | plenty_ui::join::State::Checking
+    ));
     w.set_j_status(v.status.into());
 }
 
@@ -136,7 +171,14 @@ pub fn wire(w: &SampleWindow, st: &Rc<RefCell<State>>) {
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(win) = weak.upgrade() {
                         let person = preview.as_ref().and_then(|v| v.person.clone());
-                        show_join(&win, &link, person.as_deref(), &plenty_ui::join::State::Ready { house: preview.map(|v| v.house) });
+                        show_join(
+                            &win,
+                            &link,
+                            person.as_deref(),
+                            &plenty_ui::join::State::Ready {
+                                house: preview.map(|v| v.house),
+                            },
+                        );
                     }
                 });
             });

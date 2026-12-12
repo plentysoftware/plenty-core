@@ -20,24 +20,39 @@ static ANSWER: Mutex<Option<mpsc::Sender<bool>>> = Mutex::new(None);
 
 /// This phone shows its code; the other side answers whoever scans it and agrees by itself.
 pub fn show(w: &SampleWindow) {
-    let Ok(listener) = TcpListener::bind("127.0.0.1:0") else { return };
-    let Ok(port) = listener.local_addr().map(|a| a.port()) else { return };
+    let Ok(listener) = TcpListener::bind("127.0.0.1:0") else {
+        return;
+    };
+    let Ok(port) = listener.local_addr().map(|a| a.port()) else {
+        return;
+    };
     let key = new_secret();
-    let offer = PairOffer { host: "127.0.0.1".into(), port, secret: random_bytes(16), key: spki(&key.public_key()), app: "sample".into(), name: "Phone A".into() };
+    let offer = PairOffer {
+        host: "127.0.0.1".into(),
+        port,
+        secret: random_bytes(16),
+        key: spki(&key.public_key()),
+        app: "sample".into(),
+        name: "Phone A".into(),
+    };
     *OFFER.lock().unwrap_or_else(|e| e.into_inner()) = Some(offer.clone());
     let o2 = offer.clone();
     std::thread::spawn(move || {
         if let Ok((s, _)) = listener.accept() {
             if let Ok(mut r) = s.try_clone() {
                 let mut w2 = s;
-                if let Ok(mut p) = pair_answer(&mut r, &mut w2, &o2, &key, "samplePhoneA01", "Phone A") {
+                if let Ok(mut p) =
+                    pair_answer(&mut r, &mut w2, &o2, &key, "samplePhoneA01", "Phone A")
+                {
                     let _ = p.confirm(true);
                 }
             }
         }
     });
     if let Some((wd, ht, px)) = plenty_ui::qr::rgba(&offer.link(), 6) {
-        w.set_qr(Image::from_rgba8(SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&px, wd, ht)));
+        w.set_qr(Image::from_rgba8(
+            SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&px, wd, ht),
+        ));
     }
     w.set_qr_title(word("plenty_sync_show_code").into());
     w.set_qr_label(word("plenty_sync_qr").into());
@@ -73,7 +88,11 @@ pub fn scan(w: &SampleWindow, st: &Rc<RefCell<State>>) {
             });
             let ok = rx.recv().ok()?;
             let paired = p.confirm(ok).ok()?;
-            Some(if paired { fill("plenty_sync_paired_with", &[&p.peer_name]) } else { word("plenty_sync_not_paired").to_string() })
+            Some(if paired {
+                fill("plenty_sync_paired_with", &[&p.peer_name])
+            } else {
+                word("plenty_sync_not_paired").to_string()
+            })
         })()
         .unwrap_or_else(|| word("plenty_sync_cant_connect").to_string());
         let _ = slint::invoke_from_event_loop(move || {
