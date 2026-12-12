@@ -31,6 +31,8 @@ const auth = await load('src/auth.mjs');
 const store = await load('src/store.mjs');
 const { makeErrors, checkErrors } = await import('./errors.mjs');
 const shareMod = await import('./share.mjs');
+const formats = await import('./formats.mjs');
+const backupMod = await import('./backup.mjs');
 
 const b64u = (b) => Buffer.from(b).toString('base64url');
 const unb64u = (s) => Buffer.from(s, 'base64url');
@@ -285,6 +287,9 @@ const FOLDERS = {
   errors: { make: () => makeErrors(CONNECT, source), check: (v, label) => checkErrors(v, label, CONNECT) },
   share: { make: () => shareMod.makeShare(store, source), check: (v, label) => shareMod.checkShare(v, label, store) },
   rights: { serverOnly: true, make: () => shareMod.makeRights(CONNECT, source), check: (v, label) => shareMod.checkRights(v, label, CONNECT) },
+  sealing: { phoneOnly: true, check: (v, label) => formats.checkSealing(v, label, join(VECTORS, 'sealing')) },
+  'phone-sync': { phoneOnly: true, check: (v, label) => formats.checkPhoneSync(v, label) },
+  backup: { serverOnly: true, make: () => backupMod.makeBackup(CONNECT, source), check: (v, label) => backupMod.checkBackup(v, label, CONNECT) },
   ids: { serverOnly: true, make: () => shareMod.makeIds(CONNECT, source), check: (v, label) => shareMod.checkIds(v, label, CONNECT) },
 };
 
@@ -296,6 +301,7 @@ if (CHECK) {
       const p = join(VECTORS, folder, `${who}.json`);
       if (!existsSync(p)) {
         if (who === 'kotlin' && f.serverOnly) continue; // rules only the server applies: phones have nothing to compare
+        if (who === 'node' && f.phoneOnly) continue; // formats only phones write
         console.log(`${folder}/${who}.json: not there yet`);
         continue;
       }
@@ -316,11 +322,12 @@ if (CHECK) {
   console.log(`All ${total} checks agree.`);
 } else {
   for (const [folder, f] of Object.entries(FOLDERS)) {
+    if (f.phoneOnly) continue; // only phones write these: Kotlin's files are the vectors, Node checks them
     const v = await f.make();
     writeJson(join(VECTORS, folder, 'node.json'), v);
     console.log(`wrote vectors/${folder}/node.json`);
   }
   // a fresh copy must check, or something is wrong with the writer itself
-  for (const [folder, f] of Object.entries(FOLDERS)) await f.check(readJson(join(VECTORS, folder, 'node.json')), folder);
+  for (const [folder, f] of Object.entries(FOLDERS)) if (!f.phoneOnly) await f.check(readJson(join(VECTORS, folder, 'node.json')), folder);
   console.log('Every new vector checks against Node.');
 }

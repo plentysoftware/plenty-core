@@ -22,6 +22,13 @@ Every file has `about` (what it covers, in a line) and `source` (the writer, and
 | `share/` | Share strings: how each is read, its tidy form, its view-only form, and what each person may do | Node, Kotlin (**4 cases disagree: held for Declan**, see `docs/STATUS.md`) |
 | `rights/` | Who can see a record: owner, admins for the household's own, and the share | Node (server-only rule) |
 | `ids/` | Which record ids each kind of person may make, from a real server driven like phones | Node (server-only rule) |
+| `sealing/` | Password-locked files (`PLNTYLK1`, and `PLNTYLK2` a piece at a time) and folder-sync files (`PLSF`) | Kotlin (phone-only formats), checked by an independent Node reader written from the format descriptions (`tools/make-vectors/node/formats.mjs`) |
+| `phone-sync/` | Phone-to-phone pairing, the six-digit check code, each round's keys, and sealed frames | Kotlin, checked by the same independent reader |
+| `backup/` | A real server backup (`plenty.db` and `keys.json`) with made-up people and records, and what's in it | Node (server-only) |
+
+Not yet: **parcels** (sealed by Plenty Files) and **the Mail settings box** (sealed by Plenty Mail) need those apps' repos. **Move files and phone backups** are each app's own export inside a zip: real ones come from the apps themselves (Phase 2, `plenty-backup`). **Protocol** (real requests and answers) comes from the black-box suite.
+
+A blob too big to sit in JSON comfortably is a binary file beside it, named by `file_path` (for example `sealing/kotlin-pieces.locked`): long base64 of random bytes trips GitHub's secret scanning by chance.
 
 Random values are recorded as they came out. A sealed blob carries its own IV (its first 12 bytes), so Rust can rebuild the exact bytes. ECDSA signatures are random by design: check them, never expect the same bytes.
 

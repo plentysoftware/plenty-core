@@ -14,7 +14,17 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The folders under `vectors/`, one per subject (guide §13). Only the ones written so far are listed.
-pub const FOLDERS: &[&str] = &["box", "signing", "errors", "share", "rights", "ids"];
+pub const FOLDERS: &[&str] = &[
+    "box",
+    "signing",
+    "errors",
+    "share",
+    "rights",
+    "ids",
+    "sealing",
+    "phone-sync",
+    "backup",
+];
 
 /// Which old code base wrote a vector file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
