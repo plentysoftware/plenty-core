@@ -2,7 +2,7 @@
     "about": "Share strings as the Kotlin shared code reads and writes them (Sharing.parse, format, rightOf). Same cases and people as node.json.",
     "source": {
         "writer": "plenty-apps commons/src/test/kotlin/org/plentysoftware/connect/CoreVectorsTest.kt",
-        "plenty_apps": "e5f1d1752bef45146b326ce937f5e4d6efcdac3a",
+        "plenty_apps": "1f8c6cbd9dab02437ff11cd58d309b47c78ee09f",
         "java": "17.0.21.1"
     },
     "people": {
