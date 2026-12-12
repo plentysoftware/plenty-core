@@ -1,4 +1,4 @@
-20261212 · Plenty Software Standard · 2.3.0
+20261213 · Plenty Software Standard · 2.4.0
 
 # The Plenty Software Standard
 
@@ -537,13 +537,14 @@ Anything else needs Declan's yes before it's written in another language.
 **The rules**
 
 1. **A new app never writes its own sync, encryption, backup, Move, Settings pages or dialogs.** They come from Plenty Core (`plenty-sync`, `plenty-backup`, `plenty-ui`).
-2. **Every screen is built from `plenty-ui`,** which is the Standard's §5 to §8 and §13 in code. If the look needs something `plenty-ui` lacks, it goes on the "For the Plenty Core chat" list. Never draw your own.
+2. **Every screen is built from `plenty-ui`,** which is the Standard's §5 to §8 and §13 in code. If the look needs something `plenty-ui` lacks, it's added to `plenty-ui` first (rule 9). Never draw your own.
 3. **The phone's private key never leaves the Keystore.** Rust asks the shell to sign.
 4. **Records keep fields they don't understand.** `null` clears; a missing field is left alone.
 5. **A rewritten app takes over in place:** same app ID and signing key; it brings across the old version's data on first open and checks it; nobody reinstalls or rejoins. It does everything the old app did.
 6. **Rust code follows the Plenty Core guide** (`plenty-core/docs/PLENTY-CORE.md` §6): no `unsafe`, no `unwrap` outside tests, nothing personal in logs, tests and vectors for everything that must match.
 7. **Each rewrite starts with an outline** listing every screen and feature of the old app, and the crates it wants, and waits for Declan's go.
 8. **Our own code:** never copy another app's code; published Rust crates are fine when they fit (see "Our own code" above).
+9. **A shared gap is fixed in Plenty Core first** (Declan, 13 December 2026). If building an app shows something Plenty Core lacks that other apps would also need: fix it in Plenty Core first, with tests; release a new Plenty Core version; then carry on with the app on that version. Only what's truly this app's own stays in the app. **Never patch the same shared problem inside more than one app.** When Plenty Core changes, the apps already built on it are brought up to the new version.
 
 **iPhone versions** (Declan, 10 December 2026)
 - Every app is made for **Android first**. An iPhone version comes **only after the Android app is working well and has reached at least 1.0.0** (its first official, hand-tested release).

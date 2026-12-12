@@ -1,4 +1,4 @@
-20261212 · Plenty Core guide · 1.3.0
+20261213 · Plenty Core guide · 1.4.0
 
 # The Plenty Core guide
 
@@ -102,6 +102,8 @@ Plenty Core is the Rust workspace all of that is built on. It does the jobs ever
 
 **Never in Core**
 - One app's private logic, unless a second app needs it.
+
+**A gap found while building an app** (Declan, 13 December 2026): if it's something other apps would also need, fix it in Core first, with tests; release a new Core version (§15); then carry on with the app on that version. Never patch the same shared problem inside more than one app.
 - Other projects' code copied in. Use their published crates, credited, with licences that fit GPL-3.0 (§6, "Crates from other people").
 
 If you're unsure where something goes, ask: *"Would two apps doing this differently confuse someone, or hurt their data?"* If yes, it belongs in Core.
@@ -393,7 +395,7 @@ The Plenty Software Standard's §5 to §8 and §13, as code. An app's screens ar
 | `Words` | Every shared string, in plain Australian English, in one place |
 
 Rules:
-- **Never draw your own bar, dialog, menu or Settings page.** If a piece is missing, it goes on the "For the Plenty Core chat" list.
+- **Never draw your own bar, dialog, menu or Settings page.** If a piece is missing, it's added to `plenty-ui` first, with tests, and released (§3, "A gap found while building an app").
 - Sizes, colours and corners come from `Theme`. Nothing is hard-coded in an app.
 - Every piece must pass the Standard's accessibility rules on a real phone with TalkBack before it's released.
 - The toolkit underneath is chosen by the Phase 0 trial (see `PLAN.md`). `plenty-ui` hides it: apps use `plenty-ui` types only, so the toolkit can be changed later without rewriting apps.
@@ -416,7 +418,7 @@ The only non-Rust code, written once and shared. The allowed list:
 | The family door between Plenty apps | The signature-protected content provider (`status`, `code`, `join`, `leave`, `sync`, `resync`), the same as the Kotlin one, so Kotlin apps and Rust apps join each other |
 
 Rules:
-- An app's repo holds **no Kotlin or Swift of its own** beyond a manifest and a generated stub. If an app needs something the shell lacks, it's added to the shell for everyone.
+- An app's repo holds **no Kotlin or Swift of its own** beyond a manifest and a generated stub. If an app needs something the shell lacks, it's added to the shell for everyone first, with tests, and released (§3).
 - The shell never holds logic or words. It passes things through.
 - Each shell call is listed in `docs/SHELL.md` with why it can't be Rust.
 
@@ -465,6 +467,7 @@ Push once per batch, not after every small change. The GitHub queue is shared ac
 - **Release:** raise `version` in the workspace `Cargo.toml`, write `.github/release-note.md` in plain words, run the three commands in §5, fast-forward `main` when every check is green. `release.yml` tags `v<version>` and publishes "**Plenty Core <version> (beta)**". Apps pin that tag. Confirm with `git ls-remote --tags origin`.
 - Beta (0.x) releases go out as soon as every check passes, without waiting for Declan.
 - **Core never breaks an app:** apps pin an exact version. A new Core changes nothing for an app until that app raises its pin.
+- **Apps keep up** (Declan, 13 December 2026): when Core changes, the apps already built on it are brought up to the new version (raise the pin, run the app's checks, release), so no app is left on an old Core with a problem that's been fixed.
 
 ---
 

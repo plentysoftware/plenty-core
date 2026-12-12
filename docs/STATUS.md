@@ -6,7 +6,7 @@
 
 ## What's here
 
-- `docs/PLAN.md`, `docs/PLENTY-CORE.md`, `docs/PLENTY-CORE-PLAIN.md` (1.3.0), `docs/HANDOVER-PLENTY-CONNECT.md`, the Standard (2.3.0), `docs/SETUP-FEDORA.md`.
+- `docs/PLAN.md`, `docs/PLENTY-CORE.md`, `docs/PLENTY-CORE-PLAIN.md` (plan and plain words 1.3.0, guide 1.4.0), `docs/HANDOVER-PLENTY-CONNECT.md`, the Standard (2.4.0), `docs/SETUP-FEDORA.md`.
 - `docs/outlines/20261212 Plenty Core Phase 0 outline 1.0.0.md` (go, 12 December 2026); `docs/reports/20261213 Screen toolkit trial report 1.0.0.md`.
 - Computer: Fedora 44, Rust 1.100.1, Java 17, Android SDK 36 and NDK r30, Node 22, Podman, headless Chromium; test phone **Pixel 9a** (Android 17). Use `~/.local/bin/android`, never `sdkmanager` (usage reports).
 
@@ -21,6 +21,7 @@
 _Rule 13 in the working notes (Declan, 13 December 2026): I decide and keep going; each decision is here with its reason, for review._
 
 - 13 Dec 2026: Slint's branch is downloaded as one pinned tarball (fidderr/slint@a7e3398, 14 MB, checksum kept beside it in `~/plenty/trial-deps`), not cloned by Cargo. Why: much smaller, and it can't move under us.
+- 13 Dec 2026: Declan's shared-gap rule is in the working notes (rule 14) and Standard 2.4.0 (§17 rule 9) as asked; I also brought guide 1.4.0 §3, §12 and §15 into line, and starter 2.4.0 now points to "the newest guide". Why: the guide said "apps change nothing until they raise their pin" with no rule to raise it, and the starter's named link had gone stale.
 - 13 Dec 2026: Rule 13's "merging into main" covers merging any branch into `main`; Plenty Core's own day-to-day commits to its `main` carry on as before. Why: that's how this repo has always worked, and Declan's earlier go covered it.
 
 ## Held (waiting for Declan's go)
