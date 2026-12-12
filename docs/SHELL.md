@@ -25,7 +25,7 @@ _Guide §12. The shell holds no logic and no words; it passes things through. Ea
 |---|---|---|
 | `android.rs`, `KeystoreKey::new` | `JavaVM::from_raw(app.vm_as_ptr())` | android-activity gives the process's `JavaVM` pointer, valid for the whole process; `from_raw` only wraps it (it checks for null), and every use attaches the calling thread first |
 
-| `phone.rs`, `Phone::from_app` | `JavaVM::from_raw` and `JObject::from_raw(app.activity_as_ptr())` | The process's JavaVM, as above; the activity is android-activity's global reference, only read to take global references of our own (a `JObject` has no drop) |
+| `phone.rs`, `Phone::from_app`, `with_screen` | `JavaVM::from_raw` and `JObject::from_raw(app.activity_as_ptr())` | The process's JavaVM, as above; the activity is android-activity's global reference, asked for afresh each time (a screen can close and be replaced while the app runs; a kept one made Android refuse a picker), only read (a `JObject` has no drop) |
 | `files.rs`, `open` | `File::from_raw_fd(ParcelFileDescriptor.detachFd())` | `detachFd` hands the open descriptor over and nothing else keeps or closes it; the `File` owns it and closes it once |
 | `files.rs`, `Java_org_plentysoftware_shell_PlentyPick_picked` | `#[no_mangle]` entry | The name JNI looks for; it only reads what JNI hands it |
 | `family.rs`, `Java_org_plentysoftware_shell_PlentyFamily_answer` | `#[no_mangle]` entry, and calling the app's `plenty_family_door` | The name JNI looks for; it only reads what JNI hands it; the app's stub defines the door with exactly this signature |

@@ -28,7 +28,7 @@ public final class PlentyPickers {
             d.setOnDismissListener(x -> {
                 if (!done[0]) answerDate(request, -1, -1, -1);
             });
-            d.show();
+            if (!showIn(a, d)) answerDate(request, -1, -1, -1);
         });
     }
 
@@ -42,8 +42,20 @@ public final class PlentyPickers {
             d.setOnDismissListener(x -> {
                 if (!done[0]) answerTime(request, -1, -1);
             });
-            d.show();
+            if (!showIn(a, d)) answerTime(request, -1, -1);
         });
+    }
+
+    /** Shows the picker over the screen; false when that screen is closing (nothing picked, never a crash). */
+    private static boolean showIn(Activity a, android.app.Dialog d) {
+        if (a.isFinishing() || a.isDestroyed()) return false;
+        try {
+            d.show();
+            return true;
+        } catch (RuntimeException e) {
+            Log.w("PlentyPickers", "the screen was closing", e);
+            return false;
+        }
     }
 
     private static void answerDate(int request, int y, int m, int d) {
