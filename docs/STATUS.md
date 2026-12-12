@@ -33,7 +33,7 @@ _Rule 13 in the working notes: I decide and keep going; each decision here with 
 
 ## Next
 
-1. Screens check: large text loses its way after Move's nested page (noted in its report). Later: widgets and tiles, the shared contacts and default-app guide, app by app (Decisions); the 12 black-box files on Declan's PR. Then Phase 5: Plenty Calculator, the first app.
+1. Screens check: large text loses its way after Move's nested page (noted in its report). Later: widgets and tiles, the shared contacts and default-app guide, app by app (Decisions); the 12 black-box files on Declan's PR. **Don't start any app (Calculator included) until Declan says**: each needs its design chat and an outline first (Declan, 13 Dec).
 
 ## Open questions
 
