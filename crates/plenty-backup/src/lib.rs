@@ -10,6 +10,7 @@
 //! ```
 
 pub mod everything;
+pub mod lan;
 pub mod schedule;
 pub mod settings;
 

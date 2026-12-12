@@ -8,7 +8,7 @@
 
 ## Where it's at
 
-- **0.2.0 (beta) released** 13 Dec (`v0.2.0`): the engine (store, backup, sync with the server, restore, settings copy, phone-to-phone, folder), tested against the Node server and a Kotlin phone; `plenty-check` test program. Not yet: Move's Wi-Fi exchange. Next: Phase 4.
+- **0.2.0 (beta) released** 13 Dec (`v0.2.0`): the engine (store, backup, sync with the server, restore, settings copy, phone-to-phone, folder), tested against the Node server and a Kotlin phone; `plenty-check` test program. Next: Phase 4.
 - Docs: plan, plain words 1.3.0; guide 1.4.0; Standard 2.4.0; `SETUP-FEDORA.md`; Phase 0 outline (go 12 Dec); trial report 1.1.0.
 - Computer: Fedora 44, Rust 1.100.1, Java 17 (`~/opt/jdk-17`), Android SDK 36, NDK r30, Node 22; phone **Pixel 9a**. Use `~/.local/bin/android`, never `sdkmanager`.
 - Vectors: 13 folders, 1,186 checks agree; 4 known share differences (Rust follows Node). Kotlin writer on `plenty-apps` branch `core-vectors`.
@@ -33,7 +33,7 @@ _Rule 13 in the working notes: I decide and keep going; each decision here with 
 
 ## Next
 
-1. Phase 4: `plenty-ui` on Slint, `plenty-shell`; Move's Wi-Fi exchange. Later: 12 black-box files, `protocol/` vectors.
+1. Phase 4: `plenty-ui` on Slint, `plenty-shell`. Later: 12 black-box files, `protocol/` vectors.
 
 ## Open questions
 
