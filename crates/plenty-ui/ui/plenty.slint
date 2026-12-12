@@ -2,7 +2,7 @@
 // file and build their screens only from these. Colours, sizes and corners come from PlentyTheme, which the app
 // sets from plenty_ui::theme::Theme. Every piece is at least the touch size and labelled for screen readers; text
 // inside a labelled piece is hidden from them (it's in the label).
-import { ScrollView } from "std-widgets.slint";
+import { ScrollView, Slider } from "std-widgets.slint";
 
 export global PlentyTheme {
     in-out property <color> page: #000000;
@@ -826,5 +826,73 @@ export component ActionAndMessage inherits Rectangle {
         y: root.height - self.height - 16px - (root.message != "" ? msg.height + 12px : 0px);
         animate y { duration: PlentyTheme.reduce-motion ? 0ms : 150ms; }
         clicked => { root.action(); }
+    }
+}
+
+// Picking a colour: the ready-made colours (each spoken, the chosen one said), the wheel with brightness (for people
+// who can see it), the colour code box, and what it looks like. The app works out the colour (plenty_ui::colour).
+export component ColourPicker inherits VerticalLayout {
+    in property <[color]> palette;
+    in property <color> chosen;
+    in property <image> wheel;
+    in-out property <float> brightness: 1.0;
+    in-out property <string> code;
+    in property <string> swatch-label: "Colour";
+    in property <string> brightness-label: "Brightness";
+    in property <string> code-label: "Colour code";
+    in property <string> wheel-hint;
+    callback swatch(int);
+    callback picked(length, length, length);
+    callback brightness-moved(float);
+    callback code-typed(string);
+    spacing: 12px;
+    GridLayout {
+        spacing: 8px;
+        for c[i] in root.palette: Rectangle {
+            col: mod(i, 4);
+            row: floor(i / 4);
+            height: PlentyTheme.touch;
+            accessible-role: AccessibleRole.button;
+            accessible-label: root.swatch-label + " " + (i + 1);
+            accessible-checkable: true;
+            accessible-checked: c == root.chosen;
+            accessible-action-default => { root.swatch(i); }
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                border-radius: 20px;
+                background: c;
+                border-width: c == root.chosen ? 3px : 1px;
+                border-color: c == root.chosen ? PlentyTheme.text : PlentyTheme.quiet;
+            }
+            TouchArea { clicked => { root.swatch(i); } }
+        }
+    }
+    HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            width: 200px;
+            height: 200px;
+            accessible-role: none;
+            Image { source: root.wheel; width: parent.width; height: parent.height; }
+            area := TouchArea {
+                pointer-event(e) => { if (self.pressed) { root.picked(self.mouse-x, self.mouse-y, parent.width); } }
+                moved => { if (self.pressed) { root.picked(self.mouse-x, self.mouse-y, parent.width); } }
+            }
+        }
+    }
+    if root.wheel-hint != "": Text { text: root.wheel-hint; color: PlentyTheme.quiet; font-size: 0.929rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }
+    Text { text: root.brightness-label; color: PlentyTheme.text; font-size: 1.0rem; accessible-role: none; }
+    Slider {
+        minimum: 0.05;
+        maximum: 1.0;
+        value: root.brightness;
+        accessible-label: root.brightness-label;
+        changed(v) => { root.brightness = v; root.brightness-moved(v); }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        TextBox { label: root.code-label; text <=> root.code; edited(t) => { root.code-typed(t); } }
+        Rectangle { width: 56px; height: 56px; y: (parent.height - self.height); border-radius: 12px; background: root.chosen; border-width: 1px; border-color: PlentyTheme.quiet; accessible-role: none; }
     }
 }
