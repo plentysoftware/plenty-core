@@ -13,6 +13,8 @@ pub mod everything;
 pub mod lan;
 pub mod schedule;
 pub mod settings;
+pub mod unpack;
+pub mod vcard;
 
 /// Something went wrong with a backup or an Export everything file, in plain words.
 #[derive(Debug, thiserror::Error)]

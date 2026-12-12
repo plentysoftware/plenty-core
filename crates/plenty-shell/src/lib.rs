@@ -5,6 +5,9 @@
 //! make (`plenty-connect-<app>`), so a rewritten app keeps its key and its place on the server. The private half
 //! never leaves the Keystore: Rust only ever sees the public half and signatures.
 
+/// Links handed in by other apps: refused when they point into the app's own storage or providers.
+pub mod inbound;
+
 /// What the shell needs from Android, in Rust, through JNI.
 #[cfg(target_os = "android")]
 pub mod android;
