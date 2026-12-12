@@ -35,6 +35,10 @@ pub mod files;
 #[cfg(target_os = "android")]
 pub mod family;
 
+/// The phone's time zone.
+#[cfg(target_os = "android")]
+pub mod zone;
+
 /// Background work through WorkManager.
 #[cfg(target_os = "android")]
 pub mod background;

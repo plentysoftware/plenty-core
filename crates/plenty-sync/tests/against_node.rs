@@ -431,3 +431,67 @@ impl plenty_sync::settings_copy::SettingsFile for Prefs {
         *self.0.lock().unwrap() = settings.clone();
     }
 }
+
+#[test]
+fn add_to_calendar_against_the_node_server() {
+    use plenty_sync::calendar_bridge::{add, calendars, pick_calendar, Event, Zone};
+    struct Utc;
+    impl Zone for Utc {
+        fn id(&self) -> String {
+            "UTC".into()
+        }
+        fn offset(&self, _at: i64) -> i64 {
+            0
+        }
+    }
+    let Some(server) = start() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let (cal, _store) = phone("calendar", dir.path());
+    cal.join(&invite(&server), "Calendar phone", Some("Cal"))
+        .unwrap();
+    let event = Event {
+        title: "Passport runs out".into(),
+        start: 1_800_000_000_000,
+        end: 1_800_000_000_000,
+        all_day: true,
+        reminder_minutes: Some(20160),
+        ..Event::default()
+    };
+    // no private Plenty Calendar calendar yet: the app falls back to Android's chooser
+    assert!(!add(&cal, &event, &Utc, None));
+    // Plenty Calendar makes its first calendar, then the bridge finds it and adds the event
+    let device = cal.device_id().unwrap();
+    let first = format!("{}.1", device.chars().take(12).collect::<String>());
+    let change = serde_json::json!({"c": "calendars", "id": first, "base": 0, "share": "private", "deleted": false, "data": {"kind": "own", "name": "Personal"}});
+    let r = cal
+        .call(
+            "POST",
+            "/api/v1/sync",
+            Some(&serde_json::json!({ "changes": [change] })),
+        )
+        .unwrap();
+    assert_eq!(r["results"][0]["ok"], true, "{r}");
+    let me = cal.person_id().unwrap();
+    assert_eq!(
+        pick_calendar(&calendars(&cal).unwrap(), &me),
+        Some(first.clone())
+    );
+    assert!(add(&cal, &event, &Utc, None));
+    let got = cal
+        .call("GET", "/api/v1/sync?c=events&since=0&limit=100", None)
+        .unwrap();
+    let ev = got["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["data"]["title"] == "Passport runs out")
+        .expect("the event is on the server");
+    assert_eq!(
+        (
+            ev["data"]["calendar"].as_str(),
+            ev["data"]["allDay"].as_bool()
+        ),
+        (Some(first.as_str()), Some(true))
+    );
+    assert_eq!(ev["data"]["reminders"], serde_json::json!([20160]));
+}
