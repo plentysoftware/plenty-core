@@ -1,0 +1,2888 @@
+{
+  "about": "Every problem the Node server can give (plenty-connect/src), with its HTTP status, code and words, and real error answers. An error answer is JSON: { ...extra, error: <code>, message: <words> }, and over the encrypted link it is boxed like any answer. Words marked template: true are built from values (shown as ${...}).",
+  "source": {
+    "writer": "tools/make-vectors/node/make.mjs",
+    "plenty_connect": "94e1cccbee66f3258ae3e3b762dcb2e5e528f4c3",
+    "node": "v22.23.1"
+  },
+  "answer_shape": [
+    "...extra",
+    "error",
+    "message"
+  ],
+  "server_error": {
+    "status": 500,
+    "error": "server",
+    "message": "Something went wrong on the server. Check its log."
+  },
+  "codes": [
+    "address",
+    "admin",
+    "ai",
+    "answered",
+    "app",
+    "app-off",
+    "apps",
+    "auth",
+    "away",
+    "awayUrl",
+    "backup-key",
+    "bad",
+    "bad-url",
+    "blocked",
+    "body-gone",
+    "box",
+    "changed",
+    "changes",
+    "checksum",
+    "clock",
+    "code",
+    "collections",
+    "confirm",
+    "connectPass",
+    "current",
+    "data",
+    "deviceId",
+    "disk-full",
+    "domain",
+    "domains",
+    "empty",
+    "entity",
+    "entity_id",
+    "expired",
+    "expiresDays",
+    "file",
+    "find",
+    "finds",
+    "full",
+    "gone",
+    "ha",
+    "ha-access",
+    "ha-calendar",
+    "ha-off",
+    "ha-read-only",
+    "ha-token",
+    "ha-url",
+    "ha-ws",
+    "hidden",
+    "home",
+    "images",
+    "items",
+    "json",
+    "keepMonths",
+    "key",
+    "keys",
+    "kind",
+    "last-admin",
+    "lidarr",
+    "lidarr-key",
+    "lidarr-profile",
+    "lidarr-setup",
+    "link",
+    "link-address",
+    "locked",
+    "ma",
+    "ma-token",
+    "map-exists",
+    "maxBytes",
+    "method",
+    "mode",
+    "model",
+    "moves",
+    "music-server",
+    "musicbrainz",
+    "name",
+    "name-taken",
+    "no-data",
+    "no-phone",
+    "no-quick-connect",
+    "no-restock",
+    "no-transcript",
+    "no-updater",
+    "not-allowed",
+    "not-found",
+    "not-kept",
+    "not-linked",
+    "not-owner",
+    "not-recovering",
+    "not-removed",
+    "not-set-up",
+    "not-yours",
+    "note-too-long",
+    "off",
+    "offset",
+    "on",
+    "op",
+    "origin",
+    "passphrase",
+    "password",
+    "person",
+    "piece",
+    "plantnet",
+    "plantnet-key",
+    "plantnet-limit",
+    "private-only",
+    "prompt",
+    "q",
+    "qr",
+    "quick-connect-failed",
+    "quick-connect-off",
+    "read-only",
+    "recoveryCode",
+    "refresh",
+    "removed",
+    "repeats",
+    "replaced",
+    "replay",
+    "request",
+    "restock",
+    "restore",
+    "server",
+    "service",
+    "set-up",
+    "setupCode",
+    "sha",
+    "sha256",
+    "share",
+    "share-links-off",
+    "signin",
+    "since",
+    "size",
+    "slow",
+    "start",
+    "starting",
+    "taken",
+    "text",
+    "times",
+    "title",
+    "too-big",
+    "too-many",
+    "too-much-sent",
+    "too-much-waiting",
+    "two-step",
+    "type",
+    "unknown-collection",
+    "unreachable",
+    "update-app",
+    "updater",
+    "uploaded",
+    "url",
+    "user",
+    "userId",
+    "view-only",
+    "when",
+    "where",
+    "whole-artist",
+    "wrong-number",
+    "yourself"
+  ],
+  "written_codes": [
+    "bad",
+    "bad-url",
+    "box",
+    "full",
+    "gone",
+    "method",
+    "no-data",
+    "not-found",
+    "not-owner",
+    "not-yours",
+    "note-too-long",
+    "off",
+    "private-only",
+    "server",
+    "starting",
+    "taken",
+    "too-big",
+    "unknown-collection",
+    "view-only"
+  ],
+  "thrown": [
+    {
+      "where": "src/api.mjs:38",
+      "status": 400,
+      "code": "name",
+      "words": "Give it a ${what}.",
+      "template": true
+    },
+    {
+      "where": "src/api.mjs:39",
+      "status": 400,
+      "code": "name",
+      "words": "Keep the ${what} under ${NAME_MAX} characters.",
+      "template": true
+    },
+    {
+      "where": "src/api.mjs:98",
+      "status": 409,
+      "code": "name-taken",
+      "words": "Someone on this server already has that name (or one that looks the same). Use another, like adding an initial."
+    },
+    {
+      "where": "src/api.mjs:146",
+      "status": 401,
+      "code": "signin",
+      "words": "Sign in with your name and passphrase (admins only)."
+    },
+    {
+      "where": "src/api.mjs:165",
+      "status": 429,
+      "code": "slow",
+      "words": "Too many wrong tries. Wait a minute and try again."
+    },
+    {
+      "where": "src/api.mjs:168",
+      "status": 429,
+      "code": "slow",
+      "words": null,
+      "words_from": "home ? 'Too many wrong passphrases for that name lately. Wait a few minutes and try again.' : 'Too many tries for that name. Sign in at home, or with your phone.'"
+    },
+    {
+      "where": "src/api.mjs:170",
+      "status": 429,
+      "code": "slow",
+      "words": "Too many wrong tries lately. Wait a few minutes and try again."
+    },
+    {
+      "where": "src/api.mjs:201",
+      "status": 429,
+      "code": "slow",
+      "words": "You've done that a lot just now. Try again in a little while."
+    },
+    {
+      "where": "src/api.mjs:220",
+      "status": 507,
+      "code": "disk-full",
+      "words": "The server's disk is nearly full, so it can't take anything new. An admin needs to free some space."
+    },
+    {
+      "where": "src/api.mjs:243",
+      "status": 403,
+      "code": "origin",
+      "words": "That request came from another web page, so it was refused."
+    },
+    {
+      "where": "src/api.mjs:323",
+      "status": 400,
+      "code": "share",
+      "words": "Pick at least one person to share with."
+    },
+    {
+      "where": "src/api.mjs:324",
+      "status": 400,
+      "code": "share",
+      "words": "One of those people isn't on this server any more."
+    },
+    {
+      "where": "src/api.mjs:346",
+      "status": 409,
+      "code": "set-up",
+      "words": "This server is already set up. Sign in with your name and passphrase."
+    },
+    {
+      "where": "src/api.mjs:351",
+      "status": 403,
+      "code": "setupCode",
+      "words": "That setup code isn't right. It's in the server's log (in Dockge: the container's log), or set PLENTY_SETUP_CODE."
+    },
+    {
+      "where": "src/api.mjs:354",
+      "status": 400,
+      "code": "passphrase",
+      "words": null,
+      "words_from": "problem"
+    },
+    {
+      "where": "src/api.mjs:372",
+      "status": 409,
+      "code": "not-set-up",
+      "words": "This server isn't set up yet."
+    },
+    {
+      "where": "src/api.mjs:381",
+      "status": 401,
+      "code": "passphrase",
+      "words": "That name and passphrase don't match an admin on this server."
+    },
+    {
+      "where": "src/api.mjs:397",
+      "status": 403,
+      "code": "admin",
+      "words": "Only admins can sign in to the web page."
+    },
+    {
+      "where": "src/api.mjs:418",
+      "status": 409,
+      "code": "not-set-up",
+      "words": "This server isn't set up yet."
+    },
+    {
+      "where": "src/api.mjs:420",
+      "status": 409,
+      "code": "not-recovering",
+      "words": "There's no recovery code waiting. Run: docker exec plenty-connect touch /data/reset-passphrase (the code appears in the log within a minute)."
+    },
+    {
+      "where": "src/api.mjs:425",
+      "status": 403,
+      "code": "recoveryCode",
+      "words": "That recovery code isn't right, or it was used already. It's in the server's log."
+    },
+    {
+      "where": "src/api.mjs:428",
+      "status": 400,
+      "code": "passphrase",
+      "words": null,
+      "words_from": "problem"
+    },
+    {
+      "where": "src/api.mjs:430",
+      "status": 404,
+      "code": "name",
+      "words": "There's nobody on this server with that name. Use the name on the web page's Users tab."
+    },
+    {
+      "where": "src/api.mjs:464",
+      "status": 409,
+      "code": "not-set-up",
+      "words": "This server isn't set up yet."
+    },
+    {
+      "where": "src/api.mjs:467",
+      "status": 429,
+      "code": "slow",
+      "words": "Too many sign-in codes at once. Wait a minute."
+    },
+    {
+      "where": "src/api.mjs:471",
+      "status": 403,
+      "code": "away",
+      "words": "Signing in with a phone only works at home. Sign in with your name and passphrase, or an admin can allow it from away in Settings."
+    },
+    {
+      "where": "src/api.mjs:482",
+      "status": 404,
+      "code": "qr",
+      "words": "That sign-in code has run out. Show a new one."
+    },
+    {
+      "where": "src/api.mjs:486",
+      "status": 403,
+      "code": "admin",
+      "words": "Only admins can sign in to the web page."
+    },
+    {
+      "where": "src/api.mjs:495",
+      "status": 403,
+      "code": "admin",
+      "words": "Only admins can sign in to the web page. An admin can make you one."
+    },
+    {
+      "where": "src/api.mjs:501",
+      "status": 404,
+      "code": "qr",
+      "words": "That sign-in code has run out. Show a new one on the web page."
+    },
+    {
+      "where": "src/api.mjs:508",
+      "status": 403,
+      "code": "admin",
+      "words": "Only admins can sign in to the web page. An admin can make you one."
+    },
+    {
+      "where": "src/api.mjs:514",
+      "status": 404,
+      "code": "qr",
+      "words": "That sign-in code has run out. Show a new one on the web page."
+    },
+    {
+      "where": "src/api.mjs:523",
+      "status": 409,
+      "code": "not-set-up",
+      "words": "This server isn't set up yet."
+    },
+    {
+      "where": "src/api.mjs:525",
+      "status": 400,
+      "code": "box",
+      "words": null,
+      "words_from": "NEED_BOX"
+    },
+    {
+      "where": "src/api.mjs:530",
+      "status": 403,
+      "code": "code",
+      "words": "That code has run out or was already used. Show a new QR code on the server's web page."
+    },
+    {
+      "where": "src/api.mjs:539",
+      "status": 403,
+      "code": "app-off",
+      "words": "Restock is turned off on your Plenty Connect server. An admin can turn it on."
+    },
+    {
+      "where": "src/api.mjs:540",
+      "status": 409,
+      "code": "no-restock",
+      "words": "Restock isn't running on your Plenty Connect server. An admin can check its page."
+    },
+    {
+      "where": "src/api.mjs:547",
+      "status": 403,
+      "code": "code",
+      "words": "The person that code was made for isn't on this server any more."
+    },
+    {
+      "where": "src/api.mjs:563",
+      "status": 403,
+      "code": "code",
+      "words": "That code was just used by another phone. Show a new QR code."
+    },
+    {
+      "where": "src/api.mjs:579",
+      "status": 503,
+      "code": "restock",
+      "words": "Restock couldn't join just now. Try again in a moment."
+    },
+    {
+      "where": "src/api.mjs:590",
+      "status": 409,
+      "code": "not-set-up",
+      "words": "This server isn't set up yet."
+    },
+    {
+      "where": "src/api.mjs:591",
+      "status": 400,
+      "code": "box",
+      "words": null,
+      "words_from": "NEED_BOX"
+    },
+    {
+      "where": "src/api.mjs:596",
+      "status": 403,
+      "code": "code",
+      "words": "That code has run out or was already used. Show a new QR code on the server's web page."
+    },
+    {
+      "where": "src/api.mjs:664",
+      "status": 400,
+      "code": "collections",
+      "words": "Ask for at least one known collection."
+    },
+    {
+      "where": "src/api.mjs:666",
+      "status": 400,
+      "code": "unknown-collection",
+      "words": "This server doesn't have one of those collections. Update it, and the app tries again later."
+    },
+    {
+      "where": "src/api.mjs:668",
+      "status": 400,
+      "code": "since",
+      "words": "since must be a whole number."
+    },
+    {
+      "where": "src/api.mjs:732",
+      "status": 400,
+      "code": "changes",
+      "words": "Send { changes: [...] }."
+    },
+    {
+      "where": "src/api.mjs:733",
+      "status": 413,
+      "code": "too-many",
+      "words": "Send at most 1000 changes at a time."
+    },
+    {
+      "where": "src/api.mjs:870",
+      "status": 507,
+      "code": "full",
+      "words": null,
+      "words_from": "FULL_WORDS(used)",
+      "extra": true
+    },
+    {
+      "where": "src/api.mjs:894",
+      "status": 400,
+      "code": "empty",
+      "words": "That file is empty."
+    },
+    {
+      "where": "src/api.mjs:903",
+      "status": 404,
+      "code": "not-found",
+      "words": "That file isn't on the server."
+    },
+    {
+      "where": "src/api.mjs:910",
+      "status": 413,
+      "code": "too-big",
+      "words": "That file is big: ask for it in parts (offset and length), or update the app."
+    },
+    {
+      "where": "src/api.mjs:916",
+      "status": 404,
+      "code": "not-found",
+      "words": "That file isn't on the server."
+    },
+    {
+      "where": "src/api.mjs:929",
+      "status": 400,
+      "code": "size",
+      "words": "Say how big the file is (up to 4 GB)."
+    },
+    {
+      "where": "src/api.mjs:930",
+      "status": 400,
+      "code": "sha",
+      "words": "Say the file's SHA-256 (base64url)."
+    },
+    {
+      "where": "src/api.mjs:948",
+      "status": 404,
+      "code": "not-found",
+      "words": "That upload isn't on the server any more. Start again."
+    },
+    {
+      "where": "src/api.mjs:958",
+      "status": 400,
+      "code": "offset",
+      "words": "Say where this piece starts (?offset=)."
+    },
+    {
+      "where": "src/api.mjs:960",
+      "status": 409,
+      "code": "offset",
+      "words": "The server has ${r.offset} bytes of this file: carry on from there.",
+      "template": true,
+      "extra": true
+    },
+    {
+      "where": "src/api.mjs:961",
+      "status": 400,
+      "code": "piece",
+      "words": "Send pieces of ${r.wrongSize} bytes here.",
+      "template": true,
+      "extra": true
+    },
+    {
+      "where": "src/api.mjs:962",
+      "status": 400,
+      "code": "checksum",
+      "words": "The file arrived damaged (its SHA-256 doesn't match). Start again."
+    },
+    {
+      "where": "src/api.mjs:974",
+      "status": 400,
+      "code": "moves",
+      "words": "Send { moves: [...] }."
+    },
+    {
+      "where": "src/api.mjs:975",
+      "status": 413,
+      "code": "too-many",
+      "words": "Send at most 1000 moves at a time."
+    },
+    {
+      "where": "src/api.mjs:1006",
+      "status": 400,
+      "code": "apps",
+      "words": "Say which apps to make codes for."
+    },
+    {
+      "where": "src/api.mjs:1027",
+      "status": 409,
+      "code": "last-admin",
+      "words": "You're the only admin. Make someone else an admin first, so someone can still look after the server."
+    },
+    {
+      "where": "src/api.mjs:1090",
+      "status": 404,
+      "code": "not-found",
+      "words": "That isn't an app this server knows."
+    },
+    {
+      "where": "src/api.mjs:1091",
+      "status": 400,
+      "code": "on",
+      "words": "Turn it on or off."
+    },
+    {
+      "where": "src/api.mjs:1117",
+      "status": 403,
+      "code": "hidden",
+      "words": "That is only shared with some people, so it isn't shown here. Open it in its app."
+    },
+    {
+      "where": "src/api.mjs:1138",
+      "status": 400,
+      "code": "person",
+      "words": "That person isn't on this server."
+    },
+    {
+      "where": "src/api.mjs:1140",
+      "status": 409,
+      "code": "address",
+      "words": "Add the server's address at home or away from home first, so phones know where to find it."
+    },
+    {
+      "where": "src/api.mjs:1149",
+      "status": 400,
+      "code": "home",
+      "words": null,
+      "words_from": "home.error"
+    },
+    {
+      "where": "src/api.mjs:1150",
+      "status": 400,
+      "code": "away",
+      "words": null,
+      "words_from": "away.error"
+    },
+    {
+      "where": "src/api.mjs:1168",
+      "status": 409,
+      "code": "no-phone",
+      "words": "Join the Plenty Connect app on your phone first: it's where you say yes."
+    },
+    {
+      "where": "src/api.mjs:1169",
+      "status": 400,
+      "code": "where",
+      "words": "Ask at least one of: away from home, or at home."
+    },
+    {
+      "where": "src/api.mjs:1188",
+      "status": 404,
+      "code": "not-found",
+      "words": "That phone isn't on this server."
+    },
+    {
+      "where": "src/api.mjs:1193",
+      "status": 404,
+      "code": "not-found",
+      "words": "That phone isn't on this server."
+    },
+    {
+      "where": "src/api.mjs:1259",
+      "status": 404,
+      "code": "not-found",
+      "words": "That device isn't on this server."
+    },
+    {
+      "where": "src/api.mjs:1265",
+      "status": 404,
+      "code": "not-found",
+      "words": "That device isn't on this server."
+    },
+    {
+      "where": "src/api.mjs:1280",
+      "status": 413,
+      "code": "text",
+      "words": "That note is too long."
+    },
+    {
+      "where": "src/api.mjs:1302",
+      "status": 404,
+      "code": "not-found",
+      "words": "The household can make calendars, notes, to-do lists and contacts."
+    },
+    {
+      "where": "src/api.mjs:1317",
+      "status": 404,
+      "code": "not-found",
+      "words": "That isn't one of the household's things."
+    },
+    {
+      "where": "src/api.mjs:1334",
+      "status": 409,
+      "code": "locked",
+      "words": "That note is locked in Plenty Notes, so it can only be changed there."
+    },
+    {
+      "where": "src/api.mjs:1395",
+      "status": 404,
+      "code": "not-found",
+      "words": "That person isn't on this server."
+    },
+    {
+      "where": "src/api.mjs:1399",
+      "status": 400,
+      "code": "passphrase",
+      "words": null,
+      "words_from": "problem"
+    },
+    {
+      "where": "src/api.mjs:1413",
+      "status": 409,
+      "code": "last-admin",
+      "words": "Someone has to be an admin. Make someone else an admin first."
+    },
+    {
+      "where": "src/api.mjs:1428",
+      "status": 404,
+      "code": "not-found",
+      "words": "That person isn't on this server."
+    },
+    {
+      "where": "src/api.mjs:1429",
+      "status": 409,
+      "code": "yourself",
+      "words": "You can't remove yourself. Ask another admin."
+    },
+    {
+      "where": "src/api.mjs:1431",
+      "status": 409,
+      "code": "not-removed",
+      "words": "Remove them first; then they can be deleted for good from the recycle bin."
+    },
+    {
+      "where": "src/api.mjs:1437",
+      "status": 409,
+      "code": "last-admin",
+      "words": "Someone has to be an admin. Make someone else an admin first."
+    },
+    {
+      "where": "src/api.mjs:1447",
+      "status": 404,
+      "code": "not-found",
+      "words": "That person isn't in the recycle bin."
+    },
+    {
+      "where": "src/api.mjs:1457",
+      "status": 401,
+      "code": "passphrase",
+      "words": "Your current passphrase isn't right."
+    },
+    {
+      "where": "src/api.mjs:1459",
+      "status": 400,
+      "code": "passphrase",
+      "words": null,
+      "words_from": "problem"
+    },
+    {
+      "where": "src/api.mjs:1469",
+      "status": 404,
+      "code": "not-found",
+      "words": "That isn't on the server."
+    },
+    {
+      "where": "src/api.mjs:1484",
+      "status": 400,
+      "code": "app",
+      "words": "Say which app the backup is from."
+    },
+    {
+      "where": "src/api.mjs:1485",
+      "status": 400,
+      "code": "empty",
+      "words": "That backup is empty."
+    },
+    {
+      "where": "src/api.mjs:1488",
+      "status": 409,
+      "code": "too-many",
+      "words": "This phone already keeps backups for as many apps as it can on the server."
+    },
+    {
+      "where": "src/api.mjs:1497",
+      "status": 404,
+      "code": "not-found",
+      "words": "That backup isn't on the server."
+    },
+    {
+      "where": "src/api.mjs:1506",
+      "status": 409,
+      "code": "map-exists",
+      "words": "That map region is already on the server. An admin can replace it."
+    },
+    {
+      "where": "src/api.mjs:1512",
+      "status": 409,
+      "code": "too-many",
+      "words": "You've added ${MAP_REGIONS_PER_PERSON} map regions already. An admin can add more.",
+      "template": true
+    },
+    {
+      "where": "src/api.mjs:1544",
+      "status": 404,
+      "code": "not-found",
+      "words": "That calendar isn't on the server."
+    },
+    {
+      "where": "src/api.mjs:1554",
+      "status": 404,
+      "code": "not-found",
+      "words": "Not on this server."
+    },
+    {
+      "where": "src/api.mjs:1585",
+      "status": 409,
+      "code": "ha-off",
+      "words": "Home Assistant isn't connected to Plenty Connect."
+    },
+    {
+      "where": "src/api.mjs:1642",
+      "status": 409,
+      "code": "too-many",
+      "words": "You have ${LINKS_PER_PERSON} calendar links on the server already. Remove one to add another.",
+      "template": true
+    },
+    {
+      "where": "src/api.mjs:1647",
+      "status": 400,
+      "code": null,
+      "code_from": "problem",
+      "words": null,
+      "words_from": "problem === 'link-url' ? 'Use an https://, http:// or webcal:// link to a calendar.' : PLAIN_LINK_ERROR"
+    },
+    {
+      "where": "src/api.mjs:1650",
+      "status": 400,
+      "code": "refresh",
+      "words": "Pick hourly, daily or weekly."
+    },
+    {
+      "where": "src/api.mjs:1657",
+      "status": "e.status === 400 ? 400 : 422",
+      "code": null,
+      "code_from": "e.code === 'url' ? 'link-url' : e.code === 'link-address' ? 'link-address' : 'link'",
+      "words": null,
+      "words_from": "PLAIN_LINK_ERROR"
+    },
+    {
+      "where": "src/api.mjs:1669",
+      "status": 404,
+      "code": "not-found",
+      "words": "That calendar link isn't on this server."
+    },
+    {
+      "where": "src/api.mjs:1670",
+      "status": 403,
+      "code": "not-owner",
+      "words": "Only whoever added a calendar link can change or remove it."
+    },
+    {
+      "where": "src/api.mjs:1679",
+      "status": 400,
+      "code": "refresh",
+      "words": "Pick hourly, daily or weekly."
+    },
+    {
+      "where": "src/api.mjs:1704",
+      "status": 404,
+      "code": "not-found",
+      "words": "That file isn't in a note on this server."
+    },
+    {
+      "where": "src/api.mjs:1705",
+      "status": 413,
+      "code": "too-big",
+      "words": "That file is too big to download here. Get it in Plenty Notes."
+    },
+    {
+      "where": "src/api.mjs:1714",
+      "status": 404,
+      "code": "not-found",
+      "words": "That recording isn't on this server, or isn't shared with everyone."
+    },
+    {
+      "where": "src/api.mjs:1725",
+      "status": 404,
+      "code": "no-transcript",
+      "words": "That recording hasn't been transcribed."
+    },
+    {
+      "where": "src/api.mjs:1736",
+      "status": 400,
+      "code": "q",
+      "words": "Search for 2 to 100 characters."
+    },
+    {
+      "where": "src/api.mjs:1753",
+      "status": 404,
+      "code": "not-found",
+      "words": "Those can't be deleted one by one here."
+    },
+    {
+      "where": "src/api.mjs:1755",
+      "status": 404,
+      "code": "not-found",
+      "words": "That isn't on the server."
+    },
+    {
+      "where": "src/api.mjs:1771",
+      "status": 404,
+      "code": "not-found",
+      "words": "That sign-in has already ended."
+    },
+    {
+      "where": "src/api.mjs:1793",
+      "status": 404,
+      "code": "not-found",
+      "words": "There's no backup from that day."
+    },
+    {
+      "where": "src/api.mjs:1794",
+      "status": 400,
+      "code": "confirm",
+      "words": "Say the same date in \"confirm\" to put it back."
+    },
+    {
+      "where": "src/api.mjs:1795",
+      "status": 501,
+      "code": "restore",
+      "words": null,
+      "words_from": "'This server can\\'t restart itself. Stop it and run: node scripts/restore.mjs ' + date"
+    },
+    {
+      "where": "src/api.mjs:1802",
+      "status": 400,
+      "code": "keepMonths",
+      "words": "Pick 1, 3, 6 or 12 months, or until deleted."
+    },
+    {
+      "where": "src/api.mjs:1813",
+      "status": 404,
+      "code": "not-found",
+      "words": "Not on this server."
+    },
+    {
+      "where": "src/api.mjs:1873",
+      "status": 404,
+      "code": "not-found",
+      "words": "That calendar link isn't on this server."
+    },
+    {
+      "where": "src/api.mjs:1886",
+      "status": 400,
+      "code": "refresh",
+      "words": "Pick hourly, daily or weekly."
+    },
+    {
+      "where": "src/api.mjs:1984",
+      "status": 400,
+      "code": "bad",
+      "words": "That isn't something that was deleted."
+    },
+    {
+      "where": "src/api.mjs:1986",
+      "status": 404,
+      "code": "not-kept",
+      "words": "There's no copy of that to put back (copies are kept for 30 days)."
+    },
+    {
+      "where": "src/api.mjs:1993",
+      "status": 404,
+      "code": "not-found",
+      "words": "There is no data of that kind."
+    },
+    {
+      "where": "src/api.mjs:2099",
+      "status": 404,
+      "code": "not-found",
+      "words": "That calendar isn't on the server. Sync it first."
+    },
+    {
+      "where": "src/api.mjs:2100",
+      "status": 403,
+      "code": "not-owner",
+      "words": "Only whoever owns a calendar can make a link to it."
+    },
+    {
+      "where": "src/api.mjs:2107",
+      "status": 400,
+      "code": "expiresDays",
+      "words": "Pick 1, 7, 30, 90 or 365 days, or never."
+    },
+    {
+      "where": "src/api.mjs:2114",
+      "status": 403,
+      "code": "share-links-off",
+      "words": "An admin has turned off sharing calendar links for you."
+    },
+    {
+      "where": "src/api.mjs:2139",
+      "status": 404,
+      "code": "not-found",
+      "words": "That isn't one of the household's calendars."
+    },
+    {
+      "where": "src/api.mjs:2159",
+      "status": 404,
+      "code": "not-found",
+      "words": "This calendar link has been turned off."
+    },
+    {
+      "where": "src/api.mjs:2181",
+      "status": 409,
+      "code": "locked",
+      "words": "That note is locked, so it can't have a public link."
+    },
+    {
+      "where": "src/api.mjs:2182",
+      "status": 404,
+      "code": "not-found",
+      "words": "That isn't on this server, or can't have a public link."
+    },
+    {
+      "where": "src/api.mjs:2183",
+      "status": 403,
+      "code": "not-owner",
+      "words": "Only whoever owns that can give it a public link."
+    },
+    {
+      "where": "src/api.mjs:2184",
+      "status": 403,
+      "code": "share-links-off",
+      "words": "An admin has turned off sharing links for you."
+    },
+    {
+      "where": "src/api.mjs:2191",
+      "status": 400,
+      "code": "mode",
+      "words": "Pick read only, or read and write."
+    },
+    {
+      "where": "src/api.mjs:2192",
+      "status": 409,
+      "code": "mode",
+      "words": "That calendar comes from somewhere else, so its link can only be for reading."
+    },
+    {
+      "where": "src/api.mjs:2229",
+      "status": 429,
+      "code": "slow",
+      "words": "Too many requests. Wait a few minutes and try again."
+    },
+    {
+      "where": "src/api.mjs:2236",
+      "status": 429,
+      "code": "slow",
+      "words": "Too many wrong links. Wait a few minutes and try again."
+    },
+    {
+      "where": "src/api.mjs:2265",
+      "status": 404,
+      "code": "not-found",
+      "words": "That isn't a calendar or a list."
+    },
+    {
+      "where": "src/api.mjs:2276",
+      "status": 501,
+      "code": "restock",
+      "words": "This copy of the server doesn't have Restock in it."
+    },
+    {
+      "where": "src/api.mjs:2296",
+      "status": 403,
+      "code": "connectPass",
+      "words": null,
+      "words_from": "body.connectPass ? \"That isn't your Plenty Connect passphrase.\" : 'Type your Plenty Connect passphrase to do that.'"
+    },
+    {
+      "where": "src/api.mjs:2301",
+      "status": 404,
+      "code": "not-found",
+      "words": "Nothing here."
+    },
+    {
+      "where": "src/api.mjs:2309",
+      "status": 409,
+      "code": "address",
+      "words": "Add the server's address in Settings first, so the phone can find it."
+    },
+    {
+      "where": "src/api.mjs:2389",
+      "status": 409,
+      "code": "no-updater",
+      "words": "The updater isn't set up. Add it to the stack (see the README), then this button updates the server."
+    },
+    {
+      "where": "src/api.mjs:2422",
+      "status": 413,
+      "code": "too-big",
+      "words": "That download would be ${gbOf(total)}, more than the server makes in one go (${gbOf(downloadMax)}). Download one person's at a time, or ask whoever runs the server to raise PLENTY_DOWNLOAD_MAX_GB.",
+      "template": true
+    },
+    {
+      "where": "src/api.mjs:2429",
+      "status": 404,
+      "code": "not-found",
+      "words": "There is no data of that kind to download."
+    },
+    {
+      "where": "src/api.mjs:2430",
+      "status": 404,
+      "code": "not-found",
+      "words": "That person isn't on this server."
+    },
+    {
+      "where": "src/api.mjs:2462",
+      "status": 400,
+      "code": "password",
+      "words": "Use at least 8 characters for the password."
+    },
+    {
+      "where": "src/api.mjs:2463",
+      "status": 400,
+      "code": "password",
+      "words": "Keep the password under 200 characters."
+    },
+    {
+      "where": "src/api.mjs:2481",
+      "status": 400,
+      "code": "bad",
+      "words": "That isn't something that was deleted."
+    },
+    {
+      "where": "src/api.mjs:2483",
+      "status": 404,
+      "code": "not-kept",
+      "words": "There's no copy of that to put back (copies are kept for 30 days)."
+    },
+    {
+      "where": "src/api.mjs:2485",
+      "status": 404,
+      "code": "not-kept",
+      "words": "There's no copy of that to put back (copies are kept for 30 days)."
+    },
+    {
+      "where": "src/api.mjs:2493",
+      "status": 400,
+      "code": "password",
+      "words": "Use at least 8 characters for the password."
+    },
+    {
+      "where": "src/api.mjs:2494",
+      "status": 400,
+      "code": "password",
+      "words": "Keep the password under 200 characters."
+    },
+    {
+      "where": "src/api.mjs:2508",
+      "status": "known ? 405 : 404",
+      "code": null,
+      "code_from": "known ? 'method' : 'not-found'",
+      "words": null,
+      "words_from": "known ? 'Not allowed.' : 'Nothing here.'"
+    },
+    {
+      "where": "src/api.mjs:2524",
+      "status": 400,
+      "code": "json",
+      "words": "That isn't valid JSON."
+    },
+    {
+      "where": "src/api.mjs:2526",
+      "status": 400,
+      "code": "json",
+      "words": "That has a name in it the server never takes (__proto__, constructor or prototype)."
+    },
+    {
+      "where": "src/api.mjs:2529",
+      "status": 400,
+      "code": "box",
+      "words": "Send big files without the encrypted link: they are checked by their sha256."
+    },
+    {
+      "where": "src/api.mjs:2532",
+      "status": 409,
+      "code": "not-set-up",
+      "words": "This server isn't set up yet."
+    },
+    {
+      "where": "src/api.mjs:2535",
+      "status": 400,
+      "code": "checksum",
+      "words": "Send the file's sha256 in X-Content-SHA256."
+    },
+    {
+      "where": "src/api.mjs:2539",
+      "status": 400,
+      "code": "box",
+      "words": null,
+      "words_from": "NEED_BOX"
+    },
+    {
+      "where": "src/api.mjs:2546",
+      "status": 403,
+      "code": "app-off",
+      "words": "${name} isn't turned on for this Plenty Connect server. Ask an admin to turn it on (web page or Plenty Connect app: ${name}). Nothing on this phone is lost.",
+      "template": true
+    },
+    {
+      "where": "src/api.mjs:2550",
+      "status": 409,
+      "code": "not-set-up",
+      "words": "This server isn't set up yet."
+    },
+    {
+      "where": "src/api.mjs:2554",
+      "status": 400,
+      "code": "checksum",
+      "words": "That X-Content-SHA256 isn't a sha256."
+    },
+    {
+      "where": "src/api.mjs:2558",
+      "status": 400,
+      "code": "box",
+      "words": null,
+      "words_from": "NEED_BOX"
+    },
+    {
+      "where": "src/api.mjs:2559",
+      "status": 400,
+      "code": "checksum",
+      "words": "Send the file's sha256 in X-Content-SHA256."
+    },
+    {
+      "where": "src/api.mjs:2562",
+      "status": 403,
+      "code": "admin",
+      "words": "Only admins can do that. An admin can make you one."
+    },
+    {
+      "where": "src/auth.mjs:71",
+      "status": 401,
+      "code": "auth",
+      "words": "This needs a phone that has joined the server."
+    },
+    {
+      "where": "src/auth.mjs:73",
+      "status": 401,
+      "code": "auth",
+      "words": "That request isn't signed properly."
+    },
+    {
+      "where": "src/auth.mjs:77",
+      "status": 401,
+      "code": "clock",
+      "words": "This phone's clock is more than 10 minutes out. Check its date and time."
+    },
+    {
+      "where": "src/auth.mjs:80",
+      "status": 401,
+      "code": "replaced",
+      "words": "A newer copy of this app on this phone took over from this one. Use the newer one, or join this one again."
+    },
+    {
+      "where": "src/auth.mjs:81",
+      "status": 401,
+      "code": "removed",
+      "words": "This phone was removed from the server. Join it again to keep syncing."
+    },
+    {
+      "where": "src/auth.mjs:86",
+      "status": 426,
+      "code": "update-app",
+      "words": "Update the app: this server needs Plenty apps 0.20.0 or newer for that."
+    },
+    {
+      "where": "src/auth.mjs:87",
+      "status": 401,
+      "code": "auth",
+      "words": "That request isn't signed the way this phone signs, so it was refused."
+    },
+    {
+      "where": "src/auth.mjs:97",
+      "status": 401,
+      "code": "auth",
+      "words": "That request isn't signed properly."
+    },
+    {
+      "where": "src/auth.mjs:101",
+      "status": 401,
+      "code": "replay",
+      "words": "That request was already used."
+    },
+    {
+      "where": "src/auth.mjs:116",
+      "status": 400,
+      "code": "key",
+      "words": "That phone's key isn't one Plenty Connect can use."
+    },
+    {
+      "where": "src/ha.mjs:41",
+      "status": 400,
+      "code": "ha-token",
+      "words": "Home Assistant didn't accept that token. Make a new long-lived access token in your Home Assistant profile."
+    },
+    {
+      "where": "src/ha.mjs:42",
+      "status": 502,
+      "code": "ha",
+      "words": "Home Assistant answered ${r.status}.",
+      "template": true
+    },
+    {
+      "where": "src/ha.mjs:47",
+      "status": 502,
+      "code": "ha",
+      "words": null,
+      "words_from": "e?.name === 'AbortError' ? 'Home Assistant didn\\'t answer in time.' : 'Couldn\\'t reach Home Assistant at that address.'"
+    },
+    {
+      "where": "src/ha.mjs:70",
+      "status": 400,
+      "code": "ha-url",
+      "words": "Use your Home Assistant address, like http://homeassistant.local:8123."
+    },
+    {
+      "where": "src/ha.mjs:76",
+      "status": 400,
+      "code": "ha-token",
+      "words": "That's a new Home Assistant address: paste the long-lived access token again."
+    },
+    {
+      "where": "src/ha.mjs:77",
+      "status": 400,
+      "code": "ha-token",
+      "words": "Paste a long-lived access token from your Home Assistant profile."
+    },
+    {
+      "where": "src/ha.mjs:92",
+      "status": 409,
+      "code": "ha-off",
+      "words": "Connect Home Assistant first."
+    },
+    {
+      "where": "src/ha.mjs:139",
+      "status": 409,
+      "code": "ha-off",
+      "words": "Connect Home Assistant first."
+    },
+    {
+      "where": "src/ha.mjs:143",
+      "status": 400,
+      "code": "person",
+      "words": "One of those people isn't on this server any more."
+    },
+    {
+      "where": "src/ha.mjs:406",
+      "status": 501,
+      "code": "ha-ws",
+      "words": "This server's Node can't talk to Home Assistant that way. Update the image."
+    },
+    {
+      "where": "src/ha.mjs:412",
+      "status": 502,
+      "code": "ha",
+      "words": "Home Assistant didn't answer in time."
+    },
+    {
+      "where": "src/ha.mjs:416",
+      "status": 502,
+      "code": "ha",
+      "words": "Couldn't reach Home Assistant at that address."
+    },
+    {
+      "where": "src/ha.mjs:429",
+      "status": 400,
+      "code": "ha-token",
+      "words": "Home Assistant didn't accept that token."
+    },
+    {
+      "where": "src/ha.mjs:435",
+      "status": 422,
+      "code": "ha-calendar",
+      "words": null,
+      "words_from": "m.error?.message ? `Home Assistant said: ${m.error.message}` : 'Home Assistant wouldn\\'t make that change.'"
+    },
+    {
+      "where": "src/ha.mjs:445",
+      "status": 400,
+      "code": "times",
+      "words": "An event needs a start before its end."
+    },
+    {
+      "where": "src/ha.mjs:463",
+      "status": 409,
+      "code": "ha-off",
+      "words": "Home Assistant calendars aren't turned on."
+    },
+    {
+      "where": "src/ha.mjs:464",
+      "status": 403,
+      "code": "ha-access",
+      "words": "An admin hasn't given you Home Assistant on this server."
+    },
+    {
+      "where": "src/ha.mjs:466",
+      "status": 404,
+      "code": "not-found",
+      "words": "That isn't a Home Assistant calendar on this server."
+    },
+    {
+      "where": "src/ha.mjs:471",
+      "status": 403,
+      "code": "ha-read-only",
+      "words": null,
+      "words_from": "why"
+    },
+    {
+      "where": "src/ha.mjs:480",
+      "status": 404,
+      "code": "not-found",
+      "words": "That event isn't in Home Assistant any more."
+    },
+    {
+      "where": "src/ha.mjs:483",
+      "status": 403,
+      "code": "ha-read-only",
+      "words": null,
+      "words_from": "why"
+    },
+    {
+      "where": "src/ha.mjs:486",
+      "status": 403,
+      "code": "ha-read-only",
+      "words": null,
+      "words_from": "why"
+    },
+    {
+      "where": "src/ha.mjs:490",
+      "status": 400,
+      "code": "op",
+      "words": "Say create, update or delete."
+    },
+    {
+      "where": "src/ha.mjs:516",
+      "status": 409,
+      "code": "ha-off",
+      "words": "Connect Home Assistant first."
+    },
+    {
+      "where": "src/ha.mjs:527",
+      "status": 409,
+      "code": "ha-off",
+      "words": "Connect Home Assistant first."
+    },
+    {
+      "where": "src/ha.mjs:530",
+      "status": 400,
+      "code": "entity",
+      "words": "Only lights, scenes, scripts and switches can be used by apps."
+    },
+    {
+      "where": "src/ha.mjs:541",
+      "status": 409,
+      "code": "ha-off",
+      "words": "Home Assistant isn't connected to Plenty Connect. An admin connects it on the server's Home Assistant tab."
+    },
+    {
+      "where": "src/ha.mjs:542",
+      "status": 403,
+      "code": "ha-access",
+      "words": "An admin hasn't given you Home Assistant on this server."
+    },
+    {
+      "where": "src/ha.mjs:549",
+      "status": 400,
+      "code": "domains",
+      "words": "Ask for light, scene, script or switch."
+    },
+    {
+      "where": "src/ha.mjs:562",
+      "status": 400,
+      "code": "domain",
+      "words": "Only light, scene, script or switch."
+    },
+    {
+      "where": "src/ha.mjs:563",
+      "status": 400,
+      "code": "service",
+      "words": null,
+      "words_from": "domain === 'scene' ? 'A scene can only be turned on.' : 'Only turn_on or turn_off.'"
+    },
+    {
+      "where": "src/ha.mjs:565",
+      "status": 400,
+      "code": "data",
+      "words": "Send data: { entity_id }."
+    },
+    {
+      "where": "src/ha.mjs:567",
+      "status": 400,
+      "code": "entity_id",
+      "words": "entity_id must be one ${domain}.",
+      "template": true
+    },
+    {
+      "where": "src/ha.mjs:568",
+      "status": 403,
+      "code": "not-allowed",
+      "words": "An admin hasn't let apps use that. They can tick it on the server's Home Assistant tab."
+    },
+    {
+      "where": "src/ha.mjs:572",
+      "status": 400,
+      "code": "data",
+      "words": "${k} can't be sent here.",
+      "template": true
+    },
+    {
+      "where": "src/ha.mjs:574",
+      "status": 400,
+      "code": null,
+      "code_from": "k",
+      "words": "${k} must be a number.",
+      "template": true
+    },
+    {
+      "where": "src/ha.mjs:575",
+      "status": 400,
+      "code": null,
+      "code_from": "k",
+      "words": "brightness_pct is a whole number from 0 to 100."
+    },
+    {
+      "where": "src/ha.mjs:576",
+      "status": 400,
+      "code": null,
+      "code_from": "k",
+      "words": "transition is 0 to 7200 seconds."
+    },
+    {
+      "where": "src/ha.mjs:587",
+      "status": 400,
+      "code": "type",
+      "words": "The event type must start with plenty_ (lower-case letters and _)."
+    },
+    {
+      "where": "src/ha.mjs:589",
+      "status": 400,
+      "code": "data",
+      "words": "Event data is a flat object."
+    },
+    {
+      "where": "src/ha.mjs:592",
+      "status": 400,
+      "code": "data",
+      "words": "Event data names are letters, digits and _ (up to 40)."
+    },
+    {
+      "where": "src/ha.mjs:593",
+      "status": 400,
+      "code": "data",
+      "words": "Event data values are words, numbers or true/false (nothing inside them)."
+    },
+    {
+      "where": "src/ha.mjs:596",
+      "status": 413,
+      "code": "too-big",
+      "words": "Event data must be under 2 KB."
+    },
+    {
+      "where": "src/links.mjs:143",
+      "status": 400,
+      "code": "url",
+      "words": "That doesn't look like a calendar link."
+    },
+    {
+      "where": "src/links.mjs:145",
+      "status": 400,
+      "code": "url",
+      "words": "Use an https://, http:// or webcal:// link."
+    },
+    {
+      "where": "src/links.mjs:146",
+      "status": 400,
+      "code": "url",
+      "words": "Leave the sign-in out of the link."
+    },
+    {
+      "where": "src/links.mjs:150",
+      "status": 502,
+      "code": "link",
+      "words": "The calendar link answered ${r.status}.",
+      "template": true
+    },
+    {
+      "where": "src/links.mjs:152",
+      "status": 422,
+      "code": "link",
+      "words": "That link isn't a calendar (.ics)."
+    },
+    {
+      "where": "src/links.mjs:156",
+      "status": 413,
+      "code": "link",
+      "words": "That calendar is too big (over 5 MB)."
+    },
+    {
+      "where": "src/links.mjs:157",
+      "status": 400,
+      "code": "link-address",
+      "words": null,
+      "words_from": "home ? `That link can't be used: ${e.message}` : 'That link is on a private network or this server, which only an admin can add.'"
+    },
+    {
+      "where": "src/links.mjs:158",
+      "status": 502,
+      "code": "link",
+      "words": null,
+      "words_from": "e?.name === 'AbortError' ? 'The calendar link didn\\'t answer in time.' : \"Couldn't reach that calendar link.\""
+    },
+    {
+      "where": "src/maps.mjs:29",
+      "status": 400,
+      "code": "name",
+      "words": "That isn't a map region file."
+    },
+    {
+      "where": "src/maps.mjs:47",
+      "status": 413,
+      "code": "too-big",
+      "words": "That map is bigger than 4 GB."
+    },
+    {
+      "where": "src/maps.mjs:48",
+      "status": 507,
+      "code": "full",
+      "words": "Your space on the server is full. Delete some recordings or pictures, or ask an admin to add the map."
+    },
+    {
+      "where": "src/maps.mjs:55",
+      "status": 413,
+      "code": "too-big",
+      "words": "That map is bigger than 4 GB."
+    },
+    {
+      "where": "src/maps.mjs:56",
+      "status": 507,
+      "code": "full",
+      "words": "Your space on the server is full. Delete some recordings or pictures, or ask an admin to add the map."
+    },
+    {
+      "where": "src/maps.mjs:63",
+      "status": 400,
+      "code": "checksum",
+      "words": "The map file arrived damaged. Try again."
+    },
+    {
+      "where": "src/maps.mjs:76",
+      "status": 404,
+      "code": "not-found",
+      "words": "That map isn't on the server."
+    },
+    {
+      "where": "src/music.mjs:36",
+      "status": 400,
+      "code": "url",
+      "words": "Use ${what}'s address, like http://192.168.1.10:8686.",
+      "template": true
+    },
+    {
+      "where": "src/music.mjs:50",
+      "status": 502,
+      "code": "unreachable",
+      "words": null,
+      "words_from": "e?.name === 'AbortError' ? 'It didn\\'t answer in time.' : 'Couldn\\'t reach it at that address.'"
+    },
+    {
+      "where": "src/music.mjs:60",
+      "status": 409,
+      "code": "lidarr",
+      "words": "Lidarr isn't connected."
+    },
+    {
+      "where": "src/music.mjs:62",
+      "status": 400,
+      "code": "lidarr-key",
+      "words": "Lidarr didn't accept that API key (Settings › General › Security in Lidarr)."
+    },
+    {
+      "where": "src/music.mjs:67",
+      "status": 502,
+      "code": "lidarr",
+      "words": "Lidarr turned that down. An admin can see why on the Music tab."
+    },
+    {
+      "where": "src/music.mjs:77",
+      "status": 400,
+      "code": "lidarr-key",
+      "words": "Paste Lidarr's API key (Settings › General › Security)."
+    },
+    {
+      "where": "src/music.mjs:80",
+      "status": 400,
+      "code": "lidarr-key",
+      "words": "Lidarr didn't accept that API key."
+    },
+    {
+      "where": "src/music.mjs:81",
+      "status": 502,
+      "code": "lidarr",
+      "words": "Lidarr answered ${r.status}. Is that Lidarr's address?",
+      "template": true
+    },
+    {
+      "where": "src/music.mjs:125",
+      "status": 502,
+      "code": "musicbrainz",
+      "words": "MusicBrainz didn't answer. Try again in a minute."
+    },
+    {
+      "where": "src/music.mjs:160",
+      "status": 409,
+      "code": "lidarr-setup",
+      "words": "Pick Lidarr's root folder and profiles on the Music tab first."
+    },
+    {
+      "where": "src/music.mjs:173",
+      "status": 403,
+      "code": "whole-artist",
+      "words": "Whole-artist requests are turned off on this server."
+    },
+    {
+      "where": "src/music.mjs:176",
+      "status": 404,
+      "code": "not-found",
+      "words": "Couldn't find ${r.artist} on MusicBrainz.",
+      "template": true
+    },
+    {
+      "where": "src/music.mjs:187",
+      "status": 404,
+      "code": "not-found",
+      "words": "Couldn't find \"${r.kind === 'album' ? r.album || r.title : r.title}\" by ${r.artist} on MusicBrainz.",
+      "template": true
+    },
+    {
+      "where": "src/music.mjs:200",
+      "status": 409,
+      "code": "lidarr-profile",
+      "words": "Lidarr doesn't list \"${rel.title}\" for ${rel.artist ?? r.artist}. Its metadata profile may leave out ${rel.type.toLowerCase()}s.",
+      "template": true
+    },
+    {
+      "where": "src/music.mjs:211",
+      "status": 409,
+      "code": "lidarr",
+      "words": "Requests aren't set up: an admin connects Lidarr on the server's Music tab."
+    },
+    {
+      "where": "src/music.mjs:218",
+      "status": 400,
+      "code": "request",
+      "words": "Say what to request: a title and an artist."
+    },
+    {
+      "where": "src/music.mjs:219",
+      "status": 403,
+      "code": "whole-artist",
+      "words": "Whole-artist requests are turned off on this server."
+    },
+    {
+      "where": "src/music.mjs:244",
+      "status": 502,
+      "code": "request",
+      "words": null,
+      "words_from": "r.message"
+    },
+    {
+      "where": "src/music.mjs:250",
+      "status": 404,
+      "code": "request",
+      "words": "That request isn't there any more."
+    },
+    {
+      "where": "src/music.mjs:289",
+      "status": 400,
+      "code": "find",
+      "words": "A find needs a title."
+    },
+    {
+      "where": "src/music.mjs:303",
+      "status": 400,
+      "code": "finds",
+      "words": "Send { finds: [{ at, title }] }."
+    },
+    {
+      "where": "src/music.mjs:365",
+      "status": 400,
+      "code": "key",
+      "words": "${x.kind === 'emby' ? 'Emby' : 'Jellyfin'} didn't accept that API key.",
+      "template": true
+    },
+    {
+      "where": "src/music.mjs:366",
+      "status": 502,
+      "code": "music-server",
+      "words": "${x.kind === 'emby' ? 'Emby' : 'Jellyfin'} answered ${r.status} when asked for its users.",
+      "template": true
+    },
+    {
+      "where": "src/music.mjs:377",
+      "status": 400,
+      "code": "kind",
+      "words": "Pick Jellyfin or Emby."
+    },
+    {
+      "where": "src/music.mjs:380",
+      "status": 400,
+      "code": "url",
+      "words": "Use ${kind === 'emby' ? 'Emby' : 'Jellyfin'}'s address at home, like http://192.168.1.10:8096.",
+      "template": true
+    },
+    {
+      "where": "src/music.mjs:385",
+      "status": 400,
+      "code": "awayUrl",
+      "words": "Away from home needs an https:// address."
+    },
+    {
+      "where": "src/music.mjs:397",
+      "status": 404,
+      "code": "not-found",
+      "words": "That music server isn't set up here."
+    },
+    {
+      "where": "src/music.mjs:398",
+      "status": 409,
+      "code": "too-many",
+      "words": "Five music servers is the most."
+    },
+    {
+      "where": "src/music.mjs:402",
+      "status": 400,
+      "code": "key",
+      "words": "Paste an API key (${c.kind === 'emby' ? 'Emby: Settings › API Keys' : 'Jellyfin: Dashboard › API Keys'}).",
+      "template": true
+    },
+    {
+      "where": "src/music.mjs:405",
+      "status": 400,
+      "code": "key",
+      "words": "${c.kind === 'emby' ? 'Emby' : 'Jellyfin'} didn't accept that API key.",
+      "template": true
+    },
+    {
+      "where": "src/music.mjs:406",
+      "status": 502,
+      "code": "music-server",
+      "words": "That address answered ${info.status}. Is it ${c.kind === 'emby' ? 'Emby' : 'Jellyfin'}'s address?",
+      "template": true
+    },
+    {
+      "where": "src/music.mjs:432",
+      "status": 404,
+      "code": "not-found",
+      "words": "That music server isn't set up here."
+    },
+    {
+      "where": "src/music.mjs:439",
+      "status": 400,
+      "code": "person",
+      "words": "One of those people isn't on this server any more."
+    },
+    {
+      "where": "src/music.mjs:445",
+      "status": 400,
+      "code": "user",
+      "words": "That user isn't on the music server any more."
+    },
+    {
+      "where": "src/music.mjs:455",
+      "status": 404,
+      "code": "not-found",
+      "words": "That music server isn't set up here."
+    },
+    {
+      "where": "src/music.mjs:502",
+      "status": 404,
+      "code": "not-found",
+      "words": "That music server isn't set up on Plenty Connect."
+    },
+    {
+      "where": "src/music.mjs:504",
+      "status": 400,
+      "code": "code",
+      "words": "That Quick Connect code doesn't look right."
+    },
+    {
+      "where": "src/music.mjs:505",
+      "status": 409,
+      "code": "no-quick-connect",
+      "words": "Emby has no Quick Connect: sign in with your password once."
+    },
+    {
+      "where": "src/music.mjs:510",
+      "status": 403,
+      "code": "not-linked",
+      "words": "An admin hasn't said who you are on this music server yet. Ask them to, on the server's Music tab."
+    },
+    {
+      "where": "src/music.mjs:512",
+      "status": 400,
+      "code": "userId",
+      "words": "Pick who you are first."
+    },
+    {
+      "where": "src/music.mjs:515",
+      "status": 404,
+      "code": "userId",
+      "words": "That user isn't on the music server."
+    },
+    {
+      "where": "src/music.mjs:516",
+      "status": 403,
+      "code": "taken",
+      "words": "Someone else here is already that user. Ask an admin if that's wrong."
+    },
+    {
+      "where": "src/music.mjs:522",
+      "status": 403,
+      "code": "quick-connect-off",
+      "words": "Quick Connect is off on Jellyfin. An admin can turn it on (Dashboard › General), or sign in with your password."
+    },
+    {
+      "where": "src/music.mjs:526",
+      "status": 409,
+      "code": "quick-connect-failed",
+      "words": "Jellyfin didn't let Plenty Connect approve that code for you. Sign in with your password instead (it's filled in for you)."
+    },
+    {
+      "where": "src/music.mjs:537",
+      "status": 400,
+      "code": "deviceId",
+      "words": "Send the deviceId this install made (8 to 64 letters, digits, - or _)."
+    },
+    {
+      "where": "src/music.mjs:539",
+      "status": 400,
+      "code": "items",
+      "words": "Send the queue as items: [...]."
+    },
+    {
+      "where": "src/music.mjs:540",
+      "status": 413,
+      "code": "too-many",
+      "words": "Send at most 400 songs."
+    },
+    {
+      "where": "src/music.mjs:549",
+      "status": 413,
+      "code": "too-big",
+      "words": "That queue is too big to keep."
+    },
+    {
+      "where": "src/music.mjs:591",
+      "status": 409,
+      "code": "ma",
+      "words": "Connect Music Assistant first."
+    },
+    {
+      "where": "src/music.mjs:595",
+      "status": 400,
+      "code": "person",
+      "words": "One of those people isn't on this server any more."
+    },
+    {
+      "where": "src/music.mjs:631",
+      "status": 400,
+      "code": "ma-token",
+      "words": "Paste a Music Assistant token (Music Assistant: Settings › Users › Create token)."
+    },
+    {
+      "where": "src/music.mjs:633",
+      "status": 400,
+      "code": "ma-token",
+      "words": "Music Assistant didn't accept that token."
+    },
+    {
+      "where": "src/music.mjs:634",
+      "status": 502,
+      "code": "ma",
+      "words": "Music Assistant answered ${r.status}. It needs version 2.7 or newer.",
+      "template": true
+    },
+    {
+      "where": "src/parcels.mjs:38",
+      "status": 404,
+      "code": "not-found",
+      "words": "That file isn't waiting on the server (it was picked up, cancelled or ran out of time)."
+    },
+    {
+      "where": "src/parcels.mjs:49",
+      "status": 400,
+      "code": null,
+      "code_from": "what",
+      "words": "Pick a size between 1 MB and 1024 GB."
+    },
+    {
+      "where": "src/parcels.mjs:53",
+      "status": 400,
+      "code": "maxBytes",
+      "words": "The biggest file can't be more than what may wait for one person."
+    },
+    {
+      "where": "src/parcels.mjs:62",
+      "status": 400,
+      "code": "key",
+      "words": "That inbox key isn't one Plenty Connect can use."
+    },
+    {
+      "where": "src/parcels.mjs:93",
+      "status": 404,
+      "code": "person",
+      "words": "That person isn't on this server."
+    },
+    {
+      "where": "src/parcels.mjs:95",
+      "status": 400,
+      "code": "size",
+      "words": "Say how big the sealed file is, in bytes."
+    },
+    {
+      "where": "src/parcels.mjs:97",
+      "status": 400,
+      "code": "sha256",
+      "words": "Say the sealed file's SHA-256 (base64url, 43 characters)."
+    },
+    {
+      "where": "src/parcels.mjs:99",
+      "status": 400,
+      "code": "name",
+      "words": "Send the sealed name (up to 1 KB)."
+    },
+    {
+      "where": "src/parcels.mjs:102",
+      "status": 400,
+      "code": "keys",
+      "words": "Wrap the file's key for at least one of their devices."
+    },
+    {
+      "where": "src/parcels.mjs:105",
+      "status": 400,
+      "code": "keys",
+      "words": "That isn't one of ${them.name}'s devices that can take files.",
+      "template": true
+    },
+    {
+      "where": "src/parcels.mjs:106",
+      "status": 400,
+      "code": "keys",
+      "words": "Each wrapped key is a string (up to 1 KB)."
+    },
+    {
+      "where": "src/parcels.mjs:113",
+      "status": 409,
+      "code": "body-gone",
+      "words": "That earlier file isn't waiting any more, or isn't these bytes. Send this one with its own body."
+    },
+    {
+      "where": "src/parcels.mjs:118",
+      "status": 413,
+      "code": "too-big",
+      "words": "That file is too big to send through Plenty Connect (the most is ${gbOf(lim.maxBytes)}).",
+      "template": true
+    },
+    {
+      "where": "src/parcels.mjs:119",
+      "status": 413,
+      "code": "too-much-waiting",
+      "words": "${them.name} has too many files waiting already (up to ${gbOf(lim.perPersonBytes)}). Try again once they've picked some up.",
+      "template": true
+    },
+    {
+      "where": "src/parcels.mjs:121",
+      "status": 413,
+      "code": "too-much-sent",
+      "words": "You have too many files waiting to be picked up already (up to ${gbOf(lim.perPersonBytes)}). Cancel some, or wait until they're picked up.",
+      "template": true
+    },
+    {
+      "where": "src/parcels.mjs:138",
+      "status": 409,
+      "code": "uploaded",
+      "words": "That file is already on the server."
+    },
+    {
+      "where": "src/parcels.mjs:139",
+      "status": 400,
+      "code": "checksum",
+      "words": "That isn't the file this was for (its SHA-256 is different)."
+    },
+    {
+      "where": "src/parcels.mjs:141",
+      "status": 400,
+      "code": "size",
+      "words": "Send exactly ${p.size} bytes for this file.",
+      "template": true
+    },
+    {
+      "where": "src/parcels.mjs:149",
+      "status": 400,
+      "code": "size",
+      "words": "Send exactly ${p.size} bytes for this file.",
+      "template": true
+    },
+    {
+      "where": "src/parcels.mjs:156",
+      "status": 400,
+      "code": "size",
+      "words": "That was ${size} bytes; this file is ${p.size}. Send it again.",
+      "template": true
+    },
+    {
+      "where": "src/parcels.mjs:157",
+      "status": 400,
+      "code": "checksum",
+      "words": "The file arrived damaged (its SHA-256 doesn't match). Send it again."
+    },
+    {
+      "where": "src/plants.mjs:36",
+      "status": 400,
+      "code": "url",
+      "words": "Use your AI's address, like http://192.168.1.10:11434."
+    },
+    {
+      "where": "src/plants.mjs:50",
+      "status": 502,
+      "code": "unreachable",
+      "words": null,
+      "words_from": "e?.name === 'AbortError' ? 'It didn\\'t answer in time.' : 'Couldn\\'t reach it.'"
+    },
+    {
+      "where": "src/plants.mjs:60",
+      "status": 403,
+      "code": "ha-access",
+      "words": "An admin hasn't given you Home Assistant on this server."
+    },
+    {
+      "where": "src/plants.mjs:78",
+      "status": 400,
+      "code": "images",
+      "words": "Send at least one photo."
+    },
+    {
+      "where": "src/plants.mjs:79",
+      "status": 400,
+      "code": "images",
+      "words": "Send at most ${MAX_IMAGES} photos.",
+      "template": true
+    },
+    {
+      "where": "src/plants.mjs:82",
+      "status": 400,
+      "code": "images",
+      "words": "One of the photos is empty or too big."
+    },
+    {
+      "where": "src/plants.mjs:83",
+      "status": 400,
+      "code": "images",
+      "words": "Photos have to be JPEGs."
+    },
+    {
+      "where": "src/plants.mjs:90",
+      "status": 404,
+      "code": "not-set-up",
+      "words": "Plant identification isn't set up on this server."
+    },
+    {
+      "where": "src/plants.mjs:100",
+      "status": 502,
+      "code": "plantnet-key",
+      "words": "Pl@ntNet didn't accept the server's key."
+    },
+    {
+      "where": "src/plants.mjs:101",
+      "status": 503,
+      "code": "plantnet-limit",
+      "words": "The server has used up today's Pl@ntNet identifications."
+    },
+    {
+      "where": "src/plants.mjs:102",
+      "status": 502,
+      "code": "plantnet",
+      "words": "Pl@ntNet answered ${r.status}.",
+      "template": true
+    },
+    {
+      "where": "src/plants.mjs:116",
+      "status": 404,
+      "code": "not-set-up",
+      "words": "There's no AI set up on this server."
+    },
+    {
+      "where": "src/plants.mjs:118",
+      "status": 400,
+      "code": "prompt",
+      "words": "Ask something."
+    },
+    {
+      "where": "src/plants.mjs:119",
+      "status": 400,
+      "code": "prompt",
+      "words": "That question is too long."
+    },
+    {
+      "where": "src/plants.mjs:126",
+      "status": 502,
+      "code": "ai",
+      "words": "The AI answered ${r.status}${r.json?.error ? `: ${String(r.json.error).slice(0, 200)}` : ''}.",
+      "template": true
+    },
+    {
+      "where": "src/plants.mjs:128",
+      "status": 502,
+      "code": "ai",
+      "words": "The AI didn't answer."
+    },
+    {
+      "where": "src/plants.mjs:147",
+      "status": 400,
+      "code": "plantnet-key",
+      "words": "That doesn't look like a Pl@ntNet API key (my.plantnet.org › Settings)."
+    },
+    {
+      "where": "src/plants.mjs:165",
+      "status": 400,
+      "code": "model",
+      "words": "Type the model's name, like llava or gemma3."
+    },
+    {
+      "where": "src/plants.mjs:170",
+      "status": 400,
+      "code": "ai",
+      "words": "That address answered ${r.status}. It needs to be an Ollama server (or one that works like it).",
+      "template": true
+    },
+    {
+      "where": "src/plants.mjs:173",
+      "status": 400,
+      "code": "model",
+      "words": "That AI doesn't have ${model}. It has: ${names.slice(0, 12).join(', ') || 'no models'}.",
+      "template": true
+    },
+    {
+      "where": "src/publiclinks.mjs:21",
+      "status": 400,
+      "code": "title",
+      "words": "Type ${what}.",
+      "template": true
+    },
+    {
+      "where": "src/publiclinks.mjs:22",
+      "status": 400,
+      "code": "title",
+      "words": "Keep ${what} under ${max} characters.",
+      "template": true
+    },
+    {
+      "where": "src/publiclinks.mjs:27",
+      "status": 413,
+      "code": "text",
+      "words": "That is too long."
+    },
+    {
+      "where": "src/publiclinks.mjs:44",
+      "status": 404,
+      "code": "gone",
+      "words": "This link has been turned off, or has run out."
+    },
+    {
+      "where": "src/publiclinks.mjs:69",
+      "status": 400,
+      "code": "when",
+      "words": "Ask for up to 100 days."
+    },
+    {
+      "where": "src/publiclinks.mjs:85",
+      "status": 403,
+      "code": "read-only",
+      "words": "This link is for reading only."
+    },
+    {
+      "where": "src/publiclinks.mjs:91",
+      "status": 409,
+      "code": "mode",
+      "words": "That calendar comes from somewhere else, so it can only be changed there."
+    },
+    {
+      "where": "src/publiclinks.mjs:98",
+      "status": 400,
+      "code": "op",
+      "words": "That can't be done here."
+    },
+    {
+      "where": "src/publiclinks.mjs:99",
+      "status": 409,
+      "code": "changed",
+      "words": "Someone else changed this note while you were writing. Copy what you wrote, then load theirs."
+    },
+    {
+      "where": "src/publiclinks.mjs:108",
+      "status": 404,
+      "code": "not-found",
+      "words": "That was already removed."
+    },
+    {
+      "where": "src/publiclinks.mjs:113",
+      "status": 409,
+      "code": "repeats",
+      "words": "Repeating events can only be changed in Plenty Calendar."
+    },
+    {
+      "where": "src/publiclinks.mjs:119",
+      "status": 400,
+      "code": "op",
+      "words": "That can't be done here."
+    },
+    {
+      "where": "src/publiclinks.mjs:120",
+      "status": 409,
+      "code": "full",
+      "words": "This ${WORDS[f.coll]} is full.",
+      "template": true
+    },
+    {
+      "where": "src/publiclinks.mjs:127",
+      "status": 409,
+      "code": "repeats",
+      "words": "Repeating events can only be changed in Plenty Calendar."
+    },
+    {
+      "where": "src/publiclinks.mjs:131",
+      "status": 400,
+      "code": "start",
+      "words": "Check the times: it ends before it starts, or it is too long."
+    },
+    {
+      "where": "src/publiclinks.mjs:132",
+      "status": 400,
+      "code": "start",
+      "words": "Pick a day."
+    },
+    {
+      "where": "src/restock.mjs:146",
+      "status": 409,
+      "code": "off",
+      "words": null,
+      "words_from": "isOn() ? `Restock could not start${problem ? `: ${problem}` : ''}.` : 'Turn Restock on first.'"
+    },
+    {
+      "where": "src/restock.mjs:160",
+      "status": "e.status",
+      "code": null,
+      "code_from": "String(e.error ?? 'restock')",
+      "words": null,
+      "words_from": "e.message"
+    },
+    {
+      "where": "src/restock.mjs:173",
+      "status": 503,
+      "code": "restock",
+      "words": "Restock couldn't make a code just now. Try again in a moment."
+    },
+    {
+      "where": "src/restock.mjs:218",
+      "status": 403,
+      "code": "current",
+      "words": "That isn't Restock's passphrase."
+    },
+    {
+      "where": "src/restock.mjs:228",
+      "status": 400,
+      "code": "passphrase",
+      "words": null,
+      "words_from": "c.reason"
+    },
+    {
+      "where": "src/restock.mjs:230",
+      "status": 400,
+      "code": "passphrase",
+      "words": "Try that again."
+    },
+    {
+      "where": "src/restock.mjs:232",
+      "status": 400,
+      "code": "passphrase",
+      "words": "Try that again."
+    },
+    {
+      "where": "src/restock.mjs:235",
+      "status": 400,
+      "code": "backup-key",
+      "words": "The phone backups' key has to come too. Reload the page and try again."
+    },
+    {
+      "where": "src/restock.mjs:247",
+      "status": 404,
+      "code": "not-found",
+      "words": "That phone hasn't kept a backup here."
+    },
+    {
+      "where": "src/restock.mjs:254",
+      "status": 400,
+      "code": "passphrase",
+      "words": null,
+      "words_from": "c.reason"
+    },
+    {
+      "where": "src/restock.mjs:290",
+      "status": 413,
+      "code": "too-big",
+      "words": "That backup is too big (the most is 4 GB)."
+    },
+    {
+      "where": "src/restock.mjs:303",
+      "status": 400,
+      "code": "file",
+      "words": "Choose the backup file again."
+    },
+    {
+      "where": "src/restock.mjs:311",
+      "status": 400,
+      "code": null,
+      "code_from": "e.code === 'passphrase' ? 'passphrase' : 'file'",
+      "words": null,
+      "words_from": "e.message"
+    },
+    {
+      "where": "src/restock.mjs:326",
+      "status": 400,
+      "code": "file",
+      "words": "That backup didn't start here, so nothing changed (${why}).",
+      "template": true
+    },
+    {
+      "where": "src/restock.mjs:339",
+      "status": 404,
+      "code": "not-found",
+      "words": "There's no copy of Restock from that day."
+    },
+    {
+      "where": "src/server.mjs:98",
+      "status": 502,
+      "code": "updater",
+      "words": "The updater didn't answer (${e.message}). Is it running in the same stack?",
+      "template": true
+    },
+    {
+      "where": "src/server.mjs:100",
+      "status": 502,
+      "code": "updater",
+      "words": "The updater turned the request down: its token doesn't match PLENTY_UPDATE_TOKEN."
+    },
+    {
+      "where": "src/server.mjs:101",
+      "status": 502,
+      "code": "updater",
+      "words": "The updater answered ${r.status}.",
+      "template": true
+    },
+    {
+      "where": "src/server.mjs:204",
+      "status": 413,
+      "code": "too-big",
+      "words": "That is too big to send in one go."
+    },
+    {
+      "where": "src/server.mjs:246",
+      "status": 400,
+      "code": "box",
+      "words": "That request's encryption couldn't be read. Update the app, or join the server again."
+    },
+    {
+      "where": "src/twostep.mjs:49",
+      "status": 403,
+      "code": "two-step",
+      "words": "Two-step sign-in is on, and you have no phone with the Plenty Connect app joined to say yes. ' +\n        'Sign in by scanning the code below with the app, sign in at home, or ask another admin. Locked out? See \"Forgot your passphrase?\"."
+    },
+    {
+      "where": "src/twostep.mjs:54",
+      "status": 429,
+      "code": "slow",
+      "words": "Too many sign-ins waiting for a phone. Wait a few minutes and try again."
+    },
+    {
+      "where": "src/twostep.mjs:73",
+      "status": 410,
+      "code": "expired",
+      "words": "That sign-in has run out. Sign in again."
+    },
+    {
+      "where": "src/twostep.mjs:76",
+      "status": 403,
+      "code": "blocked",
+      "words": "Your phone said no (or a different number was picked), so this sign-in was blocked. Sign in again if that was you."
+    },
+    {
+      "where": "src/twostep.mjs:81",
+      "status": 410,
+      "code": "expired",
+      "words": "No phone said yes in time. Sign in again."
+    },
+    {
+      "where": "src/twostep.mjs:105",
+      "status": 403,
+      "code": "app",
+      "words": "Say yes in the Plenty Connect app."
+    },
+    {
+      "where": "src/twostep.mjs:106",
+      "status": 410,
+      "code": "expired",
+      "words": "That sign-in has run out. Sign in again on the web page."
+    },
+    {
+      "where": "src/twostep.mjs:107",
+      "status": 409,
+      "code": "answered",
+      "words": "That sign-in was already answered."
+    },
+    {
+      "where": "src/twostep.mjs:112",
+      "status": 403,
+      "code": "wrong-number",
+      "words": "That isn't the number on the web page, so the sign-in was blocked. If it was you, sign in again."
+    }
+  ],
+  "written": [
+    {
+      "where": "src/api.mjs:746",
+      "code": "bad",
+      "words": null
+    },
+    {
+      "where": "src/api.mjs:748",
+      "code": "unknown-collection",
+      "words": "This server doesn't have that collection yet. Update it, and the app tries again later."
+    },
+    {
+      "where": "src/api.mjs:749",
+      "code": "bad",
+      "words": null
+    },
+    {
+      "where": "src/api.mjs:751",
+      "code": "private-only",
+      "words": "Mail settings backups are only ever yours: they can't be shared."
+    },
+    {
+      "where": "src/api.mjs:752",
+      "code": "private-only",
+      "words": "Budget is only ever yours: it can't be shared."
+    },
+    {
+      "where": "src/api.mjs:763",
+      "code": "taken",
+      "words": null
+    },
+    {
+      "where": "src/api.mjs:770",
+      "code": "view-only",
+      "words": null
+    },
+    {
+      "where": "src/api.mjs:772",
+      "code": "taken",
+      "words": null
+    },
+    {
+      "where": "src/api.mjs:784",
+      "code": "view-only",
+      "words": null
+    },
+    {
+      "where": "src/api.mjs:793",
+      "code": "not-owner",
+      "words": null
+    },
+    {
+      "where": "src/api.mjs:805",
+      "code": "not-owner",
+      "words": null
+    },
+    {
+      "where": "src/api.mjs:807",
+      "code": "no-data",
+      "words": null
+    },
+    {
+      "where": "src/api.mjs:817",
+      "code": "note-too-long",
+      "words": "A call's note can be up to 1000 characters."
+    },
+    {
+      "where": "src/api.mjs:839",
+      "code": "too-big",
+      "words": "That's too big to keep on the server (the most is ${BIG_RECORDS.has(c) ? 6 : 2} MB for one).",
+      "template": true
+    },
+    {
+      "where": "src/api.mjs:843",
+      "code": "full",
+      "words": null
+    },
+    {
+      "where": "src/api.mjs:983",
+      "code": "bad",
+      "words": null
+    },
+    {
+      "where": "src/api.mjs:984",
+      "code": "not-yours",
+      "words": null
+    },
+    {
+      "where": "src/api.mjs:986",
+      "code": "gone",
+      "words": null
+    },
+    {
+      "where": "src/api.mjs:987",
+      "code": "not-yours",
+      "words": null
+    },
+    {
+      "where": "src/api.mjs:990",
+      "code": "taken",
+      "words": null
+    },
+    {
+      "where": "src/budget.mjs:50",
+      "code": "no-data",
+      "words": "Send the record as an object."
+    },
+    {
+      "where": "src/budget.mjs:52",
+      "code": "bad",
+      "words": "That Budget record doesn't say what it is (_kind)."
+    },
+    {
+      "where": "src/budget.mjs:53",
+      "code": "bad",
+      "words": "A Budget ${kind}'s id starts with \"${kind}.\".",
+      "template": true
+    },
+    {
+      "where": "src/budget.mjs:55",
+      "code": "bad",
+      "words": "A receipt's photos go in its files list. The picture itself and the text read off it are never kept here."
+    },
+    {
+      "where": "src/budget.mjs:57",
+      "code": "too-big",
+      "words": "A receipt can have up to ${BUDGET_PHOTOS_MAX} photos.",
+      "template": true
+    },
+    {
+      "where": "src/budget.mjs:59",
+      "code": "bad",
+      "words": "A receipt's photo needs its file hash and to be a JPEG, PNG or WebP picture."
+    },
+    {
+      "where": "src/budget.mjs:60",
+      "code": "too-big",
+      "words": "A receipt photo can be up to 8 MB."
+    },
+    {
+      "where": "src/budget.mjs:63",
+      "code": "too-big",
+      "words": "A receipt can have up to ${BUDGET_ITEMS_MAX} items.",
+      "template": true
+    },
+    {
+      "where": "src/budget.mjs:65",
+      "code": "bad",
+      "words": "Each receipt item is just a name, an amount, a category and an account."
+    },
+    {
+      "where": "src/budget.mjs:66",
+      "code": "bad",
+      "words": "Money is a whole number of cents, from 0 up to 9,999,999,999,999."
+    },
+    {
+      "where": "src/budget.mjs:71",
+      "code": "bad",
+      "words": "Money is a whole number of cents, from 0 up to 9,999,999,999,999."
+    },
+    {
+      "where": "src/budget.mjs:73",
+      "code": "too-big",
+      "words": "Text in Budget can be up to ${BUDGET_TEXT_MAX} letters.",
+      "template": true
+    },
+    {
+      "where": "src/budget.mjs:74",
+      "code": "too-big",
+      "words": "That Budget record is too big to keep (the most is 16 KB for one)."
+    },
+    {
+      "where": "src/restock.mjs:124",
+      "code": "off",
+      "words": "Restock is turned off on this Plenty Connect server. An admin can turn it on, on its web page."
+    },
+    {
+      "where": "src/restock.mjs:135",
+      "code": "starting",
+      "words": null
+    },
+    {
+      "where": "src/restock.mjs:136",
+      "code": "not-found",
+      "words": "Not found. Look after Restock on Plenty Connect's web page."
+    },
+    {
+      "where": "src/restock.mjs:141",
+      "code": "server",
+      "words": "Something went wrong on the server."
+    },
+    {
+      "where": "src/server.mjs:189",
+      "code": "bad-url",
+      "words": "That address isn't valid."
+    },
+    {
+      "where": "src/server.mjs:237",
+      "code": "box",
+      "words": "That request's encryption couldn't be read. Update the app, or join the server again."
+    },
+    {
+      "where": "src/server.mjs:266",
+      "code": "server",
+      "words": "Something went wrong on the server. Check its log."
+    },
+    {
+      "where": "src/server.mjs:270",
+      "code": "method",
+      "words": "Not allowed."
+    },
+    {
+      "where": "src/server.mjs:275",
+      "code": "bad-url",
+      "words": "That address isn't valid."
+    },
+    {
+      "where": "src/server.mjs:280",
+      "code": "not-found",
+      "words": "Nothing here."
+    }
+  ],
+  "answers": [
+    {
+      "name": "a phone request before the server is set up",
+      "method": "GET",
+      "path": "/api/v1/hello",
+      "request_headers": {},
+      "request_body": null,
+      "status": 409,
+      "body": {
+        "error": "not-set-up",
+        "message": "This server isn't set up yet."
+      }
+    },
+    {
+      "name": "an unknown API address",
+      "method": "GET",
+      "path": "/api/v1/no-such-thing",
+      "request_headers": {},
+      "request_body": null,
+      "status": 404,
+      "body": {
+        "error": "not-found",
+        "message": "Nothing here."
+      }
+    },
+    {
+      "name": "a phone request with no signature",
+      "method": "GET",
+      "path": "/api/v1/hello",
+      "request_headers": {},
+      "request_body": null,
+      "status": 400,
+      "body": {
+        "error": "box",
+        "message": "This server only takes encrypted requests. Update the app, or join the server again with a new QR code."
+      }
+    },
+    {
+      "name": "a signature header that is not ours",
+      "method": "GET",
+      "path": "/api/v1/hello",
+      "request_headers": {
+        "Authorization": "Bearer abc"
+      },
+      "request_body": null,
+      "status": 400,
+      "body": {
+        "error": "box",
+        "message": "This server only takes encrypted requests. Update the app, or join the server again with a new QR code."
+      }
+    },
+    {
+      "name": "a signed request from a phone that never joined",
+      "method": "GET",
+      "path": "/api/v1/hello",
+      "request_headers": {
+        "Authorization": "PlentyConnect1 d=dev_TestPhone001, t=1797052555000, n=nonceAAAAAAAAAAAAAAAA, s=abc, v=2"
+      },
+      "request_body": null,
+      "status": 400,
+      "body": {
+        "error": "box",
+        "message": "This server only takes encrypted requests. Update the app, or join the server again with a new QR code."
+      }
+    },
+    {
+      "name": "a bad box header",
+      "method": "GET",
+      "path": "/api/v1/hello",
+      "request_headers": {
+        "X-Plenty-Box": "v1 abc"
+      },
+      "request_body": null,
+      "status": 400,
+      "body": {
+        "error": "box",
+        "message": "That request's encryption couldn't be read. Update the app, or join the server again."
+      }
+    },
+    {
+      "name": "setting up again once it is set up",
+      "method": "POST",
+      "path": "/api/v1/setup",
+      "request_headers": {
+        "Content-Type": "application/json"
+      },
+      "request_body": "{\"setupCode\":\"WXYZ-WXYZ-WXYZ\",\"houseName\":\"Home\",\"yourName\":\"Alice\",\"passphrase\":\"bin night kettle reef\"}",
+      "status": 409,
+      "body": {
+        "error": "set-up",
+        "message": "This server is already set up. Sign in with your name and passphrase."
+      }
+    },
+    {
+      "name": "a web page change without signing in",
+      "method": "PUT",
+      "path": "/api/v1/web/addresses",
+      "request_headers": {
+        "Content-Type": "application/json"
+      },
+      "request_body": "{}",
+      "status": 401,
+      "body": {
+        "error": "signin",
+        "message": "Sign in with your name and passphrase (admins only)."
+      }
+    },
+    {
+      "name": "posting to the web page itself",
+      "method": "POST",
+      "path": "/index.html",
+      "request_headers": {},
+      "request_body": null,
+      "status": 405,
+      "body": {
+        "error": "method",
+        "message": "Not allowed."
+      }
+    }
+  ]
+}

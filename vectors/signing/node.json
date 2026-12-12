@@ -2,7 +2,7 @@
   "about": "How phones sign requests (plenty-connect/src/auth.mjs, docs/protocol.md \"Signing\"). ECDSA P-256 with SHA-256, DER signature, base64url. Signatures are random by design: check them, never expect the same bytes.",
   "source": {
     "writer": "tools/make-vectors/node/make.mjs",
-    "plenty_connect": "640921f5b8deaecaa5ffda7d8262c5f0137019ba",
+    "plenty_connect": "94e1cccbee66f3258ae3e3b762dcb2e5e528f4c3",
     "node": "v22.23.1"
   },
   "device_id": "dev_TestPhone001",
@@ -22,8 +22,8 @@
       "box_header": "v1 MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXE4FDp6qZJikQMg6KM1RUR3nH5YnPZaDsQfVYmbEUAgOrW7iQdDn-0iE1AVsCFSXbKfHuIU5RpxkQ0E81ymUMw",
       "signing_v1": "plenty-connect-v1\nGET\n/api/v1/hello\n1797052555000\nnonceAAAAAAAAAAAAAAAA\n47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU",
       "signing_v2": "plenty-connect-v2\nGET\n/api/v1/hello\n1797052555000\nnonceAAAAAAAAAAAAAAAA\n47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU\nv1 MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXE4FDp6qZJikQMg6KM1RUR3nH5YnPZaDsQfVYmbEUAgOrW7iQdDn-0iE1AVsCFSXbKfHuIU5RpxkQ0E81ymUMw",
-      "signature_v2": "MEYCIQDAWL2xshdl4N4118sepeHClEvWwRGreWSD0Y0SEACoEwIhANJdIH7e7yuRT4o3ezgZt4_qF89GpzsbwFZAQGUQq29O",
-      "authorization_v2": "PlentyConnect1 d=dev_TestPhone001, t=1797052555000, n=nonceAAAAAAAAAAAAAAAA, s=MEYCIQDAWL2xshdl4N4118sepeHClEvWwRGreWSD0Y0SEACoEwIhANJdIH7e7yuRT4o3ezgZt4_qF89GpzsbwFZAQGUQq29O, v=2",
+      "signature_v2": "MEUCIQD0Sw0hSq8w9DbripVIQiWtW8uqc_4ZAx8mz03xWR5rFwIgSxchaJAhk7B5WofpLFXfmZDWILeb60f-pvhvlDW_UNE",
+      "authorization_v2": "PlentyConnect1 d=dev_TestPhone001, t=1797052555000, n=nonceAAAAAAAAAAAAAAAA, s=MEUCIQD0Sw0hSq8w9DbripVIQiWtW8uqc_4ZAx8mz03xWR5rFwIgSxchaJAhk7B5WofpLFXfmZDWILeb60f-pvhvlDW_UNE, v=2",
       "checks_with_other_key": false
     },
     {
@@ -38,8 +38,8 @@
       "box_header": "v1 MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXE4FDp6qZJikQMg6KM1RUR3nH5YnPZaDsQfVYmbEUAgOrW7iQdDn-0iE1AVsCFSXbKfHuIU5RpxkQ0E81ymUMw",
       "signing_v1": "plenty-connect-v1\nPOST\n/api/v1/push\n1797052555123\nnonceBBBBBBBBBBBBBBBB\njVNDS2eliSuHgsVT5ql6I3vXvwkDVaAVb8Ql0ZP2pMQ",
       "signing_v2": "plenty-connect-v2\nPOST\n/api/v1/push\n1797052555123\nnonceBBBBBBBBBBBBBBBB\njVNDS2eliSuHgsVT5ql6I3vXvwkDVaAVb8Ql0ZP2pMQ\nv1 MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXE4FDp6qZJikQMg6KM1RUR3nH5YnPZaDsQfVYmbEUAgOrW7iQdDn-0iE1AVsCFSXbKfHuIU5RpxkQ0E81ymUMw",
-      "signature_v2": "MEQCIBh8ht29SP_gQeVj-MbR8tOc4vkIhu4BDaLZL4cp9BLcAiAThYcaT12VlQ9QnGopBsJJ2_kbJ4FHDfgYELv6bGCpZw",
-      "authorization_v2": "PlentyConnect1 d=dev_TestPhone001, t=1797052555123, n=nonceBBBBBBBBBBBBBBBB, s=MEQCIBh8ht29SP_gQeVj-MbR8tOc4vkIhu4BDaLZL4cp9BLcAiAThYcaT12VlQ9QnGopBsJJ2_kbJ4FHDfgYELv6bGCpZw, v=2",
+      "signature_v2": "MEUCIDCv4A89WOTilhoAoB3pVfmwiVm7JATihudWJFD2eC-YAiEA6NDCVTOtvuFmlKKLHG4ZWDJRtsUVFFfvrvZqp47A7mM",
+      "authorization_v2": "PlentyConnect1 d=dev_TestPhone001, t=1797052555123, n=nonceBBBBBBBBBBBBBBBB, s=MEUCIDCv4A89WOTilhoAoB3pVfmwiVm7JATihudWJFD2eC-YAiEA6NDCVTOtvuFmlKKLHG4ZWDJRtsUVFFfvrvZqp47A7mM, v=2",
       "checks_with_other_key": false
     },
     {
@@ -54,8 +54,8 @@
       "box_header": "v1 MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXE4FDp6qZJikQMg6KM1RUR3nH5YnPZaDsQfVYmbEUAgOrW7iQdDn-0iE1AVsCFSXbKfHuIU5RpxkQ0E81ymUMw",
       "signing_v1": "plenty-connect-v1\nPOST\n/api/v1/push\n1797052555124\nnonceCCCCCCCCCCCCCCCC\nRBNvo1WzZ4oRRq0W9-hknpT7T8If536DEMBg9hyq_4o",
       "signing_v2": "plenty-connect-v2\nPOST\n/api/v1/push\n1797052555124\nnonceCCCCCCCCCCCCCCCC\nRBNvo1WzZ4oRRq0W9-hknpT7T8If536DEMBg9hyq_4o\nv1 MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXE4FDp6qZJikQMg6KM1RUR3nH5YnPZaDsQfVYmbEUAgOrW7iQdDn-0iE1AVsCFSXbKfHuIU5RpxkQ0E81ymUMw",
-      "signature_v2": "MEUCIQCq5oxLEkPE4c8JekJUezp9T59piLksiWZfcz6q4qJIiQIgD4LUODV_BxE1IWn2gJ7tZR472-42Mfz03nAz0zX1GYI",
-      "authorization_v2": "PlentyConnect1 d=dev_TestPhone001, t=1797052555124, n=nonceCCCCCCCCCCCCCCCC, s=MEUCIQCq5oxLEkPE4c8JekJUezp9T59piLksiWZfcz6q4qJIiQIgD4LUODV_BxE1IWn2gJ7tZR472-42Mfz03nAz0zX1GYI, v=2",
+      "signature_v2": "MEQCIGL4VFguZHvDk0WkwqxNZAAMyDLgto6nm2K9mmKBhF8DAiAef4YMSCiwIDnJbiul7NiL9-WvNRW8PgBbibhrFV5ASg",
+      "authorization_v2": "PlentyConnect1 d=dev_TestPhone001, t=1797052555124, n=nonceCCCCCCCCCCCCCCCC, s=MEQCIGL4VFguZHvDk0WkwqxNZAAMyDLgto6nm2K9mmKBhF8DAiAef4YMSCiwIDnJbiul7NiL9-WvNRW8PgBbibhrFV5ASg, v=2",
       "checks_with_other_key": false
     },
     {
@@ -70,8 +70,8 @@
       "box_header": "v1 MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXE4FDp6qZJikQMg6KM1RUR3nH5YnPZaDsQfVYmbEUAgOrW7iQdDn-0iE1AVsCFSXbKfHuIU5RpxkQ0E81ymUMw",
       "signing_v1": "plenty-connect-v1\nGET\n/api/v1/pull?since=42&limit=500\n1797052555125\nnonceDDDDDDDDDDDDDDDD\n47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU",
       "signing_v2": "plenty-connect-v2\nGET\n/api/v1/pull?since=42&limit=500\n1797052555125\nnonceDDDDDDDDDDDDDDDD\n47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU\nv1 MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXE4FDp6qZJikQMg6KM1RUR3nH5YnPZaDsQfVYmbEUAgOrW7iQdDn-0iE1AVsCFSXbKfHuIU5RpxkQ0E81ymUMw",
-      "signature_v2": "MEYCIQDVIEykiHe8Nn1tNXhkMUvFbmFVMGXCt3HvqG-5rjqD8QIhAMOlXQ2ldSNUXFq-VtK4kzZWVq37itjCllcBbWMnWBpW",
-      "authorization_v2": "PlentyConnect1 d=dev_TestPhone001, t=1797052555125, n=nonceDDDDDDDDDDDDDDDD, s=MEYCIQDVIEykiHe8Nn1tNXhkMUvFbmFVMGXCt3HvqG-5rjqD8QIhAMOlXQ2ldSNUXFq-VtK4kzZWVq37itjCllcBbWMnWBpW, v=2",
+      "signature_v2": "MEQCIBpcWnwV1qQJ9GKodrMrpU8L1k2D9njFNhBfOwdUO7a3AiADVXAnqP-zUiXwr4E46diXS6mpNWSm0hqRW3cmIuJsKg",
+      "authorization_v2": "PlentyConnect1 d=dev_TestPhone001, t=1797052555125, n=nonceDDDDDDDDDDDDDDDD, s=MEQCIBpcWnwV1qQJ9GKodrMrpU8L1k2D9njFNhBfOwdUO7a3AiADVXAnqP-zUiXwr4E46diXS6mpNWSm0hqRW3cmIuJsKg, v=2",
       "checks_with_other_key": false
     },
     {
@@ -86,8 +86,8 @@
       "box_header": "v1 MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXE4FDp6qZJikQMg6KM1RUR3nH5YnPZaDsQfVYmbEUAgOrW7iQdDn-0iE1AVsCFSXbKfHuIU5RpxkQ0E81ymUMw",
       "signing_v1": "plenty-connect-v1\nGET\n/api/v1/files/abc%20def\n1797052555126\nnonceEEEEEEEEEEEEEEEE\n47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU",
       "signing_v2": "plenty-connect-v2\nGET\n/api/v1/files/abc%20def\n1797052555126\nnonceEEEEEEEEEEEEEEEE\n47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU\nv1 MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXE4FDp6qZJikQMg6KM1RUR3nH5YnPZaDsQfVYmbEUAgOrW7iQdDn-0iE1AVsCFSXbKfHuIU5RpxkQ0E81ymUMw",
-      "signature_v2": "MEQCIEOwdgyK3__wceoSBmWFP79dWXefmCd6Em6ylJJqX7gWAiB0G35pReHAT6xx8tK_93sPiVbsvnHoK-X4eqDgSoqCjw",
-      "authorization_v2": "PlentyConnect1 d=dev_TestPhone001, t=1797052555126, n=nonceEEEEEEEEEEEEEEEE, s=MEQCIEOwdgyK3__wceoSBmWFP79dWXefmCd6Em6ylJJqX7gWAiB0G35pReHAT6xx8tK_93sPiVbsvnHoK-X4eqDgSoqCjw, v=2",
+      "signature_v2": "MEUCIE115QgOerzcBPcAcNk41uafPI1STn_yENTYjQPoUCRVAiEAhvZIXvAS8AeOqTUMBA4FLicyx7nEac1d3PGxODWoweQ",
+      "authorization_v2": "PlentyConnect1 d=dev_TestPhone001, t=1797052555126, n=nonceEEEEEEEEEEEEEEEE, s=MEUCIE115QgOerzcBPcAcNk41uafPI1STn_yENTYjQPoUCRVAiEAhvZIXvAS8AeOqTUMBA4FLicyx7nEac1d3PGxODWoweQ, v=2",
       "checks_with_other_key": false
     },
     {
@@ -102,8 +102,8 @@
       "box_header": null,
       "signing_v1": "plenty-connect-v1\nGET\n/api/v1/box\n1797052555127\nnonceFFFFFFFFFFFFFFFF\n47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU",
       "signing_v2": "plenty-connect-v2\nGET\n/api/v1/box\n1797052555127\nnonceFFFFFFFFFFFFFFFF\n47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU\n-",
-      "signature_v2": "MEYCIQDAOthLvVvFg5EnzlSkf_0cjdL4uXS3VVzUFaIQmX-scAIhAMNN-R7R-5rHzqRc539uJ5YCReDjy453DDdJjegdnyuH",
-      "authorization_v2": "PlentyConnect1 d=dev_TestPhone001, t=1797052555127, n=nonceFFFFFFFFFFFFFFFF, s=MEYCIQDAOthLvVvFg5EnzlSkf_0cjdL4uXS3VVzUFaIQmX-scAIhAMNN-R7R-5rHzqRc539uJ5YCReDjy453DDdJjegdnyuH, v=2",
+      "signature_v2": "MEYCIQD3DWHqLprOhF0Q6xmw4rSkJNvBueHiUNiewsylcDM9rwIhAPkAOnE076iSlLSXJ3GMeYOLA4T3S6uWlSod6PcziBZG",
+      "authorization_v2": "PlentyConnect1 d=dev_TestPhone001, t=1797052555127, n=nonceFFFFFFFFFFFFFFFF, s=MEYCIQD3DWHqLprOhF0Q6xmw4rSkJNvBueHiUNiewsylcDM9rwIhAPkAOnE076iSlLSXJ3GMeYOLA4T3S6uWlSod6PcziBZG, v=2",
       "checks_with_other_key": false
     },
     {
@@ -118,8 +118,8 @@
       "box_header": "  v1 MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXE4FDp6qZJikQMg6KM1RUR3nH5YnPZaDsQfVYmbEUAgOrW7iQdDn-0iE1AVsCFSXbKfHuIU5RpxkQ0E81ymUMw  ",
       "signing_v1": "plenty-connect-v1\nGET\n/api/v1/hello\n1797052555128\nnonceGGGGGGGGGGGGGGGG\n47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU",
       "signing_v2": "plenty-connect-v2\nGET\n/api/v1/hello\n1797052555128\nnonceGGGGGGGGGGGGGGGG\n47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU\nv1 MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXE4FDp6qZJikQMg6KM1RUR3nH5YnPZaDsQfVYmbEUAgOrW7iQdDn-0iE1AVsCFSXbKfHuIU5RpxkQ0E81ymUMw",
-      "signature_v2": "MEQCIAaIfBSZExTAUz3DCssfj5KtIyy9wf514APx1WgLYcr2AiAXE-C20fuCYE_jDAxRtHl0Puien8AfSSjib6hMPUjzow",
-      "authorization_v2": "PlentyConnect1 d=dev_TestPhone001, t=1797052555128, n=nonceGGGGGGGGGGGGGGGG, s=MEQCIAaIfBSZExTAUz3DCssfj5KtIyy9wf514APx1WgLYcr2AiAXE-C20fuCYE_jDAxRtHl0Puien8AfSSjib6hMPUjzow, v=2",
+      "signature_v2": "MEYCIQCPCnNu3u1YWi0nDJQ5UXVA7DSdG5xyijnY38a-PODJGwIhAKirQ2JsXGl9EGWM7o4BVeRAfOkjelgNNEYQB9c8Ps2u",
+      "authorization_v2": "PlentyConnect1 d=dev_TestPhone001, t=1797052555128, n=nonceGGGGGGGGGGGGGGGG, s=MEYCIQCPCnNu3u1YWi0nDJQ5UXVA7DSdG5xyijnY38a-PODJGwIhAKirQ2JsXGl9EGWM7o4BVeRAfOkjelgNNEYQB9c8Ps2u, v=2",
       "checks_with_other_key": false
     },
     {
@@ -134,8 +134,8 @@
       "box_header": "   ",
       "signing_v1": "plenty-connect-v1\nGET\n/api/v1/hello\n1797052555129\nnonceHHHHHHHHHHHHHHHH\n47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU",
       "signing_v2": "plenty-connect-v2\nGET\n/api/v1/hello\n1797052555129\nnonceHHHHHHHHHHHHHHHH\n47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU\n-",
-      "signature_v2": "MEUCIGqy9bxZppzO7g3gnCdvL19DrM8fJsdyQAXyeS0uMxb7AiEA-aftNp-VcAEd-8rt1hD1SqWLUTTyT6guBLuj8qwl27M",
-      "authorization_v2": "PlentyConnect1 d=dev_TestPhone001, t=1797052555129, n=nonceHHHHHHHHHHHHHHHH, s=MEUCIGqy9bxZppzO7g3gnCdvL19DrM8fJsdyQAXyeS0uMxb7AiEA-aftNp-VcAEd-8rt1hD1SqWLUTTyT6guBLuj8qwl27M, v=2",
+      "signature_v2": "MEUCIQCvxX6frw9oRer0K9X-ZgDUvGddKVafgNMnmTSeCxLr_wIgcAKW-DpwXBC4zAfJlTHP8z01fpGdOJUtLXJ4UlLLPPo",
+      "authorization_v2": "PlentyConnect1 d=dev_TestPhone001, t=1797052555129, n=nonceHHHHHHHHHHHHHHHH, s=MEUCIQCvxX6frw9oRer0K9X-ZgDUvGddKVafgNMnmTSeCxLr_wIgcAKW-DpwXBC4zAfJlTHP8z01fpGdOJUtLXJ4UlLLPPo, v=2",
       "checks_with_other_key": false
     },
     {
@@ -150,8 +150,8 @@
       "box_header": "v1 MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXE4FDp6qZJikQMg6KM1RUR3nH5YnPZaDsQfVYmbEUAgOrW7iQdDn-0iE1AVsCFSXbKfHuIU5RpxkQ0E81ymUMw",
       "signing_v1": "plenty-connect-v1\nPUT\n/api/v1/files/upload\n1797052555130\nnonceIIIIIIIIIIIIIIII\nq1MKE-RZFJgrefm34_uDHlfkzGq5fmjnwmdRpyw43kg",
       "signing_v2": "plenty-connect-v2\nPUT\n/api/v1/files/upload\n1797052555130\nnonceIIIIIIIIIIIIIIII\nq1MKE-RZFJgrefm34_uDHlfkzGq5fmjnwmdRpyw43kg\nv1 MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXE4FDp6qZJikQMg6KM1RUR3nH5YnPZaDsQfVYmbEUAgOrW7iQdDn-0iE1AVsCFSXbKfHuIU5RpxkQ0E81ymUMw",
-      "signature_v2": "MEQCIDoeOpdBXUZyZ4Z3CZi-l5g35L8MIC8jpJOBZB3ppbQ9AiBwu_g_zpMGUfMK-PLwHAPdkq-xarixz8p-KeHdCaeSJw",
-      "authorization_v2": "PlentyConnect1 d=dev_TestPhone001, t=1797052555130, n=nonceIIIIIIIIIIIIIIII, s=MEQCIDoeOpdBXUZyZ4Z3CZi-l5g35L8MIC8jpJOBZB3ppbQ9AiBwu_g_zpMGUfMK-PLwHAPdkq-xarixz8p-KeHdCaeSJw, v=2",
+      "signature_v2": "MEQCIAKt2cgPhbQPBFaErDWwsTwRKHU29fYX_308UK7SOIX6AiBenCkm25FNs9DTyiZYV5hmJbqEKFUIpt7zYUkv6IdyNA",
+      "authorization_v2": "PlentyConnect1 d=dev_TestPhone001, t=1797052555130, n=nonceIIIIIIIIIIIIIIII, s=MEQCIAKt2cgPhbQPBFaErDWwsTwRKHU29fYX_308UK7SOIX6AiBenCkm25FNs9DTyiZYV5hmJbqEKFUIpt7zYUkv6IdyNA, v=2",
       "checks_with_other_key": false
     },
     {
@@ -166,8 +166,8 @@
       "box_header": "v1 MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXE4FDp6qZJikQMg6KM1RUR3nH5YnPZaDsQfVYmbEUAgOrW7iQdDn-0iE1AVsCFSXbKfHuIU5RpxkQ0E81ymUMw",
       "signing_v1": "plenty-connect-v1\nPOST\n/api/v1/push\n1797052555131\nnonceJJJJJJJJJJJJJJJJ\n1AlzZS7A3o_B--vkmrZYfElyj6_iNcPjQMcyA6hXAXI",
       "signing_v2": "plenty-connect-v2\nPOST\n/api/v1/push\n1797052555131\nnonceJJJJJJJJJJJJJJJJ\n1AlzZS7A3o_B--vkmrZYfElyj6_iNcPjQMcyA6hXAXI\nv1 MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXE4FDp6qZJikQMg6KM1RUR3nH5YnPZaDsQfVYmbEUAgOrW7iQdDn-0iE1AVsCFSXbKfHuIU5RpxkQ0E81ymUMw",
-      "signature_v2": "MEMCHyRtNO4dVV6D-2EC7taVpky-M5PUj0cnTP6BIDNCVaECICx3iEaRnD1EX46O4Xl8z5cZ4qzREXSrX-fqb-rjghyR",
-      "authorization_v2": "PlentyConnect1 d=dev_TestPhone001, t=1797052555131, n=nonceJJJJJJJJJJJJJJJJ, s=MEMCHyRtNO4dVV6D-2EC7taVpky-M5PUj0cnTP6BIDNCVaECICx3iEaRnD1EX46O4Xl8z5cZ4qzREXSrX-fqb-rjghyR, v=2",
+      "signature_v2": "MEUCIQCMcBih-1WNDHg-dFgbg9s6ZJAvLoUNHxnmsKPFDKalZQIgVY4WIeupPG_q8J3_8w1-5gQ60w-8dJPr9ECK_ugh0zE",
+      "authorization_v2": "PlentyConnect1 d=dev_TestPhone001, t=1797052555131, n=nonceJJJJJJJJJJJJJJJJ, s=MEUCIQCMcBih-1WNDHg-dFgbg9s6ZJAvLoUNHxnmsKPFDKalZQIgVY4WIeupPG_q8J3_8w1-5gQ60w-8dJPr9ECK_ugh0zE, v=2",
       "checks_with_other_key": false
     }
   ],

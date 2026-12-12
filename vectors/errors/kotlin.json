@@ -1,0 +1,172 @@
+{
+    "about": "What the Kotlin shared code shows people for a server problem (ConnectProblem). The server's own words win when it sends some; otherwise these. A code it doesn't know gets the fallback, never the code itself. Rust apps must show the same.",
+    "source": {
+        "writer": "plenty-apps commons/src/test/kotlin/org/plentysoftware/connect/CoreVectorsTest.kt",
+        "plenty_apps": "e5f1d1752bef45146b326ce937f5e4d6efcdac3a",
+        "java": "17.0.21.1"
+    },
+    "words": {
+        "app-off": "This app is turned off on your Plenty Connect server. An admin can turn it on.",
+        "bad": "Your Plenty Connect server couldn't take this one.",
+        "bad-url": "Your Plenty Connect server didn't keep this.",
+        "box": "Your Plenty Connect server didn't keep this.",
+        "full": "Your space on your Plenty Connect server is full. Make room, or ask an admin for more.",
+        "gone": "Your Plenty Connect server didn't keep this.",
+        "method": "Your Plenty Connect server didn't keep this.",
+        "name-taken": "Something else on the server already has this name, so it wasn't kept.",
+        "no-data": "Your Plenty Connect server couldn't take this one.",
+        "not-found": "Your Plenty Connect server didn't keep this.",
+        "not-owner": "Only the person it belongs to can change this.",
+        "not-yours": "Your Plenty Connect server didn't keep this.",
+        "note-too-long": "This is too long to keep on your Plenty Connect server.",
+        "off": "Your Plenty Connect server didn't keep this.",
+        "private-only": "This can only be kept just for you, so it wasn't shared.",
+        "server": "Your Plenty Connect server didn't keep this.",
+        "starting": "Your Plenty Connect server didn't keep this.",
+        "taken": "Something else on the server already has this name, so it wasn't kept.",
+        "too-big": "This is too big to keep on your Plenty Connect server.",
+        "too-long": "This is too long to keep on your Plenty Connect server.",
+        "unknown-collection": "Your Plenty Connect server didn't keep this.",
+        "view-only": "You can see this, but not change it."
+    },
+    "fallback": "Your Plenty Connect server didn't keep this.",
+    "server_words_win": true,
+    "of_cases": [
+        {
+            "name": "kept",
+            "sent_id": "dev_TestPhone001.n_1",
+            "collection": "notes",
+            "prefix": "dev_TestPhone001.",
+            "result": {
+                "id": "dev_TestPhone001.n_1",
+                "ok": true,
+                "rev": 3
+            },
+            "problem": null
+        },
+        {
+            "name": "conflict",
+            "sent_id": "dev_TestPhone001.n_1",
+            "collection": "notes",
+            "prefix": "dev_TestPhone001.",
+            "result": {
+                "id": "dev_TestPhone001.n_1",
+                "conflict": true,
+                "rev": 4
+            },
+            "problem": null
+        },
+        {
+            "name": "with the server's words",
+            "sent_id": "dev_TestPhone001.n_1",
+            "collection": "notes",
+            "prefix": "dev_TestPhone001.",
+            "result": {
+                "c": "notes",
+                "id": "dev_TestPhone001.n_1",
+                "error": "too-big",
+                "message": "That note is too big to keep."
+            },
+            "problem": {
+                "collection": "notes",
+                "id": "dev_TestPhone001.n_1",
+                "local_id": "n_1",
+                "code": "too-big",
+                "message": "That note is too big to keep.",
+                "words": "That note is too big to keep."
+            }
+        },
+        {
+            "name": "code only",
+            "sent_id": "dev_TestPhone001.n_1",
+            "collection": "notes",
+            "prefix": "dev_TestPhone001.",
+            "result": {
+                "c": "notes",
+                "id": "dev_TestPhone001.n_1",
+                "error": "view-only"
+            },
+            "problem": {
+                "collection": "notes",
+                "id": "dev_TestPhone001.n_1",
+                "local_id": "n_1",
+                "code": "view-only",
+                "message": null,
+                "words": "You can see this, but not change it."
+            }
+        },
+        {
+            "name": "blank words",
+            "sent_id": "dev_TestPhone001.n_1",
+            "collection": "notes",
+            "prefix": "dev_TestPhone001.",
+            "result": {
+                "c": "notes",
+                "id": "dev_TestPhone001.n_1",
+                "error": "full",
+                "message": "  "
+            },
+            "problem": {
+                "collection": "notes",
+                "id": "dev_TestPhone001.n_1",
+                "local_id": "n_1",
+                "code": "full",
+                "message": "  ",
+                "words": "Your space on your Plenty Connect server is full. Make room, or ask an admin for more."
+            }
+        },
+        {
+            "name": "a code this phone doesn't know",
+            "sent_id": "dev_TestPhone001.n_1",
+            "collection": "notes",
+            "prefix": "dev_TestPhone001.",
+            "result": {
+                "c": "notes",
+                "id": "dev_TestPhone001.n_1",
+                "error": "a-code-from-a-newer-server"
+            },
+            "problem": {
+                "collection": "notes",
+                "id": "dev_TestPhone001.n_1",
+                "local_id": "n_1",
+                "code": "a-code-from-a-newer-server",
+                "message": null,
+                "words": "Your Plenty Connect server didn't keep this."
+            }
+        },
+        {
+            "name": "no code at all",
+            "sent_id": "dev_TestPhone001.n_1",
+            "collection": "notes",
+            "prefix": "dev_TestPhone001.",
+            "result": {
+                "id": "dev_TestPhone001.n_1"
+            },
+            "problem": {
+                "collection": "notes",
+                "id": "dev_TestPhone001.n_1",
+                "local_id": "n_1",
+                "code": "unknown",
+                "message": null,
+                "words": "Your Plenty Connect server didn't keep this."
+            }
+        },
+        {
+            "name": "no id or collection",
+            "sent_id": "dev_TestPhone001.n_1",
+            "collection": "notes",
+            "prefix": "dev_TestPhone001.",
+            "result": {
+                "error": "taken"
+            },
+            "problem": {
+                "collection": "notes",
+                "id": "dev_TestPhone001.n_1",
+                "local_id": "n_1",
+                "code": "taken",
+                "message": null,
+                "words": "Something else on the server already has this name, so it wasn't kept."
+            }
+        }
+    ]
+}

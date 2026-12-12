@@ -29,6 +29,7 @@ const load = (rel) => import(pathToFileURL(join(CONNECT, rel)).href);
 const box = await load('src/box.mjs');
 const auth = await load('src/auth.mjs');
 const store = await load('src/store.mjs');
+const { makeErrors, checkErrors } = await import('./errors.mjs');
 
 const b64u = (b) => Buffer.from(b).toString('base64url');
 const unb64u = (s) => Buffer.from(s, 'base64url');
@@ -277,7 +278,11 @@ function checkSigning(v, label) {
   return n;
 }
 
-const FOLDERS = { box: { make: makeBox, check: checkBox }, signing: { make: makeSigning, check: checkSigning } };
+const FOLDERS = {
+  box: { make: makeBox, check: checkBox },
+  signing: { make: makeSigning, check: checkSigning },
+  errors: { make: () => makeErrors(CONNECT, source), check: (v, label) => checkErrors(v, label, CONNECT) },
+};
 
 if (CHECK) {
   let total = 0;
@@ -288,7 +293,7 @@ if (CHECK) {
         console.log(`${folder}/${who}.json: not there yet`);
         continue;
       }
-      const n = f.check(readJson(p), `${folder}/${who}.json`);
+      const n = await f.check(readJson(p), `${folder}/${who}.json`);
       console.log(`${folder}/${who}.json: ${n} checks agree with Node`);
       total += n;
     }
@@ -296,11 +301,11 @@ if (CHECK) {
   console.log(`All ${total} checks agree.`);
 } else {
   for (const [folder, f] of Object.entries(FOLDERS)) {
-    const v = f.make();
+    const v = await f.make();
     writeJson(join(VECTORS, folder, 'node.json'), v);
     console.log(`wrote vectors/${folder}/node.json`);
   }
   // a fresh copy must check, or something is wrong with the writer itself
-  for (const [folder, f] of Object.entries(FOLDERS)) f.check(readJson(join(VECTORS, folder, 'node.json')), folder);
+  for (const [folder, f] of Object.entries(FOLDERS)) await f.check(readJson(join(VECTORS, folder, 'node.json')), folder);
   console.log('Every new vector checks against Node.');
 }
