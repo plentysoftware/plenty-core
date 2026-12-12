@@ -1,0 +1,29 @@
+# A sample app made only of plenty-ui pieces (plan, Phase 4: "a sample app made only of plenty-ui pieces passes the
+# screens check"). Its own workspace: it builds against Slint's screen-reader branch (the pinned tarball in
+# ~/plenty/trial-deps, as chosen in the toolkit trial) until those changes are released.
+[package]
+name = "plenty-sample"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+plenty-ui = { path = "../../crates/plenty-ui" }
+slint = { path = "/home/plentydev/plenty/trial-deps/slint-a11y-a7e339888/api/rs/slint", default-features = false, features = ["std", "compat-1-2", "backend-android-activity-06", "accessibility", "renderer-femtovg"] }
+
+[build-dependencies]
+slint-build = { path = "/home/plentydev/plenty/trial-deps/slint-a11y-a7e339888/api/rs/build" }
+plenty-ui = { path = "../../crates/plenty-ui" }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[workspace]

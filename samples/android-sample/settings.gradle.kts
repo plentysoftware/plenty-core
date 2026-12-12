@@ -1,0 +1,17 @@
+// The Android wrapper for the plenty-ui sample. No code of its own: Android's NativeActivity starts the Rust library
+// (built by `cargo ndk` into ../plenty-sample/jniLibs). In apps this is plenty-shell's job.
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "plenty-sample"
+include(":app")

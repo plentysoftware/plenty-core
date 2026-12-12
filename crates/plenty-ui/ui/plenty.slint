@@ -1,0 +1,519 @@
+// The Plenty look as Slint pieces (docs/PLENTY-CORE.md §12; the Standard's §5 to §8 and §13). Apps import this
+// file and build their screens only from these. Colours, sizes and corners come from PlentyTheme, which the app
+// sets from plenty_ui::theme::Theme. Every piece is at least the touch size and labelled for screen readers; text
+// inside a labelled piece is hidden from them (it's in the label).
+import { ScrollView } from "std-widgets.slint";
+
+export global PlentyTheme {
+    in-out property <color> page: #000000;
+    in-out property <color> card: #1C1C1E;
+    in-out property <color> text: #F2F5F9;
+    in-out property <color> quiet: #A8B0BD;
+    in-out property <color> bar: #0F1F3A;
+    in-out property <color> on-bar: #FFFFFF;
+    in-out property <color> accent: #2FBF71;
+    in-out property <color> on-accent: #000000;
+    in-out property <color> text-accent: #2FBF71;
+    in-out property <color> danger: #FF6B6B;
+    // corner factor: 0 square .. 1.4 extra
+    in-out property <float> corner: 1;
+    // space factor: 0.75 compact, 1 normal, 1.3 roomy
+    in-out property <float> space: 1;
+    in-out property <length> touch: 48px;
+    in-out property <bool> bold: false;
+    in-out property <bool> reduce-motion: false;
+    // the status bar's height, so the top bar's colour goes behind it
+    in-out property <length> inset-top: 0px;
+    in-out property <length> inset-bottom: 0px;
+    out property <length> bar-corner: 24px * corner;
+    out property <length> card-corner: 20px * corner;
+    out property <length> gap: 12px * space;
+    out property <int> weight: bold ? 700 : 400;
+}
+
+// A round icon button: the touch size, with a spoken label.
+export component IconButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <color> tint: PlentyTheme.on-bar;
+    callback clicked;
+    width: PlentyTheme.touch;
+    height: PlentyTheme.touch;
+    border-radius: self.width / 2;
+    background: area.pressed ? #ffffff30 : transparent;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { clicked(); }
+    Image { source: icon; colorize: root.tint; width: 24px; height: 24px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+    area := TouchArea { clicked => { root.clicked(); } }
+}
+
+// The search bar that sits in the top bar.
+export component SearchBar inherits Rectangle {
+    in property <string> hint;
+    in-out property <string> text;
+    callback edited(string);
+    height: PlentyTheme.touch;
+    border-radius: self.height / 2;
+    background: #ffffff2e;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 8px;
+        Image { source: @image-url("icons/search.svg"); colorize: #ffffffcc; width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        input := TextInput {
+            text <=> root.text;
+            color: PlentyTheme.on-bar;
+            font-size: 1.214rem;
+            vertical-alignment: center;
+            single-line: true;
+            accessible-label: root.hint;
+            accessible-placeholder-text: root.hint;
+            edited => { root.edited(self.text); }
+        }
+    }
+    if root.text == "": Text { x: 44px; text: root.hint; color: #ffffffcc; font-size: 1.214rem; vertical-alignment: center; height: parent.height; accessible-role: none; }
+}
+
+// The top bar: the app colour edge to edge, behind the status bar, with curved bottom corners. The title on the left
+// (a back arrow before it on a sub-screen); the screen's icons go in as children, the Settings cog last.
+export component TopBar inherits Rectangle {
+    in property <string> title;
+    in property <bool> back;
+    in property <bool> searchable;
+    in property <string> search-hint: "Search";
+    in-out property <string> search;
+    callback go-back;
+    callback searched(string);
+    vertical-stretch: 0;
+    background: PlentyTheme.bar;
+    border-bottom-left-radius: PlentyTheme.bar-corner;
+    border-bottom-right-radius: PlentyTheme.bar-corner;
+    VerticalLayout {
+        padding-top: PlentyTheme.inset-top;
+        padding-bottom: 8px;
+        HorizontalLayout {
+            padding-left: root.back ? 4px : 16px;
+            padding-right: 4px;
+            if root.back: IconButton { icon: @image-url("icons/back.svg"); label: "Back"; clicked => { root.go-back(); } }
+            Text { text: root.title; color: PlentyTheme.on-bar; font-size: 1.571rem; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            @children
+        }
+        if root.searchable: HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            SearchBar { hint: root.search-hint; text <=> root.search; edited(t) => { root.searched(t); } }
+        }
+    }
+}
+
+export struct Tab { label: string, icon: image }
+
+// The bottom bar: 3 to 5 tabs, each with an icon and a label; the tab you're on has a filled pill behind its icon.
+export component BottomBar inherits Rectangle {
+    in property <[Tab]> tabs;
+    in-out property <int> current;
+    in property <bool> labels-always: true;
+    callback chosen(int);
+    vertical-stretch: 0;
+    background: PlentyTheme.bar;
+    border-top-left-radius: PlentyTheme.bar-corner;
+    border-top-right-radius: PlentyTheme.bar-corner;
+    HorizontalLayout {
+        padding-top: 8px;
+        padding-bottom: 8px + PlentyTheme.inset-bottom;
+        for t[i] in root.tabs: Rectangle {
+            horizontal-stretch: 1;
+            min-height: PlentyTheme.touch;
+            accessible-role: tab;
+            accessible-label: t.label;
+            accessible-checkable: true;
+            accessible-checked: root.current == i;
+            accessible-action-default => { root.current = i; root.chosen(i); }
+            VerticalLayout {
+                alignment: center;
+                spacing: 4px;
+                HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 56px;
+                        height: 30px;
+                        border-radius: 15px;
+                        background: root.current == i ? PlentyTheme.accent : transparent;
+                        Image { source: t.icon; width: 22px; height: 22px; colorize: root.current == i ? PlentyTheme.on-accent : PlentyTheme.on-bar; accessible-role: none; }
+                    }
+                }
+                if root.labels-always || root.current == i: Text { text: t.label; color: PlentyTheme.on-bar; font-size: 0.929rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }
+            }
+            TouchArea { clicked => { root.current = i; root.chosen(i); } }
+        }
+    }
+}
+
+// A rounded card on the page.
+export component Card inherits Rectangle {
+    background: PlentyTheme.card;
+    border-radius: PlentyTheme.card-corner;
+    VerticalLayout {
+        @children
+    }
+}
+
+// A row in a card or list: an optional icon (in the accent), the label with a line under it, a value, and › when it
+// opens something. Spoken as one button: "label, value".
+export component Row inherits Rectangle {
+    in property <image> icon;
+    in property <bool> has-icon;
+    in property <string> label;
+    in property <string> line;
+    in property <string> value;
+    in property <bool> opens;
+    callback clicked;
+    min-height: max(56px, 3.4rem);
+    accessible-role: button;
+    accessible-label: (value == "" ? label : label + ", " + value) + (line == "" ? "" : ". " + line);
+    accessible-action-default => { clicked(); }
+    background: area.pressed ? #80808020 : transparent;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 8px * PlentyTheme.space;
+        padding-bottom: 8px * PlentyTheme.space;
+        spacing: 12px;
+        if root.has-icon: Image { source: root.icon; colorize: PlentyTheme.text-accent; width: 24px; height: 24px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: root.label; color: PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; accessible-role: none; }
+            if root.line != "": Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; accessible-role: none; }
+        }
+        if root.value != "": Text { text: root.value; color: PlentyTheme.text-accent; font-size: 1.143rem; vertical-alignment: center; accessible-role: none; }
+        if root.opens: Image { source: @image-url("icons/chevron.svg"); colorize: PlentyTheme.quiet; width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
+    }
+    area := TouchArea { clicked => { root.clicked(); } }
+}
+
+// A switch in the accent: on is filled, off is outlined; spoken as a switch with its state.
+export component Switch inherits Rectangle {
+    in-out property <bool> on;
+    in property <string> label;
+    callback toggled(bool);
+    width: 56px;
+    height: PlentyTheme.touch;
+    accessible-role: switch;
+    accessible-label: label;
+    accessible-checkable: true;
+    accessible-checked: on;
+    accessible-action-default => { on = !on; toggled(on); }
+    Rectangle {
+        width: 52px;
+        height: 30px;
+        y: (parent.height - self.height) / 2;
+        border-radius: 15px;
+        background: root.on ? PlentyTheme.accent : transparent;
+        border-width: root.on ? 0 : 2px;
+        border-color: PlentyTheme.quiet;
+        Rectangle {
+            width: root.on ? 22px : 16px;
+            height: self.width;
+            border-radius: self.width / 2;
+            x: root.on ? parent.width - self.width - 4px : 7px;
+            y: (parent.height - self.height) / 2;
+            background: root.on ? PlentyTheme.on-accent : PlentyTheme.quiet;
+            animate x { duration: PlentyTheme.reduce-motion ? 0ms : 120ms; }
+        }
+    }
+    TouchArea { clicked => { root.on = !root.on; root.toggled(root.on); } }
+}
+
+// A row with a switch at its end: the whole row toggles it.
+export component SwitchRow inherits Rectangle {
+    in property <string> label;
+    in property <string> line;
+    in-out property <bool> on;
+    callback toggled(bool);
+    min-height: max(56px, 3.4rem);
+    accessible-role: switch;
+    accessible-label: line == "" ? label : label + ". " + line;
+    accessible-checkable: true;
+    accessible-checked: on;
+    accessible-action-default => { on = !on; toggled(on); }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 12px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: root.label; color: PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; accessible-role: none; }
+            if root.line != "": Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; accessible-role: none; }
+        }
+        Switch { on <=> root.on; label: root.label; accessible-role: none; toggled(v) => { root.toggled(v); } }
+    }
+    TouchArea { clicked => { root.on = !root.on; root.toggled(root.on); } }
+}
+
+// A button. Main: filled in the accent. Otherwise outlined. Danger: red words, never a red filled button.
+export component Button inherits Rectangle {
+    in property <string> label;
+    in property <bool> main;
+    in property <bool> danger;
+    callback clicked;
+    min-height: PlentyTheme.touch;
+    min-width: 96px;
+    border-radius: self.height / 2;
+    background: main ? (area.pressed ? PlentyTheme.accent.darker(0.15) : PlentyTheme.accent) : (area.pressed ? #80808030 : transparent);
+    border-width: main || danger ? 0 : 1.5px;
+    border-color: PlentyTheme.text-accent;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { clicked(); }
+    HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        Text { text: root.label; color: root.main ? PlentyTheme.on-accent : root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.143rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; accessible-role: none; }
+    }
+    area := TouchArea { clicked => { root.clicked(); } }
+}
+
+// The main action: a round + in the accent, bottom right above the bar.
+export component MainAction inherits Rectangle {
+    in property <string> label;
+    in property <image> icon: @image-url("icons/plus.svg");
+    callback clicked;
+    width: 64px;
+    height: 64px;
+    border-radius: 32px * min(1, PlentyTheme.corner + 0.3);
+    background: area.pressed ? PlentyTheme.accent.darker(0.15) : PlentyTheme.accent;
+    drop-shadow-blur: 8px;
+    drop-shadow-color: #00000060;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { clicked(); }
+    Image { source: root.icon; colorize: PlentyTheme.on-accent; width: 28px; height: 28px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+    area := TouchArea { clicked => { root.clicked(); } }
+}
+
+// A filter chip: chosen is filled. As wide as its words.
+export component Chip inherits Rectangle {
+    in property <string> label;
+    in property <bool> chosen;
+    callback clicked;
+    min-height: PlentyTheme.touch;
+    horizontal-stretch: 0;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-checkable: true;
+    accessible-checked: chosen;
+    accessible-action-default => { clicked(); }
+    HorizontalLayout {
+        padding-top: (PlentyTheme.touch - 34px) / 2;
+        padding-bottom: (PlentyTheme.touch - 34px) / 2;
+        Rectangle {
+            border-radius: 17px;
+            background: root.chosen ? PlentyTheme.accent : PlentyTheme.card;
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                Text { text: root.label; color: root.chosen ? PlentyTheme.on-accent : PlentyTheme.text; font-size: 1.071rem; vertical-alignment: center; accessible-role: none; }
+            }
+        }
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+// A text box: the label above, the hint inside, the problem under it in plain words.
+export component TextBox inherits VerticalLayout {
+    in property <string> label;
+    in property <string> hint;
+    in property <string> problem;
+    in property <InputType> input-type: InputType.text;
+    in-out property <string> text;
+    callback edited(string);
+    spacing: 6px;
+    if root.label != "": Text { text: root.label; color: PlentyTheme.quiet; font-size: 1.0rem; accessible-role: none; }
+    Rectangle {
+        min-height: PlentyTheme.touch;
+        border-radius: 12px * PlentyTheme.corner;
+        border-width: 1.5px;
+        border-color: root.problem != "" ? PlentyTheme.danger : field.has-focus ? PlentyTheme.text-accent : PlentyTheme.quiet;
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 14px;
+            field := TextInput {
+                text <=> root.text;
+                input-type: root.input-type;
+                color: PlentyTheme.text;
+                font-size: 1.214rem;
+                vertical-alignment: center;
+                single-line: true;
+                accessible-label: root.label != "" ? root.label : root.hint;
+                accessible-placeholder-text: root.hint;
+                edited => { root.edited(self.text); }
+            }
+        }
+        if root.text == "": Text { x: 14px; text: root.hint; color: PlentyTheme.quiet; font-size: 1.214rem; vertical-alignment: center; height: parent.height; accessible-role: none; }
+    }
+    if root.problem != "": Text { text: root.problem; color: PlentyTheme.danger; font-size: 1.0rem; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: assertive; }
+}
+
+// A Plenty dialog: a title, what's in it (children), and its buttons at the bottom right: Cancel outlined, the main
+// one filled. The page behind is dimmed and can't be touched.
+export component Dialog inherits Rectangle {
+    in property <string> title;
+    in property <string> main-label: "OK";
+    in property <string> cancel-label: "Cancel";
+    in property <bool> main-danger;
+    callback main();
+    callback cancel();
+    background: #00000099;
+    TouchArea { }
+    Rectangle {
+        x: 24px;
+        width: parent.width - 48px;
+        y: (parent.height - self.height) / 2;
+        height: min(box.preferred-height, parent.height - 48px);
+        background: PlentyTheme.card;
+        border-radius: 24px * PlentyTheme.corner;
+        box := VerticalLayout {
+            padding: 20px;
+            spacing: 12px;
+            Text { text: root.title; color: PlentyTheme.text; font-size: 1.571rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            @children
+            HorizontalLayout {
+                alignment: end;
+                spacing: 12px;
+                if root.cancel-label != "": Button { label: root.cancel-label; clicked => { root.cancel(); } }
+                Button { label: root.main-label; main: !root.main-danger; danger: root.main-danger; clicked => { root.main(); } }
+            }
+        }
+    }
+}
+
+// A choice in a dialog (one of several): spoken as a radio button with its state.
+export component Choice inherits Rectangle {
+    in property <string> label;
+    in property <bool> chosen;
+    callback clicked;
+    min-height: PlentyTheme.touch;
+    accessible-role: radio-button;
+    accessible-label: label;
+    accessible-checkable: true;
+    accessible-checked: chosen;
+    accessible-action-default => { clicked(); }
+    HorizontalLayout {
+        spacing: 12px;
+        Rectangle {
+            width: 24px;
+            height: 24px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 12px;
+            border-width: 2px;
+            border-color: PlentyTheme.text-accent;
+            if root.chosen: Rectangle { width: 12px; height: 12px; border-radius: 6px; background: PlentyTheme.text-accent; }
+        }
+        Text { text: root.label; color: PlentyTheme.text; font-size: 1.214rem; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: none; }
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+// The short "done" line at the bottom, with Undo when the thing can be put back.
+export component Message inherits Rectangle {
+    in property <string> text;
+    in property <bool> can-undo;
+    callback undo();
+    background: PlentyTheme.text;
+    border-radius: 14px * PlentyTheme.corner;
+    min-height: PlentyTheme.touch;
+    accessible-role: AccessibleRole.text;
+    accessible-label: text;
+    accessible-live-region: polite;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 4px;
+        Text { text: root.text; color: PlentyTheme.page; font-size: 1.071rem; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: none; }
+        if root.can-undo: Rectangle {
+            min-width: 72px;
+            min-height: PlentyTheme.touch;
+            accessible-role: button;
+            accessible-label: "Undo";
+            accessible-action-default => { root.undo(); }
+            Text { text: "Undo"; color: PlentyTheme.accent; font-size: 1.071rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+            TouchArea { clicked => { root.undo(); } }
+        }
+    }
+}
+
+// An empty screen: what goes there in one line, and one button to add it.
+export component EmptyScreen inherits VerticalLayout {
+    in property <string> line;
+    in property <string> button;
+    callback add();
+    alignment: center;
+    spacing: 16px;
+    padding: 24px;
+    Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.214rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+    if root.button != "": HorizontalLayout {
+        alignment: center;
+        Button { label: root.button; main: true; clicked => { root.add(); } }
+    }
+}
+
+// A section title above a card (Settings, a form): in the accent, readable on the page.
+export component SectionTitle inherits Text {
+    color: PlentyTheme.text-accent;
+    font-size: 1.0rem;
+    font-weight: 700;
+    wrap: word-wrap;
+    accessible-role: AccessibleRole.text;
+}
+
+// A Settings page: the top bar with back and search, a centred header card, then the rows the page gives (children).
+export component SettingsPage inherits Rectangle {
+    in property <string> title: "Settings";
+    in property <string> header;
+    in property <string> header-line;
+    in-out property <string> search;
+    callback go-back;
+    callback searched(string);
+    background: PlentyTheme.page;
+    VerticalLayout {
+        TopBar {
+            title: root.title;
+            back: true;
+            searchable: true;
+            search-hint: "Search settings";
+            search <=> root.search;
+            go-back => { root.go-back(); }
+            searched(t) => { root.searched(t); }
+        }
+        ScrollView {
+            VerticalLayout {
+                alignment: start;
+                padding: PlentyTheme.gap;
+                padding-bottom: PlentyTheme.gap + PlentyTheme.inset-bottom;
+                spacing: PlentyTheme.gap;
+                if root.header != "": Card {
+                    VerticalLayout {
+                        padding: 16px;
+                        Text { text: root.header; color: PlentyTheme.text; font-size: 1.429rem; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; }
+                        if root.header-line != "": Text { text: root.header-line; color: PlentyTheme.quiet; font-size: 1.071rem; horizontal-alignment: center; wrap: word-wrap; }
+                    }
+                }
+                @children
+            }
+        }
+    }
+}
+
+// Every app's window: the page colour, with the status bar's icons kept light over the app-coloured top bar (the
+// window's own background is the bar colour, which the phone reads for the icons). Keeps PlentyTheme's insets in step.
+export component PlentyWindow inherits Window {
+    background: PlentyTheme.bar;
+    init => { PlentyTheme.inset-top = self.safe-area-insets.top; PlentyTheme.inset-bottom = self.safe-area-insets.bottom; }
+    changed safe-area-insets => { PlentyTheme.inset-top = self.safe-area-insets.top; PlentyTheme.inset-bottom = self.safe-area-insets.bottom; }
+    Rectangle {
+        background: PlentyTheme.page;
+        @children
+    }
+}
