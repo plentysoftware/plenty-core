@@ -558,6 +558,67 @@ export component SettingsList inherits VerticalLayout {
                     padding: 16px;
                     Text { text: r.title; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
                 }
+                if r.kind == 6: VerticalLayout {
+                    padding: 12px;
+                    accessible-role: none;
+                    Rectangle {
+                        border-radius: 18px;
+                        border-width: 1px;
+                        border-color: PlentyTheme.quiet;
+                        background: PlentyTheme.page;
+                        clip: true;
+                        VerticalLayout {
+                            Rectangle {
+                                background: PlentyTheme.bar;
+                                border-bottom-left-radius: 18px * PlentyTheme.corner;
+                                border-bottom-right-radius: 18px * PlentyTheme.corner;
+                                VerticalLayout {
+                                    padding: 12px;
+                                    spacing: 8px;
+                                    Text { text: r.title; color: PlentyTheme.on-bar; font-size: 1.143rem; font-weight: 700; }
+                                    Rectangle { height: 28px; border-radius: 14px; background: #ffffff2e; }
+                                }
+                            }
+                            HorizontalLayout {
+                                padding: 10px;
+                                Rectangle {
+                                    background: PlentyTheme.card;
+                                    border-radius: 14px * PlentyTheme.corner;
+                                    HorizontalLayout {
+                                        padding: 10px;
+                                        spacing: 10px;
+                                        Rectangle { width: 32px; height: 32px; border-radius: 16px; background: PlentyTheme.accent; }
+                                        Text { text: r.line; color: PlentyTheme.text; font-size: 0.929rem; vertical-alignment: center; horizontal-stretch: 1; }
+                                        Rectangle {
+                                            border-radius: 14px;
+                                            background: PlentyTheme.accent;
+                                            HorizontalLayout {
+                                                padding-left: 12px;
+                                                padding-right: 12px;
+                                                padding-top: 6px;
+                                                padding-bottom: 6px;
+                                                Text { text: r.value; color: PlentyTheme.on-accent; font-size: 0.857rem; font-weight: 700; vertical-alignment: center; }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                background: PlentyTheme.bar;
+                                border-top-left-radius: 18px * PlentyTheme.corner;
+                                border-top-right-radius: 18px * PlentyTheme.corner;
+                                HorizontalLayout {
+                                    padding: 8px;
+                                    spacing: 32px;
+                                    alignment: center;
+                                    Rectangle { width: 44px; height: 20px; border-radius: 10px; background: PlentyTheme.accent; }
+                                    Rectangle { width: 22px; height: 20px; border-radius: 10px; background: #ffffff55; }
+                                    Rectangle { width: 22px; height: 20px; border-radius: 10px; background: #ffffff55; }
+                                }
+                            }
+                        }
+                    }
+                }
                 if r.kind == 7: VerticalLayout {
                     padding: 18px;
                     spacing: 6px;
