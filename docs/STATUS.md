@@ -8,7 +8,7 @@
 
 ## Where it's at
 
-- **0.2.0 (beta) released** 13 Dec (`v0.2.0`): the engine (store, backup, sync with the server, restore, settings copy, phone-to-phone, folder), tested against the Node server and a Kotlin phone; `plenty-check` test program. Next: Phase 4.
+- **0.3.0 (beta) released** 13 Dec (`v0.3.0`): 0.2.0's engine plus Move over Wi-Fi, `plenty-ui` (theme, region, words, the Slint pieces; sample app on the Pixel 9a) and `plenty-shell`'s Keystore key (checked on the phone). Next: the rest of the shell (notifications, background work, pickers, the family door), the full shared Settings.
 - Computer: Fedora 44, Rust 1.100.1, Java 17 (`~/opt/jdk-17`), Android SDK 36, NDK r30, Node 22; phone **Pixel 9a**. Use `~/.local/bin/android`, never `sdkmanager`.
 - Vectors: 13 folders, 1,186 checks agree; 4 known share differences (Rust follows Node). Kotlin writer on `plenty-apps` branch `core-vectors`.
 - Black-box: `plenty-connect` draft PR #2 (not merged until Declan reviews): 17 of 29 files moved, suite passes both ways; 12 files left.
@@ -33,7 +33,7 @@ _Rule 13 in CLAUDE.md: I decide and keep going; each decision here with its reas
 
 ## Next
 
-1. Phase 4: `plenty-ui` on Slint, `plenty-shell`. Later: 12 black-box files, `protocol/` vectors.
+1. Phase 4: the rest of `plenty-shell`; the full shared Settings in `plenty-ui`. Later: 12 black-box files, `protocol/` vectors.
 
 ## Open questions
 
