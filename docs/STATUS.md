@@ -8,8 +8,8 @@
 
 ## Where it's at
 
-- **0.6.0 (beta) released** 13 Dec (`v0.6.0`): the engine, the Plenty look, the shared screens, and the phone's system parts (Keystore key, background work, notifications, permissions, pickers and folders, QR codes, the family door), every word from the Kotlin, checked on the Pixel 9a.
-- 13 Dec: **the whole stack on the phone**: the sample joined a test server (Node on this computer, reached over USB with `adb reverse`) from its join screen, signing with its Keystore key over the encrypted link, and synced a note; the server shows the person and the note. Pairing, background work (also with the app closed), a picked folder for folder sync, and the family door (two Rust apps asked each other) also ran on it. Since 0.6.0 (13 Dec): Back, notification buttons, sharing a file, join once (the old way), the app stub (`app_hooks!`), import checks, Send once (a long recipe went over the Wi-Fi), the share sheet, contact cards.
+- **0.7.0 (beta) released** 13 Dec (`v0.7.0`): the engine, the Plenty look, the shared screens (Settings, Connect, joining, Move, the share sheet, Send once), and the phone's system parts (Keystore key, background work, notifications, permissions, pickers and folders, QR codes, Back, the family and pairing doors), every word from the Kotlin, each checked on the Pixel 9a.
+- 13 Dec: **the whole stack on the phone**: the sample joined a test server (Node on this computer, reached over USB with `adb reverse`) from its join screen, signing with its Keystore key over the encrypted link, and synced a note; the server shows the person and the note. Pairing, background work (also with the app closed), a picked folder for folder sync, and the family door (two Rust apps asked each other) also ran on it.
 - Computer: Fedora 44, Rust 1.100.1, Java 17 (`~/opt/jdk-17`), Android SDK 36, NDK r30, Node 22; phone **Pixel 9a**. Use `~/.local/bin/android`, never `sdkmanager`.
 - Vectors: 13 folders, 1,186 checks agree; 4 known share differences (Rust follows Node). Kotlin writer on `plenty-apps` branch `core-vectors`. Black-box: `plenty-connect` draft PR #2 (not merged until Declan reviews): 17 of 29 files moved, suite passes both ways; 12 left (paused 13 Dec for the crates: those test server modules from inside).
 
@@ -23,6 +23,7 @@ _Rule 13 in the working notes: I decide and keep going; each decision here with 
 - 13 Dec: HTTP is `ureq` 3 with rustls on **ring** (rustls marks ring as lacking post-quantum exchange; aws-lc-rs needs cmake for Android). Revisit when building for the phone. Rust reads addresses a little more strictly than Java (`10.1`, `user@`): only ever means "use https".
 - 13 Dec: Phone-to-phone and folder sync are tested Rust-to-Kotlin with `tools/interop/kotlin-phone` (the real plenty-apps sync files compiled from the clone; only `ConnectPush.deletes`, in an Android file, is stood in for, same rule). Why: the household must mix old and new phones during the move.
 - 13 Dec: The shell's Java is one Android library (`crates/plenty-shell/android`: `PlentyWorker` so far, WorkManager 2.10.0 as the Kotlin apps use) with R8 keep rules for what Rust calls; notifications use Android's own `Notification.Builder` (no androidx to keep). On the Pixel 9a I allowed the **sample app's** notifications, its camera once, and its access to Documents (where it wrote and removed one test file); all the sample's own, gone when it's uninstalled; no phone setting changed. Why: to prove each piece.
+- 13 Dec: The shared contacts (`PlentyFamily`, `FamilyContacts`) wait for the first of Talk, Contacts, Phone or Messages to be rewritten, then come into Core with the Rust contact model (rule 14). Why: they run on the Contacts app's own contact records; porting them now would guess at that model.
 - 13 Dec: Small crates added, each for a format that needs it: `flate2` (gzip), `zip`, `ureq`+`rustls`, `qrcode` (making QR codes only; pure Rust, MIT/Apache). Region defaults are a table the Kotlin `PlentyFormatDefaults` writes on Java 17 (`vectors/region/`); Android's own locale data may differ (Australia's first day: Sunday here). To check on the phone in Phase 4.
 
 ## Held (waiting for Declan's go)
@@ -33,7 +34,7 @@ _Rule 13 in the working notes: I decide and keep going; each decision here with 
 
 ## Next
 
-1. Welcome back, pair once for the whole phone, the shared contacts (PlentyFamily, FamilyContacts) and calendar bridge; then 0.7.0. Widgets and tiles app by app. Later: the 12 black-box files (they test server modules from inside: each needs redesigning around the API), `protocol/` vectors.
+1. Widgets and tiles, and the shared contacts, app by app (Decisions). Later: the 12 black-box files (they test server modules from inside: each needs redesigning around the API), `protocol/` vectors.
 
 ## Open questions
 
