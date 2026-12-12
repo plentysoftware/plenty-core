@@ -1,0 +1,101 @@
+{
+    "about": "Phone-to-phone sync from the Kotlin shared code (SyncCrypto; sync-engine.md). Pairing: transcript, root key, the six-digit check code, message keys, app key, pair id. Each round: session keys from the app key, a fresh ECDH secret and the hello. Frames: AES-256-GCM, IV = 4 zero bytes then the frame number (8 bytes), AAD = label|number. Keys are vectors/keys.json's.",
+    "source": {
+        "writer": "plenty-apps commons/src/test/kotlin/org/plentysoftware/connect/CoreVectorsTest.kt",
+        "plenty_apps": "af139bb87ed00d40da032d225bbe82c8eabc7199",
+        "java": "17.0.21.1"
+    },
+    "app": "notes",
+    "shower_spki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXE4FDp6qZJikQMg6KM1RUR3nH5YnPZaDsQfVYmbEUAgOrW7iQdDn-0iE1AVsCFSXbKfHuIU5RpxkQ0E81ymUMw",
+    "shower_pkcs8": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgagUxABCGhhSus_vJJQTmYqzi3r8KIlaiYTL3eJkYEqKhRANCAARcTgUOnqpkmKRAyDoozVFRHecflic9loOxB9ViZsRQCA6tbuJB0Of7SITUBWwIVJdsp8e4hTlGnGRDQTzXKZQz",
+    "scanner_spki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEEQ5OS4DGPY78bpLCPrdFD6berb6lcNgzXhH4Q2xUJ5PZvj-J80lH5_D_2A-4dYtGd0qc75tFWm3z4AW3_UhC2w",
+    "scanner_pkcs8": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg3k_5ZP3xKar_CW2jsXQ_tqctgSy2yfEMq62r_TqZzjyhRANCAAQRDk5LgMY9jvxuksI-t0UPpt6tvqVw2DNeEfhDbFQnk9m-P4nzSUfn8P_YD7h1i0Z3Spzvm0VabfPgBbf9SELb",
+    "pairing_secret": "AQIDBAUGBwgJCgsMDQ4PEA",
+    "ecdh_secret": "QPZ_aCtZbAas6X2XzX3AqnOHKvSdsocmxi2ZWFzPk4o",
+    "transcript": "hn-9qTnnUBqddQQ7vFEbVYLeeMXr7Z3-MqQ1s9qY56M",
+    "proof": "-KOaZR-u7Zq2BQpfGJp1ZMiGNF1WR9p81DiSPI_ETSg",
+    "proof_scanner_id": "TestPhone002",
+    "proof_scanner_name": "Bob's phone",
+    "root": "LWpdVdOcxzZe3W6RJKJeNhVQt7Cd_HJu7tMKt_cS78I",
+    "short_code": "763414",
+    "pair_key_shower": "kMusC2fhsN121Xv1z5PlVJevwZJ3dDJVI4C-j-l-MLM",
+    "pair_key_scanner": "BO5YUE6JC8g42_Ph5Fj8bf_o0GMyo3aLSOP2JcLUixQ",
+    "app_key": "o060eq12fpsq3rDWv9TdnlJy1SSPBrvoDLFzolMdkSE",
+    "pair_id": "nxllg3Czxlj895Ti",
+    "discovery_day": 20434,
+    "discovery_phone": "TestPhone001",
+    "discovery_name": "pe71000ec901a",
+    "hint_nonce": "DQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKyw",
+    "hint": "p3I4V-H9PmAiTxe3URpBpg",
+    "session": {
+        "dh_device_pkcs8": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgXzZK0OWItP_yzXcpaugjT1g8FmqhqxhyjIogFA5rkl6hRANCAARIr5Isa2_pdOfFI2PA4-tS11DH8LO6hUqne9zQkb2_jBlZk8OiULPwahwLTM_l3s8P8MGdkOAlRgvGuGoJglMS",
+        "dh_other_spki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE-WWyiiGT0jdAClnuwMs8Fk4lSiOGS7ufO5p9gHiUBeQVhyOT0oy-Zh_02HNA1W-z0pCR8CPRXA1POogsuzbAsQ",
+        "dh": "uzOsi_EspSVruM86J6bNzQPcEXG6H4puWmdtIE6GtPg",
+        "hello1": "CwwNDg8QERITFBUWFxgZGhscHR4fICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj9AQUJDREVGR0hJSg",
+        "nonce_r": "DQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKyw",
+        "eph_r": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAESK-SLGtv6XTnxSNjwOPrUtdQx_CzuoVKp3vc0JG9v4wZWZPDolCz8GocC0zP5d7PD_DBnZDgJUYLxrhqCYJTEg",
+        "transcript": "MahPHffW1j99ra-z2JeBjhcnYvo55FGEV4u58hT-jRA",
+        "i2r": "JllSPOE9OjGQOJcyhdFVmWOQpRrR2wJHvw1IIy-5Rtg",
+        "r2i": "YapAZuST-o7TL31WuTAv0SZsoGYmToTS2ZnkmQwEDBE",
+        "mac_i": "TJxeVFM45y7YYX9X8WeCPcGKneBta7Uy5dDKSii7YHw",
+        "mac_r": "jME89-uMxeg4sPQIUQ4gJqzCuXL2KCptBjDf14H-IVc"
+    },
+    "frames": {
+        "i2r": [
+            {
+                "plain": "{\"hello\":1}",
+                "sealed": "Ib2UPbFnxFsc13CEDduAAaSqHfUSJzDs3UrF"
+            },
+            {
+                "plain": "",
+                "sealed": "5u87I_jPBpH12i4Pa7P6SA"
+            },
+            {
+                "plain": "third frame",
+                "sealed": "qeG9dvYP0SynKkMrawqpz9jXSLpXZ1D5lPld"
+            }
+        ],
+        "r2i": [
+            {
+                "plain": "{\"hello\":1}",
+                "sealed": "NdsmkQNIqE_eVSQVxRXlwkDuNwEXu0vkVN2H"
+            },
+            {
+                "plain": "",
+                "sealed": "wieHvxjO67aWPRbSElg94A"
+            },
+            {
+                "plain": "third frame",
+                "sealed": "E36nsDXUimUahQmIpN0Fy2MJ7j5wVK_dqqVP"
+            }
+        ],
+        "pair-s": [
+            {
+                "plain": "{\"hello\":1}",
+                "sealed": "disohPuWSn65dPDzRarxiNhS-_gOCzCxEn0J"
+            },
+            {
+                "plain": "",
+                "sealed": "Imd7ovNlThfvZyHmgu9MeQ"
+            },
+            {
+                "plain": "third frame",
+                "sealed": "YA_nRskGInlDK9GCc6zb3zk3l8nelV7Pzwjv"
+            }
+        ],
+        "pair-c": [
+            {
+                "plain": "{\"hello\":1}",
+                "sealed": "aCkt-zMvvq079I_c7iz-U7ckHy2_kPHGRipE"
+            },
+            {
+                "plain": "",
+                "sealed": "hrml72HZ1-RLdogPRGw6mw"
+            },
+            {
+                "plain": "third frame",
+                "sealed": "zJqIomSGh9iBAc8ynUOCbuz5xUUWiQ1OEruf"
+            }
+        ]
+    }
+}
