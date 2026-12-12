@@ -1,0 +1,658 @@
+{
+  "about": "Who can see a record (plenty-connect/src/store.mjs canSee): its owner; for the household's own records ('household'), every admin; and anyone its share gives edit or view. admin is an admin, bob and carol are not, stranger isn't on the server. {bob} and {carol} stand for their person ids.",
+  "source": {
+    "writer": "tools/make-vectors/node/make.mjs",
+    "plenty_connect": "94e1cccbee66f3258ae3e3b762dcb2e5e528f4c3",
+    "node": "v22.23.1"
+  },
+  "rows": [
+    {
+      "who": "admin",
+      "owner": "admin",
+      "share": "private",
+      "can_see": true
+    },
+    {
+      "who": "bob",
+      "owner": "admin",
+      "share": "private",
+      "can_see": false
+    },
+    {
+      "who": "carol",
+      "owner": "admin",
+      "share": "private",
+      "can_see": false
+    },
+    {
+      "who": "stranger",
+      "owner": "admin",
+      "share": "private",
+      "can_see": false
+    },
+    {
+      "who": "admin",
+      "owner": "bob",
+      "share": "private",
+      "can_see": false
+    },
+    {
+      "who": "bob",
+      "owner": "bob",
+      "share": "private",
+      "can_see": true
+    },
+    {
+      "who": "carol",
+      "owner": "bob",
+      "share": "private",
+      "can_see": false
+    },
+    {
+      "who": "stranger",
+      "owner": "bob",
+      "share": "private",
+      "can_see": false
+    },
+    {
+      "who": "admin",
+      "owner": "household",
+      "share": "private",
+      "can_see": true
+    },
+    {
+      "who": "bob",
+      "owner": "household",
+      "share": "private",
+      "can_see": false
+    },
+    {
+      "who": "carol",
+      "owner": "household",
+      "share": "private",
+      "can_see": false
+    },
+    {
+      "who": "stranger",
+      "owner": "household",
+      "share": "private",
+      "can_see": false
+    },
+    {
+      "who": "admin",
+      "owner": "admin",
+      "share": "household",
+      "can_see": true
+    },
+    {
+      "who": "bob",
+      "owner": "admin",
+      "share": "household",
+      "can_see": true
+    },
+    {
+      "who": "carol",
+      "owner": "admin",
+      "share": "household",
+      "can_see": true
+    },
+    {
+      "who": "stranger",
+      "owner": "admin",
+      "share": "household",
+      "can_see": true
+    },
+    {
+      "who": "admin",
+      "owner": "bob",
+      "share": "household",
+      "can_see": true
+    },
+    {
+      "who": "bob",
+      "owner": "bob",
+      "share": "household",
+      "can_see": true
+    },
+    {
+      "who": "carol",
+      "owner": "bob",
+      "share": "household",
+      "can_see": true
+    },
+    {
+      "who": "stranger",
+      "owner": "bob",
+      "share": "household",
+      "can_see": true
+    },
+    {
+      "who": "admin",
+      "owner": "household",
+      "share": "household",
+      "can_see": true
+    },
+    {
+      "who": "bob",
+      "owner": "household",
+      "share": "household",
+      "can_see": true
+    },
+    {
+      "who": "carol",
+      "owner": "household",
+      "share": "household",
+      "can_see": true
+    },
+    {
+      "who": "stranger",
+      "owner": "household",
+      "share": "household",
+      "can_see": true
+    },
+    {
+      "who": "admin",
+      "owner": "admin",
+      "share": "household:view",
+      "can_see": true
+    },
+    {
+      "who": "bob",
+      "owner": "admin",
+      "share": "household:view",
+      "can_see": true
+    },
+    {
+      "who": "carol",
+      "owner": "admin",
+      "share": "household:view",
+      "can_see": true
+    },
+    {
+      "who": "stranger",
+      "owner": "admin",
+      "share": "household:view",
+      "can_see": true
+    },
+    {
+      "who": "admin",
+      "owner": "bob",
+      "share": "household:view",
+      "can_see": true
+    },
+    {
+      "who": "bob",
+      "owner": "bob",
+      "share": "household:view",
+      "can_see": true
+    },
+    {
+      "who": "carol",
+      "owner": "bob",
+      "share": "household:view",
+      "can_see": true
+    },
+    {
+      "who": "stranger",
+      "owner": "bob",
+      "share": "household:view",
+      "can_see": true
+    },
+    {
+      "who": "admin",
+      "owner": "household",
+      "share": "household:view",
+      "can_see": true
+    },
+    {
+      "who": "bob",
+      "owner": "household",
+      "share": "household:view",
+      "can_see": true
+    },
+    {
+      "who": "carol",
+      "owner": "household",
+      "share": "household:view",
+      "can_see": true
+    },
+    {
+      "who": "stranger",
+      "owner": "household",
+      "share": "household:view",
+      "can_see": true
+    },
+    {
+      "who": "admin",
+      "owner": "admin",
+      "share": "household:view;{bob}=edit",
+      "can_see": true
+    },
+    {
+      "who": "bob",
+      "owner": "admin",
+      "share": "household:view;{bob}=edit",
+      "can_see": true
+    },
+    {
+      "who": "carol",
+      "owner": "admin",
+      "share": "household:view;{bob}=edit",
+      "can_see": true
+    },
+    {
+      "who": "stranger",
+      "owner": "admin",
+      "share": "household:view;{bob}=edit",
+      "can_see": true
+    },
+    {
+      "who": "admin",
+      "owner": "bob",
+      "share": "household:view;{bob}=edit",
+      "can_see": true
+    },
+    {
+      "who": "bob",
+      "owner": "bob",
+      "share": "household:view;{bob}=edit",
+      "can_see": true
+    },
+    {
+      "who": "carol",
+      "owner": "bob",
+      "share": "household:view;{bob}=edit",
+      "can_see": true
+    },
+    {
+      "who": "stranger",
+      "owner": "bob",
+      "share": "household:view;{bob}=edit",
+      "can_see": true
+    },
+    {
+      "who": "admin",
+      "owner": "household",
+      "share": "household:view;{bob}=edit",
+      "can_see": true
+    },
+    {
+      "who": "bob",
+      "owner": "household",
+      "share": "household:view;{bob}=edit",
+      "can_see": true
+    },
+    {
+      "who": "carol",
+      "owner": "household",
+      "share": "household:view;{bob}=edit",
+      "can_see": true
+    },
+    {
+      "who": "stranger",
+      "owner": "household",
+      "share": "household:view;{bob}=edit",
+      "can_see": true
+    },
+    {
+      "who": "admin",
+      "owner": "admin",
+      "share": "household;{carol}=view",
+      "can_see": true
+    },
+    {
+      "who": "bob",
+      "owner": "admin",
+      "share": "household;{carol}=view",
+      "can_see": true
+    },
+    {
+      "who": "carol",
+      "owner": "admin",
+      "share": "household;{carol}=view",
+      "can_see": true
+    },
+    {
+      "who": "stranger",
+      "owner": "admin",
+      "share": "household;{carol}=view",
+      "can_see": true
+    },
+    {
+      "who": "admin",
+      "owner": "bob",
+      "share": "household;{carol}=view",
+      "can_see": true
+    },
+    {
+      "who": "bob",
+      "owner": "bob",
+      "share": "household;{carol}=view",
+      "can_see": true
+    },
+    {
+      "who": "carol",
+      "owner": "bob",
+      "share": "household;{carol}=view",
+      "can_see": true
+    },
+    {
+      "who": "stranger",
+      "owner": "bob",
+      "share": "household;{carol}=view",
+      "can_see": true
+    },
+    {
+      "who": "admin",
+      "owner": "household",
+      "share": "household;{carol}=view",
+      "can_see": true
+    },
+    {
+      "who": "bob",
+      "owner": "household",
+      "share": "household;{carol}=view",
+      "can_see": true
+    },
+    {
+      "who": "carol",
+      "owner": "household",
+      "share": "household;{carol}=view",
+      "can_see": true
+    },
+    {
+      "who": "stranger",
+      "owner": "household",
+      "share": "household;{carol}=view",
+      "can_see": true
+    },
+    {
+      "who": "admin",
+      "owner": "admin",
+      "share": "people:{bob}=edit",
+      "can_see": true
+    },
+    {
+      "who": "bob",
+      "owner": "admin",
+      "share": "people:{bob}=edit",
+      "can_see": true
+    },
+    {
+      "who": "carol",
+      "owner": "admin",
+      "share": "people:{bob}=edit",
+      "can_see": false
+    },
+    {
+      "who": "stranger",
+      "owner": "admin",
+      "share": "people:{bob}=edit",
+      "can_see": false
+    },
+    {
+      "who": "admin",
+      "owner": "bob",
+      "share": "people:{bob}=edit",
+      "can_see": false
+    },
+    {
+      "who": "bob",
+      "owner": "bob",
+      "share": "people:{bob}=edit",
+      "can_see": true
+    },
+    {
+      "who": "carol",
+      "owner": "bob",
+      "share": "people:{bob}=edit",
+      "can_see": false
+    },
+    {
+      "who": "stranger",
+      "owner": "bob",
+      "share": "people:{bob}=edit",
+      "can_see": false
+    },
+    {
+      "who": "admin",
+      "owner": "household",
+      "share": "people:{bob}=edit",
+      "can_see": true
+    },
+    {
+      "who": "bob",
+      "owner": "household",
+      "share": "people:{bob}=edit",
+      "can_see": true
+    },
+    {
+      "who": "carol",
+      "owner": "household",
+      "share": "people:{bob}=edit",
+      "can_see": false
+    },
+    {
+      "who": "stranger",
+      "owner": "household",
+      "share": "people:{bob}=edit",
+      "can_see": false
+    },
+    {
+      "who": "admin",
+      "owner": "admin",
+      "share": "people:{bob}=view,{carol}=edit",
+      "can_see": true
+    },
+    {
+      "who": "bob",
+      "owner": "admin",
+      "share": "people:{bob}=view,{carol}=edit",
+      "can_see": true
+    },
+    {
+      "who": "carol",
+      "owner": "admin",
+      "share": "people:{bob}=view,{carol}=edit",
+      "can_see": true
+    },
+    {
+      "who": "stranger",
+      "owner": "admin",
+      "share": "people:{bob}=view,{carol}=edit",
+      "can_see": false
+    },
+    {
+      "who": "admin",
+      "owner": "bob",
+      "share": "people:{bob}=view,{carol}=edit",
+      "can_see": false
+    },
+    {
+      "who": "bob",
+      "owner": "bob",
+      "share": "people:{bob}=view,{carol}=edit",
+      "can_see": true
+    },
+    {
+      "who": "carol",
+      "owner": "bob",
+      "share": "people:{bob}=view,{carol}=edit",
+      "can_see": true
+    },
+    {
+      "who": "stranger",
+      "owner": "bob",
+      "share": "people:{bob}=view,{carol}=edit",
+      "can_see": false
+    },
+    {
+      "who": "admin",
+      "owner": "household",
+      "share": "people:{bob}=view,{carol}=edit",
+      "can_see": true
+    },
+    {
+      "who": "bob",
+      "owner": "household",
+      "share": "people:{bob}=view,{carol}=edit",
+      "can_see": true
+    },
+    {
+      "who": "carol",
+      "owner": "household",
+      "share": "people:{bob}=view,{carol}=edit",
+      "can_see": true
+    },
+    {
+      "who": "stranger",
+      "owner": "household",
+      "share": "people:{bob}=view,{carol}=edit",
+      "can_see": false
+    },
+    {
+      "who": "admin",
+      "owner": "admin",
+      "share": "people:{carol}",
+      "can_see": true
+    },
+    {
+      "who": "bob",
+      "owner": "admin",
+      "share": "people:{carol}",
+      "can_see": false
+    },
+    {
+      "who": "carol",
+      "owner": "admin",
+      "share": "people:{carol}",
+      "can_see": true
+    },
+    {
+      "who": "stranger",
+      "owner": "admin",
+      "share": "people:{carol}",
+      "can_see": false
+    },
+    {
+      "who": "admin",
+      "owner": "bob",
+      "share": "people:{carol}",
+      "can_see": false
+    },
+    {
+      "who": "bob",
+      "owner": "bob",
+      "share": "people:{carol}",
+      "can_see": true
+    },
+    {
+      "who": "carol",
+      "owner": "bob",
+      "share": "people:{carol}",
+      "can_see": true
+    },
+    {
+      "who": "stranger",
+      "owner": "bob",
+      "share": "people:{carol}",
+      "can_see": false
+    },
+    {
+      "who": "admin",
+      "owner": "household",
+      "share": "people:{carol}",
+      "can_see": true
+    },
+    {
+      "who": "bob",
+      "owner": "household",
+      "share": "people:{carol}",
+      "can_see": false
+    },
+    {
+      "who": "carol",
+      "owner": "household",
+      "share": "people:{carol}",
+      "can_see": true
+    },
+    {
+      "who": "stranger",
+      "owner": "household",
+      "share": "people:{carol}",
+      "can_see": false
+    },
+    {
+      "who": "admin",
+      "owner": "admin",
+      "share": "people:",
+      "can_see": true
+    },
+    {
+      "who": "bob",
+      "owner": "admin",
+      "share": "people:",
+      "can_see": false
+    },
+    {
+      "who": "carol",
+      "owner": "admin",
+      "share": "people:",
+      "can_see": false
+    },
+    {
+      "who": "stranger",
+      "owner": "admin",
+      "share": "people:",
+      "can_see": false
+    },
+    {
+      "who": "admin",
+      "owner": "bob",
+      "share": "people:",
+      "can_see": false
+    },
+    {
+      "who": "bob",
+      "owner": "bob",
+      "share": "people:",
+      "can_see": true
+    },
+    {
+      "who": "carol",
+      "owner": "bob",
+      "share": "people:",
+      "can_see": false
+    },
+    {
+      "who": "stranger",
+      "owner": "bob",
+      "share": "people:",
+      "can_see": false
+    },
+    {
+      "who": "admin",
+      "owner": "household",
+      "share": "people:",
+      "can_see": true
+    },
+    {
+      "who": "bob",
+      "owner": "household",
+      "share": "people:",
+      "can_see": false
+    },
+    {
+      "who": "carol",
+      "owner": "household",
+      "share": "people:",
+      "can_see": false
+    },
+    {
+      "who": "stranger",
+      "owner": "household",
+      "share": "people:",
+      "can_see": false
+    }
+  ]
+}
