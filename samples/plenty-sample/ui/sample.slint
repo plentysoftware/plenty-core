@@ -92,6 +92,11 @@ export component SampleWindow inherits PlentyWindow {
     callback colour-brightness-moved(float);
     callback colour-code-typed(string);
     callback colour-use();
+    in property <string> check-title;
+    in property <string> check-body;
+    in property <string> check-yes;
+    in property <string> check-no;
+    callback check-answer(bool);
     callback settings-tapped(int, int);
     callback settings-toggled(int, int, bool);
     callback settings-back();
@@ -235,6 +240,14 @@ export component SampleWindow inherits PlentyWindow {
         main => { root.bin-put-back(root.bin-chosen); root.dialog = 0; }
         other => { root.bin-delete(root.bin-chosen); root.dialog = 0; }
         cancel => { root.dialog = 0; }
+    }
+    if root.dialog == 8: Dialog {
+        title: root.check-title;
+        main-label: root.check-yes;
+        cancel-label: root.check-no;
+        Text { text: root.check-body; color: PlentyTheme.text; font-size: 1.143rem; wrap: word-wrap; }
+        main => { root.dialog = 0; root.check-answer(true); }
+        cancel => { root.dialog = 0; root.check-answer(false); }
     }
     if root.dialog == 7: Dialog {
         title: root.colour-title;

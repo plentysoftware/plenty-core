@@ -12,6 +12,8 @@ pub struct State {
     pub hide_screens: bool,
     pub stack: Vec<String>,
     pub query: String,
+    /// Phones paired in this run.
+    pub paired: Vec<String>,
     /// What the real Plenty Connect client says, for the Plenty Connect page.
     pub connect: Option<settings::Connect>,
     /// The choice row a dialog is open for: (key, its options' values).
@@ -23,7 +25,7 @@ pub fn app() -> App {
         name: "Plenty sample".into(),
         description: "How it looks and works".into(),
         connect: true,
-        other_sync: false,
+        other_sync: true,
         backups: true,
         bin: true,
         own: vec![],
@@ -38,7 +40,7 @@ pub fn app() -> App {
 
 impl State {
     pub fn new() -> State {
-        State { choices: Choices::default(), region: region::Choices::default(), switch_marks: false, hide_screens: false, stack: Vec::new(), query: String::new(), connect: None, choosing: None }
+        State { choices: Choices::default(), region: region::Choices::default(), switch_marks: false, hide_screens: false, stack: Vec::new(), query: String::new(), paired: Vec::new(), connect: None, choosing: None }
     }
 
     /// The page on top.
@@ -47,7 +49,7 @@ impl State {
             let mut all = vec![settings::main(&app())];
             let keep = self.stack.clone();
             for id in [settings::ids::CONNECT, settings::ids::MAKE_IT_YOURS, settings::ids::ACCESSIBILITY, settings::ids::LANGUAGE, settings::ids::FORMAT, settings::ids::PRIVACY, settings::ids::ABOUT, settings::ids::YOUR_DATA] {
-                let s = State { stack: vec![id.to_string()], query: String::new(), connect: self.connect.clone(), choosing: None, region: self.region.clone(), choices: self.choices.clone(), switch_marks: self.switch_marks, hide_screens: self.hide_screens };
+                let s = State { stack: vec![id.to_string()], query: String::new(), paired: self.paired.clone(), connect: self.connect.clone(), choosing: None, region: self.region.clone(), choices: self.choices.clone(), switch_marks: self.switch_marks, hide_screens: self.hide_screens };
                 all.push(s.page());
             }
             let _ = keep;
@@ -65,6 +67,27 @@ impl State {
             settings::ids::ABOUT => settings::about(&app, "GPL-3.0", &["Slint"]),
             settings::ids::YOUR_DATA => settings::your_data(vec![]),
             "move" => settings::move_page("Plenty sample", true),
+            "pair" => settings::pair_page("Plenty sample"),
+            settings::ids::OTHER_SYNC | settings::PHONE | settings::FOLDER => {
+                let o = settings::OtherSync {
+                    app: "Plenty sample".into(),
+                    phone: true,
+                    folder: true,
+                    paired: self.paired.iter().map(|n| settings::Paired { name: n.clone(), last: 0, problem: None }).collect(),
+                    running: false,
+                    folder_name: None,
+                    lock: "backup".into(),
+                    folder_last: 0,
+                    folder_problem: None,
+                    every: 15,
+                    now: 0,
+                };
+                match id {
+                    settings::PHONE => settings::phone_sync(&o),
+                    settings::FOLDER => settings::folder_sync(&o),
+                    _ => settings::other_sync(&o),
+                }
+            }
             settings::ids::CONNECT => settings::connect(&self.connect.clone().unwrap_or(settings::Connect {
                 description: None,
                 note: None,

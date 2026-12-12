@@ -6,6 +6,7 @@ use std::rc::Rc;
 mod connect;
 mod moving;
 mod picking;
+mod pairing;
 mod settings;
 
 use plenty_ui::settings::{Row, Value};
@@ -168,6 +169,20 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     show_settings(&w, &st.borrow());
                 }
                 Some(Row::Action { id: "move_nearby", .. }) => moving::send(&w),
+                Some(Row::Action { id: "open_phone", .. }) => {
+                    st.borrow_mut().stack.push(plenty_ui::settings::PHONE.into());
+                    show_settings(&w, &st.borrow());
+                }
+                Some(Row::Action { id: "open_folder", .. }) => {
+                    st.borrow_mut().stack.push(plenty_ui::settings::FOLDER.into());
+                    show_settings(&w, &st.borrow());
+                }
+                Some(Row::Action { id: "pair", .. }) => {
+                    st.borrow_mut().stack.push("pair".into());
+                    show_settings(&w, &st.borrow());
+                }
+                Some(Row::Action { id: "pair_show", .. }) => pairing::show(&w),
+                Some(Row::Action { id: "pair_scan", .. }) => pairing::scan(&w, &st),
                 Some(Row::Colour { title, key, palette, chosen, .. }) => picking::open(&w, &title, key, &palette, chosen),
                 Some(Row::Action { id: "move_scan", .. }) => moving::receive(&w),
                 Some(_) => w.set_message("Not in the sample".into()),
