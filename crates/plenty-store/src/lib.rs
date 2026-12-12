@@ -21,7 +21,7 @@ use std::sync::{Mutex, MutexGuard};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use plenty_model::record::{Change, Record};
-use plenty_model::source::{FileHash, Ledger, Pending, SourceError, SyncSource};
+use plenty_model::source::{FileHash, Ledger, Pending, RestoreApp, SourceError, SyncSource};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
@@ -312,6 +312,16 @@ impl Store {
         Ok(())
     }
 
+    /// Notes that a record is on the server at `rev` exactly as it is here (restore moved it): nothing to send.
+    pub fn mark_sent(&self, collection: &str, id: &str, rev: i64) -> Result<(), StoreError> {
+        let db = self.db();
+        db.execute(
+            "UPDATE records SET rev = ?3, sent = changed WHERE coll = ?1 AND id = ?2",
+            params![collection, id, rev],
+        )?;
+        Ok(())
+    }
+
     /// Whether a file is kept here.
     pub fn has_file(&self, hash: &FileHash) -> bool {
         self.file_path(hash).is_file()
@@ -425,6 +435,57 @@ impl SyncSource for Store {
             .ok()
             .flatten()
             .is_some_and(|s| s.here_only)
+    }
+}
+
+/// A store's restore: each thing is made again under this install's name with its data and sharing, and counts as
+/// already on the server once it's moved. `prefix` is this install's (`dev_abcdefgh.`).
+pub struct StoreRestore<'a> {
+    /// The store.
+    pub store: &'a Store,
+    /// This install's record id start.
+    pub prefix: String,
+    /// The collections, parents first.
+    pub collections: Vec<String>,
+}
+
+impl RestoreApp for StoreRestore<'_> {
+    fn restore_collections(&self) -> Vec<String> {
+        self.collections.clone()
+    }
+
+    fn is_here(&self, record: &Record, _local_id: &str) -> bool {
+        self.store
+            .get(&record.c, &record.id)
+            .ok()
+            .flatten()
+            .is_some()
+    }
+
+    fn restore(&self, record: &Record) -> Option<String> {
+        // an old install's id is "<its 12-character device id>.<local id>"; this install's own needs no change
+        let local = match record.id.strip_prefix(&self.prefix) {
+            Some(l) => l.to_string(),
+            None => record.id.get(13..)?.to_string(),
+        };
+        let id = format!("{}{local}", self.prefix);
+        self.store
+            .put(&record.c, &id, record.data.clone(), 0)
+            .ok()?;
+        self.store.set_share(&record.c, &id, &record.share).ok()?;
+        Some(local)
+    }
+
+    fn moved(&self, collection: &str, id: &str, rev: i64) {
+        let _ = self.store.mark_sent(collection, id, rev);
+    }
+
+    fn discard(&self, record: &Record, local_id: &str) {
+        let db = self.store.db();
+        let _ = db.execute(
+            "DELETE FROM records WHERE coll = ?1 AND id = ?2",
+            params![record.c, format!("{}{local_id}", self.prefix)],
+        );
     }
 }
 

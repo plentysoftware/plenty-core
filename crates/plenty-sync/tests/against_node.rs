@@ -160,11 +160,19 @@ fn start() -> Option<Server> {
 }
 
 fn invite(s: &Server) -> JoinLink {
+    invite_for(s, None)
+}
+
+fn invite_for(s: &Server, person: Option<&str>) -> JoinLink {
+    let req = match person {
+        Some(p) => json!({ "person": p }),
+        None => json!({}),
+    };
     let (status, body, _) = web(
         &agent(),
         "POST",
         &format!("{}/api/v1/web/invite", s.base),
-        Some(json!({})),
+        Some(req),
         &[("Cookie", &s.cookie), ("Origin", &s.base)],
     );
     assert_eq!(status, 200, "{body}");
@@ -172,12 +180,20 @@ fn invite(s: &Server) -> JoinLink {
 }
 
 fn phone(app: &str, dir: &std::path::Path) -> (Client, Arc<Store>) {
+    phone_in(app, dir, None)
+}
+
+fn phone_in(app: &str, dir: &std::path::Path, group: Option<&str>) -> (Client, Arc<Store>) {
     let store = Arc::new(Store::open(dir).unwrap());
+    let install: String = plenty_crypto::keys::random_bytes(8)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
     let info = AppInfo {
         app: app.into(),
         version: "1.0.0".into(),
-        group: None,
-        install: format!("inst_{app}{}", dir.display().to_string().len()),
+        group: group.map(str::to_string),
+        install: format!("inst_{install}"),
     };
     let client = Client::new(
         info,
@@ -195,7 +211,7 @@ fn join_sync_share_files_and_leave_against_the_node_server() {
     let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
 
     // Alice's phone joins as the admin's own person (a code made for her), Bob's as a new person
-    let (alice, a_store) = phone("notes", da.path());
+    let (alice, a_store) = phone_in("notes", da.path(), Some("phone-group-alice"));
     let link = invite(&server);
     assert!(
         link.fingerprint.is_some(),
@@ -343,4 +359,75 @@ fn join_sync_share_files_and_leave_against_the_node_server() {
         .unwrap()
         .is_none());
     assert_eq!(bob.hello().unwrap_err().code, "not-joined");
+
+    // Alice's settings go up as her copy
+    let settings = Prefs(std::sync::Mutex::new(
+        json!({ "Prefs": { "grid": { "t": "b", "v": true } } }),
+    ));
+    assert_eq!(
+        alice.settings_copy(&settings).unwrap(),
+        plenty_sync::settings_copy::Step::SendOurs
+    );
+    assert_eq!(
+        alice.settings_copy(&settings).unwrap(),
+        plenty_sync::settings_copy::Step::Nothing
+    );
+
+    // a note Alice keeps, then the app is reinstalled on her phone: a new install, a new key, her things come back
+    let keep = format!("{}n2", alice.prefix().unwrap());
+    a_store
+        .put("notes", &keep, json!({ "title": "Recipes" }), 0)
+        .unwrap();
+    Engine::new(&alice, a_store.as_ref()).sync().unwrap();
+    let dc = tempfile::tempdir().unwrap();
+    let (again, c_store) = phone_in("notes", dc.path(), Some("phone-group-alice"));
+    again
+        .join(
+            &invite_for(&server, alice.person_id().as_deref()),
+            "Alice's phone",
+            None,
+        )
+        .unwrap();
+    again.hello().unwrap();
+    assert!(
+        !again.restore_sources().is_empty(),
+        "the old install is somewhere to take things back from"
+    );
+    let app = plenty_store::StoreRestore {
+        store: c_store.as_ref(),
+        prefix: again.prefix().unwrap(),
+        collections: vec!["notes".into()],
+    };
+    let r = again.restore(&app).unwrap();
+    assert!(r.restored >= 1 && r.failed == 0, "{r:?}");
+    let back = format!("{}n2", again.prefix().unwrap());
+    assert_eq!(
+        c_store.get("notes", &back).unwrap().unwrap().data["title"],
+        "Recipes"
+    );
+    assert!(
+        plenty_model::source::SyncSource::pending(c_store.as_ref(), "notes")
+            .unwrap()
+            .is_empty(),
+        "already on the server: nothing to send"
+    );
+    assert!(!again.restore_needed(&app));
+    // and the reinstalled app takes her settings back
+    let fresh = Prefs(std::sync::Mutex::new(json!({ "Prefs": {} })));
+    assert_eq!(
+        again.settings_copy(&fresh).unwrap(),
+        plenty_sync::settings_copy::Step::TakeTheirs
+    );
+    assert_eq!(fresh.0.lock().unwrap()["Prefs"]["grid"]["v"], true);
+}
+
+struct Prefs(std::sync::Mutex<Value>);
+
+impl plenty_sync::settings_copy::SettingsFile for Prefs {
+    fn settings_json(&self) -> Value {
+        self.0.lock().unwrap().clone()
+    }
+    fn take_copy(&self, settings: &Value) {
+        *self.0.lock().unwrap() = settings.clone();
+    }
 }

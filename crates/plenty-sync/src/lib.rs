@@ -15,6 +15,8 @@ pub mod files;
 pub mod http;
 pub mod link;
 pub mod net;
+pub mod restore;
+pub mod settings_copy;
 
 pub use client::{AppInfo, Client};
 pub use engine::{Engine, Report};

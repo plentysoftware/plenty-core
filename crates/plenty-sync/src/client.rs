@@ -184,6 +184,11 @@ impl Client {
         self
     }
 
+    /// This app's short name (`notes`).
+    pub fn app(&self) -> &str {
+        &self.info.app
+    }
+
     /// The clock this client uses.
     pub fn clock(&self) -> &dyn Clock {
         self.clock.as_ref()
