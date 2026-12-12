@@ -31,6 +31,7 @@ _Loaded automatically at the start of every session. Kept short on purpose. The 
     - deleting anything that can't be got back
     - Node and Kotlin disagreeing on something new
     - anything that would change how an app looks or behaves for people (these are still held, rule 3)
+14. **A shared gap is fixed in Plenty Core first** (Declan, 13 December 2026, for the whole Rust move). If building an app shows something Plenty Core lacks that other apps would also need: fix it in Plenty Core first, with tests; release a new Plenty Core version; then carry on with the app on that version. Only what's truly this app's own stays in the app. **Never patch the same shared problem inside more than one app.** When Plenty Core changes, bring the apps already built on it up to the new version.
 
 ## Where the work happens
 
