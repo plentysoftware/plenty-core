@@ -58,6 +58,15 @@
         <package android:name="org.plentysoftware.pricetracker.debug" />
         <package android:name="org.plentysoftware.connect" />
         <package android:name="org.plentysoftware.connect.debug" />
+        <!-- Send feedback's email, and web pages (About, Help) -->
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="mailto" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
     </queries>
     <application>
         <!-- Android's pickers answer only an activity: this one hands the answer to Rust (docs/SHELL.md) -->

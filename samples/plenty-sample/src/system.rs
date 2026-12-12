@@ -90,6 +90,17 @@ pub fn start(app: &slint::android::AndroidApp) -> (Result<(), String>, Option<St
         off % 900_000 == 0,
         !plenty_sync::calendar_bridge::Zone::id(&z).is_empty()
     ));
+    // Send feedback: is there an email app for its link, and a browser for a web page (nothing is opened)
+    let link = plenty_ui::feedback::mailto(
+        plenty_ui::feedback::SUPPORT_EMAIL,
+        &plenty_ui::feedback::subject("Plenty sample", Some("0.1")),
+        "",
+    );
+    phone.log(&format!(
+        "links: an email app {}, a browser {}",
+        plenty_shell::files::can_open(phone, &link),
+        plenty_shell::files::can_open(phone, "https://plentysoftware.org")
+    ));
     // links handed in by other apps: the app's own are refused
     let ask = |u: &str| plenty_shell::inbound::allowed(phone, Some(u));
     phone.log(&format!(
