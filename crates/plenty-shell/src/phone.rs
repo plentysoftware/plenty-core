@@ -10,7 +10,8 @@ use jni::{JNIEnv, JavaVM};
 pub struct Phone {
     vm: JavaVM,
     context: GlobalRef,
-    activity: Option<GlobalRef>,
+    // the open app: its current screen is asked for each time (a screen can close and be replaced while it runs)
+    app: Option<android_activity::AndroidApp>,
 }
 
 pub(crate) fn fail(what: &str, e: impl std::fmt::Display) -> String {
@@ -24,13 +25,12 @@ impl Phone {
         // SAFETY (reviewed, docs/SHELL.md "The Java machine"): the process's JavaVM pointer, valid for its life.
         #[allow(unsafe_code)]
         let vm = unsafe { JavaVM::from_raw(app.vm_as_ptr().cast()) }.map_err(f)?;
-        let (context, activity) = {
+        let context = {
             let mut env = vm.attach_current_thread().map_err(f)?;
             // SAFETY (reviewed, docs/SHELL.md "The activity"): android-activity's activity object, a global reference
             // valid while the app runs; only read, to take references of our own (a `JObject` never deletes it).
             #[allow(unsafe_code)]
             let raw = unsafe { JObject::from_raw(app.activity_as_ptr().cast()) };
-            let activity = env.new_global_ref(&raw).map_err(f)?;
             let ctx = env
                 .call_method(
                     &raw,
@@ -46,12 +46,12 @@ impl Phone {
                     return Err(f(e));
                 }
             };
-            (env.new_global_ref(&ctx).map_err(f)?, activity)
+            env.new_global_ref(&ctx).map_err(f)?
         };
         Ok(Phone {
             vm,
             context,
-            activity: Some(activity),
+            app: Some(app.clone()),
         })
     }
 
@@ -63,7 +63,7 @@ impl Phone {
         Ok(Phone {
             vm: env.get_java_vm()?,
             context: env.new_global_ref(context)?,
-            activity: None,
+            app: None,
         })
     }
 
@@ -126,10 +126,18 @@ impl Phone {
         what: &str,
         f: impl FnOnce(&mut JNIEnv<'_>, &JObject<'_>) -> jni::errors::Result<R>,
     ) -> Result<R, String> {
-        let Some(a) = &self.activity else {
+        let Some(app) = &self.app else {
             return Err(fail(what, "the app isn't open"));
         };
-        self.with(what, |env, _| f(env, a.as_obj()))
+        let ptr = app.activity_as_ptr();
+        if ptr.is_null() {
+            return Err(fail(what, "the app isn't open"));
+        }
+        // SAFETY (reviewed, docs/SHELL.md "The activity"): android-activity's current activity object, a global
+        // reference valid while that screen is open; only read here (a `JObject` never deletes it).
+        #[allow(unsafe_code)]
+        let a = unsafe { JObject::from_raw(ptr.cast()) };
+        self.with(what, |env, _| f(env, &a))
     }
 }
 
