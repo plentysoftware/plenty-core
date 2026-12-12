@@ -8,7 +8,7 @@
 
 - `docs/PLAN.md`, `docs/PLENTY-CORE.md`, `docs/PLENTY-CORE-PLAIN.md` (1.2.0), `docs/HANDOVER-PLENTY-CONNECT.md`, the Standard (edition 2).
 - `docs/SETUP-FEDORA.md`: the computer's setup record.
-- `docs/outlines/20261212 Plenty Core Phase 0 outline 1.0.0.md`: waiting for Declan's go.
+- `docs/outlines/20261212 Plenty Core Phase 0 outline 1.0.0.md`: Declan said go on 12 December 2026.
 
 ## Declan's computer (done 12 December 2026)
 
@@ -23,11 +23,10 @@
 
 ## Next
 
-1. Phase 0, once Declan says go: vectors, the black-box server suite, the screen toolkit trial (see the outline).
+1. Phase 0 (go, 12 December 2026). Declan's answers: the black-box suite here on a `plenty-connect` branch, not merged until he reviews it, with a note for the Plenty Connect chat; the Kotlin vector test on a `plenty-apps` branch; the test-only switch only by environment variable, and the server refuses to start with it in the Docker image or production; Dioxus in the trial.
 2. Phase 1: `plenty-model`, `plenty-crypto`, `plenty-protocol`, `plenty-testkit`.
 
 ## Open questions
 
-- The four questions in the Phase 0 outline §8 (who does the black-box suite; the Kotlin writer in `plenty-apps`; the test-only switch in the Node server; Dioxus in a web view).
 - For the design chat: the plan and guide say Pixel 6a; the test phone is a Pixel 9a.
 - Which screen toolkit: decided by the Phase 0 trial, with Declan judging it on his Pixel 9a.

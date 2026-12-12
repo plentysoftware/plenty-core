@@ -9,5 +9,8 @@ authors.workspace = true
 
 [dependencies]
 plenty-model = { path = "../plenty-model" }
+serde_json = "1"
+thiserror = "2"
+
 [lints]
 workspace = true
