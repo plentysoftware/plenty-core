@@ -168,6 +168,7 @@ export component Row inherits Rectangle {
     in property <string> line;
     in property <string> value;
     in property <bool> opens;
+    in property <bool> danger;
     callback clicked;
     min-height: max(56px, 3.4rem);
     accessible-role: button;
@@ -184,7 +185,7 @@ export component Row inherits Rectangle {
         VerticalLayout {
             alignment: center;
             horizontal-stretch: 1;
-            Text { text: root.label; color: PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; accessible-role: none; }
+            Text { text: root.label; color: root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; accessible-role: none; }
             if root.line != "": Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; accessible-role: none; }
         }
         if root.value != "": Text { text: root.value; color: PlentyTheme.text-accent; font-size: 1.143rem; vertical-alignment: center; accessible-role: none; }
@@ -515,5 +516,53 @@ export component PlentyWindow inherits Window {
     Rectangle {
         background: PlentyTheme.page;
         @children
+    }
+}
+
+// One settings row as plenty_ui::settings::Shown gives it. kind: 0 page, 1 switch, 2 choice, 3 action, 4 colour,
+// 5 words only, 6 the preview.
+export struct SettingsRowData { kind: int, title: string, line: string, value: string, on: bool, danger: bool, colour: color }
+export struct SettingsSectionData { label: string, rows: [SettingsRowData] }
+
+// A settings page's sections, each a card with its small label above: any page of the shared Settings, drawn the same
+// way in every app. tapped(section, row) for pages, choices, actions and colours; toggled(section, row, on).
+export component SettingsList inherits VerticalLayout {
+    in property <[SettingsSectionData]> sections;
+    callback tapped(int, int);
+    callback toggled(int, int, bool);
+    spacing: PlentyTheme.gap;
+    for s[si] in root.sections: VerticalLayout {
+        spacing: 6px;
+        if s.label != "": SectionTitle { text: s.label; }
+        Card {
+            for r[ri] in s.rows: VerticalLayout {
+                if r.kind == 1: SwitchRow { label: r.title; line: r.line; on: r.on; toggled(v) => { root.toggled(si, ri, v); } }
+                if r.kind == 5: HorizontalLayout {
+                    padding: 16px;
+                    Text { text: r.title; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                }
+                if r.kind == 4: Rectangle {
+                    min-height: max(56px, 3.4rem);
+                    accessible-role: button;
+                    accessible-label: r.title;
+                    accessible-action-default => { root.tapped(si, ri); }
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        spacing: 12px;
+                        Text { text: r.title; color: PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: none; }
+                        Rectangle { width: 32px; height: 32px; y: (parent.height - self.height) / 2; border-radius: 16px; background: r.colour; border-width: 1px; border-color: PlentyTheme.quiet; }
+                    }
+                    TouchArea { clicked => { root.tapped(si, ri); } }
+                }
+                if r.kind == 0 || r.kind == 2 || r.kind == 3: Row {
+                    label: r.title;
+                    value: r.value;
+                    opens: r.kind == 0;
+                    danger: r.danger;
+                    clicked => { root.tapped(si, ri); }
+                }
+            }
+        }
     }
 }

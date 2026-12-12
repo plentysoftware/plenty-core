@@ -3,8 +3,37 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+mod settings;
+
+use plenty_ui::settings::{Row, Value};
 use plenty_ui::theme::{Choices, Theme};
 use slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel};
+
+fn show_settings(w: &SampleWindow, st: &settings::State) {
+    let p = st.page();
+    w.set_settings_title(p.title.clone().into());
+    let main = st.stack.is_empty();
+    w.set_settings_header(if main { "Plenty sample".into() } else { p.title.clone().into() });
+    w.set_settings_line(p.description.clone().into());
+    let sections: Vec<SettingsSectionData> = p
+        .sections
+        .iter()
+        .map(|s| SettingsSectionData {
+            label: s.label.clone().unwrap_or_default().into(),
+            rows: ModelRc::new(VecModel::from(
+                s.rows
+                    .iter()
+                    .filter(|r| !matches!(r, Row::Preview))
+                    .map(|r| {
+                        let x = r.shown_row();
+                        SettingsRowData { kind: x.kind as i32, title: x.title.into(), line: x.line.into(), value: x.value.into(), on: x.on, danger: x.danger, colour: colour(x.colour) }
+                    })
+                    .collect::<Vec<_>>(),
+            )),
+        })
+        .collect();
+    w.set_settings_sections(ModelRc::new(VecModel::from(sections)));
+}
 
 slint::include_modules!();
 
@@ -37,6 +66,82 @@ fn apply(w: &SampleWindow, c: &Choices) {
 pub fn run(w: &SampleWindow) {
     let choices = Rc::new(RefCell::new(Choices::default()));
     apply(w, &choices.borrow());
+    let st = Rc::new(RefCell::new(settings::State::new()));
+    w.on_settings_tapped({
+        let w = w.as_weak();
+        let st = st.clone();
+        move |s, r| {
+            let Some(w) = w.upgrade() else { return };
+            if s < 0 {
+                st.borrow_mut().stack.clear();
+                show_settings(&w, &st.borrow());
+                w.set_screen(1);
+                return;
+            }
+            let row = st.borrow().row(s as usize, r as usize);
+            match row {
+                Some(Row::Page { page, .. }) => {
+                    st.borrow_mut().stack.push(page);
+                    show_settings(&w, &st.borrow());
+                }
+                Some(Row::Choice { title, key, options, chosen, .. }) => {
+                    w.set_choice_title(title.into());
+                    w.set_choice_index(options.iter().position(|(v, _)| *v == chosen).unwrap_or(0) as i32);
+                    w.set_choice_options(ModelRc::new(VecModel::from(options.iter().map(|(_, n)| SharedString::from(n.as_str())).collect::<Vec<_>>())));
+                    st.borrow_mut().choosing = Some((key, options.into_iter().map(|(v, _)| v).collect()));
+                    w.set_dialog(3);
+                }
+                Some(_) => w.set_message("Not in the sample".into()),
+                None => {}
+            }
+        }
+    });
+    w.on_choose({
+        let w = w.as_weak();
+        let st = st.clone();
+        let choices = choices.clone();
+        move |i| {
+            let Some(w) = w.upgrade() else { return };
+            let mut s = st.borrow_mut();
+            if let Some((key, values)) = s.choosing.take() {
+                if let Some(v) = values.get(i as usize) {
+                    s.set(key, v);
+                }
+            }
+            *choices.borrow_mut() = s.choices.clone();
+            apply(&w, &s.choices);
+            drop(s);
+            show_settings(&w, &st.borrow());
+        }
+    });
+    w.on_settings_toggled({
+        let w = w.as_weak();
+        let st = st.clone();
+        let choices = choices.clone();
+        move |s, r, on| {
+            let Some(w) = w.upgrade() else { return };
+            let row = st.borrow().row(s as usize, r as usize);
+            if let Some(Row::Toggle { key, .. }) = row {
+                st.borrow_mut().set(key, &Value::Bool(on));
+            }
+            let c = st.borrow().choices.clone();
+            *choices.borrow_mut() = c.clone();
+            apply(&w, &c);
+            show_settings(&w, &st.borrow());
+        }
+    });
+    w.on_settings_back({
+        let w = w.as_weak();
+        let st = st.clone();
+        move || {
+            let Some(w) = w.upgrade() else { return };
+            if st.borrow_mut().stack.pop().is_none() {
+                w.set_screen(0);
+                return;
+            }
+            show_settings(&w, &st.borrow());
+        }
+    });
     let names = ["Follow the phone", "Light", "Dark", "True black"];
     w.set_theme_name(names[0].into());
     let things = Rc::new(VecModel::from(vec![
