@@ -1032,7 +1032,25 @@ pub fn your_data(own: Vec<Section>) -> Page {
     }
 }
 
-/// Settings search: every row on `pages` whose words have every word typed, as (page id, row).
+fn info_of(r: &Row) -> Option<&str> {
+    match r {
+        Row::Toggle { info, .. }
+        | Row::Choice { info, .. }
+        | Row::Action { info, .. }
+        | Row::Colour { info, .. } => info.as_deref(),
+        _ => None,
+    }
+}
+
+fn searchable(r: &Row) -> bool {
+    !matches!(
+        r,
+        Row::Preview | Row::Note { .. } | Row::Status { .. } | Row::Address { .. }
+    )
+}
+
+/// Settings search, as the Kotlin does it: every page, not just this one; a row matches when every word typed is in
+/// its words, its ⓘ, its section's label or its page's title. Returns (page id, row).
 pub fn search<'a>(pages: &'a [Page], query: &str) -> Vec<(&'a str, &'a Row)> {
     let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
     if words.is_empty() {
@@ -1041,10 +1059,16 @@ pub fn search<'a>(pages: &'a [Page], query: &str) -> Vec<(&'a str, &'a Row)> {
     let mut out = Vec::new();
     for p in pages {
         for s in &p.sections {
-            for r in &s.rows {
-                let hay = format!("{} {}", r.title(), r.shown().unwrap_or("")).to_lowercase();
-                if !matches!(r, Row::Preview | Row::Note { .. })
-                    && words.iter().all(|w| hay.contains(w))
+            for r in s.rows.iter().filter(|r| searchable(r)) {
+                let texts = [
+                    Some(r.title()),
+                    info_of(r),
+                    s.label.as_deref(),
+                    Some(p.title.as_str()),
+                ];
+                if words
+                    .iter()
+                    .all(|w| texts.iter().flatten().any(|t| t.to_lowercase().contains(w)))
                 {
                     out.push((p.id.as_str(), r));
                 }
@@ -1052,6 +1076,40 @@ pub fn search<'a>(pages: &'a [Page], query: &str) -> Vec<(&'a str, &'a Row)> {
         }
     }
     out
+}
+
+/// The search's results as a page: the matching rows themselves (they still work), under their page's name; or
+/// "No settings match" when there are none.
+pub fn results(pages: &[Page], query: &str) -> Page {
+    let found = search(pages, query);
+    let mut sections: Vec<Section> = Vec::new();
+    for p in pages {
+        let rows: Vec<Row> = found
+            .iter()
+            .filter(|(id, _)| *id == p.id)
+            .map(|(_, r)| (*r).clone())
+            .collect();
+        if !rows.is_empty() {
+            sections.push(Section {
+                label: Some(p.title.clone()),
+                rows,
+            });
+        }
+    }
+    if sections.is_empty() {
+        sections.push(Section {
+            label: None,
+            rows: vec![Row::Note {
+                text: fill("plenty_no_settings_found", &[query]),
+            }],
+        });
+    }
+    Page {
+        id: "search".into(),
+        title: w("settings"),
+        description: String::new(),
+        sections,
+    }
 }
 
 /// The Notifications page: the app's own rows, then Android's notification settings for this app (last).
@@ -1932,6 +1990,13 @@ mod tests {
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].0, ids::ACCESSIBILITY);
         assert!(search(&pages, "").is_empty());
+        // a page's title finds its rows too, and the results keep them working
+        let r = results(&pages, "privacy hide");
+        assert_eq!(r.sections.len(), 1);
+        assert!(matches!(r.sections[0].rows[0], Row::Toggle { .. }));
+        let none = results(&pages, "zzzz");
+        assert!(none.sections[0].rows[0].title().contains("zzzz"));
+        assert!(!none.sections[0].rows[0].title().contains("plenty_"));
         assert!(!search(&pages, "contrast high").is_empty());
     }
 

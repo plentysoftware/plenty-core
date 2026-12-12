@@ -11,6 +11,7 @@ pub struct State {
     pub switch_marks: bool,
     pub hide_screens: bool,
     pub stack: Vec<String>,
+    pub query: String,
     /// The choice row a dialog is open for: (key, its options' values).
     pub choosing: Option<(&'static str, Vec<Value>)>,
 }
@@ -35,11 +36,21 @@ pub fn app() -> App {
 
 impl State {
     pub fn new() -> State {
-        State { choices: Choices::default(), region: region::Choices::default(), switch_marks: false, hide_screens: false, stack: Vec::new(), choosing: None }
+        State { choices: Choices::default(), region: region::Choices::default(), switch_marks: false, hide_screens: false, stack: Vec::new(), query: String::new(), choosing: None }
     }
 
     /// The page on top.
     pub fn page(&self) -> Page {
+        if !self.query.trim().is_empty() {
+            let mut all = vec![settings::main(&app())];
+            let keep = self.stack.clone();
+            for id in [settings::ids::CONNECT, settings::ids::MAKE_IT_YOURS, settings::ids::ACCESSIBILITY, settings::ids::LANGUAGE, settings::ids::FORMAT, settings::ids::PRIVACY, settings::ids::ABOUT, settings::ids::YOUR_DATA] {
+                let s = State { stack: vec![id.to_string()], query: String::new(), choosing: None, region: self.region.clone(), choices: self.choices.clone(), switch_marks: self.switch_marks, hide_screens: self.hide_screens };
+                all.push(s.page());
+            }
+            let _ = keep;
+            return settings::results(&all, &self.query);
+        }
         let id = self.stack.last().map(String::as_str).unwrap_or(settings::ids::MAIN);
         let app = app();
         let r = Region::new(self.region.clone(), "AU", None, None);
