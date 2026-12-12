@@ -91,6 +91,15 @@ pub(crate) fn apply(w: &SampleWindow, c: &Choices) {
 /// Runs the sample.
 pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
     w.on_send_another_way(system::send_another_way);
+    let weak = w.as_weak();
+    w.on_menu_picked(move |i| {
+        if let Some(w) = weak.upgrade() {
+            if i < 2 {
+                w.set_sort_by(i);
+            }
+            w.set_message(format!("Menu: row {i}").into());
+        }
+    });
     connect::set(client);
     let choices = Rc::new(RefCell::new(Choices::default()));
     apply(w, &choices.borrow());

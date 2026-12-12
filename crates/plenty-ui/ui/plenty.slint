@@ -1086,3 +1086,57 @@ export component ShareSheet inherits Dialog {
         }
     }
 }
+
+// One row of a ⋮ menu (the Kotlin PlentyListItem): its name, a line under it, a tick, red for the dangerous one.
+export struct MenuItem { title: string, line: string, ticked: bool, danger: bool }
+
+// The ⋮ menu (the Kotlin PlentyMenu.show): a rounded card in the card colour under the top bar's ⋮ button, with the
+// page's text colour, following every Make it yours choice. Tapping a row closes the menu, then picked(i) runs it; a
+// tap outside (or Back, through the app's depth) closes it.
+export component PlentyMenu inherits Rectangle {
+    in property <[MenuItem]> items;
+    callback picked(int);
+    callback closed();
+    // the scrim catches a tap outside
+    TouchArea { clicked => { root.closed(); } }
+    card := Rectangle {
+        x: root.width - self.width - 8px;
+        y: PlentyTheme.inset-top + 56px;
+        width: min(root.width - 32px, 280px);
+        height: rows.preferred-height;
+        background: PlentyTheme.card;
+        border-radius: 16px * PlentyTheme.corner;
+        drop-shadow-blur: 12px;
+        drop-shadow-color: #00000060;
+        // a tap on the card's edge isn't a tap outside
+        TouchArea { }
+        rows := VerticalLayout {
+            padding-top: 6px;
+            padding-bottom: 6px;
+            for item[i] in root.items: Rectangle {
+                min-height: PlentyTheme.touch;
+                accessible-role: button;
+                accessible-label: item.title;
+                accessible-description: item.line;
+                accessible-checkable: item.ticked;
+                accessible-checked: item.ticked;
+                accessible-action-default => { root.closed(); root.picked(i); }
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    padding-top: 10px;
+                    padding-bottom: 10px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        Text { text: item.title; color: item.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.143rem; wrap: word-wrap; accessible-role: none; }
+                        if item.line != "": Text { text: item.line; color: PlentyTheme.quiet; font-size: 0.893rem; wrap: word-wrap; accessible-role: none; }
+                    }
+                    if item.ticked: Image { source: @image-url("icons/check.svg"); colorize: PlentyTheme.text-accent; width: 22px; height: 22px; y: (parent.height - self.height) / 2; accessible-role: none; }
+                }
+                TouchArea { clicked => { root.closed(); root.picked(i); } }
+            }
+        }
+    }
+}
