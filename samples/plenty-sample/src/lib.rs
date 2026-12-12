@@ -260,6 +260,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     ..
                 }) => system::files(&w, id),
                 Some(Row::Action {
+                    id: "sample_share_sheet",
+                    ..
+                }) => system::share_sheet(&w),
+                Some(Row::Action {
                     id: id @ ("sample_send_small" | "sample_send_big"),
                     ..
                 }) => system::send_once(&w, id == "sample_send_big"),

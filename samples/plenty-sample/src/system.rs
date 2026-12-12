@@ -13,7 +13,7 @@ use plenty_shell::phone::Phone;
 use slint::ComponentHandle;
 
 use crate::settings::State;
-use crate::SampleWindow;
+use crate::{SampleWindow, SharePerson, SharePlace};
 
 static PHONE: OnceLock<Phone> = OnceLock::new();
 
@@ -361,4 +361,111 @@ pub fn send_another_way() {
     if let Some((title, text)) = SENDING.lock().unwrap_or_else(|e| e.into_inner()).take() {
         let _ = plenty_shell::files::share_text(phone, &title, &text);
     }
+}
+
+thread_local! {
+    static SHEET: RefCell<Option<plenty_ui::share::Sheet>> = const { RefCell::new(None) };
+}
+
+fn show_sheet(w: &SampleWindow) {
+    use plenty_ui::words::word;
+    SHEET.with(|s| {
+        let Some(sh) = s.borrow().clone() else { return };
+        let places: Vec<SharePlace> = sh
+            .place_rows()
+            .into_iter()
+            .map(|r| SharePlace {
+                title: r.title.into(),
+                info: r.info.into(),
+                on: r.on,
+                warn: r.warn,
+            })
+            .collect();
+        let people: Vec<SharePerson> = sh
+            .people_rows()
+            .into_iter()
+            .map(|r| SharePerson {
+                name: r.name.into(),
+                sub: r.sub.into(),
+                right: r.right,
+                allow_off: r.allow_off,
+            })
+            .collect();
+        w.set_sh_places(slint::ModelRc::new(slint::VecModel::from(places)));
+        w.set_sh_people(slint::ModelRc::new(slint::VecModel::from(people)));
+        w.set_sh_note(sh.family_note().unwrap_or_default().into());
+        w.set_sh_info(word("plenty_share_rights_info").into());
+        w.set_sh_off(word("plenty_share_off").into());
+        w.set_sh_view(word("plenty_share_view").into());
+        w.set_sh_edit(word("plenty_share_edit").into());
+        w.set_sh_done(word("plenty_share_done").into());
+    });
+}
+
+/// The share sheet, with two stand-in people on the server.
+pub fn share_sheet(w: &SampleWindow) {
+    let people = vec![
+        ("per_emily0001".to_string(), "Emily".to_string()),
+        ("per_dad000001".to_string(), "Dad".to_string()),
+    ];
+    SHEET.with(|s| {
+        *s.borrow_mut() = Some(plenty_ui::share::Sheet::new(
+            Some("private"),
+            plenty_ui::share::Place::Account,
+            &people,
+            true,
+            true,
+            true,
+        ))
+    });
+    let weak = w.as_weak();
+    w.on_sh_place(move |i| {
+        SHEET.with(|s| {
+            if let Some(sh) = s.borrow_mut().as_mut() {
+                if let Some(row) = sh
+                    .place_rows()
+                    .get(usize::try_from(i).unwrap_or(usize::MAX))
+                {
+                    sh.set_place(row.place);
+                }
+            }
+        });
+        if let Some(w) = weak.upgrade() {
+            show_sheet(&w);
+        }
+    });
+    let weak = w.as_weak();
+    w.on_sh_right(move |i, r| {
+        SHEET.with(|s| {
+            if let Some(sh) = s.borrow_mut().as_mut() {
+                sh.set_right(usize::try_from(i).unwrap_or(usize::MAX), r);
+            }
+        });
+        if let Some(w) = weak.upgrade() {
+            show_sheet(&w);
+        }
+    });
+    let weak = w.as_weak();
+    w.on_sh_finish(move || {
+        let said = SHEET.with(|s| {
+            s.borrow().as_ref().map(|sh| {
+                let (share, place) = sh.result();
+                let names = |id: &str| match id {
+                    "per_emily0001" => Some("Emily".to_string()),
+                    "per_dad000001" => Some("Dad".to_string()),
+                    _ => None,
+                };
+                format!(
+                    "{:?}: {}",
+                    place,
+                    plenty_ui::share::label(Some(&share), names)
+                )
+            })
+        });
+        if let (Some(w), Some(said)) = (weak.upgrade(), said) {
+            w.set_message(said.into());
+        }
+    });
+    show_sheet(w);
+    w.set_dialog(10);
 }

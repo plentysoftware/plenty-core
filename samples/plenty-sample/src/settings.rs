@@ -200,6 +200,14 @@ impl State {
                             icon: None,
                         },
                         settings::Row::Action {
+                            title: "Share sheet".into(),
+                            info: None,
+                            id: "sample_share_sheet",
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
+                        settings::Row::Action {
                             title: "Send once: a long recipe".into(),
                             info: None,
                             id: "sample_send_big",
