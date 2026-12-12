@@ -17,7 +17,7 @@
 
 _Rule 13 in CLAUDE.md: I decide and keep going; each decision here with its reason._
 
-- 13 Dec: **Screen toolkit: Slint**, pinned to its screen-reader changes (fidderr/slint@a7e3398, one 14 MB tarball in `~/plenty/trial-deps`) until released. Why: with them Android sees every control; best fit for the plan. Open: bold text, dialogs hiding the page for screen readers, dialogs above the keyboard, Back (shell).
+- 13 Dec: **Screen toolkit: Slint**, pinned to its screen-reader changes (fidderr/slint@a7e3398, one 14 MB tarball in `~/plenty/trial-deps`) until released. Why: with them Android sees every control; best fit for the plan. Open: bold text, dialogs hiding the page for screen readers, dialogs above the keyboard. Back: done in `PlentyWindow` (13 Dec).
 - 13 Dec: "Merging into main" means merging a branch; Plenty Core's own commits carry on. Shared-gap rule in CLAUDE.md (rule 14) and Standard 2.4.0; guide 1.4.0 and starter 2.4.0 brought into line. Why: the guide had no rule to raise an app's Core pin; the starter's named link was stale.
 - 13 Dec: `SyncSource`, `Ledger`, `FileHash` live in `plenty-model` (§4 keeps the store below sync). `SyncSource` is `pending`/`sent(mark)`/`apply`, not marks kept by sync: a change made while sending, or refused, stays waiting; a change waiting here wins over the server's copy. `DeviceKey` gains `forget` (leaving).
 - 13 Dec: HTTP is `ureq` 3 with rustls on **ring** (rustls marks ring as lacking post-quantum exchange; aws-lc-rs needs cmake for Android). Revisit when building for the phone. Rust reads addresses a little more strictly than Java (`10.1`, `user@`): only ever means "use https".
@@ -33,7 +33,7 @@ _Rule 13 in CLAUDE.md: I decide and keep going; each decision here with its reas
 
 ## Next
 
-1. The rest of `plenty-shell` (`docs/SHELL.md`): notification buttons, sharing a file, the Connect app's auto-join, widgets and tiles, Back. Later: the 12 black-box files (they test server modules from inside: each needs redesigning around the API), `protocol/` vectors.
+1. The rest of `plenty-shell` (`docs/SHELL.md`): notification buttons, sharing a file, the Connect app's auto-join, widgets and tiles. Later: the 12 black-box files (they test server modules from inside: each needs redesigning around the API), `protocol/` vectors.
 
 ## Open questions
 

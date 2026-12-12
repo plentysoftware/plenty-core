@@ -538,12 +538,36 @@ export component SettingsPage inherits Rectangle {
 // Every app's window: the page colour, with the status bar's icons kept light over the app-coloured top bar (the
 // window's own background is the bar colour, which the phone reads for the icons). Keeps PlentyTheme's insets in step.
 export component PlentyWindow inherits Window {
+    // Android's Back (and Escape on a keyboard): how many things it can close now (an open dialog, a page below this
+    // one). With none, Back closes the app, as on today's apps' main screens; otherwise go-back() says to close one.
+    in property <int> depth;
+    callback go-back();
+    property <int> last-depth;
     background: PlentyTheme.bar;
-    init => { PlentyTheme.inset-top = self.safe-area-insets.top; PlentyTheme.inset-bottom = self.safe-area-insets.bottom; }
+    init => {
+        PlentyTheme.inset-top = self.safe-area-insets.top;
+        PlentyTheme.inset-bottom = self.safe-area-insets.bottom;
+        keys.focus();
+    }
     changed safe-area-insets => { PlentyTheme.inset-top = self.safe-area-insets.top; PlentyTheme.inset-bottom = self.safe-area-insets.bottom; }
-    Rectangle {
-        background: PlentyTheme.page;
-        @children
+    // Slint gives Back to whatever has the focus, then to what it's inside: when something closes (perhaps holding the
+    // focus), the window takes the focus back, so Back always arrives
+    changed depth => {
+        if (self.depth < self.last-depth) { keys.focus(); }
+        self.last-depth = self.depth;
+    }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if ((event.text == Key.Back || event.text == Key.Escape) && root.depth > 0) {
+                root.go-back();
+                return accept;
+            }
+            return reject;
+        }
+        Rectangle {
+            background: PlentyTheme.page;
+            @children
+        }
     }
 }
 
