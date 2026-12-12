@@ -282,3 +282,8 @@ pub fn notice(action: &str, note: i32, phone: &Phone) {
     phone.log(&format!("notice: button {action} on notification {note}"));
     let _ = notify::cancel(phone, note);
 }
+
+/// The sample's family door.
+pub fn door(phone: &Phone) -> Option<Box<dyn plenty_sync::family::Door + '_>> {
+    Some(Box::new(SampleDoor::new(phone)))
+}
