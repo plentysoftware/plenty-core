@@ -1,0 +1,1186 @@
+//! The shared Settings, identical in every app (the Standard's §8; the Kotlin `SharedPages`, `PlentyMainOrder` and
+//! `SettingsModel`). Pages are plain data, built afresh from the person's choices each time they're shown, with the
+//! Kotlin words and the same settings keys, so a rewritten app's settings carry straight over.
+
+use crate::region::{self, Region};
+use crate::theme::{Choices, ACCENT_COLOURS, BAR_COLOURS, HA_BLUE};
+use crate::words::{fill, word};
+
+/// A setting's value.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Value {
+    /// On or off.
+    Bool(bool),
+    /// A whole number (a choice, a colour, a time in ms).
+    Int(i64),
+    /// Text (a region choice).
+    Text(String),
+}
+
+/// One row on a settings page. Fields: `title` (the row's words), `info` (shown when its ⓘ is tapped), `key` (the
+/// settings key it reads and writes, the Kotlin apps' own), `summary` (a line under a switch), `options` and `chosen`
+/// (a choice's values and words, and the one in use), `id` (what a tapped action does), `value` (shown on the
+/// right), `danger` (red words), `icon`, `palette`.
+#[derive(Debug, Clone, PartialEq)]
+#[allow(missing_docs)]
+pub enum Row {
+    /// Opens another page.
+    Page {
+        title: String,
+        icon: &'static str,
+        page: String,
+    },
+    /// On or off.
+    Toggle {
+        title: String,
+        info: Option<String>,
+        key: &'static str,
+        on: bool,
+        summary: Option<String>,
+    },
+    /// One of a few choices.
+    Choice {
+        title: String,
+        info: Option<String>,
+        key: &'static str,
+        options: Vec<(Value, String)>,
+        chosen: Value,
+    },
+    /// Does something when tapped; `value` shown on the right.
+    Action {
+        title: String,
+        info: Option<String>,
+        id: &'static str,
+        value: Option<String>,
+        danger: bool,
+        icon: Option<&'static str>,
+    },
+    /// A colour from a palette or the colour wheel.
+    Colour {
+        title: String,
+        info: Option<String>,
+        key: &'static str,
+        palette: Vec<u32>,
+        chosen: u32,
+    },
+    /// Just words.
+    Note { text: String },
+    /// The small picture of the app in the chosen colours.
+    Preview,
+}
+
+impl Row {
+    /// The words a search looks at.
+    pub fn title(&self) -> &str {
+        match self {
+            Row::Page { title, .. }
+            | Row::Toggle { title, .. }
+            | Row::Choice { title, .. }
+            | Row::Action { title, .. }
+            | Row::Colour { title, .. } => title,
+            Row::Note { text } => text,
+            Row::Preview => "",
+        }
+    }
+
+    /// The value shown on the right of a choice (its chosen option's words).
+    pub fn shown(&self) -> Option<&str> {
+        match self {
+            Row::Choice {
+                options, chosen, ..
+            } => options
+                .iter()
+                .find(|(v, _)| v == chosen)
+                .map(|(_, w)| w.as_str()),
+            Row::Action { value, .. } => value.as_deref(),
+            _ => None,
+        }
+    }
+}
+
+/// A group of rows in one card, with a small label above it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Section {
+    /// The label, if any.
+    pub label: Option<String>,
+    /// The rows.
+    pub rows: Vec<Row>,
+}
+
+/// A settings page: a header card (its name and what it's for), then cards of rows.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Page {
+    /// Its id.
+    pub id: String,
+    /// Its title.
+    pub title: String,
+    /// What it's for, under the title in the header card.
+    pub description: String,
+    /// The sections.
+    pub sections: Vec<Section>,
+}
+
+/// Page ids (the Kotlin ones).
+pub mod ids {
+    /// The main page.
+    pub const MAIN: &str = "main";
+    /// Plenty Connect.
+    pub const CONNECT: &str = "plenty_connect";
+    /// Other ways to sync.
+    pub const OTHER_SYNC: &str = "plenty_other_sync";
+    /// Your data.
+    pub const YOUR_DATA: &str = "your_data";
+    /// Backups.
+    pub const BACKUPS: &str = "plenty_backups";
+    /// Notifications.
+    pub const NOTIFICATIONS: &str = "plenty_notifications";
+    /// Permissions.
+    pub const PERMISSIONS: &str = "plenty_permissions";
+    /// Make it yours.
+    pub const MAKE_IT_YOURS: &str = "make_it_yours";
+    /// Accessibility.
+    pub const ACCESSIBILITY: &str = "accessibility";
+    /// Language and region.
+    pub const LANGUAGE: &str = "language";
+    /// Format.
+    pub const FORMAT: &str = "plenty_format";
+    /// Privacy and security.
+    pub const PRIVACY: &str = "privacy";
+    /// Advanced.
+    pub const ADVANCED: &str = "advanced";
+    /// About.
+    pub const ABOUT: &str = "plenty_about";
+}
+
+/// What the app has, for its main page (the Kotlin `SharedPages.main`'s choices).
+#[derive(Debug, Clone)]
+pub struct App {
+    /// The app's name ("Plenty Notes").
+    pub name: String,
+    /// The app's words under Settings' title.
+    pub description: String,
+    /// Plenty Connect.
+    pub connect: bool,
+    /// Another way to sync is registered (phone to phone, a folder).
+    pub other_sync: bool,
+    /// Backups (its own page, or the shared one).
+    pub backups: bool,
+    /// The recycle bin.
+    pub bin: bool,
+    /// The app's own sections (rows that open its own pages).
+    pub own: Vec<Section>,
+    /// Notifications.
+    pub notifications: bool,
+    /// Permissions (false only for an app that asks for nothing).
+    pub permissions: bool,
+    /// Real advanced settings.
+    pub advanced: bool,
+    /// An in-app Help page (otherwise Help opens the help link).
+    pub help_page: Option<String>,
+    /// The app's version.
+    pub version: String,
+    /// Home Assistant is used (its colour shows in Make it yours).
+    pub home_assistant: bool,
+}
+
+fn w(k: &str) -> String {
+    word(k).to_string()
+}
+
+fn page(title: &str, icon: &'static str, id: &str) -> Row {
+    Row::Page {
+        title: w(title),
+        icon,
+        page: id.into(),
+    }
+}
+
+fn action(title: &str, id: &'static str, icon: Option<&'static str>) -> Row {
+    Row::Action {
+        title: w(title),
+        info: None,
+        id,
+        value: None,
+        danger: false,
+        icon,
+    }
+}
+
+fn section(label: Option<&str>, rows: Vec<Row>) -> Section {
+    Section {
+        label: label.map(w),
+        rows,
+    }
+}
+
+/// The main page's parts, in the fixed order (the Kotlin `PlentyMainOrder`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Part {
+    /// Plenty Connect, and Other ways to sync.
+    Connect,
+    /// Your data, Backups, Recycle bin.
+    YourData,
+    /// The app's own sections.
+    App,
+    /// Notifications.
+    Notifications,
+    /// Permissions.
+    Permissions,
+    /// Make it yours, Accessibility, Language and region, Format.
+    Look,
+    /// Privacy and security.
+    Privacy,
+    /// Advanced.
+    Advanced,
+    /// Help, Send feedback, About.
+    Help,
+}
+
+/// The parts a main page shows, in order.
+pub fn parts(app: &App) -> Vec<Part> {
+    use Part::*;
+    [
+        Connect,
+        YourData,
+        App,
+        Notifications,
+        Permissions,
+        Look,
+        Privacy,
+        Advanced,
+        Help,
+    ]
+    .into_iter()
+    .filter(|p| match p {
+        Connect => app.connect || app.other_sync,
+        App => !app.own.is_empty(),
+        Notifications => app.notifications,
+        Permissions => app.permissions,
+        Advanced => app.advanced,
+        _ => true,
+    })
+    .collect()
+}
+
+/// The main settings page, the same shape in every app.
+pub fn main(app: &App) -> Page {
+    let sections = parts(app)
+        .into_iter()
+        .flat_map(|p| match p {
+            Part::Connect => {
+                let mut rows = Vec::new();
+                if app.connect {
+                    rows.push(page("plenty_connect", "sync", ids::CONNECT));
+                }
+                if app.other_sync {
+                    rows.push(page("plenty_other_sync", "sync", ids::OTHER_SYNC));
+                }
+                vec![section(None, rows)]
+            }
+            Part::YourData => {
+                let mut rows = vec![page("plenty_your_data", "data", ids::YOUR_DATA)];
+                if app.backups {
+                    rows.push(page("plenty_backups", "backup", ids::BACKUPS));
+                }
+                if app.bin {
+                    rows.push(action("plenty_bin", "bin", Some("bin")));
+                }
+                vec![section(None, rows)]
+            }
+            Part::App => app.own.clone(),
+            Part::Notifications => vec![section(
+                None,
+                vec![page(
+                    "plenty_section_notifications",
+                    "bell",
+                    ids::NOTIFICATIONS,
+                )],
+            )],
+            Part::Permissions => vec![section(
+                None,
+                vec![page(
+                    "plenty_section_permissions",
+                    "shield",
+                    ids::PERMISSIONS,
+                )],
+            )],
+            Part::Look => vec![section(
+                Some("plenty_section_look"),
+                vec![
+                    page("plenty_make_it_yours", "palette", ids::MAKE_IT_YOURS),
+                    page("plenty_accessibility", "accessibility", ids::ACCESSIBILITY),
+                    page("plenty_language", "language", ids::LANGUAGE),
+                    page("plenty_format", "globe", ids::FORMAT),
+                ],
+            )],
+            Part::Privacy => vec![section(
+                None,
+                vec![page("plenty_privacy", "lock", ids::PRIVACY)],
+            )],
+            Part::Advanced => vec![section(
+                None,
+                vec![page("plenty_advanced", "key", ids::ADVANCED)],
+            )],
+            Part::Help => {
+                let help = match &app.help_page {
+                    Some(p) => Row::Page {
+                        title: w("plenty_help"),
+                        icon: "help",
+                        page: p.clone(),
+                    },
+                    None => action("plenty_help", "help", Some("help")),
+                };
+                vec![section(
+                    Some("plenty_section_help"),
+                    vec![
+                        help,
+                        action("plenty_send_feedback", "feedback", Some("feedback")),
+                        page("plenty_about", "about", ids::ABOUT),
+                    ],
+                )]
+            }
+        })
+        .filter(|s| !s.rows.is_empty())
+        .collect();
+    Page {
+        id: ids::MAIN.into(),
+        title: w("settings"),
+        description: app.description.clone(),
+        sections,
+    }
+}
+
+fn toggle(title: &str, info: &str, key: &'static str, on: bool, summary: Option<&str>) -> Row {
+    Row::Toggle {
+        title: w(title),
+        info: Some(w(info)),
+        key,
+        on,
+        summary: summary.map(w),
+    }
+}
+
+fn choice(
+    title: &str,
+    info: &str,
+    key: &'static str,
+    options: Vec<(Value, String)>,
+    chosen: Value,
+) -> Row {
+    Row::Choice {
+        title: w(title),
+        info: Some(w(info)),
+        key,
+        options,
+        chosen,
+    }
+}
+
+/// Make it yours: light or dark, the style, your colours, the layout.
+pub fn make_it_yours(c: &Choices, app: &App, bar: u32, accent: u32) -> Page {
+    let simple = c.style == 1;
+    let mut look = vec![
+        choice(
+            "plenty_theme",
+            "plenty_theme_info",
+            "plenty_theme_mode",
+            vec![
+                (Value::Int(0), w("plenty_theme_follow")),
+                (Value::Int(1), w("plenty_theme_light")),
+                (Value::Int(2), w("plenty_theme_dark")),
+            ],
+            Value::Int(if c.theme_mode == 3 {
+                2
+            } else {
+                i64::from(c.theme_mode)
+            }),
+        ),
+        choice(
+            "plenty_style",
+            "plenty_style_info",
+            "plenty_style",
+            vec![
+                (Value::Int(0), w("plenty_style_plenty")),
+                (Value::Int(1), w("plenty_style_simple")),
+            ],
+            Value::Int(i64::from(c.style)),
+        ),
+    ];
+    if simple {
+        look.push(toggle(
+            "plenty_band",
+            "plenty_band_info",
+            "plenty_band",
+            c.band,
+            Some("plenty_band_summary"),
+        ));
+    } else {
+        look.push(toggle(
+            "plenty_true_black",
+            "plenty_true_black_info",
+            "plenty_true_black",
+            c.true_black,
+            Some("plenty_true_black_summary"),
+        ));
+    }
+    let mut colours = Vec::new();
+    if app.home_assistant {
+        colours.push(Row::Colour {
+            title: w("plenty_ha_colour"),
+            info: Some(w("plenty_ha_colour_info")),
+            key: "plenty_ha_colour",
+            palette: vec![HA_BLUE, 0x03A9F4, 0x1E88E5, 0x00897B, 0x7E57C2, 0xF4511E],
+            chosen: HA_BLUE,
+        });
+    }
+    colours.push(toggle(
+        "plenty_family_colours",
+        "plenty_family_colours_info",
+        "plenty_family_colours",
+        c.family,
+        None,
+    ));
+    colours.push(Row::Colour {
+        title: w("plenty_accent_colour"),
+        info: Some(w("plenty_accent_colour_info")),
+        key: "plenty_accent_color",
+        palette: ACCENT_COLOURS.iter().map(|(c, _)| *c).collect(),
+        chosen: accent,
+    });
+    colours.push(Row::Colour {
+        title: w("plenty_bar_colour"),
+        info: Some(w("plenty_bar_colour_info")),
+        key: "plenty_bar_color",
+        palette: BAR_COLOURS.iter().map(|(c, _)| *c).collect(),
+        chosen: bar,
+    });
+    if c.bar.is_some() || c.accent.is_some() {
+        colours.push(action("plenty_reset_colours", "reset_colours", None));
+    }
+    let mut layout = Vec::new();
+    if !simple {
+        layout.push(choice(
+            "plenty_roundness",
+            "plenty_roundness_info",
+            "plenty_roundness",
+            vec![
+                (Value::Int(0), w("plenty_round_square")),
+                (Value::Int(1), w("plenty_round_soft")),
+                (Value::Int(2), w("plenty_round_normal")),
+                (Value::Int(3), w("plenty_round_extra")),
+            ],
+            Value::Int(i64::from(c.roundness)),
+        ));
+    }
+    layout.push(choice(
+        "plenty_density",
+        "plenty_density_info",
+        "plenty_density",
+        vec![
+            (Value::Int(0), w("plenty_density_compact")),
+            (Value::Int(1), w("plenty_density_normal")),
+            (Value::Int(2), w("plenty_density_roomy")),
+        ],
+        Value::Int(i64::from(c.density)),
+    ));
+    layout.push(choice(
+        "plenty_tab_labels",
+        "plenty_tab_labels_info",
+        "plenty_tab_labels",
+        vec![
+            (Value::Int(0), w("plenty_tab_labels_always")),
+            (Value::Int(1), w("plenty_tab_labels_selected")),
+        ],
+        Value::Int(i64::from(c.tab_labels)),
+    ));
+    Page {
+        id: ids::MAKE_IT_YOURS.into(),
+        title: w("plenty_make_it_yours"),
+        description: w("plenty_make_it_yours_desc"),
+        sections: vec![
+            section(None, vec![Row::Preview]),
+            section(None, look),
+            section(Some("plenty_colours_label"), colours),
+            section(Some("plenty_layout_label"), layout),
+        ],
+    }
+}
+
+/// Accessibility: seeing, moving, and the phone's own screen reader.
+pub fn accessibility(c: &Choices, switch_marks: bool) -> Page {
+    let seeing = vec![
+        choice(
+            "plenty_text_size",
+            "plenty_text_size_info",
+            "font_size",
+            vec![
+                (Value::Int(0), w("plenty_text_small")),
+                (Value::Int(1), w("plenty_text_normal")),
+                (Value::Int(2), w("plenty_text_large")),
+                (Value::Int(3), w("plenty_text_extra_large")),
+            ],
+            Value::Int(i64::from(c.font_size)),
+        ),
+        toggle(
+            "plenty_bold",
+            "plenty_bold_info",
+            "plenty_bold",
+            c.bold,
+            Some("plenty_bold_summary"),
+        ),
+        toggle(
+            "plenty_high_contrast",
+            "plenty_high_contrast_info",
+            "plenty_high_contrast",
+            c.high_contrast,
+            Some("plenty_high_contrast_summary"),
+        ),
+        toggle(
+            "plenty_spacing",
+            "plenty_spacing_info",
+            "plenty_spacing",
+            c.spacing,
+            Some("plenty_spacing_summary"),
+        ),
+        toggle(
+            "plenty_switch_marks",
+            "plenty_switch_marks_info",
+            "show_checkmarks_on_switches",
+            switch_marks,
+            None,
+        ),
+    ];
+    let moving = vec![
+        toggle(
+            "plenty_big_touch",
+            "plenty_big_touch_info",
+            "plenty_big_touch",
+            c.big_touch,
+            Some("plenty_big_touch_summary"),
+        ),
+        toggle(
+            "plenty_no_swiping",
+            "plenty_no_swiping_info",
+            "plenty_no_swiping",
+            c.no_swiping,
+            Some("plenty_no_swiping_summary"),
+        ),
+        toggle(
+            "plenty_reduce_motion",
+            "plenty_reduce_motion_info",
+            "plenty_reduce_motion",
+            c.reduce_motion,
+            Some("plenty_reduce_motion_summary"),
+        ),
+        toggle(
+            "plenty_long_messages",
+            "plenty_long_messages_info",
+            "plenty_long_messages",
+            c.long_messages,
+            Some("plenty_long_messages_summary"),
+        ),
+    ];
+    Page {
+        id: ids::ACCESSIBILITY.into(),
+        title: w("plenty_accessibility"),
+        description: w("plenty_accessibility_desc"),
+        sections: vec![
+            section(Some("plenty_seeing"), seeing),
+            section(Some("plenty_moving"), moving),
+            section(
+                None,
+                vec![
+                    Row::Note {
+                        text: w("plenty_screen_reader_note"),
+                    },
+                    action("plenty_phone_accessibility", "phone_accessibility", None),
+                ],
+            ),
+        ],
+    }
+}
+
+/// Language and region.
+pub fn language(choices: &region::Choices, phone_country: &str) -> Page {
+    let mut regions = vec![(
+        Value::Text(String::new()),
+        fill(
+            "plenty_device_default_value",
+            &[&region::country_name(phone_country)],
+        ),
+    )];
+    regions.extend(
+        region::countries()
+            .into_iter()
+            .map(|(code, name)| (Value::Text(code), name)),
+    );
+    Page {
+        id: ids::LANGUAGE.into(),
+        title: w("plenty_language"),
+        description: w("plenty_language_desc"),
+        sections: vec![
+            section(
+                None,
+                vec![
+                    choice(
+                        "plenty_app_language",
+                        "plenty_app_language_info",
+                        "plenty_app_language",
+                        vec![(Value::Text("en".into()), "English".into())],
+                        Value::Text("en".into()),
+                    ),
+                    choice(
+                        "plenty_region",
+                        "plenty_region_info",
+                        "plenty_region_country",
+                        regions,
+                        Value::Text(choices.country.clone()),
+                    ),
+                ],
+            ),
+            section(None, vec![page("plenty_format", "globe", ids::FORMAT)]),
+        ],
+    }
+}
+
+/// A date written in one of the app's formats (for showing the choices), from `day` (y, m, d).
+pub fn show_date(format: &str, (y, m, d): (i32, u32, u32)) -> String {
+    const MONTHS: [&str; 12] = [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ];
+    let month = MONTHS
+        .get(m.saturating_sub(1) as usize)
+        .copied()
+        .unwrap_or("");
+    match format {
+        "dd.MM.yyyy" => format!("{d:02}.{m:02}.{y}"),
+        "dd/MM/yyyy" => format!("{d:02}/{m:02}/{y}"),
+        "MM/dd/yyyy" => format!("{m:02}/{d:02}/{y}"),
+        "yyyy-MM-dd" => format!("{y}-{m:02}-{d:02}"),
+        "d MMMM yyyy" => format!("{d} {month} {y}"),
+        "MMMM d yyyy" => format!("{month} {d} {y}"),
+        "MM-dd-yyyy" => format!("{m:02}-{d:02}-{y}"),
+        "dd-MM-yyyy" => format!("{d:02}-{m:02}-{y}"),
+        "yyyyMMdd" => format!("{y}{m:02}{d:02}"),
+        other => other.to_string(),
+    }
+}
+
+const DAYS: [&str; 8] = [
+    "",
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+];
+
+/// Format: measuring, money, dates and times, each starting from the region. `today`: (y, m, d) for the examples.
+pub fn format(r: &Region, choices: &region::Choices, today: (i32, u32, u32)) -> Page {
+    let d = r.defaults();
+    let region_default = |shown: &str| fill("plenty_region_default_value", &[shown]);
+    let units = vec![
+        (
+            Value::Text(String::new()),
+            region_default(word(if d.metric {
+                "plenty_metric"
+            } else {
+                "plenty_imperial"
+            })),
+        ),
+        (Value::Text("metric".into()), w("plenty_metric")),
+        (Value::Text("imperial".into()), w("plenty_imperial")),
+    ];
+    let temp = vec![
+        (
+            Value::Text(String::new()),
+            region_default(word(if d.fahrenheit {
+                "plenty_fahrenheit"
+            } else {
+                "plenty_celsius"
+            })),
+        ),
+        (Value::Text("c".into()), w("plenty_celsius")),
+        (Value::Text("f".into()), w("plenty_fahrenheit")),
+    ];
+    let region_currency = if d.currency.is_empty() {
+        "AUD".to_string()
+    } else {
+        d.currency.clone()
+    };
+    let mut codes: Vec<String> = vec![region_currency.clone()];
+    for c in [
+        "AUD", "NZD", "USD", "CAD", "GBP", "EUR", "JPY", "CNY", "INR", "SGD", "HKD", "ZAR", "CHF",
+        "SEK", "NOK", "DKK",
+    ] {
+        if !codes.iter().any(|x| x == c) {
+            codes.push(c.into());
+        }
+    }
+    let mut money = vec![(Value::Text(String::new()), region_default(&region_currency))];
+    money.extend(codes.into_iter().map(|c| (Value::Text(c.clone()), c)));
+    let mut dates = vec![(
+        Value::Text(String::new()),
+        region_default(&show_date(&r.date_format(), today)),
+    )];
+    dates.extend(
+        [
+            "dd/MM/yyyy",
+            "dd.MM.yyyy",
+            "MM/dd/yyyy",
+            "yyyy-MM-dd",
+            "d MMMM yyyy",
+            "dd-MM-yyyy",
+            "MMMM d yyyy",
+        ]
+        .into_iter()
+        .map(|f| (Value::Text(f.into()), show_date(f, today))),
+    );
+    let hours = vec![
+        (
+            Value::Text(String::new()),
+            region_default(word(if r.use_24_hour() {
+                "plenty_24_hour_short"
+            } else {
+                "plenty_12_hour_short"
+            })),
+        ),
+        (Value::Text("12".into()), w("plenty_12_hour_short")),
+        (Value::Text("24".into()), w("plenty_24_hour_short")),
+    ];
+    let first = d.first_day.clamp(1, 7) as usize;
+    let mut week = vec![(
+        Value::Text(String::new()),
+        region_default(DAYS.get(first).copied().unwrap_or("Monday")),
+    )];
+    week.extend([2usize, 1, 7].into_iter().map(|n| {
+        (
+            Value::Text(n.to_string()),
+            DAYS.get(n).copied().unwrap_or("").to_string(),
+        )
+    }));
+    Page {
+        id: ids::FORMAT.into(),
+        title: w("plenty_format"),
+        description: w("plenty_format_desc"),
+        sections: vec![
+            section(
+                Some("plenty_format_measuring"),
+                vec![
+                    choice(
+                        "plenty_units",
+                        "plenty_units_info",
+                        "plenty_region_units",
+                        units,
+                        Value::Text(choices.units.clone()),
+                    ),
+                    choice(
+                        "plenty_temperature",
+                        "plenty_temperature_info",
+                        "plenty_format_temperature",
+                        temp,
+                        Value::Text(choices.temperature.clone()),
+                    ),
+                    choice(
+                        "plenty_currency",
+                        "plenty_currency_info",
+                        "plenty_format_currency",
+                        money,
+                        Value::Text(choices.currency.clone()),
+                    ),
+                ],
+            ),
+            section(
+                Some("plenty_format_dates"),
+                vec![
+                    choice(
+                        "plenty_date_format",
+                        "plenty_date_format_info",
+                        "plenty_region_date",
+                        dates,
+                        Value::Text(choices.date.clone()),
+                    ),
+                    choice(
+                        "plenty_time_format",
+                        "plenty_24_hour_info",
+                        "plenty_region_hours",
+                        hours,
+                        Value::Text(choices.hours.clone()),
+                    ),
+                    choice(
+                        "plenty_first_day",
+                        "plenty_first_day_info",
+                        "plenty_region_week",
+                        week,
+                        Value::Text(choices.week.clone()),
+                    ),
+                ],
+            ),
+        ],
+    }
+}
+
+/// Privacy and security: App lock, when it locks, hiding the app's screens; then the privacy promise.
+pub fn privacy(lock_on: bool, lock_after_ms: i64, hide_screens: bool) -> Page {
+    let mut rows = vec![Row::Action {
+        title: w("plenty_app_lock"),
+        info: Some(w("plenty_app_lock_info")),
+        id: "app_lock",
+        value: Some(w(if lock_on { "plenty_on" } else { "plenty_off" })),
+        danger: false,
+        icon: None,
+    }];
+    if lock_on {
+        let options: Vec<i64> = vec![0, 60_000, 300_000, 1_800_000];
+        let nearest = options
+            .iter()
+            .copied()
+            .min_by_key(|o| (o - lock_after_ms).abs())
+            .unwrap_or(0);
+        rows.push(choice(
+            "plenty_lock_after",
+            "plenty_lock_after_info",
+            "unlock_timeout_duration_ms",
+            vec![
+                (Value::Int(0), w("plenty_lock_straight_away")),
+                (Value::Int(60_000), w("plenty_lock_1_min")),
+                (Value::Int(300_000), w("plenty_lock_5_min")),
+                (Value::Int(1_800_000), w("plenty_lock_30_min")),
+            ],
+            Value::Int(nearest),
+        ));
+    }
+    rows.push(toggle(
+        "plenty_hide_screens",
+        "plenty_hide_screens_info",
+        "plenty_secure_screen",
+        hide_screens,
+        None,
+    ));
+    Page {
+        id: ids::PRIVACY.into(),
+        title: w("plenty_privacy"),
+        description: w("plenty_privacy_desc"),
+        sections: vec![
+            section(None, rows),
+            section(
+                Some("plenty_privacy_promise_label"),
+                vec![Row::Note {
+                    text: w("plenty_privacy_promise"),
+                }],
+            ),
+        ],
+    }
+}
+
+/// About: version (tap to copy), who made it, privacy, licence, source, what's new, credits.
+pub fn about(app: &App, licence: &str, credits: &[&str]) -> Page {
+    let mut credit_rows = vec![Row::Action {
+        title: w("plenty_about_fossify"),
+        info: Some(w("plenty_about_fossify_info")),
+        id: "fossify",
+        value: None,
+        danger: false,
+        icon: None,
+    }];
+    credit_rows.extend(credits.iter().map(|c| Row::Note {
+        text: (*c).to_string(),
+    }));
+    Page {
+        id: ids::ABOUT.into(),
+        title: w("plenty_about"),
+        description: fill("plenty_about_desc", &[&app.name]),
+        sections: vec![
+            section(
+                None,
+                vec![
+                    Row::Action {
+                        title: w("plenty_about_version"),
+                        info: Some(w("plenty_about_version_info")),
+                        id: "version",
+                        value: Some(app.version.clone()),
+                        danger: false,
+                        icon: None,
+                    },
+                    Row::Action {
+                        title: w("plenty_about_made_by"),
+                        info: None,
+                        id: "made_by",
+                        value: Some("Plenty Software".into()),
+                        danger: false,
+                        icon: None,
+                    },
+                    Row::Action {
+                        title: w("plenty_about_privacy"),
+                        info: Some(w("plenty_privacy_promise")),
+                        id: "privacy_link",
+                        value: None,
+                        danger: false,
+                        icon: None,
+                    },
+                    Row::Action {
+                        title: w("plenty_about_licence"),
+                        info: Some(w("plenty_about_licence_info")),
+                        id: "licence",
+                        value: Some(licence.into()),
+                        danger: false,
+                        icon: None,
+                    },
+                    action("plenty_about_source", "source", None),
+                    action("plenty_about_whats_new", "whats_new", None),
+                ],
+            ),
+            section(Some("plenty_about_credits"), credit_rows),
+        ],
+    }
+}
+
+/// The top of every Your data page, and its end (On this phone).
+pub fn your_data(own: Vec<Section>) -> Page {
+    let mut sections = vec![
+        section(
+            None,
+            vec![Row::Note {
+                text: w("plenty_your_data_intro"),
+            }],
+        ),
+        section(
+            Some("plenty_data_export_label"),
+            vec![
+                Row::Action {
+                    title: w("plenty_data_choose_export"),
+                    info: Some(w("plenty_data_choose_export_info")),
+                    id: "choose_export",
+                    value: None,
+                    danger: false,
+                    icon: Some("checklist"),
+                },
+                Row::Action {
+                    title: w("plenty_data_choose_import"),
+                    info: Some(w("plenty_data_choose_import_info")),
+                    id: "choose_import",
+                    value: None,
+                    danger: false,
+                    icon: Some("import"),
+                },
+            ],
+        ),
+        section(
+            Some("plenty_move_to_new_phone"),
+            vec![Row::Action {
+                title: w("plenty_move_to_new_phone"),
+                info: Some(w("plenty_data_move_note")),
+                id: "move",
+                value: None,
+                danger: false,
+                icon: Some("send"),
+            }],
+        ),
+    ];
+    sections.extend(own);
+    sections.push(section(
+        Some("plenty_storage_label"),
+        vec![
+            Row::Action {
+                title: w("plenty_whats_stored"),
+                info: Some(w("plenty_whats_stored_info")),
+                id: "whats_stored",
+                value: None,
+                danger: false,
+                icon: None,
+            },
+            Row::Action {
+                title: w("plenty_reset_settings"),
+                info: Some(w("plenty_reset_settings_info")),
+                id: "reset_settings",
+                value: None,
+                danger: true,
+                icon: None,
+            },
+        ],
+    ));
+    Page {
+        id: ids::YOUR_DATA.into(),
+        title: w("plenty_your_data"),
+        description: w("plenty_your_data_desc"),
+        sections,
+    }
+}
+
+/// Settings search: every row on `pages` whose words have every word typed, as (page id, row).
+pub fn search<'a>(pages: &'a [Page], query: &str) -> Vec<(&'a str, &'a Row)> {
+    let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+    if words.is_empty() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for p in pages {
+        for s in &p.sections {
+            for r in &s.rows {
+                let hay = format!("{} {}", r.title(), r.shown().unwrap_or("")).to_lowercase();
+                if !matches!(r, Row::Preview | Row::Note { .. })
+                    && words.iter().all(|w| hay.contains(w))
+                {
+                    out.push((p.id.as_str(), r));
+                }
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+mod tests {
+    use super::*;
+    use crate::words::has;
+
+    fn app() -> App {
+        App {
+            name: "Plenty Notes".into(),
+            description: "Notes".into(),
+            connect: true,
+            other_sync: false,
+            backups: true,
+            bin: true,
+            own: vec![],
+            notifications: true,
+            permissions: true,
+            advanced: false,
+            help_page: None,
+            version: "1.0.0 (1)".into(),
+            home_assistant: false,
+        }
+    }
+
+    fn every_page() -> Vec<Page> {
+        let c = Choices::default();
+        let rc = region::Choices::default();
+        let r = Region::new(rc.clone(), "AU", None, None);
+        vec![
+            main(&app()),
+            make_it_yours(&c, &app(), 0x0F1F3A, 0x2FBF71),
+            accessibility(&c, false),
+            language(&rc, "AU"),
+            format(&r, &rc, (2026, 12, 13)),
+            privacy(true, 50_000, false),
+            about(&app(), "GPL-3.0", &["Slint"]),
+            your_data(vec![]),
+        ]
+    }
+
+    #[test]
+    fn the_main_page_is_in_the_fixed_order() {
+        let titles: Vec<String> = main(&app())
+            .sections
+            .iter()
+            .flat_map(|s| s.rows.iter().map(|r| r.title().to_string()))
+            .collect();
+        let want = [
+            "plenty_connect",
+            "plenty_your_data",
+            "plenty_backups",
+            "plenty_bin",
+            "plenty_section_notifications",
+            "plenty_section_permissions",
+            "plenty_make_it_yours",
+            "plenty_accessibility",
+            "plenty_language",
+            "plenty_format",
+            "plenty_privacy",
+            "plenty_help",
+            "plenty_send_feedback",
+            "plenty_about",
+        ];
+        assert_eq!(
+            titles,
+            want.iter().map(|k| word(k).to_string()).collect::<Vec<_>>()
+        );
+        // an app without Plenty Connect skips it; Advanced only when there are real advanced settings
+        let calc = App {
+            connect: false,
+            permissions: false,
+            notifications: false,
+            advanced: true,
+            ..app()
+        };
+        assert_eq!(
+            parts(&calc),
+            vec![
+                Part::YourData,
+                Part::Look,
+                Part::Privacy,
+                Part::Advanced,
+                Part::Help
+            ]
+        );
+    }
+
+    #[test]
+    fn every_word_on_every_page_is_a_kotlin_word() {
+        for p in every_page() {
+            assert!(!p.title.starts_with("plenty_"), "page title {}", p.title);
+            for s in &p.sections {
+                if let Some(l) = &s.label {
+                    assert!(!l.starts_with("plenty_"), "label {l}");
+                }
+                for r in &s.rows {
+                    assert!(
+                        !r.title().starts_with("plenty_"),
+                        "row {} on {}",
+                        r.title(),
+                        p.id
+                    );
+                    if let Row::Choice {
+                        options, chosen, ..
+                    } = r
+                    {
+                        assert!(
+                            options.iter().any(|(v, _)| v == chosen),
+                            "{} has its value among its choices",
+                            r.title()
+                        );
+                    }
+                }
+            }
+        }
+        assert!(has("plenty_privacy_promise"));
+    }
+
+    #[test]
+    fn search_finds_settings_on_any_page() {
+        let pages = every_page();
+        let found = search(&pages, "bold");
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].0, ids::ACCESSIBILITY);
+        assert!(search(&pages, "").is_empty());
+        assert!(!search(&pages, "contrast high").is_empty());
+    }
+
+    #[test]
+    fn format_shows_the_regions_own() {
+        let rc = region::Choices::default();
+        let r = Region::new(rc.clone(), "US", None, None);
+        let p = format(&r, &rc, (2026, 12, 13));
+        let units = &p.sections[0].rows[0];
+        assert!(
+            units.shown().unwrap().contains(word("plenty_imperial")),
+            "{:?}",
+            units.shown()
+        );
+        assert_eq!(show_date("d MMMM yyyy", (2026, 12, 13)), "13 December 2026");
+    }
+}
