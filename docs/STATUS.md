@@ -35,5 +35,4 @@
 ## Open questions
 
 - Still saying Pixel 6a (handovers are never edited; a fix is a new version by their chat): the Little Joey handover 2.1.1, and the Camera, Maps and Plants rewrite handovers 1.1.0.
-- The quick start 1.2.0 has no PDF yet: needs a browser engine (Declan to decide).
 - Which screen toolkit: decided by the Phase 0 trial, with Declan judging it on his Pixel 9a.
