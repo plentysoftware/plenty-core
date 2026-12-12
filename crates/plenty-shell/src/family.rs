@@ -448,38 +448,7 @@ pub extern "system" fn Java_org_plentysoftware_shell_PlentyJoinOnce_join<'a>(
         return none;
     };
     let (link, device) = (string(&mut env, &link), string(&mut env, &device));
-    let me = quiet(&mut env, |env| {
-        let n = env
-            .call_method(&context, "getPackageName", "()Ljava/lang/String;", &[])?
-            .l()?;
-        Ok(string(env, &n).unwrap_or_default())
-    })
-    .unwrap_or_default();
-    let same = quiet(&mut env, |env| {
-        let pm = env
-            .call_method(
-                &context,
-                "getPackageManager",
-                "()Landroid/content/pm/PackageManager;",
-                &[],
-            )?
-            .l()?;
-        let (a, b) = (env.new_string(&caller)?, env.new_string(&me)?);
-        Ok(env
-            .call_method(
-                &pm,
-                "checkSignatures",
-                "(Ljava/lang/String;Ljava/lang/String;)I",
-                &[JValue::Object(&a), JValue::Object(&b)],
-            )?
-            .i()?
-            == 0)
-    })
-    .unwrap_or(false);
-    if !rules::app_id(&caller).starts_with("org.plentysoftware.")
-        || caller.ends_with(".debug") != me.ends_with(".debug")
-        || !same
-    {
+    if !same_family(&mut env, &context, &caller) {
         return none;
     }
     let Ok(phone) = Phone::from_context(&mut env, &context) else {
@@ -507,4 +476,137 @@ pub extern "system" fn Java_org_plentysoftware_shell_PlentyJoinOnce_join<'a>(
         Ok(arr.into_raw())
     })
     .unwrap_or(none)
+}
+
+/// Whether `caller` is a Plenty app signed with this app's key, the same kind of build (the Kotlin auto-join and
+/// pairing doors' check).
+fn same_family(env: &mut JNIEnv<'_>, c: &JObject<'_>, caller: &str) -> bool {
+    let me = quiet(env, |env| {
+        let n = env
+            .call_method(c, "getPackageName", "()Ljava/lang/String;", &[])?
+            .l()?;
+        Ok(string(env, &n).unwrap_or_default())
+    })
+    .unwrap_or_default();
+    let same = quiet(env, |env| {
+        let pm = env
+            .call_method(
+                c,
+                "getPackageManager",
+                "()Landroid/content/pm/PackageManager;",
+                &[],
+            )?
+            .l()?;
+        let (a, b) = (env.new_string(caller)?, env.new_string(&me)?);
+        Ok(env
+            .call_method(
+                &pm,
+                "checkSignatures",
+                "(Ljava/lang/String;Ljava/lang/String;)I",
+                &[JValue::Object(&a), JValue::Object(&b)],
+            )?
+            .i()?
+            == 0)
+    })
+    .unwrap_or(false);
+    caller.starts_with("org.plentysoftware.")
+        && caller.ends_with(".debug") == me.ends_with(".debug")
+        && same
+}
+
+/// Called by `PlentyPair.call`: checks the caller (it holds SHARE_PAIR, a Plenty app with this app's key), then the
+/// app's door answers by `plenty_sync::family::pair_answer`.
+// The name Android's JNI looks for. Reviewed (docs/SHELL.md "PlentyPair.answer"): only reads what JNI hands it, and
+// calls the app's door, which its generated stub defines with exactly this signature.
+#[allow(unsafe_code)]
+#[no_mangle]
+pub extern "system" fn Java_org_plentysoftware_shell_PlentyPair_answer<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    context: JObject<'a>,
+    method: JString<'a>,
+    arg: JString<'a>,
+    caller: JString<'a>,
+    permitted: jni::sys::jboolean,
+) -> jobject {
+    let none = std::ptr::null_mut();
+    let (Some(method), Some(caller)) = (string(&mut env, &method), string(&mut env, &caller))
+    else {
+        return none;
+    };
+    let arg = string(&mut env, &arg);
+    if permitted == 0 || !same_family(&mut env, &context, &caller) {
+        return none;
+    }
+    let Ok(phone) = Phone::from_context(&mut env, &context) else {
+        return none;
+    };
+    // SAFETY (reviewed): the app's stub defines this function with exactly this signature.
+    let Some(door) = (unsafe { plenty_family_door(&phone) }) else {
+        return none;
+    };
+    let Some(answer) = rules::pair_answer(door.as_ref(), &method, arg.as_deref()) else {
+        return none;
+    };
+    quiet(&mut env, |env| to_java(env, &answer))
+        .map(JObject::into_raw)
+        .unwrap_or(none)
+}
+
+fn ask_pair(phone: &Phone, pkg: &str, method: &str, arg: Option<&str>) -> Option<Bundle> {
+    phone
+        .with("the other app couldn't be asked", |env, c| {
+            Ok(quiet(env, |env| {
+                let uri = env.new_string(format!("content://{pkg}.plentypair"))?;
+                let uri = env.call_static_method("android/net/Uri", "parse", "(Ljava/lang/String;)Landroid/net/Uri;", &[JValue::Object(&uri)])?.l()?;
+                let m = env.new_string(method)?;
+                let a = match arg {
+                    Some(a) => JObject::from(env.new_string(a)?),
+                    None => JObject::null(),
+                };
+                let cr = env.call_method(c, "getContentResolver", "()Landroid/content/ContentResolver;", &[])?.l()?;
+                let got = env
+                    .call_method(&cr, "call", "(Landroid/net/Uri;Ljava/lang/String;Ljava/lang/String;Landroid/os/Bundle;)Landroid/os/Bundle;", &[JValue::Object(&uri), JValue::Object(&m), JValue::Object(&a), JValue::Object(&JObject::null())])?
+                    .l()?;
+                if got.is_null() {
+                    return Ok(None);
+                }
+                Ok(Some(from_java(env, &got)?))
+            })
+            .flatten())
+        })
+        .ok()
+        .flatten()
+}
+
+/// The pairings other Plenty apps here have and this app doesn't (`mine`: its own pairing ids). Off the main thread.
+pub fn pair_offers(phone: &Phone, mine: &[String]) -> Vec<rules::PairOffer> {
+    let mut seen = Vec::new();
+    others(phone)
+        .into_iter()
+        .flat_map(|pkg| {
+            let b = ask_pair(phone, &pkg, "pairs", None);
+            rules::offers_in(&pkg, b.as_ref(), mine, &mut seen)
+        })
+        .collect()
+}
+
+/// Which other Plenty apps here use the pairing `id`. Off the main thread.
+pub fn pair_used_by(phone: &Phone, id: &str) -> Vec<String> {
+    others(phone)
+        .into_iter()
+        .filter(|pkg| {
+            matches!(
+                ask_pair(phone, pkg, "has", Some(id)).and_then(|b| b.get("has").cloned()),
+                Some(Value::Bool(true))
+            )
+        })
+        .collect()
+}
+
+/// Unpairs `id` in every other Plenty app here too (each tells the other phone at the next contact).
+pub fn unpair_everywhere(phone: &Phone, id: &str) {
+    for pkg in others(phone) {
+        let _ = ask_pair(phone, &pkg, "unpair", Some(id));
+    }
 }

@@ -88,5 +88,10 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <!-- pair once for the whole phone, at the Kotlin apps' address: only Plenty apps with SHARE_PAIR, and Rust
+             checks the caller's key again -->
+        <provider android:name="org.plentysoftware.shell.PlentyPair"
+            android:authorities="${applicationId}.plentypair" android:exported="true"
+            android:permission="org.plentysoftware.permission.SHARE_PAIR" />
     </application>
 </manifest>
