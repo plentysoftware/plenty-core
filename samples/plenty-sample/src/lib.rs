@@ -467,6 +467,13 @@ fn android_main(app: slint::android::AndroidApp) {
             (Ok(()), Some(r)) => w.set_message(format!("Background job ran: {}", r.trim()).into()),
             _ => {}
         }
+        // opened from the widget, the tile or a shortcut: say where to (the app would go there)
+        if let Ok(p) = plenty_shell::phone::Phone::from_app(&app_for_client) {
+            if let Some(place) = plenty_shell::widget::opened_at(&p) {
+                p.log(&format!("opened at {place}"));
+                w.set_message(format!("Opened at: {place}").into());
+            }
+        }
         run(&w, phone);
     }
 }
@@ -500,4 +507,5 @@ plenty_shell::app_hooks! {
     background: system::job,
     door: system::door,
     notification: system::notice,
+    widget: system::widget_view,
 }

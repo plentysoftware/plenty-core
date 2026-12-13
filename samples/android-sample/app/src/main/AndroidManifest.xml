@@ -23,6 +23,23 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
+        <!-- the shell's widget, with the sample's own layout and size (docs/SHELL.md "Widgets, the tile and shortcuts") -->
+        <receiver android:name="org.plentysoftware.shell.PlentyWidget" android:exported="true" android:label="Plenty sample">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/sample_widget_info" />
+        </receiver>
+        <!-- the shell's Quick Settings tile: opens the sample at the Pay tool -->
+        <service android:name="org.plentysoftware.shell.PlentyTile" android:exported="true" android:label="Plenty sample"
+            android:icon="@android:drawable/ic_menu_add"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data android:name="org.plentysoftware.tile_open" android:value="pay" />
+        </service>
     </application>
 </manifest>
