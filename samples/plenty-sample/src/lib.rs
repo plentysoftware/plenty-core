@@ -11,8 +11,8 @@ mod settings;
 mod system;
 
 use plenty_ui::settings::{Row, Value};
-use plenty_ui::theme::{Choices, Theme};
-use slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel};
+use plenty_ui::theme::Choices;
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 pub(crate) fn show_settings(w: &SampleWindow, st: &settings::State) {
     let p = st.page();
@@ -26,70 +26,15 @@ pub(crate) fn show_settings(w: &SampleWindow, st: &settings::State) {
         p.title.clone().into()
     });
     w.set_settings_line(p.description.clone().into());
-    let sections: Vec<SettingsSectionData> = p
-        .sections
-        .iter()
-        .map(|s| SettingsSectionData {
-            label: s.label.clone().unwrap_or_default().into(),
-            rows: ModelRc::new(VecModel::from(
-                s.rows
-                    .iter()
-                    .map(|r| {
-                        let x = r.shown_row();
-                        SettingsRowData {
-                            kind: x.kind as i32,
-                            title: x.title.into(),
-                            line: x.line.into(),
-                            value: x.value.into(),
-                            on: x.on,
-                            danger: x.danger,
-                            colour: colour(x.colour),
-                            has_icon: plenty_ui::icons::svg(&x.icon).is_some(),
-                            icon: plenty_ui::icons::svg(&x.icon)
-                                .and_then(|b| slint::Image::load_from_svg_data(b).ok())
-                                .unwrap_or_default(),
-                        }
-                    })
-                    .collect::<Vec<_>>(),
-            )),
-        })
-        .collect();
-    w.set_settings_sections(ModelRc::new(VecModel::from(sections)));
+    w.set_settings_sections(settings_sections(&p));
 }
 
 slint::include_modules!();
+plenty_ui::slint_glue!(SampleWindow);
 
-fn colour(c: u32) -> Color {
-    Color::from_rgb_u8((c >> 16) as u8, (c >> 8) as u8, c as u8)
-}
 
 pub(crate) fn apply(w: &SampleWindow, c: &Choices) {
-    let t = Theme::for_app(c, true, 0x0B4F6C, 0xF2994A);
-    let g = w.global::<PlentyTheme>();
-    let card = if t.dark {
-        if t.page == 0 {
-            0x1C1C1E
-        } else {
-            0x1B2433
-        }
-    } else {
-        0xFFFFFF
-    };
-    g.set_page(colour(t.page));
-    g.set_card(colour(card));
-    g.set_text(colour(t.text));
-    g.set_quiet(colour(t.hint_on(card)));
-    g.set_bar(colour(t.bar));
-    g.set_on_bar(colour(t.on_bar));
-    g.set_accent(colour(t.accent));
-    g.set_on_accent(colour(t.on_accent));
-    g.set_text_accent(colour(t.text_accent));
-    g.set_danger(colour(if t.dark { 0xFF6B6B } else { 0xD93A3A }));
-    g.set_corner(t.corner);
-    g.set_space(t.space);
-    g.set_touch(t.touch);
-    g.set_bold(c.bold);
-    g.set_reduce_motion(c.reduce_motion);
+    apply_theme(w, c, true, 0x0B4F6C, 0xF2994A);
 }
 
 /// Runs the sample.
@@ -489,7 +434,9 @@ fn android_main(app: slint::android::AndroidApp) {
         }
         // opened from the widget, the tile or a shortcut: say where to (the app would go there)
         if let Ok(p) = plenty_shell::phone::Phone::from_app(&app_for_client) {
-            if let Some(place) = plenty_shell::widget::opened_at(&p, &["org.plentysoftware.sample.MODE"]) {
+            if let Some(place) =
+                plenty_shell::widget::opened_at(&p, &["org.plentysoftware.sample.MODE"])
+            {
                 p.log(&format!("opened at {place}"));
                 w.set_message(format!("Opened at: {place}").into());
             }

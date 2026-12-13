@@ -1,0 +1,485 @@
+//! The shared settings every app has, and the Settings controller (Plenty Core 0.10.0: until then each app carried
+//! its own copy, as the sample did).
+//!
+//! - [`Shared`]: the person's look, accessibility and region choices, read and written by the Kotlin apps' own
+//!   keys (`plenty_theme_mode`, `plenty_region_country`...), so the takeover, settings files and Move all agree.
+//! - [`Nav`]: which Settings page is open, the search, and the choice dialog; it builds every shared page and asks
+//!   the app only for its own.
+//!
+//! ```
+//! use plenty_ui::shared::{Nav, Shared, Ctx};
+//! use plenty_ui::settings::{ids, Value};
+//! let mut s = Shared::default();
+//! assert!(s.set("plenty_bold", &Value::Bool(true)));
+//! assert!(!s.set("calc_degrees", &Value::Bool(true))); // the app's own: not Plenty Core's
+//! let back = Shared::from_prefs(&s.to_prefs());
+//! assert!(back.choices.bold);
+//! let mut nav = Nav::default();
+//! nav.open(ids::MAKE_IT_YOURS);
+//! assert_eq!(nav.depth(), 1);
+//! ```
+
+use serde_json::{Map, Value as Json};
+
+use crate::region::{self, Region};
+use crate::settings::{self, ids, App, Kind, Page, Row, Section, Value};
+use crate::theme::Choices;
+
+/// The shared settings.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Shared {
+    /// Look and accessibility.
+    pub choices: Choices,
+    /// Language and region, Format.
+    pub region: region::Choices,
+    /// `show_checkmarks_on_switches`.
+    pub switch_marks: bool,
+    /// `plenty_secure_screen`: hide the app's screens from the recent apps view and screenshots.
+    pub hide_screens: bool,
+}
+
+impl Shared {
+    /// Sets a shared setting by its key. False when the key isn't a shared one (it's the app's own).
+    pub fn set(&mut self, key: &str, v: &Value) -> bool {
+        let c = &mut self.choices;
+        let int = |v: &Value| match v {
+            Value::Int(i) => i32::try_from(*i).unwrap_or(0),
+            _ => 0,
+        };
+        let colour = |v: &Value| match v {
+            Value::Int(i) => Some((*i as u32) & 0x00FF_FFFF),
+            _ => None,
+        };
+        let text = |v: &Value| match v {
+            Value::Text(t) => t.chars().take(40).collect(),
+            _ => String::new(),
+        };
+        let on = matches!(v, Value::Bool(true));
+        match key {
+            "plenty_theme_mode" => c.theme_mode = int(v).clamp(0, 3),
+            "plenty_widget_style" => c.widget_style = int(v).clamp(0, 2),
+            "plenty_accent_color" => c.accent = colour(v),
+            "plenty_bar_color" => c.bar = colour(v),
+            "plenty_style" => c.style = int(v).clamp(0, 1),
+            "plenty_true_black" => c.true_black = on,
+            "plenty_band" => c.band = on,
+            "plenty_family_colours" => c.family = on,
+            "plenty_roundness" => c.roundness = int(v).clamp(0, 3),
+            "plenty_density" => c.density = int(v).clamp(0, 2),
+            "plenty_tab_labels" => c.tab_labels = int(v).clamp(0, 1),
+            "font_size" => c.font_size = int(v).clamp(0, 3),
+            "plenty_bold" => c.bold = on,
+            "plenty_high_contrast" => c.high_contrast = on,
+            "plenty_spacing" => c.spacing = on,
+            "plenty_big_touch" => c.big_touch = on,
+            "plenty_no_swiping" => c.no_swiping = on,
+            "plenty_reduce_motion" => c.reduce_motion = on,
+            "plenty_long_messages" => c.long_messages = on,
+            "show_checkmarks_on_switches" => self.switch_marks = on,
+            "plenty_secure_screen" => self.hide_screens = on,
+            "plenty_region_country" => self.region.country = text(v),
+            "plenty_region_units" => self.region.units = text(v),
+            "plenty_format_temperature" => self.region.temperature = text(v),
+            "plenty_format_currency" => self.region.currency = text(v),
+            "plenty_region_date" => self.region.date = text(v),
+            "plenty_region_hours" => self.region.hours = text(v),
+            "plenty_region_week" => self.region.week = text(v),
+            _ => return false,
+        }
+        true
+    }
+
+    /// From the shared settings file's values (the Kotlin `Prefs`, as `plenty_store::takeover` reads it, or as
+    /// [`Shared::to_prefs`] wrote it). Keys it doesn't know are left for the app.
+    pub fn from_prefs(p: &Map<String, Json>) -> Shared {
+        let mut s = Shared::default();
+        for (k, v) in p {
+            let value = match v {
+                Json::Bool(b) => Value::Bool(*b),
+                Json::Number(n) => Value::Int(n.as_i64().unwrap_or(0)),
+                Json::String(t) => Value::Text(t.clone()),
+                _ => continue,
+            };
+            s.set(k, &value);
+        }
+        s
+    }
+
+    /// As the shared settings file's values, with the Kotlin apps' keys and kinds (colours as Android's ARGB ints).
+    pub fn to_prefs(&self) -> Map<String, Json> {
+        let c = &self.choices;
+        let mut m = Map::new();
+        let mut put = |k: &str, v: Json| {
+            m.insert(k.to_string(), v);
+        };
+        put("plenty_theme_mode", c.theme_mode.into());
+        put("plenty_widget_style", c.widget_style.into());
+        if let Some(a) = c.accent {
+            put(
+                "plenty_accent_color",
+                i64::from((0xFF00_0000 | a) as i32).into(),
+            );
+        }
+        if let Some(b) = c.bar {
+            put(
+                "plenty_bar_color",
+                i64::from((0xFF00_0000 | b) as i32).into(),
+            );
+        }
+        put("plenty_style", c.style.into());
+        put("plenty_true_black", c.true_black.into());
+        put("plenty_band", c.band.into());
+        put("plenty_family_colours", c.family.into());
+        put("plenty_roundness", c.roundness.into());
+        put("plenty_density", c.density.into());
+        put("plenty_tab_labels", c.tab_labels.into());
+        put("font_size", c.font_size.into());
+        put("plenty_bold", c.bold.into());
+        put("plenty_high_contrast", c.high_contrast.into());
+        put("plenty_spacing", c.spacing.into());
+        put("plenty_big_touch", c.big_touch.into());
+        put("plenty_no_swiping", c.no_swiping.into());
+        put("plenty_reduce_motion", c.reduce_motion.into());
+        put("plenty_long_messages", c.long_messages.into());
+        put("show_checkmarks_on_switches", self.switch_marks.into());
+        put("plenty_secure_screen", self.hide_screens.into());
+        let r = &self.region;
+        for (k, v) in [
+            ("plenty_region_country", &r.country),
+            ("plenty_region_units", &r.units),
+            ("plenty_format_temperature", &r.temperature),
+            ("plenty_format_currency", &r.currency),
+            ("plenty_region_date", &r.date),
+            ("plenty_region_hours", &r.hours),
+            ("plenty_region_week", &r.week),
+        ] {
+            if !v.is_empty() {
+                put(k, Json::String(v.clone()));
+            }
+        }
+        m
+    }
+}
+
+/// What the shared pages need from the app and the phone.
+#[derive(Debug, Clone)]
+pub struct Ctx {
+    /// The app's Settings description.
+    pub app: App,
+    /// The app's own colours.
+    pub bar: u32,
+    /// The app's own accent.
+    pub accent: u32,
+    /// The phone's region ("AU").
+    pub phone_country: String,
+    /// Today, for Format's examples.
+    pub today: (i32, u32, u32),
+    /// The app's licence.
+    pub licence: String,
+    /// The crates and projects About thanks.
+    pub credits: Vec<String>,
+    /// Whether the app may use the Wi-Fi (Move's phone nearby).
+    pub internet: bool,
+    /// Your data's own sections (the app's export and import cards).
+    pub your_data: Vec<Section>,
+}
+
+/// Which Settings page is open, the search, and the choice being made.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Nav {
+    /// The pages opened, main first (empty: the main page).
+    pub stack: Vec<String>,
+    /// What's typed in Search settings.
+    pub query: String,
+    /// The choice row a dialog is open for: its key and its options' values.
+    pub choosing: Option<(String, Vec<Value>)>,
+}
+
+/// The shared pages search goes through.
+const SEARCHED: [&str; 8] = [
+    ids::CONNECT,
+    ids::MAKE_IT_YOURS,
+    ids::ACCESSIBILITY,
+    ids::LANGUAGE,
+    ids::FORMAT,
+    ids::PRIVACY,
+    ids::ABOUT,
+    ids::YOUR_DATA,
+];
+
+impl Nav {
+    /// Opens a page on top.
+    pub fn open(&mut self, id: &str) {
+        self.stack.push(id.to_string());
+    }
+
+    /// Back a page. False on the main page (Back leaves Settings).
+    pub fn back(&mut self) -> bool {
+        if !self.query.is_empty() {
+            self.query.clear();
+            return true;
+        }
+        self.stack.pop().is_some()
+    }
+
+    /// How many pages deep (0: the main page).
+    pub fn depth(&self) -> usize {
+        self.stack.len()
+    }
+
+    /// The page on top. `own` builds the app's own pages (and any shared page the app builds itself, such as
+    /// Plenty Connect or Permissions), or None for Plenty Core to build it. While searching, every page.
+    pub fn page(&self, s: &Shared, cx: &Ctx, own: &dyn Fn(&str) -> Option<Page>) -> Page {
+        if !self.query.trim().is_empty() {
+            let mut all = vec![self.build(settings::ids::MAIN, s, cx, own)];
+            let app_pages: Vec<&str> = cx
+                .app
+                .own
+                .iter()
+                .flat_map(|sec| &sec.rows)
+                .filter_map(|r| match r {
+                    Row::Page { page, .. } => Some(page.as_str()),
+                    _ => None,
+                })
+                .collect();
+            for id in SEARCHED.iter().copied().chain(app_pages) {
+                if id == ids::CONNECT && !cx.app.connect {
+                    continue;
+                }
+                all.push(self.build(id, s, cx, own));
+            }
+            return settings::results(&all, &self.query);
+        }
+        let id = self
+            .stack
+            .last()
+            .map_or(settings::ids::MAIN, String::as_str);
+        self.build(id, s, cx, own)
+    }
+
+    fn build(&self, id: &str, s: &Shared, cx: &Ctx, own: &dyn Fn(&str) -> Option<Page>) -> Page {
+        if let Some(p) = own(id) {
+            return p;
+        }
+        let name = cx.app.name.as_str();
+        match id {
+            ids::MAKE_IT_YOURS => settings::make_it_yours(
+                &s.choices,
+                &cx.app,
+                s.choices.bar.unwrap_or(cx.bar),
+                s.choices.accent.unwrap_or(cx.accent),
+            ),
+            ids::ACCESSIBILITY => settings::accessibility(&s.choices, s.switch_marks),
+            ids::LANGUAGE => settings::language(&s.region, &cx.phone_country),
+            ids::FORMAT => settings::format(
+                &Region::new(s.region.clone(), &cx.phone_country, None, None),
+                &s.region,
+                cx.today,
+            ),
+            ids::PRIVACY => settings::privacy(false, 0, s.hide_screens),
+            ids::ABOUT => {
+                let credits: Vec<&str> = cx.credits.iter().map(String::as_str).collect();
+                settings::about(&cx.app, &cx.licence, &credits)
+            }
+            ids::YOUR_DATA => settings::your_data(cx.your_data.clone()),
+            "move" => settings::move_page(name, cx.internet, cx.app.connect),
+            _ => settings::main(&cx.app),
+        }
+    }
+
+    /// The row at section `s`, row `r` of the page on top.
+    pub fn row(
+        &self,
+        sh: &Shared,
+        cx: &Ctx,
+        own: &dyn Fn(&str) -> Option<Page>,
+        s: usize,
+        r: usize,
+    ) -> Option<Row> {
+        self.page(sh, cx, own).sections.get(s)?.rows.get(r).cloned()
+    }
+
+    /// What tapping a row does.
+    pub fn tap(&mut self, row: &Row) -> Tapped {
+        match row {
+            Row::Page { page, .. } => {
+                self.query.clear();
+                self.open(page);
+                Tapped::Opened
+            }
+            Row::Choice {
+                key,
+                options,
+                title,
+                chosen,
+                ..
+            } => {
+                self.choosing = Some((
+                    key.to_string(),
+                    options.iter().map(|(v, _)| v.clone()).collect(),
+                ));
+                Tapped::Choose {
+                    title: title.clone(),
+                    options: options.iter().map(|(_, n)| n.clone()).collect(),
+                    chosen: options.iter().position(|(v, _)| v == chosen).unwrap_or(0),
+                }
+            }
+            Row::Toggle { key, on, .. } => Tapped::Set(key.to_string(), Value::Bool(!on)),
+            Row::Action { id, .. } => Tapped::Action(id.to_string()),
+            _ => match row.shown_row().kind {
+                Kind::Colour => Tapped::Colour,
+                _ => Tapped::Nothing,
+            },
+        }
+    }
+
+    /// The choice dialog's answer: the key and the value picked (None when cancelled).
+    pub fn chose(&mut self, index: Option<usize>) -> Option<(String, Value)> {
+        let (key, values) = self.choosing.take()?;
+        let v = values.get(index?)?.clone();
+        Some((key, v))
+    }
+}
+
+/// What tapping a Settings row means for the app.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Tapped {
+    /// A page opened: show it.
+    Opened,
+    /// Show the choice dialog.
+    Choose {
+        /// Its title.
+        title: String,
+        /// The options' names.
+        options: Vec<String>,
+        /// The one chosen now.
+        chosen: usize,
+    },
+    /// A switch: set this.
+    Set(String, Value),
+    /// The app's (or a shared) action: do it.
+    Action(String),
+    /// A colour row: show the colour picker.
+    Colour,
+    /// Nothing.
+    Nothing,
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+mod tests {
+    use super::*;
+
+    fn cx() -> Ctx {
+        Ctx {
+            app: App {
+                name: "Plenty Calculator".into(),
+                description: "Settings for Calculator".into(),
+                connect: false,
+                other_sync: false,
+                backups: true,
+                bin: true,
+                own: vec![],
+                notifications: false,
+                permissions: false,
+                advanced: false,
+                help_page: None,
+                version: "0.21.0".into(),
+                home_assistant: false,
+                widgets: vec![],
+                bottom_bar: false,
+            },
+            bar: 0xB3471D,
+            accent: 0xFF8A4C,
+            phone_country: "AU".into(),
+            today: (2026, 12, 14),
+            licence: "GPL-3.0".into(),
+            credits: vec!["Slint".into()],
+            internet: false,
+            your_data: vec![],
+        }
+    }
+
+    #[test]
+    fn prefs_round_trip_with_the_kotlin_keys() {
+        let mut s = Shared::default();
+        s.set(
+            "plenty_accent_color",
+            &Value::Int(0xFFFF8A4Cu32 as i32 as i64),
+        );
+        s.set("plenty_theme_mode", &Value::Int(9));
+        s.set("plenty_region_country", &Value::Text("DE".into()));
+        assert_eq!(s.choices.accent, Some(0xFF8A4C));
+        assert_eq!(s.choices.theme_mode, 3);
+        let p = s.to_prefs();
+        assert_eq!(p["plenty_accent_color"], (0xFFFF8A4Cu32 as i32) as i64);
+        let back = Shared::from_prefs(&p);
+        assert_eq!(back, s);
+        // the Kotlin's Prefs.xml, as the takeover reads it
+        let kotlin: Map<String, Json> = serde_json::from_str(r#"{"plenty_theme_mode":0,"plenty_bold":true,"plenty_region_units":"imperial","calc_thing":1}"#).unwrap();
+        let k = Shared::from_prefs(&kotlin);
+        assert_eq!(
+            (
+                k.choices.theme_mode,
+                k.choices.bold,
+                k.region.units.as_str()
+            ),
+            (0, true, "imperial")
+        );
+    }
+
+    #[test]
+    fn pages_search_and_choices() {
+        let s = Shared::default();
+        let cx = cx();
+        let none = |_: &str| None;
+        let mut nav = Nav::default();
+        assert_eq!(nav.page(&s, &cx, &none).id, settings::ids::MAIN);
+        // an app without Plenty Connect has no Connect row, and Move says nothing of it
+        let main = nav.page(&s, &cx, &none);
+        assert!(!main
+            .sections
+            .iter()
+            .flat_map(|x| &x.rows)
+            .any(|r| matches!(r, Row::Page { page, .. } if *page == ids::CONNECT)));
+        nav.open(ids::MAKE_IT_YOURS);
+        let p = nav.page(&s, &cx, &none);
+        let (si, ri) = p
+            .sections
+            .iter()
+            .enumerate()
+            .find_map(|(i, x)| {
+                x.rows
+                    .iter()
+                    .position(
+                        |r| matches!(r, Row::Choice { key, .. } if *key == "plenty_theme_mode"),
+                    )
+                    .map(|r| (i, r))
+            })
+            .unwrap();
+        let row = nav.row(&s, &cx, &none, si, ri).unwrap();
+        let Tapped::Choose { options, .. } = nav.tap(&row) else {
+            panic!("a choice")
+        };
+        assert!(options.len() >= 3);
+        let (key, v) = nav.chose(Some(0)).unwrap();
+        assert_eq!(key, "plenty_theme_mode");
+        assert!(matches!(v, Value::Int(_)));
+        assert!(nav.back());
+        assert!(!nav.back());
+        nav.query = "bold".into();
+        assert!(!nav.page(&s, &cx, &none).sections.is_empty());
+        // the app's own page wins
+        let own = |id: &str| {
+            (id == "calc_numbers").then(|| Page {
+                id: "calc_numbers".into(),
+                title: "Numbers and keys".into(),
+                description: String::new(),
+                sections: vec![],
+            })
+        };
+        nav.query.clear();
+        nav.open("calc_numbers");
+        assert_eq!(nav.page(&s, &cx, &own).title, "Numbers and keys");
+    }
+}

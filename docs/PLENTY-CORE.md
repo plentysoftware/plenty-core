@@ -397,6 +397,7 @@ The Plenty Software Standard's §5 to §8 and §13, as code. An app's screens ar
 | `ModePicker` | "Switch to": a full-screen picker from the title, with search, recent ones and groups (`picker.rs`); `TopBar`'s `switcher` puts the ⏷ after the title that opens it |
 | `AnswersCard`, `Stepper`, number boxes | A tool screen's pieces (`tools.rs`): answers that copy when tapped, a − and + stepper, `TextBox` with the decimal keyboard read by `tools::number` in the region's marks |
 | `Theme` | Light, Dark, True black (the default for new installs); the app colour and accent; Same colours in every Plenty app; Style, Corners, Spacing; the Accessibility settings |
+| `shared::Shared`, `shared::Nav`, `slint_glue!` (0.10.0) | The shared settings read and written in the Kotlin `Prefs` keys (takeover, settings files and Move agree); the Settings controller (page stack, search, choice dialogs, every shared page; the app adds only its own pages); and the macro an app calls once after `slint::include_modules!()` for `apply_theme` and `settings_sections`. No app copies this glue |
 | `Region`, `Words` | Units, currency, dates (the old `PlentyRegion`); every shared word: `words/en.json` is exactly the Kotlin's (checked), `words/core.json` holds newer words from the Standard and design handovers, never replacing a Kotlin one |
 | Icons (`ui/icons/`, `icons::svg`) | Today's 27 Settings row icons, converted from the Kotlin (`tools/icons/convert.py`, checked), plus Plenty Core's own: Send feedback as an outline, a paintbrush (Make it yours), a ruler (Format), a one-colour Plenty Connect logo, a six-tooth gear. See `ui/icons/README.md` |
 
@@ -488,7 +489,7 @@ Follow the Standard's §4 first (designs, colours, the repo, signing). Then:
 3. Ask the Plenty Connect chat for your collection and app entry (Standard §9 and §15). One collection per app, with a `kind` in each record.
 4. Define your records as Rust types with `serde`, keeping unknown fields (`#[serde(flatten)] extra`).
 5. Open a `plenty-store` for them. Sync, the recycle bin and backups then work without more code.
-6. Build your screens from `plenty-ui`: a `Frame` with your tabs, your lists and detail screens, and your own Settings sections handed to `Settings`.
+6. Call `plenty_ui::slint_glue!(YourWindow)` after `slint::include_modules!()`, keep a `shared::Shared` and a `shared::Nav`, and build your screens from `plenty-ui`: a `Frame` with your tabs, your lists and detail screens, and your own Settings sections handed to `Settings`.
 7. Tell the shell what you need: permissions with plain reasons, notification kinds, widgets.
 8. Check `hello.features` for anything newer than the baseline. Never compare versions.
 9. Tests: your logic; store round trip (send, wipe, restore, compare); the screens check (six variants); the household check.
