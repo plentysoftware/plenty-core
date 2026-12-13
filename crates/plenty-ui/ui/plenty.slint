@@ -927,6 +927,8 @@ export component SettingsList inherits VerticalLayout {
                     icon: r.icon;
                     has-icon: r.has-icon;
                     label: r.title;
+                    // a page's summary ("Admin · 2 devices"); choices and actions have none
+                    line: r.line;
                     value: r.value;
                     opens: r.kind == 0;
                     danger: r.danger;
