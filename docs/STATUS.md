@@ -33,7 +33,7 @@
 
 ## Next
 
-1. **In flight (14 Dec), Declan's go on Calculator:** Plenty Core 0.9.0's gaps, all in `docs/UI-CHANGES.md`. Done: bin page, Make it yours, mode picker, row icons, tool pieces, takeover reader (`plenty_store::takeover`), Declan's words, the shell's widget, tile and shortcuts (`plenty_shell::widget`, `PlentyWidget`, `PlentyTile`; the opening place, old extra names and shortcuts checked on the phone; the widget and tile wait for Declan's click-test), Move without Connect (`everything::offered`/`connect_after`). Next: the screens check's six variants; release 0.9.0; then Calculator (repo cloned to `~/plenty/plenty-calculator`). Docs updated with every change.
+1. **In flight (14 Dec), Declan's go on Calculator:** Plenty Core 0.10.0 (0.9.0 folded in) is committed (efcadc7, plus 864ac6b's app icons in the glue); tag it once the six screens jobs are green (run 49062904630 for 06efa13, the same code). Since 0.9.0's list: `shared::Shared`/`Nav`, `slint_glue!` (with app icons), `settings::make`, `first_open::one_screen`, `when`, the shell's `paste_text` and `tick`, the icon converter's `--from`. Calculator: milestone 1 runs on the Pixel 9a (`plenty-calculator` branch `rust`, `docs/REWRITE.md` has the progress and milestone 2's list). Docs updated with every change.
 
 ## Open questions
 
