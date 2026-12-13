@@ -88,6 +88,8 @@ export component TopBar inherits Rectangle {
     // the title opens "Switch to" (a ⏷ after it), as in apps that switch modes from their title
     in property <bool> switcher;
     in property <string> switcher-label: "Switch to";
+    // a line under the title (Plenty Connect's "Home · you're Alice, an admin"); "" for none, as every other app
+    in property <string> subtitle;
     callback go-back;
     callback switch-tapped;
     callback searched(string);
@@ -120,6 +122,11 @@ export component TopBar inherits Rectangle {
                 }
             }
             @children
+        }
+        if root.subtitle != "": HorizontalLayout {
+            padding-left: root.back ? 52px : 16px;
+            padding-right: 16px;
+            Text { text: root.subtitle; color: PlentyTheme.on-bar; opacity: 0.85; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
         }
         if root.searchable: HorizontalLayout {
             padding-left: 12px;
