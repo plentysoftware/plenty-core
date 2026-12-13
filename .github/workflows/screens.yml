@@ -1,7 +1,7 @@
 name: Screens
 
 # The screens check (tools/screens.py) on the sample app, made only of plenty-ui pieces: first open, every tab and
-# every Settings page and button, in the normal, large-text and dark variants, on an Android emulator. The report and
+# every Settings page and button, in the six variants (normal, large text, small phone, tablet, sideways, dark), on an Android emulator. The report and
 # screenshots are kept as the run's "screens" download.
 on:
   workflow_dispatch:
@@ -71,7 +71,7 @@ jobs:
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
             adb install -r samples/android-sample/app/build/outputs/apk/release/app-release.apk
-            PLENTY_SCREEN_VARIANTS=normal,large-text,dark python3 tools/screens.py org.plentysoftware.sample screens-out
+            PLENTY_SCREEN_VARIANTS=normal,large-text,small-phone,tablet,sideways,dark python3 tools/screens.py org.plentysoftware.sample screens-out
 
       - uses: actions/upload-artifact@v4
         if: always()

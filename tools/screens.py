@@ -9,8 +9,9 @@ Everything goes in <out>/report.md and <out>/shots/.
 
 Usage: screens.py <apk or package> <out dir>
 
-PLENTY_SCREEN_VARIANTS: which screens to check, comma separated, of normal, large-text (text 1.5 times as big) and
-dark. Anything but "normal" changes the device's display settings, so it runs only on an emulator (CI); on a real
+PLENTY_SCREEN_VARIANTS: which screens to check, comma separated, of normal, large-text (text 1.5 times as big),
+small-phone (720 x 1280), tablet (1600 x 2560), sideways and dark: the six of plenty-apps' screens check (its
+dim-dark is the phone's dark mode here, which the Rust apps follow only when set to). Anything but "normal" changes the device's display settings, so it runs only on an emulator (CI); on a real
 phone the check refuses, and runs "normal" only with PLENTY_SCREENS_ON_PHONE=1, never tapping anything that leaves
 the app (pickers, sharing, permissions, crashes on purpose).
 """
@@ -305,13 +306,30 @@ def run(mode):
 def variant(mode):
     if mode == "large-text":
         shell("settings put system font_scale 1.5")
+    elif mode == "small-phone":
+        shell("wm size 720x1280; wm density 320")
+    elif mode == "tablet":
+        shell("wm size 1600x2560; wm density 320")
+    elif mode == "sideways":
+        # as plenty-apps: turn the screen; if the emulator won't, a wider-than-tall screen instead
+        shell("settings put system accelerometer_rotation 0; cmd window user-rotation lock 1")
+        time.sleep(2)
+        size = re.search(r"(\d+)x(\d+)", shell("wm size") or "")
+        if size and int(size.group(2)) > int(size.group(1)) and "1" not in (shell("settings get system user_rotation") or ""):
+            shell("cmd window user-rotation lock 0; wm size 2400x1080; wm density 420")
     elif mode == "dark":
         shell("cmd uimode night yes")
+    elif mode != "normal":
+        problems.append(f"{mode}: not a screen this check knows")
+    time.sleep(3)
+    # the launcher hangs a while after the screen changes
+    shell("input keyevent KEYCODE_HOME")
     time.sleep(2)
 
 
 def restore():
     shell("settings put system font_scale 1.0")
+    shell("wm size reset; wm density reset; cmd window user-rotation lock 0")
     shell("cmd uimode night no")
 
 
