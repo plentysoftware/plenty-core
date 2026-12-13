@@ -1,5 +1,25 @@
-# plenty-ui icons (stand-ins)
+# plenty-ui icons
 
-Simple white line icons on a 24 × 24 grid, tinted by the pieces: back, chevron, clock, gear (from the toolkit trial),
-search, filter, sort, more, plus, close, info, check, bin. Our own drawings: nothing to credit. They are stand-ins until a
-design chat draws the real Plenty icon set (STATUS, Open questions).
+White line icons on a 24 × 24 grid, 2 wide with round ends, tinted in the accent by the pieces. Never edited by hand
+unless listed under "Plenty Core's own". `crates/plenty-ui/src/icons.rs` hands them out by name.
+
+## Today's Settings row icons (from the Kotlin)
+
+Converted from plenty-apps commons `res/drawable/plenty_ic_*.xml` by `tools/icons/convert.py` (a test checks they're
+still the Kotlin's): about, accessibility, archive, backup, bell, bin, block, call, checklist, data, filter, globe,
+help, home, import, info, key, language, lock, message, person, send, shield, sort, sync.
+
+## Plenty Core's own (Declan, 14 December 2026)
+
+| Icon | Used for | Why |
+|---|---|---|
+| `feedback.svg` | Send feedback | The Kotlin's was the one filled icon among outlines; this is an outline like the rest |
+| `palette.svg` | Make it yours | A paintbrush: the Kotlin's palette read as a face at this size |
+| `format.svg` | Format | A ruler: Format had the same globe as Language and region |
+| `plenty-connect.svg` | Plenty Connect | A one-colour Plenty Connect logo (a shield inside two sync arrows), tinted like the rest so it follows the person's colours |
+| `gear.svg` | The Settings cog, every top bar | A plain six-tooth gear: the stand-in's thin spikes looked like a sun from a distance |
+
+## Stand-ins
+
+back, chevron, clock, more, plus, close, check, search: plain drawings of our own, until a design chat draws the rest of
+the Plenty icon set (STATUS, Open questions).
