@@ -483,6 +483,92 @@ pub fn copy_text(phone: &Phone, label: &str, text: &str) -> Result<(), String> {
     })
 }
 
+/// What's on the clipboard, as text (Paste), or None. Android 12 and later show their own "pasted from" note.
+pub fn paste_text(phone: &Phone) -> Option<String> {
+    phone
+        .with("the clipboard couldn't be read", |env, c| {
+            let name = env.new_string("clipboard")?;
+            let cm = env
+                .call_method(
+                    c,
+                    "getSystemService",
+                    "(Ljava/lang/String;)Ljava/lang/Object;",
+                    &[JValue::Object(&name)],
+                )?
+                .l()?;
+            if cm.is_null() {
+                return Ok(None);
+            }
+            let clip = env
+                .call_method(&cm, "getPrimaryClip", "()Landroid/content/ClipData;", &[])?
+                .l()?;
+            if clip.is_null() || env.call_method(&clip, "getItemCount", "()I", &[])?.i()? < 1 {
+                return Ok(None);
+            }
+            let item = env
+                .call_method(
+                    &clip,
+                    "getItemAt",
+                    "(I)Landroid/content/ClipData$Item;",
+                    &[JValue::Int(0)],
+                )?
+                .l()?;
+            let text = env
+                .call_method(
+                    &item,
+                    "coerceToText",
+                    "(Landroid/content/Context;)Ljava/lang/CharSequence;",
+                    &[JValue::Object(c)],
+                )?
+                .l()?;
+            if text.is_null() {
+                return Ok(None);
+            }
+            let s = env
+                .call_method(&text, "toString", "()Ljava/lang/String;", &[])?
+                .l()?;
+            let s: String = env.get_string(&s.into())?.into();
+            // a sum is never this long; don't carry a huge clipboard about
+            Ok(Some(s.chars().take(10_000).collect()))
+        })
+        .ok()
+        .flatten()
+}
+
+/// A small tap you can feel (a key pressed), as Android's own keyboard does. Needs `android.permission.VIBRATE`.
+pub fn tick(phone: &Phone) {
+    let _ = phone.with("the tap couldn't be felt", |env, c| {
+        let name = env.new_string("vibrator")?;
+        let v = env
+            .call_method(
+                c,
+                "getSystemService",
+                "(Ljava/lang/String;)Ljava/lang/Object;",
+                &[JValue::Object(&name)],
+            )?
+            .l()?;
+        if v.is_null() {
+            return Ok(());
+        }
+        // VibrationEffect.EFFECT_TICK
+        let effect = env
+            .call_static_method(
+                "android/os/VibrationEffect",
+                "createPredefined",
+                "(I)Landroid/os/VibrationEffect;",
+                &[JValue::Int(2)],
+            )?
+            .l()?;
+        env.call_method(
+            &v,
+            "vibrate",
+            "(Landroid/os/VibrationEffect;)V",
+            &[JValue::Object(&effect)],
+        )?;
+        Ok(())
+    });
+}
+
 const DIR: &str = "vnd.android.document/directory";
 const DC: &str = "android/provider/DocumentsContract";
 
