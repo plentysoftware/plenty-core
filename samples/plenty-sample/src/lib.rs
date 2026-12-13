@@ -31,7 +31,7 @@ pub(crate) fn show_settings(w: &SampleWindow, st: &settings::State) {
 
 slint::include_modules!();
 plenty_ui::slint_glue!(SampleWindow);
-
+plenty_ui::colour_glue!(SampleWindow, 7);
 
 pub(crate) fn apply(w: &SampleWindow, c: &Choices) {
     apply_theme(w, c, true, 0x0B4F6C, 0xF2994A);
