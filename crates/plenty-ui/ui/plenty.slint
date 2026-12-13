@@ -383,6 +383,22 @@ export component TextBox inherits VerticalLayout {
     if root.problem != "": Text { text: root.problem; color: PlentyTheme.danger; font-size: 1.0rem; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: assertive; }
 }
 
+// A new password, typed twice (the Kotlin PlentyProtect.askPassword's fields), inside a Dialog: what it's for, then
+// Password and The password again, each with its problem from plenty_ui::protect::check. Words come from Rust.
+export component PasswordFields inherits VerticalLayout {
+    in property <string> body;
+    in property <string> pass-label;
+    in property <string> again-label;
+    in property <string> pass-problem;
+    in property <string> again-problem;
+    in-out property <string> pass;
+    in-out property <string> again;
+    spacing: 12px;
+    if root.body != "": Text { text: root.body; color: PlentyTheme.text; font-size: 1.143rem; wrap: word-wrap; }
+    TextBox { label: root.pass-label; input-type: InputType.password; text <=> root.pass; problem: root.pass-problem; }
+    TextBox { label: root.again-label; input-type: InputType.password; text <=> root.again; problem: root.again-problem; }
+}
+
 // A Plenty dialog: a title, what's in it (children), and its buttons at the bottom right: Cancel outlined, the main
 // one filled. The page behind is dimmed and can't be touched.
 export component Dialog inherits Rectangle {
