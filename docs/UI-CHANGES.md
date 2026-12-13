@@ -1,4 +1,4 @@
-20261214 · Plenty Core look and behaviour changes · 1.0.0
+20261214 · For the Plenty Connect chat - Plenty Core look changes · 1.2.0
 
 # What Plenty Core's screens do differently, and what the documents need
 
@@ -23,7 +23,6 @@ Plenty Core's screens (`plenty-ui`) follow the Plenty Software Standard 2.4.0 an
 | 14 Dec | **First open's "Read the full privacy policy"** opens the policy in the browser (`https://apps.plentysoftware.org/privacy/`, the same for every app) and stays on the step; it had gone on to the next step | Declan, on the phone; as the Kotlin `PlentyWelcome` | `first_open::Screen::second_link`, `PRIVACY_URL` |
 | 14 Dec | **First open as one screen**, for an app with nothing to set up: the icon, the app's name, its privacy promise, **Start fresh**, **Bring in a backup**, and "Read the privacy policy"; no step dots | Calculator handover §5.7 | `first_open::one_screen`, `FirstOpen.link` |
 | 14 Dec | **Dialogs scroll a long list** (Calculator's 18 converter groups), with the title and the buttons always in view, inside the phone's safe area | Found on the Pixel 9a: the list pushed Use and Cancel off the screen | `Dialog` |
-| 14 Dec | **About no longer credits Fossify** in a Rust app: none of its code is in it | Calculator handover §4 #14 | `settings::about` |
 
 Also 14 Dec, the tool-screen pieces (Calculator handover §5.6): `TopBar` can make its title open Switch to (a ⏷ after the title, spoken "Basic. Switch to"); `AnswersCard` (rows of label and value, the main answer bigger in the accent, "—" when there's nothing yet, tap to copy); `Stepper` (−, the number, +; 48dp buttons, spoken "Fewer: People sharing"); number boxes are `TextBox` with the decimal keyboard, read by `tools::number` (the region's decimal mark, a point always works too, thousands marks only before exactly three digits). The shell copies a tapped answer with `files::copy_text`. Checked on the Pixel 9a with the sample's "Tool screen: Pay" (Settings, Sample checks): the handover's example gives $1,235.00 a week and $64,220.00 a year.
 
@@ -44,5 +43,3 @@ Today's apps still say "Sync with your other phone", "Move to a new phone" and "
 Still saying "phone" in the pairing and Move steps ("Pair a phone", "Waiting for the other phone…", "Scan another phone's code", "Send to a phone nearby"): left as they are for now; a design chat could decide whether every one becomes "device" (STATUS, Open questions).
 
 Today's apps still have the filled Send feedback icon, the palette for Make it yours, the globe for Format, and the spiky gear. If they should match the Rust apps before their rewrites, those four icons change in `plenty-apps` (`res/drawable/plenty_ic_feedback.xml`, `plenty_ic_palette.xml`, Format's row, and the gear). Nothing is needed otherwise: each app gets the new look when it's rewritten.
-
-A long value on a Settings row (Back up now's problem) now wraps on the right within 12rem instead of pushing the page wider than the screen; a dialog with text boxes stays above the on-screen keyboard (0.10.3, found on the Pixel 9a building Calculator's Backups). Neither changes how anything looks in normal use.
