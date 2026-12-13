@@ -182,6 +182,8 @@ pub struct Ctx {
     pub internet: bool,
     /// Your data's own sections (the app's export and import cards).
     pub your_data: Vec<Section>,
+    /// App lock: on, and Lock after (ms), for Privacy and security (plenty_ui::lock).
+    pub lock: (bool, i64),
 }
 
 /// Which Settings page is open, the search, and the choice being made.
@@ -276,7 +278,7 @@ impl Nav {
                 &s.region,
                 cx.today,
             ),
-            ids::PRIVACY => settings::privacy(false, 0, s.hide_screens),
+            ids::PRIVACY => settings::privacy(cx.lock.0, cx.lock.1, s.hide_screens),
             ids::ABOUT => {
                 let credits: Vec<&str> = cx.credits.iter().map(String::as_str).collect();
                 settings::about(&cx.app, &cx.licence, &credits)
@@ -397,6 +399,7 @@ mod tests {
             credits: vec!["Slint".into()],
             internet: false,
             your_data: vec![],
+            lock: (false, 0),
         }
     }
 

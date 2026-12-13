@@ -239,3 +239,219 @@ macro_rules! colour_glue {
         }
     };
 }
+
+/// Makes `open_lock(&window, purpose, &lock)` and `wire_lock(&window, get, put, ask_fingerprint)` for an app window
+/// with the standard App lock properties (`lock-shown`, `lock-title`, `lock-wrong`, `lock-kind`, `lock-can-switch`,
+/// `lock-can-cancel`, `lock-pin-shown`, `lock-dots`, `lock-path`, the labels `lock-pattern-label`,
+/// `lock-pin-label`, `lock-fingerprint-label`, `lock-cancel-label`, `lock-delete-label`, `lock-ok-label`, and the
+/// callbacks `lock-key`, `lock-switch`, `lock-dot-touch`, `lock-fingerprint`, `lock-cancel`) around a
+/// `LockScreen` shown while `lock-shown` (Plenty Core 0.10.3). `get` gives the lock as kept; `put` keeps it and
+/// hears what happened (`None`: cancelled); `ask_fingerprint` opens Android's prompt and answers once.
+#[macro_export]
+macro_rules! lock_glue {
+    ($window:ty) => {
+        struct PlentyLockNow {
+            asking: $crate::lock::Asking,
+            pin: String,
+            dots: Vec<u8>,
+        }
+
+        static PLENTY_LOCK: std::sync::Mutex<Option<PlentyLockNow>> = std::sync::Mutex::new(None);
+
+        fn plenty_lock_show(w: &$window, now: &PlentyLockNow, title: &str, wrong: bool) {
+            use $crate::lock::Purpose;
+            w.set_lock_title(title.into());
+            w.set_lock_wrong(wrong);
+            w.set_lock_kind(now.asking.kind.number() as i32);
+            w.set_lock_can_switch(now.asking.purpose == Purpose::TurnOn);
+            w.set_lock_can_cancel(now.asking.purpose != Purpose::Open);
+            w.set_lock_pin_shown("*".repeat(now.pin.chars().count()).into());
+            let lit: Vec<bool> = (0..9u8).map(|d| now.dots.contains(&d)).collect();
+            w.set_lock_dots(slint::ModelRc::new(slint::VecModel::from(lit)));
+            w.set_lock_path($crate::lock::pattern_path(&now.dots).into());
+        }
+
+        /// Shows the lock screen to open the app, or to turn App lock on or off.
+        #[allow(dead_code)]
+        pub(crate) fn open_lock(w: &$window, purpose: $crate::lock::Purpose, lock: &$crate::lock::Lock) {
+            use $crate::words::word;
+            w.set_lock_pattern_label(word("plenty_core_lock_pattern").into());
+            w.set_lock_pin_label(word("plenty_core_lock_pin").into());
+            w.set_lock_fingerprint_label(word("plenty_core_lock_fingerprint").into());
+            w.set_lock_cancel_label(word("cancel").into());
+            w.set_lock_delete_label(word("plenty_core_lock_delete").into());
+            w.set_lock_ok_label(word("plenty_core_lock_ok").into());
+            let now = PlentyLockNow { asking: $crate::lock::Asking::new(purpose, lock), pin: String::new(), dots: vec![] };
+            let title = now.asking.title();
+            plenty_lock_show(w, &now, &title, false);
+            *PLENTY_LOCK.lock().unwrap_or_else(|e| e.into_inner()) = Some(now);
+            w.set_lock_shown(true);
+        }
+
+        /// Wires the lock screen.
+        #[allow(dead_code)]
+        pub(crate) fn wire_lock(
+            w: &$window,
+            get: impl Fn() -> $crate::lock::Lock + 'static,
+            put: impl Fn($crate::lock::Lock, Option<&$crate::lock::Outcome>) + 'static,
+            ask_fingerprint: impl Fn(Box<dyn FnOnce(bool) + Send + 'static>) + 'static,
+        ) {
+            use slint::ComponentHandle;
+            use std::rc::Rc;
+            use $crate::lock::{Kind, Outcome};
+            let get = Rc::new(get);
+            let put = Rc::new(put);
+            let now_ms = || {
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_millis() as i64)
+                    .unwrap_or(0)
+            };
+            // what an answer does on screen
+            let answer = {
+                Rc::new(move |win: &$window, outcome: Outcome| {
+                    let mut guard = PLENTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+                    let Some(now) = guard.as_mut() else { return };
+                    now.pin.clear();
+                    now.dots.clear();
+                    match &outcome {
+                        Outcome::Wrong(s) | Outcome::Wait(s) => plenty_lock_show(win, now, s, true),
+                        Outcome::Again(s) => plenty_lock_show(win, now, s, false),
+                        Outcome::Opened | Outcome::On(_) | Outcome::Off => {
+                            *guard = None;
+                            win.set_lock_shown(false);
+                        }
+                    }
+                })
+            };
+            let typed = {
+                let get = get.clone();
+                let put = put.clone();
+                let answer = answer.clone();
+                Rc::new(move |win: &$window, secret: String| {
+                    let mut lock = get();
+                    let outcome = {
+                        let mut guard = PLENTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+                        let Some(now) = guard.as_mut() else { return };
+                        now.asking.typed(&mut lock, &secret, now_ms())
+                    };
+                    put(lock, Some(&outcome));
+                    answer(win, outcome);
+                })
+            };
+            {
+                let weak = w.as_weak();
+                let typed = typed.clone();
+                w.on_lock_key(move |k| {
+                    let Some(win) = weak.upgrade() else { return };
+                    let pin = {
+                        let mut guard = PLENTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+                        let Some(now) = guard.as_mut() else { return };
+                        match k.as_str() {
+                            "C" => {
+                                now.pin.pop();
+                            }
+                            "OK" => return {
+                                let pin = std::mem::take(&mut now.pin);
+                                drop(guard);
+                                typed(&win, pin);
+                            },
+                            d if d.len() == 1 && d.chars().all(|c| c.is_ascii_digit()) => {
+                                if now.pin.chars().count() < 16 {
+                                    now.pin.push_str(d);
+                                }
+                            }
+                            _ => {}
+                        }
+                        "*".repeat(now.pin.chars().count())
+                    };
+                    win.set_lock_pin_shown(pin.into());
+                });
+            }
+            {
+                let weak = w.as_weak();
+                let typed = typed.clone();
+                w.on_lock_dot_touch(move |x, y, size, up| {
+                    let Some(win) = weak.upgrade() else { return };
+                    let done = {
+                        let mut guard = PLENTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+                        let Some(now) = guard.as_mut() else { return };
+                        if let Some(d) = $crate::lock::pattern_dot(x, y, size) {
+                            $crate::lock::pattern_add(&mut now.dots, d);
+                        }
+                        let lit: Vec<bool> = (0..9u8).map(|d| now.dots.contains(&d)).collect();
+                        win.set_lock_dots(slint::ModelRc::new(slint::VecModel::from(lit)));
+                        win.set_lock_path($crate::lock::pattern_path(&now.dots).into());
+                        (up && !now.dots.is_empty()).then(|| $crate::glue::applock_text(&now.dots))
+                    };
+                    if let Some(secret) = done {
+                        typed(&win, secret);
+                    }
+                });
+            }
+            {
+                let weak = w.as_weak();
+                w.on_lock_switch(move |k| {
+                    let Some(win) = weak.upgrade() else { return };
+                    let mut guard = PLENTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+                    let Some(now) = guard.as_mut() else { return };
+                    now.asking.switch(Kind::from_number(i64::from(k)));
+                    now.pin.clear();
+                    now.dots.clear();
+                    let title = now.asking.title();
+                    plenty_lock_show(&win, now, &title, false);
+                });
+            }
+            {
+                let weak = w.as_weak();
+                let get = get.clone();
+                let put = put.clone();
+                let answer = answer.clone();
+                let ask = Rc::new(ask_fingerprint);
+                w.on_lock_fingerprint(move || {
+                    let weak2 = weak.clone();
+                    ask(Box::new(move |ok| {
+                        let _ = weak2.upgrade_in_event_loop(move |win| {
+                            PLENTY_FINGERPRINT.with(|f| {
+                                if let Some(done) = f.borrow().as_ref() {
+                                    done(&win, ok);
+                                }
+                            });
+                        });
+                    }));
+                });
+                let done: Rc<dyn Fn(&$window, bool)> = Rc::new(move |win: &$window, ok: bool| {
+                    let mut lock = get();
+                    let outcome = {
+                        let mut guard = PLENTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+                        let Some(now) = guard.as_mut() else { return };
+                        now.asking.fingerprint(&mut lock, ok, now_ms())
+                    };
+                    put(lock, Some(&outcome));
+                    answer(win, outcome);
+                });
+                PLENTY_FINGERPRINT.with(|f| *f.borrow_mut() = Some(done));
+            }
+            {
+                let weak = w.as_weak();
+                let get = get.clone();
+                let put = put.clone();
+                w.on_lock_cancel(move || {
+                    let Some(win) = weak.upgrade() else { return };
+                    *PLENTY_LOCK.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                    win.set_lock_shown(false);
+                    put(get(), None);
+                });
+            }
+        }
+
+        thread_local! {
+            static PLENTY_FINGERPRINT: std::cell::RefCell<Option<std::rc::Rc<dyn Fn(&$window, bool)>>> = const { std::cell::RefCell::new(None) };
+        }
+    };
+}
+
+/// A pattern's dots as the text that's hashed (for `lock_glue!`).
+pub fn applock_text(dots: &[u8]) -> String {
+    plenty_crypto::applock::pattern_text(dots)
+}

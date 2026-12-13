@@ -309,10 +309,64 @@ impl Asking {
     }
 }
 
+/// The pattern's dot under a finger at (`x`, `y`) on a square grid `size` wide (0 to 8, row × 3 + column), when it's
+/// near enough a dot's middle (within a sixth of the grid).
+pub fn pattern_dot(x: f32, y: f32, size: f32) -> Option<u8> {
+    if size <= 0.0 || x < 0.0 || y < 0.0 || x >= size || y >= size {
+        return None;
+    }
+    let cell = size / 3.0;
+    let (col, row) = ((x / cell).floor(), (y / cell).floor());
+    let (cx, cy) = ((col + 0.5) * cell, (row + 0.5) * cell);
+    let near = cell * 0.35;
+    if (x - cx).abs() > near || (y - cy).abs() > near {
+        return None;
+    }
+    let n = row * 3.0 + col;
+    (0.0..9.0).contains(&n).then_some(n as u8)
+}
+
+/// The lines between a pattern's dots as a Slint `Path`'s commands, in a 0 to 300 square.
+pub fn pattern_path(dots: &[u8]) -> String {
+    let at = |d: u8| {
+        (
+            f32::from(d % 3) * 100.0 + 50.0,
+            f32::from(d / 3) * 100.0 + 50.0,
+        )
+    };
+    let mut out = String::new();
+    for (i, d) in dots.iter().enumerate() {
+        let (x, y) = at(*d);
+        out.push_str(&format!("{}{x} {y} ", if i == 0 { "M " } else { "L " }));
+    }
+    out.trim_end().to_string()
+}
+
+/// Adds a dot to a pattern being drawn (each dot once).
+pub fn pattern_add(dots: &mut Vec<u8>, d: u8) {
+    if d < 9 && !dots.contains(&d) {
+        dots.push(d);
+    }
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::panic)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_pattern_grid() {
+        assert_eq!(pattern_dot(50.0, 50.0, 300.0), Some(0));
+        assert_eq!(pattern_dot(250.0, 150.0, 300.0), Some(5));
+        assert_eq!(pattern_dot(100.0, 100.0, 300.0), None);
+        assert_eq!(pattern_dot(-1.0, 5.0, 300.0), None);
+        let mut d = vec![];
+        for n in [0, 1, 1, 2, 5, 9] {
+            pattern_add(&mut d, n);
+        }
+        assert_eq!(d, vec![0, 1, 2, 5]);
+        assert_eq!(pattern_path(&[0, 4]), "M 50 50 L 150 150");
+    }
 
     #[test]
     fn a_new_pin_twice_then_it_opens() {

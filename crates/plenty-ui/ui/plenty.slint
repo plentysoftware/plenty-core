@@ -402,6 +402,127 @@ export component PasswordFields inherits VerticalLayout {
     TextBox { label: root.again-label; input-type: InputType.password; text <=> root.again; problem: root.again-problem; }
 }
 
+// App lock (today's apps: Fossify's lock screen): the whole screen, over everything. A title (red when it's wrong),
+// then a PIN pad (1 to 9, C, 0, ✓), a pattern on three by three dots drawn with a finger, or the fingerprint (Android's
+// own prompt, opened from Rust). While setting a new lock, tabs switch between them. Words and what each touch means
+// come from Rust (plenty_ui::lock); the pattern's dots and lines too.
+export component LockScreen inherits Rectangle {
+    in property <string> title;
+    in property <bool> wrong;
+    // 0 pattern, 1 PIN, 2 fingerprint
+    in property <int> kind: 1;
+    in property <bool> can-switch;
+    in property <bool> can-cancel;
+    in property <string> pin-shown;
+    in property <[bool]> dots: [false, false, false, false, false, false, false, false, false];
+    in property <string> path;
+    in property <string> pattern-label;
+    in property <string> pin-label;
+    in property <string> fingerprint-label;
+    in property <string> cancel-label: "Cancel";
+    in property <string> delete-label: "Delete";
+    in property <string> ok-label: "OK";
+    callback key(string);
+    callback switch(int);
+    callback dot-touch(length, length, length, bool);
+    callback fingerprint();
+    callback cancel();
+    background: PlentyTheme.page;
+    TouchArea { }
+    VerticalLayout {
+        padding-top: PlentyTheme.inset-top + 24px;
+        padding-bottom: PlentyTheme.inset-bottom + 24px;
+        padding-left: 24px;
+        padding-right: 24px;
+        spacing: 20px;
+        if root.can-switch: HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+            Chip { label: root.pattern-label; chosen: root.kind == 0; clicked => { root.switch(0); } }
+            Chip { label: root.pin-label; chosen: root.kind == 1; clicked => { root.switch(1); } }
+            Chip { label: root.fingerprint-label; chosen: root.kind == 2; clicked => { root.switch(2); } }
+        }
+        Text {
+            text: root.title;
+            color: root.wrong ? PlentyTheme.danger : PlentyTheme.text;
+            font-size: 1.429rem;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            accessible-role: AccessibleRole.text;
+            accessible-live-region: assertive;
+        }
+        if root.kind == 1: VerticalLayout {
+            spacing: 12px;
+            vertical-stretch: 1;
+            alignment: center;
+            Text { text: root.pin-shown; color: PlentyTheme.text; font-size: 2rem; horizontal-alignment: center; min-height: 3rem; accessible-role: none; }
+            for row in [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["C", "0", "OK"]]: HorizontalLayout {
+                alignment: center;
+                spacing: 16px;
+                for k in row: Rectangle {
+                    width: 76px;
+                    height: 76px;
+                    border-radius: 38px;
+                    background: ka.pressed ? #80808040 : PlentyTheme.card;
+                    accessible-role: button;
+                    accessible-label: k == "C" ? root.delete-label : k == "OK" ? root.ok-label : k;
+                    accessible-action-default => { root.key(k); }
+                    Text { text: k == "OK" ? "✓" : k; color: k == "OK" ? PlentyTheme.text-accent : PlentyTheme.text; font-size: 1.714rem; accessible-role: none; }
+                    ka := TouchArea { clicked => { root.key(k); } }
+                }
+            }
+        }
+        if root.kind == 0: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            HorizontalLayout {
+                alignment: center;
+                grid := Rectangle {
+                    width: min(300px, root.width - 48px);
+                    height: self.width;
+                    Path {
+                        width: parent.width;
+                        height: parent.height;
+                        viewbox-width: 300;
+                        viewbox-height: 300;
+                        commands: root.path;
+                        stroke: PlentyTheme.accent;
+                        stroke-width: 6px;
+                        fill: transparent;
+                    }
+                    for d[i] in root.dots: Rectangle {
+                        x: (mod(i, 3) + 0.5) * grid.width / 3 - self.width / 2;
+                        y: (floor(i / 3) + 0.5) * grid.height / 3 - self.height / 2;
+                        width: d ? 28px : 18px;
+                        height: self.width;
+                        border-radius: self.width / 2;
+                        background: d ? PlentyTheme.accent : PlentyTheme.quiet;
+                    }
+                    TouchArea {
+                        moved => { if (self.pressed) { root.dot-touch(self.mouse-x, self.mouse-y, grid.width, false); } }
+                        pointer-event(e) => {
+                            if (e.kind == PointerEventKind.down) { root.dot-touch(self.mouse-x, self.mouse-y, grid.width, false); }
+                            if (e.kind == PointerEventKind.up) { root.dot-touch(self.mouse-x, self.mouse-y, grid.width, true); }
+                        }
+                    }
+                }
+            }
+        }
+        if root.kind == 2: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            HorizontalLayout {
+                alignment: center;
+                Button { label: root.fingerprint-label; main: true; clicked => { root.fingerprint(); } }
+            }
+        }
+        if root.can-cancel: HorizontalLayout {
+            alignment: center;
+            Button { label: root.cancel-label; clicked => { root.cancel(); } }
+        }
+    }
+}
+
 // A Plenty dialog: a title, what's in it (children), and its buttons at the bottom right: Cancel outlined, the main
 // one filled. The page behind is dimmed and can't be touched.
 export component Dialog inherits Rectangle {
