@@ -59,3 +59,5 @@ Packaging: the Java classes go in one Android library (`crates/plenty-shell/andr
 Only reads the widget id and the tapped key JNI hands it, makes the `Phone` from the context, and calls the app's `plenty_widget`, which `app_hooks!` defines with exactly this signature (an app with no widget gets `widget::none`). Returns an array of strings or null.
 
 **Oldest Android:** 8.0 (API 26), the same as today's apps (0.10.2). `phone::sdk` gives the phone's version; calls newer than 26 are guarded: the key tap uses `EFFECT_TICK` from Android 10 and a 20 ms buzz before it; notifications count as allowed before Android 13 (no asking then).
+
+**Which phone and which install (for Plenty Connect):** `phone::group` reads Android's ID for the signing key (`Settings.Secure.ANDROID_ID`) and hashes it as the Kotlin `Connect.group` does (`plenty_sync::identity::group_for`), so every Plenty app on a phone, Kotlin or Rust, shows as one device. `phone::install` keeps the install id in the no-backup folder under the Kotlin file name `plenty_connect_install`, so an app that replaces a Kotlin one keeps its install.
