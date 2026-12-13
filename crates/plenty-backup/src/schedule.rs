@@ -147,9 +147,121 @@ pub fn plan(
     }
 }
 
+/// Makes one backup into a folder, as the Kotlin `PlentyBackups.run` does for its folder: the export written whole
+/// (locked with `password` when there is one, the name then ending in [LOCKED]), then this app's backups beyond the
+/// newest [KEEP] removed. `write` makes a file in the folder, `list` names the folder's files and `remove` takes one
+/// away (a failed removal is left for next time). Gives the backup's name.
+///
+/// ```
+/// use std::cell::RefCell;
+/// let made = RefCell::new(Vec::new());
+/// let name = plenty_backup::schedule::run(
+///     b"{}", "history", "x.json", "2026-12-13-1600", None,
+///     |_| Ok(Box::new(std::io::sink())),
+///     || Ok(vec![]),
+///     |n| { made.borrow_mut().push(n.to_string()); Ok(()) },
+/// ).unwrap();
+/// assert_eq!(name, "plenty-history-2026-12-13-1600.json");
+/// ```
+#[allow(clippy::too_many_arguments)]
+pub fn run<'a>(
+    export: &[u8],
+    kind: &str,
+    export_name: &str,
+    local: &str,
+    password: Option<&str>,
+    write: impl FnOnce(&str) -> std::io::Result<Box<dyn Write + 'a>>,
+    list: impl FnOnce() -> std::io::Result<Vec<String>>,
+    mut remove: impl FnMut(&str) -> std::io::Result<()>,
+) -> Result<String, BackupError> {
+    let mut name = name_for(kind, export_name, local);
+    if password.is_some() {
+        name.push_str(LOCKED);
+    }
+    let mut out = write(&name).map_err(|_| BackupError::Write)?;
+    match password {
+        Some(p) => lock(p, &mut &export[..], &mut out)?,
+        None => out.write_all(export).map_err(|_| BackupError::Write)?,
+    }
+    out.flush().map_err(|_| BackupError::Write)?;
+    drop(out);
+    if let Ok(names) = list() {
+        for old in to_remove(&names, kind) {
+            let _ = remove(&old);
+        }
+    }
+    Ok(name)
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
+
+    #[test]
+    fn run_keeps_eight_and_locks_with_the_password() {
+        use std::cell::RefCell;
+        let names: Vec<String> = (0..10)
+            .map(|i| format!("plenty-history-2026-12-{:02}-0400.json", i + 1))
+            .chain(["plenty-notes-2026-12-01-0400.json".to_string()])
+            .collect();
+        let gone = RefCell::new(Vec::new());
+        let written = std::rc::Rc::new(RefCell::new(Vec::new()));
+        struct Into(std::rc::Rc<RefCell<Vec<u8>>>);
+        impl std::io::Write for Into {
+            fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+                self.0.borrow_mut().extend_from_slice(b);
+                Ok(b.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let w2 = written.clone();
+        let name = run(
+            b"{\"a\":1}",
+            "history",
+            "x.json",
+            "2026-12-13-1600",
+            Some("pass word"),
+            move |_| Ok(Box::new(Into(w2))),
+            || Ok(names.clone()),
+            |n| {
+                gone.borrow_mut().push(n.to_string());
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(name, "plenty-history-2026-12-13-1600.json.locked");
+        // the two oldest of this app's go; another app's stays
+        assert_eq!(
+            *gone.borrow(),
+            vec![
+                "plenty-history-2026-12-02-0400.json".to_string(),
+                "plenty-history-2026-12-01-0400.json".to_string()
+            ]
+        );
+        let locked = written.borrow().clone();
+        assert!(!locked.windows(5).any(|w| w == b"\"a\":1"));
+        let mut back = Vec::new();
+        plenty_crypto::locked::unlock_stream(&mut &locked[..], "pass word", &mut back).unwrap();
+        assert_eq!(back, b"{\"a\":1}");
+    }
+
+    #[test]
+    fn run_says_so_when_the_folder_cant_be_written() {
+        let r = run(
+            b"{}",
+            "history",
+            "x.json",
+            "2026-12-13-1600",
+            None,
+            |_| Err(std::io::Error::other("gone")),
+            || Ok(vec![]),
+            |_| Ok(()),
+        );
+        assert!(matches!(r, Err(BackupError::Write)));
+    }
+
     use super::*;
 
     #[test]

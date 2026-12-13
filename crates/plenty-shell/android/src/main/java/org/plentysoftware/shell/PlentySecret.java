@@ -1,0 +1,87 @@
+package org.plentysoftware.shell;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
+
+import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+import java.util.Arrays;
+
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+
+/**
+ * A secret (the backup password) sealed by a Keystore AES key that never leaves the Keystore, kept in the app's own
+ * preferences: the Kotlin PlentyBackupLock's format exactly (12-byte IV then AES-GCM, base64 without wrapping), so a
+ * password set by an old app carries over. No logic here beyond Android's calls.
+ */
+public final class PlentySecret {
+    private PlentySecret() {}
+
+    private static SecretKey key(String alias) throws Exception {
+        KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+        ks.load(null);
+        KeyStore.Entry e = ks.getEntry(alias, null);
+        if (e instanceof KeyStore.SecretKeyEntry) return ((KeyStore.SecretKeyEntry) e).getSecretKey();
+        KeyGenerator gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        gen.init(new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build());
+        return gen.generateKey();
+    }
+
+    private static SharedPreferences prefs(Context c, String file) {
+        return c.getSharedPreferences(file, Context.MODE_PRIVATE);
+    }
+
+    public static boolean has(Context c, String file, String pref) {
+        return prefs(c, file).contains(pref);
+    }
+
+    /** Seals and keeps `value`, or forgets it when null. False if the Keystore refused. */
+    public static boolean set(Context c, String file, String alias, String pref, String value) {
+        if (value == null) {
+            prefs(c, file).edit().remove(pref).apply();
+            return true;
+        }
+        try {
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, key(alias));
+            byte[] plain = value.getBytes(StandardCharsets.UTF_8);
+            byte[] body = cipher.doFinal(plain);
+            Arrays.fill(plain, (byte) 0);
+            byte[] iv = cipher.getIV();
+            byte[] sealed = new byte[iv.length + body.length];
+            System.arraycopy(iv, 0, sealed, 0, iv.length);
+            System.arraycopy(body, 0, sealed, iv.length, body.length);
+            prefs(c, file).edit().putString(pref, Base64.encodeToString(sealed, Base64.NO_WRAP)).apply();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** The secret, or null when none is kept or it can't be opened. */
+    public static String get(Context c, String file, String alias, String pref) {
+        String kept = prefs(c, file).getString(pref, null);
+        if (kept == null) return null;
+        try {
+            byte[] sealed = Base64.decode(kept, Base64.NO_WRAP);
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, key(alias), new GCMParameterSpec(128, sealed, 0, 12));
+            byte[] plain = cipher.doFinal(sealed, 12, sealed.length - 12);
+            String s = new String(plain, StandardCharsets.UTF_8);
+            Arrays.fill(plain, (byte) 0);
+            return s;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+}

@@ -363,7 +363,7 @@ pub trait DeviceKey: Send + Sync { /* ... */ }
 ## 11. plenty-backup: backups and Move
 
 - The backup file: the same zip layout and names as `share/PlentyEverythingZip.kt` and `PlentyData.kt` write today, locked with the backup password by the same method as `PlentyBackupLock.kt`.
-- Scheduled backups: `plenty-backup` decides **what** to keep (the newest 8) and builds the file; the shell runs it on schedule (WorkManager) and reaches the folder the person picked.
+- Scheduled backups: `plenty-backup` decides **what** to keep (the newest 8) and builds the file; the shell runs it on schedule (WorkManager) and reaches the folder the person picked. One backup is `plenty_backup::schedule::run` (written whole, locked when there's a backup password, then the oldest beyond 8 removed); the password is kept by `plenty_shell::secret` (0.10.3).
 - The server copy: sent when the file is 8 MB or less and the person turned it on.
 - Imports are checked before anything is applied: known keys, the right types, sane values. A bad file is refused with plain words and never crashes. A protected setting is never switched off by an import (`PlentySettingsFile.protect` rules, ported from `PlentySettingsRules.kt`).
 - Move to a new phone: the same encrypted Wi-Fi exchange as today's `PlentyTransferActivity` and `PlentyLan`, with its screens in `plenty-ui`.
