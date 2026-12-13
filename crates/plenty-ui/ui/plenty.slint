@@ -25,6 +25,8 @@ export global PlentyTheme {
     // the status bar's height, so the top bar's colour goes behind it
     in-out property <length> inset-top: 0px;
     in-out property <length> inset-bottom: 0px;
+    // how much of the screen's bottom the on-screen keyboard covers (0 when it's hidden), from PlentyWindow
+    in-out property <length> keyboard: 0px;
     out property <length> bar-corner: 24px * corner;
     out property <length> card-corner: 20px * corner;
     out property <length> gap: 12px * space;
@@ -208,7 +210,8 @@ export component Row inherits Rectangle {
             Text { text: root.label; color: root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; accessible-role: none; }
             if root.line != "": Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; accessible-role: none; }
         }
-        if root.value != "": Text { text: root.value; color: PlentyTheme.text-accent; font-size: 1.143rem; vertical-alignment: center; accessible-role: none; }
+        // a long value (a backup's problem) wraps within 12rem, never pushing the page wider than the screen
+        if root.value != "": Text { text: root.value; color: PlentyTheme.text-accent; font-size: 1.143rem; vertical-alignment: center; horizontal-alignment: right; wrap: word-wrap; max-width: 12rem; accessible-role: none; }
         if root.opens: Image { source: @image-url("icons/chevron.svg"); colorize: PlentyTheme.quiet; width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
     }
     area := TouchArea { clicked => { root.clicked(); } }
@@ -408,6 +411,8 @@ export component Dialog inherits Rectangle {
     in property <bool> main-danger;
     // a third choice, in red words on the left (Delete for good)
     in property <string> other-label;
+    // what's hidden at the bottom: the phone's own bar, or the keyboard while it's up
+    property <length> bottom: max(PlentyTheme.inset-bottom, PlentyTheme.keyboard);
     callback main();
     callback cancel();
     callback other();
@@ -416,8 +421,9 @@ export component Dialog inherits Rectangle {
     Rectangle {
         x: 24px;
         width: parent.width - 48px;
-        y: PlentyTheme.inset-top + (parent.height - PlentyTheme.inset-top - PlentyTheme.inset-bottom - self.height) / 2;
-        height: min(box.preferred-height, parent.height - 48px - PlentyTheme.inset-top - PlentyTheme.inset-bottom);
+        // above the on-screen keyboard while it's up (a password typed twice), what's inside scrolling if need be
+        y: PlentyTheme.inset-top + (parent.height - PlentyTheme.inset-top - root.bottom - self.height) / 2;
+        height: min(box.preferred-height, parent.height - 48px - PlentyTheme.inset-top - root.bottom);
         background: PlentyTheme.card;
         border-radius: 24px * PlentyTheme.corner;
         box := VerticalLayout {
@@ -599,6 +605,8 @@ export component PlentyWindow inherits Window {
         keys.focus();
     }
     changed safe-area-insets => { PlentyTheme.inset-top = self.safe-area-insets.top; PlentyTheme.inset-bottom = self.safe-area-insets.bottom; }
+    changed virtual-keyboard-size => { PlentyTheme.keyboard = self.virtual-keyboard-size.height > 0 ? max(0px, self.height - self.virtual-keyboard-position.y) : 0px; }
+    changed virtual-keyboard-position => { PlentyTheme.keyboard = self.virtual-keyboard-size.height > 0 ? max(0px, self.height - self.virtual-keyboard-position.y) : 0px; }
     // Slint gives Back to whatever has the focus, then to what it's inside: when something closes (perhaps holding the
     // focus), the window takes the focus back, so Back always arrives
     changed depth => {
