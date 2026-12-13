@@ -51,8 +51,11 @@ const BLACK_C: u32 = 0x000000;
 /// What the person chose (settings keys in brackets, as the Kotlin apps keep them).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Choices {
-    /// `plenty_theme_mode`: [FOLLOW_PHONE], [LIGHT], [DARK] or [BLACK].
+    /// `plenty_theme_mode`: [FOLLOW_PHONE], [LIGHT], [DARK] or [BLACK]. New installs start on [BLACK] (the Standard
+    /// 2.4.0's default); a choice carried over from a Kotlin app is kept, Follow phone included.
     pub theme_mode: i32,
+    /// `plenty_widget_style`: the app's widgets 0 match the app, 1 light, 2 dark.
+    pub widget_style: i32,
     /// `plenty_true_black`: a black page in dark mode (on to start with).
     pub true_black: bool,
     /// `plenty_style`: 0 the Plenty look, 1 Simple.
@@ -92,7 +95,8 @@ pub struct Choices {
 impl Default for Choices {
     fn default() -> Self {
         Choices {
-            theme_mode: FOLLOW_PHONE,
+            theme_mode: BLACK,
+            widget_style: 0,
             true_black: true,
             style: 0,
             band: true,
@@ -327,23 +331,30 @@ mod tests {
 
     #[test]
     fn pages_for_each_choice() {
-        let c = Choices::default();
+        // new installs: true black, whatever the phone is set to (the Standard 2.4.0's default)
+        assert_eq!(Theme::from(&Choices::default(), true).page, BLACK_C);
+        assert_eq!(Theme::from(&Choices::default(), false).page, BLACK_C);
+        // Follow phone, carried over from a Kotlin app, still follows the phone
+        let c = Choices {
+            theme_mode: FOLLOW_PHONE,
+            ..Choices::default()
+        };
         assert_eq!(Theme::from(&c, true).page, BLACK_C);
         assert_eq!(Theme::from(&c, false).page, LIGHT_PAGE);
         let no_black = Choices {
             true_black: false,
-            ..Choices::default()
+            ..c.clone()
         };
         assert_eq!(Theme::from(&no_black, true).page, DARK_PAGE);
         let simple_light = Choices {
             style: 1,
-            ..Choices::default()
+            ..c.clone()
         };
         assert_eq!(Theme::from(&simple_light, false).page, WHITE);
         let simple_dark_no_band = Choices {
             style: 1,
             band: false,
-            ..Choices::default()
+            ..c.clone()
         };
         assert_eq!(Theme::from(&simple_dark_no_band, true).bar, BLACK_C);
         assert_eq!(

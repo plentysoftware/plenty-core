@@ -1,0 +1,16 @@
+{
+  "about": "Shared words newer than the Kotlin shared code: from the Plenty Software Standard (2.4.0 and later), the app layout sheet and design handovers. Written by hand; en.json stays exactly the Kotlin's. A word here never replaces one there.",
+  "words": {
+    "plenty_core_theme": "Theme",
+    "plenty_core_theme_info": "Light, dark, or true black: dark with a pure black background, easiest on the eyes at night and on the battery.",
+    "plenty_core_app_colour": "App colour",
+    "plenty_core_app_colour_info": "The colour of the bars at the top and bottom, and behind the app's icon.",
+    "plenty_core_accent": "Accent",
+    "plenty_core_accent_info": "The colour of the things you press: buttons, switches and chosen chips.",
+    "plenty_core_same_colours": "Same colours in every Plenty app",
+    "plenty_core_widgets": "Widgets",
+    "plenty_core_widget_style": "Widget style",
+    "plenty_core_widget_style_info": "How this app's widgets look on your home screen.",
+    "plenty_core_widget_match": "Match the app"
+  }
+}

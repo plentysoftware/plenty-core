@@ -193,6 +193,11 @@ pub struct App {
     pub version: String,
     /// Home Assistant is used (its colour shows in Make it yours).
     pub home_assistant: bool,
+    /// The app's own widget rows (Add the widget, Add the Quick Settings tile, a shortcuts note), at the top of Make
+    /// it yours under Widgets with Widget style. None: no Widgets section.
+    pub widgets: Vec<Row>,
+    /// The app has a bottom bar (Names under the tabs shows only then).
+    pub bottom_bar: bool,
 }
 
 fn w(k: &str) -> String {
@@ -388,54 +393,76 @@ fn choice(
     }
 }
 
-/// Make it yours: light or dark, the style, your colours, the layout.
+/// Make it yours (the Standard 2.4.0 and the layout sheet): the preview; Widgets (the app's own rows and Widget style)
+/// when it has any; Theme (Light, Dark, True black; Follow phone only while it's the choice carried over); App colour,
+/// Accent and Same colours in every Plenty app; then Style, Corners and Spacing (kept: a rewrite loses nothing), and
+/// Names under the tabs in apps with a bottom bar.
 pub fn make_it_yours(c: &Choices, app: &App, bar: u32, accent: u32) -> Page {
     let simple = c.style == 1;
-    let mut look = vec![
-        choice(
-            "plenty_theme",
-            "plenty_theme_info",
-            "plenty_theme_mode",
-            vec![
-                (Value::Int(0), w("plenty_theme_follow")),
+    let mut sections = vec![section(None, vec![Row::Preview])];
+    if !app.widgets.is_empty() {
+        let mut rows = app.widgets.clone();
+        rows.push(Row::Choice {
+            title: w("plenty_core_widget_style"),
+            info: Some(w("plenty_core_widget_style_info")),
+            key: "plenty_widget_style",
+            options: vec![
+                (Value::Int(0), w("plenty_core_widget_match")),
                 (Value::Int(1), w("plenty_theme_light")),
                 (Value::Int(2), w("plenty_theme_dark")),
             ],
-            Value::Int(if c.theme_mode == 3 {
-                2
-            } else {
-                i64::from(c.theme_mode)
-            }),
-        ),
-        choice(
-            "plenty_style",
-            "plenty_style_info",
-            "plenty_style",
-            vec![
-                (Value::Int(0), w("plenty_style_plenty")),
-                (Value::Int(1), w("plenty_style_simple")),
-            ],
-            Value::Int(i64::from(c.style)),
-        ),
-    ];
-    if simple {
-        look.push(toggle(
-            "plenty_band",
-            "plenty_band_info",
-            "plenty_band",
-            c.band,
-            Some("plenty_band_summary"),
-        ));
-    } else {
-        look.push(toggle(
-            "plenty_true_black",
-            "plenty_true_black_info",
-            "plenty_true_black",
-            c.true_black,
-            Some("plenty_true_black_summary"),
-        ));
+            chosen: Value::Int(i64::from(c.widget_style)),
+        });
+        sections.push(Section {
+            label: Some(w("plenty_core_widgets")),
+            rows,
+        });
     }
-    let mut colours = Vec::new();
+    let mut themes = vec![
+        (Value::Int(1), w("plenty_theme_light")),
+        (Value::Int(2), w("plenty_theme_dark")),
+        (Value::Int(3), w("plenty_theme_black")),
+    ];
+    // dark with a black page was Dark plus the old True black switch: that's True black now
+    let chosen = match c.theme_mode {
+        2 if c.true_black => 3,
+        m => i64::from(m),
+    };
+    if c.theme_mode == 0 {
+        // carried over from a Kotlin app: kept, and offered while it's the choice
+        themes.insert(0, (Value::Int(0), w("plenty_theme_follow")));
+    }
+    let look = vec![
+        Row::Choice {
+            title: w("plenty_core_theme"),
+            info: Some(w("plenty_core_theme_info")),
+            key: "plenty_theme_mode",
+            options: themes,
+            chosen: Value::Int(chosen),
+        },
+        Row::Colour {
+            title: w("plenty_core_app_colour"),
+            info: Some(w("plenty_core_app_colour_info")),
+            key: "plenty_bar_color",
+            palette: BAR_COLOURS.iter().map(|(c, _)| *c).collect(),
+            chosen: bar,
+        },
+        Row::Colour {
+            title: w("plenty_core_accent"),
+            info: Some(w("plenty_core_accent_info")),
+            key: "plenty_accent_color",
+            palette: ACCENT_COLOURS.iter().map(|(c, _)| *c).collect(),
+            chosen: accent,
+        },
+        Row::Toggle {
+            title: w("plenty_core_same_colours"),
+            info: Some(w("plenty_family_colours_info")),
+            key: "plenty_family_colours",
+            on: c.family,
+            summary: None,
+        },
+    ];
+    let mut colours = look;
     if app.home_assistant {
         colours.push(Row::Colour {
             title: w("plenty_ha_colour"),
@@ -445,32 +472,29 @@ pub fn make_it_yours(c: &Choices, app: &App, bar: u32, accent: u32) -> Page {
             chosen: HA_BLUE,
         });
     }
-    colours.push(toggle(
-        "plenty_family_colours",
-        "plenty_family_colours_info",
-        "plenty_family_colours",
-        c.family,
-        None,
-    ));
-    colours.push(Row::Colour {
-        title: w("plenty_accent_colour"),
-        info: Some(w("plenty_accent_colour_info")),
-        key: "plenty_accent_color",
-        palette: ACCENT_COLOURS.iter().map(|(c, _)| *c).collect(),
-        chosen: accent,
-    });
-    colours.push(Row::Colour {
-        title: w("plenty_bar_colour"),
-        info: Some(w("plenty_bar_colour_info")),
-        key: "plenty_bar_color",
-        palette: BAR_COLOURS.iter().map(|(c, _)| *c).collect(),
-        chosen: bar,
-    });
     if c.bar.is_some() || c.accent.is_some() {
         colours.push(action("plenty_reset_colours", "reset_colours", None));
     }
-    let mut layout = Vec::new();
-    if !simple {
+    sections.push(section(None, colours));
+    let mut layout = vec![choice(
+        "plenty_style",
+        "plenty_style_info",
+        "plenty_style",
+        vec![
+            (Value::Int(0), w("plenty_style_plenty")),
+            (Value::Int(1), w("plenty_style_simple")),
+        ],
+        Value::Int(i64::from(c.style)),
+    )];
+    if simple {
+        layout.push(toggle(
+            "plenty_band",
+            "plenty_band_info",
+            "plenty_band",
+            c.band,
+            Some("plenty_band_summary"),
+        ));
+    } else {
         layout.push(choice(
             "plenty_roundness",
             "plenty_roundness_info",
@@ -495,26 +519,24 @@ pub fn make_it_yours(c: &Choices, app: &App, bar: u32, accent: u32) -> Page {
         ],
         Value::Int(i64::from(c.density)),
     ));
-    layout.push(choice(
-        "plenty_tab_labels",
-        "plenty_tab_labels_info",
-        "plenty_tab_labels",
-        vec![
-            (Value::Int(0), w("plenty_tab_labels_always")),
-            (Value::Int(1), w("plenty_tab_labels_selected")),
-        ],
-        Value::Int(i64::from(c.tab_labels)),
-    ));
+    if app.bottom_bar {
+        layout.push(choice(
+            "plenty_tab_labels",
+            "plenty_tab_labels_info",
+            "plenty_tab_labels",
+            vec![
+                (Value::Int(0), w("plenty_tab_labels_always")),
+                (Value::Int(1), w("plenty_tab_labels_selected")),
+            ],
+            Value::Int(i64::from(c.tab_labels)),
+        ));
+    }
+    sections.push(section(Some("plenty_layout_label"), layout));
     Page {
         id: ids::MAKE_IT_YOURS.into(),
         title: w("plenty_make_it_yours"),
         description: w("plenty_make_it_yours_desc"),
-        sections: vec![
-            section(None, vec![Row::Preview]),
-            section(None, look),
-            section(Some("plenty_colours_label"), colours),
-            section(Some("plenty_layout_label"), layout),
-        ],
+        sections,
     }
 }
 
@@ -2235,6 +2257,8 @@ mod tests {
             help_page: None,
             version: "1.0.0 (1)".into(),
             home_assistant: false,
+            widgets: Vec::new(),
+            bottom_bar: true,
         }
     }
 
