@@ -188,6 +188,22 @@ pub fn group(phone: &Phone) -> Option<String> {
         .flatten()
 }
 
+/// Whether the phone shows times on the 24-hour clock (Android's own setting, `DateFormat.is24HourFormat`), for
+/// times an app shows as the phone does (Plenty Connect's warranty reminder hour).
+pub fn uses_24_hour(phone: &Phone) -> bool {
+    phone
+        .with("the clock setting couldn't be read", |env, c| {
+            env.call_static_method(
+                "android/text/format/DateFormat",
+                "is24HourFormat",
+                "(Landroid/content/Context;)Z",
+                &[c.into()],
+            )?
+            .z()
+        })
+        .unwrap_or(true)
+}
+
 /// What the server calls this phone until it's renamed there (the Kotlin `Connect.deviceName`): Android's maker and
 /// model ("Google Pixel 9a").
 pub fn device_name(phone: &Phone) -> String {
