@@ -14,7 +14,6 @@
 
 ## Decisions made for Declan
 
-_Rule 13 in the working notes: I decide and keep going; each decision here with its reason._
 - 14 Dec: **0.9.0 folded into 0.10.0:** it was never tagged and `main` gained the 0.10.0 work (Settings controller, glue, one-screen first open, `when`, Paste and the key tap) before the screens check finished; one release, tested as a whole. The screens check runs one job per screen (all six in one job passed the time limit).
 - 14 Dec: Declan said **go** on Plenty Calculator. Order (rule 14): Plenty Core 0.9.0's last gaps (shell widget, tile, shortcuts; Move without Connect), release the beta, then Calculator on it.
 

@@ -13,7 +13,6 @@ Everything Plenty Calculator needs from the shared pieces, so it can be the firs
 - **Your settings and recycle bin come across** when an app is rebuilt in Rust: the old app's files are read, never changed.
 - **Apps without Plenty Connect** never ask about it when you bring in a copy from another device.
 - **The screens check** now goes through every screen on six screens: normal, large text, a small phone, a tablet, sideways, and dark.
-
 - **For the apps' own code**: the Settings every app shares now runs from one place (pages, search, choices, the Kotlin apps' setting keys), so each app only adds its own pages; lists can be grouped by Today, Yesterday and Earlier this week; first open can be one screen for an app with nothing to set up; Paste, and a small tap you can feel on each key.
 
 **Not yet:** the contacts shared between Talk, Contacts, Phone and Messages (it arrives with the first app that needs it).
