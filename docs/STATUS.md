@@ -33,7 +33,7 @@
 
 ## Next
 
-1. **In flight (14 Dec), Declan's go on Calculator:** Plenty Core 0.10.0 (0.9.0 folded in) is committed (efcadc7, plus 864ac6b's app icons in the glue); tag it once the six screens jobs are green (run 49062904630 for 06efa13, the same code). Since 0.9.0's list: `shared::Shared`/`Nav`, `slint_glue!` (with app icons), `settings::make`, `first_open::one_screen`, `when`, the shell's `paste_text` and `tick`, the icon converter's `--from`. Calculator: milestone 1 runs on the Pixel 9a (`plenty-calculator` branch `rust`, `docs/REWRITE.md` has the progress and milestone 2's list). Docs updated with every change.
+1. **In flight (14 Dec), Declan's go on Calculator:** **0.10.0 (beta) released** (tag v0.10.0 at efcadc7, 0.9.0 folded in; all six screens jobs green). Next Core release 0.10.1: the glue's app icons (864ac6b) and `region::currency_sign` (3f7749b), once their screens run is green. Calculator: milestone 1 and all eight of 0.20.4's tools run on the Pixel 9a (`plenty-calculator` branch `rust`; progress in its `docs/REWRITE.md`); the converter is next. Docs updated with every change.
 
 ## Open questions
 
