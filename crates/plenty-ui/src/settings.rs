@@ -2679,3 +2679,101 @@ mod tests {
         assert_eq!(show_date("d MMMM yyyy", (2026, 12, 13)), "13 December 2026");
     }
 }
+
+/// Rows and sections from ready words, for an app's own Settings pages (Plenty Core 0.10.0).
+///
+/// ```
+/// use plenty_ui::settings::{make, Value};
+/// let page = make::page("calc_numbers", "Numbers and keys", "How answers show", vec![
+///     make::section(Some("Numbers"), vec![make::toggle("Thousands marks", None, "grouping", true, Some("1,284,000 or 1284000"))]),
+/// ]);
+/// assert_eq!(page.sections[0].rows.len(), 1);
+/// let _ = make::choice("Angles", Some("What sin takes"), "degrees", vec![(Value::Bool(true), "Degrees".into())], Value::Bool(true));
+/// ```
+pub mod make {
+    use super::{Page, Row, Section, Value};
+
+    /// A page.
+    pub fn page(id: &str, title: &str, description: &str, sections: Vec<Section>) -> Page {
+        Page {
+            id: id.into(),
+            title: title.into(),
+            description: description.into(),
+            sections,
+        }
+    }
+
+    /// A section, with a label or none.
+    pub fn section(label: Option<&str>, rows: Vec<Row>) -> Section {
+        Section {
+            label: label.map(str::to_string),
+            rows,
+        }
+    }
+
+    /// A row that opens a page (on the main page, with its icon's name).
+    pub fn opens(title: &str, icon: &'static str, page: &str) -> Row {
+        Row::Page {
+            title: title.into(),
+            icon,
+            page: page.into(),
+        }
+    }
+
+    /// A switch.
+    pub fn toggle(
+        title: &str,
+        info: Option<&str>,
+        key: &'static str,
+        on: bool,
+        summary: Option<&str>,
+    ) -> Row {
+        Row::Toggle {
+            title: title.into(),
+            info: info.map(str::to_string),
+            key,
+            on,
+            summary: summary.map(str::to_string),
+        }
+    }
+
+    /// One of a few choices.
+    pub fn choice(
+        title: &str,
+        info: Option<&str>,
+        key: &'static str,
+        options: Vec<(Value, String)>,
+        chosen: Value,
+    ) -> Row {
+        Row::Choice {
+            title: title.into(),
+            info: info.map(str::to_string),
+            key,
+            options,
+            chosen,
+        }
+    }
+
+    /// Does something when tapped; `value` on the right; `danger` in red.
+    pub fn action(
+        title: &str,
+        info: Option<&str>,
+        id: &'static str,
+        value: Option<&str>,
+        danger: bool,
+    ) -> Row {
+        Row::Action {
+            title: title.into(),
+            info: info.map(str::to_string),
+            id,
+            value: value.map(str::to_string),
+            danger,
+            icon: None,
+        }
+    }
+
+    /// Words only.
+    pub fn note(text: &str) -> Row {
+        Row::Note { text: text.into() }
+    }
+}
