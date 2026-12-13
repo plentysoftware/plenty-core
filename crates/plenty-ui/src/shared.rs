@@ -327,6 +327,12 @@ impl Nav {
                 }
             }
             Row::Toggle { key, on, .. } => Tapped::Set(key.to_string(), Value::Bool(!on)),
+            // Your data's Transfer between devices opens its page (shared, so no app opens it itself)
+            Row::Action { id: "move", .. } => {
+                self.query.clear();
+                self.open("move");
+                Tapped::Opened
+            }
             Row::Action { id, .. } => Tapped::Action(id.to_string()),
             _ => match row.shown_row().kind {
                 Kind::Colour => Tapped::Colour,
@@ -401,6 +407,21 @@ mod tests {
             your_data: vec![],
             lock: (false, 0),
         }
+    }
+
+    #[test]
+    fn transfer_opens_its_page() {
+        let mut nav = Nav::default();
+        let row = Row::Action {
+            title: "Transfer between devices".into(),
+            info: None,
+            id: "move",
+            value: None,
+            danger: false,
+            icon: None,
+        };
+        assert!(matches!(nav.tap(&row), Tapped::Opened));
+        assert_eq!(nav.stack.last().map(String::as_str), Some("move"));
     }
 
     #[test]
