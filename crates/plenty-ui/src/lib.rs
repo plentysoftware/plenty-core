@@ -16,6 +16,7 @@ pub mod first_open;
 pub mod glue;
 pub mod icons;
 pub mod join;
+pub mod lock;
 pub mod picker;
 pub mod protect;
 pub mod qr;

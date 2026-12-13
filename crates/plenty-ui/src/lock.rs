@@ -1,0 +1,383 @@
+//! App lock (today's apps: Fossify's lock, `AppLockManager` and the security dialog's tabs, with Plenty's
+//! `PlentyHash`): whether the app locks now, and what each PIN or pattern typed means: setting one (typed twice),
+//! opening the app, or turning the lock off. Kept exactly as 0.20.4's `Prefs` keep it, so a lock set there carries
+//! over. Fingerprint locks open through Android's own prompt (plenty-shell). Nothing typed is kept or logged.
+
+use plenty_crypto::applock;
+use serde_json::{json, Map, Value as Json};
+
+use crate::words::{fill, word};
+
+/// After this many wrong tries, a wait (Fossify's `MAX_PASSWORD_RETRY_COUNT`).
+pub const MAX_TRIES: i64 = 3;
+/// The wait, in seconds (Fossify's `DEFAULT_PASSWORD_COUNTDOWN`).
+pub const WAIT_SECONDS: i64 = 5;
+
+/// How the lock opens (Fossify's `PROTECTION_PATTERN`, `_PIN`, `_FINGERPRINT`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// A pattern on three by three dots.
+    Pattern,
+    /// A PIN of at least 4 digits.
+    Pin,
+    /// The phone's fingerprint (Android's prompt).
+    Fingerprint,
+}
+
+impl Kind {
+    /// From the kept number.
+    pub fn from_number(n: i64) -> Kind {
+        match n {
+            0 => Kind::Pattern,
+            2 => Kind::Fingerprint,
+            _ => Kind::Pin,
+        }
+    }
+
+    /// As kept.
+    pub fn number(self) -> i64 {
+        match self {
+            Kind::Pattern => 0,
+            Kind::Pin => 1,
+            Kind::Fingerprint => 2,
+        }
+    }
+}
+
+/// The lock, as 0.20.4's `Prefs` keep it (this phone's own: never in an export or a settings file).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lock {
+    /// App lock is on.
+    pub on: bool,
+    /// The PIN's or pattern's kept hash (`p2:…`, or an old plain SHA-1); empty for a fingerprint lock.
+    pub hash: String,
+    /// How it opens.
+    pub kind: Kind,
+    /// Lock after (ms away from the app).
+    pub after_ms: i64,
+    /// When it was last opened, or last left while open (ms).
+    pub last_unlock: i64,
+    /// Wrong tries in a row.
+    pub tries: i64,
+    /// When the wait after too many began (ms), or 0.
+    pub wait_from: i64,
+}
+
+impl Default for Lock {
+    fn default() -> Lock {
+        Lock {
+            on: false,
+            hash: String::new(),
+            kind: Kind::Pin,
+            after_ms: 30_000,
+            last_unlock: 0,
+            tries: 0,
+            wait_from: 0,
+        }
+    }
+}
+
+const ON: &str = "app_password_protection";
+const HASH: &str = "app_password_hash";
+const KIND: &str = "app_protection_type";
+const AFTER: &str = "unlock_timeout_duration_ms";
+const LAST: &str = "last_unlock_timestamp_ms";
+const TRIES: &str = "password_retry_count";
+const WAIT: &str = "password_count_down_start_ms";
+
+impl Lock {
+    /// From 0.20.4's `Prefs` (or the app's own copy of these keys).
+    pub fn from_prefs(p: &Map<String, Json>) -> Lock {
+        let d = Lock::default();
+        let int = |k: &str, or: i64| p.get(k).and_then(Json::as_i64).unwrap_or(or);
+        Lock {
+            on: p.get(ON).and_then(Json::as_bool).unwrap_or(false),
+            hash: p.get(HASH).and_then(Json::as_str).unwrap_or("").to_string(),
+            kind: Kind::from_number(int(KIND, 1)),
+            after_ms: int(AFTER, d.after_ms).max(0),
+            last_unlock: int(LAST, 0),
+            tries: int(TRIES, 0).max(0),
+            wait_from: int(WAIT, 0),
+        }
+    }
+
+    /// As kept (the same keys).
+    pub fn to_prefs(&self) -> Map<String, Json> {
+        let mut m = Map::new();
+        m.insert(ON.into(), json!(self.on));
+        m.insert(HASH.into(), json!(self.hash));
+        m.insert(KIND.into(), json!(self.kind.number()));
+        m.insert(AFTER.into(), json!(self.after_ms));
+        m.insert(LAST.into(), json!(self.last_unlock));
+        m.insert(TRIES.into(), json!(self.tries));
+        m.insert(WAIT.into(), json!(self.wait_from));
+        m
+    }
+
+    /// Whether the app locks as it comes back (or opens) at `now`: on, and away longer than Lock after.
+    pub fn locks(&self, now: i64) -> bool {
+        self.on && now - self.last_unlock > self.after_ms
+    }
+
+    /// The app was left while open: Lock after counts from now.
+    pub fn left(&mut self, now: i64) {
+        if self.on {
+            self.last_unlock = now;
+        }
+    }
+
+    /// Seconds still to wait after too many wrong tries (0: none). The first look starts the wait, as Fossify does.
+    pub fn wait(&mut self, now: i64) -> i64 {
+        if self.tries < MAX_TRIES {
+            return 0;
+        }
+        if self.wait_from == 0 {
+            self.wait_from = now;
+            return WAIT_SECONDS;
+        }
+        let left = WAIT_SECONDS * 1000 - (now - self.wait_from);
+        if left > 0 {
+            left / 1000 + i64::from(left % 1000 > 0)
+        } else {
+            self.tries = 0;
+            self.wait_from = 0;
+            0
+        }
+    }
+
+    fn opened(&mut self, now: i64) {
+        self.last_unlock = now;
+        self.tries = 0;
+        self.wait_from = 0;
+    }
+}
+
+/// What the PIN pad or pattern is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Purpose {
+    /// Opening the app.
+    Open,
+    /// Turning App lock on: a new PIN or pattern, typed twice.
+    TurnOn,
+    /// Turning it off: the current one first.
+    TurnOff,
+}
+
+/// A PIN pad or pattern on screen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Asking {
+    /// What it's for.
+    pub purpose: Purpose,
+    /// PIN or pattern (a new lock may switch between them).
+    pub kind: Kind,
+    first: Option<String>,
+}
+
+/// What a PIN or pattern typed did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Outcome {
+    /// Not right (the words to show; the pad clears).
+    Wrong(String),
+    /// Wait this many seconds first (the words to show).
+    Wait(String),
+    /// A new one: type it again (the new title).
+    Again(String),
+    /// The app opens.
+    Opened,
+    /// App lock is now on (the words to show).
+    On(String),
+    /// App lock is now off.
+    Off,
+}
+
+impl Asking {
+    /// A new pad: opening or turning off use the lock's own kind; turning on starts with a PIN.
+    pub fn new(purpose: Purpose, lock: &Lock) -> Asking {
+        let kind = match purpose {
+            Purpose::TurnOn => Kind::Pin,
+            _ => lock.kind,
+        };
+        Asking {
+            purpose,
+            kind,
+            first: None,
+        }
+    }
+
+    /// The title over the pad now.
+    pub fn title(&self) -> String {
+        let repeat = self.first.is_some();
+        word(match (self.kind, repeat) {
+            (Kind::Pattern, false) => "plenty_core_lock_insert_pattern",
+            (Kind::Pattern, true) => "plenty_core_lock_repeat_pattern",
+            (Kind::Fingerprint, _) => "plenty_core_lock_place_finger",
+            (_, false) => "plenty_core_lock_enter_pin",
+            (_, true) => "plenty_core_lock_repeat_pin",
+        })
+        .to_string()
+    }
+
+    /// Switches a new lock between PIN, pattern and fingerprint (starting again).
+    pub fn switch(&mut self, kind: Kind) {
+        if self.purpose == Purpose::TurnOn {
+            self.kind = kind;
+            self.first = None;
+        }
+    }
+
+    /// A PIN (its digits) or pattern ([`applock::pattern_text`]) typed.
+    pub fn typed(&mut self, lock: &mut Lock, secret: &str, now: i64) -> Outcome {
+        let wrong_word = if self.kind == Kind::Pattern {
+            "plenty_core_lock_wrong_pattern"
+        } else {
+            "plenty_core_lock_wrong_pin"
+        };
+        match self.purpose {
+            Purpose::TurnOn => {
+                if self.kind == Kind::Pin && secret.chars().count() < applock::MIN_PIN {
+                    return Outcome::Wrong(word("plenty_core_lock_pin_short").to_string());
+                }
+                if secret.is_empty() {
+                    return Outcome::Wrong(word(wrong_word).to_string());
+                }
+                let entered = applock::entered(secret);
+                match self.first.take() {
+                    None => {
+                        self.first = Some(entered);
+                        Outcome::Again(self.title())
+                    }
+                    Some(first) if first == entered => {
+                        lock.on = true;
+                        lock.hash = applock::keep(&entered);
+                        lock.kind = self.kind;
+                        lock.opened(now);
+                        Outcome::On(word("plenty_core_lock_set").to_string())
+                    }
+                    Some(_) => Outcome::Wrong(word(wrong_word).to_string()),
+                }
+            }
+            Purpose::Open | Purpose::TurnOff => {
+                let wait = lock.wait(now);
+                if wait > 0 {
+                    return Outcome::Wait(fill("plenty_core_lock_too_many", &[&wait.to_string()]));
+                }
+                if applock::matches(&applock::entered(secret), &lock.hash) {
+                    lock.opened(now);
+                    if self.purpose == Purpose::TurnOff {
+                        lock.on = false;
+                        lock.hash.clear();
+                        Outcome::Off
+                    } else {
+                        Outcome::Opened
+                    }
+                } else {
+                    lock.tries += 1;
+                    let wait = lock.wait(now);
+                    if wait > 0 {
+                        Outcome::Wait(fill("plenty_core_lock_too_many", &[&wait.to_string()]))
+                    } else {
+                        Outcome::Wrong(word(wrong_word).to_string())
+                    }
+                }
+            }
+        }
+    }
+
+    /// Android's fingerprint prompt answered `ok`.
+    pub fn fingerprint(&mut self, lock: &mut Lock, ok: bool, now: i64) -> Outcome {
+        if !ok {
+            return Outcome::Wrong(word("plenty_core_lock_failed").to_string());
+        }
+        match self.purpose {
+            Purpose::TurnOn => {
+                lock.on = true;
+                lock.hash.clear();
+                lock.kind = Kind::Fingerprint;
+                lock.opened(now);
+                Outcome::On(word("plenty_core_lock_set_fingerprint").to_string())
+            }
+            Purpose::TurnOff => {
+                lock.opened(now);
+                lock.on = false;
+                Outcome::Off
+            }
+            Purpose::Open => {
+                lock.opened(now);
+                Outcome::Opened
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::panic)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_pin_twice_then_it_opens() {
+        let mut lock = Lock::default();
+        let mut a = Asking::new(Purpose::TurnOn, &lock);
+        assert!(matches!(a.typed(&mut lock, "12", 0), Outcome::Wrong(_)));
+        assert!(matches!(a.typed(&mut lock, "1234", 0), Outcome::Again(_)));
+        assert!(matches!(a.typed(&mut lock, "1234", 0), Outcome::On(_)));
+        assert!(lock.on && lock.hash.starts_with("p2:") && lock.kind == Kind::Pin);
+        assert!(!lock.locks(10_000));
+        assert!(lock.locks(40_000));
+        let mut open = Asking::new(Purpose::Open, &lock);
+        assert!(matches!(
+            open.typed(&mut lock, "1234", 50_000),
+            Outcome::Opened
+        ));
+    }
+
+    #[test]
+    fn three_wrong_then_a_wait() {
+        let mut lock = Lock {
+            on: true,
+            hash: applock::entered("1234"),
+            ..Lock::default()
+        };
+        let mut a = Asking::new(Purpose::Open, &lock);
+        assert!(matches!(
+            a.typed(&mut lock, "0000", 1_765_000_000_000),
+            Outcome::Wrong(_)
+        ));
+        assert!(matches!(
+            a.typed(&mut lock, "0000", 1_765_000_000_000),
+            Outcome::Wrong(_)
+        ));
+        match a.typed(&mut lock, "0000", 1_765_000_000_000) {
+            Outcome::Wait(s) => assert!(s.contains('5') && !s.contains('%'), "{s}"),
+            o => panic!("{o:?}"),
+        }
+        // even the right one waits
+        assert!(matches!(
+            a.typed(&mut lock, "1234", 1_765_000_000_000 + 2_000),
+            Outcome::Wait(_)
+        ));
+        assert!(matches!(
+            a.typed(&mut lock, "1234", 1_765_000_000_000 + 6_000),
+            Outcome::Opened
+        ));
+    }
+
+    #[test]
+    fn todays_lock_carries_over_and_turns_off() {
+        let mut p = Map::new();
+        p.insert(ON.into(), json!(true));
+        p.insert(
+            HASH.into(),
+            json!(applock::entered(&applock::pattern_text(&[0, 1, 2, 5, 8]))),
+        );
+        p.insert(KIND.into(), json!(0));
+        p.insert(AFTER.into(), json!(60_000));
+        let mut lock = Lock::from_prefs(&p);
+        assert_eq!(lock.kind, Kind::Pattern);
+        assert_eq!(Lock::from_prefs(&lock.to_prefs()), lock);
+        let mut off = Asking::new(Purpose::TurnOff, &lock);
+        assert_eq!(off.kind, Kind::Pattern);
+        assert!(matches!(off.typed(&mut lock, "01258", 0), Outcome::Off));
+        assert!(!lock.on && lock.hash.is_empty());
+    }
+}
