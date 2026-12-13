@@ -13,6 +13,8 @@
 //! assert_eq!(s.get("notes", "n1").unwrap().unwrap().data["title"], "Shopping");
 //! ```
 
+pub mod takeover;
+
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};

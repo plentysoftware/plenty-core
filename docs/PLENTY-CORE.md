@@ -376,7 +376,7 @@ pub trait DeviceKey: Send + Sync { /* ... */ }
 - One SQLite file per app, through `rusqlite`. Tables for records (collection, id, rev, share, deleted, data as JSON, changed mark), files by hash, and Core's own bookkeeping.
 - Built in: the 30-day recycle bin, "on this phone only", unknown fields kept, and the `SyncSource` and `Ledger` traits for `plenty-sync`.
 - An app adds typed views and its own indexes on top. It never bypasses the store to write records.
-- **Takeover readers.** For each app being rewritten, a small reader that opens the old Kotlin version's data (its Room or SQLite database, its files, its SharedPreferences) and brings it across. Written from the old app's code, tested against real old databases.
+- **Takeover readers.** Built in `plenty_store::takeover` (14 Dec): `read_prefs` reads Android's `shared_prefs/*.xml` into typed values, `settings_file` turns them into the Kotlin settings file's JSON (so they go through the settings rules), `read_bin` reads the Kotlin bin (`files/plenty_recycle_bin.json`), `read_left` reads an app's folder. Old files are only read, never changed. The app's own data (Room, its own files) still needs each app's own reader. For each app being rewritten, a small reader that opens the old Kotlin version's data (its Room or SQLite database, its files, its SharedPreferences) and brings it across. Written from the old app's code, tested against real old databases.
 
 ### plenty-ui
 

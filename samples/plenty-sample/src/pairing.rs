@@ -56,7 +56,7 @@ pub fn show(w: &SampleWindow) {
     }
     w.set_qr_title(word("plenty_sync_show_code").into());
     w.set_qr_label(word("plenty_sync_qr").into());
-    w.set_qr_hint(fill("plenty_sync_qr_hint", &["Plenty sample"]).into());
+    w.set_qr_hint(fill("plenty_core_sync_qr_hint", &["Plenty sample"]).into());
     w.set_dialog(6);
 }
 

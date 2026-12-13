@@ -33,7 +33,7 @@ _Rule 13 in CLAUDE.md: I decide and keep going; each decision here with its reas
 
 ## Next
 
-1. **In flight (14 Dec):** Plenty Core 0.9.0's gaps for Calculator (tasks in the session; done: bin page, Make it yours, mode picker, row icons and Declan's icon changes, tool pieces `tools.rs`/`AnswersCard`/`Stepper`/`TopBar` switcher, all in `docs/UI-CHANGES.md`). Tool pieces checked on the phone (sample's Pay screen). Next: the takeover reader (Kotlin SharedPreferences and bin); the shell's widget bridge, tile and shortcuts; Move without Connect; the screens check's six variants (and large text after Move's nested page); then release 0.9.0. Calculator itself waits for Declan's go. Documentation is updated with every change (guide, `docs/UI-CHANGES.md`, icons README, inbox).
+1. **In flight (14 Dec):** Plenty Core 0.9.0's gaps for Calculator (tasks in the session; done: bin page, Make it yours, mode picker, row icons and Declan's icon changes, tool pieces `tools.rs`/`AnswersCard`/`Stepper`/`TopBar` switcher, all in `docs/UI-CHANGES.md`). Tool pieces checked on the phone (sample's Pay screen); takeover reader done (`plenty-store::takeover`: Prefs.xml and the Kotlin bin, read only); Declan's words "Sync with another device", "Transfer between devices", "Bring in a copy" (`docs/UI-CHANGES.md`). Next: hooking the takeover into an app's first open (Kotlin SharedPreferences and bin); the shell's widget bridge, tile and shortcuts; Move without Connect; the screens check's six variants (and large text after Move's nested page); then release 0.9.0. Calculator itself waits for Declan's go. Documentation is updated with every change (guide, `docs/UI-CHANGES.md`, icons README, inbox).
 
 ## Open questions
 

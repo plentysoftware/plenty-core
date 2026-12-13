@@ -1013,9 +1013,9 @@ pub fn your_data(own: Vec<Section>) -> Page {
             ],
         ),
         section(
-            Some("plenty_move_to_new_phone"),
+            Some("plenty_core_move_devices"),
             vec![Row::Action {
-                title: w("plenty_move_to_new_phone"),
+                title: w("plenty_core_move_devices"),
                 info: Some(w("plenty_data_move_note")),
                 id: "move",
                 value: None,
@@ -1232,7 +1232,7 @@ pub fn other_sync(o: &OtherSync) -> Page {
         };
         rows.push(
             Row::Page {
-                title: w("plenty_sync_phone"),
+                title: w("plenty_core_sync_device"),
                 icon: "sync",
                 page: PHONE.into(),
             }
@@ -1257,7 +1257,7 @@ pub fn other_sync(o: &OtherSync) -> Page {
     Page {
         id: ids::OTHER_SYNC.into(),
         title: w("plenty_other_sync"),
-        description: w("plenty_other_sync_desc"),
+        description: w("plenty_core_other_sync_desc"),
         sections: vec![Section { label: None, rows }],
     }
 }
@@ -1312,8 +1312,8 @@ pub fn phone_sync(o: &OtherSync) -> Page {
     }
     Page {
         id: PHONE.into(),
-        title: w("plenty_sync_phone"),
-        description: fill("plenty_sync_phone_desc", &[&o.app]),
+        title: w("plenty_core_sync_device"),
+        description: fill("plenty_core_sync_device_desc", &[&o.app]),
         sections: vec![
             Section {
                 label: None,
@@ -1487,7 +1487,7 @@ pub fn move_page(app: &str, internet: bool) -> Page {
     Page {
         id: "move".into(),
         title: w("plenty_move_data"),
-        description: fill("plenty_move_desc", &[app]),
+        description: fill("plenty_core_move_desc", &[app]),
         sections: vec![
             Section {
                 label: None,
@@ -1505,7 +1505,7 @@ pub fn move_page(app: &str, internet: bool) -> Page {
                 rows: out,
             },
             Section {
-                label: Some(w("plenty_move_in")),
+                label: Some(w("plenty_core_move_in")),
                 rows: inn,
             },
         ],
