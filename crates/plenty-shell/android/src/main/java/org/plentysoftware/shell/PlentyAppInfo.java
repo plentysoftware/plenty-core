@@ -6,8 +6,6 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
 
-import java.io.ByteArrayOutputStream;
-
 /** Another installed app's name and icon, for Rust (plenty_shell::family::app_label and app_icon). Never throws. */
 public final class PlentyAppInfo {
     private PlentyAppInfo() {}
@@ -22,7 +20,7 @@ public final class PlentyAppInfo {
         }
     }
 
-    /** The app's icon drawn at size × size as a PNG, or null. */
+    /** The app's icon drawn at size × size: its pixels as premultiplied RGBA bytes (Android's ARGB_8888 in memory), or null. */
     public static byte[] icon(Context c, String pkg, int size) {
         try {
             Drawable d = c.getPackageManager().getApplicationIcon(pkg);
@@ -30,9 +28,9 @@ public final class PlentyAppInfo {
             Canvas canvas = new Canvas(b);
             d.setBounds(0, 0, size, size);
             d.draw(canvas);
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            b.compress(Bitmap.CompressFormat.PNG, 100, out);
-            return out.toByteArray();
+            java.nio.ByteBuffer out = java.nio.ByteBuffer.allocate(size * size * 4);
+            b.copyPixelsToBuffer(out);
+            return out.array();
         } catch (Throwable t) {
             return null;
         }

@@ -448,7 +448,8 @@ pub fn app_label(phone: &Phone, pkg: &str) -> Option<String> {
         .flatten()
 }
 
-/// Another installed app's icon, drawn `size` pixels square, as a PNG; None when it isn't there.
+/// Another installed app's icon, drawn `size` pixels square: `size × size × 4` bytes of premultiplied RGBA (for
+/// `slint::Image::from_rgba8_premultiplied`); None when it isn't there.
 pub fn app_icon(phone: &Phone, pkg: &str, size: i32) -> Option<Vec<u8>> {
     phone
         .with("the app's icon couldn't be read", |env, c| {
