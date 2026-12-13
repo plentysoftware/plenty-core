@@ -12,6 +12,8 @@ p256 = { version = "0.13", features = ["ecdh", "ecdsa", "pkcs8"] }
 aes-gcm = "0.10"
 hkdf = "0.12"
 sha2 = "0.10"
+# App lock only: today's locks are SHA-1 of the PIN or pattern (Fossify), read and matched, never made new
+sha1 = "0.10"
 hmac = "0.12"
 pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
 base64 = "0.22"

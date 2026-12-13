@@ -1,0 +1,12 @@
+{
+  "about": "App lock: a PIN or pattern as SHA-1 hex, then PlentyHash's p2 (PBKDF2-HMAC-SHA256, 210,000 rounds, the salt's hex text as its bytes)",
+  "source": {"writer": "plenty-core tools/make-vectors/kotlin-applock (plenty-apps PlentyHash.kt, compiled from the repo)", "plenty_apps": "9b75fe6813467530c6ae90882a898468e360781d", "java": "17.0.21.1"},
+  "cases": [
+    {"secret": "1234", "sha1": "7110eda4d09e062aa5e4a390b0a572ac0d2c0220", "salt": "00112233445566778899aabbccddeeff", "stored": "p2:00112233445566778899aabbccddeeff:26bf62d78109550c191d6d38226aabcae88c55e7904e49e0f557bdf491459954"},
+    {"secret": "0000", "sha1": "39dfa55283318d31afe5a3ff4a0e3253e2045e43", "salt": "00112233445566778899aabbccddeeff", "stored": "p2:00112233445566778899aabbccddeeff:2e5e50f3dd9c652e4c50c2163ae4b836f91a63e8ceb270142a8f541cc70f1b7e"},
+    {"secret": "98765432", "sha1": "caa70946d8da3b59d1e0e798712934907f004695", "salt": "00112233445566778899aabbccddeeff", "stored": "p2:00112233445566778899aabbccddeeff:7ee7db3f7b53110c9c9d7511ee9bdeaeb2476d8881b22c8259cd982f75090ecb"},
+    {"secret": "01258", "sha1": "b414738f534cf9854463f9ff100026f382fd1a8d", "salt": "00112233445566778899aabbccddeeff", "stored": "p2:00112233445566778899aabbccddeeff:699e44fa8c759aa9616a6ddfef643facf372588af85bc6b64d5848810d165931"},
+    {"secret": "036478", "sha1": "5dca9b31d76699da8d2f7faf943c84cd95f9dfa6", "salt": "00112233445566778899aabbccddeeff", "stored": "p2:00112233445566778899aabbccddeeff:9d7a96b94b3767802d5f4ec84f1f2428770376a9d2c7bfe6a688c4cc5d59e00e"},
+    {"secret": "4012", "sha1": "7ca869dfd62c7a47cfb46be390e8b35315b74c57", "salt": "00112233445566778899aabbccddeeff", "stored": "p2:00112233445566778899aabbccddeeff:9114e229d0ba8ad12ce562dc4aac1a390b023979255f0c6de037d7a6ffabaa1f"}
+  ]
+}
