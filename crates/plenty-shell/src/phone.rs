@@ -141,6 +141,16 @@ impl Phone {
     }
 }
 
+/// The phone's Android version (`Build.VERSION.SDK_INT`): 26 is Android 8.0, the oldest the Plenty apps run on.
+pub fn sdk(phone: &Phone) -> i32 {
+    phone
+        .with("the Android version couldn't be read", |env, _| {
+            env.get_static_field("android/os/Build$VERSION", "SDK_INT", "I")?
+                .i()
+        })
+        .unwrap_or(26)
+}
+
 /// One of the app's own classes (androidx and the shell's included), through its class loader: on a native thread
 /// JNI's FindClass only sees Android's own.
 pub(crate) fn class<'a>(
