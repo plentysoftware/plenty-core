@@ -24,6 +24,7 @@ pub mod share;
 pub mod shared;
 pub mod theme;
 pub mod tools;
+pub mod when;
 pub mod words;
 
 /// Where the Slint pieces are (`ui/plenty.slint` and its icons), for an app's build script to give to Slint as the
