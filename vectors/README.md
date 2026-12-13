@@ -27,6 +27,7 @@ Every file has `about` (what it covers, in a line) and `source` (the writer, and
 | `backup/` | A real server backup (`plenty.db` and `keys.json`) with made-up people and records, and what's in it | Node (server-only) |
 | `parcels/` | Files sent through Plenty Connect: wrapped file keys, sealed names, sealed bodies (`PLP1`), safe names | Plenty Files' own `Parcel.kt` (built by `tools/make-vectors/kotlin-apps`), checked by the independent Node reader |
 | `mail-settings/` | Plenty Mail's settings backup record (`mailsettings`) | Plenty Mail's own `MailBackupFormat` (same harness), checked by the independent Node reader |
+| `atrest/` | The server's sealing at rest under its data key: AES-256-GCM with a label as AAD, sealed text `s1:…`, sealed `meta` values (`plenty-connect` `server/docs/DATA.md`) | Node (server-only), from `store.mjs`'s own functions (`make.mjs --only atrest`) |
 | `protocol/` | Real calls a phone makes (method, path, request, status, the opened answer), recorded from the Node server's black-box tests with `PLENTY_RECORD` (`plenty-connect` branch `core-black-box`, `test/blackbox/lib.mjs`); Rust must understand every answer | Node |
 
 Not yet: **Move files and phone backups** are each app's own export inside a zip: real ones come from the apps themselves (Phase 2, `plenty-backup`). **Protocol** (real requests and answers) comes from the black-box suite.
