@@ -33,7 +33,7 @@
 
 ## Next
 
-1. **In flight (14 Dec), Calculator:** **0.10.3 (beta) released** (tag v0.10.3 at 47b0a1a; 0.10.2 at 974f970), with `schedule::run`, `secret`, `PasswordFields`/`protect`, `locked::is_locked`, Dialogs above the keyboard, long row values wrapping, and **App lock** (`plenty-crypto::applock` against a new Kotlin vector `vectors/applock`, `plenty-ui::lock`, `LockScreen`, `lock_glue!`, `plenty-shell::biometric`, `Ctx.lock`). Calculator (`rust` branch, `docs/REWRITE.md`) has all of those, checked on the Pixel 9a (App lock: PIN and pattern, the wait, locked on restart). **Next:** Calculator's History hold-to-select, Time maths' week card, Share a copy, ticking parts, Transfer nearby by QR (the sample's `moving.rs` into Core first), Format's "today" (hard-coded in its `ctx`), then its checks (six screens, the takeover test) and the 0.21.0 release (protocol in memory: one fallback release kept, F-Droid, screenshots).
+1. **Done 14 Dec: Plenty Calculator 0.21.0 (beta) released, the first app rewritten in Rust**, on **Plenty Core 0.10.3 (beta)** (tag v0.10.3 at 47b0a1a; 0.10.2 at 974f970). GitHub and F-Droid; 0.20.4 the fallback; passed the takeover test from 0.20.4 and all six screens. Details: `plenty-calculator/docs/STATUS.md`, inbox `4-Apps/Calculator/… progress 1.1.0`. **Next:** Declan's click-test of Calculator; the next app only on Declan's go (design chat and outline first). Held: F-Droid's hourly runs stopped (a push to `plenty-fdroid`'s `repo.yml` brings them back); Calculator's APK is 52.8 MB (could split per processor).
 
 ## Open questions
 
