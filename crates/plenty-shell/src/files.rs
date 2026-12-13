@@ -26,6 +26,10 @@ pub enum Pick {
     /// A QR code, through the camera (joining Plenty Connect, pairing, Move): the words shown over the camera. The
     /// answer is the code's text.
     Code(String),
+    /// Another Plenty app's join-once screen (Plenty Connect's "Join all my apps"): its package, the join link and
+    /// this phone's name. The answer is for [`plenty_sync::family::JoinOnce::from_answer`]; None when that app
+    /// couldn't be started (too old for join-once).
+    JoinOnce(String, String, String),
 }
 
 type Answer = Box<dyn FnOnce(Option<String>) + Send>;
@@ -83,6 +87,12 @@ pub fn pick(
             Pick::Code(prompt) => {
                 put_s(env, "kind", "code")?;
                 put_s(env, "prompt", prompt)?;
+            }
+            Pick::JoinOnce(package, link, device) => {
+                put_s(env, "kind", "joinonce")?;
+                put_s(env, "package", package)?;
+                put_s(env, "link", link)?;
+                put_s(env, "device", device)?;
             }
         }
         env.call_method(

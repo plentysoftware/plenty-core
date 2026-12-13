@@ -41,6 +41,11 @@ public final class PlentyPick extends Activity {
             ScanOptions o = new ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
                 .setPrompt(in.getStringExtra("prompt")).setBeepEnabled(false).setOrientationLocked(false);
             i = o.createScanIntent(this);
+        } else if ("joinonce".equals(kind)) {
+            // another Plenty app's join-once screen (the Kotlin Plenty Connect's "Join all my apps")
+            i = new Intent("org.plentysoftware.connect.JOIN_ONCE").setPackage(in.getStringExtra("package"))
+                .putExtra("plenty_connect_link", in.getStringExtra("link"))
+                .putExtra("plenty_connect_device_name", in.getStringExtra("device"));
         } else if ("folder".equals(kind)) {
             i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
@@ -64,6 +69,13 @@ public final class PlentyPick extends Activity {
         super.onActivityResult(code, result, data);
         if ("code".equals(kind)) {
             answer(ScanIntentResult.parseActivityResult(result, data).getContents());
+            return;
+        }
+        if ("joinonce".equals(kind)) {
+            // ok, already and the problem, a line each (plenty_sync::family::JoinOnce::from_answer)
+            boolean already = data != null && data.getBooleanExtra("plenty_connect_already", false);
+            String problem = data != null ? data.getStringExtra("plenty_connect_problem") : null;
+            answer((result == RESULT_OK ? "1" : "0") + "\n" + (already ? "1" : "0") + "\n" + (problem == null ? "" : problem));
             return;
         }
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
