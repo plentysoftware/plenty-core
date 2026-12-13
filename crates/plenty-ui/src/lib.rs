@@ -17,6 +17,7 @@ pub mod glue;
 pub mod icons;
 pub mod join;
 pub mod picker;
+pub mod protect;
 pub mod qr;
 pub mod region;
 pub mod send_once;
