@@ -25,6 +25,46 @@ pub enum State {
     Failed(String),
 }
 
+/// What another Plenty app syncs, in a line (the Kotlin `ConnectFamily.whatItSyncs`), from its package
+/// (`org.plentysoftware.notes`, `.debug` too): for the join screen's list and Plenty Connect's app pages. An app it
+/// doesn't know reads as Maps', as in the Kotlin.
+///
+/// ```
+/// use plenty_ui::join::what_it_syncs;
+/// assert_eq!(what_it_syncs("org.plentysoftware.notes.debug"), plenty_ui::words::word("plenty_connect_syncs_notes"));
+/// assert_eq!(what_it_syncs("org.example.other"), plenty_ui::words::word("plenty_connect_syncs_maps"));
+/// ```
+pub fn what_it_syncs(package: &str) -> String {
+    const KNOWN: &[&str] = &[
+        "talk",
+        "phone",
+        "messages",
+        "contacts",
+        "calendar",
+        "notes",
+        "todo",
+        "connect",
+        "clock",
+        "recorder",
+        "wallet",
+        "music",
+        "recipes",
+        "files",
+        "warranty",
+        "gallery",
+        "plants",
+        "mail",
+        "weather",
+        "pricetracker",
+        "budget",
+        "restock",
+    ];
+    let id = package.strip_suffix(".debug").unwrap_or(package);
+    let key = id.strip_prefix("org.plentysoftware.").unwrap_or("");
+    let key = if KNOWN.contains(&key) { key } else { "maps" };
+    w(&format!("plenty_connect_syncs_{key}"))
+}
+
 /// What the join screen shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct View {
