@@ -200,6 +200,52 @@ fn open(phone: &Phone, address: &str, mode: &str) -> Result<File, String> {
     Ok(f)
 }
 
+/// Opens what's at a picked address for reading, as a file to stream from (a big map region, a parcel), without
+/// reading it all into memory.
+pub fn open_read(phone: &Phone, address: &str) -> Result<File, String> {
+    open(phone, address, "r")
+}
+
+/// The name a picked file shows (its `DISPLAY_NAME`), or None.
+pub fn display_name(phone: &Phone, address: &str) -> Option<String> {
+    phone
+        .with("the file's name couldn't be read", |env, c| {
+            let u = env.new_string(address)?;
+            let uri = env
+                .call_static_method("android/net/Uri", "parse", "(Ljava/lang/String;)Landroid/net/Uri;", &[JValue::Object(&u)])?
+                .l()?;
+            let cr = env
+                .call_method(c, "getContentResolver", "()Landroid/content/ContentResolver;", &[])?
+                .l()?;
+            let col = env.new_string("_display_name")?;
+            let cols = env.new_object_array(1, "java/lang/String", &col)?;
+            let none = JObject::null();
+            let cursor = env
+                .call_method(
+                    &cr,
+                    "query",
+                    "(Landroid/net/Uri;[Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Landroid/database/Cursor;",
+                    &[JValue::Object(&uri), JValue::Object(&cols), JValue::Object(&none), JValue::Object(&none), JValue::Object(&none)],
+                )?
+                .l()?;
+            if cursor.is_null() {
+                return Ok(None);
+            }
+            let mut name = None;
+            if env.call_method(&cursor, "moveToFirst", "()Z", &[])?.z()? {
+                let v = env.call_method(&cursor, "getString", "(I)Ljava/lang/String;", &[JValue::Int(0)])?.l()?;
+                if !v.is_null() {
+                    let s: String = env.get_string(&JString::from(v))?.into();
+                    name = Some(s);
+                }
+            }
+            env.call_method(&cursor, "close", "()V", &[])?;
+            Ok(name)
+        })
+        .ok()
+        .flatten()
+}
+
 /// Reads what's at a picked address.
 pub fn read(phone: &Phone, address: &str) -> Result<Vec<u8>, String> {
     let mut out = Vec::new();
