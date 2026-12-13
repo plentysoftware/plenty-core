@@ -121,7 +121,7 @@ Each crate depends only on the ones above it in this table.
 | `plenty-backup` | Backup and Move file formats, the keep-8 rule, the server copy | model, crypto | apps, server (for restore) |
 | `plenty-store` | An app's storage on the phone (SQLite): records, revs, the recycle bin, "on this phone only", files by hash | model | apps |
 | `plenty-shell` | The one shared non-Rust layer per platform and its Rust side: the Keystore, notifications, alarms, scheduling, permissions, pickers, widgets, system roles | model | apps |
-| `plenty-ui` | The Plenty look as Rust components, and the shared screens: Settings, first open, join, pairing, Move, recycle bin | model, protocol, sync, backup, store, shell | apps |
+| `plenty-ui` | The Plenty look as Rust components, and the shared screens: Settings, first open, join, pairing, Move, recycle bin | model, crypto (App lock's hashes), protocol, sync, backup, store, shell | apps |
 | `plenty-testkit` | Loads test vectors; a pretend server; helpers | all | tests only |
 
 The server (`plenty-connect/server`, see the handover) uses `plenty-model`, `plenty-crypto`, `plenty-protocol` and `plenty-backup`. It never uses `plenty-sync`, `plenty-store`, `plenty-ui` or `plenty-shell`.
