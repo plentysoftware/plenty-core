@@ -35,6 +35,8 @@ pub fn app() -> App {
         help_page: None,
         version: "0.1 (sample)".into(),
         home_assistant: false,
+        widgets: Vec::new(),
+        bottom_bar: true,
     }
 }
 
@@ -258,6 +260,7 @@ impl State {
         let on = matches!(v, Value::Bool(true));
         match key {
             "plenty_theme_mode" => c.theme_mode = int(v),
+            "plenty_widget_style" => c.widget_style = int(v),
             "plenty_accent_color" => c.accent = Some(int(v) as u32),
             "plenty_bar_color" => c.bar = Some(int(v) as u32),
             "plenty_style" => c.style = int(v),

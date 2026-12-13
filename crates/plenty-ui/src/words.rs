@@ -12,21 +12,32 @@ use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 const EN: &str = include_str!("../words/en.json");
+/// Words newer than the Kotlin (the Standard 2.4.0 and later, design handovers), written by hand.
+const CORE: &str = include_str!("../words/core.json");
 
 fn all() -> &'static BTreeMap<String, String> {
     static W: OnceLock<BTreeMap<String, String>> = OnceLock::new();
     W.get_or_init(|| {
-        serde_json::from_str::<serde_json::Value>(EN)
-            .ok()
-            .and_then(|v| {
-                v.get("words").and_then(|w| w.as_object()).map(|m| {
-                    m.iter()
-                        .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string())))
-                        .collect()
-                })
-            })
-            .unwrap_or_default()
+        let mut all = read(EN);
+        // the newer words only add: a Kotlin word is never replaced
+        for (k, v) in read(CORE) {
+            all.entry(k).or_insert(v);
+        }
+        all
     })
+}
+
+fn read(text: &str) -> BTreeMap<String, String> {
+    serde_json::from_str::<serde_json::Value>(text)
+        .ok()
+        .and_then(|v| {
+            v.get("words").and_then(|w| w.as_object()).map(|m| {
+                m.iter()
+                    .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string())))
+                    .collect()
+            })
+        })
+        .unwrap_or_default()
 }
 
 /// A shared word by its name. A name that isn't there gives the name itself, so a gap shows (and a test catches it).
@@ -88,6 +99,17 @@ pub fn fill(name: &str, args: &[&str]) -> String {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_newer_words_never_replace_the_kotlins() {
+        let kotlin = read(EN);
+        for (k, _) in read(CORE) {
+            assert!(!kotlin.contains_key(&k), "{k} is already a Kotlin word");
+            assert!(k.starts_with("plenty_core_"), "{k}");
+        }
+        assert_eq!(word("plenty_core_theme"), "Theme");
+    }
+
     use super::*;
 
     #[test]
