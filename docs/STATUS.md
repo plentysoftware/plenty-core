@@ -33,7 +33,7 @@ _Rule 13 in the working notes: I decide and keep going; each decision here with 
 
 ## Next
 
-1. Screens check: large text loses its way after Move's nested page (noted in its report). Later: widgets and tiles, the shared contacts and default-app guide, app by app (Decisions); the 12 black-box files on Declan's PR. **Don't start any app (Calculator included) until Declan says**: each needs its design chat and an outline first (Declan, 13 Dec).
+1. **In flight (14 Dec):** Plenty Core 0.9.0's gaps for Calculator (tasks in the session; done: bin page, Make it yours, mode picker, row icons and Declan's icon changes, tool pieces `tools.rs`/`AnswersCard`/`Stepper`/`TopBar` switcher, all in `docs/UI-CHANGES.md`). Next: the sample's Pay screen to check the tool pieces on the phone; then the takeover reader (Kotlin SharedPreferences and bin); the shell's widget bridge, tile and shortcuts; Move without Connect; the screens check's six variants (and large text after Move's nested page); then release 0.9.0. Calculator itself waits for Declan's go. Documentation is updated with every change (guide, `docs/UI-CHANGES.md`, icons README, inbox).
 
 ## Open questions
 
