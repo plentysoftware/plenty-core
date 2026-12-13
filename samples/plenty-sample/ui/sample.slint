@@ -50,6 +50,7 @@ export component SampleWindow inherits PlentyWindow {
     in property <int> fo-step;
     in property <int> fo-steps;
     callback fo-next();
+    callback fo-other();
     in property <[BinItem]> bin-items;
     in property <string> bin-title;
     in property <string> bin-explain;
@@ -214,7 +215,7 @@ export component SampleWindow inherits PlentyWindow {
         step: root.fo-step;
         steps: root.fo-steps;
         main-pressed => { root.fo-next(); }
-        second-pressed => { root.fo-next(); }
+        second-pressed => { root.fo-other(); }
     }
 
     if root.screen == 3: RecycleBin {

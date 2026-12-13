@@ -826,3 +826,13 @@ pub fn widget_view(
     }
     Some(v)
 }
+
+/// Opens a web page in the browser (first open's full privacy policy).
+pub fn open_link(url: &str) {
+    #[cfg(target_os = "android")]
+    if let Some(p) = PHONE.get() {
+        let _ = plenty_shell::files::open_link(p, url);
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = url;
+}

@@ -146,6 +146,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
         }
     };
     show_step();
+    let link = {
+        let all = all.clone();
+        move |i: usize| plenty_ui::first_open::screen(&all, i, "Plenty sample", None).second_link
+    };
     // the recycle bin, with two things deleted a while ago
     {
         use plenty_ui::words::{fill, word};
@@ -185,9 +189,25 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
     }
     w.on_fo_next({
         let step = step.clone();
+        let show_step = show_step.clone();
         move || {
             *step.borrow_mut() += 1;
             show_step();
+        }
+    });
+    // the other choice: a link (the full privacy policy) opens and stays; anything else goes on
+    w.on_fo_other({
+        let step = step.clone();
+        let link = link.clone();
+        move || {
+            let at = *step.borrow();
+            match link(at) {
+                Some(url) => system::open_link(&url),
+                None => {
+                    *step.borrow_mut() += 1;
+                    show_step();
+                }
+            }
         }
     });
     w.on_settings_tapped({

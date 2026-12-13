@@ -49,6 +49,9 @@ pub struct Screen {
     pub second: String,
     /// "Step 2 of 4", for screen readers.
     pub step_label: String,
+    /// What the other choice opens instead of going on: the privacy step's "Read the full privacy policy" opens
+    /// [`PRIVACY_URL`] in the browser and stays on the step. None: it goes on, as the main button does.
+    pub second_link: Option<String>,
     /// Whether the app's icon shows (the first step).
     pub icon: bool,
 }
@@ -63,6 +66,9 @@ pub struct JoinedHere {
     /// Your name there.
     pub person: Option<String>,
 }
+
+/// The full privacy policy, the same for every Plenty app (the Kotlin `PlentyWelcome.PRIVACY_URL`).
+pub const PRIVACY_URL: &str = "https://apps.plentysoftware.org/privacy/";
 
 fn w(k: &str) -> String {
     word(k).to_string()
@@ -84,6 +90,7 @@ pub fn screen(all: &[Step], i: usize, app: &str, here: Option<&JoinedHere>) -> S
         second: String::new(),
         step_label: label,
         icon: false,
+        second_link: None,
     };
     match step {
         Step::Welcome => Screen {
@@ -107,6 +114,7 @@ pub fn screen(all: &[Step], i: usize, app: &str, here: Option<&JoinedHere>) -> S
                 .collect(),
             main: w("plenty_welcome_agree"),
             second: w("plenty_welcome_read_more"),
+            second_link: Some(PRIVACY_URL.to_string()),
             ..base
         },
         Step::Connect => {
