@@ -16,6 +16,11 @@ on:
 
 jobs:
   screens:
+    # one job per screen, side by side: all six in one job ran past the time limit
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [normal, large-text, small-phone, tablet, sideways, dark]
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -71,10 +76,10 @@ jobs:
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
             adb install -r samples/android-sample/app/build/outputs/apk/release/app-release.apk
-            PLENTY_SCREEN_VARIANTS=normal,large-text,small-phone,tablet,sideways,dark python3 tools/screens.py org.plentysoftware.sample screens-out
+            PLENTY_SCREEN_VARIANTS=${{ matrix.variant }} python3 tools/screens.py org.plentysoftware.sample screens-out
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screens
+          name: screens-${{ matrix.variant }}
           path: screens-out
