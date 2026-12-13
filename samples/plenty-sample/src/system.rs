@@ -13,7 +13,9 @@ use plenty_shell::phone::Phone;
 use slint::ComponentHandle;
 
 use crate::settings::State;
-use crate::{PickerChip, PickerLine, PickerTile, SampleWindow, SharePerson, SharePlace};
+use crate::{
+    AnswerRowData, PickerChip, PickerLine, PickerTile, SampleWindow, SharePerson, SharePlace,
+};
 
 static PHONE: OnceLock<Phone> = OnceLock::new();
 
@@ -681,4 +683,109 @@ pub fn open_picker(w: &SampleWindow) {
         }
     });
     w.set_screen(6);
+}
+
+fn money(v: f64) -> String {
+    let cents = (v * 100.0).round() as i64;
+    let (whole, part) = (cents / 100, (cents % 100).abs());
+    let digits = whole.abs().to_string();
+    let mut grouped = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            grouped.push(',');
+        }
+        grouped.push(c);
+    }
+    format!("{}${grouped}.{part:02}", if cents < 0 { "-" } else { "" })
+}
+
+/// The tool pieces, as Pay (the handover's example: $32.50 an hour, 38 hours, 5 days), with a stepper.
+pub fn show_pay(w: &SampleWindow) {
+    use plenty_ui::tools::{number, Answer};
+    let n = |s: slint::SharedString| number(&s, '.', ',').and_then(|v| v.parse::<f64>().ok());
+    let (pay, hours, days) = (
+        n(w.get_pay_pay()),
+        n(w.get_pay_hours()),
+        n(w.get_pay_days()),
+    );
+    let rows: Vec<Answer> = match (pay, hours, days) {
+        (Some(p), Some(h), Some(d)) if h > 0.0 && d > 0.0 => {
+            let week = p * h;
+            let people = f64::from(w.get_pay_people().max(1));
+            vec![
+                ("Hourly", p, false),
+                ("Daily", week / d, false),
+                ("Weekly", week, true),
+                ("Fortnightly", week * 2.0, false),
+                ("Monthly", week * 52.0 / 12.0, false),
+                ("Yearly", week * 52.0, false),
+                ("Each person, weekly", week / people, false),
+            ]
+            .into_iter()
+            .map(|(l, v, m)| Answer {
+                label: l.into(),
+                value: Some(money(v)),
+                main: m,
+            })
+            .collect()
+        }
+        _ => [
+            "Hourly",
+            "Daily",
+            "Weekly",
+            "Fortnightly",
+            "Monthly",
+            "Yearly",
+            "Each person, weekly",
+        ]
+        .into_iter()
+        .map(|l| Answer {
+            label: l.into(),
+            value: None,
+            main: l == "Weekly",
+        })
+        .collect(),
+    };
+    let data: Vec<AnswerRowData> = rows
+        .iter()
+        .map(|a| AnswerRowData {
+            label: a.label.clone().into(),
+            value: a.shown().into(),
+            main: a.main,
+        })
+        .collect();
+    w.set_pay_rows(slint::ModelRc::new(slint::VecModel::from(data)));
+}
+
+/// Opens the Pay screen and wires its pieces.
+pub fn open_pay(w: &SampleWindow) {
+    let weak = w.as_weak();
+    w.on_pay_edited(move || {
+        if let Some(w) = weak.upgrade() {
+            show_pay(&w);
+        }
+    });
+    let weak = w.as_weak();
+    w.on_pay_stepped(move |by| {
+        if let Some(w) = weak.upgrade() {
+            w.set_pay_people(plenty_ui::tools::step(
+                i64::from(w.get_pay_people()),
+                i64::from(by),
+                1,
+                50,
+            ) as i32);
+            show_pay(&w);
+        }
+    });
+    let weak = w.as_weak();
+    w.on_pay_copied(move |i| {
+        let Some(w) = weak.upgrade() else { return };
+        // the sample says what it would copy (the phone's clipboard is left alone while testing)
+        let row = slint::Model::row_data(&w.get_pay_rows(), usize::try_from(i).unwrap_or(0));
+        if let Some(r) = row {
+            w.set_message(format!("Would copy {}", r.value).into());
+        }
+    });
+    show_pay(w);
+    w.set_screen(7);
 }

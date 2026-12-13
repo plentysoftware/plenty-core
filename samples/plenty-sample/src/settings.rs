@@ -228,6 +228,14 @@ impl State {
                             icon: None,
                         },
                         settings::Row::Action {
+                            title: "Tool screen: Pay".into(),
+                            info: None,
+                            id: "sample_tool",
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
+                        settings::Row::Action {
                             title: "Share sheet".into(),
                             info: None,
                             id: "sample_share_sheet",
