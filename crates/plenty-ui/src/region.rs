@@ -270,6 +270,38 @@ fn crate_date_ok(v: &str) -> bool {
     .contains(&v)
 }
 
+/// The sign money is written with for a currency code ("AUD" → "$", "EUR" → "€"); a currency without a sign of its
+/// own shows its code and a space ("CHF "). Plenty Core 0.10.0, for every app that shows money.
+///
+/// ```
+/// assert_eq!(plenty_ui::region::currency_sign("AUD"), "$");
+/// assert_eq!(plenty_ui::region::currency_sign("GBP"), "£");
+/// assert_eq!(plenty_ui::region::currency_sign("CHF"), "CHF ");
+/// ```
+pub fn currency_sign(code: &str) -> String {
+    match code.to_ascii_uppercase().as_str() {
+        "AUD" | "USD" | "NZD" | "CAD" | "SGD" | "HKD" | "MXN" | "ARS" | "CLP" | "COP" | "FJD"
+        | "TWD" => "$".into(),
+        "EUR" => "€".into(),
+        "GBP" | "EGP" => "£".into(),
+        "JPY" | "CNY" => "¥".into(),
+        "INR" => "₹".into(),
+        "KRW" => "₩".into(),
+        "PHP" => "₱".into(),
+        "VND" => "₫".into(),
+        "THB" => "฿".into(),
+        "ILS" => "₪".into(),
+        "NGN" => "₦".into(),
+        "TRY" => "₺".into(),
+        "UAH" => "₴".into(),
+        "PLN" => "zł ".into(),
+        "ZAR" => "R ".into(),
+        "BRL" => "R$".into(),
+        "" => "$".into(),
+        other => format!("{other} "),
+    }
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::indexing_slicing)]
 mod tests {
