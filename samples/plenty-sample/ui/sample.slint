@@ -1,6 +1,6 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
 export { PlentyTheme, SettingsSectionData, Point, BinItem }
 
@@ -9,7 +9,7 @@ export struct Thing { name: string, line: string }
 export component SampleWindow inherits PlentyWindow {
     title: "Plenty sample";
     // Back: a dialog first, then the page (Settings goes back a page at a time)
-    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 ? 1 : 0);
+    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 ? 1 : 0);
     go-back => {
         if (root.menu-open) { root.menu-open = false; }
         else if (root.dialog == 8) { root.dialog = 0; root.check-answer(false); }
@@ -130,6 +130,11 @@ export component SampleWindow inherits PlentyWindow {
     in property <string> crash-body;
     in property <string> crash-copy;
     callback crash-copied();
+    in property <[PickerChip]> mp-recent;
+    in property <[PickerLine]> mp-lines;
+    in property <bool> mp-nothing;
+    callback mp-searched(string);
+    callback mp-picked(string);
     callback settings-tapped(int, int);
     callback settings-toggled(int, int, bool);
     callback settings-back();
@@ -217,6 +222,17 @@ export component SampleWindow inherits PlentyWindow {
         restored(i) => { root.bin-put-back(i); }
     }
 
+    if root.screen == 6: ModePicker {
+        title: "Switch to";
+        search-hint: "Search tools";
+        nothing-label: "Nothing matches that.";
+        recent: root.mp-recent;
+        lines: root.mp-lines;
+        nothing: root.mp-nothing;
+        go-back => { root.screen = 1; }
+        searched(q) => { root.mp-searched(q); }
+        picked(id) => { root.mp-picked(id); }
+    }
     if root.screen == 5: JoinScreen {
         bar-title: "Plenty Connect";
         title: root.j-title;

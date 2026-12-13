@@ -13,6 +13,7 @@ pub mod colour;
 pub mod feedback;
 pub mod first_open;
 pub mod join;
+pub mod picker;
 pub mod qr;
 pub mod region;
 pub mod send_once;

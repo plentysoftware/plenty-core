@@ -11,6 +11,9 @@
     "plenty_core_widgets": "Widgets",
     "plenty_core_widget_style": "Widget style",
     "plenty_core_widget_style_info": "How this app's widgets look on your home screen.",
-    "plenty_core_widget_match": "Match the app"
+    "plenty_core_widget_match": "Match the app",
+    "plenty_core_switch_to": "Switch to",
+    "plenty_core_recent": "Recent",
+    "plenty_core_nothing_matches": "Nothing matches that."
   }
 }
