@@ -15,6 +15,7 @@ pub mod error;
 pub mod family;
 pub mod files;
 pub mod http;
+pub mod identity;
 pub mod link;
 pub mod net;
 pub mod phone;
