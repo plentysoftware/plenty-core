@@ -44,3 +44,5 @@ Today's apps still say "Sync with your other phone", "Move to a new phone" and "
 Still saying "phone" in the pairing and Move steps ("Pair a phone", "Waiting for the other phone…", "Scan another phone's code", "Send to a phone nearby"): left as they are for now; a design chat could decide whether every one becomes "device" (STATUS, Open questions).
 
 Today's apps still have the filled Send feedback icon, the palette for Make it yours, the globe for Format, and the spiky gear. If they should match the Rust apps before their rewrites, those four icons change in `plenty-apps` (`res/drawable/plenty_ic_feedback.xml`, `plenty_ic_palette.xml`, Format's row, and the gear). Nothing is needed otherwise: each app gets the new look when it's rewritten.
+
+A long value on a Settings row (Back up now's problem) now wraps on the right within 12rem instead of pushing the page wider than the screen; a dialog with text boxes stays above the on-screen keyboard (0.10.3, found on the Pixel 9a building Calculator's Backups). Neither changes how anything looks in normal use.
