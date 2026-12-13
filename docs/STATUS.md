@@ -37,4 +37,4 @@ _Rule 13 in the working notes: I decide and keep going; each decision here with 
 
 ## Open questions
 
-- For a design chat: the real Plenty icon set. `plenty-ui/ui/icons` has 12 plain stand-ins (search, filter, sort, more, plus...).
+- For a design chat: the rest of the Plenty icon set. Settings rows now use today's own 27 row icons (converted from the Kotlin by `tools/icons/convert.py`, 14 Dec); the screens' icons (back, more, plus, search, check, clock...) are still plain stand-ins.

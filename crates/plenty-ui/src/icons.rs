@@ -1,0 +1,94 @@
+//! The Plenty icons by name, as SVG (`ui/icons/`): today's apps' own row icons (converted by `tools/icons/convert.py`
+//! from the Kotlin's, never edited by hand) and plenty-ui's few of its own (back, chevron, more...). An app turns one
+//! into its toolkit's picture; plenty-ui colours them in the accent.
+//!
+//! ```
+//! assert!(plenty_ui::icons::svg("sync").is_some());
+//! assert!(plenty_ui::icons::svg("no-such-icon").is_none());
+//! ```
+
+const ICONS: &[(&str, &[u8])] = &[
+    ("about", include_bytes!("../ui/icons/about.svg")),
+    (
+        "accessibility",
+        include_bytes!("../ui/icons/accessibility.svg"),
+    ),
+    ("archive", include_bytes!("../ui/icons/archive.svg")),
+    ("back", include_bytes!("../ui/icons/back.svg")),
+    ("backup", include_bytes!("../ui/icons/backup.svg")),
+    ("bell", include_bytes!("../ui/icons/bell.svg")),
+    ("bin", include_bytes!("../ui/icons/bin.svg")),
+    ("block", include_bytes!("../ui/icons/block.svg")),
+    ("call", include_bytes!("../ui/icons/call.svg")),
+    ("check", include_bytes!("../ui/icons/check.svg")),
+    ("checklist", include_bytes!("../ui/icons/checklist.svg")),
+    ("chevron", include_bytes!("../ui/icons/chevron.svg")),
+    ("clock", include_bytes!("../ui/icons/clock.svg")),
+    ("close", include_bytes!("../ui/icons/close.svg")),
+    ("data", include_bytes!("../ui/icons/data.svg")),
+    ("feedback", include_bytes!("../ui/icons/feedback.svg")),
+    ("filter", include_bytes!("../ui/icons/filter.svg")),
+    ("gear", include_bytes!("../ui/icons/gear.svg")),
+    ("globe", include_bytes!("../ui/icons/globe.svg")),
+    ("help", include_bytes!("../ui/icons/help.svg")),
+    ("home", include_bytes!("../ui/icons/home.svg")),
+    ("import", include_bytes!("../ui/icons/import.svg")),
+    ("info", include_bytes!("../ui/icons/info.svg")),
+    ("key", include_bytes!("../ui/icons/key.svg")),
+    ("language", include_bytes!("../ui/icons/language.svg")),
+    ("lock", include_bytes!("../ui/icons/lock.svg")),
+    ("message", include_bytes!("../ui/icons/message.svg")),
+    ("more", include_bytes!("../ui/icons/more.svg")),
+    ("palette", include_bytes!("../ui/icons/palette.svg")),
+    ("person", include_bytes!("../ui/icons/person.svg")),
+    ("plus", include_bytes!("../ui/icons/plus.svg")),
+    ("search", include_bytes!("../ui/icons/search.svg")),
+    ("send", include_bytes!("../ui/icons/send.svg")),
+    ("shield", include_bytes!("../ui/icons/shield.svg")),
+    ("sort", include_bytes!("../ui/icons/sort.svg")),
+    ("sync", include_bytes!("../ui/icons/sync.svg")),
+];
+
+/// An icon's SVG by its name (`sync`, `bell`), or None.
+pub fn svg(name: &str) -> Option<&'static [u8]> {
+    ICONS.iter().find(|(n, _)| *n == name).map(|(_, b)| *b)
+}
+
+/// Every icon's name.
+pub fn names() -> impl Iterator<Item = &'static str> {
+    ICONS.iter().map(|(n, _)| *n)
+}
+
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic
+)]
+mod tests {
+    #[test]
+    fn the_row_icons_are_still_the_kotlins() {
+        // run the converter's check when the plenty-apps clone is beside this repo (as on Declan's computer)
+        let apps = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../plenty-apps");
+        if !apps.exists() {
+            return;
+        }
+        let out = std::process::Command::new("python3")
+            .args([
+                "-I",
+                "../../tools/icons/convert.py",
+                apps.to_str().unwrap(),
+                "ui/icons",
+                "--check",
+            ])
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+    }
+}

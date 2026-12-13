@@ -578,7 +578,7 @@ export component PlentyWindow inherits Window {
 
 // One settings row as plenty_ui::settings::Shown gives it. kind: 0 page, 1 switch, 2 choice, 3 action, 4 colour,
 // 5 words only, 6 the preview.
-export struct SettingsRowData { kind: int, title: string, line: string, value: string, on: bool, danger: bool, colour: color }
+export struct SettingsRowData { kind: int, title: string, line: string, value: string, on: bool, danger: bool, colour: color, icon: image, has-icon: bool }
 export struct SettingsSectionData { label: string, rows: [SettingsRowData] }
 
 // A settings page's sections, each a card with its small label above: any page of the shared Settings, drawn the same
@@ -693,6 +693,8 @@ export component SettingsList inherits VerticalLayout {
                     TouchArea { clicked => { root.tapped(si, ri); } }
                 }
                 if r.kind == 0 || r.kind == 2 || r.kind == 3: Row {
+                    icon: r.icon;
+                    has-icon: r.has-icon;
                     label: r.title;
                     value: r.value;
                     opens: r.kind == 0;
