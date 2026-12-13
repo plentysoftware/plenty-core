@@ -21,6 +21,7 @@
     "plenty_core_sync_qr_hint": "On your other device, open %1$s, go to Settings, Other ways to sync, Sync with another device, Pair a phone, and tap Scan a code.",
     "plenty_core_move_devices": "Transfer between devices",
     "plenty_core_move_desc": "A full copy of everything in %1$s, for another device or a copy of your own.",
-    "plenty_core_move_in": "Bring in a copy"
+    "plenty_core_move_in": "Bring in a copy",
+    "plenty_core_move_warning_no_connect": "⚠ This is everything in %1$s: all your data, every setting, and your colours and look. Anyone who gets the file can see all of it, so add a password when you're asked, or send it straight to your other device. Passwords and app-lock codes never go in it.\n\nOnly want some of it? Use Choose what to export on Your data instead."
   }
 }
