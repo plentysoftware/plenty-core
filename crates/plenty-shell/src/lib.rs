@@ -53,6 +53,10 @@ pub mod pickers;
 #[cfg(target_os = "android")]
 pub mod background;
 
+/// Secrets sealed by the Keystore (the backup password).
+#[cfg(target_os = "android")]
+pub mod secret;
+
 /// The Keystore alias an app's Plenty Connect key has (the Kotlin `ConnectKeys("plenty-connect-$app")`).
 ///
 /// ```
