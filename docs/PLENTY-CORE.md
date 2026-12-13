@@ -392,7 +392,8 @@ The Plenty Software Standard's §5 to §8 and §13, as code. An app's screens ar
 | `EmptyScreen`, `FirstOpen`, `RecycleBin` | The screens every app has. The bin is in the Settings sub-page style: a header card, Bring it back on each item, Empty bin in red behind a dialog |
 | `SettingsPage`, `SettingsList` | The whole shared Settings in the Standard's fixed order, with search, a message spot, and each main row's icon; the app adds only its own sections (`settings::App`) |
 | `JoinScreen`, `QrCode`, `SendOnceDialog`, `ShareSheet` | Joining Plenty Connect, pairing and Move (with QR codes), Send once, and "Where it's kept and who sees it" |
-| `ModePicker` | "Switch to": a full-screen picker from the title, with search, recent ones and groups (`picker.rs`) |
+| `ModePicker` | "Switch to": a full-screen picker from the title, with search, recent ones and groups (`picker.rs`); `TopBar`'s `switcher` puts the ⏷ after the title that opens it |
+| `AnswersCard`, `Stepper`, number boxes | A tool screen's pieces (`tools.rs`): answers that copy when tapped, a − and + stepper, `TextBox` with the decimal keyboard read by `tools::number` in the region's marks |
 | `Theme` | Light, Dark, True black (the default for new installs); the app colour and accent; Same colours in every Plenty app; Style, Corners, Spacing; the Accessibility settings |
 | `Region`, `Words` | Units, currency, dates (the old `PlentyRegion`); every shared word: `words/en.json` is exactly the Kotlin's (checked), `words/core.json` holds newer words from the Standard and design handovers, never replacing a Kotlin one |
 | Icons (`ui/icons/`, `icons::svg`) | Today's 27 Settings row icons, converted from the Kotlin (`tools/icons/convert.py`, checked), plus Plenty Core's own: Send feedback as an outline, a paintbrush (Make it yours), a ruler (Format), a one-colour Plenty Connect logo, a six-tooth gear. See `ui/icons/README.md` |

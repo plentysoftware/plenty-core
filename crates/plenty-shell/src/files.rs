@@ -452,6 +452,37 @@ pub fn open_link(phone: &Phone, link: &str) -> Result<(), String> {
     })
 }
 
+/// Copies `text` to the clipboard (a tool's answer when it's tapped). Android 13 and later show their own "Copied".
+pub fn copy_text(phone: &Phone, label: &str, text: &str) -> Result<(), String> {
+    phone.with("it couldn't be copied", |env, c| {
+        let name = env.new_string("clipboard")?;
+        let cm = env
+            .call_method(
+                c,
+                "getSystemService",
+                "(Ljava/lang/String;)Ljava/lang/Object;",
+                &[JValue::Object(&name)],
+            )?
+            .l()?;
+        let (l, t) = (env.new_string(label)?, env.new_string(text)?);
+        let clip = env
+            .call_static_method(
+                "android/content/ClipData",
+                "newPlainText",
+                "(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Landroid/content/ClipData;",
+                &[JValue::Object(&l), JValue::Object(&t)],
+            )?
+            .l()?;
+        env.call_method(
+            &cm,
+            "setPrimaryClip",
+            "(Landroid/content/ClipData;)V",
+            &[JValue::Object(&clip)],
+        )?;
+        Ok(())
+    })
+}
+
 const DIR: &str = "vnd.android.document/directory";
 const DC: &str = "android/provider/DocumentsContract";
 

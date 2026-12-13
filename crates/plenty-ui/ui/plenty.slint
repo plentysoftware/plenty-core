@@ -83,7 +83,11 @@ export component TopBar inherits Rectangle {
     in property <bool> searchable;
     in property <string> search-hint: "Search";
     in-out property <string> search;
+    // the title opens "Switch to" (a ⏷ after it), as in apps that switch modes from their title
+    in property <bool> switcher;
+    in property <string> switcher-label: "Switch to";
     callback go-back;
+    callback switch-tapped;
     callback searched(string);
     vertical-stretch: 0;
     background: PlentyTheme.bar;
@@ -96,7 +100,23 @@ export component TopBar inherits Rectangle {
             padding-left: root.back ? 4px : 16px;
             padding-right: 4px;
             if root.back: IconButton { icon: @image-url("icons/back.svg"); label: "Back"; clicked => { root.go-back(); } }
-            Text { text: root.title; color: PlentyTheme.on-bar; font-size: 1.571rem; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            if !root.switcher: Text { text: root.title; color: PlentyTheme.on-bar; font-size: 1.571rem; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            if root.switcher: HorizontalLayout {
+                horizontal-stretch: 1;
+                alignment: start;
+                Rectangle {
+                    min-height: PlentyTheme.touch;
+                    accessible-role: button;
+                    accessible-label: root.title + ". " + root.switcher-label;
+                    accessible-action-default => { root.switch-tapped(); }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        Text { text: root.title; color: PlentyTheme.on-bar; font-size: 1.571rem; font-weight: 700; vertical-alignment: center; accessible-role: none; }
+                        Image { source: @image-url("icons/chevron.svg"); colorize: PlentyTheme.on-bar; width: 20px; height: 20px; y: (parent.height - self.height) / 2; rotation-angle: 90deg; accessible-role: none; }
+                    }
+                    TouchArea { clicked => { root.switch-tapped(); } }
+                }
+            }
             @children
         }
         if root.searchable: HorizontalLayout {
@@ -1261,5 +1281,63 @@ export component ModePicker inherits Rectangle {
                 if root.nothing: Text { text: root.nothing-label; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; }
             }
         }
+    }
+}
+
+// One row of an Answers card (plenty_ui::tools::Answer): label, value ("—" when there's nothing yet), the main one.
+export struct AnswerRowData { label: string, value: string, main: bool }
+
+// A tool's Answers card (Calculator handover §5.6): a small label, then rows of label and value; the main answer bigger,
+// in the accent. Answers update as you type; tapping one copies it (the app copies and says so).
+export component AnswersCard inherits VerticalLayout {
+    in property <string> label: "Answers";
+    in property <string> copy-hint: "Tap to copy";
+    in property <[AnswerRowData]> rows;
+    callback copied(int);
+    spacing: 8px;
+    Text { text: root.label; color: PlentyTheme.quiet; font-size: 1.0rem; font-weight: 700; accessible-role: AccessibleRole.text; }
+    Card {
+        for r[i] in root.rows: Rectangle {
+            min-height: PlentyTheme.touch + 12px;
+            accessible-role: button;
+            accessible-label: r.label + ": " + r.value;
+            accessible-description: root.copy-hint;
+            accessible-action-default => { root.copied(i); }
+            if i > 0: Rectangle { y: 0; x: 16px; width: parent.width - 32px; height: 1px; background: PlentyTheme.quiet.with-alpha(0.25); }
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 10px;
+                padding-bottom: 10px;
+                spacing: 12px;
+                Text { text: r.label; color: PlentyTheme.quiet; font-size: 1.143rem; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: none; }
+                Text { text: r.value; color: r.main ? PlentyTheme.text-accent : PlentyTheme.text; font-size: r.main ? 1.857rem : 1.286rem; font-weight: 700; vertical-alignment: center; horizontal-alignment: right; accessible-role: none; }
+            }
+            TouchArea { clicked => { root.copied(i); } }
+        }
+    }
+}
+
+// A number to step up or down (Tip and split's people): the label, −, the number, +. The app keeps it in range
+// (plenty_ui::tools::step).
+export component Stepper inherits HorizontalLayout {
+    in property <string> label;
+    in property <int> value;
+    in property <string> less-label: "Fewer";
+    in property <string> more-label: "More";
+    callback stepped(int);
+    spacing: 12px;
+    alignment: stretch;
+    Text { text: root.label; color: PlentyTheme.text; font-size: 1.143rem; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+    for b in [{ by: -1, sign: "−" }, { by: 1, sign: "+" }]: Rectangle {
+        width: PlentyTheme.touch;
+        height: PlentyTheme.touch;
+        border-radius: self.width / 2;
+        background: PlentyTheme.card.mix(PlentyTheme.accent, 0.75);
+        accessible-role: button;
+        accessible-label: (b.by < 0 ? root.less-label : root.more-label) + ": " + root.label;
+        accessible-action-default => { root.stepped(b.by); }
+        Text { text: b.sign; color: PlentyTheme.text-accent; font-size: 1.571rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+        TouchArea { clicked => { root.stepped(b.by); } }
     }
 }

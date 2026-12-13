@@ -17,6 +17,8 @@ Plenty Core's screens (`plenty-ui`) follow the Plenty Software Standard 2.4.0 an
 | 14 Dec | **Settings rows show their icons**, tinted in the accent, as today's apps do | Declan, on the phone | `SettingsList`, `icons.rs` |
 | 14 Dec | **Icons Plenty Core draws its own way**: Send feedback as an outline (it was the one filled icon); a paintbrush for Make it yours (the palette read as a face); a ruler for Format (it had the same globe as Language and region); a one-colour Plenty Connect logo for its row, tinted in the person's accent; a plainer six-tooth gear for Settings (the old one looked like a sun) | Declan, on the phone, 14 December 2026 | `ui/icons/README.md` |
 
+Also 14 Dec, the tool-screen pieces (Calculator handover §5.6): `TopBar` can make its title open Switch to (a ⏷ after the title, spoken "Basic. Switch to"); `AnswersCard` (rows of label and value, the main answer bigger in the accent, "—" when there's nothing yet, tap to copy); `Stepper` (− and +, 48dp, spoken "Fewer: People"); number boxes are `TextBox` with the decimal keyboard, read by `tools::number` (the region's decimal mark, a point always works too, thousands marks only before exactly three digits). The shell copies a tapped answer with `files::copy_text`.
+
 ## For the Plenty Connect chat (the Standard and the layout sheet)
 
 1. **Settings row icons** (Standard §8, layout sheet page 4): every main-page row has an accent icon. Plenty Connect's row uses the one-colour Plenty Connect logo; Make it yours a paintbrush; Format a ruler; Language and region a globe; Send feedback an outline speech bubble with "!".
