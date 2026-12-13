@@ -193,11 +193,15 @@ export component Card inherits Rectangle {
 export component Row inherits Rectangle {
     in property <image> icon;
     in property <bool> has-icon;
+    // the icon in its own colours (another app's icon), not tinted
+    in property <bool> icon-own-colours;
     in property <string> label;
     in property <string> line;
     in property <string> value;
     in property <bool> opens;
     in property <bool> danger;
+    // only the line in the danger colour (Plenty Connect's "Didn't join: …")
+    in property <bool> line-danger;
     callback clicked;
     min-height: max(56px, 3.4rem);
     accessible-role: button;
@@ -210,12 +214,14 @@ export component Row inherits Rectangle {
         padding-top: 8px * PlentyTheme.space;
         padding-bottom: 8px * PlentyTheme.space;
         spacing: 12px;
-        if root.has-icon: Image { source: root.icon; colorize: PlentyTheme.text-accent; width: 24px; height: 24px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        if root.has-icon && !root.icon-own-colours: Image { source: root.icon; colorize: PlentyTheme.text-accent; width: 24px; height: 24px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        // another app's own icon (Plenty Connect's list of the apps on the phone): its colours, a little bigger
+        if root.has-icon && root.icon-own-colours: Image { source: root.icon; width: 36px; height: 36px; y: (parent.height - self.height) / 2; accessible-role: none; }
         VerticalLayout {
             alignment: center;
             horizontal-stretch: 1;
             Text { text: root.label; color: root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; accessible-role: none; }
-            if root.line != "": Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; accessible-role: none; }
+            if root.line != "": Text { text: root.line; color: root.line-danger ? PlentyTheme.danger : PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; accessible-role: none; }
         }
         // a long value (a backup's problem) wraps within 12rem, never pushing the page wider than the screen
         if root.value != "": Text { text: root.value; color: PlentyTheme.text-accent; font-size: 1.143rem; vertical-alignment: center; horizontal-alignment: right; wrap: word-wrap; max-width: 12rem; accessible-role: none; }
