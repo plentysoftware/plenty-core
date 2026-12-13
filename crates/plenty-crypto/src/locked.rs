@@ -257,6 +257,17 @@ pub fn unlock_stream(
     open_pieces(&key, prefix, &header, input, out)
 }
 
+/// Whether `bytes` are a locked file (either form), so an app asks for its password before opening it.
+///
+/// ```
+/// let file = plenty_crypto::locked::lock("bin night kettle reef", b"a note", 10_000).unwrap();
+/// assert!(plenty_crypto::locked::is_locked(&file));
+/// assert!(!plenty_crypto::locked::is_locked(b"PK\x03\x04"));
+/// ```
+pub fn is_locked(bytes: &[u8]) -> bool {
+    bytes.starts_with(MAGIC1) || bytes.starts_with(MAGIC2)
+}
+
 /// Opens a locked file of either kind held in memory.
 ///
 /// ```
