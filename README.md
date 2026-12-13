@@ -2,11 +2,46 @@
 
 The Rust workspace every [Plenty Software](https://plentysoftware.org) app and the Plenty Connect server are built on: sync, the encrypted link, backups, the shared data shapes, storage on the phone and the Plenty look, written once and used on Android, iPhone and the server.
 
-**Status:** just started. The plan is agreed and the workspace builds, but nothing here is ready to use yet.
+**Status: 0.9.0 (beta).** Everything the first rebuilt app, Plenty Calculator, needs is here and checked on a real phone. No app uses it yet, so nothing changes for anyone using the apps today. Each app moves onto it in turn, keeping its app ID, its data and everything it did.
+
+## What's in it
+
+| Crate | What it does |
+|---|---|
+| `plenty-model` | The shared data shapes: records, ids, shares |
+| `plenty-crypto` | Signing, sealing and the encrypted link, the same as Plenty Connect protocol v1 |
+| `plenty-protocol` | Every request and answer the Plenty Connect server knows, each problem in plain words |
+| `plenty-sync` | Syncing with Plenty Connect, phone to phone and through a folder; the family door between Plenty apps |
+| `plenty-backup` | Backups, Export everything, and Transfer between devices |
+| `plenty-store` | Storage on the phone, the 30-day recycle bin, and reading what the old Kotlin app left behind |
+| `plenty-ui` | The Plenty look: every shared screen (Settings, Make it yours, first open, the recycle bin, joining, Switch to, tool screens), the words and the icons |
+| `plenty-shell` | The one small piece that reaches the phone's system: the Keystore, notifications, background work, pickers, sharing, widgets, the Quick Settings tile and shortcuts |
+| `plenty-testkit` | Test vectors and a test server |
+
+`samples/` holds a sample app that uses every piece, for checking on a phone.
+
+## Building and checking
+
+```
+cargo fmt --all
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+GitHub Actions also builds the Android sample and runs the screens check, which goes through first open and every Settings page and button on six screens: normal, large text, a small phone, a tablet, sideways, and dark.
+
+## Read more
 
 - [In plain words](docs/PLENTY-CORE-PLAIN.md)
 - [The plan](docs/PLAN.md)
 - [The guide](docs/PLENTY-CORE.md)
+- [What the screens do differently from today's apps](docs/UI-CHANGES.md)
+- [The shell: every system call and why it can't be Rust](docs/SHELL.md)
+- [Releasing an app rebuilt on Plenty Core](docs/APP-RELEASE.md)
 - [The Plenty Software Standard, edition 2](docs/PLENTY-SOFTWARE-STANDARD-EDITION-2.md)
+
+## Thanks
+
+Plenty Core stands on these open-source projects: [Slint](https://slint.dev) (the screens), [rusqlite](https://github.com/rusqlite/rusqlite) and SQLite, [RustCrypto](https://github.com/RustCrypto) (aes-gcm, hkdf, hmac, p256, pbkdf2, sha2), [rustls](https://github.com/rustls/rustls) and [ureq](https://github.com/algesten/ureq), [serde](https://serde.rs) and serde_json, [zip](https://github.com/zip-rs/zip2) and [flate2](https://github.com/rust-lang/flate2-rs), [qrcode](https://github.com/kennytm/qrcode-rust), [jni](https://github.com/jni-rs/jni-rs) and [android-activity](https://github.com/rust-mobile/android-activity), [base64](https://github.com/marshallpierce/rust-base64), [rand_core](https://github.com/rust-random/rand), [thiserror](https://github.com/dtolnay/thiserror) and [zeroize](https://github.com/RustCrypto/utils).
 
 Free software under the GPL-3.0. © 2026 Plenty Software.
