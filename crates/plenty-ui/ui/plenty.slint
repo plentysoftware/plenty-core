@@ -112,7 +112,7 @@ export component TopBar inherits Rectangle {
                     HorizontalLayout {
                         spacing: 6px;
                         Text { text: root.title; color: PlentyTheme.on-bar; font-size: 1.571rem; font-weight: 700; vertical-alignment: center; accessible-role: none; }
-                        Image { source: @image-url("icons/chevron.svg"); colorize: PlentyTheme.on-bar; width: 20px; height: 20px; y: (parent.height - self.height) / 2; rotation-angle: 90deg; accessible-role: none; }
+                        Image { source: @image-url("icons/chevron.svg"); colorize: PlentyTheme.on-bar; width: 20px; height: 20px; y: (parent.height - self.height) / 2; transform-rotation: 90deg; accessible-role: none; }
                     }
                     TouchArea { clicked => { root.switch-tapped(); } }
                 }
