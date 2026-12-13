@@ -1,10 +1,12 @@
-# Plenty Core 0.10.2 (beta)
+# Plenty Core 0.10.3 (beta)
 
-More shared pieces found while rebuilding Plenty Calculator. Nothing changes for anyone using the apps yet.
+The last shared pieces Plenty Calculator's rewrite needed. Nothing changes for anyone using today's apps.
 
 **What's new**
-- **Runs on Android 8.0 and newer**, as today's apps do: the key tap's buzz and notifications work on older phones too.
-- **What the shared Settings rows do**, written once for every app: Help, Source code, What's new, Privacy and Licence open their pages; Version copies the version; Send feedback starts an email; Android's own settings pages open; Reset all settings asks first and keeps your data.
-- **Hide from screenshots** works (Android's secure screen).
-- **About** no longer credits Fossify in an app rebuilt in Rust.
-- **The colour wheel's wiring** is shared, so no app copies it.
+- **App lock, exactly as today's apps have it:** a PIN, a pattern or your fingerprint, Lock again after, and a short wait after three wrong tries. A lock set in today's apps carries over and still locks.
+- **Backups:** one backup into the folder you chose, locked with your backup password, the newest 8 kept. The backup password is kept sealed by your phone's secure hardware, as today.
+- **Passwords typed twice** for a protected file or backups, and **locked files** ask for their password before opening.
+- **Choosing several things in a list:** the top bar shows how many, with the list's actions.
+- **Dialogs stay above the keyboard**, and long values on a Settings row wrap instead of running off the screen.
+- **Transfer between devices** opens its own page from Your data.
+- **The phone's own region** for Format's defaults, instead of Australia for everyone.
