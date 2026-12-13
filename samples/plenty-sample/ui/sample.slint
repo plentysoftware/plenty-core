@@ -60,6 +60,7 @@ export component SampleWindow inherits PlentyWindow {
     in property <string> bin-forget;
     in-out property <int> bin-chosen;
     callback bin-put-back(int);
+    in property <string> bin-empty-sure;
     callback bin-delete(int);
     callback bin-empty();
     in-out property <string> link-text;
@@ -210,8 +211,10 @@ export component SampleWindow inherits PlentyWindow {
         empty-label: root.bin-empty-label;
         items: root.bin-items;
         go-back => { root.screen = 1; }
-        empty => { root.bin-empty(); }
+        restore-label: root.bin-restore;
+        empty => { root.dialog = 12; }
         chosen(i) => { root.bin-chosen = i; root.dialog = 4; }
+        restored(i) => { root.bin-put-back(i); }
     }
 
     if root.screen == 5: JoinScreen {
@@ -265,6 +268,14 @@ export component SampleWindow inherits PlentyWindow {
         main-label: "Use";
         for name[i] in ["Follow the phone", "Light", "Dark", "True black"]: Choice { label: name; chosen: root.theme-choice == i; clicked => { root.theme-choice = i; } }
         main => { root.use-theme(root.theme-choice); root.dialog = 0; }
+        cancel => { root.dialog = 0; }
+    }
+    if root.dialog == 12: Dialog {
+        title: root.bin-empty-label;
+        main-label: root.bin-empty-label;
+        main-danger: true;
+        Text { text: root.bin-empty-sure; color: PlentyTheme.text; font-size: 1.143rem; wrap: word-wrap; }
+        main => { root.dialog = 0; root.bin-empty(); }
         cancel => { root.dialog = 0; }
     }
     if root.dialog == 4: Dialog {
