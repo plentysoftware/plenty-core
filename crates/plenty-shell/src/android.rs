@@ -31,6 +31,20 @@ impl KeystoreKey {
         })
     }
 
+    /// The key for `alias` from the shell's phone: for when the app's screen isn't open (another Plenty app asking
+    /// through the door, a background job), as the Kotlin apps reach their key from any context.
+    pub fn for_phone(phone: &crate::phone::Phone, alias: &str) -> Result<KeystoreKey, CryptoError> {
+        let vm = phone
+            .with("the Keystore couldn't be reached", |env, _| {
+                env.get_java_vm()
+            })
+            .map_err(CryptoError::Signing)?;
+        Ok(KeystoreKey {
+            vm,
+            alias: alias.to_string(),
+        })
+    }
+
     fn with_env<T>(
         &self,
         f: impl FnOnce(&mut JNIEnv<'_>) -> jni::errors::Result<T>,
