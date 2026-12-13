@@ -10,9 +10,14 @@
 
 /// Makes `apply_theme(&window, &choices, phone_dark, app_bar, app_accent)` (the person's look onto `PlentyTheme`)
 /// and `settings_sections(&page)` (a Settings page as the `SettingsList` piece draws it) for the app's window type.
+/// A second argument, `fn(&str) -> Option<&'static [u8]>`, gives the app's own icons (SVG) for its own rows.
 #[macro_export]
 macro_rules! slint_glue {
     ($window:ty) => {
+        $crate::slint_glue!($window, |_: &str| -> Option<&'static [u8]> { None });
+    };
+    // with the app's own icons (Calculator's Numbers and keys): looked up when Plenty Core has none by that name
+    ($window:ty, $app_icon:expr) => {
         fn plenty_colour(c: u32) -> slint::Color {
             slint::Color::from_rgb_u8((c >> 16) as u8, (c >> 8) as u8, c as u8)
         }
@@ -70,7 +75,8 @@ macro_rules! slint_glue {
                             .iter()
                             .map(|r| {
                                 let x = r.shown_row();
-                                let svg = $crate::icons::svg(&x.icon);
+                                let app_icon: fn(&str) -> Option<&'static [u8]> = $app_icon;
+                                let svg = $crate::icons::svg(&x.icon).or_else(|| app_icon(&x.icon));
                                 SettingsRowData {
                                     kind: x.kind as i32,
                                     title: x.title.into(),
