@@ -1083,21 +1083,35 @@ export component NeedsYou inherits VerticalLayout {
     if root.rows.length > 0: SectionTitle { text: root.title; }
     if root.rows.length > 0: Card {
         VerticalLayout {
-            for r[i] in root.rows: Rectangle {
-                min-height: max(56px, PlentyTheme.touch);
-                accessible-role: r.button == "" ? AccessibleRole.button : AccessibleRole.none;
-                accessible-label: r.text;
-                accessible-action-default => { if (r.button == "") { root.acted(i); } }
-                if r.button == "": TouchArea { clicked => { root.acted(i); } }
-                HorizontalLayout {
+            for r[i] in root.rows: VerticalLayout {
+                // no button: the whole row opens it, spoken as a button
+                if r.button == "": Rectangle {
+                    min-height: max(56px, PlentyTheme.touch);
+                    accessible-role: button;
+                    accessible-label: r.text;
+                    accessible-action-default => { root.acted(i); }
+                    TouchArea { clicked => { root.acted(i); } }
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 12px;
+                        padding-top: 8px;
+                        padding-bottom: 8px;
+                        spacing: 12px;
+                        Image { source: r.icon; colorize: #F5C451; width: 22px; height: 22px; y: (parent.height - self.height) / 2; accessible-role: none; }
+                        Text { text: r.text; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; accessible-role: none; }
+                    }
+                }
+                // a button: the words, then the button
+                if r.button != "": HorizontalLayout {
+                    min-height: max(56px, PlentyTheme.touch);
                     padding-left: 16px;
                     padding-right: 12px;
                     padding-top: 8px;
                     padding-bottom: 8px;
                     spacing: 12px;
                     Image { source: r.icon; colorize: #F5C451; width: 22px; height: 22px; y: (parent.height - self.height) / 2; accessible-role: none; }
-                    Text { text: r.text; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; accessible-role: r.button == "" ? AccessibleRole.none : AccessibleRole.text; }
-                    if r.button != "": Button { label: r.button; main: true; clicked => { root.acted(i); } }
+                    Text { text: r.text; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; accessible-role: text; }
+                    Button { label: r.button; main: true; clicked => { root.acted(i); } }
                 }
             }
         }
