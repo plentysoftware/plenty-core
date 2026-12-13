@@ -1,0 +1,163 @@
+{
+  "about": "The server's sealing at rest (plenty-connect/src/store.mjs; plenty-connect server/docs/DATA.md \"Sealing\"): AES-256-GCM under the data key, iv (12) | tag (16) | ciphertext, the label as AAD. A column holds sealed text as \"s1:\" + base64url(blob); a meta value as {\"$sealed\": base64url(blob)} with label \"meta/<k>\". The same blob with another label, or another key, must not open.",
+  "source": {
+    "writer": "tools/make-vectors/node/make.mjs",
+    "plenty_connect": "f9a436b1647677f5215aebcb383dcefac2c6b137",
+    "node": "v22.23.1"
+  },
+  "data_key": "tpXWoc7d_2roMPy9hKCEBaLvVVhYeoTVg_lEqFw68ek",
+  "cases": [
+    {
+      "about": "a record",
+      "label": "notes/n_abc.1",
+      "plain": "{\"title\":\"Shopping\",\"text\":\"milk\"}",
+      "blob": "1vVg3y814XZsC8v-fWaIqdxUsgjREo1fBQY7kUPxmA7N08wiraD9PbqrGooslVyjqd1pcLG5QZ3JyKAZzko"
+    },
+    {
+      "about": "a household record",
+      "label": "calendars/household.cal1",
+      "plain": "{\"name\":\"Family\",\"color\":\"#123456\"}",
+      "blob": "BqH1UqWRzU67SVJB9984lpHa1nQ6_vmK2QWhRjAbQu1EJqEPSn-fcHaOLue4cf_O59-okQiLeb2q-q5eOwsJ"
+    },
+    {
+      "about": "a person's name",
+      "label": "person-name",
+      "plain": "Alice",
+      "blob": "i6BWIkk0ka2OJt6ugxpKa3d0kSsITsGE2mJnVuQ_OyNQ"
+    },
+    {
+      "about": "a phone's name",
+      "label": "device-name",
+      "plain": "Pixel 9a",
+      "blob": "I45KRChh8pxqxXPaVTW1YuYBvYaWR-aB34AI-sz3fByza1ga"
+    },
+    {
+      "about": "a phone's address",
+      "label": "device-ip",
+      "plain": "192.168.1.50",
+      "blob": "LCuSlzNuBrcZaKBQbvDunnxv8IV2HV6hq3jxaQWj6vwnuf7UUGuLjw"
+    },
+    {
+      "about": "the audit log",
+      "label": "log",
+      "plain": "{\"by\":\"per_x\",\"what\":\"joined\"}",
+      "blob": "-OH3oWlW2NHeb5PiLwpMq8L9ap8xL7xW7N2OQN0cD8WFVNMywidPd799NMYfGOVBKSguXp9ugJoSXA"
+    },
+    {
+      "about": "a phone backup's name",
+      "label": "backup-name",
+      "plain": "Notes backup",
+      "blob": "QPjr58Dz63I5Mi40mKeGKSe9j3cjkGhSxMYARTst9E817wFKBE9yGg"
+    },
+    {
+      "about": "a phone backup",
+      "label": "phone-backup/bak_AAAAAAAAAAAA",
+      "plain": "PK backup bytes",
+      "blob": "v2Y-so3PyMhKw4gJZ002y27BLWlF5wiL73OEsGM47vudt4yrVJa13gAQBQ"
+    },
+    {
+      "about": "a file",
+      "label": "file/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "plain": "file bytes",
+      "blob": "h_DinhbcPOFrMTDFEV8hYIfIcH_e7Oksl9F5v8hJGOAyUaLdjaI"
+    },
+    {
+      "about": "a file's piece",
+      "label": "file/BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB/3",
+      "plain": "piece bytes",
+      "blob": "im5rsLHUqRyjlqtBchTAppF_vvtmlhYvlY8BuWanmJuLzNi37lHv"
+    },
+    {
+      "about": "a link's token",
+      "label": "feed-token",
+      "plain": "tok_abcdefghijklmnopqrstuv",
+      "blob": "GxTXC7vxhApPCDTHnDZqvoKEwKOgEr9-xVCT0pMxfi4diIuxAyO_aOt-aclBO2YDGX4O8okc"
+    },
+    {
+      "about": "a parcel's keys",
+      "label": "parcel-keys/pcl_AAAAAAAAAAAAAAAA",
+      "plain": "{\"dev_x\":\"d3JhcHBlZA\"}",
+      "blob": "CIoS5sLQ7vUi4Ugx_yLK9xCHzYj5-_a45C2raXdxHzcyfp5KQfw6d1tgs40NfNi7NKU"
+    },
+    {
+      "about": "a parcel's name",
+      "label": "parcel-name/pcl_AAAAAAAAAAAAAAAA",
+      "plain": "U0VBTEVE",
+      "blob": "qU8rqSs-oLUjEExTPOzSfy6yT2kPZWp0MY1zBXWEl9pPVHjl"
+    },
+    {
+      "about": "now playing",
+      "label": "nowplaying/per_x/install-1",
+      "plain": "{\"items\":[]}",
+      "blob": "ygtn9lGdzwDV61AlcWmAH9pBmWMVWlXm-SpkhFEMKmZ2KiIfxVnvkw"
+    },
+    {
+      "about": "Home Assistant's token",
+      "label": "ha-token",
+      "plain": "long-lived-token",
+      "blob": "ZiC5LJhwIPkDQIkm5Vueq5HfJgYnSWTAAGm28HX_hUYsg6M3xMQaDcus5fo"
+    },
+    {
+      "about": "a Jellyfin server's key",
+      "label": "jf-key/jf_AAAAAAAA",
+      "plain": "jellyfin-key",
+      "blob": "ZV1AImeuWvcV6HCDiSCIp70r8UDQNYmP0-LY7OOZM-gHhIFcg9LUig"
+    },
+    {
+      "about": "empty",
+      "label": "notes/n_empty",
+      "plain": "",
+      "blob": "Z1ZalRL6jB7IwHrz_cy3stdCKAhRXmEC8ePA-w"
+    },
+    {
+      "about": "not ASCII",
+      "label": "person-name",
+      "plain": "Zoë 🌏 Ångström",
+      "blob": "wtaP_LV1GmH57qB4k5p95flRVNKJdaVb9FQ9N19_-XXUb_xQK4A3eAmB-Y_y02RQ"
+    }
+  ],
+  "text": [
+    {
+      "label": "person-name",
+      "plain": "Alice",
+      "column": "s1:a84zLfQ2dJuWwu9Mj2Rfx9njDAXgmKmMC4vD6TbQ7SRr"
+    },
+    {
+      "label": "device-name",
+      "plain": "Pixel 9a",
+      "column": "s1:ypE0FKfOZ6tpu9HtSp-C_pv3PnormiHmRI0Ay8xdlQQ8uPqa"
+    },
+    {
+      "label": "log",
+      "plain": "{\"x\":1}",
+      "column": "s1:0_Q9pXwDfWM8nEcY1tb-CBGVV6k_dki--q46eveHIALIWRs"
+    }
+  ],
+  "meta": [
+    {
+      "k": "house",
+      "value": {
+        "name": "Home",
+        "addresses": {
+          "home": "192.168.1.20:8787"
+        }
+      },
+      "column": "{\"$sealed\":\"uMBepoOZGwNqNfQlcLcNXjed6pjyNcAQ7iRNRCTqsNKqXQcbdyS4Z2DSBDBIQrdeWWArGzPxN1yBGwwkqxO0RtrUwDdUEIsSiI-Jtxe8T3QZMsY5\"}"
+    },
+    {
+      "k": "maps",
+      "value": {
+        "regions": {},
+        "preferServer": true
+      },
+      "column": "{\"$sealed\":\"lL9jj3ylS6aqCGERH5DZXpRpv00MOh2av6hDjTFP_ZvtaxVrF4_ySuhij8VNVCDLNgorcVtePTNNUOZSiXM\"}"
+    }
+  ],
+  "plain_text": [
+    {
+      "column": "Alice",
+      "reads_as": "Alice",
+      "about": "no \"s1:\": read as it is (a server from before 0.20.0)"
+    }
+  ]
+}

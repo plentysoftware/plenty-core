@@ -8,6 +8,7 @@
 //! assert_eq!(plenty_crypto::encoding::b64u(b"hi"), "aGk");
 //! ```
 
+pub mod atrest;
 pub mod boxv1;
 pub mod encoding;
 mod error;
