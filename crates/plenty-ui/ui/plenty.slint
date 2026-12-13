@@ -371,24 +371,29 @@ export component TextBox inherits VerticalLayout {
     in property <string> problem;
     in property <InputType> input-type: InputType.text;
     in-out property <string> text;
+    // several lines (a note's text, contact notes): taller, and Enter starts a new line
+    in property <bool> long;
     callback edited(string);
     spacing: 6px;
     if root.label != "": Text { text: root.label; color: PlentyTheme.quiet; font-size: 1.0rem; accessible-role: none; }
     Rectangle {
-        min-height: PlentyTheme.touch;
+        min-height: root.long ? PlentyTheme.touch * 3 : PlentyTheme.touch;
         border-radius: 12px * PlentyTheme.corner;
         border-width: 1.5px;
         border-color: root.problem != "" ? PlentyTheme.danger : field.has-focus ? PlentyTheme.text-accent : PlentyTheme.quiet;
         HorizontalLayout {
             padding-left: 14px;
             padding-right: 14px;
+            padding-top: root.long ? 10px : 0px;
+            padding-bottom: root.long ? 10px : 0px;
             field := TextInput {
                 text <=> root.text;
                 input-type: root.input-type;
                 color: PlentyTheme.text;
                 font-size: 1.214rem;
-                vertical-alignment: center;
-                single-line: true;
+                vertical-alignment: root.long ? TextVerticalAlignment.top : TextVerticalAlignment.center;
+                single-line: !root.long;
+                wrap: root.long ? TextWrap.word-wrap : TextWrap.no-wrap;
                 accessible-label: root.label != "" ? root.label : root.hint;
                 accessible-placeholder-text: root.hint;
                 edited => { root.edited(self.text); }
