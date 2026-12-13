@@ -296,6 +296,9 @@ pub fn main(app: &App) -> Page {
                 }
                 vec![section(None, rows)]
             }
+            // an app that keeps nothing of its own (no backups, no recycle bin: Plenty Connect, the Kotlin
+            // `moveData = false`) has no Your data
+            Part::YourData if !app.backups && !app.bin => Vec::new(),
             Part::YourData => {
                 let mut rows = vec![page("plenty_your_data", "data", ids::YOUR_DATA)];
                 if app.backups {
@@ -2776,5 +2779,16 @@ pub mod make {
     /// Words only.
     pub fn note(text: &str) -> Row {
         Row::Note { text: text.into() }
+    }
+
+    #[test]
+    fn an_app_that_keeps_nothing_has_no_your_data() {
+        let mut app = crate::actions::test_app();
+        app.backups = false;
+        app.bin = false;
+        let p = crate::settings::main(&app);
+        assert!(!p.sections.iter().flat_map(|s| &s.rows).any(
+            |r| matches!(r, crate::settings::Row::Page { page, .. } if page == crate::settings::ids::YOUR_DATA)
+        ));
     }
 }
