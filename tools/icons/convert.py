@@ -45,12 +45,22 @@ def svg(path):
     return "\n".join(parts) + "\n"
 
 
+# Plenty Core's own versions, kept (Declan, 14 December 2026): the Kotlin's Send feedback icon is the one filled icon
+# among outlines, so plenty-ui draws it as an outline like the rest. (plenty-connect.svg is Core's own too, a one-colour
+# Plenty Connect logo; it has no Kotlin twin, so the converter never touches it.)
+# Also (Declan, 14 December 2026): Make it yours's palette read as a face at this size, so it's a paintbrush; and Format
+# had the same globe as Language and region, so Format has a ruler (format.svg, no Kotlin twin) and Language keeps the
+# Kotlin's globe.
+OWN = {"feedback.svg", "palette.svg"}
+
 stale = []
 for f in sorted(os.listdir(drawables)):
     if not (f.startswith("plenty_ic_") and f.endswith(".xml")):
         continue
     name = f[len("plenty_ic_"):-4] + ".svg"
     text = svg(os.path.join(drawables, f))
+    if name in OWN:
+        continue
     target = os.path.join(out, name)
     if check:
         if not os.path.exists(target) or open(target).read() != text:

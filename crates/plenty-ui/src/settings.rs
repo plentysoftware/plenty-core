@@ -287,7 +287,7 @@ pub fn main(app: &App) -> Page {
             Part::Connect => {
                 let mut rows = Vec::new();
                 if app.connect {
-                    rows.push(page("plenty_connect", "sync", ids::CONNECT));
+                    rows.push(page("plenty_connect", "plenty-connect", ids::CONNECT));
                 }
                 if app.other_sync {
                     rows.push(page("plenty_other_sync", "sync", ids::OTHER_SYNC));
@@ -327,7 +327,7 @@ pub fn main(app: &App) -> Page {
                     page("plenty_make_it_yours", "palette", ids::MAKE_IT_YOURS),
                     page("plenty_accessibility", "accessibility", ids::ACCESSIBILITY),
                     page("plenty_language", "language", ids::LANGUAGE),
-                    page("plenty_format", "globe", ids::FORMAT),
+                    page("plenty_format", "format", ids::FORMAT),
                 ],
             )],
             Part::Privacy => vec![section(
@@ -672,7 +672,7 @@ pub fn language(choices: &region::Choices, phone_country: &str) -> Page {
                     ),
                 ],
             ),
-            section(None, vec![page("plenty_format", "globe", ids::FORMAT)]),
+            section(None, vec![page("plenty_format", "format", ids::FORMAT)]),
         ],
     }
 }

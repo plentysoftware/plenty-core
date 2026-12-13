@@ -37,4 +37,4 @@ _Rule 13 in CLAUDE.md: I decide and keep going; each decision here with its reas
 
 ## Open questions
 
-- For a design chat: the rest of the Plenty icon set. Settings rows now use today's own 27 row icons (converted from the Kotlin by `tools/icons/convert.py`, 14 Dec); the screens' icons (back, more, plus, search, check, clock...) are still plain stand-ins.
+- For a design chat: the rest of the Plenty icon set. Settings rows use today's 27 row icons (`tools/icons/convert.py`), except Core's own by Declan's word (14 Dec): Send feedback as an outline, a paintbrush for Make it yours, a ruler for Format, a one-colour Plenty Connect logo, and a simpler gear for Settings. Other screen icons (back, more, plus, search...) are still stand-ins.
