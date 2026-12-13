@@ -5,7 +5,7 @@ unless listed under "Plenty Core's own". `crates/plenty-ui/src/icons.rs` hands t
 
 ## Today's Settings row icons (from the Kotlin)
 
-Converted from plenty-apps commons `res/drawable/plenty_ic_*.xml` by `tools/icons/convert.py` (a test checks they're
+Converted from plenty-apps commons `res/drawable/plenty_ic_*.xml` by `tools/icons/convert.py` (which also converts a rewritten app's own icons with `--from <drawable folder> <prefix>`) (a test checks they're
 still the Kotlin's): about, accessibility, archive, backup, bell, bin, block, call, checklist, data, filter, globe,
 help, home, import, info, key, language, lock, message, person, send, shield, sort, sync.
 

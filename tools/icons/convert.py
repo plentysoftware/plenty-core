@@ -5,16 +5,23 @@ drawn for Plenty), converted to SVG for plenty-ui (crates/plenty-ui/ui/icons/<na
 Never edited by hand: run this again when the Kotlin's change.
 
 Usage: convert.py <plenty-apps folder> <plenty-ui icons folder> [--check]
+       convert.py --from <an app's res/drawable folder> <prefix> <the app's icons folder> [--check]
 --check: only says whether every SVG is still what the Kotlin's would give (a test runs this).
+--from: an app's own icons (a rewrite's: "calc_ic_" from plenty-calculator), the prefix dropped from each name.
 """
 import os
 import sys
 import xml.etree.ElementTree as ET
 
 A = "{http://schemas.android.com/apk/res/android}"
-src, out = sys.argv[1], sys.argv[2]
 check = "--check" in sys.argv
-drawables = os.path.join(src, "commons/src/main/res/drawable")
+if sys.argv[1] == "--from":
+    drawables, prefix, out = sys.argv[2], sys.argv[3], sys.argv[4]
+    shared = False
+else:
+    src, out = sys.argv[1], sys.argv[2]
+    drawables = os.path.join(src, "commons/src/main/res/drawable")
+    prefix, shared = "plenty_ic_", True
 
 
 def colour(v):
@@ -51,13 +58,13 @@ def svg(path):
 # Also (Declan, 14 December 2026): Make it yours's palette read as a face at this size, so it's a paintbrush; and Format
 # had the same globe as Language and region, so Format has a ruler (format.svg, no Kotlin twin) and Language keeps the
 # Kotlin's globe.
-OWN = {"feedback.svg", "palette.svg"}
+OWN = {"feedback.svg", "palette.svg"} if shared else set()
 
 stale = []
 for f in sorted(os.listdir(drawables)):
-    if not (f.startswith("plenty_ic_") and f.endswith(".xml")):
+    if not (f.startswith(prefix) and f.endswith(".xml")):
         continue
-    name = f[len("plenty_ic_"):-4] + ".svg"
+    name = f[len(prefix):-4] + ".svg"
     text = svg(os.path.join(drawables, f))
     if name in OWN:
         continue
