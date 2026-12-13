@@ -175,6 +175,12 @@ FIRST_OPEN = ("Let's start", "I agree, carry on", "Start fresh", "Not now", "Sti
 
 
 def first_open(mode):
+    # a slow emulator start: wait (up to 30 seconds) until the app has drawn something to tap, so a first open that
+    # isn't on screen yet isn't taken for none (the normal run once found no Settings button for that)
+    for _ in range(15):
+        if tappables(dump()):
+            break
+        time.sleep(2)
     for i in range(8):
         root = dump()
         # the plain choice each time, as the Kotlin check makes
