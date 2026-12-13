@@ -1,5 +1,7 @@
 //! The Plenty icons by name, as SVG (`ui/icons/`): today's apps' own row icons (converted by `tools/icons/convert.py`
-//! from the Kotlin's, never edited by hand) and plenty-ui's few of its own (back, chevron, more...). An app turns one
+//! from the Kotlin's, never edited by hand), plenty-ui's own (back, chevron, more; Send feedback as an outline like the
+//! rest; a paintbrush for Make it yours, a ruler for Format; a
+//! one-colour Plenty Connect logo, tinted like the rest so it follows the person's colours). An app turns one
 //! into its toolkit's picture; plenty-ui colours them in the accent.
 //!
 //! ```
@@ -28,6 +30,7 @@ const ICONS: &[(&str, &[u8])] = &[
     ("data", include_bytes!("../ui/icons/data.svg")),
     ("feedback", include_bytes!("../ui/icons/feedback.svg")),
     ("filter", include_bytes!("../ui/icons/filter.svg")),
+    ("format", include_bytes!("../ui/icons/format.svg")),
     ("gear", include_bytes!("../ui/icons/gear.svg")),
     ("globe", include_bytes!("../ui/icons/globe.svg")),
     ("help", include_bytes!("../ui/icons/help.svg")),
@@ -41,6 +44,10 @@ const ICONS: &[(&str, &[u8])] = &[
     ("more", include_bytes!("../ui/icons/more.svg")),
     ("palette", include_bytes!("../ui/icons/palette.svg")),
     ("person", include_bytes!("../ui/icons/person.svg")),
+    (
+        "plenty-connect",
+        include_bytes!("../ui/icons/plenty-connect.svg"),
+    ),
     ("plus", include_bytes!("../ui/icons/plus.svg")),
     ("search", include_bytes!("../ui/icons/search.svg")),
     ("send", include_bytes!("../ui/icons/send.svg")),
