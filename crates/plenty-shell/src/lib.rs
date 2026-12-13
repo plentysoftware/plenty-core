@@ -57,6 +57,10 @@ pub mod background;
 #[cfg(target_os = "android")]
 pub mod secret;
 
+/// App lock's fingerprint: Android's own prompt.
+#[cfg(target_os = "android")]
+pub mod biometric;
+
 /// The Keystore alias an app's Plenty Connect key has (the Kotlin `ConnectKeys("plenty-connect-$app")`).
 ///
 /// ```
