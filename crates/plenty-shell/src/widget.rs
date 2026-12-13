@@ -6,8 +6,14 @@
 //! (`plenty_widget`, from [`crate::app_hooks!`]) for a [`WidgetView`]: what each text says, its colours, and what
 //! each button does (a key back to Rust, or opening the app at a place). The shell only draws that.
 //!
-//! The tile (`PlentyTile`) and the app's shortcuts (its `res/xml/shortcuts.xml`) open the app with a place to go;
-//! the app reads it with [`opened_at`] when it starts.
+//! The tile (`PlentyTile`) and the app's shortcuts (`set_shortcuts`, from code as the Kotlin apps do, keeping their ids)
+//! open the app with a place to go; the app reads it with `opened_at` when it starts.
+//!
+//! **Keeping a rewritten app's widgets, tile and shortcuts:** Android forgets a placed widget or an added tile whose
+//! class name disappears, and pinned shortcuts keep the intent they were made with. So the Rust app keeps the Kotlin
+//! app's class names (a one-line stub `class CalcWidget extends PlentyWidget {}`, the same for the tile, and an
+//! `activity-alias` with the old main activity's name), keeps the shortcut ids, and reads the old extra name in
+//! `opened_at`.
 //!
 //! ```
 //! use plenty_shell::widget::WidgetView;
@@ -161,8 +167,10 @@ mod android {
         out.unwrap_or(none)
     }
 
-    /// Where the app was asked to open (a widget's button, the tile or a shortcut), or None for a plain open.
-    pub fn opened_at(phone: &Phone) -> Option<String> {
+    /// Where the app was asked to open (a widget's button, the tile or a shortcut), or None for a plain open. `older`
+    /// are the old Kotlin app's extra names for the same thing (pinned shortcuts keep the intent they were made with),
+    /// read when [`OPEN_EXTRA`] isn't there.
+    pub fn opened_at(phone: &Phone, older: &[&str]) -> Option<String> {
         phone
             .with_screen("the opening place couldn't be read", |env, a| {
                 let intent = env
@@ -171,25 +179,82 @@ mod android {
                 if intent.is_null() {
                     return Ok(None);
                 }
-                let k = env.new_string(OPEN_EXTRA)?;
-                let v = env
-                    .call_method(
-                        &intent,
-                        "getStringExtra",
-                        "(Ljava/lang/String;)Ljava/lang/String;",
-                        &[(&k).into()],
-                    )?
-                    .l()?;
-                Ok(string(env, &v))
+                for name in std::iter::once(OPEN_EXTRA).chain(older.iter().copied()) {
+                    let k = env.new_string(name)?;
+                    let v = env
+                        .call_method(
+                            &intent,
+                            "getStringExtra",
+                            "(Ljava/lang/String;)Ljava/lang/String;",
+                            &[(&k).into()],
+                        )?
+                        .l()?;
+                    if let Some(s) = string(env, &v).filter(|s| !s.is_empty()) {
+                        return Ok(Some(s));
+                    }
+                }
+                Ok(None)
             })
             .ok()
             .flatten()
-            .filter(|s| !s.is_empty())
+    }
+
+    /// Sets the app's launcher shortcuts: each (id, label, the app's drawable name for its icon, place to open). Uses
+    /// the same ids as the old app so shortcuts people pinned are updated, not lost.
+    pub fn set_shortcuts(
+        phone: &Phone,
+        shortcuts: &[(&str, &str, &str, &str)],
+    ) -> Result<(), String> {
+        phone.with("the shortcuts couldn't be set", |env, c| {
+            let sm_class = env.find_class("android/content/pm/ShortcutManager")?;
+            let sm = env.call_method(c, "getSystemService", "(Ljava/lang/Class;)Ljava/lang/Object;", &[(&sm_class).into()])?.l()?;
+            if sm.is_null() {
+                return Ok(());
+            }
+            let pkg = env.call_method(c, "getPackageName", "()Ljava/lang/String;", &[])?.l()?;
+            let pm = env.call_method(c, "getPackageManager", "()Landroid/content/pm/PackageManager;", &[])?.l()?;
+            let res = env.call_method(c, "getResources", "()Landroid/content/res/Resources;", &[])?.l()?;
+            let list = env.new_object("java/util/ArrayList", "()V", &[])?;
+            for (id, label, icon, place) in shortcuts {
+                let intent = env
+                    .call_method(&pm, "getLaunchIntentForPackage", "(Ljava/lang/String;)Landroid/content/Intent;", &[(&pkg).into()])?
+                    .l()?;
+                if intent.is_null() {
+                    continue;
+                }
+                let view = env.new_string("android.intent.action.VIEW")?;
+                env.call_method(&intent, "setAction", "(Ljava/lang/String;)Landroid/content/Intent;", &[(&view).into()])?;
+                // FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TASK
+                env.call_method(&intent, "addFlags", "(I)Landroid/content/Intent;", &[(0x1000_0000 | 0x0000_8000).into()])?;
+                let (k, v) = (env.new_string(OPEN_EXTRA)?, env.new_string(place)?);
+                env.call_method(&intent, "putExtra", "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;", &[(&k).into(), (&v).into()])?;
+                let (jid, jlabel) = (env.new_string(id)?, env.new_string(label)?);
+                let b = env.new_object("android/content/pm/ShortcutInfo$Builder", "(Landroid/content/Context;Ljava/lang/String;)V", &[c.into(), (&jid).into()])?;
+                env.call_method(&b, "setShortLabel", "(Ljava/lang/CharSequence;)Landroid/content/pm/ShortcutInfo$Builder;", &[(&jlabel).into()])?;
+                env.call_method(&b, "setIntent", "(Landroid/content/Intent;)Landroid/content/pm/ShortcutInfo$Builder;", &[(&intent).into()])?;
+                let (jicon, kind) = (env.new_string(icon)?, env.new_string("drawable")?);
+                let res_id = env
+                    .call_method(&res, "getIdentifier", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I", &[(&jicon).into(), (&kind).into(), (&pkg).into()])?
+                    .i()?;
+                if res_id != 0 {
+                    let ic = env
+                        .call_static_method("android/graphics/drawable/Icon", "createWithResource", "(Landroid/content/Context;I)Landroid/graphics/drawable/Icon;", &[c.into(), res_id.into()])?
+                        .l()?;
+                    env.call_method(&b, "setIcon", "(Landroid/graphics/drawable/Icon;)Landroid/content/pm/ShortcutInfo$Builder;", &[(&ic).into()])?;
+                }
+                let info = env.call_method(&b, "build", "()Landroid/content/pm/ShortcutInfo;", &[])?.l()?;
+                env.call_method(&list, "add", "(Ljava/lang/Object;)Z", &[(&info).into()])?;
+            }
+            env.call_method(&sm, "setDynamicShortcuts", "(Ljava/util/List;)Z", &[(&list).into()])?;
+            // pinned ones with these ids take the new intent too
+            env.call_method(&sm, "updateShortcuts", "(Ljava/util/List;)Z", &[(&list).into()])?;
+            Ok(())
+        })
     }
 }
 
 #[cfg(target_os = "android")]
-pub use android::opened_at;
+pub use android::{opened_at, set_shortcuts};
 
 #[cfg(test)]
 #[allow(

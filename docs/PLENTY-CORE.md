@@ -502,7 +502,7 @@ One app at a time, in the plan's order. **A rewrite is not a feature release.**
 4. **The takeover reader** for the old app's local data, with tests against real old databases.
 5. **Logic,** ported with the old app's unit tests ported alongside.
 6. **Screens** from `plenty-ui`, checked side by side against the old app's screenshots in all six variants.
-7. **Same identity:** the same app ID, signing key, name and icon; a higher version code.
+7. **Same identity:** the same app ID, signing key, name and icon; a higher version code. Also the old class names of its main activity (an `activity-alias`), widget and tile (one-line stubs extending `PlentyWidget` and `PlentyTile`), its shortcut ids, and the old extra name for where to open (`widget::opened_at`): Android drops a placed widget, an added tile or a home-screen icon whose class has gone.
 8. **The takeover test** (plan §9): install the last Kotlin release, fill it, update to the Rust build, compare everything. Old data is left untouched for 30 days.
 9. **Mixed household check:** this app in Rust with the family still on Kotlin, and the server old and new.
 10. **Backups cross-restore:** the old release's backup opens in the Rust app, and the Rust app's backup opens in the old release.

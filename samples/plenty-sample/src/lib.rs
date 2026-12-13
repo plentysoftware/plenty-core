@@ -469,10 +469,14 @@ fn android_main(app: slint::android::AndroidApp) {
         }
         // opened from the widget, the tile or a shortcut: say where to (the app would go there)
         if let Ok(p) = plenty_shell::phone::Phone::from_app(&app_for_client) {
-            if let Some(place) = plenty_shell::widget::opened_at(&p) {
+            if let Some(place) = plenty_shell::widget::opened_at(&p, &["org.plentysoftware.sample.MODE"]) {
                 p.log(&format!("opened at {place}"));
                 w.set_message(format!("Opened at: {place}").into());
             }
+        }
+        // the sample's shortcut, set from code as the Kotlin apps do
+        if let Ok(p) = plenty_shell::phone::Phone::from_app(&app_for_client) {
+            let _ = plenty_shell::widget::set_shortcuts(&p, &[("sample_gst", "GST", "", "gst")]);
         }
         run(&w, phone);
     }
