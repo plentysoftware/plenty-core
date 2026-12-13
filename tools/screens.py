@@ -294,9 +294,32 @@ def explore(mode, path, depth, done):
             return
 
 
+# An app whose first open only joins (Plenty Connect: Join your household, nothing to skip to) is joined first, with a
+# join link to a test server: PLENTY_SCREENS_JOIN, opened as the app's own link, then its Join button. Once per run.
+JOIN = os.environ.get("PLENTY_SCREENS_JOIN")
+joined = [False]
+
+
+def join_first(mode):
+    if not JOIN or joined[0]:
+        return
+    joined[0] = True
+    shell(f"am start -a android.intent.action.VIEW -d '{JOIN}' {PKG} >/dev/null 2>&1")
+    for _ in range(15):
+        here = dict(tappables(dump()))
+        if "Join" in here:
+            shot(f"{mode}: joining")
+            tap(here["Join"])
+            time.sleep(4)
+            return
+        time.sleep(2)
+    problems.append(f"{mode}: the join link didn't show a Join button")
+
+
 def run(mode):
     report.append(f"\n## {mode}\n")
     launch()
+    join_first(mode)
     first_open(mode)
     shot(f"{mode}: main screen")
     root = dump()
