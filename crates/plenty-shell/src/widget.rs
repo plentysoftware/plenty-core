@@ -199,6 +199,36 @@ mod android {
             .flatten()
     }
 
+    /// The link the app was opened with (the intent's data, as an `<intent-filter>` with a `<data android:scheme>`
+    /// hands it: Plenty Connect's `plentyconnect://join?…`), when its scheme is `scheme`; None for a plain open or a
+    /// link of any other scheme, so an app only ever reads the links it asked for.
+    pub fn opened_link(phone: &Phone, scheme: &str) -> Option<String> {
+        phone
+            .with_screen("the opening link couldn't be read", |env, a| {
+                let intent = env
+                    .call_method(a, "getIntent", "()Landroid/content/Intent;", &[])?
+                    .l()?;
+                if intent.is_null() {
+                    return Ok(None);
+                }
+                let uri = env
+                    .call_method(&intent, "getData", "()Landroid/net/Uri;", &[])?
+                    .l()?;
+                if uri.is_null() {
+                    return Ok(None);
+                }
+                let text = env
+                    .call_method(&uri, "toString", "()Ljava/lang/String;", &[])?
+                    .l()?;
+                Ok(string(env, &text).filter(|s| {
+                    s.split_once(':')
+                        .is_some_and(|(s, _)| s.eq_ignore_ascii_case(scheme))
+                }))
+            })
+            .ok()
+            .flatten()
+    }
+
     /// Sets the app's launcher shortcuts: each (id, label, the app's drawable name for its icon, place to open). Uses
     /// the same ids as the old app so shortcuts people pinned are updated, not lost.
     pub fn set_shortcuts(
@@ -254,7 +284,7 @@ mod android {
 }
 
 #[cfg(target_os = "android")]
-pub use android::{opened_at, set_shortcuts};
+pub use android::{opened_at, opened_link, set_shortcuts};
 
 #[cfg(test)]
 #[allow(
