@@ -1,0 +1,39 @@
+package org.plentysoftware.shell;
+
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.os.Build;
+import android.service.quicksettings.TileService;
+
+/**
+ * The Quick Settings tile (docs/SHELL.md "Widgets, the tile and shortcuts"): tapping it opens the app. Its name and icon
+ * are the app's (the service's label and icon in its manifest); the place it opens is the manifest's
+ * org.plentysoftware.tile_open meta-data, if any. No logic here.
+ */
+public class PlentyTile extends TileService {
+    @Override
+    public void onClick() {
+        Intent o = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        if (o == null) return;
+        String place = null;
+        try {
+            android.content.pm.ServiceInfo s = getPackageManager().getServiceInfo(
+                new android.content.ComponentName(this, getClass()), android.content.pm.PackageManager.GET_META_DATA);
+            if (s.metaData != null) place = s.metaData.getString("org.plentysoftware.tile_open");
+        } catch (Exception e) {
+            // no place: open as it was
+        }
+        if (place != null) o.putExtra("plenty_open", place);
+        o.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        if (Build.VERSION.SDK_INT >= 34) {
+            startActivityAndCollapse(PendingIntent.getActivity(this, 0, o, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        } else {
+            startActivityAndCollapseCompat(o);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void startActivityAndCollapseCompat(Intent o) {
+        startActivityAndCollapse(o);
+    }
+}

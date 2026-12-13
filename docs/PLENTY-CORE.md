@@ -416,7 +416,7 @@ The only non-Rust code, written once and shared. The allowed list:
 | Background work | WorkManager on Android, `BGTaskScheduler` on iPhone |
 | Permissions | Ask, with the plain reason the app supplies |
 | Pickers, the share sheet, the camera for QR codes | `Pick`, `ShareOut`, `ScanCode` |
-| Widgets and Quick Settings tiles | Layouts and a data bridge; Rust supplies what they show |
+| Widgets, Quick Settings tiles, launcher shortcuts | `PlentyWidget` draws the app's layout from Rust's `WidgetView`; `PlentyTile` and shortcuts open the app at a place (`widget::opened_at`). An app keeps its old shortcut ids so pinned ones keep working |
 | System roles (default phone, messaging, camera; Android Auto) | The smallest class that satisfies each role |
 | The family door between Plenty apps | The signature-protected content provider (`status`, `code`, `join`, `leave`, `sync`, `resync`), the same as the Kotlin one, so Kotlin apps and Rust apps join each other |
 

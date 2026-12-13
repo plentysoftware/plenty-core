@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sample's widget: the views Rust fills (plenty_shell::widget::WidgetView by id name) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="8dp" android:background="#FF0F1F3A">
+    <TextView android:id="@+id/display" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:gravity="end|center_vertical" android:textColor="#FFFFFFFF"
+        android:textSize="24sp" android:text="0" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:orientation="horizontal">
+        <Button android:id="@+id/key_1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="1" />
+        <Button android:id="@+id/key_2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="2" />
+        <Button android:id="@+id/key_3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="3" />
+        <Button android:id="@+id/key_plus" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="+" />
+        <Button android:id="@+id/key_equals" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="=" />
+        <Button android:id="@+id/key_clear" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="C" />
+    </LinearLayout>
+</LinearLayout>

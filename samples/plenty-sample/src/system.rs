@@ -789,3 +789,40 @@ pub fn open_pay(w: &SampleWindow) {
     show_pay(w);
     w.set_screen(7);
 }
+
+/// The sample's home-screen widget: a tiny adding machine (1, 2, 3, +, =, C), its sum this phone's own.
+#[cfg(target_os = "android")]
+pub fn widget_view(
+    _id: i32,
+    tap: Option<&str>,
+    phone: &plenty_shell::phone::Phone,
+) -> Option<plenty_shell::widget::WidgetView> {
+    let file = phone.files()?.join("widget_sum.txt");
+    let mut sum = std::fs::read_to_string(&file).unwrap_or_default();
+    match tap {
+        Some("C") => sum.clear(),
+        Some("=") => {
+            let total: i64 = sum
+                .split('+')
+                .filter_map(|n| n.trim().parse::<i64>().ok())
+                .sum();
+            sum = total.to_string();
+        }
+        Some(k @ ("1" | "2" | "3" | "+")) if sum.len() < 24 => sum.push_str(k),
+        _ => {}
+    }
+    let _ = std::fs::write(&file, &sum);
+    let mut v = plenty_shell::widget::WidgetView::new("sample_widget")
+        .text("display", if sum.is_empty() { "0" } else { &sum })
+        .open("display", "widget");
+    for k in ["1", "2", "3", "+", "=", "C"] {
+        let view = match k {
+            "+" => "key_plus".to_string(),
+            "=" => "key_equals".to_string(),
+            "C" => "key_clear".to_string(),
+            d => format!("key_{d}"),
+        };
+        v = v.tap(&view, k);
+    }
+    Some(v)
+}

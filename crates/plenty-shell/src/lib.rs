@@ -14,6 +14,9 @@ pub mod net;
 /// The crash note: what went wrong, kept on the phone and offered once.
 pub mod crash;
 
+/// Widgets, the tile and shortcuts (the view and opening place are plain Rust; the bridge is Android's).
+pub mod widget;
+
 /// What the shell needs from Android, in Rust, through JNI.
 #[cfg(target_os = "android")]
 pub mod android;
@@ -89,11 +92,33 @@ pub mod defaults {
 ///     background: jobs::run,
 ///     door: connect::door,
 ///     notification: plenty_shell::defaults::notification,
+///     widget: widget::view, // optional: apps with a home-screen widget
 /// }
 /// ```
 #[macro_export]
 macro_rules! app_hooks {
     (background: $background:path, door: $door:path, notification: $notification:path $(,)?) => {
+        $crate::app_hooks! {
+            background: $background,
+            door: $door,
+            notification: $notification,
+            widget: $crate::widget::none,
+        }
+    };
+    (background: $background:path, door: $door:path, notification: $notification:path, widget: $widget:path $(,)?) => {
+        /// The app's home-screen widget (plenty-shell's `PlentyWidget` calls this): its view for widget `widget`,
+        /// after a tap on key `tap`.
+        #[cfg(target_os = "android")]
+        #[allow(unsafe_code)]
+        #[no_mangle]
+        pub fn plenty_widget(
+            widget: i32,
+            tap: Option<&str>,
+            phone: &$crate::phone::Phone,
+        ) -> Option<$crate::widget::WidgetView> {
+            $widget(widget, tap, phone)
+        }
+
         /// The app's background jobs (plenty-shell's `PlentyWorker` calls this).
         #[cfg(target_os = "android")]
         #[allow(unsafe_code)]
