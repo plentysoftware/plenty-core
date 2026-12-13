@@ -52,6 +52,8 @@ pub struct Screen {
     /// What the other choice opens instead of going on: the privacy step's "Read the full privacy policy" opens
     /// [`PRIVACY_URL`] in the browser and stays on the step. None: it goes on, as the main button does.
     pub second_link: Option<String>,
+    /// A link line under the buttons ("Read the privacy policy"), opening [`PRIVACY_URL`]; "" for none.
+    pub link: String,
     /// Whether the app's icon shows (the first step).
     pub icon: bool,
 }
@@ -69,6 +71,31 @@ pub struct JoinedHere {
 
 /// The full privacy policy, the same for every Plenty app (the Kotlin `PlentyWelcome.PRIVACY_URL`).
 pub const PRIVACY_URL: &str = "https://apps.plentysoftware.org/privacy/";
+
+/// First open as one screen (an app with nothing to set up, such as Calculator; its design handover §5.7): the
+/// app's name and its privacy promise, **Start fresh** (main), **Bring in a backup**, and a link to the privacy
+/// policy. Then straight to the app.
+///
+/// ```
+/// let s = plenty_ui::first_open::one_screen("Plenty Calculator", "Your sums stay on this phone.");
+/// assert_eq!(s.main, "Start fresh");
+/// assert_eq!(s.second, "Bring in a backup");
+/// assert!(s.icon && !s.link.is_empty());
+/// ```
+pub fn one_screen(app: &str, promise: &str) -> Screen {
+    Screen {
+        title: app.to_string(),
+        body: promise.to_string(),
+        tagline: w("plenty_welcome_free"),
+        points: vec![],
+        main: w("plenty_welcome_backup_no"),
+        second: w("plenty_welcome_backup_yes"),
+        step_label: String::new(),
+        icon: true,
+        second_link: None,
+        link: w("plenty_core_privacy_link"),
+    }
+}
 
 fn w(k: &str) -> String {
     word(k).to_string()
@@ -91,6 +118,7 @@ pub fn screen(all: &[Step], i: usize, app: &str, here: Option<&JoinedHere>) -> S
         step_label: label,
         icon: false,
         second_link: None,
+        link: String::new(),
     };
     match step {
         Step::Welcome => Screen {
