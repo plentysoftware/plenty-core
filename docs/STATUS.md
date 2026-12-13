@@ -33,7 +33,7 @@
 
 ## Next
 
-1. **Done 14 Dec: Plenty Calculator 0.21.0 (beta) released, the first app rewritten in Rust**, on **Plenty Core 0.10.3 (beta)** (tag v0.10.3 at 47b0a1a; 0.10.2 at 974f970). GitHub and F-Droid; 0.20.4 the fallback; passed the takeover test from 0.20.4 and all six screens. Details: `plenty-calculator/docs/STATUS.md`, inbox `4-Apps/Calculator/… progress 1.1.0`. **Next:** Declan's click-test of Calculator; the next app only on Declan's go (design chat and outline first). Held: F-Droid's hourly runs stopped (a push to `plenty-fdroid`'s `repo.yml` brings them back); Calculator's APK is 52.8 MB (could split per processor).
+1. **Done 14 Dec: Plenty Calculator 0.21.0, then 0.21.1 (beta: one APK per phone processor)**, on **Plenty Core 0.10.3 (beta)** (tags v0.10.3 at 47b0a1a, v0.10.2 at 974f970). GitHub (0.21.1 and 0.21.0 kept) and F-Droid; takeover, six screens and the update test from 0.20.4 all passed. the build session credit rewritten out of plenty-mail, -maps, -wallet, -fdroid. **Waiting on Declan:** send the GitHub Support request (inbox `3-Plenty-Core/`); click-test 0.21.1 once the phone is free; the plenty-apps and plenty-connect rewrite when no session is mid-work; the next app on his word.
 
 ## Open questions
 
