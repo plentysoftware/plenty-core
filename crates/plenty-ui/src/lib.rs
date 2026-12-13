@@ -12,6 +12,7 @@ pub mod bin;
 pub mod colour;
 pub mod feedback;
 pub mod first_open;
+pub mod icons;
 pub mod join;
 pub mod picker;
 pub mod qr;

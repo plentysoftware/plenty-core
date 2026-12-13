@@ -2162,6 +2162,8 @@ pub struct Shown {
     pub danger: bool,
     /// A colour row's colour.
     pub colour: u32,
+    /// Its icon's name ([`crate::icons::svg`]), or "" for none.
+    pub icon: String,
 }
 
 impl Row {
@@ -2175,10 +2177,12 @@ impl Row {
             on: false,
             danger: false,
             colour: 0,
+            icon: String::new(),
         };
         match self {
-            Row::Page { .. } => Shown {
+            Row::Page { icon, .. } => Shown {
                 kind: Kind::Page,
+                icon: icon.to_string(),
                 ..base
             },
             Row::Toggle { on, summary, .. } => Shown {
@@ -2192,10 +2196,16 @@ impl Row {
                 value: self.shown().unwrap_or("").to_string(),
                 ..base
             },
-            Row::Action { value, danger, .. } => Shown {
+            Row::Action {
+                value,
+                danger,
+                icon,
+                ..
+            } => Shown {
                 kind: Kind::Action,
                 value: value.clone().unwrap_or_default(),
                 danger: *danger,
+                icon: icon.map(str::to_string).unwrap_or_default(),
                 ..base
             },
             Row::Colour { chosen, .. } => Shown {
@@ -2322,6 +2332,30 @@ mod tests {
                 Part::Advanced,
                 Part::Help
             ]
+        );
+    }
+
+    #[test]
+    fn every_icon_a_page_names_is_there() {
+        for p in every_page() {
+            for r in p.sections.iter().flat_map(|s| &s.rows) {
+                let icon = r.shown_row().icon;
+                assert!(
+                    icon.is_empty() || crate::icons::svg(&icon).is_some(),
+                    "{} has no icon {icon}",
+                    p.id
+                );
+            }
+        }
+        assert_eq!(
+            main(&app())
+                .sections
+                .iter()
+                .flat_map(|s| &s.rows)
+                .filter(|r| r.shown_row().icon.is_empty())
+                .count(),
+            0,
+            "every main-page row has an icon, as today's apps"
         );
     }
 

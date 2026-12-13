@@ -44,6 +44,10 @@ pub(crate) fn show_settings(w: &SampleWindow, st: &settings::State) {
                             on: x.on,
                             danger: x.danger,
                             colour: colour(x.colour),
+                            has_icon: plenty_ui::icons::svg(&x.icon).is_some(),
+                            icon: plenty_ui::icons::svg(&x.icon)
+                                .and_then(|b| slint::Image::load_from_svg_data(b).ok())
+                                .unwrap_or_default(),
                         }
                     })
                     .collect::<Vec<_>>(),
