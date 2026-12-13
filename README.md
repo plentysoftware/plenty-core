@@ -2,7 +2,7 @@
 
 The Rust workspace every [Plenty Software](https://plentysoftware.org) app and the Plenty Connect server are built on: sync, the encrypted link, backups, the shared data shapes, storage on the phone and the Plenty look, written once and used on Android, iPhone and the server.
 
-**Status: 0.10.0 (beta).** Everything the first rebuilt app, Plenty Calculator, needs is here and checked on a real phone. No app uses it yet, so nothing changes for anyone using the apps today. Each app moves onto it in turn, keeping its app ID, its data and everything it did.
+**Status: 0.10.1 (beta).** Everything the first rebuilt app, Plenty Calculator, needs is here and checked on a real phone. No app uses it yet, so nothing changes for anyone using the apps today. Each app moves onto it in turn, keeping its app ID, its data and everything it did.
 
 ## What's in it
 
