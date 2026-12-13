@@ -1432,9 +1432,11 @@ impl Row {
     }
 }
 
-/// Move to a new phone (the Kotlin `PlentyTransferActivity`'s page): everything, out (a file, sharing, a phone
-/// nearby) or in (a file, a phone nearby). `internet`: the app may use the Wi-Fi (Calculator can't).
-pub fn move_page(app: &str, internet: bool) -> Page {
+/// Transfer between devices (the Kotlin `PlentyTransferActivity`'s page): everything, out (a file, sharing, a phone
+/// nearby) or in (a file, a phone nearby). `internet`: the app may use the Wi-Fi (Calculator can't). `connect`: the
+/// app has Plenty Connect; without it the warning doesn't mention Plenty Connect details, and a bring-in takes none
+/// (`plenty_backup::everything::offered` and `connect_after`).
+pub fn move_page(app: &str, internet: bool, connect: bool) -> Page {
     let mut out = vec![
         Row::Action {
             title: w("plenty_move_save"),
@@ -1493,7 +1495,14 @@ pub fn move_page(app: &str, internet: bool) -> Page {
                 label: None,
                 rows: vec![
                     Row::Note {
-                        text: fill("plenty_move_warning", &[app]),
+                        text: fill(
+                            if connect {
+                                "plenty_move_warning"
+                            } else {
+                                "plenty_core_move_warning_no_connect"
+                            },
+                            &[app],
+                        ),
                     },
                     Row::Note {
                         text: w("plenty_move_same_version"),
@@ -2534,8 +2543,8 @@ mod tests {
     #[test]
     fn the_move_page() {
         for p in [
-            move_page("Plenty Notes", true),
-            move_page("Plenty Calculator", false),
+            move_page("Plenty Notes", true, true),
+            move_page("Plenty Calculator", false, false),
         ] {
             for r in p.sections.iter().flat_map(|s| &s.rows) {
                 let s = r.shown_row();
@@ -2546,7 +2555,15 @@ mod tests {
             }
             assert!(!p.description.contains('%'));
         }
-        assert!(!move_page("x", false)
+        let said = |p: Page| {
+            p.sections
+                .iter()
+                .flat_map(|s| &s.rows)
+                .any(|r| matches!(r, Row::Note { text } if text.contains("Plenty Connect")))
+        };
+        assert!(said(move_page("x", true, true)));
+        assert!(!said(move_page("x", false, false)));
+        assert!(!move_page("x", false, false)
             .sections
             .iter()
             .flat_map(|s| &s.rows)

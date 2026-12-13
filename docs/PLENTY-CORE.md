@@ -371,6 +371,8 @@ pub trait DeviceKey: Send + Sync { /* ... */ }
 
 ## 12. plenty-store, plenty-ui and plenty-shell: storage, screens and the system
 
+_An app without Plenty Connect (Calculator) passes `connect: false` to `settings::move_page` and offers parts with `plenty_backup::everything::offered(parts, false)`: a Move never brings in Plenty Connect details or opens a join (`connect_after`)._
+
 ### plenty-store
 
 - One SQLite file per app, through `rusqlite`. Tables for records (collection, id, rev, share, deleted, data as JSON, changed mark), files by hash, and Core's own bookkeeping.

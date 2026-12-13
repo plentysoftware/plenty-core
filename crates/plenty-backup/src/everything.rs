@@ -211,6 +211,76 @@ impl Opened {
     }
 }
 
+/// The parts a bring-in offers from `opened` ("Choose what to bring back"): every part the file has, except Plenty
+/// Connect's details in an app that has no Plenty Connect (Calculator handover §12 #5: a Move never opens a Connect
+/// join in an app without Connect).
+///
+/// ```
+/// use plenty_backup::everything::{offered, CONNECT, DATA, SETTINGS};
+/// let parts = vec![DATA.to_string(), SETTINGS.to_string(), CONNECT.to_string()];
+/// assert_eq!(offered(&parts, false), vec![DATA, SETTINGS]);
+/// assert_eq!(offered(&parts, true).len(), 3);
+/// ```
+pub fn offered(parts: &[String], has_connect: bool) -> Vec<String> {
+    parts
+        .iter()
+        .filter(|p| has_connect || p.as_str() != CONNECT)
+        .cloned()
+        .collect()
+}
+
+/// What to do with the file's Plenty Connect details once they're brought in (the Kotlin `PlentyEverything`'s
+/// import): never a join screen.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ConnectAfter {
+    /// The other phone's sync interval in minutes, when it's one this phone accepts.
+    pub interval: Option<i32>,
+    /// The other phone was joined and this one isn't: the household's name, for "To sync with … again, scan its QR
+    /// code" (`plenty_everything_did_connect`; "Plenty Connect" when the file has no name).
+    pub say_rejoin: Option<String>,
+}
+
+/// Reads `connect.json` after a bring-in. Nothing at all for an app without Plenty Connect. `intervals` are the ones
+/// this phone accepts (`plenty_sync::family::INTERVALS`). A file that isn't JSON gives nothing.
+pub fn connect_after(
+    opened: &Opened,
+    has_connect: bool,
+    joined_here: bool,
+    intervals: &[i32],
+) -> ConnectAfter {
+    if !has_connect {
+        return ConnectAfter::default();
+    }
+    let Some(v) = opened
+        .files
+        .get("connect.json")
+        .and_then(|b| serde_json::from_slice::<Value>(b).ok())
+    else {
+        return ConnectAfter::default();
+    };
+    let interval = v
+        .get("interval")
+        .and_then(Value::as_i64)
+        .and_then(|m| i32::try_from(m).ok())
+        .filter(|m| intervals.contains(m));
+    let joined = v.get("joined").and_then(Value::as_bool).unwrap_or(false);
+    let say_rejoin = (joined && !joined_here).then(|| {
+        let house: String = v
+            .get("house")
+            .and_then(Value::as_str)
+            .filter(|h| !h.trim().is_empty() && *h != "null")
+            .unwrap_or("Plenty Connect")
+            .chars()
+            .take(80)
+            .collect();
+        house
+    });
+    ConnectAfter {
+        interval,
+        say_rejoin,
+    }
+}
+
 /// Reads an Export everything file. The first `data/` entry is copied into `data_out` (any size). `None` if it isn't
 /// one; `Newer` if a newer version of the app made it.
 pub fn open<R: Read + Seek>(
@@ -382,5 +452,51 @@ mod tests {
             "plenty-notes-everything-2026-12-13.plenty"
         );
         assert_eq!(problem(""), "something went wrong");
+    }
+
+    #[test]
+    fn no_connect_takes_nothing_of_it() {
+        let mut files = BTreeMap::new();
+        files.insert(
+            "connect.json".to_string(),
+            br#"{"joined":true,"house":"The Smiths","interval":60}"#.to_vec(),
+        );
+        let o = Opened {
+            manifest: serde_json::json!({"parts": ["data", "connect"]}),
+            files,
+            data_name: None,
+        };
+        let iv = [15, 30, 60];
+        assert_eq!(offered(&o.parts(), false), vec!["data".to_string()]);
+        assert_eq!(
+            connect_after(&o, false, false, &iv),
+            ConnectAfter::default()
+        );
+        assert_eq!(
+            connect_after(&o, true, false, &iv),
+            ConnectAfter {
+                interval: Some(60),
+                say_rejoin: Some("The Smiths".into())
+            }
+        );
+        assert_eq!(connect_after(&o, true, true, &iv).say_rejoin, None);
+        let mut bad = o.clone();
+        bad.files
+            .insert("connect.json".into(), b"not json".to_vec());
+        assert_eq!(
+            connect_after(&bad, true, false, &iv),
+            ConnectAfter::default()
+        );
+        bad.files.insert(
+            "connect.json".into(),
+            br#"{"joined":true,"house":null,"interval":7}"#.to_vec(),
+        );
+        assert_eq!(
+            connect_after(&bad, true, false, &iv),
+            ConnectAfter {
+                interval: None,
+                say_rejoin: Some("Plenty Connect".into())
+            }
+        );
     }
 }

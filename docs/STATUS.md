@@ -33,7 +33,7 @@ _Rule 13 in CLAUDE.md: I decide and keep going; each decision here with its reas
 
 ## Next
 
-1. **In flight (14 Dec), Declan's go on Calculator:** Plenty Core 0.9.0's gaps, all in `docs/UI-CHANGES.md`. Done: bin page, Make it yours, mode picker, row icons, tool pieces, takeover reader (`plenty_store::takeover`), Declan's words, the shell's widget, tile and shortcuts (`plenty_shell::widget`, `PlentyWidget`, `PlentyTile`; the opening place checked on the phone; the widget and tile wait for Declan's click-test). Next: Move without Connect; the screens check's six variants; release 0.9.0; then Calculator (repo cloned to `~/plenty/plenty-calculator`). Docs updated with every change.
+1. **In flight (14 Dec), Declan's go on Calculator:** Plenty Core 0.9.0's gaps, all in `docs/UI-CHANGES.md`. Done: bin page, Make it yours, mode picker, row icons, tool pieces, takeover reader (`plenty_store::takeover`), Declan's words, the shell's widget, tile and shortcuts (`plenty_shell::widget`, `PlentyWidget`, `PlentyTile`; the opening place, old extra names and shortcuts checked on the phone; the widget and tile wait for Declan's click-test), Move without Connect (`everything::offered`/`connect_after`). Next: the screens check's six variants; release 0.9.0; then Calculator (repo cloned to `~/plenty/plenty-calculator`). Docs updated with every change.
 
 ## Open questions
 
