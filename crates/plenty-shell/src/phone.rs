@@ -188,6 +188,27 @@ pub fn group(phone: &Phone) -> Option<String> {
         .flatten()
 }
 
+/// What the server calls this phone until it's renamed there (the Kotlin `Connect.deviceName`): Android's maker and
+/// model ("Google Pixel 9a").
+pub fn device_name(phone: &Phone) -> String {
+    let read = |field: &str| -> Option<String> {
+        phone
+            .with("the phone's model couldn't be read", |env, _| {
+                let v = env
+                    .get_static_field("android/os/Build", field, "Ljava/lang/String;")?
+                    .l()?;
+                if v.is_null() {
+                    return Ok(None);
+                }
+                let s: String = env.get_string(&jni::objects::JString::from(v))?.into();
+                Ok(Some(s))
+            })
+            .ok()
+            .flatten()
+    };
+    plenty_sync::identity::device_name(read("MODEL").as_deref(), read("MANUFACTURER").as_deref())
+}
+
 /// Which install of the app this is (the Kotlin `Connect.install`): made once and kept in the no-backup folder under
 /// the Kotlin app's file name, so an app that replaces a Kotlin one keeps its install, and a reinstall from a backup
 /// is a new one.
