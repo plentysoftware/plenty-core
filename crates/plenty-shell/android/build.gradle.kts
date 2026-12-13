@@ -6,7 +6,7 @@ android {
     namespace = "org.plentysoftware.shell"
     compileSdk = 36
     defaultConfig {
-        minSdk = 30
+        minSdk = 26
         consumerProguardFiles("consumer-rules.pro")
     }
     compileOptions {

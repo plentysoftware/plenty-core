@@ -12,6 +12,10 @@ pub const CAMERA: &str = "android.permission.CAMERA";
 
 /// Whether the app has `permission`.
 pub fn has(phone: &Phone, permission: &str) -> bool {
+    // before Android 13 notifications needed no asking: they're allowed
+    if permission == NOTIFICATIONS && crate::phone::sdk(phone) < 33 {
+        return true;
+    }
     phone
         .with("the permission couldn't be checked", |env, c| {
             let p = env.new_string(permission)?;
