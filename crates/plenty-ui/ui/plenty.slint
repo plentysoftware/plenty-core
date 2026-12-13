@@ -523,6 +523,50 @@ export component LockScreen inherits Rectangle {
     }
 }
 
+// The top bar while choosing several things in a list (Standard §5.3): close, how many are chosen, then the list's
+// actions (BarAction, as children). Shown in place of the list's TopBar.
+export component SelectBar inherits Rectangle {
+    in property <string> count;
+    in property <string> close-label: "Close";
+    callback close();
+    vertical-stretch: 0;
+    background: PlentyTheme.bar;
+    border-bottom-left-radius: PlentyTheme.bar-corner;
+    border-bottom-right-radius: PlentyTheme.bar-corner;
+    VerticalLayout {
+        padding-top: PlentyTheme.inset-top;
+        padding-bottom: 8px;
+        HorizontalLayout {
+            padding-left: 4px;
+            padding-right: 8px;
+            spacing: 4px;
+            IconButton { icon: @image-url("icons/close.svg"); label: root.close-label; clicked => { root.close(); } }
+            Text { text: root.count; color: PlentyTheme.on-bar; font-size: 1.429rem; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; min-width: 2rem; accessible-role: AccessibleRole.text; accessible-live-region: polite; }
+            @children
+        }
+    }
+}
+
+// One action on the SelectBar (Pin, Copy, Delete): its word, on the bar's colour.
+export component BarAction inherits Rectangle {
+    in property <string> label;
+    callback clicked();
+    min-height: PlentyTheme.touch;
+    min-width: PlentyTheme.touch;
+    horizontal-stretch: 0;
+    border-radius: 12px;
+    background: ba.pressed ? #ffffff30 : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        Text { text: root.label; color: PlentyTheme.on-bar; font-size: 1.071rem; font-weight: 700; vertical-alignment: center; accessible-role: none; }
+    }
+    ba := TouchArea { clicked => { root.clicked(); } }
+}
+
 // A Plenty dialog: a title, what's in it (children), and its buttons at the bottom right: Cancel outlined, the main
 // one filled. The page behind is dimmed and can't be touched.
 export component Dialog inherits Rectangle {
