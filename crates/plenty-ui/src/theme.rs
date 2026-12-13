@@ -308,6 +308,31 @@ pub fn readable_accent(accent: u32, page: u32, high_contrast: bool) -> u32 {
     c
 }
 
+/// The accent's shade for accent words and icons on `behind` (a dark card or bar), lightened (or darkened) until it
+/// reads at 4.5:1, as body text must; the accent itself stays for fills. For an app whose accent is too dark to read
+/// on true black (Plenty Connect's #0B6E4F gives a green like #11A778). Apps opt in: `readable_accent` stays 3:1.
+///
+/// ```
+/// use plenty_ui::theme::{contrast, accent_text_shade};
+/// let shade = accent_text_shade(0x0B6E4F, 0x000000);
+/// assert!(contrast(shade, 0x000000) >= 4.5);
+/// assert!(contrast(accent_text_shade(0x0B6E4F, 0x1C1C1E), 0x1C1C1E) >= 4.5);
+/// ```
+pub fn accent_text_shade(accent: u32, behind: u32) -> u32 {
+    let towards = if luminance(behind) > 0.5 {
+        BLACK_C
+    } else {
+        WHITE
+    };
+    let mut c = accent & 0xFFFFFF;
+    let mut step = 0;
+    while contrast(c, behind) < 4.5 && step < 40 {
+        c = mix(c, towards, 0.05);
+        step += 1;
+    }
+    c
+}
+
 /// Softer words in `text`'s colour, faded toward `behind` as far as they can while still reading at `needed`:1.
 pub fn readable_hint(text: u32, behind: u32, needed: f64, softest: f32) -> u32 {
     let mut amount = softest;
