@@ -160,7 +160,8 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
         ]));
         w.set_bin_items(ModelRc::from(bin.clone()));
         w.set_bin_title(word("plenty_bin").into());
-        w.set_bin_explain(fill("plenty_bin_explain", &["30"]).into());
+        w.set_bin_explain(fill("plenty_bin_info", &["30"]).into());
+        w.set_bin_empty_sure(word("plenty_bin_empty_sure").into());
         w.set_bin_nothing(word("plenty_bin_nothing").into());
         w.set_bin_empty_label(word("plenty_bin_empty").into());
         w.set_bin_choose(word("plenty_bin_choose").into());

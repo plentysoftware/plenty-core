@@ -782,39 +782,74 @@ export struct BinItem { title: string, line: string }
 
 // The recycle bin: the top bar (back, Empty bin), what the bin is in one line, then what's in it, each with when it
 // was deleted and the days left. Tapping one asks what to do with it (the app shows that dialog).
+// The Recycle bin page, in the same style as every Settings sub-page (Calculator handover §4 #10): the top bar, a
+// header card saying how long things are kept, each deleted thing with Bring it back, tapping one for the choice
+// (bring it back or delete it for good), and Empty bin in red at the bottom (the app asks first, in a Plenty dialog).
 export component RecycleBin inherits Rectangle {
     in property <string> title;
     in property <string> explain;
     in property <string> nothing;
     in property <string> empty-label;
+    in property <string> restore-label: "Bring it back";
     in property <[BinItem]> items;
     callback go-back();
     callback empty();
     callback chosen(int);
+    callback restored(int);
     background: PlentyTheme.page;
     VerticalLayout {
         TopBar {
             title: root.title;
             back: true;
             go-back => { root.go-back(); }
-            if root.items.length > 0: IconButton { icon: @image-url("icons/bin.svg"); label: root.empty-label; clicked => { root.empty(); } }
         }
-        if root.items.length == 0: EmptyScreen { line: root.nothing; button: ""; vertical-stretch: 1; }
-        if root.items.length > 0: ScrollView {
+        ScrollView {
             vertical-stretch: 1;
             VerticalLayout {
                 alignment: start;
                 padding: PlentyTheme.gap;
                 padding-bottom: PlentyTheme.gap + PlentyTheme.inset-bottom;
                 spacing: PlentyTheme.gap;
-                Text { text: root.explain; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
                 Card {
-                    for it[i] in root.items: Row { label: it.title; line: it.line; clicked => { root.chosen(i); } }
+                    VerticalLayout {
+                        padding: 16px;
+                        Text { text: root.title; color: PlentyTheme.text; font-size: 1.429rem; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; }
+                        Text { text: root.explain; color: PlentyTheme.quiet; font-size: 1.071rem; horizontal-alignment: center; wrap: word-wrap; }
+                    }
+                }
+                if root.items.length == 0: Card {
+                    VerticalLayout {
+                        padding: 16px;
+                        Text { text: root.nothing; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                    }
+                }
+                if root.items.length > 0: Card {
+                    for it[i] in root.items: HorizontalLayout {
+                        spacing: 8px;
+                        Row { label: it.title; line: it.line; horizontal-stretch: 1; clicked => { root.chosen(i); } }
+                        VerticalLayout {
+                            alignment: center;
+                            padding-right: 8px;
+                            Rectangle {
+                                min-height: PlentyTheme.touch;
+                                min-width: restore.preferred-width + 24px;
+                                accessible-role: button;
+                                accessible-label: root.restore-label + ": " + it.title;
+                                accessible-action-default => { root.restored(i); }
+                                restore := Text { text: root.restore-label; color: PlentyTheme.text-accent; font-weight: 700; font-size: 1.071rem; vertical-alignment: center; horizontal-alignment: center; accessible-role: none; }
+                                TouchArea { clicked => { root.restored(i); } }
+                            }
+                        }
+                    }
+                }
+                if root.items.length > 0: Card {
+                    Row { label: root.empty-label; danger: true; clicked => { root.empty(); } }
                 }
             }
         }
     }
 }
+
 
 // The join screen (plenty_ui::join gives the words): what the code joins, where this phone would send its things, whether
 // the server's key is checked, your name, then Join and what happened.
