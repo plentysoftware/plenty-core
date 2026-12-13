@@ -220,6 +220,14 @@ impl State {
                             icon: None,
                         },
                         settings::Row::Action {
+                            title: "Mode picker".into(),
+                            info: None,
+                            id: "sample_picker",
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
+                        settings::Row::Action {
                             title: "Share sheet".into(),
                             info: None,
                             id: "sample_share_sheet",

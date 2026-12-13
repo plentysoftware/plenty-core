@@ -13,7 +13,7 @@ use plenty_shell::phone::Phone;
 use slint::ComponentHandle;
 
 use crate::settings::State;
-use crate::{SampleWindow, SharePerson, SharePlace};
+use crate::{PickerChip, PickerLine, PickerTile, SampleWindow, SharePerson, SharePlace};
 
 static PHONE: OnceLock<Phone> = OnceLock::new();
 
@@ -570,4 +570,115 @@ pub fn pick_date(w: &SampleWindow) {
     if let Err(e) = out {
         w.set_message(e.into());
     }
+}
+
+thread_local! {
+    static PICKER_RECENT: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+fn picker_groups() -> Vec<plenty_ui::picker::Group> {
+    use plenty_ui::picker::{Group, Mode};
+    let g = |label: &str, modes: Vec<Mode>| Group {
+        label: label.into(),
+        modes,
+    };
+    vec![
+        g(
+            "Calculator",
+            vec![
+                Mode::new("basic", "Basic", &[]),
+                Mode::new("scientific", "Scientific", &["sin", "log"]),
+            ],
+        ),
+        g(
+            "Convert",
+            vec![Mode::new("converter", "Converter", &["units", "currency"])],
+        ),
+        g(
+            "Money",
+            vec![
+                Mode::new("gst", "GST", &["tax"]),
+                Mode::new("percent", "Percent and discount", &["sale"]),
+                Mode::new("split", "Tip and split", &["bill"]),
+                Mode::new("pay", "Pay", &["wage", "salary"]),
+            ],
+        ),
+        g(
+            "Time",
+            vec![
+                Mode::new("dates", "Date maths", &[]),
+                Mode::new("time", "Time maths", &["shift"]),
+            ],
+        ),
+    ]
+}
+
+fn show_picker(w: &SampleWindow, query: &str) {
+    use plenty_ui::picker::{view, Line};
+    let icon = slint::Image::load_from_svg_data(include_bytes!(
+        "../../../crates/plenty-ui/ui/icons/check.svg"
+    ))
+    .unwrap_or_default();
+    let v = PICKER_RECENT.with(|r| view(&picker_groups(), &r.borrow(), "basic", query));
+    let tile = |(id, name, on): &(String, String, bool)| PickerTile {
+        id: id.clone().into(),
+        name: name.clone().into(),
+        icon: icon.clone(),
+        on: *on,
+    };
+    let empty = PickerTile {
+        id: "".into(),
+        name: "".into(),
+        icon: icon.clone(),
+        on: false,
+    };
+    let lines: Vec<PickerLine> = v
+        .lines
+        .iter()
+        .map(|l| match l {
+            Line::Label(s) => PickerLine {
+                label: s.clone().into(),
+                left: empty.clone(),
+                right: empty.clone(),
+                two: false,
+            },
+            Line::Row(ms) => PickerLine {
+                label: "".into(),
+                left: ms.first().map(tile).unwrap_or(empty.clone()),
+                right: ms.get(1).map(tile).unwrap_or(empty.clone()),
+                two: ms.len() > 1,
+            },
+        })
+        .collect();
+    let recent: Vec<PickerChip> = v
+        .recent
+        .into_iter()
+        .map(|(id, name)| PickerChip {
+            id: id.into(),
+            name: name.into(),
+        })
+        .collect();
+    w.set_mp_lines(slint::ModelRc::new(slint::VecModel::from(lines)));
+    w.set_mp_recent(slint::ModelRc::new(slint::VecModel::from(recent)));
+    w.set_mp_nothing(v.nothing);
+}
+
+/// The mode picker, with Calculator's groups: picking one says which, and it's recent next time.
+pub fn open_picker(w: &SampleWindow) {
+    show_picker(w, "");
+    let weak = w.as_weak();
+    w.on_mp_searched(move |q| {
+        if let Some(w) = weak.upgrade() {
+            show_picker(&w, &q);
+        }
+    });
+    let weak = w.as_weak();
+    w.on_mp_picked(move |id| {
+        PICKER_RECENT.with(|r| plenty_ui::picker::used(&mut r.borrow_mut(), &id, 8));
+        if let Some(w) = weak.upgrade() {
+            w.set_screen(1);
+            w.set_message(format!("Picked {id}").into());
+        }
+    });
+    w.set_screen(6);
 }

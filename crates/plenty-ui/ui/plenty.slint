@@ -1175,3 +1175,89 @@ export component PlentyMenu inherits Rectangle {
         }
     }
 }
+
+// The mode picker's pieces (plenty_ui::picker): a recent chip, a tile, and a line (a group's label, or a row of two).
+export struct PickerChip { id: string, name: string }
+export struct PickerTile { id: string, name: string, icon: image, on: bool }
+export struct PickerLine { label: string, left: PickerTile, right: PickerTile, two: bool }
+
+component PickerTileView inherits Rectangle {
+    in property <PickerTile> tile;
+    callback picked(string);
+    // every tile half the row, whatever its words (they wrap instead)
+    horizontal-stretch: 1;
+    min-width: 0px;
+    preferred-width: 0px;
+    min-height: max(PlentyTheme.touch + 8px, row.preferred-height);
+    border-radius: 16px * PlentyTheme.corner;
+    background: PlentyTheme.card;
+    border-width: root.tile.on ? 2px : 0px;
+    border-color: PlentyTheme.accent;
+    accessible-role: button;
+    accessible-label: root.tile.name;
+    accessible-checkable: true;
+    accessible-checked: root.tile.on;
+    accessible-action-default => { root.picked(root.tile.id); }
+    row := HorizontalLayout {
+        padding: 14px;
+        spacing: 12px;
+        Image { source: root.tile.icon; colorize: PlentyTheme.text-accent; width: 24px; height: 24px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        Text { text: root.tile.name; color: PlentyTheme.text; font-size: 1.143rem; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; accessible-role: none; }
+        if root.tile.on: Image { source: @image-url("icons/check.svg"); colorize: PlentyTheme.text-accent; width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
+    }
+    TouchArea { clicked => { root.picked(root.tile.id); } }
+}
+
+// "Switch to" (Calculator handover §5.3), for any app that switches from its title: the top bar with its search bar,
+// up to three recent ones, then the groups, two tiles to a row, the one on screen outlined with a tick. Tapping one
+// picks it (the app opens it and closes the picker); Back changes nothing.
+export component ModePicker inherits Rectangle {
+    in property <string> title: "Switch to";
+    in property <string> search-hint;
+    in property <string> recent-label: "Recent";
+    in property <string> nothing-label;
+    in-out property <string> search;
+    in property <[PickerChip]> recent;
+    in property <[PickerLine]> lines;
+    in property <bool> nothing;
+    callback go-back();
+    callback searched(string);
+    callback picked(string);
+    background: PlentyTheme.page;
+    VerticalLayout {
+        TopBar {
+            title: root.title;
+            back: true;
+            searchable: true;
+            search-hint: root.search-hint;
+            search <=> root.search;
+            go-back => { root.go-back(); }
+            searched(t) => { root.searched(t); }
+        }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                padding: PlentyTheme.gap;
+                padding-bottom: PlentyTheme.gap + PlentyTheme.inset-bottom;
+                spacing: PlentyTheme.gap;
+                if root.recent.length > 0: Text { text: root.recent-label; color: PlentyTheme.quiet; font-size: 1.0rem; font-weight: 700; }
+                if root.recent.length > 0: HorizontalLayout {
+                    alignment: start;
+                    spacing: 8px;
+                    for c in root.recent: Chip { label: c.name; chosen: false; clicked => { root.picked(c.id); } }
+                }
+                for l in root.lines: VerticalLayout {
+                    if l.label != "": Text { text: l.label; color: PlentyTheme.quiet; font-size: 1.0rem; font-weight: 700; accessible-role: AccessibleRole.text; }
+                    if l.label == "": HorizontalLayout {
+                        spacing: PlentyTheme.gap;
+                        PickerTileView { tile: l.left; picked(id) => { root.picked(id); } }
+                        if l.two: PickerTileView { tile: l.right; picked(id) => { root.picked(id); } }
+                        if !l.two: Rectangle { horizontal-stretch: 1; min-width: 0px; preferred-width: 0px; }
+                    }
+                }
+                if root.nothing: Text { text: root.nothing-label; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; }
+            }
+        }
+    }
+}

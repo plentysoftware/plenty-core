@@ -282,6 +282,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     id: "sample_date", ..
                 }) => system::pick_date(&w),
                 Some(Row::Action {
+                    id: "sample_picker",
+                    ..
+                }) => system::open_picker(&w),
+                Some(Row::Action {
                     id: "sample_share_sheet",
                     ..
                 }) => system::share_sheet(&w),
