@@ -151,6 +151,20 @@ pub fn sdk(phone: &Phone) -> i32 {
         .unwrap_or(26)
 }
 
+/// The app's package name (`org.plentysoftware.calculator`, `.debug` on a test build): Move's offers name it, as the
+/// Kotlin's do, so the other phone can say when a code is for another app.
+pub fn package(phone: &Phone) -> Option<String> {
+    phone
+        .with("the app's name couldn't be read", |env, c| {
+            let p = env
+                .call_method(c, "getPackageName", "()Ljava/lang/String;", &[])?
+                .l()?;
+            let s: String = env.get_string(&jni::objects::JString::from(p))?.into();
+            Ok(s)
+        })
+        .ok()
+}
+
 /// The phone's region as two capital letters ("AU"), from its language setting (`Locale.getDefault().getCountry()`),
 /// for Format's defaults; None when the phone's language has no region.
 pub fn country(phone: &Phone) -> Option<String> {
