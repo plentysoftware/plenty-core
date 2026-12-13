@@ -625,7 +625,8 @@ export component Dialog inherits Rectangle {
                 alignment: end;
                 spacing: 12px;
                 if root.cancel-label != "": Button { label: root.cancel-label; clicked => { root.cancel(); } }
-                Button { label: root.main-label; main: !root.main-danger; danger: root.main-danger; clicked => { root.main(); } }
+                // "" for none: a list of choices that each act (Plenty Connect's "Remove Sam?"), with only Cancel
+                if root.main-label != "": Button { label: root.main-label; main: !root.main-danger; danger: root.main-danger; clicked => { root.main(); } }
             }
         }
     }
