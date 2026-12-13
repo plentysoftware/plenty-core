@@ -373,6 +373,8 @@ pub trait DeviceKey: Send + Sync { /* ... */ }
 
 _An app without Plenty Connect (Calculator) passes `connect: false` to `settings::move_page` and offers parts with `plenty_backup::everything::offered(parts, false)`: a Move never brings in Plenty Connect details or opens a join (`connect_after`)._
 
+_An app's own fetch from the internet (Calculator's currency rates, later Weather and Fuel Prices) uses `plenty_sync::http::fetch(url, max_bytes)`: https only, up to 3 https redirects, a size limit, the same TLS as Plenty Connect (0.10.1)._
+
 ### plenty-store
 
 - One SQLite file per app, through `rusqlite`. Tables for records (collection, id, rev, share, deleted, data as JSON, changed mark), files by hash, and Core's own bookkeeping.

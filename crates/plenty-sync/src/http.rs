@@ -214,3 +214,62 @@ impl Http for UreqHttp {
         Ok(out)
     }
 }
+
+/// Fetches `url` (https only) and gives its body, up to `max_bytes` (Plenty Core 0.10.1, for an app's own fetches:
+/// Calculator's currency rates, later Weather and Fuel Prices). Up to 3 redirects, each https; the same TLS as
+/// Plenty Connect. The problem, in plain words, when it can't.
+#[cfg(feature = "http")]
+#[allow(deprecated)]
+pub fn fetch(url: &str, max_bytes: u64) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    use std::sync::Arc;
+    use ureq::tls::{TlsConfig, TlsProvider};
+    if !url.starts_with("https://") {
+        return Err("Only secure (https) addresses are fetched.".into());
+    }
+    let tls = TlsConfig::builder()
+        .provider(TlsProvider::Rustls)
+        .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
+        .build();
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .https_only(true)
+        .max_redirects(3)
+        .timeout_connect(Some(Duration::from_secs(10)))
+        .timeout_recv_response(Some(Duration::from_secs(20)))
+        .timeout_per_read(Some(Duration::from_secs(20)))
+        .user_agent("Plenty")
+        .tls_config(tls)
+        .build()
+        .into();
+    let response = agent
+        .get(url)
+        .call()
+        .map_err(|_| "Couldn't reach it. Check the phone is online.".to_string())?;
+    if !response.status().is_success() {
+        return Err(format!(
+            "It answered with a problem ({}).",
+            response.status().as_u16()
+        ));
+    }
+    let mut body = Vec::new();
+    response
+        .into_body()
+        .into_reader()
+        .take(max_bytes + 1)
+        .read_to_end(&mut body)
+        .map_err(|_| "The answer was cut short.".to_string())?;
+    if body.len() as u64 > max_bytes {
+        return Err("The answer was too big.".into());
+    }
+    Ok(body)
+}
+
+#[cfg(all(test, feature = "http"))]
+#[allow(clippy::unwrap_used, clippy::panic)]
+mod fetch_tests {
+    #[test]
+    fn only_https() {
+        assert!(super::fetch("http://example.com/", 10).is_err());
+        assert!(super::fetch("ftp://example.com/", 10).is_err());
+    }
+}
