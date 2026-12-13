@@ -745,6 +745,9 @@ export component FirstOpen inherits Rectangle {
     in property <int> steps;
     callback main-pressed();
     callback second-pressed();
+    // a link line under the buttons (the privacy policy), for the one-screen first open
+    in property <string> link;
+    callback link-pressed();
     background: PlentyTheme.page;
     VerticalLayout {
         padding-top: PlentyTheme.inset-top + 24px;
@@ -784,7 +787,15 @@ export component FirstOpen inherits Rectangle {
         }
         Button { label: root.main; main: true; clicked => { root.main-pressed(); } }
         if root.second != "": Button { label: root.second; clicked => { root.second-pressed(); } }
-        HorizontalLayout {
+        if root.link != "": Rectangle {
+            min-height: PlentyTheme.touch;
+            accessible-role: AccessibleRole.button;
+            accessible-label: root.link;
+            accessible-action-default => { root.link-pressed(); }
+            Text { text: root.link; color: PlentyTheme.text-accent; font-size: 1.071rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+            TouchArea { clicked => { root.link-pressed(); } }
+        }
+        if root.steps > 1: HorizontalLayout {
             alignment: center;
             spacing: 8px;
             accessible-role: AccessibleRole.text;
