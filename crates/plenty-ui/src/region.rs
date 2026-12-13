@@ -302,6 +302,69 @@ pub fn currency_sign(code: &str) -> String {
     }
 }
 
+/// A currency's name for lists ("AUD" → "Australian dollar"); a code not in the table shows itself. Plenty Core
+/// 0.10.1, for Calculator's converter and later Budget.
+///
+/// ```
+/// assert_eq!(plenty_ui::region::currency_name("AUD"), "Australian dollar");
+/// assert_eq!(plenty_ui::region::currency_name("XYZ"), "XYZ");
+/// ```
+pub fn currency_name(code: &str) -> String {
+    let c = code.to_ascii_uppercase();
+    let name = match c.as_str() {
+        "AUD" => "Australian dollar",
+        "BGN" => "Bulgarian lev",
+        "BRL" => "Brazilian real",
+        "CAD" => "Canadian dollar",
+        "CHF" => "Swiss franc",
+        "CNY" => "Chinese yuan",
+        "CZK" => "Czech koruna",
+        "DKK" => "Danish krone",
+        "EUR" => "Euro",
+        "GBP" => "British pound",
+        "HKD" => "Hong Kong dollar",
+        "HUF" => "Hungarian forint",
+        "IDR" => "Indonesian rupiah",
+        "ILS" => "Israeli new shekel",
+        "INR" => "Indian rupee",
+        "ISK" => "Icelandic króna",
+        "JPY" => "Japanese yen",
+        "KRW" => "South Korean won",
+        "MXN" => "Mexican peso",
+        "MYR" => "Malaysian ringgit",
+        "NOK" => "Norwegian krone",
+        "NZD" => "New Zealand dollar",
+        "PHP" => "Philippine peso",
+        "PLN" => "Polish złoty",
+        "RON" => "Romanian leu",
+        "SEK" => "Swedish krona",
+        "SGD" => "Singapore dollar",
+        "THB" => "Thai baht",
+        "TRY" => "Turkish lira",
+        "USD" => "US dollar",
+        "ZAR" => "South African rand",
+        "AED" => "UAE dirham",
+        "SAR" => "Saudi riyal",
+        "TWD" => "New Taiwan dollar",
+        "VND" => "Vietnamese dong",
+        "FJD" => "Fijian dollar",
+        "PGK" => "Papua New Guinean kina",
+        "EGP" => "Egyptian pound",
+        "NGN" => "Nigerian naira",
+        "KES" => "Kenyan shilling",
+        "ARS" => "Argentine peso",
+        "CLP" => "Chilean peso",
+        "COP" => "Colombian peso",
+        "PEN" => "Peruvian sol",
+        "PKR" => "Pakistani rupee",
+        "BDT" => "Bangladeshi taka",
+        "LKR" => "Sri Lankan rupee",
+        "UAH" => "Ukrainian hryvnia",
+        _ => return c,
+    };
+    name.to_string()
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::indexing_slicing)]
 mod tests {
