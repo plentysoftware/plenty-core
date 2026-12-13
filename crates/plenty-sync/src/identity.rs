@@ -41,6 +41,31 @@ pub fn new_install() -> String {
     b64u(&plenty_crypto::keys::random_bytes(16))
 }
 
+/// What the server calls this phone until it's renamed there ("Pixel 8", "Samsung SM-S921B"), from Android's model
+/// and maker as the Kotlin `Connect.deviceName` puts them together: the maker (first letter capital) before the model,
+/// unless the model already starts with it.
+///
+/// ```
+/// use plenty_sync::identity::device_name;
+/// assert_eq!(device_name(Some("Pixel 9a"), Some("Google")), "Google Pixel 9a");
+/// assert_eq!(device_name(Some("SM-S921B"), Some("samsung")), "Samsung SM-S921B");
+/// assert_eq!(device_name(Some("OnePlus 12"), Some("OnePlus")), "OnePlus 12");
+/// assert_eq!(device_name(None, None), "Phone");
+/// ```
+pub fn device_name(model: Option<&str>, maker: Option<&str>) -> String {
+    let model = model.unwrap_or("Phone");
+    let maker = maker.unwrap_or("");
+    if maker.is_empty() || model.to_lowercase().starts_with(&maker.to_lowercase()) {
+        return model.to_string();
+    }
+    let mut c = maker.chars();
+    let first: String = c
+        .next()
+        .map(|f| f.to_uppercase().collect())
+        .unwrap_or_default();
+    format!("{first}{} {model}", c.as_str())
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
