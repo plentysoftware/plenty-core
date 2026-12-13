@@ -1318,6 +1318,21 @@ export component AnswersCard inherits VerticalLayout {
     }
 }
 
+component StepperButton inherits Rectangle {
+    in property <string> sign;
+    in property <string> spoken;
+    callback clicked;
+    width: PlentyTheme.touch;
+    height: PlentyTheme.touch;
+    border-radius: self.width / 2;
+    background: PlentyTheme.card.mix(PlentyTheme.accent, 0.75);
+    accessible-role: button;
+    accessible-label: root.spoken;
+    accessible-action-default => { root.clicked(); }
+    Text { text: root.sign; color: PlentyTheme.text-accent; font-size: 1.571rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
 // A number to step up or down (Tip and split's people): the label, −, the number, +. The app keeps it in range
 // (plenty_ui::tools::step).
 export component Stepper inherits HorizontalLayout {
@@ -1329,15 +1344,7 @@ export component Stepper inherits HorizontalLayout {
     spacing: 12px;
     alignment: stretch;
     Text { text: root.label; color: PlentyTheme.text; font-size: 1.143rem; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
-    for b in [{ by: -1, sign: "−" }, { by: 1, sign: "+" }]: Rectangle {
-        width: PlentyTheme.touch;
-        height: PlentyTheme.touch;
-        border-radius: self.width / 2;
-        background: PlentyTheme.card.mix(PlentyTheme.accent, 0.75);
-        accessible-role: button;
-        accessible-label: (b.by < 0 ? root.less-label : root.more-label) + ": " + root.label;
-        accessible-action-default => { root.stepped(b.by); }
-        Text { text: b.sign; color: PlentyTheme.text-accent; font-size: 1.571rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
-        TouchArea { clicked => { root.stepped(b.by); } }
-    }
+    StepperButton { sign: "−"; spoken: root.less-label + ": " + root.label; clicked => { root.stepped(-1); } }
+    Text { text: root.value; color: PlentyTheme.text; font-size: 1.429rem; font-weight: 700; min-width: 40px; horizontal-alignment: center; vertical-alignment: center; accessible-role: AccessibleRole.text; accessible-label: root.label + ": " + root.value; }
+    StepperButton { sign: "+"; spoken: root.more-label + ": " + root.label; clicked => { root.stepped(1); } }
 }

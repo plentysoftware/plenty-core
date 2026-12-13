@@ -290,6 +290,9 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     ..
                 }) => system::open_picker(&w),
                 Some(Row::Action {
+                    id: "sample_tool", ..
+                }) => system::open_pay(&w),
+                Some(Row::Action {
                     id: "sample_share_sheet",
                     ..
                 }) => system::share_sheet(&w),

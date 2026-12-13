@@ -1,6 +1,6 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
 export { PlentyTheme, SettingsSectionData, Point, BinItem }
 
@@ -9,7 +9,7 @@ export struct Thing { name: string, line: string }
 export component SampleWindow inherits PlentyWindow {
     title: "Plenty sample";
     // Back: a dialog first, then the page (Settings goes back a page at a time)
-    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 ? 1 : 0);
+    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 ? 1 : 0);
     go-back => {
         if (root.menu-open) { root.menu-open = false; }
         else if (root.dialog == 8) { root.dialog = 0; root.check-answer(false); }
@@ -135,6 +135,14 @@ export component SampleWindow inherits PlentyWindow {
     in property <bool> mp-nothing;
     callback mp-searched(string);
     callback mp-picked(string);
+    in-out property <string> pay-pay: "32.50";
+    in-out property <string> pay-hours: "38";
+    in-out property <string> pay-days: "5";
+    in property <int> pay-people: 2;
+    in property <[AnswerRowData]> pay-rows;
+    callback pay-edited();
+    callback pay-copied(int);
+    callback pay-stepped(int);
     callback settings-tapped(int, int);
     callback settings-toggled(int, int, bool);
     callback settings-back();
@@ -222,6 +230,44 @@ export component SampleWindow inherits PlentyWindow {
         restored(i) => { root.bin-put-back(i); }
     }
 
+    if root.screen == 7: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar {
+                title: "Pay";
+                switcher: true;
+                switch-tapped => { root.screen = 6; }
+                IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/gear.svg"); label: "Settings"; clicked => { root.screen = 1; } }
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    padding: PlentyTheme.gap;
+                    spacing: PlentyTheme.gap;
+                    Card {
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 12px;
+                            HorizontalLayout {
+                                spacing: 12px;
+                                TextBox { label: "Pay"; input-type: InputType.decimal; text <=> root.pay-pay; edited => { root.pay-edited(); } }
+                                TextBox { label: "Hours a week"; input-type: InputType.decimal; text <=> root.pay-hours; edited => { root.pay-edited(); } }
+                            }
+                            HorizontalLayout {
+                                spacing: 12px;
+                                TextBox { label: "Days a week"; input-type: InputType.decimal; text <=> root.pay-days; edited => { root.pay-edited(); } }
+                                Rectangle { horizontal-stretch: 1; }
+                            }
+                            Stepper { label: "People sharing"; value: root.pay-people; stepped(by) => { root.pay-stepped(by); } }
+                        }
+                    }
+                    AnswersCard { rows: root.pay-rows; copied(i) => { root.pay-copied(i); } }
+                    Text { text: "Before tax. A month is a year divided by 12. Tap an answer to copy it."; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; }
+                }
+            }
+        }
+    }
     if root.screen == 6: ModePicker {
         title: "Switch to";
         search-hint: "Search tools";
