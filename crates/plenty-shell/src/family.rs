@@ -428,6 +428,46 @@ pub fn others(phone: &Phone) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// Opens another installed app at its start (Plenty Connect's "Open Plenty Notes").
+pub fn open_app(phone: &Phone, pkg: &str) -> Result<(), String> {
+    phone.with("the app couldn't be opened", |env, c| {
+        let pm = env
+            .call_method(
+                c,
+                "getPackageManager",
+                "()Landroid/content/pm/PackageManager;",
+                &[],
+            )?
+            .l()?;
+        let p = env.new_string(pkg)?;
+        let i = env
+            .call_method(
+                &pm,
+                "getLaunchIntentForPackage",
+                "(Ljava/lang/String;)Landroid/content/Intent;",
+                &[JValue::Object(&p)],
+            )?
+            .l()?;
+        if i.is_null() {
+            return Ok(());
+        }
+        // FLAG_ACTIVITY_NEW_TASK: started from the app's context
+        env.call_method(
+            &i,
+            "addFlags",
+            "(I)Landroid/content/Intent;",
+            &[JValue::Int(0x1000_0000)],
+        )?;
+        env.call_method(
+            c,
+            "startActivity",
+            "(Landroid/content/Intent;)V",
+            &[JValue::Object(&i)],
+        )?;
+        Ok(())
+    })
+}
+
 /// Another installed app's name on the phone ("Plenty Notes"), or None when it isn't there.
 pub fn app_label(phone: &Phone, pkg: &str) -> Option<String> {
     phone
