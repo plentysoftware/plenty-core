@@ -78,6 +78,22 @@ pub fn secret_from_pkcs8(pkcs8: &[u8]) -> Result<SecretKey, CryptoError> {
     SecretKey::from_pkcs8_der(pkcs8).map_err(|_| CryptoError::BadKey)
 }
 
+/// A private key as PKCS#8 DER (the Plenty Connect server's `keys.json` `boxKey.priv`, as Node's
+/// `privateKey.export({ type: 'pkcs8', format: 'der' })` keeps it; Node reads this back).
+///
+/// ```
+/// let s = plenty_crypto::keys::new_secret();
+/// let der = plenty_crypto::keys::pkcs8(&s).unwrap();
+/// assert_eq!(plenty_crypto::keys::secret_from_pkcs8(&der).unwrap().to_bytes(), s.to_bytes());
+/// ```
+pub fn pkcs8(secret: &SecretKey) -> Result<Vec<u8>, CryptoError> {
+    use p256::pkcs8::EncodePrivateKey;
+    secret
+        .to_pkcs8_der()
+        .map(|d| d.as_bytes().to_vec())
+        .map_err(|_| CryptoError::BadKey)
+}
+
 /// A new random P-256 key (a box's one-off key; a server's own key).
 ///
 /// ```
