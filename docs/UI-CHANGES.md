@@ -25,7 +25,8 @@ Also 14 Dec, the tool-screen pieces (Calculator handover §5.6): `TopBar` can ma
 2. **The Settings gear** (Standard §5.1, "always a gear"): it's now a plain six-tooth gear. The Standard could show it, so no app draws a spiky one.
 3. **Widget style** (layout sheet page 5): its choices are Match the app, Light, Dark.
 4. **Recycle bin** (layout sheet): the sub-page style above, and the word **Bring it back**.
-5. The Calculator handover's own list (its §12) still stands: an app's own top-bar icons (like History); Notifications hidden when an app has none, Permissions "hidden when the app needs none"; Calculator's exception in §19.6; Calculator's picker in §18; the listing's new tools at release.
+5. **A GitHub standard** (Declan, 14 December 2026): every app's GitHub page looking the same: the README's layout, the links, the help questions, the screenshots (Pixel 9a, true black, the same screens in the same order) and the wording. Plenty Core will draft a proposal from today's repos for the Standard's next version. Each release's own steps are in `docs/APP-RELEASE.md`.
+6. The Calculator handover's own list (its §12) still stands: an app's own top-bar icons (like History); Notifications hidden when an app has none, Permissions "hidden when the app needs none"; Calculator's exception in §19.6; Calculator's picker in §18; the listing's new tools at release.
 
 ## For the Plenty Apps chat (today's Kotlin apps)
 
