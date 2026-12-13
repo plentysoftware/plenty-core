@@ -7,7 +7,9 @@
 //!   cargo run -p plenty-sync --example plenty-check -- sync <folder> <collection>
 //!   cargo run -p plenty-sync --example plenty-check -- list <folder> <collection>
 //!   cargo run -p plenty-sync --example plenty-check -- restore <folder> <collection>
+//!   cargo run -p plenty-sync --example plenty-check -- delete <folder> <collection> <id>
 //!   cargo run -p plenty-sync --example plenty-check -- leave <folder>
+//!   cargo run -p plenty-sync --example plenty-check -- leave-server <folder>   (the test person leaves the server; their data goes)
 //!
 //! The folder holds this test app's store and its key. The key is in a file there because this is a computer, not a
 //! phone: a phone's key never leaves its Keystore. Prints counts and ids only.
@@ -179,6 +181,26 @@ fn main() {
             };
             let r = c.restore(&app).unwrap_or_else(|e| fail(e));
             println!("restored {}, failed {}", r.restored, r.failed);
+        }
+        "delete" => {
+            // deleted here, so the next sync deletes it on the server too (as an app's delete does)
+            let (_, s) = open(Path::new(&arg(1)));
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis() as i64)
+                .unwrap_or(0);
+            s.delete(&arg(2), &arg(3), now).unwrap_or_else(|e| fail(e));
+            println!("deleted {}", arg(3));
+        }
+        "leave-server" => {
+            // the test person leaves the server altogether, every device of theirs, and asks for their data to go
+            let (c, _) = open(Path::new(&arg(1)));
+            let at = c.leave_server(true).unwrap_or_else(|e| fail(e));
+            println!(
+                "left the server; the person and their data go {}",
+                at.map(|t| format!("at {t} (ms)"))
+                    .unwrap_or_else(|| "now".into())
+            );
         }
         "leave" => {
             let (c, _) = open(Path::new(&arg(1)));

@@ -27,7 +27,7 @@ _Rule 13 in CLAUDE.md: I decide and keep going; each decision here with its reas
 
 ## Held (waiting for Declan's go)
 
-- **For Declan:** Phase 2 is done when `plenty-check` joins your real server: make a QR code on its web page, then `cargo run -p plenty-sync --example plenty-check -- join '<link>' ~/plenty/check` (then `sync ~/plenty/check notes`). Needs you (sign-in).
+- 13 Dec, **Phase 2 against Declan's real server:** `plenty-check` joined (encrypted, key checked), synced a test record both ways in `pricetracker` (the test person's own), deleted it, then left the server altogether (`leave-server`, data to go). Restore found nothing to bring back (first install): not yet proven on the real server. The test person goes from the server on 12 January 2027 unless an admin removes them sooner.
 - **For Declan (phone settings):** click-test `samples/` (the Plenty sample app is on the Pixel 9a) with TalkBack on and the largest text; also scan a real code (pairing), Export and Import everything, Copy details on the crash note, the family door between a Rust app and a Kotlin one (I didn't touch your real apps), and **Voice Access and Switch Access**: Slint's buttons reach Android as clickable actions but not marked clickable (AccessKit), so those may skip them. I left the phone's settings alone.
 - Idea (after the move): the server's `not-yours` and `gone` answers to a phone renaming records carry no words (found writing `vectors/errors/`).
 
