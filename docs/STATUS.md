@@ -33,7 +33,7 @@
 
 ## Next
 
-1. **In flight (14 Dec), Declan's go on Calculator:** **0.10.0 (beta) released** (tag v0.10.0 at efcadc7, 0.9.0 folded in; all six screens jobs green). Next Core release 0.10.1: the glue's app icons, `region::currency_sign` and `currency_name`, `http::fetch`, the scrolling Dialog, and the screens check waiting for a slow start (two normal-screen runs failed on it); tag once run 49066775326 (cd11d74) is green. Calculator: milestone 1 and all eight of 0.20.4's tools run on the Pixel 9a (`plenty-calculator` branch `rust`; progress in its `docs/REWRITE.md`); the converter is next. Docs updated with every change.
+1. **In flight (14 Dec), Declan's go on Calculator:** **0.10.0 (beta) released** (tag v0.10.0 at efcadc7, 0.9.0 folded in; all six screens jobs green). Next Core release 0.10.1: the glue's app icons, `region::currency_sign` and `currency_name`, `http::fetch`, the scrolling Dialog, and the screens check waiting for a slow start (two normal-screen runs failed on it); tag once run 49066775326 (cd11d74) is green. Calculator (`plenty-calculator` branch `rust`, progress in its `docs/REWRITE.md`): on the Pixel 9a, the calculator, History, Switch to, Settings with its own pages, all eight tools, the converter with currency, the widget and tile (0.20.4's names), Your data's own file. Next: the shared export and import parts, Backups, colour picker, History's select, sideways keys, the new tools, the screens check, the takeover test. Docs updated with every change.
 
 ## Open questions
 
