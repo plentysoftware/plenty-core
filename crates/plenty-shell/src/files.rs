@@ -579,6 +579,79 @@ pub fn tick(phone: &Phone) {
     });
 }
 
+/// Opens one of Android's own settings pages: "accessibility", "notifications" (this app's) or "app" (this app's
+/// details, where its permissions are).
+pub fn open_system(phone: &Phone, page: &str) -> Result<(), String> {
+    let page = page.to_string();
+    phone.with_screen("that settings page couldn't be opened", |env, a| {
+        let pkg = env
+            .call_method(a, "getPackageName", "()Ljava/lang/String;", &[])?
+            .l()?;
+        let action = match page.as_str() {
+            "accessibility" => "android.settings.ACCESSIBILITY_SETTINGS",
+            "notifications" => "android.settings.APP_NOTIFICATION_SETTINGS",
+            _ => "android.settings.APPLICATION_DETAILS_SETTINGS",
+        };
+        let act = env.new_string(action)?;
+        let intent = env.new_object(
+            "android/content/Intent",
+            "(Ljava/lang/String;)V",
+            &[JValue::Object(&act)],
+        )?;
+        match page.as_str() {
+            "notifications" => {
+                let k = env.new_string("android.provider.extra.APP_PACKAGE")?;
+                env.call_method(
+                    &intent,
+                    "putExtra",
+                    "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;",
+                    &[JValue::Object(&k), JValue::Object(&pkg)],
+                )?;
+            }
+            "accessibility" => {}
+            _ => {
+                let s: String = env.get_string(&pkg.into())?.into();
+                let u = env.new_string(format!("package:{s}"))?;
+                let uri = env
+                    .call_static_method(
+                        "android/net/Uri",
+                        "parse",
+                        "(Ljava/lang/String;)Landroid/net/Uri;",
+                        &[JValue::Object(&u)],
+                    )?
+                    .l()?;
+                env.call_method(
+                    &intent,
+                    "setData",
+                    "(Landroid/net/Uri;)Landroid/content/Intent;",
+                    &[JValue::Object(&uri)],
+                )?;
+            }
+        }
+        env.call_method(
+            a,
+            "startActivity",
+            "(Landroid/content/Intent;)V",
+            &[JValue::Object(&intent)],
+        )?;
+        Ok(())
+    })
+}
+
+/// Hide from screenshots: the app's screens show blank in the recent apps view and in screenshots while `on`.
+pub fn secure_screen(phone: &Phone, on: bool) -> Result<(), String> {
+    phone.with_screen("Hide from screenshots couldn't be changed", |env, a| {
+        let cls = class(env, a, "org.plentysoftware.shell.PlentyScreen")?;
+        env.call_static_method(
+            &cls,
+            "secure",
+            "(Landroid/app/Activity;Z)V",
+            &[JValue::Object(a), JValue::Bool(u8::from(on))],
+        )?;
+        Ok(())
+    })
+}
+
 const DIR: &str = "vnd.android.document/directory";
 const DC: &str = "android/provider/DocumentsContract";
 

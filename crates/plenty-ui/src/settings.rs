@@ -922,14 +922,8 @@ pub fn privacy(lock_on: bool, lock_after_ms: i64, hide_screens: bool) -> Page {
 
 /// About: version (tap to copy), who made it, privacy, licence, source, what's new, credits.
 pub fn about(app: &App, licence: &str, credits: &[&str]) -> Page {
-    let mut credit_rows = vec![Row::Action {
-        title: w("plenty_about_fossify"),
-        info: Some(w("plenty_about_fossify_info")),
-        id: "fossify",
-        value: None,
-        danger: false,
-        icon: None,
-    }];
+    // a Rust app has none of Fossify's code, so Fossify isn't credited (Calculator handover §4 #14)
+    let mut credit_rows = Vec::new();
     credit_rows.extend(credits.iter().map(|c| Row::Note {
         text: (*c).to_string(),
     }));
