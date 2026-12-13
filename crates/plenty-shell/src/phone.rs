@@ -151,6 +151,29 @@ pub fn sdk(phone: &Phone) -> i32 {
         .unwrap_or(26)
 }
 
+/// The phone's region as two capital letters ("AU"), from its language setting (`Locale.getDefault().getCountry()`),
+/// for Format's defaults; None when the phone's language has no region.
+pub fn country(phone: &Phone) -> Option<String> {
+    phone
+        .with("the phone's region couldn't be read", |env, _| {
+            let locale = env
+                .call_static_method(
+                    "java/util/Locale",
+                    "getDefault",
+                    "()Ljava/util/Locale;",
+                    &[],
+                )?
+                .l()?;
+            let c = env
+                .call_method(&locale, "getCountry", "()Ljava/lang/String;", &[])?
+                .l()?;
+            let s: String = env.get_string(&jni::objects::JString::from(c))?.into();
+            Ok(s)
+        })
+        .ok()
+        .filter(|s| s.len() == 2 && s.chars().all(|c| c.is_ascii_uppercase()))
+}
+
 /// One of the app's own classes (androidx and the shell's included), through its class loader: on a native thread
 /// JNI's FindClass only sees Android's own.
 pub(crate) fn class<'a>(
