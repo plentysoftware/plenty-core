@@ -4,6 +4,11 @@
 //! Refused: `file://` links into the app's own storage (its data folder, and `Android/data/<app>` in shared storage),
 //! and `content://` links to any of the app's own providers.
 //!
+//! **Files handed in** (branch `wallet-core`; Wallet's .pkpass, PDF tickets, screenshots, backups and spreadsheets):
+//! [`handed`] gives the files the app was opened with (Open with, `ACTION_VIEW`; Share, `ACTION_SEND` and
+//! `ACTION_SEND_MULTIPLE`), each already through [`allowed`], with its type and name; [`read_handed`] reads one with a
+//! size limit ([`read_capped`]). Which types an app takes is its own manifest's `<intent-filter>`s (docs/SHELL.md).
+//!
 //! ```
 //! use plenty_shell::inbound::is_private_path;
 //! let roots = ["/data/user/0/org.plentysoftware.notes".to_string()];
@@ -12,7 +17,94 @@
 //! assert!(!is_private_path("org.plentysoftware.notes", &roots, "/sdcard/Download/a.zip"));
 //! ```
 
+use std::io::Read;
 use std::path::{Component, Path, PathBuf};
+
+/// The most files taken from one share (a share of 500 screenshots takes the first 20).
+pub const MAX_HANDED: usize = 20;
+
+/// One file another app handed in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Handed {
+    /// Its address (`content://…`, or an older app's `file://…`), already through [`allowed`].
+    pub address: String,
+    /// Its type as Android or the sending app gives it (`application/pdf`, `image/png`), lower case, or "".
+    pub mime: String,
+    /// Its name as shown (`boarding-pass.pkpass`), or the last part of its address.
+    pub name: String,
+}
+
+impl Handed {
+    /// The name's ending, lower case and without the dot ("pkpass"), or "".
+    ///
+    /// ```
+    /// use plenty_shell::inbound::Handed;
+    /// let h = Handed { address: "content://x/1".into(), mime: "".into(), name: "Flight.PKPASS".into() };
+    /// assert_eq!(h.ending(), "pkpass");
+    /// ```
+    pub fn ending(&self) -> String {
+        self.name
+            .rsplit_once('.')
+            .map(|(_, e)| e.to_ascii_lowercase())
+            .filter(|e| !e.is_empty() && e.len() <= 10)
+            .unwrap_or_default()
+    }
+}
+
+/// The last part of an address, as a name when the sending app gives none ("" when there's none).
+///
+/// ```
+/// use plenty_shell::inbound::name_from_address;
+/// assert_eq!(name_from_address("file:///sdcard/Download/ticket.pdf"), "ticket.pdf");
+/// assert_eq!(name_from_address("content://media/external/images/12?x=1"), "12");
+/// ```
+pub fn name_from_address(address: &str) -> String {
+    address
+        .split(['?', '#'])
+        .next()
+        .unwrap_or("")
+        .trim_end_matches('/')
+        .rsplit('/')
+        .next()
+        .filter(|n| !n.contains(':'))
+        .unwrap_or("")
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(200)
+        .collect()
+}
+
+/// Why a handed-in file couldn't be read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadProblem {
+    /// Bigger than the app takes.
+    TooBig,
+    /// Gone, refused or unreadable.
+    Unreadable,
+}
+
+impl ReadProblem {
+    /// What to tell the person.
+    pub fn words(self) -> &'static str {
+        match self {
+            ReadProblem::TooBig => "That file is too big to open here.",
+            ReadProblem::Unreadable => "Couldn't open that file.",
+        }
+    }
+}
+
+/// Everything `reader` gives, up to `max` bytes; [`ReadProblem::TooBig`] when there's more.
+pub fn read_capped(reader: &mut dyn Read, max: u64) -> Result<Vec<u8>, ReadProblem> {
+    let mut out = Vec::new();
+    reader
+        .take(max.saturating_add(1))
+        .read_to_end(&mut out)
+        .map_err(|_| ReadProblem::Unreadable)?;
+    if out.len() as u64 > max {
+        return Err(ReadProblem::TooBig);
+    }
+    Ok(out)
+}
 
 /// `path` with `.` and `..` worked out as written (no links followed).
 fn lexical(path: &str) -> String {
@@ -245,6 +337,172 @@ pub fn allowed_path(phone: &crate::phone::Phone, path: Option<&str>) -> bool {
     !is_private_path(&package, &roots(phone, &package), path)
 }
 
+#[cfg(target_os = "android")]
+mod handed_in {
+    use jni::objects::{JObject, JValue};
+    use jni::JNIEnv;
+
+    use super::{allowed, name_from_address, read_capped, Handed, ReadProblem, MAX_HANDED};
+    use crate::phone::Phone;
+
+    fn text(env: &mut JNIEnv<'_>, o: &JObject<'_>) -> jni::errors::Result<Option<String>> {
+        if o.is_null() {
+            return Ok(None);
+        }
+        let s = env
+            .call_method(o, "toString", "()Ljava/lang/String;", &[])?
+            .l()?;
+        if s.is_null() {
+            return Ok(None);
+        }
+        let s: String = env.get_string(&s.into())?.into();
+        Ok(Some(s))
+    }
+
+    /// The addresses (and the intent's own type) the app's screen was opened with.
+    fn addresses(phone: &Phone) -> (Vec<String>, String) {
+        phone
+            .with_screen("the files handed in couldn't be read", |env, a| {
+                let intent = env
+                    .call_method(a, "getIntent", "()Landroid/content/Intent;", &[])?
+                    .l()?;
+                if intent.is_null() {
+                    return Ok((Vec::new(), String::new()));
+                }
+                let action = env
+                    .call_method(&intent, "getAction", "()Ljava/lang/String;", &[])?
+                    .l()?;
+                let action = text(env, &action)?.unwrap_or_default();
+                let kind = env
+                    .call_method(&intent, "getType", "()Ljava/lang/String;", &[])?
+                    .l()?;
+                let kind = text(env, &kind)?.unwrap_or_default();
+                let mut out = Vec::new();
+                let stream = env.new_string("android.intent.extra.STREAM")?;
+                match action.as_str() {
+                    "android.intent.action.VIEW" => {
+                        let d = env
+                            .call_method(&intent, "getData", "()Landroid/net/Uri;", &[])?
+                            .l()?;
+                        out.extend(text(env, &d)?);
+                    }
+                    "android.intent.action.SEND" => {
+                        let d = env
+                            .call_method(
+                                &intent,
+                                "getParcelableExtra",
+                                "(Ljava/lang/String;)Landroid/os/Parcelable;",
+                                &[JValue::Object(&stream)],
+                            )?
+                            .l()?;
+                        out.extend(text(env, &d)?);
+                    }
+                    "android.intent.action.SEND_MULTIPLE" => {
+                        let list = env
+                            .call_method(
+                                &intent,
+                                "getParcelableArrayListExtra",
+                                "(Ljava/lang/String;)Ljava/util/ArrayList;",
+                                &[JValue::Object(&stream)],
+                            )?
+                            .l()?;
+                        if !list.is_null() {
+                            let n = env.call_method(&list, "size", "()I", &[])?.i()?;
+                            for i in 0..n.clamp(0, MAX_HANDED as i32) {
+                                let d = env
+                                    .call_method(
+                                        &list,
+                                        "get",
+                                        "(I)Ljava/lang/Object;",
+                                        &[JValue::Int(i)],
+                                    )?
+                                    .l()?;
+                                out.extend(text(env, &d)?);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+                Ok((out, kind))
+            })
+            .unwrap_or_default()
+    }
+
+    fn type_of(phone: &Phone, address: &str) -> Option<String> {
+        phone
+            .with("the file's type couldn't be read", |env, c| {
+                let s = env.new_string(address)?;
+                let u = env
+                    .call_static_method(
+                        "android/net/Uri",
+                        "parse",
+                        "(Ljava/lang/String;)Landroid/net/Uri;",
+                        &[JValue::Object(&s)],
+                    )?
+                    .l()?;
+                let cr = env
+                    .call_method(
+                        c,
+                        "getContentResolver",
+                        "()Landroid/content/ContentResolver;",
+                        &[],
+                    )?
+                    .l()?;
+                let t = env
+                    .call_method(
+                        &cr,
+                        "getType",
+                        "(Landroid/net/Uri;)Ljava/lang/String;",
+                        &[JValue::Object(&u)],
+                    )?
+                    .l()?;
+                text(env, &t)
+            })
+            .ok()
+            .flatten()
+    }
+
+    /// The files the app was opened with (Open with, Share, Share several), each through [`allowed`] (one into the
+    /// app's own storage or providers is left out), with its type and name; at most [`MAX_HANDED`]. Empty for a plain
+    /// open. Needs the app open.
+    pub fn handed(phone: &Phone) -> Vec<Handed> {
+        let (all, intent_type) = addresses(phone);
+        all.into_iter()
+            .filter(|a| {
+                let l = a.to_ascii_lowercase();
+                (l.starts_with("content://") || l.starts_with("file://")) && allowed(phone, Some(a))
+            })
+            .take(MAX_HANDED)
+            .map(|address| {
+                let mime = type_of(phone, &address)
+                    .unwrap_or_else(|| intent_type.clone())
+                    .to_ascii_lowercase();
+                let name = crate::files::display_name(phone, &address)
+                    .filter(|n| !n.trim().is_empty())
+                    .unwrap_or_else(|| name_from_address(&address));
+                Handed {
+                    address,
+                    mime,
+                    name,
+                }
+            })
+            .collect()
+    }
+
+    /// Reads a handed-in file, up to `max` bytes (Wallet: a .pkpass up to 10 MB, a PDF up to 30 MB).
+    pub fn read_handed(phone: &Phone, file: &Handed, max: u64) -> Result<Vec<u8>, ReadProblem> {
+        if !allowed(phone, Some(&file.address)) {
+            return Err(ReadProblem::Unreadable);
+        }
+        let mut f =
+            crate::files::open_read(phone, &file.address).map_err(|_| ReadProblem::Unreadable)?;
+        read_capped(&mut f, max)
+    }
+}
+
+#[cfg(target_os = "android")]
+pub use handed_in::{handed, read_handed};
+
 #[cfg(test)]
 #[allow(
     clippy::unwrap_used,
@@ -313,5 +571,37 @@ mod tests {
             dir.join("shared/innocent").to_str().unwrap()
         ));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn reading_with_a_limit() {
+        let data = vec![7u8; 1000];
+        assert_eq!(read_capped(&mut &data[..], 1000).unwrap().len(), 1000);
+        assert_eq!(read_capped(&mut &data[..], 999), Err(ReadProblem::TooBig));
+        assert_eq!(read_capped(&mut &data[..0], 0).unwrap(), Vec::<u8>::new());
+        struct Broken;
+        impl std::io::Read for Broken {
+            fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+                Err(std::io::Error::other("gone"))
+            }
+        }
+        assert_eq!(read_capped(&mut Broken, 10), Err(ReadProblem::Unreadable));
+    }
+
+    #[test]
+    fn names_and_endings() {
+        assert_eq!(name_from_address("content://"), "");
+        assert_eq!(
+            name_from_address("content://com.x/doc/a%20b.pdf"),
+            "a%20b.pdf"
+        );
+        let h = |n: &str| Handed {
+            address: String::new(),
+            mime: String::new(),
+            name: n.into(),
+        };
+        assert_eq!(h("pass.pkpasses").ending(), "pkpasses");
+        assert_eq!(h("noending").ending(), "");
+        assert_eq!(h("weird.").ending(), "");
     }
 }

@@ -1136,6 +1136,53 @@ export component SettingsList inherits VerticalLayout {
     }
 }
 
+// A chooser screen (Plenty Core 0.12.0, branch wallet-core; Wallet's "Add to your wallet"): the top bar with back and
+// the title, then groups of rows, each with its small label above ("From the card"), every row an accent icon, a name
+// and a line under it, then a note at the bottom in the quiet colour. The rows are a SettingsList's (made with
+// settings::make::chooser_row); tapped(section, row) as SettingsList's. No search and no header card, unlike a
+// Settings page.
+export component ChooserScreen inherits Rectangle {
+    in property <string> title;
+    in property <[SettingsSectionData]> sections;
+    in property <string> note;
+    // a message over the screen ("That's already in your wallet."), as SettingsPage's
+    in-out property <string> message;
+    callback go-back;
+    callback tapped(int, int);
+    background: PlentyTheme.page;
+    VerticalLayout {
+        TopBar {
+            title: root.title;
+            back: true;
+            go-back => { root.go-back(); }
+        }
+        ScrollView {
+            VerticalLayout {
+                alignment: start;
+                padding: PlentyTheme.gap;
+                padding-bottom: PlentyTheme.gap + PlentyTheme.inset-bottom;
+                spacing: PlentyTheme.gap;
+                SettingsList {
+                    sections: root.sections;
+                    tapped(s, r) => { root.tapped(s, r); }
+                }
+                if root.note != "": HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    Text { text: root.note; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                }
+            }
+        }
+    }
+    if root.message != "": Message {
+        text: root.message;
+        x: 12px;
+        width: root.width - 24px;
+        y: root.height - self.height - 12px - PlentyTheme.inset-bottom;
+        gone => { root.message = ""; }
+    }
+}
+
 export struct Point { title: string, body: string }
 
 // First open: one step at a time (plenty_ui::first_open gives the words). The app's icon on the first step, the

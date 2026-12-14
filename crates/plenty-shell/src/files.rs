@@ -26,6 +26,13 @@ pub enum Pick {
     /// A QR code, through the camera (joining Plenty Connect, pairing, Move): the words shown over the camera. The
     /// answer is the code's text.
     Code(String),
+    /// Any barcode, through the camera (Plenty Wallet's Scan the barcode): every format the scanner reads, with the
+    /// words shown over the camera. The answer is the format, a new line, and the text: read it with
+    /// [`crate::scan::Scanned::from_answer`].
+    Barcode(String),
+    /// Android 8 and 9's confirm-your-PIN screen, with its title and line: use [`crate::biometric::unlock`], which
+    /// picks this or the prompt by the phone's Android. The answer is "1" unlocked, "0" not, "-1" no screen lock.
+    Unlock(String, String),
     /// Another Plenty app's join-once screen (Plenty Connect's "Join all my apps"): its package, the join link and
     /// this phone's name. The answer is for [`plenty_sync::family::JoinOnce::from_answer`]; None when that app
     /// couldn't be started (too old for join-once).
@@ -92,6 +99,15 @@ pub fn pick(
             Pick::Code(prompt) => {
                 put_s(env, "kind", "code")?;
                 put_s(env, "prompt", prompt)?;
+            }
+            Pick::Barcode(prompt) => {
+                put_s(env, "kind", "barcode")?;
+                put_s(env, "prompt", prompt)?;
+            }
+            Pick::Unlock(title, subtitle) => {
+                put_s(env, "kind", "unlock")?;
+                put_s(env, "title", title)?;
+                put_s(env, "subtitle", subtitle)?;
             }
             Pick::Sound(kind, current) => {
                 put_s(env, "kind", "sound")?;
@@ -774,8 +790,10 @@ fn settings_page(page: &str, sdk: i32) -> (&'static str, bool, Option<String>) {
     }
 }
 
-/// Hide from screenshots: the app's screens show blank in the recent apps view and in screenshots while `on`.
+/// Hide from screenshots: the app's screens show blank in the recent apps view and in screenshots while `on`. A
+/// screen kept secure by [`crate::screen::secure_while`] (an ID card) stays secure while it's open, whatever this says.
 pub fn secure_screen(phone: &Phone, on: bool) -> Result<(), String> {
+    let on = crate::screen::note_setting(on);
     phone.with_screen("Hide from screenshots couldn't be changed", |env, a| {
         let cls = class(env, a, "org.plentysoftware.shell.PlentyScreen")?;
         env.call_static_method(

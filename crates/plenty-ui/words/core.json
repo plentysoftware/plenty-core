@@ -21,6 +21,7 @@
     "plenty_core_move_earlier": "Move earlier",
     "plenty_core_move_later": "Move later",
     "plenty_core_selected": "Selected",
+    "plenty_core_named_selected": "%1$s, selected",
     "plenty_core_place": "%1$s of %2$s",
     "plenty_core_moved_to": "Moved to %1$s of %2$s",
     "plenty_core_pin_named": "Pin %1$s",

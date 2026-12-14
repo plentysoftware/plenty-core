@@ -47,6 +47,15 @@ pub mod screen;
 /// Rough location, once, while the app is open (the choosing is plain Rust; the asking is Android's).
 pub mod location;
 
+/// Scanning any barcode with the camera: the scanner's answer, format and text.
+pub mod scan;
+
+/// PDF pages as pictures, through Android's own `PdfRenderer`.
+pub mod pdf;
+
+/// Launcher shortcuts with their own icons, and pinning one to the home screen.
+pub mod shortcut;
+
 /// What the shell needs from Android, in Rust, through JNI.
 #[cfg(target_os = "android")]
 pub mod android;

@@ -70,7 +70,12 @@ public class PlentyReminder extends BroadcastReceiver {
             default: {
                 String id = intent.getStringExtra("id");
                 if (id == null && intent.getData() != null) id = intent.getData().getSchemeSpecificPart();
-                if (id == null || id.isEmpty()) return;
+                if (id == null || id.isEmpty()) {
+                    // an alarm the older app set with nothing in it (Wallet 0.20.4's PassAlarmReceiver): set the
+                    // plan again, and Rust plans the next one
+                    reset(c, "older");
+                    return;
+                }
                 String word = action.substring(action.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
                 if (REMIND.equals(action) || "due".equals(word)) {
                     if (!due(c, id)) tell(c, "older", id + "\u001f" + word, 0);
@@ -278,6 +283,17 @@ public class PlentyReminder extends BroadcastReceiver {
                 JSONObject btn = buttons.optJSONObject(i);
                 if (btn == null) continue;
                 String id = btn.optString("id");
+                String place = btn.optString("open");
+                if (!place.isEmpty()) {
+                    // a button that opens the app at a place (Wallet's Show pass)
+                    Intent o = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+                    if (o == null) continue;
+                    o.putExtra("plenty_open", place).setData(Uri.fromParts("plentyremind", r.optString("id") + "/" + i, null));
+                    PendingIntent po = PendingIntent.getActivity(c, note * 8 + i, o,
+                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                    b.addAction(new Notification.Action.Builder(Icon.createWithResource(c, icon), btn.optString("label"), po).build());
+                    continue;
+                }
                 Intent t = new Intent(c, PlentyNotice.class).setAction("org.plentysoftware.shell.NOTICE." + note + "." + id)
                     .putExtra("action", id).putExtra("note", note);
                 PendingIntent pi = PendingIntent.getBroadcast(c, note * 8 + i, t,

@@ -10,7 +10,7 @@ import com.journeyapps.barcodescanner.ScanIntentResult;
 import com.journeyapps.barcodescanner.ScanOptions;
 
 /**
- * Android's own pickers (a file to open, a file to make, a folder) and the camera for a QR code, whose answer only comes back to an activity: Rust
+ * Android's own pickers (a file to open, a file to make, a folder) and the camera for a QR code or any barcode, whose answer only comes back to an activity: Rust
  * starts this with the kind of pick, and this hands the chosen address (or nothing) straight back to Rust. No logic
  * here (docs/SHELL.md).
  */
@@ -41,6 +41,19 @@ public final class PlentyPick extends Activity {
             ScanOptions o = new ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
                 .setPrompt(in.getStringExtra("prompt")).setBeepEnabled(false).setOrientationLocked(false);
             i = o.createScanIntent(this);
+        } else if ("barcode".equals(kind)) {
+            // any barcode (Plenty Wallet): every format the scanner reads, as Wallet 0.20.4 scanned
+            ScanOptions o = new ScanOptions().setPrompt(in.getStringExtra("prompt")).setBeepEnabled(false)
+                .setOrientationLocked(false);
+            i = o.createScanIntent(this);
+        } else if ("unlock".equals(kind)) {
+            // unlocking one thing on Android 8 and 9: the phone's own confirm-your-PIN screen
+            android.app.KeyguardManager km = getSystemService(android.app.KeyguardManager.class);
+            i = km == null ? null : km.createConfirmDeviceCredentialIntent(in.getStringExtra("title"), in.getStringExtra("subtitle"));
+            if (i == null) {
+                answer("-1");
+                return;
+            }
         } else if ("joinonce".equals(kind)) {
             // another Plenty app's join-once screen (the Kotlin Plenty Connect's "Join all my apps")
             i = new Intent("org.plentysoftware.connect.JOIN_ONCE").setPackage(in.getStringExtra("package"))
@@ -84,6 +97,18 @@ public final class PlentyPick extends Activity {
         super.onActivityResult(code, result, data);
         if ("code".equals(kind)) {
             answer(ScanIntentResult.parseActivityResult(result, data).getContents());
+            return;
+        }
+        if ("barcode".equals(kind)) {
+            // the format's name, a new line, then the text (plenty_shell::scan::Scanned::from_answer)
+            ScanIntentResult r = ScanIntentResult.parseActivityResult(result, data);
+            String text = r.getContents();
+            String format = r.getFormatName();
+            answer(text == null || format == null ? null : format + "\n" + text);
+            return;
+        }
+        if ("unlock".equals(kind)) {
+            answer(result == RESULT_OK ? "1" : "0");
             return;
         }
         if ("joinonce".equals(kind)) {
