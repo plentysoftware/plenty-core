@@ -1,11 +1,17 @@
 [package]
 name = "plenty-shell"
-description = "The one shared layer that reaches the phone's system: the Keystore key, and (next) notifications, background work, pickers and the family door."
+description = "The one shared layer that reaches the phone's system: the Keystore key, notifications, background work, pickers, the family door, alarms, ringing, speech and the calendar."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
+
+# The alarms' plan, the voices and the calendar come and go as JSON (the shell's Java reads and writes it with Android's
+# own org.json); the same serde the other crates use.
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [target.'cfg(target_os = "android")'.dependencies]
 plenty-crypto = { path = "../plenty-crypto" }

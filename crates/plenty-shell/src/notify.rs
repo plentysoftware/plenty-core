@@ -181,6 +181,252 @@ pub fn allowed(phone: &Phone) -> bool {
         .unwrap_or(false)
 }
 
+/// How much a channel interrupts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Importance {
+    /// Only in the list, no icon in the status bar.
+    Min,
+    /// In the status bar, no sound.
+    Low,
+    /// A sound (if the channel has one).
+    Default,
+    /// A sound and at the top of the screen (ringing alarms: with a full-screen notification, over the lock screen).
+    High,
+}
+
+impl Importance {
+    /// Android's number (`NotificationManager.IMPORTANCE_MIN` and the others).
+    pub fn android(self) -> i32 {
+        match self {
+            Importance::Min => 1,
+            Importance::Low => 2,
+            Importance::Default => 3,
+            Importance::High => 4,
+        }
+    }
+}
+
+/// A notification channel, made with [`make_channel`]. Keep a rewritten app's channel ids (Clock: `ringing`,
+/// `timers`, `upcoming`, `bedtime`, `missed`, `intervals`, `readout`), so the choices people made in Android's
+/// settings carry across. Android keeps a channel's sound, vibration and importance as first made: later changes
+/// only rename it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Channel {
+    /// Its id.
+    pub id: String,
+    /// Its name in Android's settings.
+    pub name: String,
+    /// How much it interrupts.
+    pub importance: Importance,
+    /// Android's own notification sound (off for ringing, which plays its own on the alarm stream).
+    pub sound: bool,
+    /// Android's own vibration (off for ringing, which vibrates its own pattern).
+    pub vibrate: bool,
+    /// Asks to come through Do Not Disturb (Android lets the person decide).
+    pub bypass_dnd: bool,
+    /// Shows in full on the lock screen.
+    pub public: bool,
+    /// A dot on the app's icon.
+    pub badge: bool,
+}
+
+impl Channel {
+    /// A channel with Android's usual sound and vibration, private on the lock screen, with a dot.
+    pub fn new(id: &str, name: &str, importance: Importance) -> Channel {
+        Channel {
+            id: id.into(),
+            name: name.into(),
+            importance,
+            sound: true,
+            vibrate: true,
+            bypass_dnd: false,
+            public: false,
+            badge: true,
+        }
+    }
+
+    /// The ringing channel as the Kotlin Clock made it: high, silent and still (the ringing service plays and
+    /// vibrates itself), through Do Not Disturb, shown in full on the lock screen.
+    pub fn ringing(id: &str, name: &str) -> Channel {
+        Channel {
+            sound: false,
+            vibrate: false,
+            bypass_dnd: true,
+            public: true,
+            badge: false,
+            ..Channel::new(id, name, Importance::High)
+        }
+    }
+}
+
+/// Makes (or renames) a channel with all its settings.
+pub fn make_channel(phone: &Phone, ch: &Channel) -> Result<(), String> {
+    phone.with("the notification channel couldn't be made", |env, c| {
+        let nm = manager(env, c)?;
+        let (i, n) = (env.new_string(&ch.id)?, env.new_string(&ch.name)?);
+        let nc = env.new_object(
+            "android/app/NotificationChannel",
+            "(Ljava/lang/String;Ljava/lang/CharSequence;I)V",
+            &[
+                JValue::Object(&i),
+                JValue::Object(&n),
+                JValue::Int(ch.importance.android()),
+            ],
+        )?;
+        if !ch.sound {
+            env.call_method(
+                &nc,
+                "setSound",
+                "(Landroid/net/Uri;Landroid/media/AudioAttributes;)V",
+                &[
+                    JValue::Object(&JObject::null()),
+                    JValue::Object(&JObject::null()),
+                ],
+            )?;
+        }
+        env.call_method(
+            &nc,
+            "enableVibration",
+            "(Z)V",
+            &[JValue::Bool(u8::from(ch.vibrate))],
+        )?;
+        env.call_method(
+            &nc,
+            "setBypassDnd",
+            "(Z)V",
+            &[JValue::Bool(u8::from(ch.bypass_dnd))],
+        )?;
+        env.call_method(
+            &nc,
+            "setShowBadge",
+            "(Z)V",
+            &[JValue::Bool(u8::from(ch.badge))],
+        )?;
+        // Notification.VISIBILITY_PUBLIC and VISIBILITY_PRIVATE
+        let vis = i32::from(ch.public);
+        env.call_method(&nc, "setLockscreenVisibility", "(I)V", &[JValue::Int(vis)])?;
+        env.call_method(
+            &nm,
+            "createNotificationChannel",
+            "(Landroid/app/NotificationChannel;)V",
+            &[JValue::Object(&nc)],
+        )?;
+        Ok(())
+    })
+}
+
+/// Whether the person has blocked this channel in Android's settings, or its group, or all the app's notifications
+/// (for Clock's warning card). A channel not made yet isn't blocked.
+pub fn channel_blocked(phone: &Phone, id: &str) -> bool {
+    if !allowed(phone) {
+        return true;
+    }
+    phone
+        .with("the notification channel couldn't be checked", |env, c| {
+            let nm = manager(env, c)?;
+            let i = env.new_string(id)?;
+            let ch = env
+                .call_method(
+                    &nm,
+                    "getNotificationChannel",
+                    "(Ljava/lang/String;)Landroid/app/NotificationChannel;",
+                    &[JValue::Object(&i)],
+                )?
+                .l()?;
+            if ch.is_null() {
+                return Ok(false);
+            }
+            // NotificationManager.IMPORTANCE_NONE
+            if env.call_method(&ch, "getImportance", "()I", &[])?.i()? == 0 {
+                return Ok(true);
+            }
+            let group = env
+                .call_method(&ch, "getGroup", "()Ljava/lang/String;", &[])?
+                .l()?;
+            if group.is_null() {
+                return Ok(false);
+            }
+            let g = env
+                .call_method(
+                    &nm,
+                    "getNotificationChannelGroup",
+                    "(Ljava/lang/String;)Landroid/app/NotificationChannelGroup;",
+                    &[JValue::Object(&group)],
+                )?
+                .l()?;
+            if g.is_null() {
+                return Ok(false);
+            }
+            env.call_method(&g, "isBlocked", "()Z", &[])?.z()
+        })
+        .unwrap_or(false)
+}
+
+/// The alarm volume: (now, most), in the phone's volume steps (`AudioManager` on the alarm stream). 0 means alarms
+/// would ring silently (Clock's warning card).
+pub fn alarm_volume(phone: &Phone) -> (i32, i32) {
+    phone
+        .with("the alarm volume couldn't be read", |env, c| {
+            let name = env.new_string("audio")?;
+            let am = env
+                .call_method(
+                    c,
+                    "getSystemService",
+                    "(Ljava/lang/String;)Ljava/lang/Object;",
+                    &[JValue::Object(&name)],
+                )?
+                .l()?;
+            // AudioManager.STREAM_ALARM
+            let now = env
+                .call_method(&am, "getStreamVolume", "(I)I", &[JValue::Int(4)])?
+                .i()?;
+            let most = env
+                .call_method(&am, "getStreamMaxVolume", "(I)I", &[JValue::Int(4)])?
+                .i()?;
+            Ok((now, most))
+        })
+        .unwrap_or((0, 0))
+}
+
+/// Whether battery saving may hold the app back (it isn't on Android's "unrestricted" list).
+pub fn battery_restricted(phone: &Phone) -> bool {
+    phone
+        .with("battery saving couldn't be checked", |env, c| {
+            let name = env.new_string("power")?;
+            let pm = env
+                .call_method(
+                    c,
+                    "getSystemService",
+                    "(Ljava/lang/String;)Ljava/lang/Object;",
+                    &[JValue::Object(&name)],
+                )?
+                .l()?;
+            let pkg = env
+                .call_method(c, "getPackageName", "()Ljava/lang/String;", &[])?
+                .l()?;
+            Ok(!env
+                .call_method(
+                    &pm,
+                    "isIgnoringBatteryOptimizations",
+                    "(Ljava/lang/String;)Z",
+                    &[JValue::Object(&pkg)],
+                )?
+                .z()?)
+        })
+        .unwrap_or(false)
+}
+
+/// Asks Android to let the app run unrestricted by battery saving (its own question, when the app declares
+/// `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`; else Android's battery list). Needs the app open.
+pub fn open_battery_page(phone: &Phone) -> Result<(), String> {
+    crate::files::open_system(phone, "battery")
+}
+
+/// Opens Android's settings for one of the app's channels. Needs the app open.
+pub fn open_channel_page(phone: &Phone, id: &str) -> Result<(), String> {
+    crate::files::open_system(phone, &format!("channel:{id}"))
+}
+
 /// Called by `PlentyNotice` when a button is tapped: hands it to the app.
 // The name Android's JNI looks for. Reviewed (docs/SHELL.md "PlentyNotice.action"): only reads what JNI hands it, and
 // calls the app's handler, which its generated stub defines with exactly this signature.

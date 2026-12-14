@@ -25,6 +25,14 @@ _Guide §12. The shell holds no logic and no words; it passes things through. Ea
 | `phone::country` | The phone's region from its language setting (`Locale.getDefault().getCountry()`), two capital letters, for Format's defaults (0.10.3) | Android's locale is Java's |
 | `biometric::ask` | Android's own fingerprint prompt (`BiometricPrompt`, Android 9 and newer) for App lock, through the shell's helper `PlentyBiometric`; one answer: recognised, cancelled, or none set up (0.10.3) | Android's prompt, reached only through Java |
 | `secret` | The backup password, sealed by a Keystore AES key that never leaves the Keystore and kept in the app's own preferences, exactly as the Kotlin `PlentyBackupLock` keeps it (alias and file `plenty_backup_password` in `plenty_backup_lock`; 12-byte IV then AES-GCM), so a password set by an old app carries over; through the shell's helper `PlentySecret` (0.10.3) | The Keystore is Android's, reached only through Java |
+| `alarm` | Alarms (the `clock-shell` branch, for Plenty Clock): `plan` (every ring at once), `set`, `cancel`, `planned`, `exact_allowed`, `open_exact_page`, `next_shown`. Each `alarm::Ring` carries everything needed to ring it (its id and time, words, sound, fade, vibration waveform, "Stop ringing after", flip and shake, colours, channel, the place the status bar's alarm opens). The shell's receiver `PlentyAlarm` keeps the plan as `plenty_rings.json` in device-protected storage (the only writer, under one lock), sets each ring with `AlarmManager.setAlarmClock` (as close as Android allows when exact alarms aren't allowed), and when one fires starts the ringing first, takes it out of the plan, then hands `Event::Fired` to the app. On `LOCKED_BOOT_COMPLETED`, `BOOT_COMPLETED`, `TIME_SET`, `TIMEZONE_CHANGED`, `MY_PACKAGE_REPLACED` and a change to exact alarms it sets every ring again from the file alone (a ring up to 5 minutes late still rings; older ones are handed over as `Event::Missed` and dropped), then hands `Event::Reset`. Every event (fired, missed, reset, Stop, Snooze, timed out, volume key, flip, shake, speech done) goes to the app's optional `alarm` hook in `app_hooks!`. An intent from an older app with an `id` extra rings the planned ring with that id | Android only fires alarms and boot news to a receiver it starts itself, before the app's Rust has started and before the first unlock |
+| `device` | Device-protected storage: `dir`, `read`, `write` (whole, through a new file), `remove`, `values`/`save_values` (a small `KeyValues` JSON file), `move_in` (from the usual folder, once unlocked), `unlocked` (`UserManager.isUserUnlocked`). Plain file names only (`plain_name`). Clock keeps its small settings and `alarms-locked.json` here | The device-protected context is Android's |
+| `ring` | Ringing: `start` (ring now: a timer, a test), `stop`, `ringing` (the id ringing now), `full_screen_allowed`, `open_full_screen_page`. The shell's foreground service `PlentyRing` (system exempted, and media playback) plays on the alarm stream at the alarm volume (`USAGE_ALARM`: through Do Not Disturb, whatever the media volume), fading in from `fade_from` (never under 0.05, `Ring::volume_at`), looping; if the sound can't play: the phone's alarm sound, the default alarm and ringtone addresses, the phone's own alarm sound files (readable before the first unlock), then a beep from `ToneGenerator`. It vibrates the ring's waveform (`USAGE_ALARM`), holds a wake lock, watches flips and shakes (the Kotlin's thresholds), stops the sound and vibration only when "Stop ringing after" runs out, and shows a full-screen notification (with Snooze and Stop) that opens the shell's plain ringing screen `PlentyRingScreen` over the lock screen: the ring's title, the time, its line, Snooze and Stop, in its colours; volume keys go to the app, Back doesn't stop it. With `app_screen` (and unlocked since the start) the notification opens the app at `ringing` instead. Stop and Snooze stop the ringing before the app hears of them, so Stop always stops | Android only plays through a service it runs, and only shows a screen over the lock screen from a full-screen notification |
+| `speech` | Reading aloud: `voices` (the phone's, waiting up to 5 s for the engine; not on Android's main thread), `best_voice` (the Kotlin Clock's choice), `speak` (`Reading`: lines, voice, speed 0.5 to 2, pause, channel, title, Stop words), `stop`, `speaking`. The shell's foreground service `PlentySpeak` (media playback) with a "Stop reading" notification; `Event::SpeechDone` when it ends | Text-to-speech is an Android service reached through Java listeners |
+| `sound` | `pick_sound` (Android's sound picker: alarm, notification or ringtone sounds, the phone's default offered, silence not) and `pick_sound_file` (an audio file, kept readable after a restart), each giving the address and title, through `PlentyPick`; `title`; `default_alarm` | Android's pickers answer only an activity |
+| `calendar` | Reading the phone's calendars, read-only, with `READ_CALENDAR` (`allowed`, `ask`): `calendars`, `events` (between two times, one calendar or every shown one, declined ones left out), `next` (two weeks ahead: the next timed event, else the next all-day one, as the Kotlin Clock), `days_with_events` (a holidays calendar's days), `today`. The shell's `PlentyCalendar` hands JSON; the choosing and the day maths are plain Rust, tested on the computer. Titles never go to the log | The calendar store is a content provider |
+| `screen` | `keep_on`, `brightness` (the window's, 0.01 to 1, or the phone's), `over_lock` (show over the lock screen and turn it on), through `PlentyScreen`. The screen saver: the shell's `PlentyDream` opens the app at the manifest's `org.plentysoftware.dream_open` place (else `nightstand`) | Window settings change only on the screen's thread; Android runs a screen saver only as a `DreamService` |
+| `notify::make_channel`, `channel_blocked`, `alarm_volume`, `battery_restricted`, `open_battery_page`, `open_channel_page` | A channel with all its settings (`Channel::ringing`: high, silent, still, through Do Not Disturb, public, as the Kotlin Clock's); whether a channel (or its group, or the app's notifications) is blocked; the alarm volume and its most; whether battery saving may hold the app back, and Android's question or list. `files::open_system` gains `channel:<id>`, `exact_alarms`, `full_screen`, `battery` and `dream` | |
 | `android::KeystoreKey` | The Android Keystore, through JNI: make a P-256 signing key (`plenty-connect-<app>`, the same alias the Kotlin `ConnectKeys` uses), give its public half, sign, forget | The private key must never leave the Keystore (rule 5); only the Keystore can make and use it. Same alias, so a rewritten app keeps its key (rule 12) |
 
 ## Reviewed `unsafe`
@@ -42,6 +50,7 @@ _Guide §12. The shell holds no logic and no words; it passes things through. Ea
 | `notify.rs`, `Java_org_plentysoftware_shell_PlentyNotice_action` | `#[no_mangle]` entry, and calling the app's `plenty_notification_action` | The name JNI looks for; it only reads what JNI hands it; the app's stub defines the handler with exactly this signature |
 | `biometric.rs`, `Java_org_plentysoftware_shell_PlentyBiometric_answered` | `#[no_mangle]` entry | The name JNI looks for; it only reads the numbers JNI hands it |
 | `pickers.rs`, `Java_org_plentysoftware_shell_PlentyPickers_datePicked`, `timePicked` | `#[no_mangle]` entries | The names JNI looks for; they only read the numbers JNI hands them |
+| `alarm.rs`, `Java_org_plentysoftware_shell_PlentyAlarm_event` | `#[no_mangle]` entry, and calling the app's `plenty_alarm_event` | The name JNI looks for; it only reads the strings and number JNI hands it (an unknown kind is dropped); the app's stub defines the hook with exactly this signature (`app_hooks!` gives `alarm::none` when the app has no alarms) |
 | `background.rs`, `Java_org_plentysoftware_shell_PlentyWorker_run` | `#[no_mangle]` entry, and calling the app's `plenty_background_job` | The name JNI looks for; it only reads what JNI hands it; the app's generated stub defines the job runner with exactly this signature |
 
 ## Still to build (outline, 13 December 2026)
@@ -64,3 +73,60 @@ Only reads the widget id and the tapped key JNI hands it, makes the `Phone` from
 **Which phone and which install (for Plenty Connect):** `phone::group` reads Android's ID for the signing key (`Settings.Secure.ANDROID_ID`) and hashes it as the Kotlin `Connect.group` does (`plenty_sync::identity::group_for`), so every Plenty app on a phone, Kotlin or Rust, shows as one device. `phone::install` keeps the install id in the no-backup folder under the Kotlin file name `plenty_connect_install`, so an app that replaces a Kotlin one keeps its install.
 
 **Other apps' names and icons (for Plenty Connect's list of the Plenty apps on the phone):** `family::app_label` and `family::app_icon` through the shell's `PlentyAppInfo` (Java: `PackageManager.getApplicationLabel` and the icon drawn to premultiplied RGBA pixels), only for packages the manifest's `<queries>` lists. `Pick::JoinOnce` starts another app's join-once screen for a result, through `PlentyPick`.
+
+
+## Alarms and ringing: what an app adds (the `clock-shell` branch)
+
+Nothing here is in the shell's own manifest, so Calculator and the other apps gain no permission and no part they don't use. An app that rings (Clock) adds these to its manifest, and `alarm: <its handler>` to `app_hooks!`. The receiver, the ringing service and the plain ringing screen are direct-boot aware: they work before the first unlock, so the app's `alarm` hook must then keep to `device` storage (`device::unlocked` says when).
+
+```xml
+<uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+<uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+<uses-permission android:name="android.permission.WAKE_LOCK" />
+<uses-permission android:name="android.permission.VIBRATE" />
+<!-- only for calendar reading -->
+<uses-permission android:name="android.permission.READ_CALENDAR" />
+<!-- only to ask to run unrestricted by battery saving -->
+<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+<queries>
+    <!-- the phone's voices, for reading aloud -->
+    <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+</queries>
+<application>
+    <receiver android:name="org.plentysoftware.shell.PlentyAlarm" android:directBootAware="true" android:exported="false">
+        <intent-filter>
+            <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+            <action android:name="android.intent.action.BOOT_COMPLETED" />
+            <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            <action android:name="android.intent.action.TIME_SET" />
+            <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+        </intent-filter>
+    </receiver>
+    <service android:name="org.plentysoftware.shell.PlentyRing" android:directBootAware="true" android:exported="false"
+        android:foregroundServiceType="systemExempted|mediaPlayback" />
+    <activity android:name="org.plentysoftware.shell.PlentyRingScreen" android:directBootAware="true"
+        android:exported="false" android:excludeFromRecents="true" android:launchMode="singleInstance"
+        android:showWhenLocked="true" android:turnScreenOn="true" android:taskAffinity="${applicationId}.ringing"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+    <service android:name="org.plentysoftware.shell.PlentySpeak" android:exported="false"
+        android:foregroundServiceType="mediaPlayback" />
+    <service android:name="org.plentysoftware.shell.PlentyDream" android:exported="true" android:label="@string/app_name"
+        android:permission="android.permission.BIND_DREAM_SERVICE">
+        <intent-filter>
+            <action android:name="android.service.dreams.DreamService" />
+            <category android:name="android.intent.category.DEFAULT" />
+        </intent-filter>
+        <meta-data android:name="org.plentysoftware.dream_open" android:value="nightstand" />
+    </service>
+</application>
+```
+
+**Kept names.** `PlentyAlarm`, `PlentyRing`, `PlentyRingScreen` and `PlentyDream` aren't final, and the shell finds whichever of the app's declared parts is one of them (`PlentyParts`), so a rewritten app that must keep an older name declares a one-line subclass instead: Clock's `org.plentysoftware.clock.AlarmReceiver` (alarms the Kotlin app set still point at it; their `id` extra rings the planned ring of that id, and a ring already ringing isn't started twice) and `org.plentysoftware.clock.NightstandDream` (the person's screen-saver choice points at it). Its channel ids stay the Kotlin's (`ringing`, `readout`, `missed` and the rest), made with `notify::make_channel`.
+
+**Proved on the Pixel 9a (14 December 2026, the sample's `src/alarms.rs`, opened from adb with `--es plenty_open alarm:120` and the rest):** an alarm two minutes ahead rang with the app's process killed and the screen off, on time to the second: the screen turned on with `PlentyRingScreen` over the lock screen, the sound played on `USAGE_ALARM` and the vibration as an alarm; a volume key reached the app's hook, which stopped it. With Do Not Disturb on and the media volume at 0 it rang the same. After `adb reboot`, with the phone still locked (`RUNNING_LOCKED`), `PlentyAlarm` set the ring again on `LOCKED_BOOT_COMPLETED`, the app's hook ran and read device storage, and the ring rang on time over the lock screen; the phone's chosen alarm sound couldn't be read before the unlock, so the next sound in the list played (never silent). Stop on the screen stopped it.

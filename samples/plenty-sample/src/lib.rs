@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+mod alarms;
 mod connect;
 mod moving;
 mod pairing;
@@ -451,6 +452,10 @@ fn android_main(app: slint::android::AndroidApp) {
             {
                 p.log(&format!("opened at {place}"));
                 w.set_message(format!("Opened at: {place}").into());
+                // the shell's Clock pieces, tried out from adb (src/alarms.rs)
+                if let Some(phone) = system::phone() {
+                    alarms::try_out(phone, &place);
+                }
             }
         }
         // the sample's shortcut, set from code as the Kotlin apps do
@@ -491,4 +496,5 @@ plenty_shell::app_hooks! {
     door: system::door,
     notification: system::notice,
     widget: system::widget_view,
+    alarm: alarms::event,
 }

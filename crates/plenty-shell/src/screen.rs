@@ -1,0 +1,89 @@
+//! The screen (docs/SHELL.md "Screen saver and the screen"): keep it on, set the app window's brightness, and show
+//! the app over the lock screen (Clock's nightstand and its own ringing screen). Window settings change only on the
+//! screen's own thread, so each goes through the shell's small `PlentyScreen`. The phone's screen saver is the
+//! shell's `PlentyDream`, which opens the app at its nightstand place.
+
+/// Android's window brightness for `level`: None follows the phone's own setting (-1); a level is kept between 0.01
+/// (darkest that still shows) and 1.
+pub fn brightness_value(level: Option<f32>) -> f32 {
+    match level {
+        Some(l) if l.is_finite() => l.clamp(0.01, 1.0),
+        Some(_) => 0.01,
+        None => -1.0,
+    }
+}
+
+#[cfg(target_os = "android")]
+mod android {
+    use jni::objects::JValue;
+
+    use super::brightness_value;
+    use crate::phone::{class, Phone};
+
+    const SCREEN: &str = "org.plentysoftware.shell.PlentyScreen";
+
+    fn call(
+        phone: &Phone,
+        what: &str,
+        method: &str,
+        sig: &str,
+        arg: JValue<'_, '_>,
+    ) -> Result<(), String> {
+        phone.with_screen(what, |env, a| {
+            let cls = class(env, a, SCREEN)?;
+            env.call_static_method(&cls, method, sig, &[JValue::Object(a), arg])?;
+            Ok(())
+        })
+    }
+
+    /// Keeps the screen on while the app shows (`FLAG_KEEP_SCREEN_ON`), or lets it sleep again.
+    pub fn keep_on(phone: &Phone, on: bool) -> Result<(), String> {
+        call(
+            phone,
+            "the screen couldn't be kept on",
+            "keepOn",
+            "(Landroid/app/Activity;Z)V",
+            JValue::Bool(u8::from(on)),
+        )
+    }
+
+    /// The app window's brightness, 0.01 to 1, while it shows; None to follow the phone again.
+    pub fn brightness(phone: &Phone, level: Option<f32>) -> Result<(), String> {
+        call(
+            phone,
+            "the brightness couldn't be set",
+            "brightness",
+            "(Landroid/app/Activity;F)V",
+            JValue::Float(brightness_value(level)),
+        )
+    }
+
+    /// Shows the app over the lock screen and turns the screen on (`setShowWhenLocked`, `setTurnScreenOn`), or
+    /// stops. For the nightstand and a ringing screen only: turn it off again when they close.
+    pub fn over_lock(phone: &Phone, on: bool) -> Result<(), String> {
+        call(
+            phone,
+            "the app couldn't show over the lock screen",
+            "overLock",
+            "(Landroid/app/Activity;Z)V",
+            JValue::Bool(u8::from(on)),
+        )
+    }
+}
+
+#[cfg(target_os = "android")]
+pub use android::{brightness, keep_on, over_lock};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn brightness_levels() {
+        assert_eq!(brightness_value(None), -1.0);
+        assert_eq!(brightness_value(Some(0.0)), 0.01);
+        assert_eq!(brightness_value(Some(0.4)), 0.4);
+        assert_eq!(brightness_value(Some(3.0)), 1.0);
+        assert_eq!(brightness_value(Some(f32::NAN)), 0.01);
+    }
+}
