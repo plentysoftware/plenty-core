@@ -386,7 +386,7 @@ pub fn main(app: &App) -> Page {
                         action(
                             "plenty_core_plenty_software",
                             "plenty_software",
-                            Some("plenty-mark"),
+                            Some("plenty-software"),
                         ),
                     ],
                 )]

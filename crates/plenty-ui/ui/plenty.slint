@@ -865,7 +865,7 @@ export component PlentyWindow inherits Window {
 
 // One settings row as plenty_ui::settings::Shown gives it. kind: 0 page, 1 switch, 2 choice, 3 action, 4 colour,
 // 5 words only, 6 the preview.
-export struct SettingsRowData { kind: int, title: string, line: string, value: string, on: bool, danger: bool, colour: color, icon: image, has-icon: bool, opens: bool }
+export struct SettingsRowData { kind: int, title: string, line: string, value: string, on: bool, danger: bool, colour: color, icon: image, has-icon: bool, opens: bool, own-colours: bool }
 export struct SettingsSectionData { label: string, rows: [SettingsRowData] }
 
 // A settings page's sections, each a card with its small label above: any page of the shared Settings, drawn the same
@@ -982,6 +982,8 @@ export component SettingsList inherits VerticalLayout {
                 if r.kind == 0 || r.kind == 2 || r.kind == 3: Row {
                     icon: r.icon;
                     has-icon: r.has-icon;
+                    // a logo in its own colours (the Plenty Software row), not tinted in the accent
+                    icon-own-colours: r.own-colours;
                     label: r.title;
                     // a page's summary ("Admin · 2 devices"); choices and actions have none
                     line: r.line;
