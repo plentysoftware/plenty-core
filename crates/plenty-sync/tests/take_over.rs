@@ -51,3 +51,37 @@ fn a_joined_kotlin_app_stays_joined() {
     );
     assert_eq!(get("connect.server").as_deref(), Some("srv_new"));
 }
+
+#[test]
+fn restore_notes_and_the_pull_mark_come_across() {
+    let d = tempfile::tempdir().unwrap();
+    let store = Arc::new(Store::open(d.path()).unwrap());
+    let xml = r#"<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="own_dev_123_alarms" value="true" />
+    <set name="done_dev_123_alarms"><string>dev_old.</string></set>
+    <int name="tries_done_dev_123_alarms_dev_x." value="2" />
+</map>"#;
+    let old: BTreeMap<String, serde_json::Value> = plenty_store::takeover::read_prefs(xml)
+        .unwrap()
+        .into_iter()
+        .map(|(k, v)| (k, v.plain()))
+        .collect();
+    assert_eq!(
+        plenty_sync::restore::take_over(store.as_ref(), &old).unwrap(),
+        2
+    );
+    let get = |k: &str| Ledger::get(store.as_ref(), k).unwrap();
+    assert_eq!(
+        get("connect.restore.own_dev_123_alarms").as_deref(),
+        Some("1")
+    );
+    assert_eq!(
+        get("connect.restore.done_dev_123_alarms").as_deref(),
+        Some(r#"["dev_old."]"#)
+    );
+    assert_eq!(
+        plenty_sync::engine::pull_key(&["alarms".to_string()]),
+        "connect.pull.alarms"
+    );
+}
