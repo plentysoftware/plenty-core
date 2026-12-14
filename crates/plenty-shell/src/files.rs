@@ -26,6 +26,10 @@ pub enum Pick {
     /// A QR code, through the camera (joining Plenty Connect, pairing, Move): the words shown over the camera. The
     /// answer is the code's text.
     Code(String),
+    /// Another Plenty app's join-once screen (Plenty Connect's "Join all my apps"): its package, the join link and
+    /// this phone's name. The answer is for [`plenty_sync::family::JoinOnce::from_answer`]; None when that app
+    /// couldn't be started (too old for join-once).
+    JoinOnce(String, String, String),
 }
 
 type Answer = Box<dyn FnOnce(Option<String>) + Send>;
@@ -83,6 +87,12 @@ pub fn pick(
             Pick::Code(prompt) => {
                 put_s(env, "kind", "code")?;
                 put_s(env, "prompt", prompt)?;
+            }
+            Pick::JoinOnce(package, link, device) => {
+                put_s(env, "kind", "joinonce")?;
+                put_s(env, "package", package)?;
+                put_s(env, "link", link)?;
+                put_s(env, "device", device)?;
             }
         }
         env.call_method(
@@ -188,6 +198,52 @@ fn open(phone: &Phone, address: &str, mode: &str) -> Result<File, String> {
     #[allow(unsafe_code)]
     let f = unsafe { <File as std::os::fd::FromRawFd>::from_raw_fd(fd) };
     Ok(f)
+}
+
+/// Opens what's at a picked address for reading, as a file to stream from (a big map region, a parcel), without
+/// reading it all into memory.
+pub fn open_read(phone: &Phone, address: &str) -> Result<File, String> {
+    open(phone, address, "r")
+}
+
+/// The name a picked file shows (its `DISPLAY_NAME`), or None.
+pub fn display_name(phone: &Phone, address: &str) -> Option<String> {
+    phone
+        .with("the file's name couldn't be read", |env, c| {
+            let u = env.new_string(address)?;
+            let uri = env
+                .call_static_method("android/net/Uri", "parse", "(Ljava/lang/String;)Landroid/net/Uri;", &[JValue::Object(&u)])?
+                .l()?;
+            let cr = env
+                .call_method(c, "getContentResolver", "()Landroid/content/ContentResolver;", &[])?
+                .l()?;
+            let col = env.new_string("_display_name")?;
+            let cols = env.new_object_array(1, "java/lang/String", &col)?;
+            let none = JObject::null();
+            let cursor = env
+                .call_method(
+                    &cr,
+                    "query",
+                    "(Landroid/net/Uri;[Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Landroid/database/Cursor;",
+                    &[JValue::Object(&uri), JValue::Object(&cols), JValue::Object(&none), JValue::Object(&none), JValue::Object(&none)],
+                )?
+                .l()?;
+            if cursor.is_null() {
+                return Ok(None);
+            }
+            let mut name = None;
+            if env.call_method(&cursor, "moveToFirst", "()Z", &[])?.z()? {
+                let v = env.call_method(&cursor, "getString", "(I)Ljava/lang/String;", &[JValue::Int(0)])?.l()?;
+                if !v.is_null() {
+                    let s: String = env.get_string(&JString::from(v))?.into();
+                    name = Some(s);
+                }
+            }
+            env.call_method(&cursor, "close", "()V", &[])?;
+            Ok(name)
+        })
+        .ok()
+        .flatten()
 }
 
 /// Reads what's at a picked address.

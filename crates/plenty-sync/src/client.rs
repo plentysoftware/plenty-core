@@ -104,6 +104,38 @@ pub(crate) mod keys {
 }
 use keys as k;
 
+/// Every name the client keeps its details under (`connect.server`, `connect.box_key`...).
+pub const KEYS: &[&str] = k::ALL;
+
+/// Brings a Kotlin app's join details across when a Rust app replaces it, so a joined phone stays joined. `old` is
+/// the Kotlin app's `plenty_connect` preferences, each as `plenty_store::takeover::Pref::plain` gives it; each of the
+/// client's names is put under `connect.` as the client reads it (text as it is, yes/no as "1"/"0", whole numbers as
+/// digits), and anything else in the file is left. Does nothing when this app already has a server, so it never
+/// writes over newer details. Returns how many came across.
+pub fn take_over(
+    ledger: &dyn Ledger,
+    old: &std::collections::BTreeMap<String, Value>,
+) -> Result<usize, SyncError> {
+    if ledger.get(k::SERVER).map_err(SyncError::store)?.is_some() {
+        return Ok(0);
+    }
+    let mut n = 0;
+    for key in k::ALL {
+        let Some(v) = key.strip_prefix("connect.").and_then(|name| old.get(name)) else {
+            continue;
+        };
+        let text = match v {
+            Value::String(t) => t.clone(),
+            Value::Bool(b) => if *b { "1" } else { "0" }.to_string(),
+            Value::Number(x) if x.is_i64() => x.to_string(),
+            _ => continue,
+        };
+        ledger.put(key, &text).map_err(SyncError::store)?;
+        n += 1;
+    }
+    Ok(n)
+}
+
 /// A day: how long before asking an old server for a key again.
 const BOX_RETRY: i64 = 24 * 60 * 60 * 1000;
 

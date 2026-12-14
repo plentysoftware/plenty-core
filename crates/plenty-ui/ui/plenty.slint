@@ -88,6 +88,8 @@ export component TopBar inherits Rectangle {
     // the title opens "Switch to" (a ⏷ after it), as in apps that switch modes from their title
     in property <bool> switcher;
     in property <string> switcher-label: "Switch to";
+    // a line under the title (Plenty Connect's "Home · you're Alice, an admin"); "" for none, as every other app
+    in property <string> subtitle;
     callback go-back;
     callback switch-tapped;
     callback searched(string);
@@ -120,6 +122,11 @@ export component TopBar inherits Rectangle {
                 }
             }
             @children
+        }
+        if root.subtitle != "": HorizontalLayout {
+            padding-left: root.back ? 52px : 16px;
+            padding-right: 16px;
+            Text { text: root.subtitle; color: PlentyTheme.on-bar; opacity: 0.85; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
         }
         if root.searchable: HorizontalLayout {
             padding-left: 12px;
@@ -189,11 +196,17 @@ export component Card inherits Rectangle {
 export component Row inherits Rectangle {
     in property <image> icon;
     in property <bool> has-icon;
+    // the icon in its own colours (another app's icon), not tinted
+    in property <bool> icon-own-colours;
+    // a person's initial in a circle in place of an icon (Plenty Connect's People); "" for none
+    in property <string> initial;
     in property <string> label;
     in property <string> line;
     in property <string> value;
     in property <bool> opens;
     in property <bool> danger;
+    // only the line in the danger colour (Plenty Connect's "Didn't join: …")
+    in property <bool> line-danger;
     callback clicked;
     min-height: max(56px, 3.4rem);
     accessible-role: button;
@@ -206,12 +219,22 @@ export component Row inherits Rectangle {
         padding-top: 8px * PlentyTheme.space;
         padding-bottom: 8px * PlentyTheme.space;
         spacing: 12px;
-        if root.has-icon: Image { source: root.icon; colorize: PlentyTheme.text-accent; width: 24px; height: 24px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        if root.has-icon && !root.icon-own-colours: Image { source: root.icon; colorize: PlentyTheme.text-accent; width: 24px; height: 24px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        // another app's own icon (Plenty Connect's list of the apps on the phone): its colours, a little bigger
+        if root.has-icon && root.icon-own-colours: Image { source: root.icon; width: 36px; height: 36px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        if root.initial != "": Rectangle {
+            width: 36px;
+            height: 36px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 18px;
+            background: PlentyTheme.accent;
+            Text { text: root.initial; color: PlentyTheme.on-accent; font-size: 1.071rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+        }
         VerticalLayout {
             alignment: center;
             horizontal-stretch: 1;
             Text { text: root.label; color: root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; accessible-role: none; }
-            if root.line != "": Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; accessible-role: none; }
+            if root.line != "": Text { text: root.line; color: root.line-danger ? PlentyTheme.danger : PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; accessible-role: none; }
         }
         // a long value (a backup's problem) wraps within 12rem, never pushing the page wider than the screen; values
         // line up in one quiet colour (layout sheet page 5, Standard 3.1.0 §8.2)
@@ -373,24 +396,29 @@ export component TextBox inherits VerticalLayout {
     in property <string> problem;
     in property <InputType> input-type: InputType.text;
     in-out property <string> text;
+    // several lines (a note's text, contact notes): taller, and Enter starts a new line
+    in property <bool> long;
     callback edited(string);
     spacing: 6px;
     if root.label != "": Text { text: root.label; color: PlentyTheme.quiet; font-size: 1.0rem; accessible-role: none; }
     Rectangle {
-        min-height: PlentyTheme.touch;
+        min-height: root.long ? PlentyTheme.touch * 3 : PlentyTheme.touch;
         border-radius: 12px * PlentyTheme.corner;
         border-width: 1.5px;
         border-color: root.problem != "" ? PlentyTheme.danger : field.has-focus ? PlentyTheme.text-accent : PlentyTheme.quiet;
         HorizontalLayout {
             padding-left: 14px;
             padding-right: 14px;
+            padding-top: root.long ? 10px : 0px;
+            padding-bottom: root.long ? 10px : 0px;
             field := TextInput {
                 text <=> root.text;
                 input-type: root.input-type;
                 color: PlentyTheme.text;
                 font-size: 1.214rem;
-                vertical-alignment: center;
-                single-line: true;
+                vertical-alignment: root.long ? TextVerticalAlignment.top : TextVerticalAlignment.center;
+                single-line: !root.long;
+                wrap: root.long ? TextWrap.word-wrap : TextWrap.no-wrap;
                 accessible-label: root.label != "" ? root.label : root.hint;
                 accessible-placeholder-text: root.hint;
                 edited => { root.edited(self.text); }
@@ -627,7 +655,8 @@ export component Dialog inherits Rectangle {
                 alignment: end;
                 spacing: 12px;
                 if root.cancel-label != "": Button { label: root.cancel-label; clicked => { root.cancel(); } }
-                Button { label: root.main-label; main: !root.main-danger; danger: root.main-danger; clicked => { root.main(); } }
+                // "" for none: a list of choices that each act (Plenty Connect's "Remove Sam?"), with only Cancel
+                if root.main-label != "": Button { label: root.main-label; main: !root.main-danger; danger: root.main-danger; clicked => { root.main(); } }
             }
         }
     }
@@ -736,6 +765,9 @@ export component SettingsPage inherits Rectangle {
     in property <duration> stays: 4s;
     callback go-back;
     callback searched(string);
+    // ⋮ in the top bar (a page's own actions: Plenty Connect's Rename and Remove on a person's page); off by default
+    in property <bool> has-menu;
+    callback menu();
     background: PlentyTheme.page;
     VerticalLayout {
         TopBar {
@@ -746,6 +778,7 @@ export component SettingsPage inherits Rectangle {
             search <=> root.search;
             go-back => { root.go-back(); }
             searched(t) => { root.searched(t); }
+            if root.has-menu: IconButton { icon: @image-url("icons/more.svg"); label: "More options"; clicked => { root.menu(); } }
         }
         ScrollView {
             VerticalLayout {
@@ -950,6 +983,8 @@ export component SettingsList inherits VerticalLayout {
                     icon: r.icon;
                     has-icon: r.has-icon;
                     label: r.title;
+                    // a page's summary ("Admin · 2 devices"); choices and actions have none
+                    line: r.line;
                     value: r.value;
                     opens: r.opens;
                     danger: r.danger;
@@ -988,6 +1023,10 @@ export component FirstOpen inherits Rectangle {
     // a card under the words (Use Plenty Connect?'s "What Clock syncs")
     in property <string> card-title;
     in property <[string]> card-lines;
+    // a small line under everything with its own link (Plenty Connect's "No server yet? … How to set one up"); "" for none
+    in property <string> footer;
+    in property <string> footer-link;
+    callback footer-pressed();
     background: PlentyTheme.page;
     VerticalLayout {
         padding-top: PlentyTheme.inset-top + 24px;
@@ -1044,6 +1083,18 @@ export component FirstOpen inherits Rectangle {
             Text { text: root.link; color: PlentyTheme.text-accent; font-size: 1.071rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
             TouchArea { clicked => { root.link-pressed(); } }
         }
+        if root.footer != "": VerticalLayout {
+            spacing: 2px;
+            Text { text: root.footer; color: PlentyTheme.quiet; font-size: 0.929rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            if root.footer-link != "": Rectangle {
+                min-height: PlentyTheme.touch;
+                accessible-role: button;
+                accessible-label: root.footer-link;
+                accessible-action-default => { root.footer-pressed(); }
+                Text { text: root.footer-link; color: PlentyTheme.text-accent; font-size: 0.929rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+                TouchArea { clicked => { root.footer-pressed(); } }
+            }
+        }
         if root.steps > 1: HorizontalLayout {
             alignment: center;
             spacing: 8px;
@@ -1057,6 +1108,111 @@ export component FirstOpen inherits Rectangle {
                 accessible-role: none;
             }
         }
+    }
+}
+
+export struct NumberItem { number: string, label: string }
+
+// Two to four numbers in a row, each a card that opens its page (Plenty Connect's Home: People · Devices · Apps on).
+export component NumbersRow inherits HorizontalLayout {
+    in property <[NumberItem]> items;
+    callback chosen(int);
+    spacing: PlentyTheme.gap;
+    for n[i] in root.items: Rectangle {
+        horizontal-stretch: 1;
+        min-height: max(88px, PlentyTheme.touch);
+        background: PlentyTheme.card;
+        border-radius: 20px * PlentyTheme.corner;
+        accessible-role: button;
+        accessible-label: n.number + " " + n.label;
+        accessible-action-default => { root.chosen(i); }
+        VerticalLayout {
+            padding: 14px;
+            spacing: 2px;
+            alignment: center;
+            Text { text: n.number; color: PlentyTheme.text; font-size: 1.857rem; font-weight: 700; accessible-role: none; }
+            Text { text: n.label; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: none; }
+        }
+        TouchArea { clicked => { root.chosen(i); } }
+    }
+}
+
+export struct NeedRow { icon: image, text: string, button: string }
+
+// "Needs you": things that want someone, each in plain words with one button (or the whole row opens it when it has
+// no button). Its mark is the family's gold, kept for these alone. Shows nothing when there's nothing.
+export component NeedsYou inherits VerticalLayout {
+    in property <string> title;
+    in property <[NeedRow]> rows;
+    callback acted(int);
+    spacing: 6px;
+    if root.rows.length > 0: SectionTitle { text: root.title; }
+    if root.rows.length > 0: Card {
+        VerticalLayout {
+            for r[i] in root.rows: VerticalLayout {
+                // no button: the whole row opens it, spoken as a button
+                if r.button == "": Rectangle {
+                    min-height: max(56px, PlentyTheme.touch);
+                    accessible-role: button;
+                    accessible-label: r.text;
+                    accessible-action-default => { root.acted(i); }
+                    TouchArea { clicked => { root.acted(i); } }
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 12px;
+                        padding-top: 8px;
+                        padding-bottom: 8px;
+                        spacing: 12px;
+                        Image { source: r.icon; colorize: #F5C451; width: 22px; height: 22px; y: (parent.height - self.height) / 2; accessible-role: none; }
+                        Text { text: r.text; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; accessible-role: none; }
+                    }
+                }
+                // a button: the words, then the button
+                if r.button != "": HorizontalLayout {
+                    min-height: max(56px, PlentyTheme.touch);
+                    padding-left: 16px;
+                    padding-right: 12px;
+                    padding-top: 8px;
+                    padding-bottom: 8px;
+                    spacing: 12px;
+                    Image { source: r.icon; colorize: #F5C451; width: 22px; height: 22px; y: (parent.height - self.height) / 2; accessible-role: none; }
+                    Text { text: r.text; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; accessible-role: text; }
+                    Button { label: r.button; main: true; clicked => { root.acted(i); } }
+                }
+            }
+        }
+    }
+}
+
+// Big choice buttons in a row (two-step's three numbers) and a red action in words under them, inside a Dialog.
+export component BigChoices inherits VerticalLayout {
+    in property <[string]> choices;
+    in property <string> danger-label;
+    callback picked(int);
+    callback danger();
+    spacing: 16px;
+    HorizontalLayout {
+        alignment: center;
+        spacing: 12px;
+        for c[i] in root.choices: Rectangle {
+            width: 84px;
+            height: max(72px, PlentyTheme.touch);
+            background: PlentyTheme.accent;
+            border-radius: 18px * PlentyTheme.corner;
+            accessible-role: button;
+            accessible-label: c;
+            accessible-action-default => { root.picked(i); }
+            Text { text: c; color: PlentyTheme.on-accent; font-size: 2.143rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+            TouchArea { clicked => { root.picked(i); } }
+        }
+    }
+    if root.danger-label != "": Rectangle {
+        min-height: PlentyTheme.touch;
+        accessible-role: button;
+        accessible-label: root.danger-label;
+        accessible-action-default => { root.danger(); }
+        Text { text: root.danger-label; color: PlentyTheme.danger; font-size: 1.143rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+        TouchArea { clicked => { root.danger(); } }
     }
 }
 
