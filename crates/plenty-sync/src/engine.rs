@@ -39,7 +39,9 @@ pub struct Engine<'a> {
     source: &'a dyn SyncSource,
 }
 
-fn pull_key(collections: &[String]) -> String {
+/// Where the engine keeps how far its pull got for these collections (`connect.pull.alarms`): a takeover puts the
+/// Kotlin `ConnectPull`'s mark here, so nothing comes down twice.
+pub fn pull_key(collections: &[String]) -> String {
     let mut c = collections.to_vec();
     c.sort();
     format!("connect.pull.{}", c.join(","))

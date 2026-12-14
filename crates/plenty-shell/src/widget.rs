@@ -90,6 +90,17 @@ macro_rules! instructions {
                 self.add("image", view, &clean(drawable))
             }
 
+            /// The time zone a `TextClock` shows (an IANA name: a world clock).
+            pub fn zone(self, view: &str, zone: &str) -> $t {
+                self.add("zone", view, zone)
+            }
+
+            /// A view's background from one of the app's own drawables (`res/drawable/<name>.xml`): a rounded card
+            /// in a fixed colour, which a plain background colour can't give.
+            pub fn background_drawable(self, view: &str, name: &str) -> $t {
+                self.add("backres", view, &clean(name))
+            }
+
             /// Shows or hides a view (hidden takes no room).
             pub fn shown(self, view: &str, shown: bool) -> $t {
                 self.add("shown", view, if shown { "1" } else { "0" })
@@ -310,7 +321,7 @@ mod android {
 
     /// Draws every one of the app's widgets again, of every kind it declares (after a change, after a sync, at
     /// midnight), each asking the app's `plenty_widget` hook (Plenty Core 0.12.0).
-    pub fn refresh(phone: &Phone) -> Result<(), String> {
+    pub fn refresh_all(phone: &Phone) -> Result<(), String> {
         phone.with("the widgets couldn't be drawn again", |env, c| {
             let cls = crate::phone::class(env, c, "org.plentysoftware.shell.PlentyWidget")?;
             env.call_static_method(
@@ -323,10 +334,8 @@ mod android {
         })
     }
 
-    /// Which kind of widget `widget` is: the class name of the receiver it was placed from (an app with two kinds,
-    /// such as To Do's Today and list widgets, declares a one-line stub of `PlentyWidget` for the second). None for a
-    /// widget Android no longer knows.
-    pub fn provider(phone: &Phone, widget: i32) -> Option<String> {
+    /// The widget class (its full name) a placed widget belongs to, for an app with more than one kind of widget.
+    pub fn provider_of(phone: &Phone, widget: i32) -> Option<String> {
         phone
             .with("the widget's kind couldn't be read", |env, c| {
                 let m = env
@@ -334,7 +343,7 @@ mod android {
                         "android/appwidget/AppWidgetManager",
                         "getInstance",
                         "(Landroid/content/Context;)Landroid/appwidget/AppWidgetManager;",
-                        &[jni::objects::JValue::Object(c)],
+                        &[c.into()],
                     )?
                     .l()?;
                 let info = env
@@ -342,22 +351,54 @@ mod android {
                         &m,
                         "getAppWidgetInfo",
                         "(I)Landroid/appwidget/AppWidgetProviderInfo;",
-                        &[jni::objects::JValue::Int(widget)],
+                        &[widget.into()],
                     )?
                     .l()?;
                 if info.is_null() {
                     return Ok(None);
                 }
-                let comp = env
+                let p = env
                     .get_field(&info, "provider", "Landroid/content/ComponentName;")?
                     .l()?;
-                let name = env
-                    .call_method(&comp, "getClassName", "()Ljava/lang/String;", &[])?
+                let n = env
+                    .call_method(&p, "getClassName", "()Ljava/lang/String;", &[])?
                     .l()?;
-                Ok(string(env, &name))
+                Ok(string(env, &n))
             })
             .ok()
             .flatten()
+    }
+
+    /// Draws every placed widget of the app's widget class `provider` again (its full name, such as
+    /// `org.plentysoftware.clock.ClockWidget`), after a change it shows.
+    pub fn refresh(phone: &Phone, provider: &str) -> Result<(), String> {
+        phone.with("the widgets couldn't be drawn again", |env, c| {
+            let w = crate::phone::class(env, c, "org.plentysoftware.shell.PlentyWidget")?;
+            let p = crate::phone::class(env, c, provider)?;
+            env.call_static_method(
+                &w,
+                "refresh",
+                "(Landroid/content/Context;Ljava/lang/Class;)V",
+                &[c.into(), (&p).into()],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// The Quick Settings tile's line under its name (Clock: the next alarm; empty for none). Kept, so the tile
+    /// shows it whenever it's pulled down.
+    pub fn set_tile(phone: &Phone, line: &str) -> Result<(), String> {
+        phone.with("the tile couldn't be changed", |env, c| {
+            let t = crate::phone::class(env, c, "org.plentysoftware.shell.PlentyTile")?;
+            let l = env.new_string(line)?;
+            env.call_static_method(
+                &t,
+                "setLine",
+                "(Landroid/content/Context;Ljava/lang/String;)V",
+                &[c.into(), (&l).into()],
+            )?;
+            Ok(())
+        })
     }
 
     /// Sets the app's launcher shortcuts: each (id, label, the app's drawable name for its icon, place to open). Uses
@@ -415,7 +456,9 @@ mod android {
 }
 
 #[cfg(target_os = "android")]
-pub use android::{opened_at, opened_link, provider, refresh, set_shortcuts};
+pub use android::{
+    opened_at, opened_link, provider_of, refresh, refresh_all, set_shortcuts, set_tile,
+};
 
 #[cfg(test)]
 #[allow(
@@ -475,6 +518,16 @@ mod tests {
         assert_eq!(e[13], "shown\u{1f}line\u{1f}0");
         assert_eq!(e[14], format!("tint\u{1f}tick\u{1f}{}", 0xFFF5_C451u32));
         assert_eq!(e.len(), 15);
+        let z = WidgetView::new("w")
+            .zone("clock_1", "Europe/London")
+            .shown("row_2", false)
+            .encode();
+        assert_eq!(z[1], "zone\u{1f}clock_1\u{1f}Europe/London");
+        assert_eq!(z[2], "shown\u{1f}row_2\u{1f}0");
+        let b = WidgetView::new("w")
+            .background_drawable("root", "clk_widget_bg_light!")
+            .encode();
+        assert_eq!(b[1], "backres\u{1f}root\u{1f}clk_widget_bg_light");
         // a widget with no list is as before
         assert_eq!(WidgetView::new("w").text("a", "b").encode().len(), 2);
     }
