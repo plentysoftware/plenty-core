@@ -4,6 +4,7 @@
 //! editing; leaving with none just goes. Whether something changed is the app's own sum; this says what to do.
 //!
 //! ```
+//! assert_eq!(plenty_ui::form::save_changes().0, "Save your changes?");
 //! use plenty_ui::form::{leave, Leave};
 //! assert_eq!(leave(false), Leave::Go);
 //! assert_eq!(leave(true), Leave::Ask);
@@ -40,6 +41,18 @@ pub fn throw_away() -> Ask {
         String::new(),
         word("plenty_core_throw_away").to_string(),
         word("plenty_core_keep_editing").to_string(),
+    )
+}
+
+/// The Standard 3.2.0 §6.4 question (Plenty Core branch `warranty-core`, Plenty Warranty handover §4 #7): (title,
+/// words under it (none), Save, Don't save). Save saves and leaves; Don't save leaves; Back while it's asked stays.
+/// Apps built before it keep [`throw_away`] until they move.
+pub fn save_changes() -> Ask {
+    (
+        word("plenty_core_save_changes").to_string(),
+        String::new(),
+        save_word(),
+        word("plenty_core_dont_save").to_string(),
     )
 }
 

@@ -28,3 +28,5 @@ help, home, import, info, key, language, lock, message, person, send, shield, so
 
 back, chevron, clock, more, plus, close, check, search: plain drawings of our own, until a design chat draws the rest of
 the Plenty icon set (STATUS, Open questions).
+| `change.svg`, `share.svg`, `camera.svg`, `scan.svg`, `calendar.svg`, `file.svg`, `copy.svg` | Change (the pencil), Share, Take a photo, Scan a receipt, Add to calendar, a file without a picture, Make a copy | Plenty Warranty's handover §7.1.1 (branch `warranty-core`): Core's set lacked them; drawn in the same style |
+| `turn.svg`, `whole.svg`, `add-page.svg`, `again.svg`, `open-elsewhere.svg` | The scanner's Turn, Whole photo, Add a page, Take again; the viewer's Open in another app | The same (the receipt scanner and viewer) |

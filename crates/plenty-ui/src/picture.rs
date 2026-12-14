@@ -1,5 +1,5 @@
 //! Pictures read in Rust (branch `wallet-core`): a photo of a card, a screenshot of a ticket, a pass's logo, decoded
-//! from PNG, JPEG or WebP with the `image` crate (0.25, MIT or Apache-2.0, pure Rust, only those three formats; the same
+//! from PNG, JPEG, WebP or a GIF's first frame with the `image` crate (0.25, MIT or Apache-2.0, pure Rust, only those formats; the same
 //! crate Slint already brings into every app). Turned upright by its EXIF orientation when asked, made smaller to a
 //! longest side, and handed over as ARGB pixels row by row: the same shape as `plenty_shell::pdf`'s pages, ready for
 //! reading barcodes (Wallet's `barcode::find`) or for the screen ([`Picture::to_rgba`]). Saved again as JPEG or PNG.
@@ -36,12 +36,14 @@ pub enum Format {
     Jpeg,
     /// WebP (pictures shared from the web and messaging apps).
     Webp,
+    /// GIF: its first frame (branch `warranty-core`, Warranty's viewer).
+    Gif,
 }
 
 /// Why a picture couldn't be read or saved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Problem {
-    /// Not a PNG, JPEG or WebP picture.
+    /// Not a PNG, JPEG, WebP or GIF picture.
     NotAPicture,
     /// Damaged, or cut short.
     Damaged,
@@ -53,7 +55,9 @@ impl Problem {
     /// What to tell the person.
     pub fn words(self) -> &'static str {
         match self {
-            Problem::NotAPicture => "That isn't a picture Plenty can read (a PNG, JPEG or WebP).",
+            Problem::NotAPicture => {
+                "That isn't a picture Plenty can read (a PNG, JPEG, WebP or GIF)."
+            }
             Problem::Damaged => "That picture is damaged, so it can't be read.",
             Problem::TooBig => "That picture is too big to read here.",
         }
@@ -108,6 +112,7 @@ pub fn format_of(bytes: &[u8]) -> Option<Format> {
         ImageFormat::Png => Some(Format::Png),
         ImageFormat::Jpeg => Some(Format::Jpeg),
         ImageFormat::WebP => Some(Format::Webp),
+        ImageFormat::Gif => Some(Format::Gif),
         _ => None,
     }
 }
@@ -125,6 +130,7 @@ fn reader(bytes: &[u8]) -> Result<ImageReader<Cursor<&[u8]>>, Problem> {
         Format::Png => ImageFormat::Png,
         Format::Jpeg => ImageFormat::Jpeg,
         Format::Webp => ImageFormat::WebP,
+        Format::Gif => ImageFormat::Gif,
     };
     let mut r = ImageReader::with_format(Cursor::new(bytes), format);
     r.limits(limits());
@@ -156,7 +162,7 @@ pub fn fitted(width: u32, height: u32, max_side: u32) -> (u32, u32) {
     (side(width), side(height))
 }
 
-/// Reads a PNG, JPEG or WebP picture.
+/// Reads a PNG, JPEG, WebP or GIF (its first frame) picture.
 pub fn decode(bytes: &[u8], how: &Read) -> Result<Picture, Problem> {
     let mut decoder = reader(bytes)?.into_decoder().map_err(problem)?;
     let orientation = if how.upright {

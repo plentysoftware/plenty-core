@@ -19,6 +19,8 @@ public final class PlentyPick extends Activity {
 
     private int request;
     private String kind;
+    /** Where the camera app puts a photo (kind "photo"), in the shell's cache/plenty folder. */
+    private java.io.File photo;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -74,6 +76,15 @@ public final class PlentyPick extends Activity {
             i.addCategory(Intent.CATEGORY_OPENABLE);
             i.setType("audio/*");
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        } else if ("photo".equals(kind)) {
+            // the phone's own camera app takes it into our cache folder, shared with it through PlentyFiles
+            java.io.File dir = new java.io.File(getCacheDir(), "plenty");
+            dir.mkdirs();
+            photo = new java.io.File(dir, "camera-" + request + ".jpg");
+            Uri out = androidx.core.content.FileProvider.getUriForFile(this, getPackageName() + ".plentyfiles", photo);
+            i = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+                .putExtra(android.provider.MediaStore.EXTRA_OUTPUT, out)
+                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
         } else if ("folder".equals(kind)) {
             i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
@@ -109,6 +120,13 @@ public final class PlentyPick extends Activity {
         }
         if ("unlock".equals(kind)) {
             answer(result == RESULT_OK ? "1" : "0");
+            return;
+        }
+        if ("photo".equals(kind)) {
+            // the file's path when the camera app took one; nothing when the person backed out
+            java.io.File f = photo != null ? photo
+                : new java.io.File(new java.io.File(getCacheDir(), "plenty"), "camera-" + request + ".jpg");
+            answer(result == RESULT_OK && f.length() > 0 ? f.getAbsolutePath() : null);
             return;
         }
         if ("joinonce".equals(kind)) {

@@ -1,0 +1,15 @@
+[package]
+name = "plenty-pdf"
+description = "Writing PDFs: scanned pages as one PDF, and simple lists on A4 paper (the family's PDF writer)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+# Writing PDFs: pdf-writer (MIT or Apache-2.0, pure Rust, small; Helvetica needs no font file)
+pdf-writer = "0.16"
+
+[lints]
+workspace = true
