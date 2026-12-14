@@ -180,6 +180,27 @@ impl Region {
         }
     }
 
+    /// The first day of the week as the phone's own calendar gives it for this region
+    /// (`plenty_shell::phone::first_day`), in place of the table's: the Kotlin read it from the phone, whose calendar
+    /// (Australia on Monday) can differ from the table's (made on a computer, Australia on Sunday). None keeps the
+    /// table's.
+    pub fn with_phone_first_day(mut self, day: Option<i32>) -> Region {
+        if let Some(d) = day.filter(|d| (1..=7).contains(d)) {
+            self.defaults.first_day = d;
+        }
+        self
+    }
+
+    /// The country whose defaults are in use: the phone's while following it, else the one chosen.
+    pub fn country(&self) -> &str {
+        &self.defaults.country
+    }
+
+    /// Whether the region is the phone's (none chosen).
+    pub fn follows_phone(&self) -> bool {
+        self.follows_phone
+    }
+
     /// The region's defaults.
     pub fn defaults(&self) -> &Defaults {
         &self.defaults
@@ -458,5 +479,38 @@ mod tests {
         assert!(phone.use_24_hour());
         assert_eq!(defaults_for("zz!").country, "AU");
         assert_eq!(country_name("NZ"), "New Zealand");
+    }
+
+    #[test]
+    fn the_phones_own_first_day_wins_over_the_table() {
+        // the Pixel's calendar starts an Australian week on Monday; the table (made on a computer) says Sunday
+        let r = Region::new(Choices::default(), "AU", None, None);
+        assert_eq!(r.first_day(), 1);
+        let r = r.with_phone_first_day(Some(2));
+        assert_eq!(r.first_day(), 2);
+        assert_eq!(
+            r.defaults().first_day,
+            2,
+            "the Format page's \"as the region\" too"
+        );
+        assert!(r.follows_phone());
+        assert_eq!(r.country(), "AU");
+        // a day chosen in Format still wins; nonsense from the phone is ignored
+        let chosen = Choices {
+            week: "7".into(),
+            ..Choices::default()
+        };
+        assert_eq!(
+            Region::new(chosen, "AU", None, None)
+                .with_phone_first_day(Some(2))
+                .first_day(),
+            7
+        );
+        assert_eq!(
+            Region::new(Choices::default(), "AU", None, None)
+                .with_phone_first_day(Some(9))
+                .first_day(),
+            1
+        );
     }
 }

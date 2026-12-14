@@ -418,3 +418,64 @@ impl Client {
         Ok(resp.streamed)
     }
 }
+
+impl Client {
+    /// Keeps one of this phone's backup files on the server (Settings › Backups' copy on Plenty Connect; the Kotlin
+    /// `PlentyBackups`): with `any_size` (the server lists `backup-any-size`) it goes as a file of any size and is
+    /// then named as a backup (`POST /api/v1/backups/file`); otherwise whole, up to 8 MB
+    /// (`PUT /api/v1/backups?app=&name=`). `app` is the app's short name; `name` the backup's file name.
+    pub fn send_backup(
+        &self,
+        app: &str,
+        name: &str,
+        bytes: &[u8],
+        any_size: bool,
+    ) -> Result<(), SyncError> {
+        if !self.is_joined() {
+            return Err(SyncError::not_joined());
+        }
+        let content_type = "application/octet-stream";
+        if any_size {
+            let open = || -> std::io::Result<Box<dyn Read + Send>> {
+                Ok(Box::new(std::io::Cursor::new(bytes.to_vec())))
+            };
+            let hash = self.upload_file(
+                &open,
+                u64::try_from(bytes.len()).unwrap_or(u64::MAX),
+                content_type,
+                &mut |_, _| {},
+            )?;
+            self.call(
+                "POST",
+                "/api/v1/backups/file",
+                Some(&json!({ "app": app, "name": name, "hash": hash })),
+            )?;
+            return Ok(());
+        }
+        if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > 8 * 1024 * 1024 {
+            return Err(SyncError::new(
+                "too-big",
+                "This backup is too big to send to Plenty Connect. Choose a backup folder for it.",
+            ));
+        }
+        let path = format!(
+            "/api/v1/backups?app={}&name={}",
+            crate::link::form_encode(app),
+            crate::link::form_encode(name)
+        );
+        self.upload(&path, bytes, content_type)?;
+        Ok(())
+    }
+
+    /// Whether the server listed a feature in its last hello (`backup-any-size`): asks it now.
+    pub fn has_feature(&self, feature: &str) -> bool {
+        self.hello()
+            .ok()
+            .and_then(|h| {
+                h.get("features")
+                    .and_then(Value::as_array)
+                    .map(|a| a.iter().any(|f| f.as_str() == Some(feature)))
+            })
+            .unwrap_or(false)
+    }
+}

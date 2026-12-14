@@ -671,7 +671,7 @@ pub fn tick(phone: &Phone) {
 /// Opens one of Android's own settings pages: "accessibility", "notifications" (this app's), "channel:<id>" (one of
 /// its notification channels), "exact_alarms" ("Alarms and reminders", Android 12 and newer), "full_screen" (alarms
 /// over the lock screen, Android 14 and newer), "battery" (Android's question to let the app run unrestricted, when
-/// the app declares `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`; else the battery list), "dream" (the screen saver), "sound" (the phone's sound and volume settings: an alarm volume of 0), or
+/// the app declares `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`; else the battery list), "dream" (the screen saver), "sound" (the phone's sound and volume settings: an alarm volume of 0), "tts" (text-to-speech: more voices), or
 /// "app" (this app's details, where its permissions are). A page this Android hasn't got opens the app's details.
 pub fn open_system(phone: &Phone, page: &str) -> Result<(), String> {
     let page = page.to_string();
@@ -786,6 +786,7 @@ fn settings_page(page: &str, sdk: i32) -> (&'static str, bool, Option<String>) {
         ),
         // the phone's location switch (branch weather-core)
         "location" => ("android.settings.LOCATION_SOURCE_SETTINGS", false, None),
+        "tts" => ("com.android.settings.TTS_SETTINGS", false, None),
         _ => (DETAILS, true, None),
     }
 }

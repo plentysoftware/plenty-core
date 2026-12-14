@@ -479,7 +479,10 @@ public class PlentyRing extends Service {
         String snooze = r.optString("snooze");
         if (!snooze.isEmpty()) b.addAction(new Notification.Action.Builder(null, snooze, action(SNOOZE, 11)).build());
         String stop = r.optString("stop");
-        b.addAction(new Notification.Action.Builder(null, stop.isEmpty() ? "Stop" : stop, action(STOP, 10)).build());
+        // "Prove you're awake": Stop opens the app's ringing screen, where it's proved (only the app's own screen
+        // can; before the first unlock the plain screen shows and Stop stops)
+        boolean opens = r.optBoolean("stop_opens") && "ringing".equals(show.getStringExtra("plenty_open"));
+        b.addAction(new Notification.Action.Builder(null, stop.isEmpty() ? "Stop" : stop, opens ? full : action(STOP, 10)).build());
         return b.build();
     }
 
