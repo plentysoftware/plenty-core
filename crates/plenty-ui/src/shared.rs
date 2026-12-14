@@ -383,8 +383,9 @@ impl Nav {
         self.page(sh, cx, own).sections.get(s)?.rows.get(r).cloned()
     }
 
-    /// What tapping a row does.
+    /// What tapping a row does. A row with a line under it ([Row::lined]) does what the row itself does.
     pub fn tap(&mut self, row: &Row) -> Tapped {
+        let row = row.base();
         match row {
             Row::Page { page, .. } => {
                 self.query.clear();
@@ -511,6 +512,13 @@ mod tests {
             lock: (false, 0),
             online: vec![],
         }
+    }
+
+    #[test]
+    fn a_row_with_a_line_under_it_still_acts() {
+        let mut nav = Nav::default();
+        let row = crate::settings::make::chooser_row("A backup (.zip)", "Adds what isn't here", "import", "from_zip");
+        assert_eq!(nav.tap(&row), Tapped::Action("from_zip".into()));
     }
 
     #[test]

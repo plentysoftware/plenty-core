@@ -510,29 +510,67 @@ export component TextBox inherits VerticalLayout {
     // several lines (a note's text, contact notes): taller, and Enter starts a new line
     in property <bool> long;
     callback edited(string);
+    property <bool> focused;
     spacing: 6px;
     if root.label != "": Text { text: root.label; color: PlentyTheme.quiet; font-size: 1.0rem; accessible-role: none; }
     Rectangle {
         min-height: root.long ? PlentyTheme.touch * 3 : PlentyTheme.touch;
         border-radius: 12px * PlentyTheme.corner;
         border-width: 1.5px;
-        border-color: root.problem != "" ? PlentyTheme.danger : field.has-focus ? PlentyTheme.text-accent : PlentyTheme.quiet;
-        HorizontalLayout {
+        border-color: root.problem != "" ? PlentyTheme.danger : root.focused ? PlentyTheme.text-accent : PlentyTheme.quiet;
+        if root.long: HorizontalLayout {
             padding-left: 14px;
             padding-right: 14px;
-            padding-top: root.long ? 10px : 0px;
-            padding-bottom: root.long ? 10px : 0px;
-            field := TextInput {
+            padding-top: 10px;
+            padding-bottom: 10px;
+            TextInput {
                 text <=> root.text;
                 input-type: root.input-type;
                 color: PlentyTheme.text;
                 font-size: 1.214rem;
-                vertical-alignment: root.long ? TextVerticalAlignment.top : TextVerticalAlignment.center;
-                single-line: !root.long;
-                wrap: root.long ? TextWrap.word-wrap : TextWrap.no-wrap;
+                vertical-alignment: TextVerticalAlignment.top;
+                single-line: false;
+                wrap: TextWrap.word-wrap;
                 accessible-label: root.label != "" ? root.label : root.hint;
                 accessible-placeholder-text: root.hint;
+                changed has-focus => { root.focused = self.has-focus; }
                 edited => { root.edited(self.text); }
+            }
+        }
+        // one line: words as long as a web address never make the box (and the form round it) wider than the
+        // screen; they're cut at its edges and slide to keep the cursor in view, as Slint's own LineEdit does
+        // (the Pixel check, 15 Dec 2026: a pasted shop link pushed Add a warranty sideways)
+        if !root.long: HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 14px;
+            Rectangle {
+                clip: true;
+                min-width: 0px;
+                horizontal-stretch: 1;
+                TextInput {
+                    property <length> shift;
+                    x: min(0px, max(parent.width - self.width - self.text-cursor-width, self.shift));
+                    width: max(parent.width - self.text-cursor-width, self.preferred-width);
+                    height: parent.height;
+                    text <=> root.text;
+                    input-type: root.input-type;
+                    color: PlentyTheme.text;
+                    font-size: 1.214rem;
+                    vertical-alignment: TextVerticalAlignment.center;
+                    single-line: true;
+                    wrap: TextWrap.no-wrap;
+                    accessible-label: root.label != "" ? root.label : root.hint;
+                    accessible-placeholder-text: root.hint;
+                    cursor-position-changed(at) => {
+                        if at.x + self.shift < 0px {
+                            self.shift = -at.x;
+                        } else if at.x + self.shift > parent.width - self.text-cursor-width {
+                            self.shift = parent.width - self.text-cursor-width - at.x;
+                        }
+                    }
+                    changed has-focus => { root.focused = self.has-focus; }
+                    edited => { root.edited(self.text); }
+                }
             }
         }
         if root.text == "": Text { x: 14px; text: root.hint; color: PlentyTheme.quiet; font-size: 1.214rem; vertical-alignment: center; height: parent.height; accessible-role: none; }
@@ -756,6 +794,8 @@ export component Dialog inherits Rectangle {
             // a long list (Calculator's 18 groups) scrolls; the title and buttons stay in view
             ScrollView {
                 vertical-stretch: 1;
+                // nothing inside (a dialog that's only its question): no gap
+                min-height: 0px;
                 preferred-height: inner.preferred-height;
                 inner := VerticalLayout {
                     spacing: 12px;
@@ -884,6 +924,9 @@ export component SettingsPage inherits Rectangle {
     in property <bool> has-menu;
     callback menu();
     background: PlentyTheme.page;
+    // another page opens at its top, not where the last one was scrolled to (the Pixel check, 15 Dec 2026)
+    changed title => { page-scroll.content-y = 0; }
+    changed header => { page-scroll.content-y = 0; }
     VerticalLayout {
         TopBar {
             title: root.title;
@@ -895,7 +938,7 @@ export component SettingsPage inherits Rectangle {
             searched(t) => { root.searched(t); }
             if root.has-menu: IconButton { icon: @image-url("icons/more.svg"); label: "More options"; clicked => { root.menu(); } }
         }
-        ScrollView {
+        page-scroll := ScrollView {
             VerticalLayout {
                 alignment: start;
                 padding: PlentyTheme.gap;
