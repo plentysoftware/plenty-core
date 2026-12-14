@@ -3251,6 +3251,33 @@ pub mod make {
         }
     }
 
+    /// A row on a chooser screen (`ChooserScreen`; Wallet's "Scan the barcode" · "Point the camera at the card or
+    /// ticket"): an accent icon (by name: Plenty Core's, or the app's own through `slint_glue!`), its name, and a
+    /// line under it. Tapping it gives `id` back, as an action's.
+    ///
+    /// ```
+    /// use plenty_ui::settings::{make, Kind};
+    /// let r = make::chooser_row("Scan the barcode", "Point the camera at the card or ticket", "scan", "add_scan");
+    /// let s = r.shown_row();
+    /// assert_eq!((s.kind, s.icon.as_str(), s.line.as_str()), (Kind::Action, "scan", "Point the camera at the card or ticket"));
+    /// assert!(matches!(r.base(), plenty_ui::settings::Row::Action { id: "add_scan", .. }));
+    /// ```
+    pub fn chooser_row(title: &str, line: &str, icon: &'static str, id: &'static str) -> Row {
+        let row = Row::Action {
+            title: title.into(),
+            info: None,
+            id,
+            value: None,
+            danger: false,
+            icon: Some(icon),
+        };
+        if line.is_empty() {
+            row
+        } else {
+            row.lined(line)
+        }
+    }
+
     /// Does something when tapped; `value` on the right; `danger` in red.
     pub fn action(
         title: &str,

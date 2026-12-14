@@ -4,6 +4,11 @@
 //! the read-out's events for today. Plenty Calendar's rewrite reads through the same.
 //!
 //! Event titles are personal: never log them (rule 7). Ids and counts only.
+//!
+//! **Adding an event through Android's chooser** ([`add_with_chooser`], branch `wallet-core`): Android's usual "add
+//! an event" (`ACTION_INSERT`), offered to every calendar app on the phone, filled in from a [`NewEvent`]. This is
+//! where an app goes when Plenty Connect's calendar (`plenty_sync::calendar_bridge::add`, which carries the time zone
+//! and the all-day day and answers false when it can't) didn't take the event. It needs no permission.
 
 use serde::Deserialize;
 
@@ -98,6 +103,60 @@ impl Day {
     /// The local day at `at` (ms), given the zone's offset from UTC at that moment (ms).
     pub fn local(at: i64, offset_ms: i64) -> Day {
         Day::from_number((at + offset_ms).div_euclid(DAY_MS))
+    }
+}
+
+/// An event to offer to the phone's calendar apps through Android's "add an event" ([`add_with_chooser`]). Nothing
+/// private goes in it: never a card's number or barcode.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct NewEvent {
+    /// Its title.
+    pub title: String,
+    /// When it starts, ms since 1970. All day: midnight UTC on the first day ([`NewEvent::on_day`]).
+    pub start: i64,
+    /// When it ends. All day: midnight UTC after the last day.
+    pub end: i64,
+    /// It lasts all day.
+    pub all_day: bool,
+    /// Where, or "".
+    pub location: String,
+    /// Its notes, or "".
+    pub notes: String,
+    /// Shown as busy (a pass's event) or free (a card running out).
+    pub busy: bool,
+}
+
+impl NewEvent {
+    /// An all-day event on `day`, as Android's calendar keeps one: midnight UTC that day to midnight UTC the next,
+    /// whatever the phone's zone (Wallet 0.20.4's `allDayStart`).
+    ///
+    /// ```
+    /// use plenty_shell::calendar::{Day, NewEvent};
+    /// let e = NewEvent::on_day("FreshMart Rewards runs out", Day::new(2027, 6, 30));
+    /// assert_eq!((e.start, e.end - e.start, e.all_day, e.busy), (1_814_313_600_000, 86_400_000, true, false));
+    /// ```
+    pub fn on_day(title: &str, day: Day) -> NewEvent {
+        let start = day.number() * DAY_MS;
+        NewEvent {
+            title: title.to_string(),
+            start,
+            end: start + DAY_MS,
+            all_day: true,
+            ..NewEvent::default()
+        }
+    }
+
+    /// The event with its end never before its start, and an all-day one on whole days.
+    pub fn checked(&self) -> NewEvent {
+        let mut e = self.clone();
+        if e.all_day {
+            e.start = e.start.div_euclid(DAY_MS) * DAY_MS;
+            let last = e.end.max(e.start + 1) - 1;
+            e.end = (last.div_euclid(DAY_MS) + 1) * DAY_MS;
+        } else {
+            e.end = e.end.max(e.start);
+        }
+        e
     }
 }
 
@@ -295,9 +354,128 @@ mod android {
 }
 
 #[cfg(target_os = "android")]
+mod insert {
+    use jni::objects::JValue;
+
+    use super::NewEvent;
+    use crate::phone::Phone;
+
+    /// Offers `event` to the phone's calendar apps through Android's "add an event", in a chooser titled
+    /// `chooser_title` ("Add to calendar"). An error when no app on the phone takes events (say so in plain words).
+    /// Needs the app open.
+    pub fn add_with_chooser(
+        phone: &Phone,
+        event: &NewEvent,
+        chooser_title: &str,
+    ) -> Result<(), String> {
+        let e = event.checked();
+        phone.with_screen("no calendar app could take the event", |env, a| {
+            let action = env.new_string("android.intent.action.INSERT")?;
+            let i = env.new_object(
+                "android/content/Intent",
+                "(Ljava/lang/String;)V",
+                &[JValue::Object(&action)],
+            )?;
+            let events = env
+                .get_static_field(
+                    "android/provider/CalendarContract$Events",
+                    "CONTENT_URI",
+                    "Landroid/net/Uri;",
+                )?
+                .l()?;
+            env.call_method(
+                &i,
+                "setData",
+                "(Landroid/net/Uri;)Landroid/content/Intent;",
+                &[JValue::Object(&events)],
+            )?;
+            let put_s = |env: &mut jni::JNIEnv<'_>, k: &str, v: &str| -> jni::errors::Result<()> {
+                let (k, v) = (env.new_string(k)?, env.new_string(v)?);
+                env.call_method(
+                    &i,
+                    "putExtra",
+                    "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;",
+                    &[JValue::Object(&k), JValue::Object(&v)],
+                )?;
+                Ok(())
+            };
+            put_s(env, "title", &e.title)?;
+            if !e.location.trim().is_empty() {
+                put_s(env, "eventLocation", &e.location)?;
+            }
+            if !e.notes.is_empty() {
+                put_s(env, "description", &e.notes)?;
+            }
+            for (k, v) in [("beginTime", e.start), ("endTime", e.end)] {
+                let k = env.new_string(k)?;
+                env.call_method(
+                    &i,
+                    "putExtra",
+                    "(Ljava/lang/String;J)Landroid/content/Intent;",
+                    &[JValue::Object(&k), JValue::Long(v)],
+                )?;
+            }
+            let k = env.new_string("allDay")?;
+            env.call_method(
+                &i,
+                "putExtra",
+                "(Ljava/lang/String;Z)Landroid/content/Intent;",
+                &[JValue::Object(&k), JValue::Bool(u8::from(e.all_day))],
+            )?;
+            // CalendarContract.Events.AVAILABILITY_BUSY 0, AVAILABILITY_FREE 1
+            let k = env.new_string("availability")?;
+            env.call_method(
+                &i,
+                "putExtra",
+                "(Ljava/lang/String;I)Landroid/content/Intent;",
+                &[JValue::Object(&k), JValue::Int(if e.busy { 0 } else { 1 })],
+            )?;
+            let pm = env
+                .call_method(
+                    a,
+                    "getPackageManager",
+                    "()Landroid/content/pm/PackageManager;",
+                    &[],
+                )?
+                .l()?;
+            let found = env
+                .call_method(
+                    &i,
+                    "resolveActivity",
+                    "(Landroid/content/pm/PackageManager;)Landroid/content/ComponentName;",
+                    &[JValue::Object(&pm)],
+                )?
+                .l()?;
+            if found.is_null() {
+                return Err(jni::errors::Error::NullPtr("no calendar app"));
+            }
+            let t = env.new_string(chooser_title)?;
+            let chooser = env
+                .call_static_method(
+                    "android/content/Intent",
+                    "createChooser",
+                    "(Landroid/content/Intent;Ljava/lang/CharSequence;)Landroid/content/Intent;",
+                    &[JValue::Object(&i), JValue::Object(&t)],
+                )?
+                .l()?;
+            env.call_method(
+                a,
+                "startActivity",
+                "(Landroid/content/Intent;)V",
+                &[JValue::Object(&chooser)],
+            )?;
+            Ok(())
+        })
+    }
+}
+
+#[cfg(target_os = "android")]
 pub use android::{
     allowed, ask, calendars, days_with_events, events, next, today, AHEAD_MS, PERMISSION,
 };
+
+#[cfg(target_os = "android")]
+pub use insert::add_with_chooser;
 
 #[cfg(test)]
 #[allow(
@@ -463,5 +641,29 @@ mod tests {
 
     fn today_fn(list: &[Event], now: i64) -> Vec<&Event> {
         todays(list, now, &sydney)
+    }
+
+    #[test]
+    fn new_events_on_whole_days() {
+        let d = NewEvent::on_day("Runs out", Day::new(2026, 12, 29));
+        assert_eq!(d.start, Day::new(2026, 12, 29).number() * DAY_MS);
+        assert_eq!(d.checked(), d);
+        // all day from a time in the day, ending at another: whole days, the last one included
+        let e = NewEvent {
+            start: d.start + 5 * 3_600_000,
+            end: d.start + DAY_MS + 3_600_000,
+            all_day: true,
+            ..NewEvent::default()
+        }
+        .checked();
+        assert_eq!((e.start, e.end), (d.start, d.start + 2 * DAY_MS));
+        // an end before the start is moved up to it
+        let t = NewEvent {
+            start: 1000,
+            end: 10,
+            ..NewEvent::default()
+        }
+        .checked();
+        assert_eq!(t.end, 1000);
     }
 }

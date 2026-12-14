@@ -1,5 +1,6 @@
 //! The screen (docs/SHELL.md "Screen saver and the screen"): keep it on, set the app window's brightness, and show
-//! the app over the lock screen (Clock's nightstand and its own ringing screen). Window settings change only on the
+//! the app over the lock screen (Clock's nightstand and its own ringing screen), and keep one screen out of
+//! screenshots whatever Hide from screenshots says (Wallet's ID card: [`secure_while`]). Window settings change only on the
 //! screen's own thread, so each goes through the shell's small `PlentyScreen`. The phone's screen saver is the
 //! shell's `PlentyDream`, which opens the app at its nightstand place.
 
@@ -11,6 +12,30 @@ pub fn brightness_value(level: Option<f32>) -> f32 {
         Some(_) => 0.01,
         None => -1.0,
     }
+}
+
+use std::sync::atomic::{AtomicBool, Ordering};
+
+// Hide from screenshots as the person set it, and whether a screen open now asks for it anyway
+static SETTING: AtomicBool = AtomicBool::new(false);
+static HELD: AtomicBool = AtomicBool::new(false);
+
+/// Whether the window is kept out of screenshots: when the person's Hide from screenshots is on, or while a screen
+/// that must never be captured (an ID card) is open, whatever the setting says.
+pub fn secure_wanted(setting: bool, held: bool) -> bool {
+    setting || held
+}
+
+/// Notes Hide from screenshots as set (`files::secure_screen` calls this), giving what the window should be now.
+pub fn note_setting(on: bool) -> bool {
+    SETTING.store(on, Ordering::SeqCst);
+    secure_wanted(on, HELD.load(Ordering::SeqCst))
+}
+
+/// Notes a screen asking to be kept out of screenshots (or no longer), giving what the window should be now.
+pub fn note_held(on: bool) -> bool {
+    HELD.store(on, Ordering::SeqCst);
+    secure_wanted(SETTING.load(Ordering::SeqCst), on)
 }
 
 #[cfg(target_os = "android")]
@@ -58,6 +83,21 @@ mod android {
         )
     }
 
+    /// Keeps the window out of screenshots and the recent apps view while one screen is open (Wallet's ID card),
+    /// whatever Hide from screenshots says (`FLAG_SECURE`, the same flag as [`crate::files::secure_screen`]); `false`
+    /// when that screen closes puts the window back to the person's own setting. Call it again after
+    /// `secure_screen` changes nothing: the two are kept together.
+    pub fn secure_while(phone: &Phone, on: bool) -> Result<(), String> {
+        let wanted = super::note_held(on);
+        call(
+            phone,
+            "the screen couldn't be kept out of screenshots",
+            "secure",
+            "(Landroid/app/Activity;Z)V",
+            JValue::Bool(u8::from(wanted)),
+        )
+    }
+
     /// Shows the app over the lock screen and turns the screen on (`setShowWhenLocked`, `setTurnScreenOn`), or
     /// stops. For the nightstand and a ringing screen only: turn it off again when they close.
     pub fn over_lock(phone: &Phone, on: bool) -> Result<(), String> {
@@ -72,7 +112,7 @@ mod android {
 }
 
 #[cfg(target_os = "android")]
-pub use android::{brightness, keep_on, over_lock};
+pub use android::{brightness, keep_on, over_lock, secure_while};
 
 #[cfg(test)]
 mod tests {
@@ -85,5 +125,19 @@ mod tests {
         assert_eq!(brightness_value(Some(0.4)), 0.4);
         assert_eq!(brightness_value(Some(3.0)), 1.0);
         assert_eq!(brightness_value(Some(f32::NAN)), 0.01);
+    }
+
+    #[test]
+    fn a_held_screen_stays_secure_whatever_the_setting() {
+        assert!(!secure_wanted(false, false));
+        assert!(secure_wanted(true, false));
+        assert!(secure_wanted(false, true));
+        // the setting off while an ID card is open: still secure; the card closes: back to the setting
+        assert!(note_held(true));
+        assert!(note_setting(false));
+        assert!(!note_held(false));
+        assert!(note_setting(true));
+        assert!(note_held(false));
+        assert!(!note_setting(false));
     }
 }

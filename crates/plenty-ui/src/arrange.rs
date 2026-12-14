@@ -241,6 +241,25 @@ impl Selection {
         self.ids.len()
     }
 
+    /// What a screen reader hears for a card in any list while selecting (Wallet's stacked cards): "FreshMart
+    /// Rewards, selected", or just its name when it isn't. The selection bar, its actions and its ⋮ are `SelectBar`,
+    /// `BarAction` and `PlentyMenu`, for any list, not only the arranging grid.
+    ///
+    /// ```
+    /// use plenty_ui::arrange::Selection;
+    /// let mut s = Selection::new();
+    /// s.add("fr");
+    /// assert_eq!(s.spoken("fr", "FreshMart Rewards"), "FreshMart Rewards, selected");
+    /// assert_eq!(s.spoken("hg", "Hardware gift card"), "Hardware gift card");
+    /// ```
+    pub fn spoken(&self, id: &str, name: &str) -> String {
+        if self.has(id) {
+            fill("plenty_core_named_selected", &[name])
+        } else {
+            name.to_string()
+        }
+    }
+
     /// "2 selected", for the selection bar.
     pub fn count_words(&self) -> String {
         fill("plenty_core_selected_count", &[&self.ids.len().to_string()])

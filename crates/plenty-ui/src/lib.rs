@@ -27,6 +27,7 @@ pub mod lock;
 pub mod map;
 pub mod pick;
 pub mod picker;
+pub mod picture;
 pub mod protect;
 pub mod qr;
 pub mod region;

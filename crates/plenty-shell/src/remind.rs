@@ -46,21 +46,43 @@ pub const WORDS_MAX: usize = 1000;
 /// How late a reminder that came due while the phone was off may be and still show (12 hours).
 pub const LATE_MS: i64 = 12 * 60 * 60 * 1000;
 
-/// A button on a reminder's notification: its id comes back to the app's notification hook.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// A button on a reminder's notification: its id comes back to the app's notification hook, or, with `open`, it
+/// opens the app at that place straight away (Wallet's Show pass; Android 12 and newer won't let a button that
+/// comes back to the app open a screen).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Button {
     /// What comes back to `plenty_notification_action` (To Do: `done:<to-do id>`).
     pub id: String,
     /// Its words ("Mark done").
     pub label: String,
+    /// The place it opens the app at (`plenty_open`, read with `widget::opened_at`); "" for a button that comes
+    /// back to the notification hook instead (Plenty Core 0.12.0, branch `wallet-core`).
+    pub open: String,
 }
 
 impl Button {
-    /// A button.
+    /// A button that comes back to the app's notification hook.
     pub fn new(id: &str, label: &str) -> Button {
         Button {
             id: id.into(),
             label: label.into(),
+            open: String::new(),
+        }
+    }
+
+    /// A button that opens the app at `place` (Wallet's "Show pass", opening `card:<id>`).
+    ///
+    /// ```
+    /// use plenty_shell::remind::Button;
+    /// let b = Button::opens("show:pass-1", "Show pass", "card:pass-1");
+    /// assert_eq!(b.open, "card:pass-1");
+    /// ```
+    pub fn opens(id: &str, label: &str, place: &str) -> Button {
+        Button {
+            id: id.into(),
+            label: label.into(),
+            open: place.into(),
         }
     }
 }
@@ -146,6 +168,7 @@ impl Reminder {
         r.text = clip(&r.text);
         for b in &mut r.buttons {
             b.label = clip(&b.label);
+            b.open = clip(&b.open);
         }
         if r.channel.trim().is_empty() {
             r.channel = "reminders".into();
@@ -272,6 +295,8 @@ impl Event {
                     "zone" => Reset::ZoneChanged,
                     "update" => Reset::Updated,
                     "exact" => Reset::ExactChanged,
+                    // an alarm the older app set before the takeover (Wallet 0.20.4's PassAlarmReceiver) came in
+                    "older" => Reset::Updated,
                     _ => return None,
                 },
             },
@@ -529,5 +554,33 @@ mod tests {
         assert_eq!(Event::from_java("older", "\u{1f}due", 0), None);
         assert_eq!(Event::from_java("what", "a", 0), None);
         none(&Event::Shown { id: "a".into() }, &());
+    }
+
+    #[test]
+    fn buttons_that_open_a_place() {
+        let mut r = Reminder::new("pass-1", 1_797_134_700_000, 7);
+        r.buttons = vec![Button::opens(
+            "show:pass-1",
+            "Show pass",
+            "card:pass-1\u{0}",
+        )];
+        let c = r.checked().unwrap();
+        assert_eq!(c.buttons[0].open, "card:pass-1 ");
+        let json = Plan::of(&[r]).unwrap().to_json();
+        assert!(json.contains("\"open\":\"card:pass-1 \""));
+        // a plan written before buttons could open a place reads the same
+        let old = Plan::from_json(
+            r#"{"reminders":[{"id":"t","at":5,"buttons":[{"id":"done:t","label":"Mark done"}]}]}"#,
+        );
+        assert_eq!(
+            old.get("t").unwrap().buttons[0],
+            Button::new("done:t", "Mark done")
+        );
+        assert_eq!(
+            Event::from_java("reset", "older", 0),
+            Some(Event::Reset {
+                why: Reset::Updated
+            })
+        );
     }
 }

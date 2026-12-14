@@ -97,6 +97,23 @@ pub fn sha256_of(reader: &mut dyn Read) -> std::io::Result<String> {
     Ok(URL_SAFE_NO_PAD.encode(sha.finalize()))
 }
 
+/// SHA-256 (base64url, 43 characters: the name Plenty Connect gives a file, a `FileHash`) of a file on the phone, read
+/// a piece at a time so a big photo or pass never sits in memory whole (Wallet's photos and passes, as the Kotlin
+/// `FileRef.hashOf`).
+///
+/// ```
+/// let dir = std::env::temp_dir().join(format!("plenty-hash-doc-{}", std::process::id()));
+/// std::fs::create_dir_all(&dir).unwrap();
+/// let f = dir.join("abc");
+/// std::fs::write(&f, b"abc").unwrap();
+/// assert_eq!(plenty_sync::files::sha256_file(&f).unwrap(), "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0");
+/// std::fs::remove_dir_all(&dir).unwrap();
+/// ```
+pub fn sha256_file(path: &std::path::Path) -> std::io::Result<String> {
+    let mut f = std::fs::File::open(path)?;
+    sha256_of(&mut f)
+}
+
 impl Client {
     /// A file up, of any size, through the encrypted link. Calling it again with the same file carries on where it
     /// stopped (the server remembers for a week). Returns the file's hash. `old-server` when the server is older than
