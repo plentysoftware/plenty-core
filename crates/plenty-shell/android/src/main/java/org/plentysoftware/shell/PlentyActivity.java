@@ -10,15 +10,24 @@ import android.view.KeyEvent;
  * (docs/SHELL.md "PlentyActivity").
  */
 public class PlentyActivity extends NativeActivity {
+    /** A volume key pressed while ringing: its letting go is the app's too (the ring may have stopped by then). */
+    private boolean taken;
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         int code = event.getKeyCode();
         if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
             String id = PlentyRing.ringingId();
-            if (id != null) {
-                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+            if (down && id != null) {
+                taken = true;
+                if (event.getRepeatCount() == 0) {
                     PlentyAlarm.tell(this, "volume", id, code == KeyEvent.KEYCODE_VOLUME_UP ? 1 : 0);
                 }
+                return true;
+            }
+            if (!down && taken) {
+                taken = false;
                 return true;
             }
         }
