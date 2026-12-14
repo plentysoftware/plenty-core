@@ -433,7 +433,7 @@ pub fn fetch_limited(
     limits: FetchLimits,
     headers: &[(&str, &str)],
 ) -> Result<Vec<u8>, FetchError> {
-    let response = limited_call(url, limits, headers, 3)?;
+    let response = limited_call(url, limits, headers, 3, false)?;
     if !response.status().is_success() {
         return Err(FetchError::Status(response.status().as_u16()));
     }
@@ -458,7 +458,7 @@ pub fn fetch_step(
     limits: FetchLimits,
     headers: &[(&str, &str)],
 ) -> Result<Step, FetchError> {
-    let response = limited_call(url, limits, headers, 0)?;
+    let response = limited_call(url, limits, headers, 0, false)?;
     let status = response.status().as_u16();
     if (300..400).contains(&status) {
         let next = response
@@ -473,6 +473,98 @@ pub fn fetch_step(
         return Err(FetchError::Status(status));
     }
     read_limited(response, limits).map(Step::Page)
+}
+
+/// One step of a page fetch ([`fetch_hop`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Hop {
+    /// The address sent somewhere else: its `Location` exactly as given (maybe relative, maybe plain http). The
+    /// caller makes it whole and decides whether the next hop is safe; nothing is followed here.
+    Redirect(String),
+    /// The answer, with its content type as the server named it ("" when it didn't).
+    Page {
+        /// What came back.
+        body: Vec<u8>,
+        /// The `Content-Type` header ("text/html; charset=utf-8").
+        content_type: String,
+    },
+}
+
+/// The host of an `http://` or `https://` address, lower case, without its port or IPv6 brackets ("" when there's
+/// none).
+///
+/// ```
+/// use plenty_sync::http::host_of;
+/// assert_eq!(host_of("http://NAS.local:8080/x?y"), "nas.local");
+/// assert_eq!(host_of("https://[fd00::1]:443/"), "fd00::1");
+/// assert_eq!(host_of("http://user@192.168.1.5/"), "192.168.1.5");
+/// assert_eq!(host_of("mailto:x"), "");
+/// ```
+pub fn host_of(url: &str) -> String {
+    let lower = url.trim().to_lowercase();
+    let Some(rest) = lower
+        .strip_prefix("https://")
+        .or_else(|| lower.strip_prefix("http://"))
+    else {
+        return String::new();
+    };
+    let auth = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let auth = auth.rsplit_once('@').map_or(auth, |(_, h)| h);
+    if let Some(v6) = auth.strip_prefix('[') {
+        return v6.split(']').next().unwrap_or("").to_string();
+    }
+    auth.split(':').next().unwrap_or("").to_string()
+}
+
+/// One hop of a page fetch for an app that reads a page the person gave it (Plenty Core, branch `warranty-core`, for
+/// Plenty Warranty's Find my product): https, or plain http only to `plain_http_host`, the one home address the
+/// person typed themselves (the app checks it's on their own network before asking). A redirect is handed back,
+/// never followed, so the app checks every hop; the answer comes with its content type (the page's character set,
+/// or a picture's kind). The same limits, racing and TLS as [`fetch_limited`].
+#[cfg(feature = "http")]
+pub fn fetch_hop(
+    url: &str,
+    limits: FetchLimits,
+    headers: &[(&str, &str)],
+    plain_http_host: Option<&str>,
+) -> Result<Hop, FetchError> {
+    let plain = url
+        .trim()
+        .get(..7)
+        .is_some_and(|s| s.eq_ignore_ascii_case("http://"));
+    let allowed = plain_http_host
+        .map(|h| {
+            h.trim()
+                .trim_start_matches('[')
+                .trim_end_matches(']')
+                .to_lowercase()
+        })
+        .filter(|h| !h.is_empty());
+    if plain && allowed.as_deref() != Some(host_of(url).as_str()) {
+        return Err(FetchError::NotHttps);
+    }
+    let response = limited_call(url.trim(), limits, headers, 0, plain)?;
+    let status = response.status().as_u16();
+    if (300..400).contains(&status) {
+        let next = response
+            .headers()
+            .get("location")
+            .and_then(|v| v.to_str().ok())
+            .map(|l| l.trim().to_string())
+            .filter(|l| !l.is_empty())
+            .ok_or(FetchError::Status(status))?;
+        return Ok(Hop::Redirect(next));
+    }
+    if !response.status().is_success() {
+        return Err(FetchError::Status(status));
+    }
+    let content_type = response
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_string();
+    read_limited(response, limits).map(|body| Hop::Page { body, content_type })
 }
 
 /// A redirect's `Location` made whole against the address it came from; None when it doesn't lead to https.
@@ -521,15 +613,17 @@ fn limited_call(
     limits: FetchLimits,
     headers: &[(&str, &str)],
     redirects: u32,
+    plain_http: bool,
 ) -> Result<ureq::http::Response<ureq::Body>, FetchError> {
     use std::sync::Arc;
     use ureq::tls::{TlsConfig, TlsProvider};
     use ureq::unversioned::resolver::DefaultResolver;
     use ureq::unversioned::transport::{Connector, RustlsConnector};
-    if !url
+    let secure = url
         .get(..8)
-        .is_some_and(|s| s.eq_ignore_ascii_case("https://"))
-    {
+        .is_some_and(|s| s.eq_ignore_ascii_case("https://"));
+    // plain http only when fetch_hop allowed it (the one home address typed), and never followed anywhere
+    if !secure && !plain_http {
         return Err(FetchError::NotHttps);
     }
     let tls = TlsConfig::builder()
@@ -537,8 +631,8 @@ fn limited_call(
         .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
         .build();
     let config = ureq::Agent::config_builder()
-        .https_only(true)
-        .max_redirects(redirects)
+        .https_only(secure)
+        .max_redirects(if secure { redirects } else { 0 })
         .http_status_as_error(false)
         .timeout_global(Some(limits.total))
         .timeout_connect(Some(limits.connect))
@@ -627,6 +721,56 @@ mod fetch_tests {
         assert_eq!(
             super::fetch_limited("https://example.com/", small, &[]),
             Err(super::FetchError::TooBig)
+        );
+    }
+
+    #[test]
+    fn hop_plain_http_only_to_the_typed_home_address() {
+        use super::{fetch_hop, FetchError, FetchLimits, Hop};
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for answer in [
+                "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello",
+                "HTTP/1.1 302 Found\r\nLocation: http://169.254.1.1/x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            ] {
+                if let Ok((mut c, _)) = l.accept() {
+                    let mut b = [0u8; 1024];
+                    let _ = c.read(&mut b);
+                    let _ = c.write_all(answer.as_bytes());
+                }
+            }
+        });
+        let url = format!("http://127.0.0.1:{port}/page");
+        let limits = FetchLimits {
+            connect: std::time::Duration::from_secs(3),
+            total: std::time::Duration::from_secs(5),
+            max_bytes: 1000,
+        };
+        assert_eq!(
+            fetch_hop(&url, limits, &[], None),
+            Err(FetchError::NotHttps)
+        );
+        assert_eq!(
+            fetch_hop(&url, limits, &[], Some("192.168.1.9")),
+            Err(FetchError::NotHttps)
+        );
+        assert_eq!(
+            fetch_hop(&url, limits, &[], Some("127.0.0.1")),
+            Ok(Hop::Page {
+                body: b"hello".to_vec(),
+                content_type: "text/html; charset=utf-8".into()
+            })
+        );
+        // a redirect comes back as it was given, for the app to check: never followed
+        assert_eq!(
+            fetch_hop(&url, limits, &[], Some("127.0.0.1")),
+            Ok(Hop::Redirect("http://169.254.1.1/x".into()))
+        );
+        assert_eq!(
+            fetch_hop("ftp://127.0.0.1/", limits, &[], Some("127.0.0.1")),
+            Err(FetchError::NotHttps)
         );
     }
 
