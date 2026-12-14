@@ -20,6 +20,9 @@ pub mod widget;
 /// Alarms: the plan of rings, set with Android's alarm clock and set again after a restart.
 pub mod alarm;
 
+/// Beeps at planned times with a counting notification (the interval timer).
+pub mod beeps;
+
 /// Device-protected storage, readable before the first unlock, and whether the phone has been unlocked.
 pub mod device;
 

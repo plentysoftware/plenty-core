@@ -33,6 +33,8 @@ public class PlentyAlarm extends BroadcastReceiver {
     static final String TAG = "PlentyAlarm";
     static final String RING = "org.plentysoftware.shell.RING";
     static final String FILE = "plenty_rings.json";
+    static final String DUE = "org.plentysoftware.shell.DUE";
+    static final String DUE_FILE = "plenty_due.json";
     /** A ring a little late after a restart still rings; one longer gone is "missed". */
     static final long GRACE = 5 * 60_000L;
     private static final Object LOCK = new Object();
@@ -61,8 +63,28 @@ public class PlentyAlarm extends BroadcastReceiver {
             case Intent.ACTION_TIMEZONE_CHANGED: reset(c, "zone"); break;
             case Intent.ACTION_MY_PACKAGE_REPLACED: reset(c, "update"); break;
             case "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED": reset(c, "exact"); break;
+            case DUE: due(c, intent); break;
             default: fired(c, intent);
         }
+    }
+
+    /** A quiet wake-up came: out of the list, then to the app. */
+    private static void due(Context c, Intent intent) {
+        String id = intent.getStringExtra("id");
+        if (id == null || id.isEmpty()) return;
+        boolean was = false;
+        synchronized (LOCK) {
+            JSONArray all = readArray(c, DUE_FILE, "due");
+            JSONArray keep = new JSONArray();
+            for (int i = 0; i < all.length(); i++) {
+                JSONObject d = all.optJSONObject(i);
+                if (d == null) continue;
+                if (id.equals(d.optString("id"))) was = true;
+                else keep.put(d);
+            }
+            if (was) writeArray(c, DUE_FILE, "due", keep);
+        }
+        if (was) tell(c, "due", id, 0);
     }
 
     /** A ring went off (also one an older version of the app set, with its id as the "id" extra). */
@@ -110,7 +132,23 @@ public class PlentyAlarm extends BroadcastReceiver {
             for (int i = 0; i < keep.length(); i++) setOne(c, keep.optJSONObject(i));
             Log.i(TAG, "rings set again (" + why + "): " + keep.length() + ", missed " + missed.size());
         }
+        List<String> late = new ArrayList<>();
+        synchronized (LOCK) {
+            long now = System.currentTimeMillis();
+            JSONArray all = readArray(c, DUE_FILE, "due");
+            JSONArray keep = new JSONArray();
+            for (int i = 0; i < all.length(); i++) {
+                JSONObject d = all.optJSONObject(i);
+                if (d == null || d.optString("id").isEmpty()) continue;
+                long at = d.optLong("at");
+                if (at > now) keep.put(d);
+                else if (at > now - GRACE) late.add(d.optString("id"));
+            }
+            if (keep.length() != all.length()) writeArray(c, DUE_FILE, "due", keep);
+            for (int i = 0; i < keep.length(); i++) setDue(c, keep.optJSONObject(i));
+        }
         for (JSONObject r : missed) tell(c, "missed", r.optString("id"), r.optLong("at"));
+        for (String id : late) tell(c, "due", id, 0);
         tell(c, "reset", why, 0);
     }
 
@@ -138,6 +176,57 @@ public class PlentyAlarm extends BroadcastReceiver {
             for (String id : before) if (!after.contains(id)) cancelOne(c, id);
             for (int i = 0; i < keep.length(); i++) setOne(c, keep.optJSONObject(i));
         }
+    }
+
+    /** Every quiet wake-up: sets each, takes away the ones no longer listed. */
+    public static void replaceDue(Context c, String json) {
+        synchronized (LOCK) {
+            Set<String> before = ids(readArray(c, DUE_FILE, "due"));
+            JSONArray all;
+            try {
+                all = new JSONObject(json).optJSONArray("due");
+            } catch (Exception e) {
+                all = null;
+            }
+            if (all == null) all = new JSONArray();
+            long now = System.currentTimeMillis();
+            JSONArray keep = new JSONArray();
+            for (int i = 0; i < all.length(); i++) {
+                JSONObject d = all.optJSONObject(i);
+                if (d != null && !d.optString("id").isEmpty() && d.optLong("at") > now - GRACE) keep.put(d);
+            }
+            writeArray(c, DUE_FILE, "due", keep);
+            Set<String> after = ids(keep);
+            AlarmManager am = c.getSystemService(AlarmManager.class);
+            for (String id : before) {
+                if (after.contains(id)) continue;
+                PendingIntent p = dueIntent(c, id);
+                if (am != null) am.cancel(p);
+                p.cancel();
+            }
+            for (int i = 0; i < keep.length(); i++) setDue(c, keep.optJSONObject(i));
+        }
+    }
+
+    private static void setDue(Context c, JSONObject d) {
+        if (d == null) return;
+        String id = d.optString("id");
+        long at = Math.max(d.optLong("at"), System.currentTimeMillis() + 1000);
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        if (am == null || id.isEmpty()) return;
+        PendingIntent p = dueIntent(c, id);
+        try {
+            if (canExact(c)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p);
+            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p);
+        } catch (SecurityException e) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p);
+        }
+    }
+
+    private static PendingIntent dueIntent(Context c, String id) {
+        Intent i = new Intent(DUE).setComponent(PlentyParts.find(c, PlentyAlarm.class, PlentyParts.RECEIVER))
+            .setData(Uri.fromParts("plentydue", id, null)).putExtra("id", id);
+        return PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
     /** One ring, replacing any with its id. */
@@ -274,6 +363,35 @@ public class PlentyAlarm extends BroadcastReceiver {
             if (!tmp.renameTo(f)) Log.w(TAG, "the plan couldn't be put in place");
         } catch (Exception e) {
             Log.w(TAG, "the plan couldn't be written", e);
+        }
+    }
+
+    /** A list in a small file of its own beside the plan (the quiet wake-ups). */
+    static JSONArray readArray(Context c, String name, String key) {
+        try {
+            File f = new File(device(c).getFilesDir(), name);
+            if (!f.exists()) return new JSONArray();
+            String text = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
+            JSONArray a = new JSONObject(text).optJSONArray(key);
+            return a != null ? a : new JSONArray();
+        } catch (Exception e) {
+            return new JSONArray();
+        }
+    }
+
+    static void writeArray(Context c, String name, String key, JSONArray list) {
+        try {
+            File f = new File(device(c).getFilesDir(), name);
+            File dir = f.getParentFile();
+            if (dir != null && !dir.exists()) dir.mkdirs();
+            File tmp = new File(dir, name + ".plenty-new");
+            try (FileOutputStream out = new FileOutputStream(tmp)) {
+                out.write(new JSONObject().put(key, list).toString().getBytes(StandardCharsets.UTF_8));
+                out.getFD().sync();
+            }
+            if (!tmp.renameTo(f)) Log.w(TAG, "a list couldn't be put in place");
+        } catch (Exception e) {
+            Log.w(TAG, "a list couldn't be written", e);
         }
     }
 
