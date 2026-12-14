@@ -11,6 +11,30 @@ import android.service.quicksettings.TileService;
  * org.plentysoftware.tile_open meta-data, if any. No logic here.
  */
 public class PlentyTile extends TileService {
+    private static final String PREFS = "plenty_tile";
+
+    /** The tile's line under its name (Clock's next alarm), kept in device-protected storage; Rust sets it. */
+    public static void setLine(android.content.Context c, String line) {
+        android.content.Context d = c.getApplicationContext() != null ? c.getApplicationContext() : c;
+        d = d.isDeviceProtectedStorage() ? d : d.createDeviceProtectedStorageContext();
+        d.getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("line", line == null ? "" : line).apply();
+        try {
+            requestListeningState(c, PlentyParts.find(c, PlentyTile.class, PlentyParts.SERVICE));
+        } catch (Throwable ignored) {
+            // no tile added: nothing to show
+        }
+    }
+
+    @Override
+    public void onStartListening() {
+        android.service.quicksettings.Tile t = getQsTile();
+        if (t == null) return;
+        android.content.Context d = isDeviceProtectedStorage() ? this : createDeviceProtectedStorageContext();
+        String line = d.getSharedPreferences(PREFS, MODE_PRIVATE).getString("line", "");
+        if (Build.VERSION.SDK_INT >= 29) t.setSubtitle(line == null || line.isEmpty() ? null : line);
+        t.setState(android.service.quicksettings.Tile.STATE_INACTIVE);
+        t.updateTile();
+    }
     @Override
     public void onClick() {
         Intent o = getPackageManager().getLaunchIntentForPackage(getPackageName());

@@ -152,6 +152,10 @@ pub struct Ring {
     /// Open the app itself over the lock screen (at the place `ringing`) instead of the shell's plain ringing screen,
     /// once the phone has been unlocked since it started. Before that, the plain one always shows.
     pub app_screen: bool,
+    /// With [`Ring::app_screen`] (and unlocked since the start): the notification's Stop opens the app's ringing
+    /// screen instead of stopping, for an alarm that must be proved awake first (Clock's "Prove you're awake").
+    /// Before the first unlock the plain screen shows and Stop always stops.
+    pub stop_opens: bool,
 }
 
 impl Default for Ring {
@@ -175,6 +179,7 @@ impl Default for Ring {
             channel: "ringing".into(),
             open: String::new(),
             app_screen: false,
+            stop_opens: false,
         }
     }
 }
@@ -312,6 +317,60 @@ impl Plan {
     }
 }
 
+/// The quiet wake-ups' file name, beside [`PLAN_FILE`] (the shell's `PlentyAlarm` reads the same name).
+pub const DUE_FILE: &str = "plenty_due.json";
+
+/// A quiet wake-up: nothing rings, the app's `alarm` hook is handed [`Event::Due`] at about this time, also with the
+/// app closed (Clock: the upcoming notice, the bedtime reminder, "Are you awake?", fetching the weather early). Set
+/// with Android's `setExactAndAllowWhileIdle` (as close as Android allows without exact alarms), kept in
+/// device-protected storage and set again after a restart; one up to 5 minutes late still comes, older ones are
+/// dropped.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Due {
+    /// The app's own id for it (setting the same id again replaces it).
+    pub id: String,
+    /// When, in milliseconds since 1970 (UTC).
+    pub at: i64,
+}
+
+impl Due {
+    /// A quiet wake-up with this id at this time.
+    pub fn new(id: &str, at: i64) -> Due {
+        Due { id: id.into(), at }
+    }
+}
+
+/// Every quiet wake-up as their file holds them: each with a plain id (as a ring's) and a time, one per id (the last
+/// wins), soonest first; a bad one is an error.
+pub fn due_json(dues: &[Due]) -> Result<String, String> {
+    let mut out: Vec<Due> = Vec::with_capacity(dues.len());
+    for d in dues {
+        if d.id.is_empty() || d.id.chars().count() > ID_MAX || d.id.chars().any(char::is_control) {
+            return Err("a wake-up needs a plain id of up to 200 characters".into());
+        }
+        if d.at <= 0 {
+            return Err("a wake-up needs a time".into());
+        }
+        out.retain(|o| o.id != d.id);
+        out.push(d.clone());
+    }
+    out.sort_by_key(|d| d.at);
+    Ok(serde_json::json!({ "due": out }).to_string())
+}
+
+/// The quiet wake-ups in their file (broken or missing: none).
+pub fn dues_from_json(text: &str) -> Vec<Due> {
+    serde_json::from_str::<serde_json::Value>(text)
+        .ok()
+        .and_then(|v| v.get("due").cloned())
+        .and_then(|v| serde_json::from_value::<Vec<Due>>(v).ok())
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|d| !d.id.is_empty() && d.at > 0)
+        .collect()
+}
+
 /// Why the shell set every ring again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reset {
@@ -386,6 +445,16 @@ pub enum Event {
     },
     /// Reading aloud ([`crate::speech`]) finished or was stopped.
     SpeechDone,
+    /// A quiet wake-up ([`Due`]) came. It has been taken out of the list.
+    Due {
+        /// Its id.
+        id: String,
+    },
+    /// The beeps ([`crate::beeps`]) came to their end (`stopped`: Stop was tapped on their notification).
+    BeepsEnded {
+        /// Stop was tapped (else the last beep went).
+        stopped: bool,
+    },
 }
 
 impl Event {
@@ -417,6 +486,8 @@ impl Event {
                 count: u32::try_from(n).unwrap_or(0),
             },
             "spoken" => Event::SpeechDone,
+            "due" => Event::Due { id },
+            "beeps" => Event::BeepsEnded { stopped: n == 1 },
             _ => return None,
         })
     }
@@ -455,6 +526,30 @@ mod android {
             )?;
             Ok(())
         })
+    }
+
+    /// Sets every quiet wake-up in `dues` and takes away any other: the whole list at once (see [`super::Due`]).
+    pub fn plan_due(phone: &Phone, dues: &[super::Due]) -> Result<(), String> {
+        let json = super::due_json(dues)?;
+        phone.with("the wake-ups couldn't be set", |env, c| {
+            let cls = class(env, c, ALARM)?;
+            let j = env.new_string(&json)?;
+            env.call_static_method(
+                &cls,
+                "replaceDue",
+                "(Landroid/content/Context;Ljava/lang/String;)V",
+                &[JValue::Object(c), JValue::Object(&j)],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// The quiet wake-ups the shell holds.
+    pub fn planned_due(phone: &Phone) -> Vec<super::Due> {
+        crate::device::read(phone, super::DUE_FILE)
+            .and_then(|b| String::from_utf8(b).ok())
+            .map(|t| super::dues_from_json(&t))
+            .unwrap_or_default()
     }
 
     /// Sets one ring (replacing any with the same id), keeping the rest.
@@ -569,7 +664,9 @@ mod android {
 }
 
 #[cfg(target_os = "android")]
-pub use android::{cancel, exact_allowed, next_shown, open_exact_page, plan, planned, set};
+pub use android::{
+    cancel, exact_allowed, next_shown, open_exact_page, plan, plan_due, planned, planned_due, set,
+};
 
 #[cfg(test)]
 #[allow(
@@ -580,6 +677,48 @@ pub use android::{cancel, exact_allowed, next_shown, open_exact_page, plan, plan
 )]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quiet_wake_ups_keep_one_per_id_soonest_first() {
+        let j = due_json(&[Due::new("b", 20), Due::new("a", 30), Due::new("b", 10)]).unwrap();
+        let back = dues_from_json(&j);
+        assert_eq!(back, vec![Due::new("b", 10), Due::new("a", 30)]);
+        assert!(due_json(&[Due::new("", 5)]).is_err());
+        assert!(due_json(&[Due::new("x", 0)]).is_err());
+        assert!(due_json(&[Due::new("a\nb", 5)]).is_err());
+        assert!(dues_from_json("nonsense").is_empty());
+        assert!(dues_from_json("{\"due\":[{\"id\":\"\",\"at\":5}]}").is_empty());
+    }
+
+    #[test]
+    fn due_and_beeps_events_come_from_java() {
+        assert_eq!(
+            Event::from_java("due", "upcoming:a", 0),
+            Some(Event::Due {
+                id: "upcoming:a".into()
+            })
+        );
+        assert_eq!(
+            Event::from_java("beeps", "", 1),
+            Some(Event::BeepsEnded { stopped: true })
+        );
+        assert_eq!(
+            Event::from_java("beeps", "", 0),
+            Some(Event::BeepsEnded { stopped: false })
+        );
+    }
+
+    #[test]
+    fn stop_opens_is_kept_in_the_plan() {
+        let mut r = Ring::new("a", 5);
+        r.app_screen = true;
+        r.stop_opens = true;
+        let p = Plan::from_json(&Plan::of(&[r]).unwrap().to_json());
+        assert!(p.rings[0].stop_opens);
+        // an older plan without it reads as false
+        let p = Plan::from_json("{\"rings\":[{\"id\":\"a\",\"at\":5}]}");
+        assert!(!p.rings[0].stop_opens);
+    }
 
     fn heartbeat() -> Vibration {
         // the Kotlin Clock's heartbeat, as the app would hand it over

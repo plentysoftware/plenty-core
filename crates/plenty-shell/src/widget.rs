@@ -229,6 +229,38 @@ mod android {
             .flatten()
     }
 
+    /// Draws every placed widget of the app's widget class `provider` again (its full name, such as
+    /// `org.plentysoftware.clock.ClockWidget`), after a change it shows.
+    pub fn refresh(phone: &Phone, provider: &str) -> Result<(), String> {
+        phone.with("the widgets couldn't be drawn again", |env, c| {
+            let w = crate::phone::class(env, c, "org.plentysoftware.shell.PlentyWidget")?;
+            let p = crate::phone::class(env, c, provider)?;
+            env.call_static_method(
+                &w,
+                "refresh",
+                "(Landroid/content/Context;Ljava/lang/Class;)V",
+                &[c.into(), (&p).into()],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// The Quick Settings tile's line under its name (Clock: the next alarm; empty for none). Kept, so the tile
+    /// shows it whenever it's pulled down.
+    pub fn set_tile(phone: &Phone, line: &str) -> Result<(), String> {
+        phone.with("the tile couldn't be changed", |env, c| {
+            let t = crate::phone::class(env, c, "org.plentysoftware.shell.PlentyTile")?;
+            let l = env.new_string(line)?;
+            env.call_static_method(
+                &t,
+                "setLine",
+                "(Landroid/content/Context;Ljava/lang/String;)V",
+                &[c.into(), (&l).into()],
+            )?;
+            Ok(())
+        })
+    }
+
     /// Sets the app's launcher shortcuts: each (id, label, the app's drawable name for its icon, place to open). Uses
     /// the same ids as the old app so shortcuts people pinned are updated, not lost.
     pub fn set_shortcuts(
@@ -284,7 +316,7 @@ mod android {
 }
 
 #[cfg(target_os = "android")]
-pub use android::{opened_at, opened_link, set_shortcuts};
+pub use android::{opened_at, opened_link, refresh, set_shortcuts, set_tile};
 
 #[cfg(test)]
 #[allow(
