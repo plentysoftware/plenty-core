@@ -9,6 +9,7 @@
 //! assert!(!plenty_backup::settings::is_secret("shopping_tab"));
 //! ```
 
+pub mod csv;
 pub mod everything;
 pub mod lan;
 pub mod schedule;
