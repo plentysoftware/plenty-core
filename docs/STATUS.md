@@ -13,6 +13,7 @@
 - 14 Dec: the Keep choices (2, 3, 4, 5, 7, 10, 14) live in plenty-ui and plenty-backup alike (plenty-ui doesn't depend on plenty-backup). The copy on Plenty Connect has no limit only when the server lists `backup-any-size` (Plenty Connect 0.31.0); older servers keep the 8 MB limit.
 - 14 Dec: AccessKit's fix is carried as a patched copy (MIT or Apache-2.0, `PLENTY-CHANGE.md`) until AccessKit releases it.
 - 14 Dec: the feature list gains `apps-first-sync` (Plenty Connect 0.30's), so the check against the Node server's list passes.
+- 14 Dec (Clock's plenty-ui pieces, branch `clock-ui`): top-bar chips stay white when chosen (Standard 3.1.0), not the mock-up's accent; pinned things go one to a line (Clock's are long; Slint has no wrapping row); the Stays on this phone note becomes its own card saying "never sent", as the Clock handover §6.2; ⓘ is drawn only on the new Always on row, since drawing it on every row would change every app's look; a chip's hold reaches screen readers as "expand"; the pickers are Plenty's own (arrows, keys, spin boxes) rather than Android's.
 - Earlier decisions (Slint with its screen-reader branch, ureq with rustls on ring, the App lock as Fossify's, one APK per processor, the history clean-up) stand as recorded in the 0.10.x releases.
 
 ## Held (waiting for Declan's go)
