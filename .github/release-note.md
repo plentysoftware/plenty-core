@@ -22,3 +22,5 @@ The family look and the shared Settings, as the Plenty Software Standard 3.1.0 a
 - One screen for an app that syncs, with **Join Plenty Connect** as a third button; **Use Plenty Connect?** lists what the app syncs.
 
 **For people who use Voice Access or Switch Access:** buttons are now marked clickable, so both offer them (a one-line fix to AccessKit, carried in Plenty Core until AccessKit has it).
+
+**Also in this version:** the pieces the Plenty Connect server and phone app (0.30) were built with, now on `main` for every app: the server's sealing at rest (`plenty-crypto::atrest`), the comparison tool (`tools/compare`), number cards, Needs you, big choices, a first-open footer link, Row summaries and initials, a menu on Settings pages, another app's name and icon, opening another app, and the phone's 12 or 24-hour setting.
