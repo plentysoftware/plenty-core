@@ -78,6 +78,17 @@ pub enum Row {
     },
     /// An address: its label above, the whole address below it.
     Address { label: String, value: String },
+    /// A value that can't be changed here, shown on the right where a switch would be ("Always on": Clock's Alarms
+    /// and timers ringing, which alarms ring through; Clock handover §8.11). `info` says why, under its ⓘ. Made by
+    /// [always_on] for the usual words.
+    Fixed {
+        title: String,
+        info: Option<String>,
+        value: String,
+    },
+    /// Another row with a short line under it (Permissions' "So alarms ring on the minute" under Alarms and
+    /// reminders; Clock handover §8.12). Made by [Row::lined]; [Row::base] gives the row inside.
+    Lined { line: String, row: Box<Row> },
 }
 
 impl Row {
@@ -92,7 +103,60 @@ impl Row {
             Row::Note { text } => text,
             Row::Status { headline, .. } => headline,
             Row::Address { label, .. } => label,
+            Row::Fixed { title, .. } => title,
+            Row::Lined { row, .. } => row.title(),
             Row::Preview => "",
+        }
+    }
+
+    /// The row with a short line under it, in the quiet colour (a reason, a summary). A switch's own summary is
+    /// replaced by the line.
+    ///
+    /// ```
+    /// use plenty_ui::settings::{Kind, Row};
+    /// let r = Row::Action { title: "Battery".into(), info: None, id: "battery", value: Some("Allowed".into()),
+    ///     danger: false, icon: None }.lined("So battery saving never holds an alarm back");
+    /// assert!(matches!(r.base(), Row::Action { id: "battery", .. }));
+    /// let shown = r.shown_row();
+    /// assert_eq!((shown.kind, shown.line.as_str()), (Kind::Action, "So battery saving never holds an alarm back"));
+    /// ```
+    pub fn lined(self, line: &str) -> Row {
+        Row::Lined {
+            line: line.to_string(),
+            row: Box::new(self.base().clone()),
+        }
+    }
+
+    /// The row itself, without a line [Row::lined] put under it: what a tap or a switch acts on.
+    pub fn base(&self) -> &Row {
+        match self {
+            Row::Lined { row, .. } => row.base(),
+            other => other,
+        }
+    }
+
+    /// Its ⓘ words, if it has any.
+    pub fn info(&self) -> Option<&str> {
+        info_of(self)
+    }
+
+    /// For a switch under the Plenty Connect page's "What this app sends": the kind of record it's for (as given in
+    /// [Connect::kinds]), so the app turns that kind on or off when it's toggled. None for any other row.
+    ///
+    /// ```
+    /// use plenty_ui::settings::Row;
+    /// let r = Row::Toggle { title: "Alarms".into(), info: Some("kind:alarm".into()), key: "plenty_connect_sends",
+    ///     on: true, summary: None };
+    /// assert_eq!(r.sends_kind(), Some("alarm"));
+    /// ```
+    pub fn sends_kind(&self) -> Option<&str> {
+        match self.base() {
+            Row::Toggle {
+                key: "plenty_connect_sends",
+                info: Some(i),
+                ..
+            } => i.strip_prefix("kind:"),
+            _ => None,
         }
     }
 
@@ -106,8 +170,29 @@ impl Row {
                 .find(|(v, _)| v == chosen)
                 .map(|(_, w)| w.as_str()),
             Row::Action { value, .. } => value.as_deref(),
+            Row::Fixed { value, .. } => Some(value),
+            Row::Lined { row, .. } => row.shown(),
             _ => None,
         }
+    }
+}
+
+/// A setting that's always on and can't be turned off here, with why ("Alarms ring through this, so it can't be
+/// turned off here."): shown with "Always on" where its switch would be (Clock handover §8.11, a "can't be turned
+/// off here" kind on Settings › Notifications).
+///
+/// ```
+/// use plenty_ui::settings::{always_on, Kind};
+/// let r = always_on("Alarms and timers ringing", "Alarms ring through this, so it can't be turned off here.");
+/// let s = r.shown_row();
+/// assert_eq!((s.kind, s.value.as_str()), (Kind::Fixed, "Always on"));
+/// assert_eq!(s.info, "Alarms ring through this, so it can't be turned off here.");
+/// ```
+pub fn always_on(title: &str, info: &str) -> Row {
+    Row::Fixed {
+        title: title.to_string(),
+        info: Some(info.to_string()).filter(|i| !i.is_empty()),
+        value: w("plenty_core_always_on"),
     }
 }
 
@@ -1118,20 +1203,30 @@ fn info_of(r: &Row) -> Option<&str> {
         Row::Toggle { info, .. }
         | Row::Choice { info, .. }
         | Row::Action { info, .. }
-        | Row::Colour { info, .. } => info.as_deref(),
+        | Row::Colour { info, .. }
+        | Row::Fixed { info, .. } => info.as_deref(),
+        Row::Lined { row, .. } => info_of(row),
         _ => None,
     }
 }
 
 fn searchable(r: &Row) -> bool {
     !matches!(
-        r,
+        r.base(),
         Row::Preview | Row::Note { .. } | Row::Status { .. } | Row::Address { .. }
     )
 }
 
+/// The line [Row::lined] put under a row, if any.
+fn line_of(r: &Row) -> Option<&str> {
+    match r {
+        Row::Lined { line, .. } => Some(line),
+        _ => None,
+    }
+}
+
 /// Settings search, as the Kotlin does it: every page, not just this one; a row matches when every word typed is in
-/// its words, its ⓘ, its section's label or its page's title. Returns (page id, row).
+/// its words, its ⓘ, the line under it, its section's label or its page's title. Returns (page id, row).
 pub fn search<'a>(pages: &'a [Page], query: &str) -> Vec<(&'a str, &'a Row)> {
     let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
     if words.is_empty() {
@@ -1144,6 +1239,7 @@ pub fn search<'a>(pages: &'a [Page], query: &str) -> Vec<(&'a str, &'a Row)> {
                 let texts = [
                     Some(r.title()),
                     info_of(r),
+                    line_of(r),
                     s.label.as_deref(),
                     Some(p.title.as_str()),
                 ];
@@ -1678,23 +1774,94 @@ pub struct Need {
     pub allowed: bool,
 }
 
-/// The Permissions page: each thing the app may ask for, allowed or not (tap to ask), then Android's own page.
-pub fn permissions(needs: &[Need], more: Vec<Row>) -> Page {
-    let rows: Vec<Row> = needs
-        .iter()
-        .map(|n| Row::Action {
-            title: n.title.clone(),
-            info: Some(n.why.clone()),
-            id: n.id,
-            value: Some(w(if n.allowed {
-                "plenty_perm_allowed"
-            } else {
-                "plenty_perm_not_allowed"
-            })),
+/// One thing the app may ask for as a row: its words, Allowed or Not allowed on the right; tap to ask.
+fn need_row(n: &Need) -> Row {
+    Row::Action {
+        title: n.title.clone(),
+        info: Some(n.why.clone()),
+        id: n.id,
+        value: Some(w(if n.allowed {
+            "plenty_perm_allowed"
+        } else {
+            "plenty_perm_not_allowed"
+        })),
+        danger: false,
+        icon: None,
+    }
+}
+
+/// Android's own permissions page for this app, last on the Permissions page.
+fn android_permissions() -> Section {
+    Section {
+        label: Some(w("plenty_notifications_android_label")),
+        rows: vec![Row::Action {
+            title: w("plenty_permissions_system"),
+            info: Some(w("plenty_permissions_system_info")),
+            id: "android_permissions",
+            value: None,
             danger: false,
-            icon: None,
+            icon: Some("shield"),
+        }],
+    }
+}
+
+/// A labelled group of things the app may ask for (Clock's "So alarms always ring" and "For the extras").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NeedGroup {
+    /// The small label above its card.
+    pub label: String,
+    /// What's in it, in order.
+    pub needs: Vec<Need>,
+}
+
+/// The Permissions page in labelled sections (Clock handover §8.12): each thing with why it's needed in a short line
+/// under it and Allowed or Not allowed on the right (tap to ask, or open Android's page), then an optional note card
+/// ("Clock never asks for your location, contacts, microphone or files."), then Android's own page. Empty groups are
+/// left out.
+///
+/// ```
+/// use plenty_ui::settings::{permissions_grouped, Need, NeedGroup};
+/// let p = permissions_grouped(&[NeedGroup { label: "So alarms always ring".into(), needs: vec![Need {
+///     id: "exact_alarms", title: "Alarms and reminders".into(), why: "So alarms ring on the minute".into(),
+///     allowed: false }] }], Some("Clock never asks for your location.".into()));
+/// let row = p.sections[0].rows[0].shown_row();
+/// assert_eq!((row.line.as_str(), row.value.as_str()), ("So alarms ring on the minute", "Not allowed"));
+/// ```
+pub fn permissions_grouped(groups: &[NeedGroup], note: Option<String>) -> Page {
+    let mut sections: Vec<Section> = groups
+        .iter()
+        .filter(|g| !g.needs.is_empty())
+        .map(|g| Section {
+            label: Some(g.label.clone()).filter(|l| !l.is_empty()),
+            rows: g.needs.iter().map(|n| need_row(n).lined(&n.why)).collect(),
         })
         .collect();
+    if sections.is_empty() && note.is_none() {
+        sections.push(Section {
+            label: None,
+            rows: vec![Row::Note {
+                text: w("plenty_perm_none"),
+            }],
+        });
+    }
+    if let Some(text) = note.filter(|n| !n.trim().is_empty()) {
+        sections.push(Section {
+            label: None,
+            rows: vec![Row::Note { text }],
+        });
+    }
+    sections.push(android_permissions());
+    Page {
+        id: ids::PERMISSIONS.into(),
+        title: w("plenty_section_permissions"),
+        description: w("plenty_perm_desc"),
+        sections,
+    }
+}
+
+/// The Permissions page: each thing the app may ask for, allowed or not (tap to ask), then Android's own page.
+pub fn permissions(needs: &[Need], more: Vec<Row>) -> Page {
+    let rows: Vec<Row> = needs.iter().map(need_row).collect();
     let mut sections = Vec::new();
     if rows.is_empty() && more.is_empty() {
         sections.push(Section {
@@ -1713,17 +1880,7 @@ pub fn permissions(needs: &[Need], more: Vec<Row>) -> Page {
             rows: more,
         });
     }
-    sections.push(Section {
-        label: Some(w("plenty_notifications_android_label")),
-        rows: vec![Row::Action {
-            title: w("plenty_permissions_system"),
-            info: Some(w("plenty_permissions_system_info")),
-            id: "android_permissions",
-            value: None,
-            danger: false,
-            icon: Some("shield"),
-        }],
-    });
+    sections.push(android_permissions());
     Page {
         id: ids::PERMISSIONS.into(),
         title: w("plenty_section_permissions"),
@@ -1919,7 +2076,11 @@ fn stays_note(stays: &[String]) -> Option<Row> {
         None
     } else {
         Some(Row::Note {
-            text: format!("{}: {}.", w("plenty_core_stays_here"), stays.join(", ")),
+            text: format!(
+                "{}: {}.",
+                w("plenty_core_stays_here"),
+                crate::days::and_list(stays)
+            ),
         })
     }
 }
@@ -2181,8 +2342,12 @@ pub fn connect(c: &Connect) -> Page {
                     }
                     .with_kind(k)
                 })
-                .chain(stays_note(&c.stays_here))
                 .collect(),
+        });
+        // a note card of its own under the switches (Clock handover §6.2)
+        sections.push(Section {
+            label: None,
+            rows: stays_note(&c.stays_here).into_iter().collect(),
         });
         sections.push(Section {
             label: None,
@@ -2263,6 +2428,8 @@ pub enum Kind {
     Status = 7,
     /// An address, label above value.
     Address = 8,
+    /// A value that can't be changed here ("Always on"), with its ⓘ.
+    Fixed = 9,
 }
 
 /// A row as the screen draws it: plain values only.
@@ -2286,6 +2453,8 @@ pub struct Shown {
     pub icon: String,
     /// It opens a page or a screen of its own, so it shows › (Plenty Core 0.11.0: the Recycle bin too).
     pub opens: bool,
+    /// Its ⓘ words, for a [Kind::Fixed] row (the screen shows ⓘ and speaks them); "" otherwise.
+    pub info: String,
 }
 
 impl Row {
@@ -2301,6 +2470,7 @@ impl Row {
             colour: 0,
             icon: String::new(),
             opens: false,
+            info: String::new(),
         };
         match self {
             Row::Page { icon, summary, .. } => Shown {
@@ -2368,6 +2538,16 @@ impl Row {
                 kind: Kind::Address,
                 value: value.clone(),
                 ..base
+            },
+            Row::Fixed { value, info, .. } => Shown {
+                kind: Kind::Fixed,
+                value: value.clone(),
+                info: info.clone().unwrap_or_default(),
+                ..base
+            },
+            Row::Lined { line, row } => Shown {
+                line: line.clone(),
+                ..row.shown_row()
             },
         }
     }
@@ -2560,10 +2740,189 @@ mod tests {
     }
 
     #[test]
+    fn what_clock_sends_four_kinds_and_its_stays_note() {
+        let kinds = [
+            ("alarm", "Alarms and groups"),
+            ("timer", "Timers, saved timers and saved times"),
+            ("city", "World clocks"),
+            ("settings", "Clock's settings"),
+        ];
+        let p = connect(&Connect {
+            kinds: kinds
+                .iter()
+                .map(|(k, t)| (k.to_string(), t.to_string(), *k != "city"))
+                .collect(),
+            stays_here: vec![
+                "alarm and timer sounds".into(),
+                "the holidays calendar".into(),
+                "anything ringing right now".into(),
+            ],
+            ..connect_state(true)
+        });
+        let label = word("plenty_connect_what_label");
+        let (si, sends) = p
+            .sections
+            .iter()
+            .enumerate()
+            .find(|(_, s)| s.label.as_deref() == Some(label))
+            .unwrap();
+        assert_eq!(sends.rows.len(), 4, "one switch per kind, and nothing else");
+        for (r, (k, t)) in sends.rows.iter().zip(kinds) {
+            assert_eq!(r.sends_kind(), Some(k));
+            assert_eq!(r.title(), t);
+            let shown = r.shown_row();
+            assert_eq!(shown.kind, Kind::Toggle);
+            assert_eq!(shown.on, k != "city");
+        }
+        // the note is a card of its own under the switches
+        let note = &p.sections[si + 1];
+        assert_eq!(note.label, None);
+        assert!(
+            matches!(&note.rows[..], [Row::Note { text }] if text == "Stays on this phone, never sent: alarm and timer sounds, the holidays calendar and anything ringing right now.")
+        );
+        // with nothing kept back there's no note card
+        let none = connect(&Connect {
+            stays_here: vec![],
+            ..connect_state(true)
+        });
+        assert_eq!(none.sections.len(), p.sections.len() - 1);
+        // other rows have no kind
+        assert_eq!(p.sections[0].rows[0].sends_kind(), None);
+    }
+
+    #[test]
+    fn always_on_and_lined_rows() {
+        let r = always_on("Alarms and timers ringing", "Alarms ring through this.");
+        assert_eq!(r.title(), "Alarms and timers ringing");
+        assert_eq!(r.info(), Some("Alarms ring through this."));
+        assert_eq!(r.shown(), Some("Always on"));
+        let s = r.shown_row();
+        assert_eq!(s.kind as i32, 9);
+        assert!(!s.on && !s.opens);
+        assert_eq!(always_on("x", "").info(), None);
+        // a notifications page carries it like any row of the app's own
+        let n = notifications_with(
+            vec![make::section(
+                Some("What Clock tells you about"),
+                vec![
+                    r.clone(),
+                    make::toggle("Timers counting down", None, "timers", true, None),
+                ],
+            )],
+            true,
+            false,
+        );
+        assert_eq!(n.sections[0].rows[0], r);
+        assert_eq!(n.sections.last().unwrap().rows[0].shown_row().icon, "bell");
+        // a line under a choice or a switch
+        let c = make::choice(
+            "Upcoming alarm",
+            None,
+            "upcoming",
+            vec![(Value::Int(120), "2 h before".into())],
+            Value::Int(120),
+        )
+        .lined("With Turn off this time");
+        let s = c.shown_row();
+        assert_eq!(
+            (s.kind, s.value.as_str(), s.line.as_str()),
+            (Kind::Choice, "2 h before", "With Turn off this time")
+        );
+        assert!(matches!(
+            c.base(),
+            Row::Choice {
+                key: "upcoming",
+                ..
+            }
+        ));
+        // lining twice keeps one line, the newest
+        let twice = c.clone().lined("Again");
+        assert!(
+            matches!(&twice, Row::Lined { line, row } if line == "Again" && matches!(**row, Row::Choice { .. }))
+        );
+        let t = make::toggle("Vibrate", None, "vibrate", true, None).lined("Shakes too");
+        assert_eq!(t.shown_row().line, "Shakes too");
+        assert!(t.shown_row().on);
+        // search finds a row by the line under it
+        let page = make::page("n", "Notifications", "", vec![make::section(None, vec![c])]);
+        assert_eq!(search(std::slice::from_ref(&page), "turn off").len(), 1);
+        assert_eq!(search(&[page], "2 h before").len(), 0);
+    }
+
+    #[test]
+    fn permissions_in_sections_with_their_reasons() {
+        let need = |id, t: &str, why: &str, allowed| Need {
+            id,
+            title: t.into(),
+            why: why.into(),
+            allowed,
+        };
+        let p = permissions_grouped(
+            &[
+                NeedGroup {
+                    label: "So alarms always ring".into(),
+                    needs: vec![
+                        need(
+                            "notifications",
+                            "Notifications",
+                            "Alarms and timers ring through a notification",
+                            true,
+                        ),
+                        need(
+                            "battery",
+                            "Battery",
+                            "So battery saving never holds an alarm back",
+                            false,
+                        ),
+                    ],
+                },
+                NeedGroup {
+                    label: "Empty".into(),
+                    needs: vec![],
+                },
+                NeedGroup {
+                    label: "For the extras".into(),
+                    needs: vec![need("calendar", "Calendar", "The next event", false)],
+                },
+            ],
+            Some("Clock never asks for your location, contacts, microphone or files.".into()),
+        );
+        let labels: Vec<Option<&str>> = p.sections.iter().map(|s| s.label.as_deref()).collect();
+        assert_eq!(
+            labels,
+            vec![
+                Some("So alarms always ring"),
+                Some("For the extras"),
+                None,
+                Some(word("plenty_notifications_android_label")),
+            ]
+        );
+        let first = p.sections[0].rows[0].shown_row();
+        assert_eq!(first.title, "Notifications");
+        assert_eq!(first.line, "Alarms and timers ring through a notification");
+        assert_eq!(first.value, word("plenty_perm_allowed"));
+        assert_eq!(
+            p.sections[0].rows[1].shown_row().value,
+            word("plenty_perm_not_allowed")
+        );
+        assert!(matches!(
+            p.sections[0].rows[1].base(),
+            Row::Action { id: "battery", .. }
+        ));
+        assert!(
+            matches!(&p.sections[2].rows[0], Row::Note { text } if text.starts_with("Clock never asks"))
+        );
+        // nothing at all says so
+        let none = permissions_grouped(&[], None);
+        assert!(matches!(&none.sections[0].rows[0], Row::Note { .. }));
+        assert_eq!(none.sections.len(), 2);
+    }
+
+    #[test]
     fn stays_here_and_household_notes() {
         let p = connect(&connect_state(true));
         assert!(p.sections.iter().flat_map(|s| &s.rows).any(
-            |r| matches!(r, Row::Note { text } if text == "Stays on this phone: The notes folder.")
+            |r| matches!(r, Row::Note { text } if text == "Stays on this phone, never sent: The notes folder.")
         ));
         let n = notifications_with(vec![], true, true);
         assert!(

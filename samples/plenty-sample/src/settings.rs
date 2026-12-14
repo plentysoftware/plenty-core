@@ -168,18 +168,59 @@ impl State {
                     why: plenty_ui::words::word(&format!("{key}_why")).to_string(),
                     allowed: crate::system::has(perm),
                 };
-                settings::permissions(
+                // in sections, each with its reason under it (Plenty Clock's Permissions page)
+                settings::permissions_grouped(
                     &[
-                        need(
-                            "notifications",
-                            "plenty_perm_notifications",
-                            "android.permission.POST_NOTIFICATIONS",
-                        ),
-                        need("camera", "plenty_perm_camera", "android.permission.CAMERA"),
+                        settings::NeedGroup {
+                            label: "So messages reach you".into(),
+                            needs: vec![need(
+                                "notifications",
+                                "plenty_perm_notifications",
+                                "android.permission.POST_NOTIFICATIONS",
+                            )],
+                        },
+                        settings::NeedGroup {
+                            label: "For the extras".into(),
+                            needs: vec![need(
+                                "camera",
+                                "plenty_perm_camera",
+                                "android.permission.CAMERA",
+                            )],
+                        },
                     ],
-                    vec![],
+                    Some("The sample never asks for your location, contacts or microphone.".into()),
                 )
             }
+            settings::ids::NOTIFICATIONS => settings::notifications_with(
+                vec![
+                    settings::make::section(
+                        Some("Before a thing is due"),
+                        vec![settings::make::choice(
+                            "Reminder",
+                            None,
+                            "sample_reminder",
+                            vec![
+                                (Value::Int(0), "Off".into()),
+                                (Value::Int(30), "30 min before".into()),
+                            ],
+                            Value::Int(30),
+                        )
+                        .lined("For things with a time set")],
+                    ),
+                    settings::make::section(
+                        Some("What the sample tells you about"),
+                        vec![
+                            settings::always_on(
+                                "Things due now",
+                                "The sample tells you through this, so it can't be turned off here.",
+                            ),
+                            settings::make::toggle("Things done", None, "sample_done", true, None),
+                        ],
+                    ),
+                ],
+                true,
+                false,
+            ),
             _ => {
                 // the sample's own checks (a test bench only: no app has this)
                 let mut p = settings::main(&app);
@@ -232,6 +273,14 @@ impl State {
                             title: "Tool screen: Pay".into(),
                             info: None,
                             id: "sample_tool",
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
+                        settings::Row::Action {
+                            title: "Clock pieces".into(),
+                            info: None,
+                            id: "sample_clock",
                             value: None,
                             danger: false,
                             icon: None,

@@ -1,15 +1,15 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
-export { PlentyTheme, SettingsSectionData, Point, BinItem }
+export { PlentyTheme, SettingsSectionData, Point, BinItem, PinnedItem, DayData }
 
 export struct Thing { name: string, line: string }
 
 export component SampleWindow inherits PlentyWindow {
     title: "Plenty sample";
     // Back: a dialog first, then the page (Settings goes back a page at a time)
-    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 ? 1 : 0);
+    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 ? 1 : 0);
     go-back => {
         if (root.menu-open) { root.menu-open = false; }
         else if (root.dialog == 8) { root.dialog = 0; root.check-answer(false); }
@@ -147,6 +147,40 @@ export component SampleWindow inherits PlentyWindow {
     callback pay-edited();
     callback pay-copied(int);
     callback pay-stepped(int);
+    // Clock's pieces (screen 8, from Settings › Sample checks)
+    in-out property <int> cp-chip;
+    in property <[PinnedItem]> cp-pinned;
+    in-out property <bool> cp-group-on: true;
+    in-out property <int> cp-kind;
+    in property <[DayData]> cp-days;
+    in property <string> cp-days-spoken;
+    in-out property <float> cp-slide: 0.5;
+    in property <string> cp-slide-text;
+    in property <string> cp-typed;
+    in property <string> cp-hour;
+    in property <string> cp-minute;
+    in property <bool> cp-pm;
+    in property <bool> cp-h24;
+    in property <string> cp-time-words;
+    in property <string> cp-day;
+    in property <string> cp-month;
+    in property <string> cp-year;
+    in property <string> cp-date-words;
+    in property <[int]> cp-order: [0, 1, 2];
+    in property <string> cp-more;
+    callback cp-chip-held(int);
+    callback cp-pinned-tapped(int);
+    callback cp-group(bool);
+    callback cp-day-toggled(int, bool);
+    callback cp-slid(float);
+    callback cp-key(string);
+    callback cp-key-held(string);
+    callback cp-time-step(int, int);
+    callback cp-half(bool);
+    callback cp-time-use();
+    callback cp-date-step(int, int);
+    callback cp-date-use();
+    callback cp-fix();
     callback settings-tapped(int, int);
     callback settings-toggled(int, int, bool);
     callback settings-back();
@@ -271,6 +305,114 @@ export component SampleWindow inherits PlentyWindow {
                 }
             }
         }
+    }
+    if root.screen == 8: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar {
+                title: "Clock pieces";
+                back: true;
+                chips: ["All", "Work week", "Night shift", "Weekends", "School holidays", "Travel"];
+                chip <=> root.cp-chip;
+                chips-hold: true;
+                go-back => { root.screen = 1; }
+                chip-held(i) => { root.cp-chip-held(i); }
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    padding: PlentyTheme.gap;
+                    padding-bottom: PlentyTheme.gap + PlentyTheme.inset-bottom;
+                    spacing: PlentyTheme.gap;
+                    WarningCard {
+                        title: "Alarms might not ring";
+                        line: "Clock can't show alarms over your lock screen. Allow it so they ring when the phone is locked.";
+                        more: root.cp-more;
+                        acted => { root.cp-fix(); }
+                    }
+                    PinnedItems { items: root.cp-pinned; tapped(i) => { root.cp-pinned-tapped(i); } }
+                    GroupLabel { label: "Work week"; has-switch: true; on <=> root.cp-group-on; spoken: "Work week alarms"; toggled(on) => { root.cp-group(on); } }
+                    Card {
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 6px;
+                            Text { text: "6:00 am"; color: root.cp-group-on ? PlentyTheme.text : PlentyTheme.quiet; font-size: 2.571rem; }
+                            DayCircles { days: root.cp-days; small: true; spoken: root.cp-days-spoken; }
+                        }
+                    }
+                    GroupLabel { label: "Not in a group"; }
+                    Segmented {
+                        options: ["Wake-up alarm", "Standard alarm"];
+                        chosen <=> root.cp-kind;
+                        line: root.cp-kind == 0 ? "For getting up: set how much sleep you want, get a bedtime reminder, and the morning extras." : "Just rings at the time, with no sleep wheel.";
+                    }
+                    SectionTitle { text: "Repeat"; }
+                    DayCircles { days: root.cp-days; toggled(d, on) => { root.cp-day-toggled(d, on); } }
+                    Card {
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 6px;
+                            Text { text: "Compare times"; color: PlentyTheme.text-accent; font-size: 1.214rem; font-weight: 700; }
+                            Text { text: root.cp-slide-text; color: PlentyTheme.quiet; font-size: 1.0rem; }
+                            PlentySlider { label: "Compare times"; minimum: -12; maximum: 12; step: 0.25; value <=> root.cp-slide; value-text: root.cp-slide-text; moved(v) => { root.cp-slid(v); } }
+                        }
+                    }
+                    Card {
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 10px;
+                            Text { text: root.cp-typed; color: PlentyTheme.text; font-size: 2.571rem; horizontal-alignment: center; accessible-role: AccessibleRole.text; accessible-live-region: polite; }
+                            NumberKeypad { pressed(k) => { root.cp-key(k); } held(k) => { root.cp-key-held(k); } }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Button { label: "+1 min"; tonal: true; horizontal-stretch: 1; }
+                                Button { label: "Pause"; tonal: true; icon-only: true; has-icon: true; icon: @image-url("../../../crates/plenty-ui/ui/icons/clock.svg"); horizontal-stretch: 1; }
+                                Button { label: "Reset"; tonal: true; horizontal-stretch: 1; }
+                            }
+                            Button { label: "Start"; main: true; }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Button { label: "Pick a time"; tonal: true; horizontal-stretch: 1; clicked => { root.dialog = 13; } }
+                        Button { label: "Pick a date"; tonal: true; horizontal-stretch: 1; clicked => { root.dialog = 14; } }
+                    }
+                }
+            }
+        }
+        if root.message != "": Message {
+            text: root.message;
+            x: 12px;
+            width: parent.width - 24px;
+            y: parent.height - self.height - 12px - PlentyTheme.inset-bottom;
+            gone => { root.message = ""; }
+        }
+    }
+    if root.dialog == 13: TimePicker {
+        title: "Pick a time";
+        main-label: "Use";
+        hour-text: root.cp-hour;
+        minute-text: root.cp-minute;
+        pm: root.cp-pm;
+        h24: root.cp-h24;
+        words: root.cp-time-words;
+        stepped(part, by) => { root.cp-time-step(part, by); }
+        half(pm) => { root.cp-half(pm); }
+        main => { root.dialog = 0; root.cp-time-use(); }
+        cancel => { root.dialog = 0; }
+    }
+    if root.dialog == 14: DatePicker {
+        title: "Pick a date";
+        main-label: "Use";
+        day-text: root.cp-day;
+        month-text: root.cp-month;
+        year-text: root.cp-year;
+        words: root.cp-date-words;
+        order: root.cp-order;
+        stepped(part, by) => { root.cp-date-step(part, by); }
+        main => { root.dialog = 0; root.cp-date-use(); }
+        cancel => { root.dialog = 0; }
     }
     if root.screen == 6: ModePicker {
         title: "Switch to";

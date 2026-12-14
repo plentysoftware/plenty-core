@@ -77,65 +77,6 @@ export component SearchBar inherits Rectangle {
     if root.text == "": Text { x: 44px; text: root.hint; color: #ffffffcc; font-size: 1.214rem; vertical-alignment: center; height: parent.height; accessible-role: none; }
 }
 
-// The top bar: the app colour edge to edge, behind the status bar, with curved bottom corners. The title on the left
-// (a back arrow before it on a sub-screen); the screen's icons go in as children, the Settings cog last.
-export component TopBar inherits Rectangle {
-    in property <string> title;
-    in property <bool> back;
-    in property <bool> searchable;
-    in property <string> search-hint: "Search";
-    in-out property <string> search;
-    // the title opens "Switch to" (a ⏷ after it), as in apps that switch modes from their title
-    in property <bool> switcher;
-    in property <string> switcher-label: "Switch to";
-    // a line under the title (Plenty Connect's "Home · you're Alice, an admin"); "" for none, as every other app
-    in property <string> subtitle;
-    callback go-back;
-    callback switch-tapped;
-    callback searched(string);
-    vertical-stretch: 0;
-    background: PlentyTheme.bar;
-    border-bottom-left-radius: PlentyTheme.bar-corner;
-    border-bottom-right-radius: PlentyTheme.bar-corner;
-    VerticalLayout {
-        padding-top: PlentyTheme.inset-top;
-        padding-bottom: 8px;
-        HorizontalLayout {
-            padding-left: root.back ? 4px : 16px;
-            padding-right: 4px;
-            if root.back: IconButton { icon: @image-url("icons/back.svg"); label: "Back"; clicked => { root.go-back(); } }
-            if !root.switcher: Text { text: root.title; color: PlentyTheme.on-bar; font-size: 1.571rem; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: AccessibleRole.text; }
-            if root.switcher: HorizontalLayout {
-                horizontal-stretch: 1;
-                alignment: start;
-                Rectangle {
-                    min-height: PlentyTheme.touch;
-                    accessible-role: button;
-                    accessible-label: root.title + ". " + root.switcher-label;
-                    accessible-action-default => { root.switch-tapped(); }
-                    HorizontalLayout {
-                        spacing: 6px;
-                        Text { text: root.title; color: PlentyTheme.on-bar; font-size: 1.571rem; font-weight: 700; vertical-alignment: center; accessible-role: none; }
-                        Image { source: @image-url("icons/chevron.svg"); colorize: PlentyTheme.on-bar; width: 20px; height: 20px; y: (parent.height - self.height) / 2; transform-rotation: 90deg; accessible-role: none; }
-                    }
-                    TouchArea { clicked => { root.switch-tapped(); } }
-                }
-            }
-            @children
-        }
-        if root.subtitle != "": HorizontalLayout {
-            padding-left: root.back ? 52px : 16px;
-            padding-right: 16px;
-            Text { text: root.subtitle; color: PlentyTheme.on-bar; opacity: 0.85; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
-        }
-        if root.searchable: HorizontalLayout {
-            padding-left: 12px;
-            padding-right: 12px;
-            SearchBar { hint: root.search-hint; text <=> root.search; edited(t) => { root.searched(t); } }
-        }
-    }
-}
-
 // `action`: a tab that does something (Voice Recorder's Record) rather than a place: its pill is filled in the
 // accent, level with the others (Plenty Core 0.11.0).
 export struct Tab { label: string, icon: image, action: bool }
@@ -304,20 +245,26 @@ export component SwitchRow inherits Rectangle {
     TouchArea { clicked => { root.on = !root.on; root.toggled(root.on); } }
 }
 
-// A button. Main: filled in the accent. Otherwise outlined. Danger: red words, never a red filled button.
+// A button. Main: filled in the accent. Otherwise outlined. Danger: red words, never a red filled button. Tonal:
+// filled with a soft tint of the accent, for the everyday buttons beside a main one (Clock's +1 min · Pause · Reset,
+// Add a name · Repeat · Save).
 export component Button inherits Rectangle {
     in property <string> label;
     in property <bool> main;
     in property <bool> danger;
+    in property <bool> tonal;
     // an icon before the words (Join Plenty Connect's logo)
     in property <image> icon;
     in property <bool> has-icon;
+    // only the icon shows (Clock's Pause and Reset); the label is still what a screen reader says
+    in property <bool> icon-only;
+    property <color> tint: PlentyTheme.card.mix(PlentyTheme.accent, 0.75);
     callback clicked;
     min-height: PlentyTheme.touch;
-    min-width: 96px;
+    min-width: root.icon-only ? PlentyTheme.touch : 96px;
     border-radius: self.height / 2;
-    background: main ? (area.pressed ? PlentyTheme.accent.darker(0.15) : PlentyTheme.accent) : (area.pressed ? #80808030 : transparent);
-    border-width: main || danger ? 0 : 1.5px;
+    background: main ? (area.pressed ? PlentyTheme.accent.darker(0.15) : PlentyTheme.accent) : tonal ? (area.pressed ? root.tint.mix(PlentyTheme.text, 0.85) : root.tint) : (area.pressed ? #80808030 : transparent);
+    border-width: main || danger || tonal ? 0 : 1.5px;
     border-color: PlentyTheme.text-accent;
     accessible-role: button;
     accessible-label: label;
@@ -327,8 +274,8 @@ export component Button inherits Rectangle {
         padding-right: 20px;
         spacing: 8px;
         alignment: center;
-        if root.has-icon: Image { source: root.icon; colorize: root.main ? PlentyTheme.on-accent : PlentyTheme.text-accent; width: 22px; height: 22px; y: (parent.height - self.height) / 2; accessible-role: none; }
-        Text { text: root.label; color: root.main ? PlentyTheme.on-accent : root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.143rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; accessible-role: none; }
+        if root.has-icon: Image { source: root.icon; colorize: root.main ? PlentyTheme.on-accent : root.tonal ? PlentyTheme.text : PlentyTheme.text-accent; width: 22px; height: 22px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        if !root.icon-only: Text { text: root.label; color: root.main ? PlentyTheme.on-accent : root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.143rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; accessible-role: none; }
     }
     area := TouchArea { clicked => { root.clicked(); } }
 }
@@ -387,6 +334,126 @@ export component Chip inherits Rectangle {
         }
     }
     TouchArea { clicked => { root.clicked(); } }
+}
+
+// A top-bar chip that may also be held (TopBar's chips): the Chip's look, spoken as the chip with its state; with
+// holdable, a hold (or a screen reader's expand action) calls held().
+component HoldChip inherits Rectangle {
+    in property <string> label;
+    in property <bool> chosen;
+    in property <bool> holdable;
+    callback clicked;
+    callback held;
+    property <bool> was-held;
+    min-height: PlentyTheme.touch;
+    horizontal-stretch: 0;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => { root.clicked(); }
+    accessible-action-expand => { if (root.holdable) { root.held(); } }
+    HorizontalLayout {
+        Chip { label: root.label; chosen: root.chosen; on-bar: true; accessible-role: none; }
+    }
+    ta := TouchArea {
+        clicked => {
+            if (!root.was-held) { root.clicked(); }
+            root.was-held = false;
+        }
+    }
+    Timer {
+        interval: 550ms;
+        running: root.holdable && ta.pressed && !root.was-held;
+        triggered => { root.was-held = true; root.held(); }
+    }
+}
+
+// The top bar: the app colour edge to edge, behind the status bar, with curved bottom corners. The title on the left
+// (a back arrow before it on a sub-screen); the screen's icons go in as children, the Settings cog last.
+export component TopBar inherits Rectangle {
+    in property <string> title;
+    in property <bool> back;
+    in property <bool> searchable;
+    in property <string> search-hint: "Search";
+    in-out property <string> search;
+    // the title opens "Switch to" (a ⏷ after it), as in apps that switch modes from their title
+    in property <bool> switcher;
+    in property <string> switcher-label: "Switch to";
+    // a line under the title (Plenty Connect's "Home · you're Alice, an admin"); "" for none, as every other app
+    in property <string> subtitle;
+    // filter chips under the title and search bar (layout sheet page 2 item 5; Clock's All · Work week · Night
+    // shift): the chosen one filled white, the rest outlined; they scroll sideways when they don't all fit. None by
+    // default. chip-chosen(i) on a tap; with chips-hold, a hold calls chip-held(i) (Clock: Rename · Remove group),
+    // which a screen reader reaches as the chip's "expand" action
+    in property <[string]> chips;
+    in-out property <int> chip;
+    in property <bool> chips-hold;
+    callback chip-chosen(int);
+    callback chip-held(int);
+    callback go-back;
+    callback switch-tapped;
+    callback searched(string);
+    vertical-stretch: 0;
+    background: PlentyTheme.bar;
+    border-bottom-left-radius: PlentyTheme.bar-corner;
+    border-bottom-right-radius: PlentyTheme.bar-corner;
+    VerticalLayout {
+        padding-top: PlentyTheme.inset-top;
+        padding-bottom: 8px;
+        HorizontalLayout {
+            padding-left: root.back ? 4px : 16px;
+            padding-right: 4px;
+            if root.back: IconButton { icon: @image-url("icons/back.svg"); label: "Back"; clicked => { root.go-back(); } }
+            if !root.switcher: Text { text: root.title; color: PlentyTheme.on-bar; font-size: 1.571rem; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            if root.switcher: HorizontalLayout {
+                horizontal-stretch: 1;
+                alignment: start;
+                Rectangle {
+                    min-height: PlentyTheme.touch;
+                    accessible-role: button;
+                    accessible-label: root.title + ". " + root.switcher-label;
+                    accessible-action-default => { root.switch-tapped(); }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        Text { text: root.title; color: PlentyTheme.on-bar; font-size: 1.571rem; font-weight: 700; vertical-alignment: center; accessible-role: none; }
+                        Image { source: @image-url("icons/chevron.svg"); colorize: PlentyTheme.on-bar; width: 20px; height: 20px; y: (parent.height - self.height) / 2; transform-rotation: 90deg; accessible-role: none; }
+                    }
+                    TouchArea { clicked => { root.switch-tapped(); } }
+                }
+            }
+            @children
+        }
+        if root.subtitle != "": HorizontalLayout {
+            padding-left: root.back ? 52px : 16px;
+            padding-right: 16px;
+            Text { text: root.subtitle; color: PlentyTheme.on-bar; opacity: 0.85; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+        }
+        if root.searchable: HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            SearchBar { hint: root.search-hint; text <=> root.search; edited(t) => { root.searched(t); } }
+        }
+        if root.chips.length > 0: chip-strip := Flickable {
+            height: PlentyTheme.touch;
+            content-height: self.height;
+            content-width: max(self.width, chip-row.preferred-width);
+            chip-row := HorizontalLayout {
+                height: chip-strip.height;
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 8px;
+                alignment: start;
+                for c[i] in root.chips: HoldChip {
+                    label: c;
+                    chosen: root.chip == i;
+                    holdable: root.chips-hold;
+                    clicked => { root.chip = i; root.chip-chosen(i); }
+                    held => { root.chip-held(i); }
+                }
+            }
+        }
+    }
 }
 
 // A text box: the label above, the hint inside, the problem under it in plain words.
@@ -864,8 +931,9 @@ export component PlentyWindow inherits Window {
 }
 
 // One settings row as plenty_ui::settings::Shown gives it. kind: 0 page, 1 switch, 2 choice, 3 action, 4 colour,
-// 5 words only, 6 the preview.
-export struct SettingsRowData { kind: int, title: string, line: string, value: string, on: bool, danger: bool, colour: color, icon: image, has-icon: bool, opens: bool, own-colours: bool }
+// 5 words only, 6 the preview, 7 the Plenty Connect status card, 8 an address, 9 a value that can't be changed here
+// ("Always on", with its ⓘ words in `info`).
+export struct SettingsRowData { kind: int, title: string, line: string, value: string, on: bool, danger: bool, colour: color, icon: image, has-icon: bool, opens: bool, info: string, own-colours: bool }
 export struct SettingsSectionData { label: string, rows: [SettingsRowData] }
 
 // A settings page's sections, each a card with its small label above: any page of the shared Settings, drawn the same
@@ -964,6 +1032,29 @@ export component SettingsList inherits VerticalLayout {
                     accessible-label: r.title + ": " + r.value;
                     Text { text: r.title; color: PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; accessible-role: none; }
                     Text { text: r.value; color: PlentyTheme.text-accent; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
+                }
+                // a value that can't be changed here ("Always on"): read as words with its ⓘ; tapping ⓘ calls
+                // tapped(section, row) for the app to show the ⓘ words
+                if r.kind == 9: Rectangle {
+                    min-height: max(56px, 3.4rem);
+                    accessible-role: AccessibleRole.text;
+                    accessible-label: r.title + ", " + r.value + (r.line == "" ? "" : ". " + r.line);
+                    accessible-description: r.info;
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: r.info != "" ? 4px : 16px;
+                        padding-top: 8px * PlentyTheme.space;
+                        padding-bottom: 8px * PlentyTheme.space;
+                        spacing: 12px;
+                        VerticalLayout {
+                            alignment: center;
+                            horizontal-stretch: 1;
+                            Text { text: r.title; color: PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; accessible-role: none; }
+                            if r.line != "": Text { text: r.line; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; accessible-role: none; }
+                        }
+                        Text { text: r.value; color: PlentyTheme.quiet; font-size: 1.143rem; vertical-alignment: center; horizontal-alignment: right; wrap: word-wrap; max-width: 12rem; accessible-role: none; }
+                        if r.info != "": IconButton { icon: @image-url("icons/info.svg"); label: r.info; tint: PlentyTheme.quiet; accessible-role: none; clicked => { root.tapped(si, ri); } }
+                    }
                 }
                 if r.kind == 4: Rectangle {
                     min-height: max(56px, 3.4rem);
@@ -1837,3 +1928,477 @@ export component ScreenshotBlocked inherits Rectangle {
     }
 }
 
+// One pinned thing (layout sheet page 2 item 7): its words, an optional icon (in the accent), what a screen reader
+// says when that's more than the words ("" for the words), and whether a tap does something.
+export struct PinnedItem { text: string, icon: image, has-icon: bool, spoken: string, tappable: bool }
+
+// One pinned thing's pill (PinnedItems draws it; the role is on the piece around it).
+component PinnedLook inherits Rectangle {
+    in property <PinnedItem> item;
+    in property <bool> pressed;
+    min-height: PlentyTheme.touch;
+    border-radius: min(self.height / 2, 24px * PlentyTheme.corner);
+    background: root.pressed ? PlentyTheme.card.mix(PlentyTheme.text, 0.85) : PlentyTheme.card;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        spacing: 10px;
+        if root.item.has-icon: Image { source: root.item.icon; colorize: PlentyTheme.text-accent; width: 22px; height: 22px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        Text { text: root.item.text; color: PlentyTheme.text; font-size: 1.071rem; vertical-alignment: center; wrap: word-wrap; accessible-role: none; }
+    }
+}
+
+// Pinned things on the plain background just under the top bar (Clock's "Next alarm in 7 h 30 min · Tue 6:00 am"),
+// one to a line, each a rounded pill as wide as its words. A tappable one is spoken as a button and calls
+// tapped(i) ("All alarms paused until 2 January. Tap to turn them back on."); the rest are read as text.
+export component PinnedItems inherits VerticalLayout {
+    in property <[PinnedItem]> items;
+    callback tapped(int);
+    spacing: 8px;
+    for p[i] in root.items: HorizontalLayout {
+        alignment: start;
+        if p.tappable: Rectangle {
+            accessible-role: button;
+            accessible-label: p.spoken != "" ? p.spoken : p.text;
+            accessible-action-default => { root.tapped(i); }
+            PinnedLook { item: p; pressed: pa.pressed; accessible-role: none; }
+            pa := TouchArea { clicked => { root.tapped(i); } }
+        }
+        if !p.tappable: Rectangle {
+            accessible-role: AccessibleRole.text;
+            accessible-label: p.spoken != "" ? p.spoken : p.text;
+            PinnedLook { item: p; accessible-role: none; }
+        }
+    }
+}
+
+// A group's small grey label over its cards, with the group's on/off switch on the right when has-switch ("Work
+// week · On"); without one it's only the label ("Not in a group"). Spoken as a switch: `spoken` is its name ("Work
+// week alarms") and the screen reader adds on or off. on-word and off-word are the words beside the switch.
+export component GroupLabel inherits VerticalLayout {
+    in property <string> label;
+    in property <bool> has-switch;
+    in-out property <bool> on;
+    in property <string> spoken: root.label;
+    in property <string> on-word: "On";
+    in property <string> off-word: "Off";
+    callback toggled(bool);
+    if !root.has-switch: SectionTitle { text: root.label; }
+    if root.has-switch: Rectangle {
+        min-height: PlentyTheme.touch;
+        accessible-role: switch;
+        accessible-label: root.spoken;
+        accessible-checkable: true;
+        accessible-checked: root.on;
+        accessible-action-default => { root.on = !root.on; root.toggled(root.on); }
+        HorizontalLayout {
+            spacing: 12px;
+            SectionTitle { text: root.label; vertical-alignment: center; horizontal-stretch: 1; accessible-role: none; }
+            Text { text: root.on ? root.on-word : root.off-word; color: PlentyTheme.quiet; font-size: 0.929rem; vertical-alignment: center; accessible-role: none; }
+            Switch { on <=> root.on; label: root.spoken; accessible-role: none; }
+        }
+        TouchArea { clicked => { root.on = !root.on; root.toggled(root.on); } }
+    }
+}
+
+// A warning card (the Standard 3.1.0 §6.8; Clock's "Alarms might not ring"): when something stops the app's main job
+// working. An icon in an accent tile, the title, one plain line for the worst problem, "1 more thing to fix" when
+// there are others (plenty_ui::warning::more_line; "" for none), and one action (Fix it). A 2dp border in the same
+// colour. The words and the icon carry the meaning, never the colour alone. `tone` is the accent unless the app
+// shows a warning's level (Weather) in its own colour.
+export component WarningCard inherits Rectangle {
+    in property <image> icon: @image-url("icons/bell.svg");
+    in property <string> title;
+    in property <string> line;
+    in property <string> more;
+    in property <string> action-label: "Fix it";
+    in property <color> tone: PlentyTheme.accent;
+    in property <color> on-tone: PlentyTheme.on-accent;
+    callback acted();
+    background: PlentyTheme.card;
+    border-radius: PlentyTheme.card-corner;
+    border-width: 2px;
+    border-color: root.tone;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 14px;
+            VerticalLayout {
+                alignment: start;
+                Rectangle {
+                    width: 48px;
+                    height: 48px;
+                    border-radius: 14px * PlentyTheme.corner;
+                    background: root.tone;
+                    Image { source: root.icon; colorize: root.on-tone; width: 26px; height: 26px; accessible-role: none; }
+                }
+            }
+            VerticalLayout {
+                spacing: 4px;
+                horizontal-stretch: 1;
+                accessible-role: AccessibleRole.text;
+                accessible-label: root.title + ". " + root.line + (root.more != "" ? ". " + root.more : "");
+                accessible-live-region: polite;
+                Text { text: root.title; color: PlentyTheme.text; font-size: 1.286rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
+                Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
+            }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            Text { text: root.more; color: PlentyTheme.quiet; font-size: 1.071rem; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: none; }
+            Button { label: root.action-label; main: true; clicked => { root.acted(); } }
+        }
+    }
+}
+
+// A choice of two (or a few) side by side, the chosen one filled in the accent, with a line under it saying what
+// the chosen one means (Clock's Wake-up alarm / Standard alarm). Each is spoken as a radio button with its state.
+export component Segmented inherits VerticalLayout {
+    in property <[string]> options;
+    in-out property <int> chosen;
+    in property <string> line;
+    callback picked(int);
+    spacing: 8px;
+    Rectangle {
+        background: PlentyTheme.card;
+        border-radius: min(self.height / 2, 28px * PlentyTheme.corner);
+        HorizontalLayout {
+            padding: 4px;
+            spacing: 4px;
+            for o[i] in root.options: Rectangle {
+                horizontal-stretch: 1;
+                min-height: PlentyTheme.touch;
+                border-radius: min(self.height / 2, 24px * PlentyTheme.corner);
+                background: root.chosen == i ? PlentyTheme.accent : (sa.pressed ? #80808030 : transparent);
+                accessible-role: radio-button;
+                accessible-label: o;
+                accessible-checkable: true;
+                accessible-checked: root.chosen == i;
+                accessible-action-default => { root.chosen = i; root.picked(i); }
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    Text { text: o; color: root.chosen == i ? PlentyTheme.on-accent : PlentyTheme.text; font-size: 1.143rem; font-weight: root.chosen == i ? 700 : PlentyTheme.weight; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; accessible-role: none; }
+                }
+                sa := TouchArea { clicked => { root.chosen = i; root.picked(i); } }
+            }
+        }
+    }
+    if root.line != "": Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: polite; }
+}
+
+// One day's circle (plenty_ui::days::week): 1 = Sunday .. 7 = Saturday, its letter, its full name, on.
+export struct DayData { day: int, letter: string, name: string, on: bool }
+
+// The days of the week as circles, M T W T F S S from the region's first day (plenty_ui::days::week): on ones filled
+// in the accent. Each is a switch spoken with the day's full name ("Monday, on"); toggled(day, on) with day 1 =
+// Sunday .. 7 = Saturday. small: a read-only row of letters for a card, the on ones in the accent, spoken as one line
+// (`spoken`, from plenty_ui::days::spoken).
+export component DayCircles inherits VerticalLayout {
+    in property <[DayData]> days;
+    in property <bool> small;
+    in property <string> spoken;
+    callback toggled(int, bool);
+    if root.small: Rectangle {
+        accessible-role: AccessibleRole.text;
+        accessible-label: root.spoken;
+        HorizontalLayout {
+            alignment: start;
+            spacing: 12px;
+            for d in root.days: Text { text: d.letter; color: d.on ? PlentyTheme.text-accent : PlentyTheme.quiet; font-size: 1.071rem; font-weight: 700; accessible-role: none; }
+        }
+    }
+    if !root.small: HorizontalLayout {
+        spacing: 4px;
+        for d in root.days: Rectangle {
+            horizontal-stretch: 1;
+            height: PlentyTheme.touch;
+            accessible-role: switch;
+            accessible-label: d.name;
+            accessible-checkable: true;
+            accessible-checked: d.on;
+            accessible-action-default => { root.toggled(d.day, !d.on); }
+            Rectangle {
+                width: min(parent.width, PlentyTheme.touch);
+                height: self.width;
+                border-radius: self.width / 2;
+                background: d.on ? PlentyTheme.accent : transparent;
+                border-width: d.on ? 0px : 1.5px;
+                border-color: PlentyTheme.quiet;
+                Text { text: d.letter; color: d.on ? PlentyTheme.on-accent : PlentyTheme.text; font-size: 1.143rem; font-weight: 700; accessible-role: none; }
+            }
+            TouchArea { clicked => { root.toggled(d.day, !d.on); } }
+        }
+    }
+}
+
+// A slider (Clock's Compare times, the nightstand's Brightness): the track, the part done in the accent, a round
+// knob. moved(value) while it moves, released(value) when it's let go. A screen reader hears `label` and
+// `value-text` ("3 h from now · 1:30 pm here"; the number when ""), and can step it, as can the arrow keys: by
+// `step`, or a twentieth of the way with step 0.
+export component PlentySlider inherits Rectangle {
+    in property <float> minimum: 0;
+    in property <float> maximum: 1;
+    in-out property <float> value;
+    in property <float> step: 0;
+    in property <string> label;
+    in property <string> value-text;
+    callback moved(float);
+    callback released(float);
+    property <float> nudge-by: root.step > 0 ? root.step : (root.maximum - root.minimum) / 20;
+    property <length> knob: 24px;
+    property <float> done: root.maximum > root.minimum ? (root.value - root.minimum) / (root.maximum - root.minimum) : 0;
+    function put(v: float) {
+        let snapped = root.step > 0 ? root.minimum + round((v - root.minimum) / root.step) * root.step : v;
+        root.value = max(root.minimum, min(root.maximum, snapped));
+        root.moved(root.value);
+    }
+    function nudge(by: float) {
+        root.put(root.value + by * root.nudge-by);
+        root.released(root.value);
+    }
+    min-height: PlentyTheme.touch;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: root.value-text != "" ? root.value-text : round(root.value * 100) / 100;
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: root.maximum;
+    accessible-value-step: root.nudge-by;
+    accessible-action-increment => { root.nudge(1); }
+    accessible-action-decrement => { root.nudge(-1); }
+    accessible-action-set-value(v) => { root.put(v.to-float()); root.released(root.value); }
+    keys := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.RightArrow || e.text == Key.UpArrow) { root.nudge(1); return accept; }
+            if (e.text == Key.LeftArrow || e.text == Key.DownArrow) { root.nudge(-1); return accept; }
+            return reject;
+        }
+    }
+    Rectangle {
+        x: root.knob / 2;
+        width: root.width - root.knob;
+        height: 4px;
+        border-radius: 2px;
+        background: PlentyTheme.quiet.with-alpha(0.45);
+    }
+    Rectangle {
+        x: root.knob / 2;
+        width: (root.width - root.knob) * root.done;
+        height: 4px;
+        border-radius: 2px;
+        background: PlentyTheme.accent;
+    }
+    Rectangle {
+        x: (root.width - root.knob) * root.done;
+        width: root.knob;
+        height: root.knob;
+        border-radius: root.knob / 2;
+        background: PlentyTheme.accent;
+        border-width: keys.has-focus ? 3px : 0px;
+        border-color: PlentyTheme.text;
+    }
+    TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                keys.focus();
+                root.put(root.minimum + (self.mouse-x - root.knob / 2) / max(1px, root.width - root.knob) * (root.maximum - root.minimum));
+            }
+            if (e.kind == PointerEventKind.up) { root.released(root.value); }
+        }
+        moved => {
+            if (self.pressed) {
+                root.put(root.minimum + (self.mouse-x - root.knob / 2) / max(1px, root.width - root.knob) * (root.maximum - root.minimum));
+            }
+        }
+    }
+}
+
+component KeypadKey inherits Rectangle {
+    in property <string> key;
+    in property <string> delete-label;
+    in property <color> key-background;
+    callback pressed(string);
+    callback held(string);
+    property <bool> was-held;
+    horizontal-stretch: 1;
+    min-height: max(PlentyTheme.touch, 56px);
+    border-radius: 18px * PlentyTheme.corner;
+    background: ka.pressed ? root.key-background.mix(PlentyTheme.text, 0.82) : root.key-background;
+    accessible-role: button;
+    accessible-label: root.key == "del" ? root.delete-label : root.key;
+    accessible-action-default => { root.pressed(root.key); }
+    if root.key == "del": Image { source: @image-url("icons/backspace.svg"); colorize: PlentyTheme.text; width: 28px; height: 28px; accessible-role: none; }
+    if root.key != "del": Text { text: root.key; color: PlentyTheme.text; font-size: 1.714rem; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+    ka := TouchArea {
+        clicked => {
+            if (!root.was-held) { root.pressed(root.key); }
+            root.was-held = false;
+        }
+    }
+    Timer {
+        interval: 550ms;
+        running: ka.pressed && !root.was-held;
+        triggered => { root.was-held = true; root.held(root.key); }
+    }
+}
+
+// A number keypad (Clock's Set a timer; the keys as Calculator's): 1 to 9, then 00, 0 and delete. pressed(key) with
+// "0" to "9", "00" or "del"; held(key) when one's held (delete held: clear everything). plenty_ui::keypad::press
+// works out what's typed. The keys are lighter than the card they sit on.
+export component NumberKeypad inherits VerticalLayout {
+    in property <string> delete-label: "Delete";
+    in property <color> key-background: PlentyTheme.card.mix(PlentyTheme.text, 0.9);
+    callback pressed(string);
+    callback held(string);
+    spacing: 10px;
+    for row in [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["00", "0", "del"]]: HorizontalLayout {
+        spacing: 10px;
+        for k in row: KeypadKey {
+            key: k;
+            delete-label: root.delete-label;
+            key-background: root.key-background;
+            pressed(x) => { root.pressed(x); }
+            held(x) => { root.held(x); }
+        }
+    }
+}
+
+// An arrow above or below a picker's number: a tap moves it one, a hold keeps moving it.
+component SpinButton inherits Rectangle {
+    in property <bool> up;
+    in property <string> spoken;
+    callback stepped();
+    property <bool> repeating;
+    width: PlentyTheme.touch;
+    height: PlentyTheme.touch;
+    border-radius: self.width / 2;
+    background: sb.pressed ? PlentyTheme.card.mix(PlentyTheme.accent, 0.6) : PlentyTheme.card.mix(PlentyTheme.accent, 0.8);
+    accessible-role: button;
+    accessible-label: root.spoken;
+    accessible-action-default => { root.stepped(); }
+    Image { source: @image-url("icons/chevron.svg"); colorize: PlentyTheme.text-accent; width: 22px; height: 22px; transform-rotation: root.up ? -90deg : 90deg; accessible-role: none; }
+    sb := TouchArea {
+        clicked => {
+            if (!root.repeating) { root.stepped(); }
+            root.repeating = false;
+        }
+    }
+    Timer {
+        interval: 400ms;
+        running: sb.pressed && !root.repeating;
+        triggered => { root.repeating = true; root.stepped(); }
+    }
+    Timer {
+        interval: 90ms;
+        running: sb.pressed && root.repeating;
+        triggered => { root.stepped(); }
+    }
+}
+
+// One part of a picker (the hour, the month): its number between an up and a down arrow. A screen reader hears it
+// as a spin box (`label`, then `value-words`, the whole time or date) and can step it; with the focus, the up and
+// down keys step it too.
+component SpinPart inherits Rectangle {
+    in property <string> text;
+    in property <string> label;
+    in property <string> value-words;
+    in property <string> later-label;
+    in property <string> earlier-label;
+    in property <length> text-width: 4rem;
+    in property <length> text-size: 2.286rem;
+    callback stepped(int);
+    accessible-role: spinbox;
+    accessible-label: root.label;
+    accessible-value: root.value-words != "" ? root.text + " (" + root.value-words + ")" : root.text;
+    accessible-action-increment => { root.stepped(1); }
+    accessible-action-decrement => { root.stepped(-1); }
+    VerticalLayout {
+        spacing: 4px;
+        HorizontalLayout { alignment: center; SpinButton { up: true; spoken: root.later-label + ": " + root.label; stepped => { part.focus(); root.stepped(1); } } }
+        part := FocusScope {
+            min-width: root.text-width;
+            min-height: PlentyTheme.touch + 8px;
+            key-pressed(e) => {
+                if (e.text == Key.UpArrow) { root.stepped(1); return accept; }
+                if (e.text == Key.DownArrow) { root.stepped(-1); return accept; }
+                return reject;
+            }
+            Rectangle {
+                border-radius: 12px * PlentyTheme.corner;
+                border-width: part.has-focus ? 2px : 0px;
+                border-color: PlentyTheme.text-accent;
+                Text { text: root.text; color: PlentyTheme.text; font-size: root.text-size; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+            }
+        }
+        HorizontalLayout { alignment: center; SpinButton { up: false; spoken: root.earlier-label + ": " + root.label; stepped => { part.focus(); root.stepped(-1); } } }
+    }
+}
+
+// A time picker in a Plenty dialog (Clock handover §12 item 6): the hour and the minutes, each with arrows (a hold
+// keeps going), and am / pm on a 12-hour clock (h24 from Format: Region::use_24_hour). plenty_ui::pick::Time works
+// out each step and gives hour-text, minute-text, pm and words ("6:00 am"). stepped(part, by): part 0 the hour, 1 the
+// minutes; half(pm) for the am / pm choice. Set the dialog's title and main-label; main() and cancel() as any Dialog.
+export component TimePicker inherits Dialog {
+    in property <string> hour-text;
+    in property <string> minute-text;
+    in property <bool> h24;
+    in property <bool> pm;
+    in property <string> words;
+    in property <string> hour-label: "Hour";
+    in property <string> minute-label: "Minute";
+    in property <string> am-label: "am";
+    in property <string> pm-label: "pm";
+    in property <string> later-label: "Later";
+    in property <string> earlier-label: "Earlier";
+    callback stepped(int, int);
+    callback half(bool);
+    HorizontalLayout {
+        alignment: center;
+        spacing: 8px;
+        SpinPart { text: root.hour-text; label: root.hour-label; value-words: root.words; later-label: root.later-label; earlier-label: root.earlier-label; stepped(by) => { root.stepped(0, by); } }
+        Text { text: ":"; color: PlentyTheme.text; font-size: 2.286rem; vertical-alignment: center; accessible-role: none; }
+        SpinPart { text: root.minute-text; label: root.minute-label; value-words: root.words; later-label: root.later-label; earlier-label: root.earlier-label; stepped(by) => { root.stepped(1, by); } }
+        if !root.h24: VerticalLayout {
+            alignment: center;
+            spacing: 8px;
+            padding-left: 8px;
+            Choice { label: root.am-label; chosen: !root.pm; clicked => { root.half(false); } }
+            Choice { label: root.pm-label; chosen: root.pm; clicked => { root.half(true); } }
+        }
+    }
+}
+
+// A date picker in a Plenty dialog: the day, the month and the year, each with arrows, in the order Format writes
+// dates (`order`, from plenty_ui::pick::date_order: 0 the day, 1 the month, 2 the year), and the whole date in words
+// under them ("Tuesday 15 December 2026"). plenty_ui::pick::Date works out each step. stepped(part, by).
+export component DatePicker inherits Dialog {
+    in property <string> day-text;
+    in property <string> month-text;
+    in property <string> year-text;
+    in property <string> words;
+    in property <[int]> order: [0, 1, 2];
+    in property <string> day-label: "Day";
+    in property <string> month-label: "Month";
+    in property <string> year-label: "Year";
+    in property <string> later-label: "Later";
+    in property <string> earlier-label: "Earlier";
+    callback stepped(int, int);
+    HorizontalLayout {
+        alignment: center;
+        spacing: 4px;
+        for p in root.order: SpinPart {
+            text: p == 0 ? root.day-text : p == 1 ? root.month-text : root.year-text;
+            text-width: p == 1 ? 7.5rem : p == 2 ? 5rem : 3rem;
+            text-size: p == 1 ? 1.571rem : 2.286rem;
+            label: p == 0 ? root.day-label : p == 1 ? root.month-label : root.year-label;
+            value-words: root.words;
+            later-label: root.later-label;
+            earlier-label: root.earlier-label;
+            stepped(by) => { root.stepped(p, by); }
+        }
+    }
+    Text { text: root.words; color: PlentyTheme.quiet; font-size: 1.071rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: polite; }
+}
