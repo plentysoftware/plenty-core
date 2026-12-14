@@ -58,6 +58,28 @@ public final class PlentyScreen {
         });
     }
 
+    /** Hides the status and navigation bars (a swipe shows them for a moment), or shows them again (screen::bars). */
+    @SuppressWarnings("deprecation")
+    public static void bars(final Activity a, final boolean hidden) {
+        a.runOnUiThread(() -> {
+            android.view.Window w = a.getWindow();
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.view.WindowInsetsController c = w.getInsetsController();
+                if (c == null) return;
+                if (hidden) {
+                    c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    c.hide(android.view.WindowInsets.Type.systemBars());
+                } else {
+                    c.show(android.view.WindowInsets.Type.systemBars());
+                }
+            } else {
+                int flags = android.view.View.SYSTEM_UI_FLAG_FULLSCREEN | android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+                w.getDecorView().setSystemUiVisibility(hidden ? flags : 0);
+            }
+        });
+    }
+
     /** Keeps the screen on while the app shows (plenty_shell::screen::keep_on). */
     public static void keepOn(final Activity a, final boolean on) {
         a.runOnUiThread(() -> {

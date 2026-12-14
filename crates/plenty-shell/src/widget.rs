@@ -85,6 +85,13 @@ impl WidgetView {
         self.add("back", view, &argb.to_string())
     }
 
+    /// A view's background from one of the app's own drawables (`res/drawable/<name>.xml`): a rounded card in a
+    /// fixed colour, which a plain background colour can't give.
+    pub fn background_drawable(self, view: &str, name: &str) -> WidgetView {
+        let name = clean(name);
+        self.add("backres", view, &name)
+    }
+
     /// Tapping `view` sends `key` back to the app's Rust, which answers with the widget's new view.
     pub fn tap(self, view: &str, key: &str) -> WidgetView {
         self.add("tap", view, key)
@@ -396,5 +403,9 @@ mod tests {
             .encode();
         assert_eq!(z[1], "zone\u{1f}clock_1\u{1f}Europe/London");
         assert_eq!(z[2], "shown\u{1f}row_2\u{1f}0");
+        let b = WidgetView::new("w")
+            .background_drawable("root", "clk_widget_bg_light!")
+            .encode();
+        assert_eq!(b[1], "backres\u{1f}root\u{1f}clk_widget_bg_light");
     }
 }
