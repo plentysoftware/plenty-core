@@ -517,7 +517,12 @@ mod tests {
     #[test]
     fn a_row_with_a_line_under_it_still_acts() {
         let mut nav = Nav::default();
-        let row = crate::settings::make::chooser_row("A backup (.zip)", "Adds what isn't here", "import", "from_zip");
+        let row = crate::settings::make::chooser_row(
+            "A backup (.zip)",
+            "Adds what isn't here",
+            "import",
+            "from_zip",
+        );
         assert_eq!(nav.tap(&row), Tapped::Action("from_zip".into()));
     }
 
