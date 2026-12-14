@@ -42,6 +42,11 @@ pub enum Pick {
     Sound(crate::sound::SoundKind, Option<String>),
     /// A sound file, kept readable after a restart. The answer is as for [`Pick::Sound`].
     SoundFile,
+    /// A photo from the phone's own camera app (branch `warranty-core`: Warranty's Take a photo and its receipt
+    /// scanner, Budget's receipts; no camera screen of our own). It's taken into the shell's `cache/plenty` folder;
+    /// the answer is that file's path (read it, then let it go). The app asks for the camera permission first:
+    /// Android refuses the camera app to an app that declares the permission without having it.
+    Photo,
 }
 
 type Answer = Box<dyn FnOnce(Option<String>) + Send>;
@@ -121,6 +126,7 @@ pub fn pick(
                 )?;
             }
             Pick::SoundFile => put_s(env, "kind", "soundfile")?,
+            Pick::Photo => put_s(env, "kind", "photo")?,
             Pick::JoinOnce(package, link, device) => {
                 put_s(env, "kind", "joinonce")?;
                 put_s(env, "package", package)?;

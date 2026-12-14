@@ -47,6 +47,9 @@ pub enum StoreError {
     /// A file didn't match the hash it was saved under.
     #[error("that file isn't what it should be")]
     WrongFile,
+    /// A file was bigger than the app's limit (branch `warranty-core`: Warranty 50 MB, Budget 8 MB).
+    #[error("that file is too big")]
+    TooBig,
 }
 
 impl From<StoreError> for SourceError {
@@ -397,7 +400,139 @@ impl Store {
     pub fn has_file(&self, hash: &FileHash) -> bool {
         self.file_path(hash).is_file()
     }
+
+    /// Keeps a new file by its hash (branch `warranty-core`, for Warranty's and Budget's receipts): read a piece at a
+    /// time (never whole: Plenty Core's 8 MB rule), its SHA-256 worked out on the way, refused with [`StoreError::TooBig`]
+    /// past `max` bytes (the app's own limit). A file already kept is kept once. Returns its hash and size.
+    pub fn keep_file(&self, data: &mut dyn Read, max: u64) -> Result<(FileHash, u64), StoreError> {
+        let tmp = self.files.join(format!(
+            ".new-{}-{}.part",
+            std::process::id(),
+            NEXT_PART.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ));
+        let result = (|| {
+            let mut out = fs::File::create(&tmp)?;
+            let mut sha = Sha256::new();
+            let mut buf = vec![0u8; 64 * 1024];
+            let mut total: u64 = 0;
+            loop {
+                let n = data.read(&mut buf)?;
+                if n == 0 {
+                    break;
+                }
+                total += n as u64;
+                if total > max {
+                    return Err(StoreError::TooBig);
+                }
+                let piece = buf.get(..n).unwrap_or(&[]);
+                sha.update(piece);
+                out.write_all(piece)?;
+            }
+            out.sync_all()?;
+            let text = URL_SAFE_NO_PAD.encode(sha.finalize());
+            let hash = FileHash::parse(&text).ok_or(StoreError::WrongFile)?;
+            Ok((hash, total))
+        })();
+        match result {
+            Ok((hash, total)) => {
+                let path = self.file_path(&hash);
+                if path.is_file() {
+                    let _ = fs::remove_file(&tmp);
+                } else {
+                    fs::rename(&tmp, path)?;
+                }
+                Ok((hash, total))
+            }
+            Err(e) => {
+                let _ = fs::remove_file(&tmp);
+                Err(e)
+            }
+        }
+    }
+
+    /// A kept file, to read a piece at a time.
+    pub fn open_kept(&self, hash: &FileHash) -> Result<fs::File, StoreError> {
+        Ok(fs::File::open(self.file_path(hash))?)
+    }
+
+    /// A kept file's size in bytes, or `None` when it isn't here.
+    pub fn file_size(&self, hash: &FileHash) -> Option<u64> {
+        fs::metadata(self.file_path(hash)).ok().map(|m| m.len())
+    }
+
+    /// A kept file's path, for handing to the shell (opening it in another app, drawing a PDF's pages).
+    pub fn kept_path(&self, hash: &FileHash) -> PathBuf {
+        self.file_path(hash)
+    }
+
+    fn thumb_path(&self, hash: &FileHash, side: u32) -> PathBuf {
+        self.files
+            .join("thumbs")
+            .join(format!("{}-{side}", hash.as_str()))
+    }
+
+    /// A file's thumbnail, made once and kept by the file's hash (branch `warranty-core`); `None` until made.
+    pub fn thumb(&self, hash: &FileHash, side: u32) -> Option<Vec<u8>> {
+        fs::read(self.thumb_path(hash, side)).ok()
+    }
+
+    /// Keeps a file's thumbnail (made by `plenty_ui::receipts`).
+    pub fn keep_thumb(&self, hash: &FileHash, side: u32, bytes: &[u8]) -> Result<(), StoreError> {
+        let path = self.thumb_path(hash, side);
+        if let Some(dir) = path.parent() {
+            fs::create_dir_all(dir)?;
+        }
+        let tmp = path.with_extension("part");
+        fs::write(&tmp, bytes)?;
+        fs::rename(tmp, path)?;
+        Ok(())
+    }
+
+    /// Lets go of kept files nothing uses any more (not a record here, not one in the bin: the app says which are
+    /// `used`), with their thumbnails. Files kept in the last day stay (one may be on its way into a record).
+    /// Returns how many went.
+    pub fn tidy_files(
+        &self,
+        used: &std::collections::HashSet<String>,
+        now_ms: i64,
+    ) -> Result<usize, StoreError> {
+        let day_ago = std::time::UNIX_EPOCH
+            + std::time::Duration::from_millis(u64::try_from(now_ms - DAY_MS).unwrap_or(0));
+        let mut gone = 0;
+        for e in fs::read_dir(&self.files)? {
+            let e = e?;
+            let name = e.file_name().to_string_lossy().to_string();
+            let Some(hash) = FileHash::parse(&name) else {
+                continue;
+            };
+            if used.contains(hash.as_str()) {
+                continue;
+            }
+            let old = e
+                .metadata()?
+                .modified()
+                .map(|m| m < day_ago)
+                .unwrap_or(false);
+            if old {
+                fs::remove_file(e.path())?;
+                if let Ok(thumbs) = fs::read_dir(self.files.join("thumbs")) {
+                    for t in thumbs.flatten() {
+                        if t.file_name()
+                            .to_string_lossy()
+                            .starts_with(&format!("{name}-"))
+                        {
+                            let _ = fs::remove_file(t.path());
+                        }
+                    }
+                }
+                gone += 1;
+            }
+        }
+        Ok(gone)
+    }
 }
+
+static NEXT_PART: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 impl SyncSource for Store {
     fn collections(&self) -> Vec<String> {
@@ -597,6 +732,55 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let s = Store::open(dir.path()).unwrap();
         (dir, s)
+    }
+
+    #[test]
+    fn files_kept_by_hash_with_a_limit_and_thumbnails() {
+        let (_d, s) = store();
+        let (h, n) = s.keep_file(&mut &b"receipt"[..], 50).unwrap();
+        assert_eq!(n, 7);
+        assert!(s.has_file(&h));
+        assert_eq!(s.file_size(&h), Some(7));
+        let mut back = String::new();
+        s.open_kept(&h).unwrap().read_to_string(&mut back).unwrap();
+        assert_eq!(back, "receipt");
+        // the same file again is kept once
+        assert_eq!(s.keep_file(&mut &b"receipt"[..], 50).unwrap().0, h);
+        assert!(matches!(
+            s.keep_file(&mut &[0u8; 100][..], 50),
+            Err(StoreError::TooBig)
+        ));
+        // nothing half-written is left behind
+        let parts = fs::read_dir(s.kept_path(&h).parent().unwrap())
+            .unwrap()
+            .filter(|e| {
+                e.as_ref()
+                    .unwrap()
+                    .file_name()
+                    .to_string_lossy()
+                    .ends_with(".part")
+            })
+            .count();
+        assert_eq!(parts, 0);
+        assert!(s.thumb(&h, 360).is_none());
+        s.keep_thumb(&h, 360, b"jpeg").unwrap();
+        assert_eq!(s.thumb(&h, 360).unwrap(), b"jpeg");
+        // tidying: a used file stays; an unused one goes once it's a day old
+        let used: std::collections::HashSet<String> =
+            [h.as_str().to_string()].into_iter().collect();
+        let far = 4_000_000_000_000;
+        assert_eq!(s.tidy_files(&used, far).unwrap(), 0);
+        assert_eq!(
+            s.tidy_files(&std::collections::HashSet::new(), 0).unwrap(),
+            0
+        );
+        assert_eq!(
+            s.tidy_files(&std::collections::HashSet::new(), far)
+                .unwrap(),
+            1
+        );
+        assert!(!s.has_file(&h));
+        assert!(s.thumb(&h, 360).is_none());
     }
 
     #[test]

@@ -12,9 +12,11 @@ plenty-model = { path = "../plenty-model" }
 plenty-crypto = { path = "../plenty-crypto" }
 serde_json = "1"
 qrcode = { version = "0.15", default-features = false, features = ["std"] }
-# Pictures (photos, screenshots, pass images) read in Rust: PNG, JPEG and WebP only, all pure Rust (MIT or Apache-2.0).
+# Pictures (photos, screenshots, pass images) read in Rust: PNG, JPEG, WebP and a GIF's first frame, all pure Rust (MIT or Apache-2.0).
 # The same image crate Slint already brings into every app.
-image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+# Writing PDFs (the scanner's pages): Plenty Core's own PDF writer
+plenty-pdf = { path = "../plenty-pdf" }
 
 [dev-dependencies]
 plenty-testkit = { path = "../plenty-testkit" }
