@@ -61,6 +61,24 @@ app uses it, so Calculator, Plenty Connect and Clock look as before. All are on 
 | **A bottom bar that gains or loses a tab while open** (Shopping once there's a shopping list), keeping you on the same tab; if yours goes, the nearest one before it | `tabs::Tabs` with `BottomBar` (unchanged: it already takes its tabs as a list) |
 | **Undo messages** ("2 lists moved to the bin · Undo"): already there, nothing added | `Message.can-undo`, `ActionAndMessage` |
 
+Also 14 Dec, Plenty Weather's pieces (Weather handover §5, §6.1, §6.4, §6.5 and §12 items 1 to 4, 5 and 7, branch
+`weather-core`), each off until an app uses it, so Calculator, Plenty Connect, Clock and To Do look as before. All are
+on the sample's "Weather pieces" screen (Settings, Sample checks):
+
+| What | Where |
+|---|---|
+| **A picker as a list**, full screen from the title: a search bar that offers results to add ("Searching…", "Nothing found…"), rows with an icon, name, line, a picture and a value on the right, the one showing outlined in the accent with a tick (spoken "…, showing"), an Add section of rows, a footer link and a note. Calculator's `ModePicker` has tiles; Your places needs rows | `ListPicker`, `ListPickItem`, `ListPickAction`, `list_pick::Item` |
+| **Charts that speak**: a line with bars under it, scrolling sideways, a label every 3 steps, a dashed line and the day's name where a new day starts, the highest, lowest and each day's first value written on the line, a legend and "Swipe for 48 hours →"; a screen reader hears one summary ("Temperature: 33° at Now, highest 34° at 2 pm today, lowest 24° at 4 am Tuesday. Chance of rain: highest 60% at 4 pm today.") | `LineBarChart`, `ChartBar`, `ChartMark`, `chart::draw`, `chart::summary` |
+| **A low-to-high bar on a shared scale**, **a thin meter**, and **a row of columns** with their labels (the rain in the next hour; a column of nothing is a thin line) | `RangeBar`, `Meter`, `ColumnBars`, `chart::range`, `chart::meter`, `chart::columns`, `chart::columns_spoken` |
+| **A zoomable layered picture**: layers drawn together (below, the frame playing, above), a dot at a point, pinch up to 5×, drag while zoomed, double-tap to fit; a screen reader zooms with increase and decrease; `zoom-changed` lets the app stop its sideways swipe while zoomed | `ZoomPicture` |
+| **A timeline**: Play / Pause filled in the accent, the handle (a slider a screen reader steps, "Picture 3 of 15, 2:45 pm"), the time, an optional colour key with its ends' words; the newest frame holds 1.5 s, the others 0.5 s | `Timeline`, `frames::Playback`, `frames::spoken` |
+| **The map point picker**: OpenStreetMap's own raster tiles (`tile.openstreetmap.org`, through `plenty_sync::tiles`, kept 7 days in the app's cache), drag, pinch, Zoom in and Zoom out buttons (for screen readers and one hand), a tap drops the pin, "© OpenStreetMap contributors" always on the map, a bottom card with the name, "−19.31, 146.70 · tap the map to move the pin" and one action. No Google | `MapPicker`, `MapTile`, `map::MapView`, `map::coords`, `map::pin_line` |
+| **The top bar's own lines**: a big figure with a picture beside it, a strong line and a plain line (spoken as one), and dots for pages, each a 24px target naming its page, "showing" for the chosen one | `TopBar.big`, `big-picture`, `strong-line`, `plain-line`, `lines-spoken`, `dots`, `dot`, `dot-chosen` |
+| **Warning levels** for the warning card: severe, warning, information, each a tone that passes 3:1 on the cards and pages of every theme with a colour on it at 4.5:1, and a word spoken first | `warning::Level::tone`, `Level::word`, `WarningCard.tone` |
+| Icons `minus`, `place`, `play`, `pause` | `ui/icons/` |
+
+Not added, already there: the header card's icon, the warning card, first open with Join Plenty Connect.
+
 ## For the Plenty Connect chat (the Standard and the layout sheet)
 
 00. **Help and About** (Standard §8, layout sheet page 4): Help · Send feedback · About · **Plenty Software** (opens plentysoftware.org). Declan, 14 December 2026.
@@ -71,6 +89,7 @@ app uses it, so Calculator, Plenty Connect and Clock look as before. All are on 
 4. **Recycle bin** (layout sheet): the sub-page style above, and the word **Bring it back**.
 5. **A GitHub standard** (Declan, 14 December 2026): every app's GitHub page looking the same: the README's layout, the links, the help questions, the screenshots (Pixel 9a, true black, the same screens in the same order) and the wording. Plenty Core will draft a proposal from today's repos for the Standard's next version. Each release's own steps are in `docs/APP-RELEASE.md`.
 6a. **To Do's pieces** (above), for the layout sheet: the arrangeable grid (hold, drag, jiggle, Move earlier / Move later shown while one card is selected), choice cards on their own full step, the form screen's pinned Save and its one question on leaving. Screen readers hear the hold as "Expand" (Slint can't yet name an action "Arrange"); To Do's ⋮ "Arrange lists" covers it.
+6b. **Weather's pieces** (above), for the layout sheet: the list picker, the charts, the zoomable picture with its timeline, the map point picker (OpenStreetMap's tiles and its attribution), the top bar's own lines and dots, and the three warning levels' tones. The map picker adds Zoom in and Zoom out buttons the Weather mock-up doesn't draw: pinching can't be done with a screen reader or Switch Access.
 6. The Calculator handover's own list (its §12) still stands: an app's own top-bar icons (like History); Notifications hidden when an app has none, Permissions "hidden when the app needs none"; Calculator's exception in §19.6; Calculator's picker in §18; the listing's new tools at release.
 
 ## For the Plenty Apps chat (today's Kotlin apps)
