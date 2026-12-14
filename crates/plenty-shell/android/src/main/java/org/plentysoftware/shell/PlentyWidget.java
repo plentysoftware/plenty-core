@@ -71,6 +71,11 @@ public class PlentyWidget extends AppWidgetProvider {
                     case "shown": v.setViewVisibility(view, "1".equals(p[2]) ? android.view.View.VISIBLE : android.view.View.GONE); break;
                     case "colour": v.setTextColor(view, (int) Long.parseLong(p[2])); break;
                     case "back": v.setInt(view, "setBackgroundColor", (int) Long.parseLong(p[2])); break;
+                    case "backres": {
+                        int res = context.getResources().getIdentifier(p[2], "drawable", pkg);
+                        if (res != 0) v.setInt(view, "setBackgroundResource", res);
+                        break;
+                    }
                     case "tap": {
                         Intent t = new Intent(context, PlentyWidget.class).setAction(TAP)
                             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).putExtra("key", p[2])
