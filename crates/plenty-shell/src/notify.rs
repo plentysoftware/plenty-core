@@ -173,11 +173,9 @@ pub fn show_notice(phone: &Phone, note: &Notice) -> Result<(), String> {
             env.call_method(&b, "setOngoing", format!("(Z){ret}"), &[JValue::Bool(1)])?;
         }
         if note.silent {
+            // quiet: it alerts once at most, and its channel is a low one (Notification.Builder has no public
+            // setSilent: calling it failed the whole notice on Android 16)
             env.call_method(&b, "setOnlyAlertOnce", format!("(Z){ret}"), &[JValue::Bool(1)])?;
-            // Notification.Builder.setSilent is Android 12; a low channel is quiet before then
-            if sdk >= 31 {
-                env.call_method(&b, "setSilent", format!("(Z){ret}"), &[JValue::Bool(1)])?;
-            }
         }
         if let Some((at, down)) = note.clock {
             env.call_method(&b, "setWhen", format!("(J){ret}"), &[JValue::Long(at)])?;
