@@ -318,6 +318,44 @@ pub fn read(phone: &Phone, address: &str) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
+/// A file the app was built with, from its assets (Plenty Budget's text reader models, fetched by the app's build
+/// and pinned by SHA-256 in `plenty-ocr`): its bytes, at most `max` of them. Works without the screen too.
+pub fn asset(phone: &Phone, name: &str, max: usize) -> Result<Vec<u8>, String> {
+    phone.with("a file the app was built with couldn't be read", |env, context| {
+        let assets = env
+            .call_method(context, "getAssets", "()Landroid/content/res/AssetManager;", &[])?
+            .l()?;
+        let jname = env.new_string(name)?;
+        let stream = env
+            .call_method(
+                &assets,
+                "open",
+                "(Ljava/lang/String;)Ljava/io/InputStream;",
+                &[JValue::Object(&jname)],
+            )?
+            .l()?;
+        let buf = env.new_byte_array(64 * 1024)?;
+        let mut out: Vec<u8> = Vec::new();
+        let mut chunk = vec![0i8; 64 * 1024];
+        loop {
+            let n = env
+                .call_method(&stream, "read", "([B)I", &[JValue::Object(&buf)])?
+                .i()?;
+            if n < 0 || out.len() > max {
+                break;
+            }
+            let n = usize::try_from(n).unwrap_or(0).min(chunk.len());
+            if let Some(part) = chunk.get_mut(..n) {
+                env.get_byte_array_region(&buf, 0, part)?;
+                out.extend(part.iter().map(|b| *b as u8));
+            }
+        }
+        env.call_method(&stream, "close", "()V", &[])?;
+        out.truncate(max);
+        Ok(out)
+    })
+}
+
 /// Writes over what's at a picked address.
 pub fn write(phone: &Phone, address: &str, bytes: &[u8]) -> Result<(), String> {
     open(phone, address, "wt")?

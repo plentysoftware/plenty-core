@@ -45,6 +45,8 @@ macro_rules! slint_glue {
             g.set_on_accent(plenty_colour(t.on_accent));
             g.set_text_accent(plenty_colour(t.text_accent));
             g.set_danger(plenty_colour(if t.dark { 0xFF6B6B } else { 0xD93A3A }));
+            g.set_over(plenty_colour($crate::chart::over_colour(t.dark)));
+            g.set_money_in(plenty_colour($crate::chart::money_in_colour(t.dark)));
             g.set_corner(t.corner);
             g.set_space(t.space);
             g.set_touch(t.touch);

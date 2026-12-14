@@ -3296,6 +3296,19 @@ pub mod make {
         }
     }
 
+    /// A time of day (Budget's Remind me at): the time on the right in Format's 12 or 24-hour clock; tapping it
+    /// gives `id` back, and the app opens the shared `TimePicker`. `minutes` is after midnight.
+    ///
+    /// ```
+    /// use plenty_ui::settings::{make, Row};
+    /// let r = make::time("Remind me at", None, "remind_at", 18 * 60, false);
+    /// assert!(matches!(r, Row::Action { id: "remind_at", value: Some(ref v), .. } if v == "6:00 pm"));
+    /// ```
+    pub fn time(title: &str, info: Option<&str>, id: &'static str, minutes: u32, h24: bool) -> Row {
+        let words = crate::pick::time_words(minutes / 60, minutes % 60, h24);
+        action(title, info, id, Some(&words), false)
+    }
+
     /// Words only.
     pub fn note(text: &str) -> Row {
         Row::Note { text: text.into() }
