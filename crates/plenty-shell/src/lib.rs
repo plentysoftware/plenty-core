@@ -81,6 +81,10 @@ pub mod background;
 #[cfg(target_os = "android")]
 pub mod secret;
 
+/// Finding your other phone on the Wi-Fi for Other ways to sync.
+#[cfg(target_os = "android")]
+pub mod nearby;
+
 /// App lock's fingerprint: Android's own prompt.
 #[cfg(target_os = "android")]
 pub mod biometric;

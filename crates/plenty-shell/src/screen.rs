@@ -47,6 +47,18 @@ mod android {
         )
     }
 
+    /// Hides the status and navigation bars while the app shows (the nightstand: a swipe shows them for a moment),
+    /// or shows them again.
+    pub fn bars(phone: &Phone, hidden: bool) -> Result<(), String> {
+        call(
+            phone,
+            "the bars couldn't be hidden",
+            "bars",
+            "(Landroid/app/Activity;Z)V",
+            JValue::Bool(u8::from(hidden)),
+        )
+    }
+
     /// The app window's brightness, 0.01 to 1, while it shows; None to follow the phone again.
     pub fn brightness(phone: &Phone, level: Option<f32>) -> Result<(), String> {
         call(
@@ -72,7 +84,7 @@ mod android {
 }
 
 #[cfg(target_os = "android")]
-pub use android::{brightness, keep_on, over_lock};
+pub use android::{bars, brightness, keep_on, over_lock};
 
 #[cfg(test)]
 mod tests {

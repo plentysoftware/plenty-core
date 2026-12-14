@@ -173,11 +173,9 @@ pub fn show_notice(phone: &Phone, note: &Notice) -> Result<(), String> {
             env.call_method(&b, "setOngoing", format!("(Z){ret}"), &[JValue::Bool(1)])?;
         }
         if note.silent {
+            // quiet: it alerts once at most, and its channel is a low one (Notification.Builder has no public
+            // setSilent: calling it failed the whole notice on Android 16)
             env.call_method(&b, "setOnlyAlertOnce", format!("(Z){ret}"), &[JValue::Bool(1)])?;
-            // Notification.Builder.setSilent is Android 12; a low channel is quiet before then
-            if sdk >= 31 {
-                env.call_method(&b, "setSilent", format!("(Z){ret}"), &[JValue::Bool(1)])?;
-            }
         }
         if let Some((at, down)) = note.clock {
             env.call_method(&b, "setWhen", format!("(J){ret}"), &[JValue::Long(at)])?;
@@ -469,6 +467,34 @@ pub fn alarm_volume(phone: &Phone) -> (i32, i32) {
             Ok((now, most))
         })
         .unwrap_or((0, 0))
+}
+
+/// Turns the alarm volume one step up or down, showing Android's volume bar (what the volume keys do while an alarm
+/// rings and the app's Volume buttons setting is "Change the volume").
+pub fn step_alarm_volume(phone: &Phone, up: bool) {
+    let _ = phone.with("the alarm volume couldn't be changed", |env, c| {
+        let name = env.new_string("audio")?;
+        let am = env
+            .call_method(
+                c,
+                "getSystemService",
+                "(Ljava/lang/String;)Ljava/lang/Object;",
+                &[JValue::Object(&name)],
+            )?
+            .l()?;
+        // AudioManager.STREAM_ALARM, ADJUST_RAISE (1) or ADJUST_LOWER (-1), FLAG_SHOW_UI (1)
+        env.call_method(
+            &am,
+            "adjustStreamVolume",
+            "(III)V",
+            &[
+                JValue::Int(4),
+                JValue::Int(if up { 1 } else { -1 }),
+                JValue::Int(1),
+            ],
+        )?;
+        Ok(())
+    });
 }
 
 /// Whether battery saving may hold the app back (it isn't on Android's "unrestricted" list).

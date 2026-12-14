@@ -78,6 +78,25 @@ pub struct Stored {
     pub data: Value,
 }
 
+/// A record brought in from an older app's own storage ([Store::take_in]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct TakenIn {
+    /// The collection.
+    pub collection: String,
+    /// The id, unchanged.
+    pub id: String,
+    /// The server's rev (0: never sent).
+    pub rev: i64,
+    /// Deleted: in the bin (with `deleted_at`), or only waiting to tell the server.
+    pub deleted: bool,
+    /// When it went into the bin (ms); `None` keeps it out of the bin (a delete only waiting to be sent).
+    pub deleted_at: Option<i64>,
+    /// A change still waiting to be sent.
+    pub waiting: bool,
+    /// Its data, every field kept.
+    pub data: Value,
+}
+
 /// One app's store.
 pub struct Store {
     db: Mutex<Connection>,
@@ -324,6 +343,56 @@ impl Store {
         Ok(())
     }
 
+    /// Brings in a record from an older app's own storage (a takeover), with what that app knew about it: the
+    /// server's `rev`, whether it's `deleted` (and when it went into the bin, for the bin's 30 days), and whether a
+    /// change to it was still `waiting` to be sent. A waiting one goes with the next sync on top of `rev`; one that
+    /// isn't waiting counts as already on the server. Whatever this store had under the id is replaced.
+    pub fn take_in(&self, t: &TakenIn) -> Result<(), StoreError> {
+        let db = self.db();
+        let mark = Self::next_mark(&db)?;
+        let text = serde_json::to_string(&t.data).map_err(|_| StoreError::Damaged)?;
+        let sent = if t.waiting { 0 } else { mark };
+        db.execute(
+            "INSERT INTO records (coll, id, rev, deleted, deleted_at, data, changed, sent) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+             ON CONFLICT (coll, id) DO UPDATE SET rev = excluded.rev, deleted = excluded.deleted, deleted_at = excluded.deleted_at,
+               data = excluded.data, changed = excluded.changed, sent = excluded.sent",
+            params![
+                t.collection,
+                t.id,
+                t.rev,
+                i64::from(t.deleted),
+                if t.deleted { t.deleted_at } else { None },
+                text,
+                mark,
+                sent
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Takes a record off this phone altogether, telling nobody (not the bin, not the server): an old copy the app
+    /// no longer needs, such as another phone's settings record once newer ones came.
+    pub fn forget(&self, collection: &str, id: &str) -> Result<(), StoreError> {
+        let db = self.db();
+        db.execute(
+            "DELETE FROM records WHERE coll = ?1 AND id = ?2",
+            params![collection, id],
+        )?;
+        Ok(())
+    }
+
+    /// After leaving a server: nothing is on a server any more, so everything not in the bin waits to be sent again
+    /// (from rev 0) to the next one, and the bin's deletes no longer need telling.
+    pub fn send_all_again(&self, collection: &str) -> Result<(), StoreError> {
+        let db = self.db();
+        let mark = Self::next_mark(&db)?;
+        db.execute(
+            "UPDATE records SET rev = 0, owner = '', changed = ?2, sent = CASE WHEN deleted = 1 THEN ?2 ELSE 0 END WHERE coll = ?1",
+            params![collection, mark],
+        )?;
+        Ok(())
+    }
+
     /// Whether a file is kept here.
     pub fn has_file(&self, hash: &FileHash) -> bool {
         self.file_path(hash).is_file()
@@ -547,6 +616,74 @@ mod tests {
         s.update("notes", "n1", &patch, 2).unwrap();
         let got = s.get("notes", "n1").unwrap().unwrap().data;
         assert_eq!(got, json!({ "title": "b", "from_a_newer_app": [1, 2] }));
+    }
+
+    #[test]
+    fn a_takeover_keeps_revs_and_what_was_waiting() {
+        let (_d, s) = store();
+        let t = |id: &str, rev: i64, deleted: bool, at: Option<i64>, waiting: bool| TakenIn {
+            collection: "alarms".into(),
+            id: id.into(),
+            rev,
+            deleted,
+            deleted_at: at,
+            waiting,
+            data: json!({ "kind": "alarm", "hour": 6 }),
+        };
+        s.take_in(&t("dev_a.sent", 4, false, None, false)).unwrap();
+        s.take_in(&t("dev_a.waiting", 2, false, None, true))
+            .unwrap();
+        s.take_in(&t("dev_a.new", 0, false, None, true)).unwrap();
+        s.take_in(&t("dev_a.gone", 7, true, None, true)).unwrap();
+        s.take_in(&t("dev_a.binned", 0, true, Some(5_000), false))
+            .unwrap();
+        let pending: Vec<(String, Option<i64>, bool)> = s
+            .pending("alarms")
+            .unwrap()
+            .into_iter()
+            .map(|p| (p.change.id, p.change.base, p.change.deleted))
+            .collect();
+        assert_eq!(
+            pending,
+            vec![
+                ("dev_a.waiting".to_string(), Some(2), false),
+                ("dev_a.new".to_string(), Some(0), false),
+                ("dev_a.gone".to_string(), Some(7), true),
+            ]
+        );
+        assert_eq!(s.get("alarms", "dev_a.sent").unwrap().unwrap().rev, 4);
+        let live: Vec<String> = s
+            .list("alarms")
+            .unwrap()
+            .into_iter()
+            .map(|r| r.id)
+            .collect();
+        assert_eq!(live, vec!["dev_a.new", "dev_a.sent", "dev_a.waiting"]);
+        // only one with a bin time is in the bin (the waiting delete isn't shown there)
+        let bin: Vec<String> = s.bin("alarms").unwrap().into_iter().map(|r| r.id).collect();
+        assert_eq!(bin, vec!["dev_a.binned"]);
+        // the bin's 30 days count from when it went in
+        assert_eq!(s.empty_bin(5_000 + 31 * DAY_MS, false).unwrap(), 1);
+    }
+
+    #[test]
+    fn forgetting_and_sending_again() {
+        let (_d, s) = store();
+        s.put("alarms", "a", json!({}), 0).unwrap();
+        s.put("alarms", "b", json!({}), 0).unwrap();
+        s.sent("alarms", "a", 3, 2).unwrap();
+        s.sent("alarms", "b", 4, 2).unwrap();
+        s.delete("alarms", "b", 10).unwrap();
+        s.forget("alarms", "missing").unwrap();
+        assert_eq!(s.pending("alarms").unwrap().len(), 1);
+        s.send_all_again("alarms").unwrap();
+        let p = s.pending("alarms").unwrap();
+        assert_eq!(p.len(), 1);
+        assert_eq!(p[0].change.id, "a");
+        assert_eq!(p[0].change.base, Some(0));
+        assert_eq!(s.bin("alarms").unwrap().len(), 1);
+        s.forget("alarms", "a").unwrap();
+        assert!(s.get("alarms", "a").unwrap().is_none());
     }
 
     #[test]
