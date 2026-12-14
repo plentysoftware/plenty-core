@@ -913,6 +913,8 @@ dependencies = [
  "jni 0.21.1",
  "plenty-crypto",
  "plenty-sync",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

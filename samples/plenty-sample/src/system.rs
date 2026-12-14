@@ -19,6 +19,11 @@ use crate::{
 
 static PHONE: OnceLock<Phone> = OnceLock::new();
 
+/// The phone made at start, for answers that come back later (a picker's).
+pub fn phone() -> Option<&'static Phone> {
+    PHONE.get()
+}
+
 /// At start: the phone, the notification channel, and a one-off job in five seconds. Gives whether that was
 /// scheduled, and what the last job wrote down.
 pub fn start(app: &slint::android::AndroidApp) -> (Result<(), String>, Option<String>) {

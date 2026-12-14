@@ -17,6 +17,27 @@ pub mod crash;
 /// Widgets, the tile and shortcuts (the view and opening place are plain Rust; the bridge is Android's).
 pub mod widget;
 
+/// Alarms: the plan of rings, set with Android's alarm clock and set again after a restart.
+pub mod alarm;
+
+/// Device-protected storage, readable before the first unlock, and whether the phone has been unlocked.
+pub mod device;
+
+/// Ringing: the sound on the alarm stream, the vibration and the screen over the lock screen.
+pub mod ring;
+
+/// Reading aloud with Android's text-to-speech.
+pub mod speech;
+
+/// The phone's sounds: Android's sound picker and a picked sound file.
+pub mod sound;
+
+/// Reading the phone's calendars.
+pub mod calendar;
+
+/// The screen: kept on, its brightness, over the lock screen; the screen saver.
+pub mod screen;
+
 /// What the shell needs from Android, in Rust, through JNI.
 #[cfg(target_os = "android")]
 pub mod android;
@@ -88,12 +109,17 @@ pub mod defaults {
 
     /// No notification buttons.
     pub fn notification(_action: &str, _note: i32, _phone: &Phone) {}
+
+    /// No alarms: alarm, ringing and speech events go nowhere.
+    pub fn alarm(_event: &crate::alarm::Event, _phone: &Phone) {}
 }
 
-/// The three functions the shell calls in the app, under the names and with exactly the signatures it expects (the
-/// "generated stub", docs/SHELL.md): the app's background jobs, its family door, and its notification buttons. Use
-/// [`defaults`] for what an app doesn't need. These are the app's only exported functions, a reviewed exception to
-/// "no unsafe": an app sets `unsafe_code = "deny"` (not "forbid"), as plenty-shell does.
+/// The functions the shell calls in the app, under the names and with exactly the signatures it expects (the
+/// "generated stub", docs/SHELL.md): the app's background jobs, its family door, its notification buttons, and,
+/// optionally, its home-screen widget and its alarm events (firings, ringing buttons, volume keys, flips, shakes,
+/// restarts and speech: [`alarm::Event`]). Use [`defaults`] for what an app doesn't need; `widget` and `alarm` may be
+/// left out. These are the app's only exported functions, a reviewed exception to "no unsafe": an app sets
+/// `unsafe_code = "deny"` (not "forbid"), as plenty-shell does.
 ///
 /// ```ignore
 /// plenty_shell::app_hooks! {
@@ -101,19 +127,22 @@ pub mod defaults {
 ///     door: connect::door,
 ///     notification: plenty_shell::defaults::notification,
 ///     widget: widget::view, // optional: apps with a home-screen widget
+///     alarm: alarms::event, // optional: apps that ring (Clock)
 /// }
 /// ```
 #[macro_export]
 macro_rules! app_hooks {
-    (background: $background:path, door: $door:path, notification: $notification:path $(,)?) => {
-        $crate::app_hooks! {
-            background: $background,
-            door: $door,
-            notification: $notification,
-            widget: $crate::widget::none,
-        }
+    (background: $background:path, door: $door:path, notification: $notification:path
+        $(, widget: $widget:path)? $(, alarm: $alarm:path)? $(,)?) => {
+        $crate::app_hooks!(@all $background, $door, $notification, [$($widget)?], [$($alarm)?]);
     };
-    (background: $background:path, door: $door:path, notification: $notification:path, widget: $widget:path $(,)?) => {
+    (@all $background:path, $door:path, $notification:path, [], $alarm:tt) => {
+        $crate::app_hooks!(@all $background, $door, $notification, [$crate::widget::none], $alarm);
+    };
+    (@all $background:path, $door:path, $notification:path, [$widget:path], []) => {
+        $crate::app_hooks!(@all $background, $door, $notification, [$widget], [$crate::alarm::none]);
+    };
+    (@all $background:path, $door:path, $notification:path, [$widget:path], [$alarm:path]) => {
         /// The app's home-screen widget (plenty-shell's `PlentyWidget` calls this): its view for widget `widget`,
         /// after a tap on key `tap`.
         #[cfg(target_os = "android")]
@@ -125,6 +154,15 @@ macro_rules! app_hooks {
             phone: &$crate::phone::Phone,
         ) -> Option<$crate::widget::WidgetView> {
             $widget(widget, tap, phone)
+        }
+
+        /// The app's alarm, ringing and speech events (plenty-shell's `PlentyAlarm`, `PlentyRing`,
+        /// `PlentyRingScreen` and `PlentySpeak` call this).
+        #[cfg(target_os = "android")]
+        #[allow(unsafe_code)]
+        #[no_mangle]
+        pub fn plenty_alarm_event(event: &$crate::alarm::Event, phone: &$crate::phone::Phone) {
+            $alarm(event, phone)
         }
 
         /// The app's background jobs (plenty-shell's `PlentyWorker` calls this).
@@ -153,4 +191,21 @@ macro_rules! app_hooks {
             $notification(action, note, phone)
         }
     };
+}
+
+// Every form apps use still matches (the hooks themselves are Android's, so on the computer this checks the macro).
+#[cfg(test)]
+mod hook_forms {
+    mod three {
+        crate::app_hooks! { background: a::b, door: a::c, notification: a::d }
+    }
+    mod widget {
+        crate::app_hooks! { background: a::b, door: a::c, notification: a::d, widget: a::e, }
+    }
+    mod alarm {
+        crate::app_hooks! { background: a::b, door: a::c, notification: a::d, alarm: a::f }
+    }
+    mod both {
+        crate::app_hooks! { background: a::b, door: a::c, notification: a::d, widget: a::e, alarm: a::f, }
+    }
 }

@@ -46,6 +46,21 @@ public final class PlentyPick extends Activity {
             i = new Intent("org.plentysoftware.connect.JOIN_ONCE").setPackage(in.getStringExtra("package"))
                 .putExtra("plenty_connect_link", in.getStringExtra("link"))
                 .putExtra("plenty_connect_device_name", in.getStringExtra("device"));
+        } else if ("sound".equals(kind)) {
+            // Android's own sound picker: the phone's default offered, silence not
+            i = new Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER)
+                .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE, in.getIntExtra("type", 4))
+                .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false);
+            String current = in.getStringExtra("current");
+            if (current != null && !current.isEmpty()) {
+                i.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(current));
+            }
+        } else if ("soundfile".equals(kind)) {
+            i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("audio/*");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         } else if ("folder".equals(kind)) {
             i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
@@ -78,6 +93,22 @@ public final class PlentyPick extends Activity {
             answer((result == RESULT_OK ? "1" : "0") + "\n" + (already ? "1" : "0") + "\n" + (problem == null ? "" : problem));
             return;
         }
+        if ("sound".equals(kind) || "soundfile".equals(kind)) {
+            Uri picked = null;
+            if (result == RESULT_OK && data != null) {
+                picked = "sound".equals(kind) ? pickedSound(data) : data.getData();
+            }
+            if (picked != null && "soundfile".equals(kind)) {
+                try {
+                    // still playable after the phone restarts
+                    getContentResolver().takePersistableUriPermission(picked, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } catch (Throwable ignored) {
+                    // playable until the phone restarts; the phone's alarm sound after that
+                }
+            }
+            answer(picked == null ? null : picked + "\n" + soundTitle(picked));
+            return;
+        }
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
         if (uri != null && "folder".equals(kind)) {
             try {
@@ -89,6 +120,25 @@ public final class PlentyPick extends Activity {
             }
         }
         answer(uri == null ? null : uri.toString());
+    }
+
+    @SuppressWarnings("deprecation")
+    private static Uri pickedSound(Intent data) {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            return data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri.class);
+        }
+        return data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
+    }
+
+    /** A sound's title as Android names it; one line. */
+    private String soundTitle(Uri u) {
+        try {
+            android.media.Ringtone r = android.media.RingtoneManager.getRingtone(this, u);
+            String t = r == null ? null : r.getTitle(this);
+            return t == null ? "" : t.replace('\n', ' ');
+        } catch (Throwable t) {
+            return "";
+        }
     }
 
     private void answer(String uri) {
