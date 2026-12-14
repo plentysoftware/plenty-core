@@ -19,6 +19,9 @@ help, home, import, info, key, language, lock, message, person, send, shield, so
 | `plenty-connect.svg` | Plenty Connect | A one-colour Plenty Connect logo (a shield inside two sync arrows), tinted like the rest so it follows the person's colours |
 | `gear.svg` | The Settings cog, every top bar | A plain six-tooth gear: the stand-in's thin spikes looked like a sun from a distance |
 | `pin.svg`, `pin-filled.svg` | A card's pin in `ArrangeGrid` (unpinned, pinned) | From Plenty To Do's design (14 December 2026), for every app with pinned cards |
+| `minus.svg` | Zoom out on the map picker and the zoomable picture | The partner of `plus` (branch `weather-core`) |
+| `place.svg` | The map picker's pin | A plain map pin (branch `weather-core`) |
+| `play.svg`, `pause.svg` | The timeline's Play and Pause | Plenty Weather's radar playback (branch `weather-core`) |
 | `backspace.svg` | The number keypad's delete key | Calculator's own delete key, moved here when Clock's keypad needed it too (Standard 3.1.0 §5.4) |
 
 ## Stand-ins

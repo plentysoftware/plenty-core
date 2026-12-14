@@ -24,6 +24,8 @@ pub enum Cell {
     Text(String),
     /// A whole number (a time in ms, 0 or 1 for yes and no).
     Int(i64),
+    /// Nothing (Android's null: Weather's today door has no warning or no rain chance; branch `weather-core`).
+    Null,
 }
 
 impl Cell {
@@ -72,7 +74,7 @@ impl Table {
     }
 
     /// The form the shell's Java reads: the columns, then one line per row, each cell `s` (words) or `i` (a number)
-    /// then its value, cells apart by U+001F (taken out of the words).
+    /// then its value, or `n` alone (nothing), cells apart by U+001F (taken out of the words).
     pub fn encode(&self) -> Vec<String> {
         let mut out = Vec::with_capacity(self.rows.len() + 1);
         out.push(self.columns.join(&SEP.to_string()));
@@ -82,6 +84,7 @@ impl Table {
                 .map(|c| match c {
                     Cell::Text(s) => format!("s{}", s.replace(SEP, " ")),
                     Cell::Int(n) => format!("i{n}"),
+                    Cell::Null => "n".to_string(),
                 })
                 .collect();
             out.push(cells.join(&SEP.to_string()));
@@ -197,6 +200,9 @@ mod tests {
         assert_eq!(t.columns().len(), 4);
         assert_eq!(t.rows().len(), 2);
         assert!(none("due", &()).is_none());
+        let mut n = Table::new(&["warning", "temp"]);
+        n.row(vec![Cell::Null, Cell::Int(3)]).unwrap();
+        assert_eq!(n.encode()[1], "n\u{1f}i3", "nothing is a bare n");
     }
 
     #[test]

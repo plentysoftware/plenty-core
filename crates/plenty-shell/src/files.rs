@@ -762,6 +762,14 @@ fn settings_page(page: &str, sdk: i32) -> (&'static str, bool, Option<String>) {
         ),
         "dream" => ("android.settings.DREAM_SETTINGS", false, None),
         "sound" => ("android.settings.SOUND_SETTINGS", false, None),
+        // which apps may sound through Do Not Disturb (branch weather-core)
+        "notification_policy" => (
+            "android.settings.NOTIFICATION_POLICY_ACCESS_SETTINGS",
+            false,
+            None,
+        ),
+        // the phone's location switch (branch weather-core)
+        "location" => ("android.settings.LOCATION_SOURCE_SETTINGS", false, None),
         _ => (DETAILS, true, None),
     }
 }

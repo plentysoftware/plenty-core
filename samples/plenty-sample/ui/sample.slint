@@ -1,15 +1,15 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
-export { PlentyTheme, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab }
+export { PlentyTheme, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile }
 
 export struct Thing { name: string, line: string }
 
 export component SampleWindow inherits PlentyWindow {
     title: "Plenty sample";
     // Back: a dialog first, then the page (Settings goes back a page at a time)
-    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
+    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
     go-back => {
         if (root.menu-open) { root.menu-open = false; }
         else if (root.dialog == 8) { root.dialog = 0; root.check-answer(false); }
@@ -20,6 +20,7 @@ export component SampleWindow inherits PlentyWindow {
         else if (root.screen == 11 && root.td-asking) { root.td-asking = false; }
         else if (root.screen == 11) { root.td-form-back(); }
         else if (root.screen == 10) { root.screen = 9; }
+        else if (root.screen == 13 || root.screen == 14) { root.screen = 12; }
         else { root.screen = 1; }
     }
     in property <[Thing]> things;
@@ -195,6 +196,61 @@ export component SampleWindow inherits PlentyWindow {
     callback undo();
     callback accessibility-changed();
 
+    // Weather's pieces (screens 12 to 14, from Settings › Sample checks)
+    in property <[string]> wx-dots: ["Canberra", "Cairns", "London"];
+    in-out property <int> wx-dot;
+    in property <float> wx-units;
+    in property <string> wx-line;
+    in property <[ChartBar]> wx-bars;
+    in property <[ChartMark]> wx-labels;
+    in property <[ChartMark]> wx-tags;
+    in property <[ChartMark]> wx-days;
+    in property <string> wx-spoken;
+    in property <[float]> wx-next-hour;
+    in property <string> wx-next-spoken;
+    in property <float> wx-from: 0.2;
+    in property <float> wx-to: 0.8;
+    in property <float> wx-meter: 0.68;
+    in property <color> wx-tone: #FF6B6B;
+    in property <color> wx-on-tone: #000000;
+    in property <string> wx-level;
+    in property <[image]> wx-below;
+    in property <image> wx-frame;
+    in property <[image]> wx-above;
+    in property <int> wx-count;
+    in property <int> wx-at;
+    in property <bool> wx-playing;
+    in property <string> wx-time;
+    in property <string> wx-frame-spoken;
+    in property <string> wx-play-label: "Play";
+    in-out property <bool> wx-zoomed;
+    in property <brush> wx-key;
+    in property <[ListPickItem]> wx-items;
+    in property <[ListPickItem]> wx-results;
+    in property <[ListPickAction]> wx-adds;
+    in property <string> wx-status;
+    in property <[MapTile]> wx-tiles;
+    in property <bool> wx-has-pin;
+    in property <length> wx-pin-x;
+    in property <length> wx-pin-y;
+    in property <string> wx-pin-name;
+    in property <string> wx-pin-line;
+    in property <string> wx-pin-problem;
+    in property <string> wx-attribution;
+    in-out property <string> wx-message;
+    callback wx-play();
+    callback wx-seek(int);
+    callback wx-searched(string);
+    callback wx-picked(string);
+    callback wx-add(string);
+    callback wx-map-open();
+    callback wx-map-moved(length, length);
+    callback wx-map-zoomed(float, length, length);
+    callback wx-map-tapped(length, length);
+    callback wx-map-add();
+    callback wx-map-size(length, length);
+    callback wx-shell(string);
+
     // To Do's pieces (screens 9 to 11, from Settings › Sample checks)
     in property <[GridCard]> td-cards;
     in property <int> td-columns: 2;
@@ -227,6 +283,149 @@ export component SampleWindow inherits PlentyWindow {
     callback td-thrown();
     callback td-width(length);
 
+    if root.screen == 12: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar {
+                title: root.wx-dots[root.wx-dot];
+                back: true;
+                switcher: true;
+                switcher-label: "Your places";
+                subtitle: "My location · " + (root.wx-dot + 1) + " of 3";
+                big: "33°";
+                strong-line: "Partly cloudy · feels like 38°";
+                plain-line: "High 34° · Low 24° · Updated 8 min ago";
+                lines-spoken: "33°, Partly cloudy · feels like 38°. High 34°, Low 24°, Updated 8 min ago";
+                dots: root.wx-dots;
+                dot: root.wx-dot;
+                go-back => { root.screen = 1; }
+                switch-tapped => { root.screen = 13; }
+                dot-chosen(i) => { root.wx-dot = i; }
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    padding: PlentyTheme.gap;
+                    spacing: PlentyTheme.gap;
+                    WarningCard {
+                        title: "Severe Thunderstorm Warning";
+                        line: "Canberra and Herbert and Lower Burdekin · until 4:30 pm";
+                        action-label: "Open Alerts";
+                        tone: root.wx-tone;
+                        on-tone: root.wx-on-tone;
+                        acted => { root.wx-message = root.wx-level + ": opens Alerts"; }
+                    }
+                    Card {
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 10px;
+                            Text { text: "Rain in the next hour"; color: PlentyTheme.text; font-weight: 700; font-size: 1.143rem; }
+                            ColumnBars { heights: root.wx-next-hour; labels: ["Now", "+30 min", "+60 min"]; spoken: root.wx-next-spoken; }
+                        }
+                    }
+                    Card {
+                        VerticalLayout {
+                            padding: 16px;
+                            LineBarChart {
+                                units: root.wx-units;
+                                line: root.wx-line;
+                                bars: root.wx-bars;
+                                labels: root.wx-labels;
+                                tags: root.wx-tags;
+                                days: root.wx-days;
+                                spoken: root.wx-spoken;
+                                line-name: "Temperature";
+                                bar-name: "Chance of rain";
+                                hint: "Swipe for 48 hours →";
+                            }
+                        }
+                    }
+                    Card {
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 12px;
+                            Text { text: "Today 24° to 34°"; color: PlentyTheme.text; }
+                            RangeBar { from: root.wx-from; to: root.wx-to; colour: #F5B82E; }
+                            Text { text: "Humidity 68%"; color: PlentyTheme.text; }
+                            Meter { fraction: root.wx-meter; }
+                        }
+                    }
+                    ZoomPicture {
+                        height: self.width;
+                        below: root.wx-below;
+                        frame: root.wx-frame;
+                        has-frame: root.wx-count > 0;
+                        above: root.wx-above;
+                        marker-x: 0.5;
+                        marker-y: 0.5;
+                        has-marker: true;
+                        spoken: "Sample radar, " + root.wx-time;
+                        zoom-changed(z) => { root.wx-zoomed = z; }
+                    }
+                    Timeline {
+                        count: root.wx-count;
+                        at: root.wx-at;
+                        playing: root.wx-playing;
+                        time: root.wx-time;
+                        spoken: root.wx-frame-spoken;
+                        has-key: true;
+                        key: root.wx-key;
+                        key-low: "Light";
+                        key-high: "Heavy, hail";
+                        play-toggled => { root.wx-play(); }
+                        moved(i) => { root.wx-seek(i); }
+                    }
+                    Text { text: root.wx-zoomed ? "Zoomed in: sideways swipes stay on the picture" : "Pinch the picture, or double-tap to fit"; color: PlentyTheme.quiet; wrap: word-wrap; }
+                    Button { label: "Pick on a map"; clicked => { root.screen = 14; root.wx-map-open(); } }
+                    Button { label: "Rough location, once"; clicked => { root.wx-shell("location"); } }
+                    Button { label: "Through Do Not Disturb"; clicked => { root.wx-shell("dnd"); } }
+                    Button { label: "Add the widget to the home screen"; clicked => { root.wx-shell("pin"); } }
+                    Button { label: "What was shared in"; clicked => { root.wx-shell("shared"); } }
+                    Button { label: "A notice with Open radar"; clicked => { root.wx-shell("notice"); } }
+                    if root.wx-message != "": Text { text: root.wx-message; color: PlentyTheme.text; wrap: word-wrap; accessible-live-region: polite; }
+                }
+            }
+        }
+    }
+    if root.screen == 13: ListPicker {
+        title: "Your places";
+        search-hint: "Search a town, suburb or postcode";
+        items-label: "Your places";
+        items: root.wx-items;
+        results-label: "Places found";
+        results: root.wx-results;
+        status: root.wx-status;
+        add-label: "Add a place";
+        adds: root.wx-adds;
+        link: "Change the order, share or remove";
+        note: "Or swipe sideways on the main screen to go between places.";
+        go-back => { root.screen = 12; }
+        searched(t) => { root.wx-searched(t); }
+        picked(id) => { root.wx-picked(id); root.screen = 12; }
+        result-picked(id) => { root.wx-message = "Added " + id; root.screen = 12; }
+        add(id) => { root.wx-add(id); }
+        link-tapped => { root.wx-message = "Opens Settings › Places"; root.screen = 12; }
+    }
+    if root.screen == 14: MapPicker {
+        title: "Pick on a map";
+        search-hint: "Search a town, suburb or postcode";
+        tiles: root.wx-tiles;
+        has-pin: root.wx-has-pin;
+        pin-x: root.wx-pin-x;
+        pin-y: root.wx-pin-y;
+        attribution: root.wx-attribution;
+        name: root.wx-pin-name;
+        line: root.wx-pin-line;
+        problem: root.wx-pin-problem;
+        go-back => { root.screen = 12; }
+        moved(dx, dy) => { root.wx-map-moved(dx, dy); }
+        zoomed(f, x, y) => { root.wx-map-zoomed(f, x, y); }
+        tapped(x, y) => { root.wx-map-tapped(x, y); }
+        acted => { root.wx-map-add(); }
+        changed map-width => { root.wx-map-size(self.map-width, self.map-height); }
+        changed map-height => { root.wx-map-size(self.map-width, self.map-height); }
+    }
     if root.screen == 9: Rectangle {
         background: PlentyTheme.page;
         changed width => { root.td-width(self.width); }

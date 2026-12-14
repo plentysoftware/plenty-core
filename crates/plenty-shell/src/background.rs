@@ -23,6 +23,38 @@ pub enum When {
     Every(i64),
 }
 
+impl When {
+    /// Every `minutes`, kept to what WorkManager runs well: 15 minutes (Android's floor) to a day. Weather's checks
+    /// run every 15 minutes to 3 hours (branch `weather-core`).
+    pub fn every(minutes: i64) -> When {
+        When::Every(minutes.clamp(15, 24 * 60))
+    }
+}
+
+/// Stops a scheduled job (Weather's widget updates set to "Only when Weather is opened", notifications all off). A
+/// job that isn't scheduled is fine (branch `weather-core`).
+pub fn cancel(phone: &Phone, job: &str) -> Result<(), String> {
+    phone.with("background work couldn't be stopped", |env, c| {
+        let c_work_manager = class(env, c, "androidx.work.WorkManager")?;
+        let wm = env
+            .call_static_method(
+                &c_work_manager,
+                "getInstance",
+                "(Landroid/content/Context;)Landroidx/work/WorkManager;",
+                &[JValue::Object(c)],
+            )?
+            .l()?;
+        let name = env.new_string(job)?;
+        env.call_method(
+            &wm,
+            "cancelUniqueWork",
+            "(Ljava/lang/String;)Landroidx/work/Operation;",
+            &[JValue::Object(&name)],
+        )?;
+        Ok(())
+    })
+}
+
 /// Schedules `job` (replacing one of the same name). Needs a network when `network` is true.
 pub fn schedule(phone: &Phone, job: &str, when: When, network: bool) -> Result<(), String> {
     phone.with("background work couldn't be scheduled", |env, c| {

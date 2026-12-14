@@ -81,3 +81,69 @@ pub fn backup_password(phone: &Phone) -> Option<String> {
         .ok()
         .flatten()
 }
+
+/// The preferences file other secrets are kept in (Plenty Core branch `weather-core`).
+const SECRETS_FILE: &str = "plenty_secrets";
+
+/// Whether `name` is a plain secret name: letters, digits and `_`, 1 to 40 of them.
+pub fn plain_name(name: &str) -> bool {
+    (1..=40).contains(&name.len()) && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
+/// Keeps an app's own secret by name (Weather's Open-Meteo key, `om_key`), sealed the same way as the backup
+/// password under its own Keystore key (alias `plenty_secret_<name>`, in the preferences file `plenty_secrets`);
+/// None forgets it. The secret never goes in a log (Plenty Core branch `weather-core`).
+pub fn keep(phone: &Phone, name: &str, secret: Option<&str>) -> Result<(), String> {
+    if !plain_name(name) {
+        return Err("That secret's name isn't a plain one.".into());
+    }
+    let alias = format!("plenty_secret_{name}");
+    let ok = phone.with("the secret couldn't be kept", |env, c| {
+        let cls = class(env, c, CLASS)?;
+        let (f, a, p) = (env.new_string(SECRETS_FILE)?, env.new_string(&alias)?, env.new_string(name)?);
+        let v = match secret {
+            Some(s) => JObject::from(env.new_string(s)?),
+            None => JObject::null(),
+        };
+        env.call_static_method(
+            &cls,
+            "set",
+            "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z",
+            &[JValue::Object(c), JValue::Object(&f), JValue::Object(&a), JValue::Object(&p), JValue::Object(&v)],
+        )?
+        .z()
+    })?;
+    if ok {
+        Ok(())
+    } else {
+        Err("That couldn't be kept safely on this phone.".into())
+    }
+}
+
+/// An app's own secret by name, if one is kept and the Keystore opens it.
+pub fn get(phone: &Phone, name: &str) -> Option<String> {
+    if !plain_name(name) {
+        return None;
+    }
+    let alias = format!("plenty_secret_{name}");
+    phone
+        .with("the secret couldn't be read", |env, c| {
+            let cls = class(env, c, CLASS)?;
+            let (f, a, p) = (env.new_string(SECRETS_FILE)?, env.new_string(&alias)?, env.new_string(name)?);
+            let got = env
+                .call_static_method(
+                    &cls,
+                    "get",
+                    "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+                    &[JValue::Object(c), JValue::Object(&f), JValue::Object(&a), JValue::Object(&p)],
+                )?
+                .l()?;
+            if got.is_null() {
+                return Ok(None);
+            }
+            let s: String = env.get_string(&JString::from(got))?.into();
+            Ok(Some(s))
+        })
+        .ok()
+        .flatten()
+}

@@ -122,7 +122,16 @@
     "plenty_core_chart_bars": "%1$s: highest %2$s at %3$s.",
     "plenty_core_chart_bars_none": "%1$s: none.",
     "plenty_core_chart_swipe": "Swipe for %1$s hours →",
-    "plenty_core_chart": "Chart"
+    "plenty_core_chart": "Chart",
+    "plenty_core_map_pin_line": "%1$s · tap the map to move the pin",
+    "plenty_core_map_tap_first": "Tap the map where you want it first",
+    "plenty_core_map": "Map. Tap to drop the pin",
+    "plenty_core_zoom_in": "Zoom in",
+    "plenty_core_zoom_out": "Zoom out",
+    "plenty_core_play": "Play",
+    "plenty_core_pause": "Pause",
+    "plenty_core_frame_of": "Picture %1$s of %2$s, %3$s",
+    "plenty_core_showing": "showing"
   },
   "replaces_about": "Family decisions that replace a Kotlin word in Rust apps (Standard 3.1.0 §7; Declan, 14 December 2026: \"device\" instead of \"phone\" in pairing, Transfer and sending). en.json stays exactly the Kotlin's.",
   "replaces": {

@@ -106,6 +106,87 @@ fn icon(env: &mut JNIEnv<'_>, c: &JObject<'_>) -> jni::errors::Result<i32> {
 
 /// Shows a notification; tapping it opens the app.
 pub fn show(phone: &Phone, note: &Note) -> Result<(), String> {
+    show_at(phone, note, None, &[])
+}
+
+/// An intent that opens the app at `place` (read with `widget::opened_at`), told apart by `tag` so Android keeps each
+/// button's own.
+fn open_intent<'a>(
+    env: &mut JNIEnv<'a>,
+    c: &JObject<'_>,
+    place: Option<&str>,
+    tag: &str,
+) -> jni::errors::Result<JObject<'a>> {
+    let pm = env
+        .call_method(
+            c,
+            "getPackageManager",
+            "()Landroid/content/pm/PackageManager;",
+            &[],
+        )?
+        .l()?;
+    let pkg = env
+        .call_method(c, "getPackageName", "()Ljava/lang/String;", &[])?
+        .l()?;
+    let launch = env
+        .call_method(
+            &pm,
+            "getLaunchIntentForPackage",
+            "(Ljava/lang/String;)Landroid/content/Intent;",
+            &[JValue::Object(&pkg)],
+        )?
+        .l()?;
+    if launch.is_null() {
+        return Ok(launch);
+    }
+    if let Some(place) = place {
+        let (k, v) = (
+            env.new_string(crate::widget::OPEN_EXTRA)?,
+            env.new_string(place)?,
+        );
+        env.call_method(
+            &launch,
+            "putExtra",
+            "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;",
+            &[JValue::Object(&k), JValue::Object(&v)],
+        )?;
+        // a fresh screen, so the app reads where to open (Intent.FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TASK)
+        env.call_method(
+            &launch,
+            "addFlags",
+            "(I)Landroid/content/Intent;",
+            &[JValue::Int(0x1000_0000 | 0x0000_8000)],
+        )?;
+        let u = env.new_string(format!("plenty-open://note/{tag}"))?;
+        let uri = env
+            .call_static_method(
+                "android/net/Uri",
+                "parse",
+                "(Ljava/lang/String;)Landroid/net/Uri;",
+                &[JValue::Object(&u)],
+            )?
+            .l()?;
+        env.call_method(
+            &launch,
+            "setData",
+            "(Landroid/net/Uri;)Landroid/content/Intent;",
+            &[JValue::Object(&uri)],
+        )?;
+    }
+    Ok(launch)
+}
+
+/// Shows a notification whose tap opens the app at `tap` (a tab and a place, as the app names them; None: the app
+/// as it was), with its `note.actions` buttons coming back to Rust and then `opens`, buttons that open the app at a
+/// place straight away ((words, place): Weather's Read the warning and Open radar). Three buttons at most in all.
+/// Android doesn't let a button's broadcast open a screen, so these open it directly (Plenty Core branch
+/// `weather-core`).
+pub fn show_at(
+    phone: &Phone,
+    note: &Note,
+    tap: Option<&str>,
+    opens: &[(&str, &str)],
+) -> Result<(), String> {
     phone.with("the notification couldn't be shown", |env, c| {
         let nm = manager(env, c)?;
         let ch = env.new_string(&note.channel)?;
@@ -121,9 +202,7 @@ pub fn show(phone: &Phone, note: &Note) -> Result<(), String> {
         env.call_method(&b, "setStyle", format!("(Landroid/app/Notification$Style;){ret}"), &[JValue::Object(&style)])?;
         env.call_method(&b, "setAutoCancel", format!("(Z){ret}"), &[JValue::Bool(1)])?;
         // a tap opens the app
-        let pm = env.call_method(c, "getPackageManager", "()Landroid/content/pm/PackageManager;", &[])?.l()?;
-        let pkg = env.call_method(c, "getPackageName", "()Ljava/lang/String;", &[])?.l()?;
-        let launch = env.call_method(&pm, "getLaunchIntentForPackage", "(Ljava/lang/String;)Landroid/content/Intent;", &[JValue::Object(&pkg)])?.l()?;
+        let launch = open_intent(env, c, tap, &format!("{}/tap", note.id))?;
         if !launch.is_null() {
             // PendingIntent.FLAG_IMMUTABLE | FLAG_UPDATE_CURRENT
             let flags = 0x0400_0000 | 0x0800_0000;
@@ -148,6 +227,25 @@ pub fn show(phone: &Phone, note: &Note) -> Result<(), String> {
             let request = note.id.wrapping_mul(8).wrapping_add(i);
             let pi = env
                 .call_static_method("android/app/PendingIntent", "getBroadcast", "(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;", &[JValue::Object(c), JValue::Int(request), JValue::Object(&intent), JValue::Int(flags)])?
+                .l()?;
+            let label = env.new_string(words)?;
+            let icon = env.call_static_method("android/graphics/drawable/Icon", "createWithResource", "(Landroid/content/Context;I)Landroid/graphics/drawable/Icon;", &[JValue::Object(c), JValue::Int(small)])?.l()?;
+            let ab = env.new_object("android/app/Notification$Action$Builder", "(Landroid/graphics/drawable/Icon;Ljava/lang/CharSequence;Landroid/app/PendingIntent;)V", &[JValue::Object(&icon), JValue::Object(&label), JValue::Object(&pi)])?;
+            let action = env.call_method(&ab, "build", "()Landroid/app/Notification$Action;", &[])?.l()?;
+            env.call_method(&b, "addAction", format!("(Landroid/app/Notification$Action;){ret}"), &[JValue::Object(&action)])?;
+        }
+        // the buttons that open the app at a place
+        let room = 3usize.saturating_sub(note.actions.len().min(3));
+        for (i, (words, place)) in (3..).zip(opens.iter().take(room)) {
+            let intent = open_intent(env, c, Some(place), &format!("{}/{i}", note.id))?;
+            if intent.is_null() {
+                continue;
+            }
+            // PendingIntent.FLAG_IMMUTABLE | FLAG_UPDATE_CURRENT
+            let flags = 0x0400_0000 | 0x0800_0000;
+            let request = note.id.wrapping_mul(8).wrapping_add(i);
+            let pi = env
+                .call_static_method("android/app/PendingIntent", "getActivity", "(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;", &[JValue::Object(c), JValue::Int(request), JValue::Object(&intent), JValue::Int(flags)])?
                 .l()?;
             let label = env.new_string(words)?;
             let icon = env.call_static_method("android/graphics/drawable/Icon", "createWithResource", "(Landroid/content/Context;I)Landroid/graphics/drawable/Icon;", &[JValue::Object(c), JValue::Int(small)])?.l()?;
@@ -450,4 +548,32 @@ pub extern "system" fn Java_org_plentysoftware_shell_PlentyNotice_action<'a>(
     };
     // SAFETY (reviewed): the app's stub defines this function with exactly this signature.
     unsafe { plenty_notification_action(&action, note, &phone) };
+}
+
+/// Whether the app may sound through Do Not Disturb (Android's "Do Not Disturb access",
+/// `NotificationManager.isNotificationPolicyAccessGranted`). A channel made with `bypass_dnd` only sounds through it
+/// with this. The app declares `ACCESS_NOTIFICATION_POLICY` (docs/SHELL.md); the person turns it on in
+/// [`open_policy_page`] (Plenty Core branch `weather-core`, for Weather's emergency warnings).
+pub fn policy_access(phone: &Phone) -> bool {
+    phone
+        .with("Do Not Disturb access couldn't be checked", |env, c| {
+            let nm = manager(env, c)?;
+            env.call_method(&nm, "isNotificationPolicyAccessGranted", "()Z", &[])?
+                .z()
+        })
+        .unwrap_or(false)
+}
+
+/// Opens Android's list of apps that may sound through Do Not Disturb.
+pub fn open_policy_page(phone: &Phone) -> Result<(), String> {
+    crate::files::open_system(phone, "notification_policy")
+}
+
+/// A channel that may sound through Do Not Disturb (Weather's emergency warnings): high, with sound and the
+/// status bar's pop-up, `bypass_dnd` on. It only sounds through once [`policy_access`] is given.
+pub fn through_dnd(id: &str, name: &str) -> Channel {
+    Channel {
+        bypass_dnd: true,
+        ..Channel::new(id, name, Importance::High)
+    }
 }

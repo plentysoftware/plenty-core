@@ -80,6 +80,12 @@ macro_rules! instructions {
                 self.add("back", view, &argb.to_string())
             }
 
+            /// A view's background that keeps its rounded shape (its drawable tinted, Android 12 and newer; a plain
+            /// colour before): see-through, dark, light or the app colour ([`Backdrop`]; branch `weather-core`).
+            pub fn backdrop(self, view: &str, backdrop: Backdrop) -> $t {
+                self.add("round", view, &backdrop.background().to_string())
+            }
+
             /// An image view's tint (0xAARRGGBB): a tick circle in the accent (Plenty Core 0.12.0).
             pub fn tint(self, view: &str, argb: u32) -> $t {
                 self.add("tint", view, &argb.to_string())
@@ -160,6 +166,71 @@ impl WidgetView {
         }
         out
     }
+}
+
+/// A widget's background (Plenty Core branch `weather-core`; Weather handover §7.6, the Kotlin Weather's colours
+/// exactly): the app colour, dark, light, or see-through, which lets the wallpaper show behind a light veil so white
+/// words still read.
+///
+/// ```
+/// use plenty_shell::widget::Backdrop;
+/// assert_eq!(Backdrop::SeeThrough.background(), 0x5500_0000);
+/// assert_eq!(Backdrop::Light.text(), 0xFF16_1A1F);
+/// assert_eq!(Backdrop::from_word("clear", 0x0B4F6C), Backdrop::SeeThrough);
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Backdrop {
+    /// The app colour (0xRRGGBB), solid.
+    App(u32),
+    /// Nearly solid dark.
+    Dark,
+    /// Nearly solid light.
+    Light,
+    /// See-through: the wallpaper shows.
+    SeeThrough,
+}
+
+impl Backdrop {
+    /// From the Kotlin Weather's stored words (`app`, `dark`, `light`, `clear`); anything else is the app colour.
+    pub fn from_word(word: &str, app: u32) -> Backdrop {
+        match word {
+            "dark" => Backdrop::Dark,
+            "light" => Backdrop::Light,
+            "clear" | "see_through" => Backdrop::SeeThrough,
+            _ => Backdrop::App(app),
+        }
+    }
+
+    /// The background (0xAARRGGBB).
+    pub fn background(self) -> u32 {
+        match self {
+            Backdrop::App(rgb) => 0xFF00_0000 | (rgb & 0xFF_FFFF),
+            Backdrop::Dark => 0xF016_1A1F,
+            Backdrop::Light => 0xF5FF_FFFF,
+            Backdrop::SeeThrough => 0x5500_0000,
+        }
+    }
+
+    /// The words' colour on it (0xAARRGGBB).
+    pub fn text(self) -> u32 {
+        match self {
+            Backdrop::Light => 0xFF16_1A1F,
+            Backdrop::App(rgb) if luminance(rgb) > 0.5 => 0xFF16_1A1F,
+            _ => 0xFFFF_FFFF,
+        }
+    }
+}
+
+fn luminance(rgb: u32) -> f64 {
+    let ch = |shift: u32| {
+        let c = f64::from((rgb >> shift) & 0xFF) / 255.0;
+        if c <= 0.039_28 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * ch(16) + 0.7152 * ch(8) + 0.0722 * ch(0)
 }
 
 /// A view or layout name as Android's resources allow it (letters, digits, `_`).
@@ -360,6 +431,87 @@ mod android {
             .flatten()
     }
 
+    /// Whether the home screen can be asked to place one of the app's widgets (Android 8 and newer, when the home
+    /// screen allows it; Plenty Core branch `weather-core`).
+    pub fn can_pin(phone: &Phone) -> bool {
+        phone
+            .with("the home screen couldn't be asked", |env, c| {
+                let cls = crate::phone::class(env, c, "org.plentysoftware.shell.PlentyWidget")?;
+                env.call_static_method(
+                    &cls,
+                    "canPin",
+                    "(Landroid/content/Context;)Z",
+                    &[jni::objects::JValue::Object(c)],
+                )?
+                .z()
+            })
+            .unwrap_or(false)
+    }
+
+    /// Asks the home screen to place one of the app's widgets of the kind `receiver` (the class name of its
+    /// receiver, as `PlentyWidget` or a one-line stub's). Android shows its own question; false when the home screen
+    /// can't be asked (the app then shows its how-to). A placed widget with a setup step opens it, as usual.
+    pub fn request_pin(phone: &Phone, receiver: &str) -> bool {
+        phone
+            .with("the home screen couldn't be asked", |env, c| {
+                let cls = crate::phone::class(env, c, "org.plentysoftware.shell.PlentyWidget")?;
+                let r = env.new_string(receiver)?;
+                env.call_static_method(
+                    &cls,
+                    "pin",
+                    "(Landroid/content/Context;Ljava/lang/String;)Z",
+                    &[
+                        jni::objects::JValue::Object(c),
+                        jni::objects::JValue::Object(&r),
+                    ],
+                )?
+                .z()
+            })
+            .unwrap_or(false)
+    }
+
+    /// Words another app shared to this one (Android's "Share" with plain text, `ACTION_SEND` with `EXTRA_TEXT`:
+    /// a map app's place, a link), when the app was opened that way; None otherwise. The app declares the share
+    /// target in its manifest (docs/SHELL.md). A `geo:` link comes through [`opened_link`] with the scheme "geo"
+    /// (Plenty Core branch `weather-core`).
+    pub fn opened_text(phone: &Phone) -> Option<String> {
+        phone
+            .with_screen("what was shared couldn't be read", |env, a| {
+                let intent = env
+                    .call_method(a, "getIntent", "()Landroid/content/Intent;", &[])?
+                    .l()?;
+                if intent.is_null() {
+                    return Ok(None);
+                }
+                let action = env
+                    .call_method(&intent, "getAction", "()Ljava/lang/String;", &[])?
+                    .l()?;
+                if string(env, &action).as_deref() != Some("android.intent.action.SEND") {
+                    return Ok(None);
+                }
+                let k = env.new_string("android.intent.extra.TEXT")?;
+                let v = env
+                    .call_method(
+                        &intent,
+                        "getCharSequenceExtra",
+                        "(Ljava/lang/String;)Ljava/lang/CharSequence;",
+                        &[(&k).into()],
+                    )?
+                    .l()?;
+                if v.is_null() {
+                    return Ok(None);
+                }
+                let text = env
+                    .call_method(&v, "toString", "()Ljava/lang/String;", &[])?
+                    .l()?;
+                // a share is at most a few lines: anything past 4,000 characters is left out
+                Ok(string(env, &text).map(|t| t.chars().take(4000).collect::<String>()))
+            })
+            .ok()
+            .flatten()
+            .filter(|t| !t.trim().is_empty())
+    }
+
     /// Sets the app's launcher shortcuts: each (id, label, the app's drawable name for its icon, place to open). Uses
     /// the same ids as the old app so shortcuts people pinned are updated, not lost.
     pub fn set_shortcuts(
@@ -415,7 +567,9 @@ mod android {
 }
 
 #[cfg(target_os = "android")]
-pub use android::{opened_at, opened_link, provider, refresh, set_shortcuts};
+pub use android::{
+    can_pin, opened_at, opened_link, opened_text, provider, refresh, request_pin, set_shortcuts,
+};
 
 #[cfg(test)]
 #[allow(

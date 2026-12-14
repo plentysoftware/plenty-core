@@ -44,6 +44,9 @@ pub mod calendar;
 /// The screen: kept on, its brightness, over the lock screen; the screen saver.
 pub mod screen;
 
+/// Rough location, once, while the app is open (the choosing is plain Rust; the asking is Android's).
+pub mod location;
+
 /// What the shell needs from Android, in Rust, through JNI.
 #[cfg(target_os = "android")]
 pub mod android;

@@ -53,7 +53,9 @@ public class PlentyTable extends ContentProvider {
             Object[] row = new Object[cells.length];
             for (int k = 0; k < cells.length; k++) {
                 String c = cells[k];
-                if (c.startsWith("i")) {
+                if (c.equals("n")) {
+                    row[k] = null;
+                } else if (c.startsWith("i")) {
                     try {
                         row[k] = Long.parseLong(c.substring(1));
                     } catch (NumberFormatException e) {
