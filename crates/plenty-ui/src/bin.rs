@@ -77,6 +77,49 @@ pub fn line(
     )
 }
 
+/// Every word the bin page shows, filled in (Plenty Core 0.11.0), so no app picks the wrong one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Words {
+    /// "Recycle bin".
+    pub title: String,
+    /// The header card's line ("Deleted things stay here for 30 days…").
+    pub explain: String,
+    /// When it's empty ("The recycle bin is empty.").
+    pub nothing: String,
+    /// The red row at the bottom ("Empty bin").
+    pub empty: String,
+    /// On each thing ("Bring it back").
+    pub restore: String,
+    /// The switch ("Use the recycle bin") and its line.
+    pub use_label: String,
+    /// The switch's line.
+    pub use_info: String,
+    /// "Export the bin".
+    pub export: String,
+}
+
+/// The bin page's words.
+///
+/// ```
+/// let w = plenty_ui::bin::words();
+/// assert!(w.explain.contains("30 days"));
+/// assert_eq!(w.nothing, "The recycle bin is empty.");
+/// assert_eq!(w.empty, "Empty bin");
+/// ```
+pub fn words() -> Words {
+    let w = |k: &str| crate::words::word(k).to_string();
+    Words {
+        title: w("plenty_bin"),
+        explain: fill("plenty_bin_info", &[&DAYS.to_string()]),
+        nothing: w("plenty_bin_nothing"),
+        empty: w("plenty_bin_empty"),
+        restore: w("plenty_bin_restore"),
+        use_label: w("plenty_core_bin_use"),
+        use_info: w("plenty_core_bin_use_info"),
+        export: w("plenty_core_bin_export"),
+    }
+}
+
 /// A dialog's words: (title, words, the red button, Cancel).
 pub type Ask = (String, String, String, String);
 
