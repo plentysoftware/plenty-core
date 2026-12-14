@@ -10,7 +10,7 @@ Plenty Core's screens (`plenty-ui`) follow the Plenty Software Standard 2.4.0 an
 
 | Date | What | Why | Where |
 |---|---|---|---|
-| 20261214 | Help and About gains a last row, **Plenty Software** (one-colour Plenty mark), opening plentysoftware.org (0.11.1) | Declan: so people can find the other Plenty apps | `settings.rs` main page, `actions.rs` `plenty_software` |
+| 20261214 | Help and About gains a last row, **Plenty Software** (the Plenty Software logo in its own colours), opening plentysoftware.org (0.11.1) | Declan: so people can find the other Plenty apps | `settings.rs` main page, `actions.rs` `plenty_software` |
 | 13 Dec | **Back** goes back a page or closes a dialog; on the main screen it closes the app | As today's apps | `PlentyWindow` |
 | 13 Dec | **Messages show over Settings pages** ("Saved", "Paired with…") | Today's toasts show over any page | `SettingsPage` |
 | 13 Dec | **The ⋮ menu**: a card under the ⋮, a tick on the current choice, red for the dangerous one; a tap outside or Back closes it | Kotlin `PlentyMenu` | `PlentyMenu` |

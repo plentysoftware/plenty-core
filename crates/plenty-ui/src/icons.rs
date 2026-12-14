@@ -52,7 +52,6 @@ const ICONS: &[(&str, &[u8])] = &[
         "plenty-software",
         include_bytes!("../ui/icons/plenty-software.svg"),
     ),
-    ("plenty-mark", include_bytes!("../ui/icons/plenty-mark.svg")),
     ("plus", include_bytes!("../ui/icons/plus.svg")),
     ("search", include_bytes!("../ui/icons/search.svg")),
     ("send", include_bytes!("../ui/icons/send.svg")),
@@ -60,6 +59,9 @@ const ICONS: &[(&str, &[u8])] = &[
     ("sort", include_bytes!("../ui/icons/sort.svg")),
     ("sync", include_bytes!("../ui/icons/sync.svg")),
 ];
+
+/// Icons drawn in their own colours on a Settings row, not tinted in the accent: the Plenty Software logo (0.11.1).
+pub const OWN_COLOURS: [&str; 1] = ["plenty-software"];
 
 /// An icon's SVG by its name (`sync`, `bell`), or None.
 pub fn svg(name: &str) -> Option<&'static [u8]> {
