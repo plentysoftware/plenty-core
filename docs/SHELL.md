@@ -238,7 +238,7 @@ buttons, the today door (`table`, `PlentyTable`), background work (`PlentyWorker
 **Plain Rust, in `plenty-sync`, for the app's own network** (no shell call): `http::fetch_limited(url, FetchLimits,
 headers)` (https only, redirects too; the host's addresses raced, IPv6 and IPv4 in turn 250 ms apart, RFC 8305; a
 connect limit; a hard limit on the whole fetch, answer included; a size limit; `FetchLimits::WEATHER` is 6 s, 15 s,
-4 MB; `FetchError` in plain words), `socket::Socket` (plain TCP for Weather's FTP client: `connect`, `connect_until`
+4 MB; `FetchError` in plain words), `http::fetch_step` (the same limits, but a redirect is handed back as `Step::Redirect` with its address made whole by `http::resolve`, https only, so Weather's short map links can be read one address at a time, as the Kotlin did), `socket::Socket` (plain TCP for Weather's FTP client: `connect`, `connect_until`
 for FTP's data connection on the same deadline, `read_line`, `read_to_end` with a size limit, `write_all`; limits on
 connecting, each read and the whole conversation), and `tiles::TileCache` (map tiles from OpenStreetMap's own server
 `tile.openstreetmap.org`, sent with the app's User-Agent, kept 7 days in the app's cache folder, the old one shown if

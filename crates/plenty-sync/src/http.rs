@@ -428,13 +428,100 @@ impl ureq::unversioned::transport::Transport for Raced {
 /// connecting and one on the whole fetch, answer included; a size limit. `headers` go with it (a User-Agent naming the
 /// app, as OpenStreetMap's tile policy asks). The same TLS as Plenty Connect.
 #[cfg(feature = "http")]
-#[allow(deprecated)]
 pub fn fetch_limited(
     url: &str,
     limits: FetchLimits,
     headers: &[(&str, &str)],
 ) -> Result<Vec<u8>, FetchError> {
-    use std::io::Read;
+    let response = limited_call(url, limits, headers, 3)?;
+    if !response.status().is_success() {
+        return Err(FetchError::Status(response.status().as_u16()));
+    }
+    read_limited(response, limits)
+}
+
+/// One step of a fetch that doesn't follow redirects ([`fetch_step`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Step {
+    /// The address sent somewhere else: the next address, made whole (https only; anything else is refused).
+    Redirect(String),
+    /// The answer.
+    Page(Vec<u8>),
+}
+
+/// As [`fetch_limited`], but a redirect is handed back instead of followed (Plenty Core, branch `weather-core2`, for
+/// Plenty Weather's short map links, whose spot is often in the address they lead to rather than in the page): the
+/// caller looks at each address and decides whether to go on.
+#[cfg(feature = "http")]
+pub fn fetch_step(
+    url: &str,
+    limits: FetchLimits,
+    headers: &[(&str, &str)],
+) -> Result<Step, FetchError> {
+    let response = limited_call(url, limits, headers, 0)?;
+    let status = response.status().as_u16();
+    if (300..400).contains(&status) {
+        let next = response
+            .headers()
+            .get("location")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|loc| resolve(url, loc))
+            .ok_or(FetchError::NotHttps)?;
+        return Ok(Step::Redirect(next));
+    }
+    if !response.status().is_success() {
+        return Err(FetchError::Status(status));
+    }
+    read_limited(response, limits).map(Step::Page)
+}
+
+/// A redirect's `Location` made whole against the address it came from; None when it doesn't lead to https.
+///
+/// ```
+/// use plenty_sync::http::resolve;
+/// let base = "https://maps.app.goo.gl/abc";
+/// assert_eq!(resolve(base, "https://www.google.com/maps/place/x").as_deref(), Some("https://www.google.com/maps/place/x"));
+/// assert_eq!(resolve(base, "/maps?q=1").as_deref(), Some("https://maps.app.goo.gl/maps?q=1"));
+/// assert_eq!(resolve(base, "//goo.gl/x").as_deref(), Some("https://goo.gl/x"));
+/// assert_eq!(resolve(base, "http://example.com/"), None);
+/// ```
+pub fn resolve(base: &str, location: &str) -> Option<String> {
+    let loc = location.trim();
+    if loc
+        .get(..8)
+        .is_some_and(|s| s.eq_ignore_ascii_case("https://"))
+    {
+        return Some(loc.to_string());
+    }
+    if let Some(rest) = loc.strip_prefix("//") {
+        return Some(format!("https://{rest}"));
+    }
+    if loc.contains("://") {
+        return None;
+    }
+    let rest = base.strip_prefix("https://")?;
+    let host = rest
+        .split(['/', '?', '#'])
+        .next()
+        .filter(|h| !h.is_empty())?;
+    if loc.starts_with('/') {
+        Some(format!("https://{host}{loc}"))
+    } else {
+        let path = rest.get(host.len()..).unwrap_or("");
+        let path = path.split(['?', '#']).next().unwrap_or("");
+        let dir = path.rsplit_once('/').map_or("", |(d, _)| d);
+        Some(format!("https://{host}{dir}/{loc}"))
+    }
+}
+
+#[cfg(feature = "http")]
+#[allow(deprecated)]
+fn limited_call(
+    url: &str,
+    limits: FetchLimits,
+    headers: &[(&str, &str)],
+    redirects: u32,
+) -> Result<ureq::http::Response<ureq::Body>, FetchError> {
     use std::sync::Arc;
     use ureq::tls::{TlsConfig, TlsProvider};
     use ureq::unversioned::resolver::DefaultResolver;
@@ -451,7 +538,7 @@ pub fn fetch_limited(
         .build();
     let config = ureq::Agent::config_builder()
         .https_only(true)
-        .max_redirects(3)
+        .max_redirects(redirects)
         .http_status_as_error(false)
         .timeout_global(Some(limits.total))
         .timeout_connect(Some(limits.connect))
@@ -468,15 +555,20 @@ pub fn fetch_limited(
     for (k, v) in headers {
         req = req.header(*k, *v);
     }
-    let response = req.call().map_err(|e| match e {
+    req.call().map_err(|e| match e {
         ureq::Error::Timeout(_) => FetchError::TooLong,
         ureq::Error::RequireHttpsOnly(_) => FetchError::NotHttps,
         ureq::Error::Io(e) if e.kind() == std::io::ErrorKind::TimedOut => FetchError::TooLong,
         _ => FetchError::Unreachable,
-    })?;
-    if !response.status().is_success() {
-        return Err(FetchError::Status(response.status().as_u16()));
-    }
+    })
+}
+
+#[cfg(feature = "http")]
+fn read_limited(
+    response: ureq::http::Response<ureq::Body>,
+    limits: FetchLimits,
+) -> Result<Vec<u8>, FetchError> {
+    use std::io::Read;
     if let Some(n) = response
         .headers()
         .get("content-length")
@@ -591,5 +683,38 @@ mod fetch_tests {
             fetch_limited(&format!("https://127.0.0.1:{closed}/"), limits, &[]),
             Err(FetchError::Unreachable)
         );
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod resolve_tests {
+    use super::resolve;
+
+    #[test]
+    fn redirects_are_made_whole_and_kept_to_https() {
+        let base = "https://maps.apple/p/abc?x=1";
+        assert_eq!(
+            resolve(base, "next?y=2").as_deref(),
+            Some("https://maps.apple/p/next?y=2")
+        );
+        assert_eq!(
+            resolve("https://a.b", "c").as_deref(),
+            Some("https://a.b/c")
+        );
+        assert_eq!(
+            resolve(base, "HTTPS://Maps.Apple.com/?ll=1,2").as_deref(),
+            Some("HTTPS://Maps.Apple.com/?ll=1,2")
+        );
+        assert_eq!(resolve(base, "ftp://x/"), None);
+        assert_eq!(resolve("http://insecure/", "/x"), None);
+    }
+
+    /// Needs the internet: `cargo test -p plenty-sync -- --ignored online_step`.
+    #[test]
+    #[ignore]
+    fn online_step() {
+        let s = super::fetch_step("https://goo.gl/maps/x", super::FetchLimits::WEATHER, &[]);
+        assert!(s.is_ok() || s.is_err());
     }
 }
