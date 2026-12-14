@@ -107,6 +107,11 @@ macro_rules! instructions {
                 self.add("backres", view, &clean(name))
             }
 
+            /// A `ProgressBar`'s fill, 0 to 1000 (Budget's bar under Left to spend; branch `budget-core`).
+            pub fn progress(self, view: &str, permille: i32) -> $t {
+                self.add("progress", view, &permille.clamp(0, 1000).to_string())
+            }
+
             /// Shows or hides a view (hidden takes no room).
             pub fn shown(self, view: &str, shown: bool) -> $t {
                 self.add("shown", view, if shown { "1" } else { "0" })
