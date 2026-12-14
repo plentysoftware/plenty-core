@@ -47,6 +47,20 @@ Also 14 Dec, Plenty Clock's pieces (Clock handover §4, §5, §6.3, §8.11 to §
 | **A line under any Settings row** (a reason, a summary), and **Permissions in labelled sections** with each reason under its row and Allowed or Not allowed on the right, then an optional note card | `Row::lined`, `Row::base`, `settings::permissions_grouped`, `NeedGroup` |
 | **What this app sends**: already one switch per kind (Clock's four); `Row::sends_kind` gives a switch's kind back. **Stays on this phone** is now a note card of its own under the switches, saying "Stays on this phone, never sent: …" with "and" before the last thing | `Connect.kinds`, `Connect.stays_here` |
 
+Also 14 Dec, Plenty To Do's pieces (To Do handover §5.2, §5.5, §5.7 and §12, branch `todo-core`), each off until an
+app uses it, so Calculator, Plenty Connect and Clock look as before. All are on the sample's "To Do pieces" screen
+(Settings, Sample checks):
+
+| What | Where |
+|---|---|
+| **An arrangeable grid of cards** (two columns on a phone, more on a tablet or sideways, or one column): a tap opens; a hold selects and starts selecting; while selecting every card jiggles gently (not with Less motion), taps add or take away, and a card held and dragged moves with the others making room, only among its own group (pinned first), scrolling when it nears an edge. With the sort not Custom, a drag asks the app instead. While one card is selected, **Move earlier** and **Move later** buttons show above the cards (Switch Access, screen readers, keyboards); a screen reader also gets them as the card's adjust actions, the hold as its expand action, and "Moved to 2 of 6" after a move. Cards come as sticky notes (own colour, dark ink, square boxes) or plain cards (faint edge, a progress bar, round ticks), with a pin button ("Pin House"), the first few things, "and 2 more" and a badge; selected ones get an accent outline and a tick | `ArrangeGrid`, `GridCard`, `arrange` (`move_item`, `move_in_view`, `step`, `allowed`, `columns`, `Selection`, the words) |
+| **The selection bar's actions as icons** (Pin · Colour · Archive · ⋮), each spoken by its word | `BarAction.icon`, `has-icon` |
+| **Pin icons**, outline and filled (from To Do's design) | `ui/icons/pin.svg`, `pin-filled.svg` |
+| **Choice cards**: a few big cards, each a preview (drawn by the app), title, line and a round tick; the chosen one outlined in the accent with a filled tick; one button for a screen reader ("Sticky notes. Each list a coloured sticky note. Selected"). **A choice screen** around them: big title, line, the cards, **Carry on** pinned at the bottom | `ChoiceCard`, `ChoiceScreen` |
+| **A form screen**: the top bar with back and an optional ⋮, the fields scrolling, one full-width **Save** pinned at the bottom above the keyboard (Standard §6.4); leaving with changes asks once, "Throw away your changes?" · Throw away (red) / Keep editing. plenty-ui had no such screen (its dialogs have their buttons inside, Settings pages save as you go) | `FormScreen`, `form::leave`, `form::throw_away` |
+| **A bottom bar that gains or loses a tab while open** (Shopping once there's a shopping list), keeping you on the same tab; if yours goes, the nearest one before it | `tabs::Tabs` with `BottomBar` (unchanged: it already takes its tabs as a list) |
+| **Undo messages** ("2 lists moved to the bin · Undo"): already there, nothing added | `Message.can-undo`, `ActionAndMessage` |
+
 ## For the Plenty Connect chat (the Standard and the layout sheet)
 
 00. **Help and About** (Standard §8, layout sheet page 4): Help · Send feedback · About · **Plenty Software** (opens plentysoftware.org). Declan, 14 December 2026.
@@ -56,6 +70,7 @@ Also 14 Dec, Plenty Clock's pieces (Clock handover §4, §5, §6.3, §8.11 to §
 3. **Widget style** (layout sheet page 5): its choices are Match the app, Light, Dark.
 4. **Recycle bin** (layout sheet): the sub-page style above, and the word **Bring it back**.
 5. **A GitHub standard** (Declan, 14 December 2026): every app's GitHub page looking the same: the README's layout, the links, the help questions, the screenshots (Pixel 9a, true black, the same screens in the same order) and the wording. Plenty Core will draft a proposal from today's repos for the Standard's next version. Each release's own steps are in `docs/APP-RELEASE.md`.
+6a. **To Do's pieces** (above), for the layout sheet: the arrangeable grid (hold, drag, jiggle, Move earlier / Move later shown while one card is selected), choice cards on their own full step, the form screen's pinned Save and its one question on leaving. Screen readers hear the hold as "Expand" (Slint can't yet name an action "Arrange"); To Do's ⋮ "Arrange lists" covers it.
 6. The Calculator handover's own list (its §12) still stands: an app's own top-bar icons (like History); Notifications hidden when an app has none, Permissions "hidden when the app needs none"; Calculator's exception in §19.6; Calculator's picker in §18; the listing's new tools at release.
 
 ## For the Plenty Apps chat (today's Kotlin apps)

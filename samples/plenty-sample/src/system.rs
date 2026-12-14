@@ -799,10 +799,14 @@ pub fn open_pay(w: &SampleWindow) {
 /// The sample's home-screen widget: a tiny adding machine (1, 2, 3, +, =, C), its sum this phone's own.
 #[cfg(target_os = "android")]
 pub fn widget_view(
-    _id: i32,
+    id: i32,
     tap: Option<&str>,
     phone: &plenty_shell::phone::Phone,
 ) -> Option<plenty_shell::widget::WidgetView> {
+    // the second kind, a list widget (To Do's pieces)
+    if plenty_shell::widget::provider(phone, id).is_some_and(|p| p.ends_with(".SampleListWidget")) {
+        return crate::todo_shell::list_widget(tap, phone);
+    }
     let file = phone.files()?.join("widget_sum.txt");
     let mut sum = std::fs::read_to_string(&file).unwrap_or_default();
     match tap {

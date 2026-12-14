@@ -30,11 +30,97 @@ pub const OPEN_EXTRA: &str = "plenty_open";
 const SEP: char = '\u{1f}';
 
 /// What a widget shows: its layout (the name of the app's layout file) and, by each view's id name in that layout,
-/// what it says, its colours, and what tapping it does.
+/// what it says, its colours, and what tapping it does. A widget with a scrolling list also has its rows
+/// ([`WidgetView::rows`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WidgetView {
     layout: String,
     lines: Vec<String>,
+    rows: Option<(String, String, Vec<WidgetRow>)>,
+}
+
+/// One row of a widget's scrolling list (Plenty Core 0.12.0; To Do's to-dos with their ticks), drawn from the app's
+/// row layout: the same instructions as a widget's own views. A row's [`WidgetRow::tap`] comes back to Rust as the
+/// widget's tap (a tick), its [`WidgetRow::open`] opens the app at a place (the to-do).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct WidgetRow {
+    lines: Vec<String>,
+}
+
+fn line(kind: &str, view: &str, value: &str) -> String {
+    format!("{kind}{SEP}{}{SEP}{}", clean(view), value.replace(SEP, " "))
+}
+
+// The instructions a widget and each of its rows share.
+macro_rules! instructions {
+    ($t:ty) => {
+        impl $t {
+            fn add(mut self, kind: &str, view: &str, value: &str) -> $t {
+                self.lines.push(line(kind, view, value));
+                self
+            }
+
+            /// What a text view says.
+            pub fn text(self, view: &str, value: &str) -> $t {
+                self.add("text", view, value)
+            }
+
+            /// What a view says for screen readers.
+            pub fn spoken(self, view: &str, value: &str) -> $t {
+                self.add("spoken", view, value)
+            }
+
+            /// A text view's colour (0xAARRGGBB).
+            pub fn text_colour(self, view: &str, argb: u32) -> $t {
+                self.add("colour", view, &argb.to_string())
+            }
+
+            /// A view's background colour (0xAARRGGBB). On a rounded background drawable this tints it.
+            pub fn background(self, view: &str, argb: u32) -> $t {
+                self.add("back", view, &argb.to_string())
+            }
+
+            /// An image view's tint (0xAARRGGBB): a tick circle in the accent (Plenty Core 0.12.0).
+            pub fn tint(self, view: &str, argb: u32) -> $t {
+                self.add("tint", view, &argb.to_string())
+            }
+
+            /// An image view's picture: one of the app's drawables by name (an empty or ticked circle).
+            pub fn image(self, view: &str, drawable: &str) -> $t {
+                self.add("image", view, &clean(drawable))
+            }
+
+            /// Shows or hides a view (hidden takes no room).
+            pub fn shown(self, view: &str, shown: bool) -> $t {
+                self.add("shown", view, if shown { "1" } else { "0" })
+            }
+
+            /// Crosses a text view's words out (a done to-do), or not.
+            pub fn crossed_out(self, view: &str, crossed: bool) -> $t {
+                self.add("strike", view, if crossed { "1" } else { "0" })
+            }
+
+            /// Tapping `view` sends `key` back to the app's Rust, which answers with the widget's new view.
+            pub fn tap(self, view: &str, key: &str) -> $t {
+                self.add("tap", view, key)
+            }
+
+            /// Tapping `view` opens the app at `place` ([`opened_at`] says it); "" opens it as it was.
+            pub fn open(self, view: &str, place: &str) -> $t {
+                self.add("open", view, place)
+            }
+        }
+    };
+}
+
+instructions!(WidgetView);
+instructions!(WidgetRow);
+
+impl WidgetRow {
+    /// A row (its instructions follow).
+    pub fn new() -> WidgetRow {
+        WidgetRow::default()
+    }
 }
 
 impl WidgetView {
@@ -43,53 +129,35 @@ impl WidgetView {
         WidgetView {
             layout: clean(layout),
             lines: Vec::new(),
+            rows: None,
         }
     }
 
-    fn add(mut self, kind: &str, view: &str, value: &str) -> WidgetView {
-        self.lines.push(format!(
-            "{kind}{SEP}{}{SEP}{}",
-            clean(view),
-            value.replace(SEP, " ")
-        ));
+    /// The rows of the layout's scrolling list `list` (a `ListView` id), each drawn from the app's layout
+    /// `row_layout`. The app declares the shell's `PlentyWidgetRows` and `PlentyWidgetTap` (docs/SHELL.md).
+    pub fn rows(mut self, list: &str, row_layout: &str, rows: Vec<WidgetRow>) -> WidgetView {
+        self.rows = Some((clean(list), clean(row_layout), rows));
         self
     }
 
-    /// What a text view says.
-    pub fn text(self, view: &str, value: &str) -> WidgetView {
-        self.add("text", view, value)
+    /// The view shown instead of the list `list` while it has no rows ("Nothing due today.").
+    pub fn empty(self, list: &str, view: &str) -> WidgetView {
+        self.add("empty", list, &clean(view))
     }
 
-    /// What a text view says for screen readers.
-    pub fn spoken(self, view: &str, value: &str) -> WidgetView {
-        self.add("spoken", view, value)
-    }
-
-    /// A text view's colour (0xAARRGGBB).
-    pub fn text_colour(self, view: &str, argb: u32) -> WidgetView {
-        self.add("colour", view, &argb.to_string())
-    }
-
-    /// A view's background colour (0xAARRGGBB). On a rounded background drawable this tints it.
-    pub fn background(self, view: &str, argb: u32) -> WidgetView {
-        self.add("back", view, &argb.to_string())
-    }
-
-    /// Tapping `view` sends `key` back to the app's Rust, which answers with the widget's new view.
-    pub fn tap(self, view: &str, key: &str) -> WidgetView {
-        self.add("tap", view, key)
-    }
-
-    /// Tapping `view` opens the app at `place` ([`opened_at`] says it); "" opens it as it was.
-    pub fn open(self, view: &str, place: &str) -> WidgetView {
-        self.add("open", view, place)
-    }
-
-    /// The form the shell's Java reads: the layout, then one line per instruction.
+    /// The form the shell's Java reads: the layout, then one line per instruction; then, for a list, a `rows` line
+    /// and each row's instructions after a `row` line.
     pub fn encode(&self) -> Vec<String> {
         let mut out = Vec::with_capacity(self.lines.len() + 1);
         out.push(self.layout.clone());
         out.extend(self.lines.iter().cloned());
+        if let Some((list, layout, rows)) = &self.rows {
+            out.push(format!("rows{SEP}{list}{SEP}{layout}"));
+            for r in rows {
+                out.push(format!("row{SEP}{SEP}"));
+                out.extend(r.lines.iter().cloned());
+            }
+        }
         out
     }
 }
@@ -99,6 +167,17 @@ fn clean(name: &str) -> String {
     name.chars()
         .filter(|c| c.is_ascii_alphanumeric() || *c == '_')
         .collect()
+}
+
+/// The widget being set up, from the place the app was opened at (`widget_setup:<id>`, from the shell's
+/// `PlentyWidgetSetup`).
+///
+/// ```
+/// assert_eq!(plenty_shell::widget::setting_up("widget_setup:42"), Some(42));
+/// assert_eq!(plenty_shell::widget::setting_up("today"), None);
+/// ```
+pub fn setting_up(place: &str) -> Option<i32> {
+    place.strip_prefix("widget_setup:")?.parse().ok()
 }
 
 /// For an app with no widget ([`crate::app_hooks!`] uses this when `widget:` is left out).
@@ -229,6 +308,58 @@ mod android {
             .flatten()
     }
 
+    /// Draws every one of the app's widgets again, of every kind it declares (after a change, after a sync, at
+    /// midnight), each asking the app's `plenty_widget` hook (Plenty Core 0.12.0).
+    pub fn refresh(phone: &Phone) -> Result<(), String> {
+        phone.with("the widgets couldn't be drawn again", |env, c| {
+            let cls = crate::phone::class(env, c, "org.plentysoftware.shell.PlentyWidget")?;
+            env.call_static_method(
+                &cls,
+                "refreshAll",
+                "(Landroid/content/Context;)V",
+                &[jni::objects::JValue::Object(c)],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// Which kind of widget `widget` is: the class name of the receiver it was placed from (an app with two kinds,
+    /// such as To Do's Today and list widgets, declares a one-line stub of `PlentyWidget` for the second). None for a
+    /// widget Android no longer knows.
+    pub fn provider(phone: &Phone, widget: i32) -> Option<String> {
+        phone
+            .with("the widget's kind couldn't be read", |env, c| {
+                let m = env
+                    .call_static_method(
+                        "android/appwidget/AppWidgetManager",
+                        "getInstance",
+                        "(Landroid/content/Context;)Landroid/appwidget/AppWidgetManager;",
+                        &[jni::objects::JValue::Object(c)],
+                    )?
+                    .l()?;
+                let info = env
+                    .call_method(
+                        &m,
+                        "getAppWidgetInfo",
+                        "(I)Landroid/appwidget/AppWidgetProviderInfo;",
+                        &[jni::objects::JValue::Int(widget)],
+                    )?
+                    .l()?;
+                if info.is_null() {
+                    return Ok(None);
+                }
+                let comp = env
+                    .get_field(&info, "provider", "Landroid/content/ComponentName;")?
+                    .l()?;
+                let name = env
+                    .call_method(&comp, "getClassName", "()Ljava/lang/String;", &[])?
+                    .l()?;
+                Ok(string(env, &name))
+            })
+            .ok()
+            .flatten()
+    }
+
     /// Sets the app's launcher shortcuts: each (id, label, the app's drawable name for its icon, place to open). Uses
     /// the same ids as the old app so shortcuts people pinned are updated, not lost.
     pub fn set_shortcuts(
@@ -284,7 +415,7 @@ mod android {
 }
 
 #[cfg(target_os = "android")]
-pub use android::{opened_at, opened_link, set_shortcuts};
+pub use android::{opened_at, opened_link, provider, refresh, set_shortcuts};
 
 #[cfg(test)]
 #[allow(
@@ -313,5 +444,38 @@ mod tests {
         assert_eq!(e[5], "open\u{1f}display\u{1f}");
         assert_eq!(e.len(), 7);
         assert_eq!(none(1, None, &()), None);
+    }
+
+    #[test]
+    fn a_list_widget_as_the_java_reads_it() {
+        let rows = vec![
+            WidgetRow::new()
+                .text("title", "Put the bins out")
+                .image("tick", "td tick off")
+                .tap("tick", "tick:todo-1")
+                .open("title", "todo:todo-1")
+                .crossed_out("title", false),
+            WidgetRow::new()
+                .text("title", "Water the garden")
+                .crossed_out("title", true)
+                .shown("line", false)
+                .tint("tick", 0xFFF5_C451),
+        ];
+        let v = WidgetView::new("todo_today")
+            .text("header", "Today")
+            .empty("list", "nothing")
+            .rows("list", "todo_row", rows);
+        let e = v.encode();
+        assert_eq!(e[2], "empty\u{1f}list\u{1f}nothing");
+        assert_eq!(e[3], "rows\u{1f}list\u{1f}todo_row");
+        assert_eq!(e[4], "row\u{1f}\u{1f}");
+        assert_eq!(e[6], "image\u{1f}tick\u{1f}tdtickoff");
+        assert_eq!(e[9], "strike\u{1f}title\u{1f}0");
+        assert_eq!(e[10], "row\u{1f}\u{1f}");
+        assert_eq!(e[13], "shown\u{1f}line\u{1f}0");
+        assert_eq!(e[14], format!("tint\u{1f}tick\u{1f}{}", 0xFFF5_C451u32));
+        assert_eq!(e.len(), 15);
+        // a widget with no list is as before
+        assert_eq!(WidgetView::new("w").text("a", "b").encode().len(), 2);
     }
 }

@@ -12,6 +12,7 @@ mod picking;
 mod settings;
 mod system;
 mod todo_pieces;
+mod todo_shell;
 
 use plenty_ui::settings::{Row, Value};
 use plenty_ui::theme::Choices;
@@ -476,6 +477,7 @@ fn android_main(app: slint::android::AndroidApp) {
                 // the shell's Clock pieces, tried out from adb (src/alarms.rs)
                 if let Some(phone) = system::phone() {
                     alarms::try_out(phone, &place);
+                    todo_shell::try_out(phone, &place);
                 }
             }
         }
@@ -518,4 +520,6 @@ plenty_shell::app_hooks! {
     notification: system::notice,
     widget: system::widget_view,
     alarm: alarms::event,
+    reminder: todo_shell::reminder_event,
+    table: todo_shell::table,
 }
