@@ -132,9 +132,6 @@ pub struct Notice {
     pub full_screen: bool,
     /// No sound or buzz, even on a channel that has them.
     pub silent: bool,
-    /// Buttons that open the app at a place straight away, each (its words, the place), after `actions`; three
-    /// buttons at most in all (Weather's Read the warning).
-    pub opens: Vec<(String, String)>,
 }
 
 impl From<&Note> for Notice {
@@ -162,7 +159,6 @@ fn open_intent<'a>(
     c: &JObject<'_>,
     place: Option<&str>,
     tag: &str,
-    clear: bool,
 ) -> jni::errors::Result<JObject<'a>> {
     let pm = env
         .call_method(
@@ -197,18 +193,12 @@ fn open_intent<'a>(
             "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;",
             &[JValue::Object(&k), JValue::Object(&v)],
         )?;
-        // a fresh screen, so the app reads where to open (Intent.FLAG_ACTIVITY_NEW_TASK, and FLAG_ACTIVITY_CLEAR_TASK
-        // unless it's a full-screen notice over what's open)
-        let flags = if clear {
-            0x1000_0000 | 0x0000_8000
-        } else {
-            0x1000_0000
-        };
+        // a fresh screen, so the app reads where to open (Intent.FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TASK)
         env.call_method(
             &launch,
             "addFlags",
             "(I)Landroid/content/Intent;",
-            &[JValue::Int(flags)],
+            &[JValue::Int(0x1000_0000 | 0x0000_8000)],
         )?;
         let u = env.new_string(format!("plenty-open://note/{tag}"))?;
         let uri = env
@@ -240,17 +230,24 @@ pub fn show_at(
     tap: Option<&str>,
     opens: &[(&str, &str)],
 ) -> Result<(), String> {
-    let mut n = Notice::from(note);
-    n.open = tap.unwrap_or_default().to_string();
-    n.opens = opens
-        .iter()
-        .map(|(w, p)| (w.to_string(), p.to_string()))
-        .collect();
-    show_notice(phone, &n)
+    let mut notice = Notice::from(note);
+    notice.open = tap.unwrap_or_default().to_string();
+    show_with(phone, &notice, opens, true)
 }
 
 /// Shows a [`Notice`].
 pub fn show_notice(phone: &Phone, note: &Notice) -> Result<(), String> {
+    show_with(phone, note, &[], false)
+}
+
+/// Shows a [`Notice`] with `opens` buttons (see [`show_at`]); with `fresh`, a tap at a place opens the app afresh
+/// there (Weather's way), else at its place in the screen it was on (Clock's and To Do's way).
+fn show_with(
+    phone: &Phone,
+    note: &Notice,
+    opens: &[(&str, &str)],
+    fresh: bool,
+) -> Result<(), String> {
     let sdk = crate::phone::sdk(phone);
     phone.with("the notification couldn't be shown", |env, c| {
         let nm = manager(env, c)?;
@@ -286,9 +283,21 @@ pub fn show_notice(phone: &Phone, note: &Notice) -> Result<(), String> {
             env.call_method(&b, "setTimeoutAfter", format!("(J){ret}"), &[JValue::Long(note.timeout_ms)])?;
         }
         // a tap opens the app (at its place)
-        let place = (!note.open.is_empty()).then_some(note.open.as_str());
-        let launch = open_intent(env, c, place, &format!("{}/tap", note.id), !note.full_screen)?;
+        let launch = if fresh {
+            let place = (!note.open.is_empty()).then_some(note.open.as_str());
+            open_intent(env, c, place, &format!("{}/tap", note.id))?
+        } else {
+            let pm = env.call_method(c, "getPackageManager", "()Landroid/content/pm/PackageManager;", &[])?.l()?;
+            let pkg = env.call_method(c, "getPackageName", "()Ljava/lang/String;", &[])?.l()?;
+            env.call_method(&pm, "getLaunchIntentForPackage", "(Ljava/lang/String;)Landroid/content/Intent;", &[JValue::Object(&pkg)])?.l()?
+        };
         if !launch.is_null() {
+            if !fresh && !note.open.is_empty() {
+                let (k, v) = (env.new_string(crate::widget::OPEN_EXTRA)?, env.new_string(&note.open)?);
+                env.call_method(&launch, "putExtra", "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;", &[JValue::Object(&k), JValue::Object(&v)])?;
+                // FLAG_ACTIVITY_NEW_TASK
+                env.call_method(&launch, "addFlags", "(I)Landroid/content/Intent;", &[JValue::Int(0x1000_0000)])?;
+            }
             // PendingIntent.FLAG_IMMUTABLE | FLAG_UPDATE_CURRENT
             let flags = 0x0400_0000 | 0x0800_0000;
             let pi = env
@@ -328,8 +337,8 @@ pub fn show_notice(phone: &Phone, note: &Notice) -> Result<(), String> {
         }
         // the buttons that open the app at a place
         let room = 3usize.saturating_sub(note.actions.len().min(3));
-        for (i, (words, place)) in (3..).zip(note.opens.iter().take(room)) {
-            let intent = open_intent(env, c, Some(place.as_str()), &format!("{}/{i}", note.id), true)?;
+        for (i, (words, place)) in (3..).zip(opens.iter().take(room)) {
+            let intent = open_intent(env, c, Some(place), &format!("{}/{i}", note.id))?;
             if intent.is_null() {
                 continue;
             }

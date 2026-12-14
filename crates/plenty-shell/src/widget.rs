@@ -86,12 +86,6 @@ macro_rules! instructions {
                 self.add("round", view, &backdrop.background().to_string())
             }
 
-            /// A view's background from one of the app's own drawables (`res/drawable/<name>.xml`): a rounded card in
-            /// a fixed colour, which a plain background colour can't give.
-            pub fn background_drawable(self, view: &str, name: &str) -> $t {
-                self.add("backres", view, &clean(name))
-            }
-
             /// An image view's tint (0xAARRGGBB): a tick circle in the accent (Plenty Core 0.12.0).
             pub fn tint(self, view: &str, argb: u32) -> $t {
                 self.add("tint", view, &argb.to_string())
@@ -100,6 +94,17 @@ macro_rules! instructions {
             /// An image view's picture: one of the app's drawables by name (an empty or ticked circle).
             pub fn image(self, view: &str, drawable: &str) -> $t {
                 self.add("image", view, &clean(drawable))
+            }
+
+            /// The time zone a `TextClock` shows (an IANA name: a world clock).
+            pub fn zone(self, view: &str, zone: &str) -> $t {
+                self.add("zone", view, zone)
+            }
+
+            /// A view's background from one of the app's own drawables (`res/drawable/<name>.xml`): a rounded card
+            /// in a fixed colour, which a plain background colour can't give.
+            pub fn background_drawable(self, view: &str, name: &str) -> $t {
+                self.add("backres", view, &clean(name))
             }
 
             /// Shows or hides a view (hidden takes no room).
@@ -155,11 +160,6 @@ impl WidgetView {
     /// The view shown instead of the list `list` while it has no rows ("Nothing due today.").
     pub fn empty(self, list: &str, view: &str) -> WidgetView {
         self.add("empty", list, &clean(view))
-    }
-
-    /// The time zone a `TextClock` shows (an IANA name: a world clock).
-    pub fn zone(self, view: &str, zone: &str) -> WidgetView {
-        self.add("zone", view, zone)
     }
 
     /// The form the shell's Java reads: the layout, then one line per instruction; then, for a list, a `rows` line
@@ -250,6 +250,10 @@ fn clean(name: &str) -> String {
         .filter(|c| c.is_ascii_alphanumeric() || *c == '_')
         .collect()
 }
+
+/// The action Android's app-settings button opens an app with (its "App settings" or cog on the app's info page),
+/// as `widget::opened_action` reads it (Android only): an app opens its Settings for it.
+pub const SETTINGS_ACTION: &str = "android.intent.action.APPLICATION_PREFERENCES";
 
 /// The widget being set up, from the place the app was opened at (`widget_setup:<id>`, from the shell's
 /// `PlentyWidgetSetup`).
@@ -360,6 +364,26 @@ mod android {
             .flatten()
     }
 
+    /// The action of the intent that opened the app's screen (`android.intent.action.MAIN` from the launcher;
+    /// [`SETTINGS_ACTION`] from Android's app-settings button, through the app's settings alias), or None.
+    pub fn opened_action(phone: &Phone) -> Option<String> {
+        phone
+            .with_screen("the opening action couldn't be read", |env, a| {
+                let intent = env
+                    .call_method(a, "getIntent", "()Landroid/content/Intent;", &[])?
+                    .l()?;
+                if intent.is_null() {
+                    return Ok(None);
+                }
+                let action = env
+                    .call_method(&intent, "getAction", "()Ljava/lang/String;", &[])?
+                    .l()?;
+                Ok(string(env, &action))
+            })
+            .ok()
+            .flatten()
+    }
+
     /// The link the app was opened with (the intent's data, as an `<intent-filter>` with a `<data android:scheme>`
     /// hands it: Plenty Connect's `plentyconnect://join?…`), when its scheme is `scheme`; None for a plain open or a
     /// link of any other scheme, so an app only ever reads the links it asked for.
@@ -392,7 +416,7 @@ mod android {
 
     /// Draws every one of the app's widgets again, of every kind it declares (after a change, after a sync, at
     /// midnight), each asking the app's `plenty_widget` hook (Plenty Core 0.12.0).
-    pub fn refresh(phone: &Phone) -> Result<(), String> {
+    pub fn refresh_all(phone: &Phone) -> Result<(), String> {
         phone.with("the widgets couldn't be drawn again", |env, c| {
             let cls = crate::phone::class(env, c, "org.plentysoftware.shell.PlentyWidget")?;
             env.call_static_method(
@@ -405,15 +429,8 @@ mod android {
         })
     }
 
-    /// Which kind of widget `widget` is: the class name of the receiver it was placed from (an app with two kinds,
-    /// such as To Do's Today and list widgets, declares a one-line stub of `PlentyWidget` for the second). None for a
-    /// widget Android no longer knows.
+    /// The widget class (its full name) a placed widget belongs to, for an app with more than one kind of widget.
     pub fn provider_of(phone: &Phone, widget: i32) -> Option<String> {
-        provider(phone, widget)
-    }
-
-    /// Which kind of widget `widget` is (as [`provider_of`]).
-    pub fn provider(phone: &Phone, widget: i32) -> Option<String> {
         phone
             .with("the widget's kind couldn't be read", |env, c| {
                 let m = env
@@ -421,7 +438,7 @@ mod android {
                         "android/appwidget/AppWidgetManager",
                         "getInstance",
                         "(Landroid/content/Context;)Landroid/appwidget/AppWidgetManager;",
-                        &[jni::objects::JValue::Object(c)],
+                        &[c.into()],
                     )?
                     .l()?;
                 let info = env
@@ -429,19 +446,19 @@ mod android {
                         &m,
                         "getAppWidgetInfo",
                         "(I)Landroid/appwidget/AppWidgetProviderInfo;",
-                        &[jni::objects::JValue::Int(widget)],
+                        &[widget.into()],
                     )?
                     .l()?;
                 if info.is_null() {
                     return Ok(None);
                 }
-                let comp = env
+                let p = env
                     .get_field(&info, "provider", "Landroid/content/ComponentName;")?
                     .l()?;
-                let name = env
-                    .call_method(&comp, "getClassName", "()Ljava/lang/String;", &[])?
+                let n = env
+                    .call_method(&p, "getClassName", "()Ljava/lang/String;", &[])?
                     .l()?;
-                Ok(string(env, &name))
+                Ok(string(env, &n))
             })
             .ok()
             .flatten()
@@ -530,7 +547,7 @@ mod android {
 
     /// Draws every placed widget of the app's widget class `provider` again (its full name, such as
     /// `org.plentysoftware.clock.ClockWidget`), after a change it shows.
-    pub fn refresh_of(phone: &Phone, provider: &str) -> Result<(), String> {
+    pub fn refresh(phone: &Phone, provider: &str) -> Result<(), String> {
         phone.with("the widgets couldn't be drawn again", |env, c| {
             let w = crate::phone::class(env, c, "org.plentysoftware.shell.PlentyWidget")?;
             let p = crate::phone::class(env, c, provider)?;
@@ -616,7 +633,7 @@ mod android {
 
 #[cfg(target_os = "android")]
 pub use android::{
-    can_pin, opened_at, opened_link, opened_text, provider, provider_of, refresh, refresh_of,
+    can_pin, opened_action, opened_at, opened_link, opened_text, provider_of, refresh, refresh_all,
     request_pin, set_shortcuts, set_tile,
 };
 
@@ -647,16 +664,6 @@ mod tests {
         assert_eq!(e[5], "open\u{1f}display\u{1f}");
         assert_eq!(e.len(), 7);
         assert_eq!(none(1, None, &()), None);
-        let z = WidgetView::new("w")
-            .zone("clock_1", "Europe/London")
-            .shown("row_2", false)
-            .encode();
-        assert_eq!(z[1], "zone\u{1f}clock_1\u{1f}Europe/London");
-        assert_eq!(z[2], "shown\u{1f}row_2\u{1f}0");
-        let b = WidgetView::new("w")
-            .background_drawable("root", "clk_widget_bg_light!")
-            .encode();
-        assert_eq!(b[1], "backres\u{1f}root\u{1f}clk_widget_bg_light");
     }
 
     #[test]
@@ -688,6 +695,16 @@ mod tests {
         assert_eq!(e[13], "shown\u{1f}line\u{1f}0");
         assert_eq!(e[14], format!("tint\u{1f}tick\u{1f}{}", 0xFFF5_C451u32));
         assert_eq!(e.len(), 15);
+        let z = WidgetView::new("w")
+            .zone("clock_1", "Europe/London")
+            .shown("row_2", false)
+            .encode();
+        assert_eq!(z[1], "zone\u{1f}clock_1\u{1f}Europe/London");
+        assert_eq!(z[2], "shown\u{1f}row_2\u{1f}0");
+        let b = WidgetView::new("w")
+            .background_drawable("root", "clk_widget_bg_light!")
+            .encode();
+        assert_eq!(b[1], "backres\u{1f}root\u{1f}clk_widget_bg_light");
         // a widget with no list is as before
         assert_eq!(WidgetView::new("w").text("a", "b").encode().len(), 2);
     }
