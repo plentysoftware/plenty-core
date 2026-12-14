@@ -24,6 +24,7 @@ pub mod join;
 pub mod keypad;
 pub mod list_pick;
 pub mod lock;
+pub mod map;
 pub mod pick;
 pub mod picker;
 pub mod protect;

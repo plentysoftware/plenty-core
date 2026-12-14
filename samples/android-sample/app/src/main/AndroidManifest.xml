@@ -21,6 +21,10 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Weather's pieces (docs/SHELL.md "Weather's pieces"): rough location while open, and sounding through Do Not
+         Disturb with the person's say-so -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <!-- To Do's today door, under a sample-only name (the real one, org.plentysoftware.permission.SHARE_TODAY, belongs
          to apps signed with the Plenty Apps key) -->
     <permission android:name="org.plentysoftware.sample.permission.SHARE_TODAY" android:protectionLevel="signature" />
@@ -42,6 +46,18 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Weather's pieces: a place handed in as a geo: link, or shared as text from a map app -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="geo" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
         <!-- the shell's widget, with the sample's own layout and size (docs/SHELL.md "Widgets, the tile and shortcuts") -->

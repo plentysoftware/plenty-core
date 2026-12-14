@@ -13,6 +13,7 @@ mod settings;
 mod system;
 mod todo_pieces;
 mod todo_shell;
+mod weather_pieces;
 
 use plenty_ui::settings::{Row, Value};
 use plenty_ui::theme::Choices;
@@ -289,6 +290,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                 Some(Row::Action {
                     id: "sample_todo", ..
                 }) => todo_pieces::open(&w),
+                Some(Row::Action {
+                    id: "sample_weather",
+                    ..
+                }) => weather_pieces::open(&w),
                 Some(Row::Action {
                     id: "sample_share_sheet",
                     ..
