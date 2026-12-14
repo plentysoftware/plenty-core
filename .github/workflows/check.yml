@@ -18,6 +18,12 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+      # plenty-ocr's scanner hook (plenty-ui) and its reading of the made-up receipts with the pinned models
+      - run: cargo clippy -p plenty-ocr --all-targets --features scan -- -D warnings
+      - name: The text reader on made-up receipts, with its pinned models
+        run: |
+          tools/ocr-models.sh "$RUNNER_TEMP/ocr-models"
+          PLENTY_OCR_MODELS="$RUNNER_TEMP/ocr-models" cargo test -p plenty-ocr
   # plenty-shell's Java (the pickers, the camera, the widgets…) compiled on every push, through the sample's Android
   # project: no Rust library or emulator needed, so a mistake in the Java shows here, not first in an app's build
   shell-java:

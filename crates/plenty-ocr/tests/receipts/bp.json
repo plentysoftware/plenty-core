@@ -1,0 +1,31 @@
+{
+ "shop": "BP CONNECT ANNANDALE",
+ "date": "2026-12-10",
+ "total": 8685,
+ "items": [
+  {
+   "name": "UNLEADED 91 42.1L",
+   "cents": 8165
+  },
+  {
+   "name": "COFFEE LARGE",
+   "cents": 520
+  }
+ ],
+ "text": [
+  "          BP CONNECT ANNANDALE          ",
+  "           ABN 12 345 678 901           ",
+  "                 Pump 4                 ",
+  "",
+  "10/12/2026 07:48",
+  "",
+  "UNLEADED 91 42.1L                  81.65",
+  "COFFEE LARGE                        5.20",
+  "SUBTOTAL                           86.85",
+  "GST INCLUDED                        7.90",
+  "TOTAL                              86.85",
+  "EFTPOS                             86.85",
+  "",
+  "         Thank you for shopping         "
+ ]
+}
