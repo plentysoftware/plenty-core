@@ -135,6 +135,27 @@ public class PlentyWidget extends AppWidgetProvider {
         if (list != 0) manager.notifyAppWidgetViewDataChanged(id, list);
     }
 
+    /** Whether the home screen can be asked to place a widget. */
+    public static boolean canPin(Context context) {
+        if (Build.VERSION.SDK_INT < 26) return false;
+        try {
+            return AppWidgetManager.getInstance(context).isRequestPinAppWidgetSupported();
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** Asks the home screen to place a widget of the kind `receiver` (a class name); false when it can't be asked. */
+    public static boolean pin(Context context, String receiver) {
+        if (!canPin(context)) return false;
+        try {
+            return AppWidgetManager.getInstance(context)
+                .requestPinAppWidget(new ComponentName(context.getPackageName(), receiver), null, null);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     /** The app's answer, or null. */
     static String[] ask(Context context, int id, String tap) {
         try {
@@ -157,6 +178,15 @@ public class PlentyWidget extends AppWidgetProvider {
                 case "spoken": v.setContentDescription(view, p[2]); break;
                 case "colour": v.setTextColor(view, (int) Long.parseLong(p[2])); break;
                 case "back": v.setInt(view, "setBackgroundColor", (int) Long.parseLong(p[2])); break;
+                case "round": {
+                    int c = (int) Long.parseLong(p[2]);
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        v.setColorStateList(view, "setBackgroundTintList", android.content.res.ColorStateList.valueOf(c));
+                    } else {
+                        v.setInt(view, "setBackgroundColor", c);
+                    }
+                    break;
+                }
                 case "tint": v.setInt(view, "setColorFilter", (int) Long.parseLong(p[2])); break;
                 case "image": {
                     int res = context.getResources().getIdentifier(p[2], "drawable", pkg);
