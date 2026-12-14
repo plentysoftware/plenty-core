@@ -3392,7 +3392,10 @@ export component MapPicker inherits Rectangle {
                 colorize: PlentyTheme.accent;
                 accessible-role: none;
             }
+            // sized to what's in them: unsized, they took the map's width and sat half off its left edge
             VerticalLayout {
+                width: self.preferred-width;
+                height: self.preferred-height;
                 x: parent.width - self.width - 12px;
                 y: 12px;
                 spacing: 8px;
@@ -3413,8 +3416,9 @@ export component MapPicker inherits Rectangle {
             }
             foot := VerticalLayout {
                 x: 0px;
-                y: parent.height - self.preferred-height;
+                y: parent.height - self.height;
                 width: parent.width;
+                height: self.preferred-height;
                 padding: 12px;
                 padding-bottom: 12px + PlentyTheme.inset-bottom;
                 spacing: 10px;
