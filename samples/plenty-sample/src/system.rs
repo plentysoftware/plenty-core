@@ -822,7 +822,11 @@ pub fn widget_view(
         _ => {}
     }
     let _ = std::fs::write(&file, &sum);
+    // see-through, so the wallpaper shows (Weather's widget background; branch weather-core)
+    let back = plenty_shell::widget::Backdrop::SeeThrough;
     let mut v = plenty_shell::widget::WidgetView::new("sample_widget")
+        .backdrop("root", back)
+        .text_colour("display", back.text())
         .text("display", if sum.is_empty() { "0" } else { &sum })
         .open("display", "widget");
     for k in ["1", "2", "3", "+", "=", "C"] {

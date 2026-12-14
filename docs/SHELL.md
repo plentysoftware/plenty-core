@@ -211,3 +211,83 @@ against Android 36, and the sample APK packaged with Gradle (the manifest merges
 yet on the Pixel 9a: a reminder firing with the app closed, Mark done reaching Rust, the reminders after a restart and
 a zone change, the list widget's rows, ticks and opening, the setup step, and another app reading the table. The
 sample has each (src/todo_shell.rs: `--es plenty_open remind:60`, the "Plenty sample list" widget).
+
+## Weather's pieces: what an app adds (branch `weather-core`)
+
+Plenty Weather's shell pieces (Weather handover §12 item 10), general for any app. Nothing here is in the shell's own
+manifest, so Calculator, Plenty Connect, Clock and To Do gain no permission or part. `app_hooks!` is unchanged.
+
+| Call | What it reaches | Why it isn't plain Rust |
+|---|---|---|
+| `location` | Rough location, once, while the app is open: `find` (a position from the last half hour straight away; else every source at once, the first answer winning, up to 20 s; else one from the last day), `recent`, `current`, `on`, `allowed`, `open_settings`, `PERMISSION`; `Problem`'s plain words are the Kotlin Weather's. Android's own `LocationManager` through the shell's `PlentyLocation` (never Google's services), which hands lines to Rust; the choosing (`parse`, `best`) is plain Rust, tested on the computer. `find` and `current` block: call them off the screen's thread. A position never goes in the log | Location is an Android service reached through Java listeners |
+| `notify::show_at` | A notification whose tap opens the app at a place, and buttons that open it at a place straight away (Weather's Read the warning, Open radar), after any buttons that come back to Rust; three at most. Android 12 and newer won't let a button's broadcast open a screen, so these are `PendingIntent.getActivity` with the `plenty_open` extra, read with `widget::opened_at` | |
+| `notify::through_dnd`, `policy_access`, `open_policy_page` | A channel that may sound through Do Not Disturb (high, sound, `bypass_dnd`), whether the person gave the app Do Not Disturb access (`isNotificationPolicyAccessGranted`), and Android's page to give it (`files::open_system("notification_policy")`). Without access Android quietly keeps the channel quiet in Do Not Disturb | |
+| `widget::can_pin`, `request_pin` | Asks the home screen to place one of the app's widgets (`AppWidgetManager.requestPinAppWidget`, Android 8 and newer, when the home screen allows it); false means the app shows its how-to | Android's home screen is asked only through Java |
+| `widget::Backdrop`, `WidgetView::backdrop` | A widget background that keeps its rounded shape: the app colour, dark, light or see-through, the Kotlin Weather's colours exactly (see-through 0x55000000 with white words); `Backdrop::text` gives the words' colour. Android 12 and newer tint the view's own drawable (`setBackgroundTintList`), older ones take a plain colour | |
+| `widget::opened_text`, `opened_link(phone, "geo")` | Text another app shared (`ACTION_SEND`, `EXTRA_TEXT`, up to 4,000 characters) and a `geo:` link the app was opened with | The opening intent is Java's |
+| `table::Cell::Null` | A null in a table (Weather's today door: no warning, no rain chance), handed to Android's cursor as null | |
+| `secret::keep`, `get`, `plain_name` | An app's own secret by name (Weather's Open-Meteo key `om_key`), sealed as the backup password is, under its own Keystore key `plenty_secret_<name>` in the preferences file `plenty_secrets` | The Keystore is Android's |
+| `background::cancel`, `When::every` | Stops a scheduled job; `When::every(minutes)` keeps a period to 15 minutes to a day (Weather's 15 minutes to 3 hours) | |
+| `files::open_system` | Gains `notification_policy` and `location` | |
+
+Already there and used as they are: the widget setup step (`PlentyWidgetSetup`, `widget::setting_up`), the Quick
+Settings tile opening a place (`PlentyTile`, `org.plentysoftware.tile_open`: Weather's `radar`), notifications with
+buttons, the today door (`table`, `PlentyTable`), background work (`PlentyWorker`), the takeover's prefs reader
+(`plenty_store::takeover::read_prefs`).
+
+**Plain Rust, in `plenty-sync`, for the app's own network** (no shell call): `http::fetch_limited(url, FetchLimits,
+headers)` (https only, redirects too; the host's addresses raced, IPv6 and IPv4 in turn 250 ms apart, RFC 8305; a
+connect limit; a hard limit on the whole fetch, answer included; a size limit; `FetchLimits::WEATHER` is 6 s, 15 s,
+4 MB; `FetchError` in plain words), `socket::Socket` (plain TCP for Weather's FTP client: `connect`, `connect_until`
+for FTP's data connection on the same deadline, `read_line`, `read_to_end` with a size limit, `write_all`; limits on
+connecting, each read and the whole conversation), and `tiles::TileCache` (map tiles from OpenStreetMap's own server
+`tile.openstreetmap.org`, sent with the app's User-Agent, kept 7 days in the app's cache folder, the old one shown if
+a fetch fails; the map shows `OSM.attribution`, "© OpenStreetMap contributors", always).
+
+```xml
+<!-- rough location, only while the app is open (never ACCESS_FINE_LOCATION or BACKGROUND_LOCATION) -->
+<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+<!-- emergencies that sound through Do Not Disturb, once the person allows it -->
+<uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+<application>
+    <activity android:name="android.app.NativeActivity" …>
+        <!-- a place handed in as a geo: link, or shared as text from a map app -->
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="geo" />
+        </intent-filter>
+        <intent-filter>
+            <action android:name="android.intent.action.SEND" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:mimeType="text/plain" />
+        </intent-filter>
+    </activity>
+    <!-- the today door, at 0.20.4's address, type and permission (Clock reads content://<id>.today/today) -->
+    <provider android:name="org.plentysoftware.shell.PlentyTable" android:authorities="${applicationId}.today"
+        android:exported="true" android:readPermission="org.plentysoftware.permission.SHARE_TODAY"
+        android:writePermission="org.plentysoftware.permission.SHARE_TODAY">
+        <meta-data android:name="org.plentysoftware.table_type"
+            android:value="vnd.android.cursor.item/vnd.org.plentysoftware.today" />
+    </provider>
+    <!-- the Radar tile -->
+    <service android:name="org.plentysoftware.shell.PlentyTile" … android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+        <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        <meta-data android:name="org.plentysoftware.tile_open" android:value="radar" />
+    </service>
+</application>
+```
+
+The widget's setup step, list rows and the rest are as in "Reminders, list widgets and the table" above. A Weather
+widget that keeps 0.20.4's class name declares a one-line stub of `PlentyWidget` (`WeatherWidget`) and passes that
+name to `request_pin`.
+
+**Checked on the computer only (14 December 2026):** the Rust (tests, a real fetch from Open-Meteo through
+`fetch_limited`), clippy for Android, the shell's Java compiled against Android 36, and the sample APK packaged with
+Gradle. Not yet on the Pixel 9a (the sample's Settings › Sample checks › Weather pieces has each): rough location
+(asking, Location is off, the first answer), Do Not Disturb access and a notice sounding through it, Open radar
+opening the sample at `radar`, asking the home screen to place the widget, the see-through widget, a `geo:` link and
+shared text from a map app (`adb shell am start -a android.intent.action.VIEW -d "geo:-35.28,149.13"
+org.plentysoftware.sample`), pinch, drag and double-tap on the radar and the map, OpenStreetMap's tiles loading, and
+TalkBack on the charts, the timeline, the dots and the list picker.
