@@ -20,6 +20,12 @@ pub mod widget;
 /// Alarms: the plan of rings, set with Android's alarm clock and set again after a restart.
 pub mod alarm;
 
+/// Reminders: notifications at a time, with buttons, set again after a restart.
+pub mod remind;
+
+/// A read-only table other Plenty apps read (To Do's "today" door).
+pub mod table;
+
 /// Device-protected storage, readable before the first unlock, and whether the phone has been unlocked.
 pub mod device;
 
@@ -116,33 +122,35 @@ pub mod defaults {
 
 /// The functions the shell calls in the app, under the names and with exactly the signatures it expects (the
 /// "generated stub", docs/SHELL.md): the app's background jobs, its family door, its notification buttons, and,
-/// optionally, its home-screen widget and its alarm events (firings, ringing buttons, volume keys, flips, shakes,
-/// restarts and speech: [`alarm::Event`]). Use [`defaults`] for what an app doesn't need; `widget` and `alarm` may be
-/// left out. These are the app's only exported functions, a reviewed exception to "no unsafe": an app sets
-/// `unsafe_code = "deny"` (not "forbid"), as plenty-shell does.
+/// optionally, its home-screen widget, its alarm events (firings, ringing buttons, volume keys, flips, shakes,
+/// restarts and speech: [`alarm::Event`]), its reminder events ([`remind::Event`], Plenty Core 0.12.0) and the table
+/// it shares with other Plenty apps ([`table::Table`], 0.12.0). Use [`defaults`] for what an app doesn't need;
+/// `widget`, `alarm`, `reminder` and `table` may be left out, in that order when given. These are the app's only
+/// exported functions, a reviewed exception to "no unsafe": an app sets `unsafe_code = "deny"` (not "forbid"), as
+/// plenty-shell does.
 ///
 /// ```ignore
 /// plenty_shell::app_hooks! {
 ///     background: jobs::run,
 ///     door: connect::door,
-///     notification: plenty_shell::defaults::notification,
-///     widget: widget::view, // optional: apps with a home-screen widget
-///     alarm: alarms::event, // optional: apps that ring (Clock)
+///     notification: notes::button,
+///     widget: widget::view,       // optional: apps with a home-screen widget
+///     alarm: alarms::event,       // optional: apps that ring (Clock)
+///     reminder: remind::event,    // optional: apps with reminders (To Do)
+///     table: today::table,        // optional: a table other Plenty apps read (To Do's today door)
 /// }
 /// ```
 #[macro_export]
 macro_rules! app_hooks {
     (background: $background:path, door: $door:path, notification: $notification:path
-        $(, widget: $widget:path)? $(, alarm: $alarm:path)? $(,)?) => {
-        $crate::app_hooks!(@all $background, $door, $notification, [$($widget)?], [$($alarm)?]);
+        $(, widget: $widget:path)? $(, alarm: $alarm:path)? $(, reminder: $reminder:path)?
+        $(, table: $table:path)? $(,)?) => {
+        $crate::app_hooks!(@all $background, $door, $notification,
+            [$($widget)?], [$($alarm)?], [$($reminder)?], [$($table)?]);
     };
-    (@all $background:path, $door:path, $notification:path, [], $alarm:tt) => {
-        $crate::app_hooks!(@all $background, $door, $notification, [$crate::widget::none], $alarm);
-    };
-    (@all $background:path, $door:path, $notification:path, [$widget:path], []) => {
-        $crate::app_hooks!(@all $background, $door, $notification, [$widget], [$crate::alarm::none]);
-    };
-    (@all $background:path, $door:path, $notification:path, [$widget:path], [$alarm:path]) => {
+    (@or [] $default:path) => { $default };
+    (@or [$given:path] $default:path) => { $given };
+    (@all $background:path, $door:path, $notification:path, $widget:tt, $alarm:tt, $reminder:tt, $table:tt) => {
         /// The app's home-screen widget (plenty-shell's `PlentyWidget` calls this): its view for widget `widget`,
         /// after a tap on key `tap`.
         #[cfg(target_os = "android")]
@@ -153,7 +161,8 @@ macro_rules! app_hooks {
             tap: Option<&str>,
             phone: &$crate::phone::Phone,
         ) -> Option<$crate::widget::WidgetView> {
-            $widget(widget, tap, phone)
+            let hook = $crate::app_hooks!(@or $widget $crate::widget::none);
+            hook(widget, tap, phone)
         }
 
         /// The app's alarm, ringing and speech events (plenty-shell's `PlentyAlarm`, `PlentyRing`,
@@ -162,7 +171,26 @@ macro_rules! app_hooks {
         #[allow(unsafe_code)]
         #[no_mangle]
         pub fn plenty_alarm_event(event: &$crate::alarm::Event, phone: &$crate::phone::Phone) {
-            $alarm(event, phone)
+            let hook = $crate::app_hooks!(@or $alarm $crate::alarm::none);
+            hook(event, phone)
+        }
+
+        /// The app's reminder events (plenty-shell's `PlentyReminder` calls this).
+        #[cfg(target_os = "android")]
+        #[allow(unsafe_code)]
+        #[no_mangle]
+        pub fn plenty_reminder_event(event: &$crate::remind::Event, phone: &$crate::phone::Phone) {
+            let hook = $crate::app_hooks!(@or $reminder $crate::remind::none);
+            hook(event, phone)
+        }
+
+        /// The table the app shares with other Plenty apps (plenty-shell's `PlentyTable` calls this).
+        #[cfg(target_os = "android")]
+        #[allow(unsafe_code)]
+        #[no_mangle]
+        pub fn plenty_table(path: &str, phone: &$crate::phone::Phone) -> Option<$crate::table::Table> {
+            let hook = $crate::app_hooks!(@or $table $crate::table::none);
+            hook(path, phone)
         }
 
         /// The app's background jobs (plenty-shell's `PlentyWorker` calls this).
@@ -207,5 +235,16 @@ mod hook_forms {
     }
     mod both {
         crate::app_hooks! { background: a::b, door: a::c, notification: a::d, widget: a::e, alarm: a::f, }
+    }
+    mod reminders {
+        crate::app_hooks! { background: a::b, door: a::c, notification: a::d, reminder: a::g, table: a::h }
+    }
+    mod everything {
+        crate::app_hooks! {
+            background: a::b, door: a::c, notification: a::d, widget: a::e, alarm: a::f, reminder: a::g, table: a::h,
+        }
+    }
+    mod table_only {
+        crate::app_hooks! { background: a::b, door: a::c, notification: a::d, table: a::h }
     }
 }

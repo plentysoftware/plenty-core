@@ -21,6 +21,9 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- To Do's today door, under a sample-only name (the real one, org.plentysoftware.permission.SHARE_TODAY, belongs
+         to apps signed with the Plenty Apps key) -->
+    <permission android:name="org.plentysoftware.sample.permission.SHARE_TODAY" android:protectionLevel="signature" />
     <!-- the second copy of the sample, for trying the family door -->
     <queries>
         <package android:name="org.plentysoftware.sample.two" />
@@ -48,6 +51,43 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/sample_widget_info" />
         </receiver>
+        <!-- To Do's pieces (docs/SHELL.md "Widgets with a list"): a second widget kind, a list, through a one-line stub -->
+        <receiver android:name="org.plentysoftware.sample.SampleListWidget" android:exported="true"
+            android:label="Plenty sample list">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/sample_list_widget_info" />
+        </receiver>
+        <service android:name="org.plentysoftware.shell.PlentyWidgetRows" android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+        <activity android:name="org.plentysoftware.shell.PlentyWidgetTap" android:exported="false"
+            android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity android:name="org.plentysoftware.shell.PlentyWidgetSetup" android:exported="true"
+            android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+        <!-- reminders: a notification at a time, set again after a restart, an update, a clock or zone change -->
+        <receiver android:name="org.plentysoftware.shell.PlentyReminder" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <!-- To Do's today door, read only, for apps signed with the sample's key -->
+        <provider android:name="org.plentysoftware.shell.PlentyTable" android:authorities="${applicationId}.today"
+            android:exported="true" android:readPermission="org.plentysoftware.sample.permission.SHARE_TODAY"
+            android:writePermission="org.plentysoftware.sample.permission.SHARE_TODAY">
+            <meta-data android:name="org.plentysoftware.table_type"
+                android:value="vnd.android.cursor.dir/vnd.org.plentysoftware.todo.due" />
+        </provider>
         <!-- the shell's Quick Settings tile: opens the sample at the Pay tool -->
         <service android:name="org.plentysoftware.shell.PlentyTile" android:exported="true" android:label="Plenty sample"
             android:icon="@android:drawable/ic_menu_add"

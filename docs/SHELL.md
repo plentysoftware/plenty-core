@@ -33,6 +33,9 @@ _Guide §12. The shell holds no logic and no words; it passes things through. Ea
 | `calendar` | Reading the phone's calendars, read-only, with `READ_CALENDAR` (`allowed`, `ask`): `calendars`, `events` (between two times, one calendar or every shown one, declined ones left out), `next` (two weeks ahead: the next timed event, else the next all-day one, as the Kotlin Clock), `days_with_events` (a holidays calendar's days), `today`. The shell's `PlentyCalendar` hands JSON; the choosing and the day maths are plain Rust, tested on the computer. Titles never go to the log | The calendar store is a content provider |
 | `screen` | `keep_on`, `brightness` (the window's, 0.01 to 1, or the phone's), `over_lock` (show over the lock screen and turn it on), through `PlentyScreen`. The screen saver: the shell's `PlentyDream` opens the app at the manifest's `org.plentysoftware.dream_open` place (else `nightstand`) | Window settings change only on the screen's thread; Android runs a screen saver only as a `DreamService` |
 | `notify::make_channel`, `channel_blocked`, `alarm_volume`, `battery_restricted`, `open_battery_page`, `open_channel_page` | A channel with all its settings (`Channel::ringing`: high, silent, still, through Do Not Disturb, public, as the Kotlin Clock's); whether a channel (or its group, or the app's notifications) is blocked; the alarm volume and its most; whether battery saving may hold the app back, and Android's question or list. `files::open_system` gains `channel:<id>`, `exact_alarms`, `full_screen`, `battery` and `dream` | |
+| `remind` | Reminders (branch `todo-core`, for Plenty To Do; any app): a notification at a time, with up to three buttons. `plan` (the whole plan at once), `set`, `cancel`, `planned`, `exact_allowed`. Each `remind::Reminder` carries its id and time, the notification's number, title, line, channel, the place a tap opens and its buttons. The shell's receiver `PlentyReminder` keeps the plan as `plenty_reminders.json` in the app's own files (it holds the app's words, so not device-protected), sets each with `setExactAndAllowWhileIdle` (`setAndAllowWhileIdle` without "Alarms and reminders"), and when one comes due posts its notification from the plan first, takes it out, then hands `Event::Shown` to the app's optional `reminder` hook. A button goes through `PlentyNotice` to the app's notification hook, as every notification button does (To Do's Mark done: `done:<id>`). On `BOOT_COMPLETED`, `TIME_SET`, `TIMEZONE_CHANGED`, `MY_PACKAGE_REPLACED` and a change to exact alarms it sets them all again from the file alone: one that came due while the phone was off shows late (up to 12 hours, `Event::Late`), older ones go to the app as `Event::Missed`; then `Event::Reset`. An intent from the older app (its alarms point at the receiver's old name, kept by a stub) fires the planned reminder of its `id`, or goes to the app as `Event::Older` (To Do 0.20.4's Done button: `done`) | Android only fires alarms and boot news to a receiver it starts itself |
+| `table` | A read-only table other Plenty apps read (To Do's today door for Clock's read-out): the shell's provider `PlentyTable`, declared by the app at the older app's address and behind its signature-only read permission, asks the app's optional `table` hook for a path's rows (`table::Table`: columns, then rows of words and whole numbers) and hands them over as Android's `MatrixCursor`. Queries only; with no read permission in the manifest it answers nothing; the type comes from the manifest's `org.plentysoftware.table_type` | Android only lets apps read each other's data through a provider it starts itself |
+| `widget` (lists, 0.12.0 `todo-core`) | A widget with a scrolling list: `WidgetView::rows(list, row_layout, rows)` and `empty(list, view)`; each `WidgetRow` takes the same instructions as the widget (`text`, `spoken`, colours, and new for both: `image`, `tint`, `shown`, `crossed_out`); a row's `tap` comes back to Rust as the widget's tap, its `open` opens the app at a place. The shell's `PlentyWidgetRows` (a `RemoteViewsService`) hands Android the rows; Android lets a list's rows share one kind of tap, so each goes through the shell's tiny `PlentyWidgetTap`, which shows nothing and closes (as Tasks.org does). `widget::refresh` draws every widget again; `widget::provider` says which kind a widget is (a second kind is a one-line stub of `PlentyWidget`); `PlentyWidgetSetup`, named as the widget's configure activity, places it and opens the app at `widget_setup:<id>` (`widget::setting_up`) to pick its list | Android draws a list in a widget only through a service it binds itself |
 | `android::KeystoreKey` | The Android Keystore, through JNI: make a P-256 signing key (`plenty-connect-<app>`, the same alias the Kotlin `ConnectKeys` uses), give its public half, sign, forget | The private key must never leave the Keystore (rule 5); only the Keystore can make and use it. Same alias, so a rewritten app keeps its key (rule 12) |
 
 ## Reviewed `unsafe`
@@ -51,6 +54,8 @@ _Guide §12. The shell holds no logic and no words; it passes things through. Ea
 | `biometric.rs`, `Java_org_plentysoftware_shell_PlentyBiometric_answered` | `#[no_mangle]` entry | The name JNI looks for; it only reads the numbers JNI hands it |
 | `pickers.rs`, `Java_org_plentysoftware_shell_PlentyPickers_datePicked`, `timePicked` | `#[no_mangle]` entries | The names JNI looks for; they only read the numbers JNI hands them |
 | `alarm.rs`, `Java_org_plentysoftware_shell_PlentyAlarm_event` | `#[no_mangle]` entry, and calling the app's `plenty_alarm_event` | The name JNI looks for; it only reads the strings and number JNI hands it (an unknown kind is dropped); the app's stub defines the hook with exactly this signature (`app_hooks!` gives `alarm::none` when the app has no alarms) |
+| `remind.rs`, `Java_org_plentysoftware_shell_PlentyReminder_event` | `#[no_mangle]` entry, and calling the app's `plenty_reminder_event` | The name JNI looks for; it only reads the strings and number JNI hands it (an unknown kind is dropped); the app's stub defines the hook with exactly this signature (`app_hooks!` gives `remind::none` when the app has no reminders) |
+| `table.rs`, `Java_org_plentysoftware_shell_PlentyTable_rows` | `#[no_mangle]` entry, and calling the app's `plenty_table` | The name JNI looks for; it only reads the path JNI hands it; the app's stub defines the hook with exactly this signature (`table::none` when the app shares none) |
 | `background.rs`, `Java_org_plentysoftware_shell_PlentyWorker_run` | `#[no_mangle]` entry, and calling the app's `plenty_background_job` | The name JNI looks for; it only reads what JNI hands it; the app's generated stub defines the job runner with exactly this signature |
 
 ## Still to build (outline, 13 December 2026)
@@ -138,3 +143,71 @@ Android can start an app's screen again in the same process (closed from Recents
 `OnceLock` then talks to the closed screen: pickers, permissions, keep-on and brightness quietly do nothing. Use
 `Phone::kept(&app)` at the top of `android_main`, every time it runs: it makes the phone the first time and gives it the
 newest app handle after that. Found on the Pixel 9a with the sample, 14 December 2026.
+
+
+## Reminders, list widgets and the table: what an app adds (0.12.0, branch `todo-core`)
+
+Plenty To Do's pieces, general for any app. Nothing here is in the shell's own manifest, so Calculator, Plenty Connect
+and Clock gain no permission or part. `app_hooks!` gains two optional hooks after `alarm`, in this order:
+`reminder: <its handler>` (`remind::Event`) and `table: <its handler>` (`fn(&str, &Phone) -> Option<table::Table>`);
+an app that leaves them out gets `remind::none` and `table::none`, and every form apps use today still matches.
+
+```xml
+<!-- reminders -->
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+<!-- the table, as the older app declared it (To Do: SHARE_TODAY, signature) -->
+<permission android:name="org.plentysoftware.permission.SHARE_TODAY" android:protectionLevel="signature" />
+<application>
+    <!-- reminders; To Do declares a one-line stub org.plentysoftware.todo.TodoReminderReceiver extends PlentyReminder
+         instead, so alarms 0.20.4 set (action org.plentysoftware.todo.DUE, extra id) still arrive -->
+    <receiver android:name="org.plentysoftware.shell.PlentyReminder" android:exported="false">
+        <intent-filter>
+            <action android:name="android.intent.action.BOOT_COMPLETED" />
+            <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            <action android:name="android.intent.action.TIME_SET" />
+            <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+        </intent-filter>
+    </receiver>
+    <!-- the today door, at 0.20.4's address, type and permission (Clock 0.20.4 reads content://<id>.today/due) -->
+    <provider android:name="org.plentysoftware.shell.PlentyTable" android:authorities="${applicationId}.today"
+        android:exported="true"
+        android:readPermission="org.plentysoftware.permission.SHARE_TODAY"
+        android:writePermission="org.plentysoftware.permission.SHARE_TODAY">
+        <meta-data android:name="org.plentysoftware.table_type"
+            android:value="vnd.android.cursor.dir/vnd.org.plentysoftware.todo.due" />
+    </provider>
+    <!-- widgets with a list: each kind a receiver (PlentyWidget, or a one-line stub for a second kind) with its own
+         widget info and layout (a ListView, an empty view, a row layout); then these three -->
+    <service android:name="org.plentysoftware.shell.PlentyWidgetRows" android:exported="false"
+        android:permission="android.permission.BIND_REMOTEVIEWS" />
+    <activity android:name="org.plentysoftware.shell.PlentyWidgetTap" android:exported="false"
+        android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity=""
+        android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+    <!-- only for a widget that asks something when it's placed (To Do's list widget: which list); its widget info
+         says android:configure="org.plentysoftware.shell.PlentyWidgetSetup" and
+         android:widgetFeatures="reconfigurable|configuration_optional" -->
+    <activity android:name="org.plentysoftware.shell.PlentyWidgetSetup" android:exported="true"
+        android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity=""
+        android:theme="@android:style/Theme.Translucent.NoTitleBar">
+        <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+    </activity>
+</application>
+```
+
+The app makes the reminder channel itself (`notify::channel(phone, "due", …, true)`, the Kotlin's id) before planning:
+a notification on a channel that doesn't exist is dropped by Android. To Do's reminder ids are its to-do ids, the
+notification numbers 0.20.4's (the id's Java hash), and Mark done's button id `done:<to-do id>`.
+
+**The today door:** plenty-shell's `family` module had only the family door (`call`, at `<package>.plentyconnect`),
+no table; `PlentyTable` is the provider side. Clock 0.20.4 keeps reading To Do with no change: the same authority
+(`org.plentysoftware.todo.today`), path (`due`), columns (`title`, `list`, `due`, `has_time`: words, words, a time in
+ms, 0 or 1), type and permission as `TodoTodayProvider.kt`.
+
+**Checked on the computer only (14 December 2026):** the Rust (tests), clippy for Android, the shell's Java compiled
+against Android 36, and the sample APK packaged with Gradle (the manifest merges, the layouts and stubs build). Not
+yet on the Pixel 9a: a reminder firing with the app closed, Mark done reaching Rust, the reminders after a restart and
+a zone change, the list widget's rows, ticks and opening, the setup step, and another app reading the table. The
+sample has each (src/todo_shell.rs: `--es plenty_open remind:60`, the "Plenty sample list" widget).
