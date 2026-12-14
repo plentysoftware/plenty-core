@@ -3040,8 +3040,8 @@ export component LineBarChart inherits VerticalLayout {
     accessible-label: root.spoken;
     flick := Flickable {
         height: root.plot-height + 28px;
-        viewport-width: max(self.width, root.wide);
-        viewport-height: self.height;
+        content-width: max(self.width, root.wide);
+        content-height: self.height;
         Rectangle {
             width: root.wide;
             height: flick.height;

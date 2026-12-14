@@ -224,7 +224,6 @@ export component SampleWindow inherits PlentyWindow {
     in property <string> wx-frame-spoken;
     in property <string> wx-play-label: "Play";
     in-out property <bool> wx-zoomed;
-    in property <brush> wx-key;
     in property <[ListPickItem]> wx-items;
     in property <[ListPickItem]> wx-results;
     in property <[ListPickAction]> wx-adds;
@@ -370,7 +369,7 @@ export component SampleWindow inherits PlentyWindow {
                         time: root.wx-time;
                         spoken: root.wx-frame-spoken;
                         has-key: true;
-                        key: root.wx-key;
+                        key: @linear-gradient(90deg, #A8DCF0 0%, #2E9E4F 30%, #F5D03B 55%, #E5533B 80%, #7A1F6E 100%);
                         key-low: "Light";
                         key-high: "Heavy, hail";
                         play-toggled => { root.wx-play(); }

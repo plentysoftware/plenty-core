@@ -279,12 +279,21 @@ mod tests {
         assert!(t.iter().all(|t| t.z == 12));
         let left = t.iter().map(|t| t.left).fold(f64::INFINITY, f64::min);
         let top = t.iter().map(|t| t.top).fold(f64::INFINITY, f64::min);
-        let right = t.iter().map(|t| t.left + t.size).fold(f64::NEG_INFINITY, f64::max);
-        let bottom = t.iter().map(|t| t.top + t.size).fold(f64::NEG_INFINITY, f64::max);
+        let right = t
+            .iter()
+            .map(|t| t.left + t.size)
+            .fold(f64::NEG_INFINITY, f64::max);
+        let bottom = t
+            .iter()
+            .map(|t| t.top + t.size)
+            .fold(f64::NEG_INFINITY, f64::max);
         assert!(left <= 0.0 && top <= 0.0 && right >= 400.0 && bottom >= 800.0);
         // tiles stop at the server's closest zoom and scale up past it
         let close = MapView::new(0.0, 0.0, 19.0, 100.0, 100.0);
-        assert!(close.tiles(17).iter().all(|t| t.z == 17 && t.size == 1024.0));
+        assert!(close
+            .tiles(17)
+            .iter()
+            .all(|t| t.z == 17 && t.size == 1024.0));
         // across the date line the columns wrap
         let wrap = MapView::new(0.0, 180.0, 3.0, 600.0, 200.0);
         assert!(wrap.tiles(19).iter().all(|t| t.x < 8));
