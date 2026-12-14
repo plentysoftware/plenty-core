@@ -1,11 +1,52 @@
 package org.plentysoftware.shell;
 
 import android.app.Activity;
+import android.os.Build;
 import android.view.WindowManager;
 
-/** Hide from screenshots: Android lets only the screen's own thread set the window's FLAG_SECURE. No logic here. */
+/**
+ * Hide from screenshots: Android lets only the screen's own thread set the window's FLAG_SECURE. And, on Android 14
+ * and newer, whether someone tried a screenshot (Activity.ScreenCaptureCallback), so the app can ask once whether
+ * to allow them (Plenty Core 0.11.0). No logic here: Rust asks {@link #takeTried()} and decides.
+ */
 public final class PlentyScreen {
     private PlentyScreen() {}
+
+    private static volatile boolean tried;
+    private static Activity watching;
+
+    /** Starts noticing screenshots on this screen (Android 14 and newer; a no-op before). */
+    public static void watch(final Activity a) {
+        if (Build.VERSION.SDK_INT < 34 || watching == a) return;
+        a.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    a.registerScreenCaptureCallback(a.getMainExecutor(), new Activity.ScreenCaptureCallback() {
+                        @Override
+                        public void onScreenCaptured() {
+                            tried = true;
+                        }
+                    });
+                    watching = a;
+                } catch (RuntimeException e) {
+                    // the permission is missing or the screen is going: nothing to notice
+                }
+            }
+        });
+    }
+
+    /** Whether a screenshot was tried since the last ask, then forgets it. */
+    public static boolean takeTried() {
+        boolean t = tried;
+        tried = false;
+        return t;
+    }
+
+    /** Whether this Android can say when a screenshot is tried (Android 14 and newer). */
+    public static boolean canNotice() {
+        return Build.VERSION.SDK_INT >= 34;
+    }
 
     public static void secure(final Activity a, final boolean on) {
         a.runOnUiThread(new Runnable() {

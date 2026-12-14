@@ -129,9 +129,12 @@ export component TopBar inherits Rectangle {
     }
 }
 
-export struct Tab { label: string, icon: image }
+// `action`: a tab that does something (Voice Recorder's Record) rather than a place: its pill is filled in the
+// accent, level with the others (Plenty Core 0.11.0).
+export struct Tab { label: string, icon: image, action: bool }
 
-// The bottom bar: 3 to 5 tabs, each with an icon and a label; the tab you're on has a filled pill behind its icon.
+// The bottom bar: 3 to 5 tabs, each with an icon and a label; the tab you're on has a pill behind its icon in a lighter
+// shade of the bar (the accent never goes on a bar; layout sheet page 2), and its label in bold.
 export component BottomBar inherits Rectangle {
     in property <[Tab]> tabs;
     in-out property <int> current;
@@ -161,11 +164,11 @@ export component BottomBar inherits Rectangle {
                         width: 56px;
                         height: 30px;
                         border-radius: 15px;
-                        background: root.current == i ? PlentyTheme.accent : transparent;
-                        Image { source: t.icon; width: 22px; height: 22px; colorize: root.current == i ? PlentyTheme.on-accent : PlentyTheme.on-bar; accessible-role: none; }
+                        background: t.action ? PlentyTheme.accent : (root.current == i ? PlentyTheme.on-bar.with-alpha(0.24) : transparent);
+                        Image { source: t.icon; width: 22px; height: 22px; colorize: t.action ? PlentyTheme.on-accent : PlentyTheme.on-bar; accessible-role: none; }
                     }
                 }
-                if root.labels-always || root.current == i: Text { text: t.label; color: PlentyTheme.on-bar; font-size: 0.929rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }
+                if root.labels-always || root.current == i || t.action: Text { text: t.label; color: PlentyTheme.on-bar; font-size: 0.929rem; font-weight: root.current == i ? 700 : 400; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }
             }
             TouchArea { clicked => { root.current = i; root.chosen(i); } }
         }
@@ -282,6 +285,9 @@ export component Button inherits Rectangle {
     in property <string> label;
     in property <bool> main;
     in property <bool> danger;
+    // an icon before the words (Join Plenty Connect's logo)
+    in property <image> icon;
+    in property <bool> has-icon;
     callback clicked;
     min-height: PlentyTheme.touch;
     min-width: 96px;
@@ -295,6 +301,9 @@ export component Button inherits Rectangle {
     HorizontalLayout {
         padding-left: 20px;
         padding-right: 20px;
+        spacing: 8px;
+        alignment: center;
+        if root.has-icon: Image { source: root.icon; colorize: root.main ? PlentyTheme.on-accent : PlentyTheme.text-accent; width: 22px; height: 22px; y: (parent.height - self.height) / 2; accessible-role: none; }
         Text { text: root.label; color: root.main ? PlentyTheme.on-accent : root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.143rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; accessible-role: none; }
     }
     area := TouchArea { clicked => { root.clicked(); } }
@@ -327,6 +336,9 @@ export component Chip inherits Rectangle {
     // when not chosen (a chip on a card: the share sheet's soft accent, as the Kotlin's)
     in property <color> off-background: PlentyTheme.card;
     in property <color> off-text: PlentyTheme.text;
+    // a chip in the top bar (Plenty Core 0.11.0): chosen filled white (the bar's text colour) with the bar colour's
+    // words, the rest outlined; chips on the page keep the accent
+    in property <bool> on-bar;
     callback clicked;
     min-height: PlentyTheme.touch;
     horizontal-stretch: 0;
@@ -340,11 +352,13 @@ export component Chip inherits Rectangle {
         padding-bottom: (PlentyTheme.touch - 34px) / 2;
         Rectangle {
             border-radius: 17px;
-            background: root.chosen ? PlentyTheme.accent : root.off-background;
+            background: root.on-bar ? (root.chosen ? PlentyTheme.on-bar : transparent) : (root.chosen ? PlentyTheme.accent : root.off-background);
+            border-width: root.on-bar && !root.chosen ? 1.5px : 0px;
+            border-color: PlentyTheme.on-bar.with-alpha(0.55);
             HorizontalLayout {
                 padding-left: 14px;
                 padding-right: 14px;
-                Text { text: root.label; color: root.chosen ? PlentyTheme.on-accent : root.off-text; font-size: 1.071rem; vertical-alignment: center; accessible-role: none; }
+                Text { text: root.label; color: root.on-bar ? (root.chosen ? PlentyTheme.bar : PlentyTheme.on-bar) : (root.chosen ? PlentyTheme.on-accent : root.off-text); font-size: 1.071rem; font-weight: root.chosen ? 600 : 400; vertical-alignment: center; accessible-role: none; }
             }
         }
     }
@@ -697,11 +711,11 @@ export component EmptyScreen inherits VerticalLayout {
     }
 }
 
-// A section title above a card (Settings, a form): in the accent, readable on the page.
+// A section title above a card (Settings, a form, a list): small and grey (layout sheet pages 2 and 4).
 export component SectionTitle inherits Text {
-    color: PlentyTheme.text-accent;
-    font-size: 1.0rem;
-    font-weight: 700;
+    color: PlentyTheme.quiet;
+    font-size: 0.929rem;
+    font-weight: 600;
     wrap: word-wrap;
     accessible-role: AccessibleRole.text;
 }
@@ -711,6 +725,10 @@ export component SettingsPage inherits Rectangle {
     in property <string> title: "Settings";
     in property <string> header;
     in property <string> header-line;
+    // the page's icon (Plenty Core 0.11.0): white on an app-colour tile; or, on the main page, the app's own icon
+    in property <image> header-icon;
+    in property <bool> has-header-icon;
+    in property <bool> header-is-app;
     in-out property <string> search;
     // a message over the page ("Saved", "Paired with…", a problem), as the Kotlin's toasts; it goes by itself
     in-out property <string> message;
@@ -737,6 +755,24 @@ export component SettingsPage inherits Rectangle {
                 if root.header != "": Card {
                     VerticalLayout {
                         padding: 16px;
+                        spacing: 6px;
+                        if root.has-header-icon: HorizontalLayout {
+                            alignment: center;
+                            if root.header-is-app: Rectangle {
+                                width: 56px;
+                                height: 56px;
+                                border-radius: 16px;
+                                clip: true;
+                                Image { source: root.header-icon; width: parent.width; height: parent.height; accessible-role: none; }
+                            }
+                            if !root.header-is-app: Rectangle {
+                                width: 52px;
+                                height: 52px;
+                                border-radius: 16px;
+                                background: PlentyTheme.bar;
+                                Image { source: root.header-icon; colorize: PlentyTheme.on-bar; width: 28px; height: 28px; accessible-role: none; }
+                            }
+                        }
                         Text { text: root.header; color: PlentyTheme.text; font-size: 1.429rem; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; }
                         if root.header-line != "": Text { text: root.header-line; color: PlentyTheme.quiet; font-size: 1.071rem; horizontal-alignment: center; wrap: word-wrap; }
                     }
@@ -795,7 +831,7 @@ export component PlentyWindow inherits Window {
 
 // One settings row as plenty_ui::settings::Shown gives it. kind: 0 page, 1 switch, 2 choice, 3 action, 4 colour,
 // 5 words only, 6 the preview.
-export struct SettingsRowData { kind: int, title: string, line: string, value: string, on: bool, danger: bool, colour: color, icon: image, has-icon: bool }
+export struct SettingsRowData { kind: int, title: string, line: string, value: string, on: bool, danger: bool, colour: color, icon: image, has-icon: bool, opens: bool }
 export struct SettingsSectionData { label: string, rows: [SettingsRowData] }
 
 // A settings page's sections, each a card with its small label above: any page of the shared Settings, drawn the same
@@ -914,7 +950,7 @@ export component SettingsList inherits VerticalLayout {
                     has-icon: r.has-icon;
                     label: r.title;
                     value: r.value;
-                    opens: r.kind == 0;
+                    opens: r.opens;
                     danger: r.danger;
                     clicked => { root.tapped(si, ri); }
                 }
@@ -945,6 +981,12 @@ export component FirstOpen inherits Rectangle {
     // a link line under the buttons (the privacy policy), for the one-screen first open
     in property <string> link;
     callback link-pressed();
+    // a third, outlined button with the one-colour Plenty Connect logo (Join Plenty Connect, Plenty Core 0.11.0)
+    in property <string> third;
+    callback third-pressed();
+    // a card under the words (Use Plenty Connect?'s "What Clock syncs")
+    in property <string> card-title;
+    in property <[string]> card-lines;
     background: PlentyTheme.page;
     VerticalLayout {
         padding-top: PlentyTheme.inset-top + 24px;
@@ -970,6 +1012,14 @@ export component FirstOpen inherits Rectangle {
                 Text { text: root.title; color: PlentyTheme.text; font-size: 1.857rem; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; }
                 Text { text: root.body; color: PlentyTheme.quiet; font-size: 1.143rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; }
                 if root.tagline != "": Text { text: root.tagline; color: PlentyTheme.text-accent; font-size: 1.071rem; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                if root.card-title != "": Card {
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 4px;
+                        Text { text: root.card-title; color: PlentyTheme.text; font-size: 1.143rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                        for line in root.card-lines: Text { text: "· " + line; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-label: line; }
+                    }
+                }
                 for p in root.points: Card {
                     VerticalLayout {
                         padding: 16px;
@@ -984,6 +1034,7 @@ export component FirstOpen inherits Rectangle {
         }
         Button { label: root.main; main: true; clicked => { root.main-pressed(); } }
         if root.second != "": Button { label: root.second; clicked => { root.second-pressed(); } }
+        if root.third != "": Button { label: root.third; icon: @image-url("icons/plenty-connect.svg"); has-icon: true; clicked => { root.third-pressed(); } }
         if root.link != "": Rectangle {
             min-height: PlentyTheme.touch;
             accessible-role: AccessibleRole.button;
@@ -1022,6 +1073,14 @@ export component RecycleBin inherits Rectangle {
     in property <string> empty-label;
     in property <string> restore-label: "Bring it back";
     in property <[BinItem]> items;
+    // Plenty Core 0.11.0: the switch that turns the bin off (things then go for good), and Export the bin
+    in property <bool> use-bin: true;
+    in property <string> use-label: "Use the recycle bin";
+    in property <string> use-info;
+    in property <string> export-label: "Export the bin";
+    in property <image> icon: @image-url("icons/bin.svg");
+    callback use-toggled(bool);
+    callback export();
     callback go-back();
     callback empty();
     callback chosen(int);
@@ -1043,9 +1102,23 @@ export component RecycleBin inherits Rectangle {
                 Card {
                     VerticalLayout {
                         padding: 16px;
+                        spacing: 6px;
+                        HorizontalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 52px;
+                                height: 52px;
+                                border-radius: 16px;
+                                background: PlentyTheme.bar;
+                                Image { source: root.icon; colorize: PlentyTheme.on-bar; width: 28px; height: 28px; accessible-role: none; }
+                            }
+                        }
                         Text { text: root.title; color: PlentyTheme.text; font-size: 1.429rem; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; }
                         Text { text: root.explain; color: PlentyTheme.quiet; font-size: 1.071rem; horizontal-alignment: center; wrap: word-wrap; }
                     }
+                }
+                Card {
+                    SwitchRow { label: root.use-label; line: root.use-info; on: root.use-bin; toggled(on) => { root.use-toggled(on); } }
                 }
                 if root.items.length == 0: Card {
                     VerticalLayout {
@@ -1071,6 +1144,9 @@ export component RecycleBin inherits Rectangle {
                             }
                         }
                     }
+                }
+                if root.items.length > 0: Card {
+                    Row { label: root.export-label; opens: false; clicked => { root.export(); } }
                 }
                 if root.items.length > 0: Card {
                     Row { label: root.empty-label; danger: true; clicked => { root.empty(); } }
@@ -1556,3 +1632,48 @@ export component Stepper inherits HorizontalLayout {
     Text { text: root.value; color: PlentyTheme.text; font-size: 1.429rem; font-weight: 700; min-width: 40px; horizontal-alignment: center; vertical-alignment: center; accessible-role: AccessibleRole.text; accessible-label: root.label + ": " + root.value; }
     StepperButton { sign: "+"; spoken: root.more-label + ": " + root.label; clicked => { root.stepped(1); } }
 }
+
+// "Blocked for privacy" (Plenty Core 0.11.0, Standard 3.1.0 §8.12): shown once, after the person's first screenshot
+// was blanked by Android, with the Plenty Software logo, then "Allow screenshots in this app?".
+export component ScreenshotBlocked inherits Rectangle {
+    in property <string> title: "Blocked for privacy";
+    in property <string> body;
+    in property <string> question;
+    in property <string> question-body;
+    in property <string> allow: "Allow screenshots";
+    in property <string> keep-off: "Keep them off";
+    callback allowed();
+    callback kept-off();
+    background: PlentyTheme.page;
+    VerticalLayout {
+        padding-top: PlentyTheme.inset-top + 32px;
+        padding-bottom: PlentyTheme.inset-bottom + 16px;
+        padding-left: 20px;
+        padding-right: 20px;
+        spacing: 16px;
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: center;
+                spacing: 14px;
+                HorizontalLayout {
+                    alignment: center;
+                    Image { source: @image-url("icons/plenty-software.svg"); width: 96px; height: 96px; accessible-role: AccessibleRole.image; accessible-label: "Plenty Software"; }
+                }
+                Text { text: root.title; color: PlentyTheme.text; font-size: 1.857rem; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                Text { text: root.body; color: PlentyTheme.quiet; font-size: 1.143rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                Card {
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 6px;
+                        Text { text: root.question; color: PlentyTheme.text; font-size: 1.214rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                        Text { text: root.question-body; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                    }
+                }
+            }
+        }
+        Button { label: root.keep-off; main: true; clicked => { root.kept-off(); } }
+        Button { label: root.allow; clicked => { root.allowed(); } }
+    }
+}
+

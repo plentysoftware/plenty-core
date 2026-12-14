@@ -165,7 +165,7 @@ pub mod ids {
 }
 
 /// What the app has, for its main page (the Kotlin `SharedPages.main`'s choices).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct App {
     /// The app's name ("Plenty Notes").
     pub name: String,
@@ -203,6 +203,29 @@ pub struct App {
 fn w(k: &str) -> String {
     word(k).to_string()
 }
+
+/// The header card's icon for a page opened from the main page (its row's icon), or "" when it isn't one of them.
+/// [`crate::shared::Nav::header_icon`] uses it for pages reached by search. Plenty Core 0.11.0.
+///
+/// ```
+/// use plenty_ui::settings::{icon_for_page, ids, App};
+/// let app = App { name: "Plenty sample".into(), ..App::default() };
+/// assert_eq!(icon_for_page(&app, ids::PRIVACY), "lock");
+/// ```
+pub fn icon_for_page(app: &App, id: &str) -> String {
+    main(app)
+        .sections
+        .iter()
+        .flat_map(|s| &s.rows)
+        .find_map(|r| match r {
+            Row::Page { icon, page, .. } if page == id => Some((*icon).to_string()),
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
+/// Actions that open a screen of their own (shown with ›, as a page is).
+const OPENS_A_SCREEN: &[&str] = &["bin"];
 
 fn page(title: &str, icon: &'static str, id: &str) -> Row {
     Row::Page {
@@ -835,6 +858,20 @@ pub fn format(r: &Region, choices: &region::Choices, today: (i32, u32, u32)) -> 
                         money,
                         Value::Text(choices.currency.clone()),
                     ),
+                    choice(
+                        "plenty_core_thousands",
+                        "plenty_core_thousands_info",
+                        "plenty_format_thousands",
+                        vec![
+                            (Value::Text(String::new()), w("plenty_core_thousands_on")),
+                            (Value::Text("off".into()), w("plenty_core_thousands_off")),
+                        ],
+                        Value::Text(if choices.thousands == "off" {
+                            "off".into()
+                        } else {
+                            String::new()
+                        }),
+                    ),
                 ],
             ),
             section(
@@ -868,7 +905,9 @@ pub fn format(r: &Region, choices: &region::Choices, today: (i32, u32, u32)) -> 
 }
 
 /// Privacy and security: App lock, when it locks, hiding the app's screens; then the privacy promise.
-pub fn privacy(lock_on: bool, lock_after_ms: i64, hide_screens: bool) -> Page {
+/// Privacy and security (Standard 3.1.0 §8.12): App lock, Hide from screenshots, Going online (`online`: the app's
+/// switches for each website or service it reaches), and Our promise.
+pub fn privacy(lock_on: bool, lock_after_ms: i64, hide_screens: bool, online: &[Row]) -> Page {
     let mut rows = vec![Row::Action {
         title: w("plenty_app_lock"),
         info: Some(w("plenty_app_lock_info")),
@@ -910,6 +949,20 @@ pub fn privacy(lock_on: bool, lock_after_ms: i64, hide_screens: bool) -> Page {
         description: w("plenty_privacy_desc"),
         sections: vec![
             section(None, rows),
+            Section {
+                label: Some(w("plenty_core_going_online")),
+                rows: if online.is_empty() {
+                    vec![Row::Note {
+                        text: w("plenty_core_going_online_none"),
+                    }]
+                } else {
+                    let mut r = vec![Row::Note {
+                        text: w("plenty_core_going_online_info"),
+                    }];
+                    r.extend(online.iter().cloned());
+                    r
+                },
+            },
             section(
                 Some("plenty_privacy_promise_label"),
                 vec![Row::Note {
@@ -1130,7 +1183,22 @@ pub fn results(pages: &[Page], query: &str) -> Page {
 
 /// The Notifications page: the app's own rows, then Android's notification settings for this app (last).
 pub fn notifications(own: Vec<Section>, android: bool) -> Page {
-    let mut sections: Vec<Section> = own.into_iter().filter(|s| !s.rows.is_empty()).collect();
+    notifications_with(own, android, false)
+}
+
+/// Notifications, with the household note on top when the household's admins set the defaults in use
+/// (Standard 3.1.0 §8.8, Plenty Core 0.11.0).
+pub fn notifications_with(own: Vec<Section>, android: bool, household: bool) -> Page {
+    let mut sections: Vec<Section> = Vec::new();
+    if household {
+        sections.push(Section {
+            label: None,
+            rows: vec![Row::Note {
+                text: w("plenty_core_household_defaults_note"),
+            }],
+        });
+    }
+    sections.extend(own.into_iter().filter(|s| !s.rows.is_empty()));
     if sections.is_empty() && !android {
         sections.push(Section {
             label: None,
@@ -1669,7 +1737,12 @@ pub struct Backups {
     pub now: i64,
     /// The last backup's problem, in plain words.
     pub problem: Option<String>,
+    /// How many are kept in the folder (`plenty_backup::schedule::default_keep`: 7 a day, 4 a week, or the person's).
+    pub keep: usize,
 }
+
+/// How many backups the Keep row offers (the same as `plenty_backup::schedule::KEEP_CHOICES`).
+pub const BACKUP_KEEP_CHOICES: [usize; 7] = [2, 3, 4, 5, 7, 10, 14];
 
 /// The Backups page.
 pub fn backups(b: &Backups) -> Page {
@@ -1687,8 +1760,8 @@ pub fn backups(b: &Backups) -> Page {
             icon: None,
         },
         Row::Choice {
-            title: w("plenty_backups_every"),
-            info: Some(fill("plenty_backups_every_info", &["8"])),
+            title: w("plenty_core_backups_how_often"),
+            info: Some(fill("plenty_backups_every_info", &[&b.keep.to_string()])),
             key: "every",
             options: vec![
                 (Value::Text("OFF".into()), w("plenty_backups_off")),
@@ -1701,6 +1774,21 @@ pub fn backups(b: &Backups) -> Page {
                 "OFF".into()
             }),
         },
+        Row::Choice {
+            title: w("plenty_core_backups_keep"),
+            info: Some(w("plenty_core_backups_keep_info")),
+            key: "keep",
+            options: BACKUP_KEEP_CHOICES
+                .iter()
+                .map(|n| {
+                    (
+                        Value::Int(*n as i64),
+                        fill("plenty_core_backups_keep_value", &[&n.to_string()]),
+                    )
+                })
+                .collect(),
+            chosen: Value::Int(b.keep as i64),
+        },
         Row::Toggle {
             title: w("plenty_backup_password"),
             info: Some(w("plenty_backup_password_info")),
@@ -1712,7 +1800,7 @@ pub fn backups(b: &Backups) -> Page {
     if b.joined {
         rows.push(Row::Toggle {
             title: w("plenty_backups_to_connect"),
-            info: Some(w("plenty_backups_to_connect_info")),
+            info: Some(w("plenty_core_backups_connect_info")),
             key: "to_connect",
             on: b.to_connect,
             summary: None,
@@ -1804,8 +1892,22 @@ pub struct Connect {
     pub every: i64,
     /// What this app sends: (kind, its words, on).
     pub kinds: Vec<(String, String, bool)>,
+    /// What never leaves this phone, in the app's words ("Alarm sounds", "This phone's Home Assistant address"),
+    /// shown as the "Stays on this phone" note under What this app sends (Plenty Core 0.11.0); empty for none.
+    pub stays_here: Vec<String>,
     /// Another Plenty app here is joined: (your name, the household's name).
     pub welcome_back: Option<(String, String)>,
+}
+
+/// The "Stays on this phone" note, when there's anything to list.
+fn stays_note(stays: &[String]) -> Option<Row> {
+    if stays.is_empty() {
+        None
+    } else {
+        Some(Row::Note {
+            text: format!("{}: {}.", w("plenty_core_stays_here"), stays.join(", ")),
+        })
+    }
 }
 
 /// "5 minutes ago" (Android's own words for these are the phone's; these are close).
@@ -2065,6 +2167,7 @@ pub fn connect(c: &Connect) -> Page {
                     }
                     .with_kind(k)
                 })
+                .chain(stays_note(&c.stays_here))
                 .collect(),
         });
         sections.push(Section {
@@ -2167,6 +2270,8 @@ pub struct Shown {
     pub colour: u32,
     /// Its icon's name ([`crate::icons::svg`]), or "" for none.
     pub icon: String,
+    /// It opens a page or a screen of its own, so it shows › (Plenty Core 0.11.0: the Recycle bin too).
+    pub opens: bool,
 }
 
 impl Row {
@@ -2181,11 +2286,13 @@ impl Row {
             danger: false,
             colour: 0,
             icon: String::new(),
+            opens: false,
         };
         match self {
             Row::Page { icon, .. } => Shown {
                 kind: Kind::Page,
                 icon: icon.to_string(),
+                opens: true,
                 ..base
             },
             Row::Toggle { on, summary, .. } => Shown {
@@ -2203,12 +2310,14 @@ impl Row {
                 value,
                 danger,
                 icon,
+                id,
                 ..
             } => Shown {
                 kind: Kind::Action,
                 value: value.clone().unwrap_or_default(),
                 danger: *danger,
                 icon: icon.map(str::to_string).unwrap_or_default(),
+                opens: OPENS_A_SCREEN.contains(id),
                 ..base
             },
             Row::Colour { chosen, .. } => Shown {
@@ -2285,7 +2394,7 @@ mod tests {
             accessibility(&c, false),
             language(&rc, "AU"),
             format(&r, &rc, (2026, 12, 13)),
-            privacy(true, 50_000, false),
+            privacy(true, 50_000, false, &[]),
             about(&app(), "GPL-3.0", &["Slint"]),
             your_data(vec![]),
         ]
@@ -2429,8 +2538,21 @@ mod tests {
             waiting_for: None,
             every: 15,
             kinds: vec![("notes".into(), "Notes".into(), true)],
+            stays_here: vec!["The notes folder".into()],
             welcome_back: None,
         }
+    }
+
+    #[test]
+    fn stays_here_and_household_notes() {
+        let p = connect(&connect_state(true));
+        assert!(p.sections.iter().flat_map(|s| &s.rows).any(
+            |r| matches!(r, Row::Note { text } if text == "Stays on this phone: The notes folder.")
+        ));
+        let n = notifications_with(vec![], true, true);
+        assert!(
+            matches!(&n.sections[0].rows[0], Row::Note { text } if text.starts_with("These are the household's settings"))
+        );
     }
 
     #[test]
@@ -2628,7 +2750,12 @@ mod tests {
             last: 0,
             now: 0,
             problem: None,
+            keep: 7,
         });
+        assert!(b.sections[0]
+            .rows
+            .iter()
+            .any(|r| r.shown() == Some("The newest 7")));
         for r in b.sections.iter().flat_map(|s| &s.rows) {
             let s = r.shown_row();
             assert!(

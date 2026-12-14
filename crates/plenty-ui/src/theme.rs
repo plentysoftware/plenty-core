@@ -221,7 +221,7 @@ impl Theme {
             on_bar: on_colour(bar),
             accent,
             on_accent: on_colour(accent),
-            text_accent: readable_accent(button, page, c.high_contrast),
+            text_accent: readable_text_accent(button, page, card_on(page, dark), c.high_contrast),
             corner,
             space,
             text_size,
@@ -303,6 +303,38 @@ pub fn readable_accent(accent: u32, page: u32, high_contrast: bool) -> u32 {
     let mut step = 0;
     while contrast(c, page) < needed && step < 20 {
         c = mix(c, towards, 0.08);
+        step += 1;
+    }
+    c
+}
+
+/// The card colour a theme draws on its page (true black's cards, dark's, light's white), as the glue sets it.
+pub fn card_on(page: u32, dark: bool) -> u32 {
+    if dark {
+        if page & 0xFFFFFF == 0 {
+            0x1C1C1E
+        } else {
+            0x1B2433
+        }
+    } else {
+        WHITE
+    }
+}
+
+/// The accent as text (values, links, outlined buttons, section words) on both the page and its cards: lightened or
+/// darkened until it reads at 4.5:1 on each (7:1 with high contrast), Standard 3.1.0 §5.3 (Plenty Core 0.11.0).
+/// Filled buttons keep the accent itself.
+pub fn readable_text_accent(accent: u32, page: u32, card: u32, high_contrast: bool) -> u32 {
+    let needed = if high_contrast { 7.0 } else { 4.5 };
+    let towards = if luminance(page) > 0.5 {
+        BLACK_C
+    } else {
+        WHITE
+    };
+    let mut c = accent & 0xFFFFFF;
+    let mut step = 0;
+    while (contrast(c, page) < needed || contrast(c, card) < needed) && step < 30 {
+        c = mix(c, towards, 0.06);
         step += 1;
     }
     c
@@ -393,6 +425,22 @@ mod tests {
         }
         let t = Theme::from(&Choices::default(), false);
         assert!(contrast(t.hint_on(0xFFFFFF), 0xFFFFFF) >= 4.5);
+    }
+
+    #[test]
+    fn accent_text_reads_at_four_and_a_half_on_page_and_card() {
+        // Files' green and Plants' terracotta failed 4.5:1 as text on true black (their handovers)
+        for accent in [0x1E6B47, 0xB04F2C, 0x2F5D50, 0x6E1F33] {
+            for (page, dark) in [(BLACK_C, true), (DARK_PAGE, true), (LIGHT_PAGE, false)] {
+                let card = card_on(page, dark);
+                let t = readable_text_accent(accent, page, card, false);
+                assert!(contrast(t, page) >= 4.5, "{accent:06x} on {page:06x}");
+                assert!(contrast(t, card) >= 4.5, "{accent:06x} on card {card:06x}");
+            }
+        }
+        let t = Theme::for_app(&Choices::default(), true, 0x8A5A14, 0x1E6B47);
+        assert!(contrast(t.text_accent, t.page) >= 4.5);
+        assert_eq!(t.accent, 0x1E6B47, "the filled buttons keep the accent");
     }
 
     #[test]

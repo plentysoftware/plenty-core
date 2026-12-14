@@ -105,6 +105,7 @@ pub fn state(p: &Phone, sync_now: settings::SyncNow, last: i64) -> settings::Con
         waiting_for: None,
         every: 15,
         kinds: vec![("things".into(), "Things".into(), true)],
+        stays_here: vec!["This phone's own folder".into()],
         welcome_back: None,
     }
 }

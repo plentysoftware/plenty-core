@@ -19,19 +19,27 @@ fn all() -> &'static BTreeMap<String, String> {
     static W: OnceLock<BTreeMap<String, String>> = OnceLock::new();
     W.get_or_init(|| {
         let mut all = read(EN);
-        // the newer words only add: a Kotlin word is never replaced
+        // the newer words add; a Kotlin word is replaced only by a family decision in core.json's "replaces"
+        // (Standard 3.1.0 §7: "device" in pairing, Transfer and sending), so en.json stays exactly the Kotlin's
         for (k, v) in read(CORE) {
             all.entry(k).or_insert(v);
+        }
+        for (k, v) in read_key(CORE, "replaces") {
+            all.insert(k, v);
         }
         all
     })
 }
 
 fn read(text: &str) -> BTreeMap<String, String> {
+    read_key(text, "words")
+}
+
+fn read_key(text: &str, key: &str) -> BTreeMap<String, String> {
     serde_json::from_str::<serde_json::Value>(text)
         .ok()
         .and_then(|v| {
-            v.get("words").and_then(|w| w.as_object()).map(|m| {
+            v.get(key).and_then(|w| w.as_object()).map(|m| {
                 m.iter()
                     .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string())))
                     .collect()
@@ -95,6 +103,20 @@ pub fn fill(name: &str, args: &[&str]) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod device_words {
+    use super::*;
+    #[test]
+    fn pairing_and_sending_say_device() {
+        assert_eq!(word("plenty_sync_pair"), "Pair a device");
+        assert_eq!(word("plenty_move_nearby"), "Send to a device nearby");
+        assert_eq!(word("plenty_sync_waiting"), "Waiting for the other device…");
+        assert_eq!(word("plenty_sync_phone"), "Sync with another device");
+        // a word about this phone itself is left as it is
+        assert!(word("plenty_sync_no_wifi").starts_with("This phone isn't on Wi-Fi"));
+    }
 }
 
 #[cfg(test)]

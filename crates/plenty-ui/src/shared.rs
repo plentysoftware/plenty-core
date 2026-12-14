@@ -26,7 +26,7 @@ use crate::settings::{self, ids, App, Kind, Page, Row, Section, Value};
 use crate::theme::Choices;
 
 /// The shared settings.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Shared {
     /// Look and accessibility.
     pub choices: Choices,
@@ -34,8 +34,26 @@ pub struct Shared {
     pub region: region::Choices,
     /// `show_checkmarks_on_switches`.
     pub switch_marks: bool,
-    /// `plenty_secure_screen`: hide the app's screens from the recent apps view and screenshots.
+    /// `plenty_secure_screen`: hide the app's screens from the recent apps view and screenshots. On in every app
+    /// until the person has been asked once (Standard 3.1.0 §8.12; Declan, 14 December 2026).
     pub hide_screens: bool,
+    /// `plenty_screenshots_asked`: the one-time "Allow screenshots in this app?" has been answered.
+    pub screenshots_asked: bool,
+    /// `plenty_use_recycle_bin`: deleted things wait 30 days in the bin (on), or go straight away (off).
+    pub use_bin: bool,
+}
+
+impl Default for Shared {
+    fn default() -> Self {
+        Shared {
+            choices: Choices::default(),
+            region: region::Choices::default(),
+            switch_marks: false,
+            hide_screens: true,
+            screenshots_asked: false,
+            use_bin: true,
+        }
+    }
 }
 
 impl Shared {
@@ -77,6 +95,8 @@ impl Shared {
             "plenty_long_messages" => c.long_messages = on,
             "show_checkmarks_on_switches" => self.switch_marks = on,
             "plenty_secure_screen" => self.hide_screens = on,
+            "plenty_screenshots_asked" => self.screenshots_asked = on,
+            "plenty_use_recycle_bin" => self.use_bin = on,
             "plenty_region_country" => self.region.country = text(v),
             "plenty_region_units" => self.region.units = text(v),
             "plenty_format_temperature" => self.region.temperature = text(v),
@@ -84,6 +104,7 @@ impl Shared {
             "plenty_region_date" => self.region.date = text(v),
             "plenty_region_hours" => self.region.hours = text(v),
             "plenty_region_week" => self.region.week = text(v),
+            "plenty_format_thousands" => self.region.thousands = text(v),
             _ => return false,
         }
         true
@@ -102,7 +123,23 @@ impl Shared {
             };
             s.set(k, &value);
         }
+        // until the person has answered the question once, screenshots are off, an older app's choice included
+        if !s.screenshots_asked {
+            s.hide_screens = true;
+        }
         s
+    }
+
+    /// Whether to ask "Allow screenshots in this app?" now: the person tried one (Android 14 and newer say so) or
+    /// opened Privacy and security (older phones), and hasn't been asked yet.
+    pub fn ask_about_screenshots(&self) -> bool {
+        !self.screenshots_asked && self.hide_screens
+    }
+
+    /// The person's answer to the one-time question: allow screenshots, or keep them off.
+    pub fn answer_screenshots(&mut self, allow: bool) {
+        self.screenshots_asked = true;
+        self.hide_screens = !allow;
     }
 
     /// As the shared settings file's values, with the Kotlin apps' keys and kinds (colours as Android's ARGB ints).
@@ -143,6 +180,8 @@ impl Shared {
         put("plenty_long_messages", c.long_messages.into());
         put("show_checkmarks_on_switches", self.switch_marks.into());
         put("plenty_secure_screen", self.hide_screens.into());
+        put("plenty_screenshots_asked", self.screenshots_asked.into());
+        put("plenty_use_recycle_bin", self.use_bin.into());
         let r = &self.region;
         for (k, v) in [
             ("plenty_region_country", &r.country),
@@ -152,6 +191,7 @@ impl Shared {
             ("plenty_region_date", &r.date),
             ("plenty_region_hours", &r.hours),
             ("plenty_region_week", &r.week),
+            ("plenty_format_thousands", &r.thousands),
         ] {
             if !v.is_empty() {
                 put(k, Json::String(v.clone()));
@@ -184,6 +224,9 @@ pub struct Ctx {
     pub your_data: Vec<Section>,
     /// App lock: on, and Lock after (ms), for Privacy and security (plenty_ui::lock).
     pub lock: (bool, i64),
+    /// Going online (Plenty Core 0.11.0): every website or service the app reaches, each a switch row (its key the
+    /// app's own setting) with what it's for; empty for an app that never goes online.
+    pub online: Vec<Row>,
 }
 
 /// Which Settings page is open, the search, and the choice being made.
@@ -196,6 +239,9 @@ pub struct Nav {
     /// The choice row a dialog is open for: its key and its options' values.
     pub choosing: Option<(String, Vec<Value>)>,
 }
+
+/// What [`Nav::header_icon`] gives on the main page: the header card shows the app's own icon.
+pub const HEADER_APP_ICON: &str = "app";
 
 /// The shared pages search goes through.
 const SEARCHED: [&str; 8] = [
@@ -259,6 +305,33 @@ impl Nav {
         self.build(id, s, cx, own)
     }
 
+    /// The icon for the page on top's header card (Plenty Core 0.11.0): the name of the row icon that opened it,
+    /// [`HEADER_APP_ICON`] on the main page (the app's own icon), or "" while searching.
+    pub fn header_icon(&self, s: &Shared, cx: &Ctx, own: &dyn Fn(&str) -> Option<Page>) -> String {
+        if !self.query.trim().is_empty() {
+            return String::new();
+        }
+        let Some(id) = self.stack.last() else {
+            return HEADER_APP_ICON.to_string();
+        };
+        let parent = if self.stack.len() >= 2 {
+            self.stack
+                .get(self.stack.len() - 2)
+                .map_or(settings::ids::MAIN, String::as_str)
+        } else {
+            settings::ids::MAIN
+        };
+        self.build(parent, s, cx, own)
+            .sections
+            .iter()
+            .flat_map(|sec| &sec.rows)
+            .find_map(|r| match r {
+                Row::Page { icon, page, .. } if page == id => Some((*icon).to_string()),
+                _ => None,
+            })
+            .unwrap_or_else(|| settings::icon_for_page(&cx.app, id))
+    }
+
     fn build(&self, id: &str, s: &Shared, cx: &Ctx, own: &dyn Fn(&str) -> Option<Page>) -> Page {
         if let Some(p) = own(id) {
             return p;
@@ -278,7 +351,7 @@ impl Nav {
                 &s.region,
                 cx.today,
             ),
-            ids::PRIVACY => settings::privacy(cx.lock.0, cx.lock.1, s.hide_screens),
+            ids::PRIVACY => settings::privacy(cx.lock.0, cx.lock.1, s.hide_screens, &cx.online),
             ids::ABOUT => {
                 let credits: Vec<&str> = cx.credits.iter().map(String::as_str).collect();
                 settings::about(&cx.app, &cx.licence, &credits)
@@ -406,7 +479,33 @@ mod tests {
             internet: false,
             your_data: vec![],
             lock: (false, 0),
+            online: vec![],
         }
+    }
+
+    #[test]
+    fn screenshots_start_off_and_are_asked_about_once() {
+        let s = Shared::default();
+        assert!(s.hide_screens && s.ask_about_screenshots());
+        // an older app's "off" still starts hidden until the question is answered
+        let mut p = Map::new();
+        p.insert("plenty_secure_screen".into(), Json::Bool(false));
+        let mut s = Shared::from_prefs(&p);
+        assert!(s.hide_screens);
+        s.answer_screenshots(true);
+        assert!(!s.hide_screens && !s.ask_about_screenshots());
+        let back = Shared::from_prefs(&s.to_prefs());
+        assert!(!back.hide_screens, "the answer is kept");
+    }
+
+    #[test]
+    fn header_icons_follow_the_row_that_opened_the_page() {
+        let s = Shared::default();
+        let mut nav = Nav::default();
+        let own = |_: &str| -> Option<Page> { None };
+        assert_eq!(nav.header_icon(&s, &cx(), &own), HEADER_APP_ICON);
+        nav.open(ids::PRIVACY);
+        assert_eq!(nav.header_icon(&s, &cx(), &own), "lock");
     }
 
     #[test]
