@@ -1,6 +1,7 @@
 // Writes Plenty Core's test vectors from today's Node server code (guide §13).
 //
 //   node tools/make-vectors/node/make.mjs <path to plenty-connect>            write vectors/<folder>/node.json
+//   node tools/make-vectors/node/make.mjs <path to plenty-connect> --only atrest   write just that folder
 //   node tools/make-vectors/node/make.mjs <path to plenty-connect> --check    check every vector (Node's and
 //                                                                             Kotlin's) against today's Node code
 //
@@ -24,6 +25,8 @@ if (!connectArg) {
 }
 const CONNECT = resolve(connectArg);
 const CHECK = flags.includes('--check');
+// --only <folder>: write just that folder (the others keep their recorded random values)
+const ONLY = flags.includes('--only') ? flags[flags.indexOf('--only') + 1] : null;
 const load = (rel) => import(pathToFileURL(join(CONNECT, rel)).href);
 
 const box = await load('src/box.mjs');
@@ -33,6 +36,7 @@ const { makeErrors, checkErrors } = await import('./errors.mjs');
 const shareMod = await import('./share.mjs');
 const formats = await import('./formats.mjs');
 const backupMod = await import('./backup.mjs');
+const atRestMod = await import('./atrest.mjs');
 
 const b64u = (b) => Buffer.from(b).toString('base64url');
 const unb64u = (s) => Buffer.from(s, 'base64url');
@@ -293,6 +297,7 @@ const FOLDERS = {
   'mail-settings': { phoneOnly: true, check: (v, label) => formats.checkMailSettings(v, label) },
   backup: { serverOnly: true, make: () => backupMod.makeBackup(CONNECT, source), check: (v, label) => backupMod.checkBackup(v, label, CONNECT) },
   ids: { serverOnly: true, make: () => shareMod.makeIds(CONNECT, source), check: (v, label) => shareMod.checkIds(v, label, CONNECT) },
+  atrest: { serverOnly: true, make: () => atRestMod.makeAtRest(store, source), check: (v, label) => atRestMod.checkAtRest(v, label, store) },
 };
 
 if (CHECK) {
@@ -325,11 +330,12 @@ if (CHECK) {
 } else {
   for (const [folder, f] of Object.entries(FOLDERS)) {
     if (f.phoneOnly) continue; // only phones write these: Kotlin's files are the vectors, Node checks them
+    if (ONLY && folder !== ONLY) continue;
     const v = await f.make();
     writeJson(join(VECTORS, folder, 'node.json'), v);
     console.log(`wrote vectors/${folder}/node.json`);
   }
   // a fresh copy must check, or something is wrong with the writer itself
-  for (const [folder, f] of Object.entries(FOLDERS)) if (!f.phoneOnly) await f.check(readJson(join(VECTORS, folder, 'node.json')), folder);
+  for (const [folder, f] of Object.entries(FOLDERS)) if (!f.phoneOnly && (!ONLY || folder === ONLY)) await f.check(readJson(join(VECTORS, folder, 'node.json')), folder);
   console.log('Every new vector checks against Node.');
 }
