@@ -35,9 +35,10 @@ pub trait Store: Send + Sync {
     fn include(&self, _collection: &str, _local: &str, _data: &Map<String, Value>) -> bool {
         true
     }
-    /// When it changed, if the app knows.
-    fn changed_of(&self, _collection: &str, _data: &Map<String, Value>) -> Option<i64> {
-        None
+    /// When it changed, if the app knows. Default (as the Kotlin `PlentySyncSource.changedOf`): its `changed`,
+    /// `updated` or `modified` field, the first that's a number above 0.
+    fn changed_of(&self, _collection: &str, data: &Map<String, Value>) -> Option<i64> {
+        changed_field(data)
     }
     /// The id other phones already know it by, if any.
     fn shared_id_of(
@@ -69,6 +70,14 @@ pub trait Store: Send + Sync {
     fn save_file(&self, _collection: &str, _file: &FileRef, _path: &std::path::Path) -> bool {
         false
     }
+}
+
+/// A record's `changed`, `updated` or `modified` number (the first there that's a whole number), when above 0.
+pub fn changed_field(data: &Map<String, Value>) -> Option<i64> {
+    ["changed", "updated", "modified"]
+        .iter()
+        .find_map(|k| data.get(*k).and_then(Value::as_i64))
+        .filter(|&t| t > 0)
 }
 
 fn is_container(d: &Map<String, Value>) -> bool {
