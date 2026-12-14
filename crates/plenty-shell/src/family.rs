@@ -340,6 +340,62 @@ pub extern "system" fn Java_org_plentysoftware_shell_PlentyFamily_answer<'a>(
         .unwrap_or(none)
 }
 
+/// Reads another Plenty app's shared list (a read-only provider behind the signature permission
+/// `org.plentysoftware.permission.SHARE_TODAY`: Plenty Weather's `content://org.plentysoftware.weather.today/today`,
+/// Plenty To Do's `content://org.plentysoftware.todo.today/due`), each row as (column, its value as words), at most
+/// `max_rows` rows. `None` when the app isn't there, doesn't share it, or won't let this app read it (another key);
+/// never a crash. The app's manifest uses the permission and lists the provider under `<queries>`.
+pub fn read_shared(
+    phone: &Phone,
+    address: &str,
+    max_rows: usize,
+) -> Option<Vec<Vec<(String, String)>>> {
+    if !address.starts_with("content://org.plentysoftware.") {
+        return None;
+    }
+    phone
+        .with("another app's list couldn't be read", |env, c| {
+            Ok(quiet(env, |env| {
+                let a = env.new_string(address)?;
+                let uri = env.call_static_method("android/net/Uri", "parse", "(Ljava/lang/String;)Landroid/net/Uri;", &[JValue::Object(&a)])?.l()?;
+                let cr = env.call_method(c, "getContentResolver", "()Landroid/content/ContentResolver;", &[])?.l()?;
+                let none = JObject::null();
+                let cur = env
+                    .call_method(&cr, "query", "(Landroid/net/Uri;[Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Landroid/database/Cursor;", &[JValue::Object(&uri), JValue::Object(&none), JValue::Object(&none), JValue::Object(&none), JValue::Object(&none)])?
+                    .l()?;
+                if cur.is_null() {
+                    return Ok(None);
+                }
+                let names = JObjectArray::from(env.call_method(&cur, "getColumnNames", "()[Ljava/lang/String;", &[])?.l()?);
+                let n = env.get_array_length(&names)?;
+                let mut cols = Vec::new();
+                for i in 0..n {
+                    let o = env.get_object_array_element(&names, i)?;
+                    cols.push(string(env, &o).unwrap_or_default());
+                }
+                let mut rows = Vec::new();
+                while rows.len() < max_rows && env.call_method(&cur, "moveToNext", "()Z", &[])?.z()? {
+                    let mut row = Vec::new();
+                    for (i, name) in (0..).zip(cols.iter()) {
+                        // a column that isn't words (a blob) is left out
+                        let got = quiet(env, |env| env.call_method(&cur, "getString", "(I)Ljava/lang/String;", &[JValue::Int(i)])?.l());
+                        if let Some(o) = got {
+                            if let Some(v) = string(env, &o) {
+                                row.push((name.clone(), v.chars().take(1000).collect()));
+                            }
+                        }
+                    }
+                    rows.push(row);
+                }
+                env.call_method(&cur, "close", "()V", &[])?;
+                Ok(Some(rows))
+            })
+            .flatten())
+        })
+        .ok()
+        .flatten()
+}
+
 /// Asks the app `pkg` through its door; `None` when it has no door (an older version) or isn't there.
 pub fn ask(
     phone: &Phone,

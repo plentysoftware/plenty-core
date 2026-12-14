@@ -83,6 +83,35 @@ fn renamed(data: &Value, moved: &BTreeMap<String, String>) -> Value {
     Value::Object(out)
 }
 
+/// Brings a Kotlin app's restore notes across (its `plenty_connect_restore` preferences, each as
+/// `plenty_store::takeover::Pref::plain` gives it): `own_…` done becomes "1", `done_…` the list of old installs
+/// already taken back. So a takeover never takes back again what the old app already did. Returns how many came.
+pub fn take_over(
+    ledger: &dyn plenty_model::source::Ledger,
+    old: &BTreeMap<String, Value>,
+) -> Result<usize, SyncError> {
+    let mut n = 0;
+    for (k, v) in old {
+        let text = if k.starts_with("own_") {
+            if v.as_bool() != Some(true) {
+                continue;
+            }
+            "1".to_string()
+        } else if k.starts_with("done_") {
+            let Some(list) = v.as_array() else { continue };
+            let list: Vec<&str> = list.iter().filter_map(Value::as_str).collect();
+            serde_json::to_string(&list).unwrap_or_else(|_| "[]".into())
+        } else {
+            continue;
+        };
+        ledger
+            .put(&format!("connect.restore.{k}"), &text)
+            .map_err(SyncError::store)?;
+        n += 1;
+    }
+    Ok(n)
+}
+
 impl Client {
     /// Whether [Client::restore] has anything to do.
     pub fn restore_needed(&self, app: &dyn RestoreApp) -> bool {
