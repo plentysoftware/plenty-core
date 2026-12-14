@@ -561,6 +561,18 @@ mod android {
         })
     }
 
+    /// Whether Android handed the open screen a new intent since this was last asked (a shop's page or files shared
+    /// to the app while it was already open; the app's screen must be `PlentyActivity`, which keeps the new intent):
+    /// then [`opened_at`], [`opened_text`] and [`opened_link`] read the new one. Asking forgets it.
+    pub fn took_new_intent(phone: &Phone) -> bool {
+        phone
+            .with("the new intent couldn't be checked", |env, c| {
+                let a = crate::phone::class(env, c, "org.plentysoftware.shell.PlentyActivity")?;
+                env.call_static_method(&a, "takeFresh", "()Z", &[])?.z()
+            })
+            .unwrap_or(false)
+    }
+
     /// The Quick Settings tile's line under its name (Clock: the next alarm; empty for none). Kept, so the tile
     /// shows it whenever it's pulled down.
     pub fn set_tile(phone: &Phone, line: &str) -> Result<(), String> {
@@ -634,7 +646,7 @@ mod android {
 #[cfg(target_os = "android")]
 pub use android::{
     can_pin, opened_action, opened_at, opened_link, opened_text, provider_of, refresh, refresh_all,
-    request_pin, set_shortcuts, set_tile,
+    request_pin, set_shortcuts, set_tile, took_new_intent,
 };
 
 #[cfg(test)]

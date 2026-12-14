@@ -1,15 +1,35 @@
 package org.plentysoftware.shell;
 
 import android.app.NativeActivity;
+import android.content.Intent;
 import android.view.KeyEvent;
 
 /**
  * The app's own screen (Android's NativeActivity, where Rust draws), with one addition: while the shell's ring service
  * is ringing, the volume keys go to the app's Rust (as on the plain ringing screen, PlentyRingScreen), so the app's own
- * ringing screen does what its Volume buttons setting says. At any other time they're Android's. No logic here
- * (docs/SHELL.md "PlentyActivity").
+ * ringing screen does what its Volume buttons setting says. At any other time they're Android's. And a new intent
+ * handed to the open screen (a page or files shared to an app that's already open: the screen is single-task) is kept
+ * as the screen's intent, which plain NativeActivity drops, and noted for Rust (widget::took_new_intent). No logic
+ * here (docs/SHELL.md "PlentyActivity").
  */
 public class PlentyActivity extends NativeActivity {
+    /** A new intent came since Rust last asked. */
+    private static volatile boolean fresh;
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        fresh = true;
+    }
+
+    /** Whether a new intent came since the last ask; asking forgets it. */
+    public static boolean takeFresh() {
+        boolean was = fresh;
+        fresh = false;
+        return was;
+    }
+
     /** A volume key pressed while ringing: its letting go is the app's too (the ring may have stopped by then). */
     private boolean taken;
 
