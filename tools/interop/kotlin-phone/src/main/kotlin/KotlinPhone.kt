@@ -3,6 +3,11 @@
 //   plenty-kotlin-phone initiate <port> <appKey b64u> <pairId> <work dir>     connects, starts one round
 //   plenty-kotlin-phone pair-show <port> <secret b64u> <work dir>             shows a code: answers the scanning phone
 //   plenty-kotlin-phone folder <folder> <password> <work dir>                 reads and writes a folder-sync file
+// A Kotlin Clock 0.20.4 phone (ClockPhoneSync's rules: collection "alarms", ids kept, the settings record), kept in
+// <work dir> between runs, for checking a Rust Clock on a real phone over the Wi-Fi or a shared folder:
+//   plenty-kotlin-phone clock-pair-scan <link> <work dir>                    scans a Rust Clock's pairing code
+//   plenty-kotlin-phone clock-round <host:port> <work dir>                   one round with the paired Clock
+//   plenty-kotlin-phone clock-folder <folder> <password> <work dir>          reads the folder's Clock files, writes its own
 // Records: "notes" with k1 {title: "From Kotlin"} and a photo it holds; prints {"notes": {...}, "files": [...]}.
 import kotlinx.serialization.json.*
 import org.plentysoftware.sync.*
@@ -55,8 +60,92 @@ fun report(p: Phone, extra: JsonObject = JsonObject(emptyMap())) {
     })
 }
 
+/** A Kotlin Clock phone's records, kept as JSON in its work dir (an alarm of its own to start with). */
+class ClockPhone(val dir: File) : SyncCore.Store {
+    val file = File(dir, "alarms.json")
+    val items: MutableMap<String, JsonObject> = if (file.exists()) Json.parseToJsonElement(file.readText()).jsonObject.mapValues { it.value.jsonObject }.toMutableMap()
+        else linkedMapOf("kotlin-alarm-1" to buildJsonObject {
+            put("kind", "alarm"); put("hour", 5); put("minute", 45); put("days", JsonArray(listOf(1, 2, 3, 4, 5).map { JsonPrimitive(it) }))
+            put("label", "From Kotlin Clock"); put("on", true); put("type", "standard")
+        }, "settings" to buildJsonObject { put("kind", "settings"); put("values", buildJsonObject { put("snooze", 9) }) })
+    fun save() { dir.mkdirs(); file.writeText(JsonObject(items).toString()) }
+    override fun records(collection: String) = items.toMap()
+    override fun sharedIdOf(collection: String, localId: String, data: JsonObject) = localId
+    override fun changedOf(collection: String, data: JsonObject): Long? =
+        listOf("changed", "updated", "modified").firstNotNullOfOrNull { (data[it] as? JsonPrimitive)?.takeIf { p -> !p.isString }?.longOrNull }?.takeIf { it > 0 }
+    override fun write(collection: String, localId: String?, data: JsonObject): String? {
+        if ((data["kind"] as? JsonPrimitive)?.contentOrNull == "settings") { items["settings"] = data; return "settings" }
+        val id = localId ?: java.util.UUID.randomUUID().toString()
+        items[id] = data
+        return id
+    }
+    override fun delete(collection: String, localId: String) { if (localId != "settings") items.remove(localId) }
+}
+
+fun clockCore(work: File): Pair<ClockPhone, SyncCore> {
+    val p = ClockPhone(work)
+    val lf = File(work, "ledger.json")
+    val ledger = if (lf.exists()) SyncLedger.fromJson(Json.parseToJsonElement(lf.readText()).jsonObject) else SyncLedger("kotlinClock01")
+    val core = SyncCore(ledger, listOf("alarms"), SyncLedger.REFS, p, null)
+    core.scan(System.currentTimeMillis())
+    return p to core
+}
+
+fun clockSave(work: File, p: ClockPhone, core: SyncCore) {
+    p.save()
+    File(work, "ledger.json").writeText(core.ledger.toJson().toString())
+}
+
 fun main(args: Array<String>) {
     when (args[0]) {
+        "clock-pair-scan" -> {
+            val work = File(args[2]).apply { mkdirs() }
+            val offer = SyncWire.parseOffer(args[1]) { true } ?: error("not a pairing code")
+            Socket(offer.host, offer.port).use { s ->
+                s.soTimeout = 180_000
+                val pairing = SyncWire.pairAsk(s.getInputStream(), s.getOutputStream(), offer, "kotlinClock01", "Kotlin Clock 0.20.4")
+                println(buildJsonObject { put("code", pairing.code); put("peer_name", pairing.peerName) }); System.out.flush()
+                val ok = pairing.confirm(true)
+                File(work, "pair.json").writeText(buildJsonObject {
+                    put("id", SyncCrypto.pairId(pairing.root)); put("root", SyncCrypto.b64u(pairing.root)); put("side", pairing.side); put("peer", pairing.peer); put("host", offer.host)
+                }.toString())
+                println(buildJsonObject { put("ok", ok); put("id", SyncCrypto.pairId(pairing.root)) })
+            }
+        }
+        "clock-round" -> {
+            val work = File(args[2])
+            val pair = Json.parseToJsonElement(File(work, "pair.json").readText()).jsonObject
+            val root = SyncCrypto.unb64u(pair["root"]!!.jsonPrimitive.content)!!
+            val link = SyncWire.Link(pair["id"]!!.jsonPrimitive.content, SyncCrypto.appKey(root, "clock"))
+            val (p, core) = clockCore(work)
+            val (host, port) = args[1].substringBeforeLast(':') to args[1].substringAfterLast(':').toInt()
+            Socket(host, port).use {
+                it.soTimeout = 20_000
+                val r = SyncWire.initiate(it.getInputStream(), it.getOutputStream(), link, side(core))
+                clockSave(work, p, core)
+                println(buildJsonObject { put("alarms", JsonObject(p.items)); put("sent", r.sent); put("received", r.received) })
+            }
+        }
+        "clock-folder" -> {
+            val folder = File(args[1])
+            val pw = args[2].toCharArray()
+            val work = File(args[3]).apply { mkdirs() }
+            val (p, core) = clockCore(work)
+            val keys = SyncFolderFile.Keys { salt, rounds -> SyncCrypto.passwordKey(pw, salt, rounds) }
+            var read = 0
+            folder.listFiles()?.forEach { f ->
+                val phone = SyncFolderFile.phoneOf("clock", f.name) ?: return@forEach
+                if (phone == "kotlinClock01") return@forEach
+                val c = SyncFolderFile.decode(f.readBytes(), keys, allowPlain = false)
+                if (c.app == "clock" && c.phone == phone && core.take(phone, c.items)) read++
+            }
+            val salt = SyncCrypto.random(16)
+            val key = SyncCrypto.passwordKey(pw, salt, SyncCrypto.FOLDER_ROUNDS)
+            File(folder, SyncFolderFile.fileName("clock", "kotlinClock01")).writeBytes(
+                SyncFolderFile.encode(SyncFolderFile.Content("clock", "kotlinClock01", "Kotlin Clock 0.20.4", System.currentTimeMillis(), core.snapshot()), key, salt))
+            clockSave(work, p, core)
+            println(buildJsonObject { put("alarms", JsonObject(p.items)); put("read", read) })
+        }
         "respond", "initiate" -> {
             val port = args[1].toInt()
             val link = SyncWire.Link(args[3], SyncCrypto.unb64u(args[2])!!)

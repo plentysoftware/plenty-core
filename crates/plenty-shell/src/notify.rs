@@ -104,9 +104,52 @@ fn icon(env: &mut JNIEnv<'_>, c: &JObject<'_>) -> jni::errors::Result<i32> {
         .i()
 }
 
+/// A notification with more to it than a [`Note`] (Plenty Clock's timers, stopwatch and "Are you awake?"): it can stay
+/// until taken away, count down or up by itself, open the app at a place, go by itself after a while, fill the screen
+/// (a full-screen notification, for something that can't wait), and stay quiet.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Notice {
+    /// The app's own number for it: showing the same number again replaces it.
+    pub id: i32,
+    /// Its channel.
+    pub channel: String,
+    /// Its title.
+    pub title: String,
+    /// Its words.
+    pub text: String,
+    /// Up to three buttons, each (its id, its words), coming back to the app's `plenty_notification_action`.
+    pub actions: Vec<(String, String)>,
+    /// It stays until the app takes it away (a timer running); else a tap takes it away.
+    pub ongoing: bool,
+    /// A clock in it that keeps time by itself: (the moment, in ms since 1970, counting down to it if `true`, else
+    /// up from it).
+    pub clock: Option<(i64, bool)>,
+    /// The place in the app a tap opens (`plenty_open`, as a widget's): empty for the app as it was.
+    pub open: String,
+    /// It goes by itself after this many ms (0: it stays).
+    pub timeout_ms: i64,
+    /// It fills the screen, over the lock screen too, opening the app at `open` (a full-screen notification).
+    pub full_screen: bool,
+    /// No sound or buzz, even on a channel that has them.
+    pub silent: bool,
+}
+
+impl From<&Note> for Notice {
+    fn from(n: &Note) -> Notice {
+        Notice {
+            id: n.id,
+            channel: n.channel.clone(),
+            title: n.title.clone(),
+            text: n.text.clone(),
+            actions: n.actions.clone(),
+            ..Notice::default()
+        }
+    }
+}
+
 /// Shows a notification; tapping it opens the app.
 pub fn show(phone: &Phone, note: &Note) -> Result<(), String> {
-    show_at(phone, note, None, &[])
+    show_notice(phone, &Notice::from(note))
 }
 
 /// An intent that opens the app at `place` (read with `widget::opened_at`), told apart by `tag` so Android keeps each
@@ -187,6 +230,25 @@ pub fn show_at(
     tap: Option<&str>,
     opens: &[(&str, &str)],
 ) -> Result<(), String> {
+    let mut notice = Notice::from(note);
+    notice.open = tap.unwrap_or_default().to_string();
+    show_with(phone, &notice, opens, true)
+}
+
+/// Shows a [`Notice`].
+pub fn show_notice(phone: &Phone, note: &Notice) -> Result<(), String> {
+    show_with(phone, note, &[], false)
+}
+
+/// Shows a [`Notice`] with `opens` buttons (see [`show_at`]); with `fresh`, a tap at a place opens the app afresh
+/// there (Weather's way), else at its place in the screen it was on (Clock's and To Do's way).
+fn show_with(
+    phone: &Phone,
+    note: &Notice,
+    opens: &[(&str, &str)],
+    fresh: bool,
+) -> Result<(), String> {
+    let sdk = crate::phone::sdk(phone);
     phone.with("the notification couldn't be shown", |env, c| {
         let nm = manager(env, c)?;
         let ch = env.new_string(&note.channel)?;
@@ -200,16 +262,55 @@ pub fn show_at(
         let style = env.new_object("android/app/Notification$BigTextStyle", "()V", &[])?;
         env.call_method(&style, "bigText", "(Ljava/lang/CharSequence;)Landroid/app/Notification$BigTextStyle;", &[JValue::Object(&text)])?;
         env.call_method(&b, "setStyle", format!("(Landroid/app/Notification$Style;){ret}"), &[JValue::Object(&style)])?;
-        env.call_method(&b, "setAutoCancel", format!("(Z){ret}"), &[JValue::Bool(1)])?;
-        // a tap opens the app
-        let launch = open_intent(env, c, tap, &format!("{}/tap", note.id))?;
+        env.call_method(&b, "setAutoCancel", format!("(Z){ret}"), &[JValue::Bool(u8::from(!note.ongoing))])?;
+        if note.ongoing {
+            env.call_method(&b, "setOngoing", format!("(Z){ret}"), &[JValue::Bool(1)])?;
+        }
+        if note.silent {
+            // quiet: it alerts once at most, and its channel is a low one (Notification.Builder has no public
+            // setSilent: calling it failed the whole notice on Android 16)
+            env.call_method(&b, "setOnlyAlertOnce", format!("(Z){ret}"), &[JValue::Bool(1)])?;
+        }
+        if let Some((at, down)) = note.clock {
+            env.call_method(&b, "setWhen", format!("(J){ret}"), &[JValue::Long(at)])?;
+            env.call_method(&b, "setShowWhen", format!("(Z){ret}"), &[JValue::Bool(1)])?;
+            env.call_method(&b, "setUsesChronometer", format!("(Z){ret}"), &[JValue::Bool(1)])?;
+            if down && sdk >= 24 {
+                env.call_method(&b, "setChronometerCountDown", format!("(Z){ret}"), &[JValue::Bool(1)])?;
+            }
+        }
+        if note.timeout_ms > 0 {
+            env.call_method(&b, "setTimeoutAfter", format!("(J){ret}"), &[JValue::Long(note.timeout_ms)])?;
+        }
+        // a tap opens the app (at its place)
+        let launch = if fresh {
+            let place = (!note.open.is_empty()).then_some(note.open.as_str());
+            open_intent(env, c, place, &format!("{}/tap", note.id))?
+        } else {
+            let pm = env.call_method(c, "getPackageManager", "()Landroid/content/pm/PackageManager;", &[])?.l()?;
+            let pkg = env.call_method(c, "getPackageName", "()Ljava/lang/String;", &[])?.l()?;
+            env.call_method(&pm, "getLaunchIntentForPackage", "(Ljava/lang/String;)Landroid/content/Intent;", &[JValue::Object(&pkg)])?.l()?
+        };
         if !launch.is_null() {
+            if !fresh && !note.open.is_empty() {
+                let (k, v) = (env.new_string(crate::widget::OPEN_EXTRA)?, env.new_string(&note.open)?);
+                env.call_method(&launch, "putExtra", "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;", &[JValue::Object(&k), JValue::Object(&v)])?;
+                // FLAG_ACTIVITY_NEW_TASK
+                env.call_method(&launch, "addFlags", "(I)Landroid/content/Intent;", &[JValue::Int(0x1000_0000)])?;
+            }
             // PendingIntent.FLAG_IMMUTABLE | FLAG_UPDATE_CURRENT
             let flags = 0x0400_0000 | 0x0800_0000;
             let pi = env
                 .call_static_method("android/app/PendingIntent", "getActivity", "(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;", &[JValue::Object(c), JValue::Int(note.id), JValue::Object(&launch), JValue::Int(flags)])?
                 .l()?;
             env.call_method(&b, "setContentIntent", format!("(Landroid/app/PendingIntent;){ret}"), &[JValue::Object(&pi)])?;
+            if note.full_screen {
+                env.call_method(&b, "setFullScreenIntent", format!("(Landroid/app/PendingIntent;Z){ret}"), &[JValue::Object(&pi), JValue::Bool(1)])?;
+                let cat = env.new_string("alarm")?;
+                env.call_method(&b, "setCategory", format!("(Ljava/lang/String;){ret}"), &[JValue::Object(&cat)])?;
+                // Notification.VISIBILITY_PUBLIC
+                env.call_method(&b, "setVisibility", format!("(I){ret}"), &[JValue::Int(1)])?;
+            }
         }
 
         // the buttons: each a broadcast to the shell's PlentyNotice, told apart by its action string
@@ -484,6 +585,34 @@ pub fn alarm_volume(phone: &Phone) -> (i32, i32) {
             Ok((now, most))
         })
         .unwrap_or((0, 0))
+}
+
+/// Turns the alarm volume one step up or down, showing Android's volume bar (what the volume keys do while an alarm
+/// rings and the app's Volume buttons setting is "Change the volume").
+pub fn step_alarm_volume(phone: &Phone, up: bool) {
+    let _ = phone.with("the alarm volume couldn't be changed", |env, c| {
+        let name = env.new_string("audio")?;
+        let am = env
+            .call_method(
+                c,
+                "getSystemService",
+                "(Ljava/lang/String;)Ljava/lang/Object;",
+                &[JValue::Object(&name)],
+            )?
+            .l()?;
+        // AudioManager.STREAM_ALARM, ADJUST_RAISE (1) or ADJUST_LOWER (-1), FLAG_SHOW_UI (1)
+        env.call_method(
+            &am,
+            "adjustStreamVolume",
+            "(III)V",
+            &[
+                JValue::Int(4),
+                JValue::Int(if up { 1 } else { -1 }),
+                JValue::Int(1),
+            ],
+        )?;
+        Ok(())
+    });
 }
 
 /// Whether battery saving may hold the app back (it isn't on Android's "unrestricted" list).

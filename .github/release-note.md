@@ -1,17 +1,16 @@
-# Plenty Core 0.12.0 (beta)
+# Plenty Core 0.13.0 (beta)
 
-Everything Plenty Clock's rewrite needs, for any app that rings, reads aloud or works before the phone is first unlocked. Apps that don't use these pieces gain no permissions and look the same.
+Everything Plenty To Do's rewrite needs, for any app with lists, forms, reminders or list widgets. Apps that don't use these pieces gain nothing and look the same.
 
-**Alarms that always ring**
-- Exact alarm-clock alarms, set again by themselves after a restart (even before the first unlock), a change of time or time zone, and an app update. The plan of rings lives in storage that can be read before the first unlock.
-- A ringing service on the alarm stream that rings through Do Not Disturb, fades in without ever starting silent, falls back to the phone's alarm sound (and then a beep) so it's never silent, vibrates in a pattern, and shows a plain ringing screen over the lock screen. "Stop ringing after" stops the sound only.
-- Whether exact alarms, full-screen alarms, the ringing notifications and battery saving would stop an alarm, and the Android page to fix each.
+**Screens**
+- An arrangeable grid of cards: hold to pick one up, drag to move it, Move earlier and Move later for screen readers and Switch Access, and the selection bar.
+- A form screen with one Save pinned at the bottom, and "Throw away your changes?" when leaving with changes.
+- Choice cards (Pick your look), and a bottom bar that gains or loses a tab while the app runs (Shopping only when there's a shopping list).
 
-**More from the phone**
-- Reading aloud (voices, speed, a "Stop reading" notification), the phone's sound picker, reading the phone's calendars (read-only), the screen saver, keeping the screen on and screen brightness, notification channels with their existing ids.
+**From the phone**
+- Reminders as notifications at a set time, with buttons that reach the app (Mark done), set again after a restart, an update, or a change of time or time zone.
+- List widgets: a scrolling list with a tick on each row, a tap that opens the app, and a step to pick a list when the widget is added.
+- The "today" door other Plenty apps read (Clock's morning read-out reads To Do's due to-dos), keeping each app's existing address and columns.
+- Opening the app afresh at a place from Android's app settings button or a join link, even while it's already open.
 
-**New screen pieces**
-- Group chips in the top bar that scroll sideways, pinned lines under the bar, a group label with its switch, a warning card with Fix it, a two-way choice, day circles that start on your first day of the week, a slider, a number keypad, tonal buttons, and Plenty time and date pickers.
-- Settings: an "Always on" notification kind, a reason under each Permissions row, and the Stays on this phone note as its own card ("never sent").
-
-**Also:** the Plenty Software row at the bottom of Help and About (0.11.1).
+Everything in 0.12.0 still holds.
