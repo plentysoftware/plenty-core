@@ -1,6 +1,6 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
 export { PlentyTheme, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile }
 
@@ -9,7 +9,7 @@ export struct Thing { name: string, line: string }
 export component SampleWindow inherits PlentyWindow {
     title: "Plenty sample";
     // Back: a dialog first, then the page (Settings goes back a page at a time)
-    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
+    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
     go-back => {
         if (root.menu-open) { root.menu-open = false; }
         else if (root.dialog == 8) { root.dialog = 0; root.check-answer(false); }
@@ -21,6 +21,7 @@ export component SampleWindow inherits PlentyWindow {
         else if (root.screen == 11) { root.td-form-back(); }
         else if (root.screen == 10) { root.screen = 9; }
         else if (root.screen == 13 || root.screen == 14) { root.screen = 12; }
+        else if (root.screen == 15) { root.wl-back(); }
         else { root.screen = 1; }
     }
     in property <[Thing]> things;
@@ -196,6 +197,12 @@ export component SampleWindow inherits PlentyWindow {
     callback undo();
     callback accessibility-changed();
 
+    // Wallet's pieces (screen 15, from Settings › Sample checks)
+    in property <[SettingsSectionData]> wl-sections;
+    in-out property <string> wl-message;
+    callback wl-tapped(int, int);
+    callback wl-back();
+
     // Weather's pieces (screens 12 to 14, from Settings › Sample checks)
     in property <[string]> wx-dots: ["Canberra", "Cairns", "London"];
     in-out property <int> wx-dot;
@@ -281,6 +288,15 @@ export component SampleWindow inherits PlentyWindow {
     callback td-save();
     callback td-thrown();
     callback td-width(length);
+
+    if root.screen == 15: ChooserScreen {
+        title: "Wallet pieces";
+        sections: root.wl-sections;
+        note: "Each row tries one of Plenty Wallet's Plenty Core pieces. You can also share a .pkpass, a PDF or a screenshot to the sample, then tap Files shared in.";
+        message <=> root.wl-message;
+        go-back => { root.wl-back(); }
+        tapped(s, r) => { root.wl-tapped(s, r); }
+    }
 
     if root.screen == 12: Rectangle {
         background: PlentyTheme.page;
