@@ -72,6 +72,11 @@ impl Phone {
         self.dir("getFilesDir")
     }
 
+    /// The app's no-backup folder (Android's `noBackupFilesDir`): kept until the app is uninstalled, never in a backup.
+    pub fn no_backup(&self) -> Option<PathBuf> {
+        self.dir("getNoBackupFilesDir")
+    }
+
     /// The app's cache folder (Android's `cacheDir`): Android may clear it when space runs low.
     pub fn cache(&self) -> Option<PathBuf> {
         self.dir("getCacheDir")
@@ -149,6 +154,96 @@ pub fn sdk(phone: &Phone) -> i32 {
                 .i()
         })
         .unwrap_or(26)
+}
+
+/// This phone's group for Plenty Connect (the Kotlin `Connect.group`): Android's ID for this signing key, hashed, the
+/// same for every Plenty app on the phone. None when Android won't say.
+pub fn group(phone: &Phone) -> Option<String> {
+    phone
+        .with("the phone's ID couldn't be read", |env, c| {
+            let cr = env
+                .call_method(
+                    c,
+                    "getContentResolver",
+                    "()Landroid/content/ContentResolver;",
+                    &[],
+                )?
+                .l()?;
+            let name = env.new_string("android_id")?;
+            let id = env
+                .call_static_method(
+                    "android/provider/Settings$Secure",
+                    "getString",
+                    "(Landroid/content/ContentResolver;Ljava/lang/String;)Ljava/lang/String;",
+                    &[(&cr).into(), (&name).into()],
+                )?
+                .l()?;
+            if id.is_null() {
+                return Ok(None);
+            }
+            let s: String = env.get_string(&jni::objects::JString::from(id))?.into();
+            Ok(plenty_sync::identity::group_for(&s))
+        })
+        .ok()
+        .flatten()
+}
+
+/// Whether the phone shows times on the 24-hour clock (Android's own setting, `DateFormat.is24HourFormat`), for
+/// times an app shows as the phone does (Plenty Connect's warranty reminder hour).
+pub fn uses_24_hour(phone: &Phone) -> bool {
+    phone
+        .with("the clock setting couldn't be read", |env, c| {
+            env.call_static_method(
+                "android/text/format/DateFormat",
+                "is24HourFormat",
+                "(Landroid/content/Context;)Z",
+                &[c.into()],
+            )?
+            .z()
+        })
+        .unwrap_or(true)
+}
+
+/// What the server calls this phone until it's renamed there (the Kotlin `Connect.deviceName`): Android's maker and
+/// model ("Google Pixel 9a").
+pub fn device_name(phone: &Phone) -> String {
+    let read = |field: &str| -> Option<String> {
+        phone
+            .with("the phone's model couldn't be read", |env, _| {
+                let v = env
+                    .get_static_field("android/os/Build", field, "Ljava/lang/String;")?
+                    .l()?;
+                if v.is_null() {
+                    return Ok(None);
+                }
+                let s: String = env.get_string(&jni::objects::JString::from(v))?.into();
+                Ok(Some(s))
+            })
+            .ok()
+            .flatten()
+    };
+    plenty_sync::identity::device_name(read("MODEL").as_deref(), read("MANUFACTURER").as_deref())
+}
+
+/// Which install of the app this is (the Kotlin `Connect.install`): made once and kept in the no-backup folder under
+/// the Kotlin app's file name, so an app that replaces a Kotlin one keeps its install, and a reinstall from a backup
+/// is a new one.
+pub fn install(phone: &Phone) -> String {
+    let file = phone
+        .no_backup()
+        .map(|d| d.join(plenty_sync::identity::INSTALL_FILE));
+    if let Some(id) = file
+        .as_ref()
+        .and_then(|f| std::fs::read_to_string(f).ok())
+        .and_then(|t| plenty_sync::identity::saved_install(&t))
+    {
+        return id;
+    }
+    let id = plenty_sync::identity::new_install();
+    if let Some(f) = file {
+        let _ = std::fs::write(f, &id);
+    }
+    id
 }
 
 /// The app's package name (`org.plentysoftware.calculator`, `.debug` on a test build): Move's offers name it, as the

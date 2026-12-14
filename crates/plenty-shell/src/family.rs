@@ -428,6 +428,91 @@ pub fn others(phone: &Phone) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// Opens another installed app at its start (Plenty Connect's "Open Plenty Notes").
+pub fn open_app(phone: &Phone, pkg: &str) -> Result<(), String> {
+    phone.with("the app couldn't be opened", |env, c| {
+        let pm = env
+            .call_method(
+                c,
+                "getPackageManager",
+                "()Landroid/content/pm/PackageManager;",
+                &[],
+            )?
+            .l()?;
+        let p = env.new_string(pkg)?;
+        let i = env
+            .call_method(
+                &pm,
+                "getLaunchIntentForPackage",
+                "(Ljava/lang/String;)Landroid/content/Intent;",
+                &[JValue::Object(&p)],
+            )?
+            .l()?;
+        if i.is_null() {
+            return Ok(());
+        }
+        // FLAG_ACTIVITY_NEW_TASK: started from the app's context
+        env.call_method(
+            &i,
+            "addFlags",
+            "(I)Landroid/content/Intent;",
+            &[JValue::Int(0x1000_0000)],
+        )?;
+        env.call_method(
+            c,
+            "startActivity",
+            "(Landroid/content/Intent;)V",
+            &[JValue::Object(&i)],
+        )?;
+        Ok(())
+    })
+}
+
+/// Another installed app's name on the phone ("Plenty Notes"), or None when it isn't there.
+pub fn app_label(phone: &Phone, pkg: &str) -> Option<String> {
+    phone
+        .with("the app's name couldn't be read", |env, c| {
+            let cls = crate::phone::class(env, c, "org.plentysoftware.shell.PlentyAppInfo")?;
+            let p = env.new_string(pkg)?;
+            let v = env
+                .call_static_method(
+                    &cls,
+                    "label",
+                    "(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;",
+                    &[JValue::Object(c), JValue::Object(&p)],
+                )?
+                .l()?;
+            Ok(string(env, &v))
+        })
+        .ok()
+        .flatten()
+}
+
+/// Another installed app's icon, drawn `size` pixels square: `size × size × 4` bytes of premultiplied RGBA (for
+/// `slint::Image::from_rgba8_premultiplied`); None when it isn't there.
+pub fn app_icon(phone: &Phone, pkg: &str, size: i32) -> Option<Vec<u8>> {
+    phone
+        .with("the app's icon couldn't be read", |env, c| {
+            let cls = crate::phone::class(env, c, "org.plentysoftware.shell.PlentyAppInfo")?;
+            let p = env.new_string(pkg)?;
+            let v = env
+                .call_static_method(
+                    &cls,
+                    "icon",
+                    "(Landroid/content/Context;Ljava/lang/String;I)[B",
+                    &[JValue::Object(c), JValue::Object(&p), JValue::Int(size)],
+                )?
+                .l()?;
+            if v.is_null() {
+                return Ok(None);
+            }
+            let arr = jni::objects::JByteArray::from(v);
+            Ok(Some(env.convert_byte_array(&arr)?))
+        })
+        .ok()
+        .flatten()
+}
+
 /// Called by `PlentyJoinOnce` (off the main thread): checks who asked (the Kotlin `ConnectAutoJoinActivity`: a Plenty
 /// app, the same kind of build, signed with this app's key), then joins through the app's door. `null` refuses
 /// without a word; otherwise {ok, problem, already}.

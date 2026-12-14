@@ -24,11 +24,12 @@ pub enum Value {
 #[derive(Debug, Clone, PartialEq)]
 #[allow(missing_docs)]
 pub enum Row {
-    /// Opens another page.
+    /// Opens another page; `summary` is a line under the title ("Admin · 2 devices"), None for none.
     Page {
         title: String,
         icon: &'static str,
         page: String,
+        summary: Option<String>,
     },
     /// On or off.
     Toggle {
@@ -232,6 +233,7 @@ fn page(title: &str, icon: &'static str, id: &str) -> Row {
         title: w(title),
         icon,
         page: id.into(),
+        summary: None,
     }
 }
 
@@ -317,6 +319,9 @@ pub fn main(app: &App) -> Page {
                 }
                 vec![section(None, rows)]
             }
+            // an app that keeps nothing of its own (no backups, no recycle bin: Plenty Connect, the Kotlin
+            // `moveData = false`) has no Your data
+            Part::YourData if !app.backups && !app.bin => Vec::new(),
             Part::YourData => {
                 let mut rows = vec![page("plenty_your_data", "data", ids::YOUR_DATA)];
                 if app.backups {
@@ -367,6 +372,7 @@ pub fn main(app: &App) -> Page {
                         title: w("plenty_help"),
                         icon: "help",
                         page: p.clone(),
+                        summary: None,
                     },
                     None => action("plenty_help", "help", Some("help")),
                 };
@@ -1297,6 +1303,7 @@ pub fn other_sync(o: &OtherSync) -> Page {
                 title: w("plenty_core_sync_device"),
                 icon: "sync",
                 page: PHONE.into(),
+                summary: None,
             }
             .with_value(value, w("plenty_sync_phone_info")),
         );
@@ -1312,6 +1319,7 @@ pub fn other_sync(o: &OtherSync) -> Page {
                 title: w("plenty_sync_folder"),
                 icon: "sync",
                 page: FOLDER.into(),
+                summary: None,
             }
             .with_value(value, w("plenty_sync_folder_info")),
         );
@@ -2289,10 +2297,11 @@ impl Row {
             opens: false,
         };
         match self {
-            Row::Page { icon, .. } => Shown {
+            Row::Page { icon, summary, .. } => Shown {
                 kind: Kind::Page,
                 icon: icon.to_string(),
                 opens: true,
+                line: summary.clone().unwrap_or_default(),
                 ..base
             },
             Row::Toggle { on, summary, .. } => Shown {
@@ -2838,6 +2847,7 @@ pub mod make {
             title: title.into(),
             icon,
             page: page.into(),
+            summary: None,
         }
     }
 
@@ -2896,5 +2906,16 @@ pub mod make {
     /// Words only.
     pub fn note(text: &str) -> Row {
         Row::Note { text: text.into() }
+    }
+
+    #[test]
+    fn an_app_that_keeps_nothing_has_no_your_data() {
+        let mut app = crate::actions::test_app();
+        app.backups = false;
+        app.bin = false;
+        let p = crate::settings::main(&app);
+        assert!(!p.sections.iter().flat_map(|s| &s.rows).any(
+            |r| matches!(r, crate::settings::Row::Page { page, .. } if page == crate::settings::ids::YOUR_DATA)
+        ));
     }
 }

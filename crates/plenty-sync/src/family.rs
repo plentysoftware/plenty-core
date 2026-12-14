@@ -446,6 +446,42 @@ pub struct JoinOnce {
     pub already: bool,
 }
 
+impl JoinOnce {
+    /// What another app's join-once screen answered, as the shell passes it back to the app that asked
+    /// (`ok`, `already` and the problem on three lines; None when that app couldn't be started, so it's too old for
+    /// join-once or isn't there). The Kotlin Plenty Connect reads the same result: `RESULT_OK`, then
+    /// `plenty_connect_already` and `plenty_connect_problem`.
+    ///
+    /// ```
+    /// use plenty_sync::family::JoinOnce;
+    /// assert!(JoinOnce::from_answer(Some("1\n1\n")).already);
+    /// assert_eq!(JoinOnce::from_answer(Some("0\n0\nThe server said no.")).problem.as_deref(), Some("The server said no."));
+    /// assert!(!JoinOnce::from_answer(None).ok);
+    /// ```
+    pub fn from_answer(answer: Option<&str>) -> JoinOnce {
+        let Some(a) = answer else {
+            return JoinOnce {
+                ok: false,
+                problem: None,
+                already: false,
+            };
+        };
+        let mut lines = a.splitn(3, '\n');
+        let ok = lines.next() == Some("1");
+        let already = lines.next() == Some("1");
+        let problem = lines
+            .next()
+            .map(str::trim)
+            .filter(|p| !p.is_empty())
+            .map(str::to_string);
+        JoinOnce {
+            ok,
+            problem,
+            already,
+        }
+    }
+}
+
 /// Join-once (the Kotlin `ConnectAutoJoinActivity`), in its order: a code it can't read, then already joined, then
 /// joining as `device` (60 characters at most).
 pub fn join_once(door: &dyn Door, link: Option<&str>, device: Option<&str>) -> JoinOnce {
