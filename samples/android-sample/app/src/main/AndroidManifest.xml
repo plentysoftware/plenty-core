@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Wallet's pieces: unlocking one thing (docs/SHELL.md "Wallet's pieces") -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- the shell's alarms, ringing, reading aloud, calendar and battery pieces, as an alarm clock declares them
          (docs/SHELL.md "Alarms and ringing": only an app that rings adds these) -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
@@ -58,6 +60,28 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
+            </intent-filter>
+            <!-- Wallet's pieces: files handed in (a pass, a PDF ticket, pictures) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/vnd.apple.pkpass" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/vnd.apple.pkpass" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
         <!-- the shell's widget, with the sample's own layout and size (docs/SHELL.md "Widgets, the tile and shortcuts") -->

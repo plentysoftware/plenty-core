@@ -291,3 +291,82 @@ opening the sample at `radar`, asking the home screen to place the widget, the s
 shared text from a map app (`adb shell am start -a android.intent.action.VIEW -d "geo:-19.31,146.73"
 org.plentysoftware.sample`), pinch, drag and double-tap on the radar and the map, OpenStreetMap's tiles loading, and
 TalkBack on the charts, the timeline, the dots and the list picker.
+
+## Wallet's pieces: what an app adds (branch `wallet-core`)
+
+Plenty Wallet's shell pieces (Wallet handover §12 items 1 to 8 and 11), general for any app. Nothing here is in the
+shell's own manifest except two plain Java classes (`PlentyPdf`, `PlentyShortcut`) that nothing starts, so Calculator,
+Plenty Connect, Clock, To Do and Weather gain no permission or part. `app_hooks!` is unchanged.
+
+| Call | What it reaches | Why it isn't plain Rust |
+|---|---|---|
+| `files::Pick::Barcode(prompt)`, `scan::Scanned` | The camera scanner the QR codes use (zxing-android-embedded 4.3.0, the Standard's allowed scanner), with every format it reads, as Wallet 0.20.4 scanned (no beep, any way up). The answer is ZXing's format name, a new line and the text; `Scanned::from_answer` reads it (plain Rust, tested). Codes in pictures and PDF pages are read in Rust by the app (rxing), never here | Android's camera is Java only |
+| `pdf::sizes`, `pdf::page` | Android's own `PdfRenderer` through `PlentyPdf`: every page's size in points, or one page drawn on white at a width the app asks, as ARGB pixels (the same shape as `plenty_ui::picture`). The sizes are checked in Rust first (`pixel_size`: at most 4,096 wide and 16 million pixels, narrower if needed; at most 500 pages); a locked PDF says so in plain words (`pdf::Problem`). A picked or handed-in address, or a path in the app's own files | No Rust PDF renderer is good enough (Declan's yes, 14 December 2026) |
+| `biometric::unlock`, `has_lock` | Unlocking one thing (an ID card), apart from App lock: `BiometricPrompt` allowing a fingerprint, a face or the phone's PIN, pattern or password (`BIOMETRIC_WEAK` and `DEVICE_CREDENTIAL` on Android 11 and newer, `setDeviceCredentialAllowed` on 10), as Wallet 0.20.4. Android 8 and 9 show the phone's confirm-your-PIN screen through `PlentyPick`. One answer: `Unlock::Yes`, `No`, or `NoLock` (no screen lock on the phone) | Android's prompt, reached only through Java |
+| `screen::secure_while` | Keeps the window out of screenshots while one screen is open (an ID card), whatever Hide from screenshots says, and back to the person's setting when it closes; `files::secure_screen` and this are kept together in Rust (`screen::secure_wanted`) | Window flags only from the screen's thread |
+| `remind::Button::opens` | A reminder's button that opens the app at a place straight away (Wallet's Show pass), as `notify::show_at`'s; and an alarm the older app set with nothing in it (Wallet 0.20.4's `PassAlarmReceiver`) now sets the plan again and tells Rust `Reset::Updated` | |
+| `shortcut::set`, `pin`, `can_pin` | Launcher shortcuts through `PlentyShortcut`: labels, the place each opens, and an icon (the app's, one of its drawables, or `ShortcutIcon::Badge`: a round badge in a colour with up to three letters, drawn as Wallet 0.20.4's); `pin` asks the home screen to pin one (`requestPinShortcut`), false when it doesn't take shortcuts ("Your home screen doesn't take shortcuts."). Kept ids update pinned ones (`card-<id>`). `widget::set_shortcuts` stays as it was | `ShortcutManager` and drawing a bitmap are Java |
+| `calendar::add_with_chooser`, `NewEvent` | Android's usual "add an event" (`ACTION_INSERT` on the calendar store) in a chooser, every calendar app on the phone offered: title, start, end, all day (midnight UTC, `NewEvent::on_day`), where, notes, busy or free. Where an app goes when `plenty_sync::calendar_bridge::add` answers false. No permission | Another app's screen opens only by an intent |
+| `inbound::handed`, `read_handed`, `read_capped` | The files the app was opened with: Open with (`ACTION_VIEW`), Share (`ACTION_SEND`) and Share several (`ACTION_SEND_MULTIPLE`, at most 20), each through `inbound::allowed`, with its type and name (`Handed::ending`); read with a size limit (`ReadProblem` in plain words) | The opening intent and the content resolver are Java's |
+
+Already there and used as they are: `screen::keep_on` and `brightness` (full brightness while a barcode shows,
+`brightness(None)` and `keep_on(false)` when it closes), `notify` channels (Wallet's `wallet_reminders` and
+`wallet_today`, the Kotlin's ids), `files::pick` (pictures and files), `files::share_file`, the widget and the tile.
+In plain Rust: `plenty_sync::files::sha256_file` (a file's hash as Plenty Connect names it), `plenty_ui::picture`
+(PNG, JPEG and WebP read and saved), and `plenty_sync::calendar_bridge::add` (the time zone through
+`zone::PhoneZone`, all-day days as midnight UTC, false when it can't).
+
+```xml
+<!-- unlocking an ID card (App lock needs it too) -->
+<uses-permission android:name="android.permission.USE_BIOMETRIC" />
+<!-- reminders on the day of a pass; no SCHEDULE_EXACT_ALARM, so they come as close as Android allows
+     (setAndAllowWhileIdle), as Wallet 0.20.4's. RECEIVE_BOOT_COMPLETED comes with WorkManager's own manifest. -->
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+<uses-feature android:name="android.hardware.camera" android:required="false" />
+<application>
+    <activity android:name="android.app.NativeActivity" …>
+        <!-- files handed in: passes and tickets opened from other apps -->
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="content" />
+            <data android:scheme="file" />
+            <data android:mimeType="application/vnd.apple.pkpass" />
+            <data android:mimeType="application/vnd.apple.pkpasses" />
+            <data android:mimeType="application/vnd-com.apple.pkpass" />
+            <data android:mimeType="application/x-pkpass" />
+        </intent-filter>
+        <!-- … and 0.20.4's filter for files whose type the sending app doesn't know (octet-stream, .pkpass) -->
+        <intent-filter>
+            <action android:name="android.intent.action.SEND" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:mimeType="application/vnd.apple.pkpass" />
+            <data android:mimeType="application/vnd.apple.pkpasses" />
+            <data android:mimeType="application/pdf" />
+            <data android:mimeType="image/*" />
+            <data android:mimeType="application/zip" />
+            <data android:mimeType="text/csv" />
+            <data android:mimeType="text/comma-separated-values" />
+        </intent-filter>
+    </activity>
+    <!-- reminders: Wallet keeps 0.20.4's receiver name with a one-line stub
+         (org.plentysoftware.wallet.PassAlarmReceiver extends PlentyReminder) -->
+    <receiver android:name="org.plentysoftware.shell.PlentyReminder" android:exported="false">
+        <intent-filter>
+            <action android:name="android.intent.action.BOOT_COMPLETED" />
+            <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            <action android:name="android.intent.action.TIME_SET" />
+            <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+        </intent-filter>
+    </receiver>
+</application>
+```
+
+**Checked on the computer only (14 December 2026):** the Rust (tests), clippy for Android, the shell's Java compiled
+against Android 36, and the sample APK packaged with Gradle. Not yet on the Pixel 9a (the sample's Settings › Sample
+checks › Wallet pieces has each): the scanner with an EAN-13, a Code 128 and a PDF417 (the format shown), a PDF's
+pages drawn (and a locked PDF's words), Unlock with a fingerprint and with the PIN (and with no screen lock), a
+screenshot blocked while Keep out of screenshots is on with Hide from screenshots off, a reminder's Show pass button
+opening the sample at `card:sample`, pinning a badge shortcut and opening it, Add to calendar's chooser (an all-day
+event on the right day), a .pkpass, a PDF and two pictures shared to the sample, and a picture read and made smaller.

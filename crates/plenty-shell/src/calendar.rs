@@ -361,8 +361,8 @@ mod insert {
     use crate::phone::Phone;
 
     /// Offers `event` to the phone's calendar apps through Android's "add an event", in a chooser titled
-    /// `chooser_title` ("Add to calendar"). An error when no app on the phone takes events (say so in plain words).
-    /// Needs the app open.
+    /// `chooser_title` ("Add to calendar"). With no calendar app on the phone, Android's chooser says so itself (as
+    /// Wallet 0.20.4's; no `<queries>` entry is needed). Needs the app open.
     pub fn add_with_chooser(
         phone: &Phone,
         event: &NewEvent,
@@ -430,25 +430,6 @@ mod insert {
                 "(Ljava/lang/String;I)Landroid/content/Intent;",
                 &[JValue::Object(&k), JValue::Int(if e.busy { 0 } else { 1 })],
             )?;
-            let pm = env
-                .call_method(
-                    a,
-                    "getPackageManager",
-                    "()Landroid/content/pm/PackageManager;",
-                    &[],
-                )?
-                .l()?;
-            let found = env
-                .call_method(
-                    &i,
-                    "resolveActivity",
-                    "(Landroid/content/pm/PackageManager;)Landroid/content/ComponentName;",
-                    &[JValue::Object(&pm)],
-                )?
-                .l()?;
-            if found.is_null() {
-                return Err(jni::errors::Error::NullPtr("no calendar app"));
-            }
             let t = env.new_string(chooser_title)?;
             let chooser = env
                 .call_static_method(

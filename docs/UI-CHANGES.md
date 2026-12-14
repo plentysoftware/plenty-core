@@ -79,6 +79,18 @@ on the sample's "Weather pieces" screen (Settings, Sample checks):
 
 Not added, already there: the header card's icon, the warning card, first open with Join Plenty Connect.
 
+Also 14 Dec, Plenty Wallet's pieces (Wallet handover §5.2, §5.5 and §12 items 9 and 10, branch `wallet-core`), each
+off until an app uses it, so the other apps look as before. On the sample's "Wallet pieces" screen (Settings, Sample
+checks):
+
+| What | Where |
+|---|---|
+| **A chooser screen** (Add to your wallet): the top bar with back and the title, groups of rows each with its small label, every row an accent icon, a name and a line under it, then a note in the quiet colour at the bottom. A Settings page couldn't be used as it is: it has a search box and a header card the mock-up doesn't | `ChooserScreen`, `settings::make::chooser_row` |
+| **Selecting in any list** (Wallet's stacked cards): already there as `SelectBar` (×, "2 selected", actions as icons, ⋮ with `PlentyMenu`) and `arrange::Selection`; added what a screen reader hears for a card, "FreshMart Rewards, selected". The accent ring and the tick on a card are drawn by the card itself | `arrange::Selection::spoken`, `words/core.json` `plenty_core_named_selected` |
+| **Pictures read in Rust** (not a screen piece, but for the screen): PNG, JPEG and WebP, upright by EXIF, made smaller to a longest side, as RGBA for Slint | `picture` |
+
+Not added, already there: the share sheet, the colour picker, the form screen with its pinned Save, Undo messages.
+
 ## For the Plenty Connect chat (the Standard and the layout sheet)
 
 00. **Help and About** (Standard §8, layout sheet page 4): Help · Send feedback · About · **Plenty Software** (opens plentysoftware.org). Declan, 14 December 2026.
@@ -90,6 +102,8 @@ Not added, already there: the header card's icon, the warning card, first open w
 5. **A GitHub standard** (Declan, 14 December 2026): every app's GitHub page looking the same: the README's layout, the links, the help questions, the screenshots (Pixel 9a, true black, the same screens in the same order) and the wording. Plenty Core will draft a proposal from today's repos for the Standard's next version. Each release's own steps are in `docs/APP-RELEASE.md`.
 6a. **To Do's pieces** (above), for the layout sheet: the arrangeable grid (hold, drag, jiggle, Move earlier / Move later shown while one card is selected), choice cards on their own full step, the form screen's pinned Save and its one question on leaving. Screen readers hear the hold as "Expand" (Slint can't yet name an action "Arrange"); To Do's ⋮ "Arrange lists" covers it.
 6b. **Weather's pieces** (above), for the layout sheet: the list picker, the charts, the zoomable picture with its timeline, the map point picker (OpenStreetMap's tiles and its attribution), the top bar's own lines and dots, and the three warning levels' tones. The map picker adds Zoom in and Zoom out buttons the Weather mock-up doesn't draw: pinching can't be done with a screen reader or Switch Access.
+6c. **Wallet's chooser screen** (above), for the layout sheet: a screen of grouped rows with icons and lines and a
+    note at the bottom, no search, no header card (Wallet's Add to your wallet; any app's "add from…").
 6. The Calculator handover's own list (its §12) still stands: an app's own top-bar icons (like History); Notifications hidden when an app has none, Permissions "hidden when the app needs none"; Calculator's exception in §19.6; Calculator's picker in §18; the listing's new tools at release.
 
 ## For the Plenty Apps chat (today's Kotlin apps)
