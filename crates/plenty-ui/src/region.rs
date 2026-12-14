@@ -142,6 +142,8 @@ pub struct Choices {
     pub currency: String,
     /// `plenty_format_temperature`: "", "c", "f".
     pub temperature: String,
+    /// `plenty_format_thousands`: "" (marks between the thousands, the default) or "off" (Plenty Core 0.11.0).
+    pub thousands: String,
 }
 
 /// The region in use.
@@ -239,6 +241,47 @@ impl Region {
             "c" => false,
             _ => self.defaults.fahrenheit,
         }
+    }
+
+    /// Whether money and big numbers show marks between the thousands ($1,234.00) or not ($1234.00).
+    pub fn thousands(&self) -> bool {
+        self.choices.thousands != "off"
+    }
+
+    /// Money in whole cents, as the person chose to see it: the currency's sign, marks between the thousands or
+    /// not, two decimal places (Standard 3.1.0 §4.4: money is always whole cents; Declan, 14 December 2026).
+    ///
+    /// ```
+    /// use plenty_ui::region::{Choices, Region};
+    /// let mut c = Choices::default();
+    /// let r = Region::new(c.clone(), "AU", None, None);
+    /// assert_eq!(r.money(123_456), "$1,234.56");
+    /// assert_eq!(r.money(-1_250), "−$12.50");
+    /// c.thousands = "off".into();
+    /// assert_eq!(Region::new(c, "AU", None, None).money(123_456), "$1234.56");
+    /// ```
+    pub fn money(&self, cents: i64) -> String {
+        let neg = cents < 0;
+        let abs = cents.unsigned_abs();
+        let whole = (abs / 100).to_string();
+        let mut grouped = String::new();
+        if self.thousands() {
+            for (i, ch) in whole.chars().enumerate() {
+                if i > 0 && (whole.len() - i).is_multiple_of(3) {
+                    grouped.push(',');
+                }
+                grouped.push(ch);
+            }
+        } else {
+            grouped = whole;
+        }
+        format!(
+            "{}{}{}.{:02}",
+            if neg { "\u{2212}" } else { "" },
+            currency_sign(&self.currency()),
+            grouped,
+            abs % 100
+        )
     }
 
     /// The currency code money is shown in.

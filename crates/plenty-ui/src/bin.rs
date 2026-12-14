@@ -77,6 +77,54 @@ pub fn line(
     )
 }
 
+/// A dialog's words: (title, words, the red button, Cancel).
+pub type Ask = (String, String, String, String);
+
+/// Turning the bin off asks once (Standard 3.1.0 §6.5).
+pub fn turn_off() -> Ask {
+    (
+        crate::words::word("plenty_core_bin_off_title").to_string(),
+        crate::words::word("plenty_core_bin_off_body").to_string(),
+        crate::words::word("plenty_core_bin_off_yes").to_string(),
+        crate::words::word("cancel").to_string(),
+    )
+}
+
+/// Something gone for good asks once: Empty bin, deleting with the bin off, discarding what was never saved.
+///
+/// ```
+/// let (title, body, yes, _) = plenty_ui::bin::for_good("Shopping");
+/// assert_eq!(title, "Delete for good?");
+/// assert!(body.contains("“Shopping”"));
+/// assert_eq!(yes, "Delete");
+/// ```
+pub fn for_good(name: &str) -> Ask {
+    (
+        crate::words::word("plenty_core_delete_for_good_title").to_string(),
+        fill("plenty_core_delete_for_good_body", &[name]),
+        crate::words::word("plenty_core_delete").to_string(),
+        crate::words::word("cancel").to_string(),
+    )
+}
+
+/// Something another service holds (a Jellyfin playlist, a file in a cloud, a Home Assistant list item, an event in
+/// a phone account's calendar): where it lives, that deleting it affects everyone using it there, and that the app
+/// can't bring it back.
+///
+/// ```
+/// let (title, body, _, _) = plenty_ui::bin::elsewhere("Road trip", "Jellyfin", "Plenty Music");
+/// assert_eq!(title, "Delete it from Jellyfin?");
+/// assert!(body.contains("Plenty Music can't bring it back"));
+/// ```
+pub fn elsewhere(name: &str, place: &str, app: &str) -> Ask {
+    (
+        fill("plenty_core_delete_elsewhere_title", &[place]),
+        fill("plenty_core_delete_elsewhere_body", &[name, place, app]),
+        crate::words::word("plenty_core_delete").to_string(),
+        crate::words::word("cancel").to_string(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

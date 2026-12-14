@@ -56,6 +56,13 @@ pub struct Screen {
     pub link: String,
     /// Whether the app's icon shows (the first step).
     pub icon: bool,
+    /// A third button, outlined, with the one-colour Plenty Connect logo: "Join Plenty Connect" on the one screen of
+    /// an app that syncs (Plenty Core 0.11.0); "" for none.
+    pub third: String,
+    /// A card under the words (Use Plenty Connect?'s "What Clock syncs"): its title, or "" for none.
+    pub card_title: String,
+    /// The card's lines.
+    pub card_lines: Vec<String>,
 }
 
 /// Who's joined here already, for Use Plenty Connect?: the other app's name, the household, your name.
@@ -86,7 +93,7 @@ pub fn one_screen(app: &str, promise: &str) -> Screen {
     Screen {
         title: app.to_string(),
         body: promise.to_string(),
-        tagline: w("plenty_welcome_free"),
+        tagline: String::new(),
         points: vec![],
         main: w("plenty_welcome_backup_no"),
         second: w("plenty_welcome_backup_yes"),
@@ -94,6 +101,59 @@ pub fn one_screen(app: &str, promise: &str) -> Screen {
         icon: true,
         second_link: None,
         link: w("plenty_core_privacy_link"),
+        third: String::new(),
+        card_title: String::new(),
+        card_lines: vec![],
+    }
+}
+
+/// First open as one screen for an app that syncs (Standard 3.1.0 §6.1, Plenty Core 0.11.0): as [`one_screen`],
+/// with **Join Plenty Connect** as a third, outlined button. When another Plenty app here is already joined, show
+/// [`use_connect`] instead.
+///
+/// ```
+/// let s = plenty_ui::first_open::one_screen_join("Plenty Clock", "Your alarms stay on this phone. No ads, no tracking, no account.");
+/// assert_eq!(s.third, "Join Plenty Connect");
+/// assert_eq!(s.link, "Read the privacy policy");
+/// ```
+pub fn one_screen_join(app: &str, promise: &str) -> Screen {
+    Screen {
+        third: w("plenty_core_join_connect"),
+        ..one_screen(app, promise)
+    }
+}
+
+/// "Use Plenty Connect?" (Standard 3.1.0 §6.1): who's joined here, a card of what this app syncs (`app_short` is
+/// the home-screen name, `syncs` the kinds in the app's words), **Yes, use Plenty Connect** and **No, set it up
+/// another way** (which goes back to the one screen).
+///
+/// ```
+/// use plenty_ui::first_open::{use_connect, JoinedHere};
+/// let here = JoinedHere { app: "Plenty To Do".into(), house: "Plenty Family".into(), person: Some("Declan".into()) };
+/// let s = use_connect(&here, "Clock", &["Alarms and groups".into(), "World clocks".into()]);
+/// assert_eq!(s.title, "Use Plenty Connect?");
+/// assert_eq!(s.card_title, "What Clock syncs");
+/// assert_eq!(s.tagline, "Connecting as Declan");
+/// ```
+pub fn use_connect(here: &JoinedHere, app_short: &str, syncs: &[String]) -> Screen {
+    Screen {
+        title: w("plenty_welcome_use_connect_title"),
+        body: fill("plenty_welcome_use_connect_body", &[&here.app, &here.house]),
+        tagline: here
+            .person
+            .as_ref()
+            .map(|p| fill("plenty_welcome_use_connect_as", &[p]))
+            .unwrap_or_default(),
+        points: vec![],
+        main: w("plenty_welcome_use_connect_yes"),
+        second: w("plenty_welcome_use_connect_no"),
+        step_label: String::new(),
+        second_link: None,
+        link: String::new(),
+        icon: true,
+        third: String::new(),
+        card_title: fill("plenty_core_what_syncs", &[app_short]),
+        card_lines: syncs.to_vec(),
     }
 }
 
@@ -119,6 +179,9 @@ pub fn screen(all: &[Step], i: usize, app: &str, here: Option<&JoinedHere>) -> S
         icon: false,
         second_link: None,
         link: String::new(),
+        third: String::new(),
+        card_title: String::new(),
+        card_lines: vec![],
     };
     match step {
         Step::Welcome => Screen {

@@ -26,6 +26,18 @@ pub(crate) fn show_settings(w: &SampleWindow, st: &settings::State) {
         p.title.clone().into()
     });
     w.set_settings_line(p.description.clone().into());
+    // the header card's icon (Plenty Core 0.11.0): the app's own on the main page, the row's icon on the others
+    let icon = if !st.query.trim().is_empty() {
+        String::new()
+    } else if main {
+        plenty_ui::shared::HEADER_APP_ICON.to_string()
+    } else {
+        plenty_ui::settings::icon_for_page(&settings::app(), &p.id)
+    };
+    let (img, has, is_app) = settings_header_icon(&icon, plenty_ui::icons::svg("plenty-software").unwrap_or(b""));
+    w.set_settings_header_icon(img);
+    w.set_settings_has_header_icon(has);
+    w.set_settings_header_is_app(is_app);
     w.set_settings_sections(settings_sections(&p));
 }
 

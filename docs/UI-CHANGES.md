@@ -1,6 +1,8 @@
-20261214 · For the Plenty Connect chat - Plenty Core look changes · 1.2.0
+20261214 · For the Plenty Connect chat - Plenty Core look changes · 1.3.0
 
 # What Plenty Core's screens do differently, and what the documents need
+
+> **1.3.0 (14 December 2026):** everything below up to 1.2.0 is now in the Plenty Software Standard 3.1.0 and the app layout sheet 2.1.0, and Plenty Core 0.11.0 follows them (the lighter tab pill, white chips in the top bar, grey section labels, the header card's icon, accent text at 4.5:1, backups keeping 7 or 4, screenshots off with a one-time question, Going online, the bin's switch and Export, money's thousands marks, "device" in pairing). From now on this list records only where `plenty-ui` differs from those documents.
 
 Plenty Core's screens (`plenty-ui`) follow the Plenty Software Standard 2.4.0 and the app layout sheet 1.0.0. Where they now do something those documents don't say, or differ from today's Kotlin apps, it's listed here: what changed, when, why, and what each document or chat needs. Plenty Core keeps this list current. The Standard and the layout sheet belong to the Plenty Connect chat, so they're never edited here.
 

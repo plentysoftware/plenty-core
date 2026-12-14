@@ -652,6 +652,38 @@ pub fn secure_screen(phone: &Phone, on: bool) -> Result<(), String> {
     })
 }
 
+/// Starts noticing screenshots on the open screen (Android 14 and newer, `Activity.ScreenCaptureCallback`; the app's
+/// manifest declares `DETECT_SCREEN_CAPTURE`). Call it when the screen starts. Plenty Core 0.11.0.
+pub fn watch_screenshots(phone: &Phone) -> Result<(), String> {
+    phone.with_screen("Screenshots couldn't be watched", |env, a| {
+        let cls = class(env, a, "org.plentysoftware.shell.PlentyScreen")?;
+        env.call_static_method(
+            &cls,
+            "watch",
+            "(Landroid/app/Activity;)V",
+            &[JValue::Object(a)],
+        )?;
+        Ok(())
+    })
+}
+
+/// Whether someone tried a screenshot since the last time this was asked (then it's forgotten). Always false on
+/// Android 13 and older, which don't say; ask [`can_notice_screenshots`] to know which.
+pub fn screenshot_tried(phone: &Phone) -> bool {
+    phone
+        .with_screen("Screenshots couldn't be checked", |env, a| {
+            let cls = class(env, a, "org.plentysoftware.shell.PlentyScreen")?;
+            Ok(env.call_static_method(&cls, "takeTried", "()Z", &[])?.z()?)
+        })
+        .unwrap_or(false)
+}
+
+/// Whether this phone says when a screenshot is tried (Android 14 and newer). When it doesn't, the app asks the
+/// screenshot question once, the first time Privacy and security opens.
+pub fn can_notice_screenshots(phone: &Phone) -> bool {
+    crate::phone::sdk(phone) >= 34
+}
+
 const DIR: &str = "vnd.android.document/directory";
 const DC: &str = "android/provider/DocumentsContract";
 

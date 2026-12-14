@@ -1,0 +1,7 @@
+# accesskit_android 0.9.1, with one change by Plenty Software
+
+AccessKit's Android adapter (MIT or Apache-2.0, https://github.com/AccessKit/accesskit), exactly as published on
+crates.io at 0.9.1 (the version Slint's screen-reader branch uses), with one change in `src/node.rs`: a node that can
+be clicked also calls `AccessibilityNodeInfo.setClickable(true)`, so Voice Access and Switch Access offer Plenty apps'
+buttons (they read `isClickable`; AccessKit only added the click action). Apps use it through `[patch.crates-io]`
+(Plenty Core guide §6). Remove this folder once AccessKit releases the same fix.

@@ -34,15 +34,7 @@ macro_rules! slint_glue {
             use slint::ComponentHandle;
             let t = $crate::theme::Theme::for_app(c, phone_dark, bar, accent);
             let g = w.global::<PlentyTheme>();
-            let card = if t.dark {
-                if t.page == 0 {
-                    0x1C1C1E
-                } else {
-                    0x1B2433
-                }
-            } else {
-                0xFFFFFF
-            };
+            let card = $crate::theme::card_on(t.page, t.dark);
             g.set_page(plenty_colour(t.page));
             g.set_card(plenty_colour(card));
             g.set_text(plenty_colour(t.text));
@@ -58,6 +50,25 @@ macro_rules! slint_glue {
             g.set_touch(t.touch);
             g.set_bold(c.bold);
             g.set_reduce_motion(c.reduce_motion);
+        }
+
+        /// The header card's icon for a page (Plenty Core 0.11.0): `name` from `Nav::header_icon`; `app_logo` is the
+        /// app's own icon (its launcher SVG). Gives the picture, whether there is one, and whether it's the app's.
+        #[allow(dead_code)]
+        pub(crate) fn settings_header_icon(
+            name: &str,
+            app_logo: &'static [u8],
+        ) -> (slint::Image, bool, bool) {
+            let app_icon: fn(&str) -> Option<&'static [u8]> = $app_icon;
+            let (svg, is_app) = if name == $crate::shared::HEADER_APP_ICON {
+                (Some(app_logo), true)
+            } else {
+                ($crate::icons::svg(name).or_else(|| app_icon(name)), false)
+            };
+            match svg.and_then(|b| slint::Image::load_from_svg_data(b).ok()) {
+                Some(img) => (img, true, is_app),
+                None => (slint::Image::default(), false, false),
+            }
         }
 
         /// A Settings page's sections as `SettingsList` draws them (each row's icon tinted by the piece).
@@ -86,6 +97,7 @@ macro_rules! slint_glue {
                                     danger: x.danger,
                                     colour: plenty_colour(x.colour),
                                     has_icon: svg.is_some(),
+                                    opens: x.opens,
                                     icon: svg
                                         .and_then(|b| slint::Image::load_from_svg_data(b).ok())
                                         .unwrap_or_default(),

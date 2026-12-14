@@ -1,5 +1,5 @@
 //! Scheduled backups (the Kotlin `PlentyBackups`): the app's whole export, daily or weekly, locked with the backup
-//! password when one is set, the newest [KEEP] kept. Deciding is here; the shell runs it on schedule, reaches the
+//! password when one is set, the newest few kept ([`default_keep`]: 7 a day, 4 a week; the person can choose). Deciding is here; the shell runs it on schedule, reaches the
 //! folder, and keeps the password sealed by the Keystore.
 //!
 //! ```
@@ -12,8 +12,37 @@ use std::io::{Read, Write};
 
 use crate::BackupError;
 
-/// How many backups of an app are kept in the folder.
+/// How many backups of an app the Kotlin apps kept in the folder (before Plenty Core 0.11.0).
 pub const KEEP: usize = 8;
+/// Kept when backing up once a day, unless the person chose (Declan, 14 December 2026).
+pub const KEEP_DAILY: usize = 7;
+/// Kept when backing up once a week, unless the person chose.
+pub const KEEP_WEEKLY: usize = 4;
+/// How often a new install backs up (once a folder is chosen).
+pub const DEFAULT_EVERY: Every = Every::Daily;
+/// The choices offered for how many to keep.
+pub const KEEP_CHOICES: [usize; 7] = [2, 3, 4, 5, 7, 10, 14];
+/// The feature a Plenty Connect server lists when it takes a backup copy of any size (streamed; it counts towards
+/// the person's storage). Without it the copy is sent whole and only up to [`TO_CONNECT_MAX`].
+pub const ANY_SIZE_FEATURE: &str = "backup-any-size";
+
+/// How many to keep: the person's choice when they made one, otherwise 7 for daily and 4 for weekly.
+///
+/// ```
+/// use plenty_backup::schedule::{default_keep, Every};
+/// assert_eq!(default_keep(Every::Daily, None), 7);
+/// assert_eq!(default_keep(Every::Weekly, None), 4);
+/// assert_eq!(default_keep(Every::Weekly, Some(10)), 10);
+/// ```
+pub fn default_keep(every: Every, chosen: Option<usize>) -> usize {
+    match chosen {
+        Some(n) if n >= 1 => n.min(100),
+        _ => match every {
+            Every::Weekly => KEEP_WEEKLY,
+            _ => KEEP_DAILY,
+        },
+    }
+}
 /// A day, in ms.
 pub const DAY: i64 = 24 * 60 * 60 * 1000;
 /// A locked file's ending.
@@ -73,12 +102,13 @@ pub fn name_for(kind: &str, export_name: &str, local: &str) -> String {
     format!("plenty-{kind}-{local}{ending}")
 }
 
-/// Which of the folder's files to remove after a backup: this app's, beyond the newest [KEEP] (by name, newest first).
-pub fn to_remove(names: &[String], kind: &str) -> Vec<String> {
+/// Which of the folder's files to remove after a backup: this app's, beyond the newest `keep` (by name, newest
+/// first).
+pub fn to_remove(names: &[String], kind: &str, keep: usize) -> Vec<String> {
     let start = format!("plenty-{kind}-");
     let mut mine: Vec<&String> = names.iter().filter(|n| n.starts_with(&start)).collect();
     mine.sort_by(|a, b| b.cmp(a));
-    mine.into_iter().skip(KEEP).cloned().collect()
+    mine.into_iter().skip(keep.max(1)).cloned().collect()
 }
 
 /// Locks a backup with the backup password as it's written (any size), the same locked file as Kotlin's
@@ -112,12 +142,14 @@ pub enum Plan {
     Connect,
 }
 
-/// What to do with a backup of `size` bytes, or why not (plain words).
+/// What to do with a backup of `size` bytes, or why not (plain words). `any_size`: the server lists
+/// [`ANY_SIZE_FEATURE`], so the copy there has no size limit of its own (it counts towards the person's storage).
 pub fn plan(
     has_folder: bool,
     to_connect: bool,
     has_password: bool,
     size: u64,
+    any_size: bool,
 ) -> Result<Plan, &'static str> {
     if !has_folder && !to_connect {
         return Err("Choose a backup folder first, or turn on a copy on Plenty Connect.");
@@ -133,7 +165,7 @@ pub fn plan(
             Err("A copy on Plenty Connect needs a backup password, so your server can't read it. Set one above.")
         };
     }
-    if size <= TO_CONNECT_MAX {
+    if any_size || size <= TO_CONNECT_MAX {
         return Ok(if has_folder {
             Plan::FolderAndConnect
         } else {
@@ -149,14 +181,14 @@ pub fn plan(
 
 /// Makes one backup into a folder, as the Kotlin `PlentyBackups.run` does for its folder: the export written whole
 /// (locked with `password` when there is one, the name then ending in [LOCKED]), then this app's backups beyond the
-/// newest [KEEP] removed. `write` makes a file in the folder, `list` names the folder's files and `remove` takes one
+/// newest `keep` removed. `write` makes a file in the folder, `list` names the folder's files and `remove` takes one
 /// away (a failed removal is left for next time). Gives the backup's name.
 ///
 /// ```
 /// use std::cell::RefCell;
 /// let made = RefCell::new(Vec::new());
 /// let name = plenty_backup::schedule::run(
-///     b"{}", "history", "x.json", "2026-12-13-1600", None,
+///     b"{}", "history", "x.json", "2026-12-13-1600", None, 7,
 ///     |_| Ok(Box::new(std::io::sink())),
 ///     || Ok(vec![]),
 ///     |n| { made.borrow_mut().push(n.to_string()); Ok(()) },
@@ -170,6 +202,7 @@ pub fn run<'a>(
     export_name: &str,
     local: &str,
     password: Option<&str>,
+    keep: usize,
     write: impl FnOnce(&str) -> std::io::Result<Box<dyn Write + 'a>>,
     list: impl FnOnce() -> std::io::Result<Vec<String>>,
     mut remove: impl FnMut(&str) -> std::io::Result<()>,
@@ -186,7 +219,7 @@ pub fn run<'a>(
     out.flush().map_err(|_| BackupError::Write)?;
     drop(out);
     if let Ok(names) = list() {
-        for old in to_remove(&names, kind) {
+        for old in to_remove(&names, kind, keep) {
             let _ = remove(&old);
         }
     }
@@ -223,6 +256,7 @@ mod tests {
             "x.json",
             "2026-12-13-1600",
             Some("pass word"),
+            KEEP,
             move |_| Ok(Box::new(Into(w2))),
             || Ok(names.clone()),
             |n| {
@@ -255,6 +289,7 @@ mod tests {
             "x.json",
             "2026-12-13-1600",
             None,
+            KEEP_DAILY,
             |_| Err(std::io::Error::other("gone")),
             || Ok(vec![]),
             |_| Ok(()),
@@ -272,22 +307,44 @@ mod tests {
         names.push("plenty-todo-2026-01-01-0000.json".into());
         names.push("holiday.jpg".into());
         assert_eq!(
-            to_remove(&names, "notes"),
+            to_remove(&names, "notes", KEEP),
             vec![
                 "plenty-notes-2026-12-02-0400.json".to_string(),
                 "plenty-notes-2026-12-01-0400.json".to_string()
             ]
         );
+        // seven a day, four a week (Declan, 14 December 2026)
+        assert_eq!(
+            to_remove(&names, "notes", default_keep(Every::Daily, None)).len(),
+            3
+        );
+        assert_eq!(
+            to_remove(&names, "notes", default_keep(Every::Weekly, None)).len(),
+            6
+        );
+        assert_eq!(
+            to_remove(&names, "notes", 0).len(),
+            9,
+            "at least the newest stays"
+        );
     }
 
     #[test]
     fn where_it_goes() {
-        assert!(plan(false, false, true, 1).is_err());
-        assert_eq!(plan(true, true, false, 1), Ok(Plan::Folder));
-        assert!(plan(false, true, false, 1).is_err());
-        assert_eq!(plan(false, true, true, 1), Ok(Plan::Connect));
-        assert!(plan(false, true, true, TO_CONNECT_MAX + 1).is_err());
-        assert_eq!(plan(true, true, true, TO_CONNECT_MAX + 1), Ok(Plan::Folder));
+        assert!(plan(false, false, true, 1, false).is_err());
+        assert_eq!(plan(true, true, false, 1, false), Ok(Plan::Folder));
+        assert!(plan(false, true, false, 1, false).is_err());
+        assert_eq!(plan(false, true, true, 1, false), Ok(Plan::Connect));
+        assert!(plan(false, true, true, TO_CONNECT_MAX + 1, false).is_err());
+        assert_eq!(
+            plan(true, true, true, TO_CONNECT_MAX + 1, false),
+            Ok(Plan::Folder)
+        );
+        // a server that takes any size: no limit of its own
+        assert_eq!(
+            plan(true, true, true, 5 * 1024 * 1024 * 1024, true),
+            Ok(Plan::FolderAndConnect)
+        );
         assert_eq!(
             name_for("wallet", "cards", "2026-12-13-0930"),
             "plenty-wallet-2026-12-13-0930"

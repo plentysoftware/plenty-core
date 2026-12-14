@@ -105,7 +105,7 @@ impl State {
             }
             settings::ids::LANGUAGE => settings::language(&self.region, "AU"),
             settings::ids::FORMAT => settings::format(&r, &self.region, (2026, 12, 13)),
-            settings::ids::PRIVACY => settings::privacy(false, 0, self.hide_screens),
+            settings::ids::PRIVACY => settings::privacy(false, 0, self.hide_screens, &[]),
             settings::ids::ABOUT => settings::about(&app, "GPL-3.0", &["Slint"]),
             settings::ids::YOUR_DATA => settings::your_data(vec![]),
             "move" => settings::move_page("Plenty sample", true, true),
@@ -157,6 +157,7 @@ impl State {
                     waiting_for: None,
                     every: 15,
                     kinds: vec![("things".into(), "Things".into(), true)],
+                    stays_here: vec![],
                     welcome_back: None,
                 }))
             }

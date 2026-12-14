@@ -34,6 +34,7 @@ pub const KNOWN: &[&str] = &[
     "settings-copy",
     "restock-join",
     "mine",
+    "apps-first-sync",
 ];
 
 /// The features one server said it has.
