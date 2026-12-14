@@ -155,8 +155,14 @@ public class PlentyWidget extends AppWidgetProvider {
             switch (p[0]) {
                 case "text": v.setTextViewText(view, p[2]); break;
                 case "spoken": v.setContentDescription(view, p[2]); break;
+                case "zone": v.setString(view, "setTimeZone", p[2]); break;
                 case "colour": v.setTextColor(view, (int) Long.parseLong(p[2])); break;
                 case "back": v.setInt(view, "setBackgroundColor", (int) Long.parseLong(p[2])); break;
+                case "backres": {
+                    int res = context.getResources().getIdentifier(p[2], "drawable", pkg);
+                    if (res != 0) v.setInt(view, "setBackgroundResource", res);
+                    break;
+                }
                 case "tint": v.setInt(view, "setColorFilter", (int) Long.parseLong(p[2])); break;
                 case "image": {
                     int res = context.getResources().getIdentifier(p[2], "drawable", pkg);

@@ -26,6 +26,9 @@ pub mod remind;
 /// A read-only table other Plenty apps read (To Do's "today" door).
 pub mod table;
 
+/// Beeps at planned times with a counting notification (the interval timer).
+pub mod beeps;
+
 /// Device-protected storage, readable before the first unlock, and whether the phone has been unlocked.
 pub mod device;
 
@@ -83,6 +86,10 @@ pub mod background;
 /// Secrets sealed by the Keystore (the backup password).
 #[cfg(target_os = "android")]
 pub mod secret;
+
+/// Finding your other phone on the Wi-Fi for Other ways to sync.
+#[cfg(target_os = "android")]
+pub mod nearby;
 
 /// App lock's fingerprint: Android's own prompt.
 #[cfg(target_os = "android")]

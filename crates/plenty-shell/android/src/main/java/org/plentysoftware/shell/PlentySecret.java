@@ -84,4 +84,32 @@ public final class PlentySecret {
             return null;
         }
     }
+
+    /** Seals bytes with the Keystore key `alias` (12-byte IV then AES-GCM: the Kotlin SyncStore's files); null if refused. */
+    public static byte[] sealBytes(String alias, byte[] plain) {
+        try {
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, key(alias));
+            byte[] body = cipher.doFinal(plain);
+            byte[] iv = cipher.getIV();
+            byte[] sealed = new byte[iv.length + body.length];
+            System.arraycopy(iv, 0, sealed, 0, iv.length);
+            System.arraycopy(body, 0, sealed, iv.length, body.length);
+            return sealed;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Opens what sealBytes made, or null. */
+    public static byte[] openBytes(String alias, byte[] sealed) {
+        if (sealed == null || sealed.length < 28) return null;
+        try {
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, key(alias), new GCMParameterSpec(128, sealed, 0, 12));
+            return cipher.doFinal(sealed, 12, sealed.length - 12);
+        } catch (Exception e) {
+            return null;
+        }
+    }
 }
