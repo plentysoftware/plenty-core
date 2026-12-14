@@ -1,15 +1,15 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
-export { PlentyTheme, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile }
+export { PlentyTheme, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile, ReceiptTileData }
 
 export struct Thing { name: string, line: string }
 
 export component SampleWindow inherits PlentyWindow {
     title: "Plenty sample";
     // Back: a dialog first, then the page (Settings goes back a page at a time)
-    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
+    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
     go-back => {
         if (root.menu-open) { root.menu-open = false; }
         else if (root.dialog == 8) { root.dialog = 0; root.check-answer(false); }
@@ -22,6 +22,8 @@ export component SampleWindow inherits PlentyWindow {
         else if (root.screen == 10) { root.screen = 9; }
         else if (root.screen == 13 || root.screen == 14) { root.screen = 12; }
         else if (root.screen == 15) { root.wl-back(); }
+        else if (root.screen == 16) { root.wr-back(); }
+        else if (root.screen == 17 || root.screen == 18 || root.screen == 19) { root.screen = 16; }
         else { root.screen = 1; }
     }
     in property <[Thing]> things;
@@ -197,6 +199,33 @@ export component SampleWindow inherits PlentyWindow {
     callback undo();
     callback accessibility-changed();
 
+    // Warranty's pieces (screens 16 to 19, from Settings › Sample checks): the chooser, the scanner, the viewer, tiles
+    in property <[SettingsSectionData]> wr-sections;
+    in-out property <string> wr-message;
+    in property <string> wr-scan-line;
+    in property <image> wr-photo;
+    in property <float> wr-photo-width: 1;
+    in property <float> wr-photo-height: 1;
+    in property <[float]> wr-corners: [0, 0, 1, 0, 1, 1, 0, 1];
+    in property <bool> wr-busy;
+    in property <int> wr-shows;
+    in property <float> wr-aspect: 1.4;
+    in property <[image]> wr-pages;
+    in property <[float]> wr-page-aspects;
+    in property <string> wr-page-line;
+    in property <[ReceiptTileData]> wr-tiles;
+    in property <int> wr-across: 2;
+    callback wr-tapped(int, int);
+    callback wr-back();
+    callback wr-corner(int, float, float);
+    callback wr-turn();
+    callback wr-whole();
+    callback wr-add-page();
+    callback wr-again();
+    callback wr-keep();
+    callback wr-tile(int);
+    callback wr-width(length);
+
     // Wallet's pieces (screen 15, from Settings › Sample checks)
     in property <[SettingsSectionData]> wl-sections;
     in-out property <string> wl-message;
@@ -289,6 +318,61 @@ export component SampleWindow inherits PlentyWindow {
     callback td-thrown();
     callback td-width(length);
 
+    if root.screen == 16: ChooserScreen {
+        title: "Warranty pieces";
+        sections: root.wr-sections;
+        note: "Each row tries one of Plenty Warranty's Plenty Core pieces (shared with Plenty Budget).";
+        message <=> root.wr-message;
+        go-back => { root.wr-back(); }
+        tapped(s, r) => { root.wr-tapped(s, r); }
+    }
+    if root.screen == 17: ScanScreen {
+        line: root.wr-scan-line;
+        photo: root.wr-photo;
+        photo-width: root.wr-photo-width;
+        photo-height: root.wr-photo-height;
+        corners: root.wr-corners;
+        busy: root.wr-busy;
+        go-back => { root.screen = 16; }
+        corner-moved(i, x, y) => { root.wr-corner(i, x, y); }
+        turn => { root.wr-turn(); }
+        whole => { root.wr-whole(); }
+        add-page => { root.wr-add-page(); }
+        again => { root.wr-again(); }
+        keep => { root.wr-keep(); }
+    }
+    if root.screen == 18: ReceiptViewer {
+        title: "Receipt";
+        subtitle: "Sample warranty";
+        shows: root.wr-shows;
+        photo: root.wr-photo;
+        photo-aspect: root.wr-aspect;
+        pages: root.wr-pages;
+        page-aspects: root.wr-page-aspects;
+        page-line: root.wr-page-line;
+        file-name: "Manual.docx";
+        file-size: "48 KB";
+        from-line: "From: The Good Guys · 24 December 2025 · $1,149.00";
+        card-button: "Go to the warranty";
+        photo-spoken: "The receipt's picture";
+        go-back => { root.screen = 16; }
+        card-action => { root.screen = 16; }
+    }
+    if root.screen == 19: Rectangle {
+        background: PlentyTheme.page;
+        changed width => { root.wr-width(self.width); }
+        VerticalLayout {
+            TopBar { title: "Receipts"; subtitle: "4 files"; back: true; go-back => { root.screen = 16; } }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: 14px;
+                    alignment: start;
+                    ReceiptGrid { tiles: root.wr-tiles; across: root.wr-across; tapped(i) => { root.wr-tile(i); } held(i) => { root.wr-tile(i); } }
+                }
+            }
+        }
+    }
     if root.screen == 15: ChooserScreen {
         title: "Wallet pieces";
         sections: root.wl-sections;

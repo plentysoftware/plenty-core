@@ -19,6 +19,7 @@ plenty-sync = { path = "../../crates/plenty-sync" }
 plenty-store = { path = "../../crates/plenty-store" }
 plenty-model = { path = "../../crates/plenty-model" }
 plenty-backup = { path = "../../crates/plenty-backup" }
+plenty-pdf = { path = "../../crates/plenty-pdf" }
 serde_json = "1"
 slint = { path = "/home/plentydev/plenty/trial-deps/slint-a11y-a7e339888/api/rs/slint", default-features = false, features = ["std", "compat-1-2", "backend-android-activity-06", "accessibility", "renderer-femtovg"] }
 
