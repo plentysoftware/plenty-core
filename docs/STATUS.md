@@ -33,7 +33,7 @@
 
 ## Next
 
-1. Calculator 0.21.2 on 0.11.0; then Plenty Connect 0.31.0; then the app rewrites in the family review's order (Clock first), each bringing its own Plenty Core pieces in a new Plenty Core version.
+**The queue (Declan, 15 Dec):** 1. finish the rewrites in order: Clock (0.12.0, branches `core-0120-clock3/4`), To Do (`todo-core`, 0.13.0), Weather (`weather-core`), Wallet (`wallet-core`), then Warranty, Budget, Notes, Recipes, Plants, Voice Recorder, Camera, Music, Files, Gallery, Calendar, Talk, each with its Plenty Core pieces in a new version (Calculator 0.21.2 and Plenty Connect 0.31.0 are out). 2. **Then, at the back:** the new apps Health, News, Code Scanner and Find (design handovers in the inbox's `2-New-Apps/`), Little Joey, and the privacy feature map (`3-Plenty-Core/20261214 Plenty privacy feature map 1.0.0.pdf`). None starts before all the rewrites are done, and before building any of them: one question list to Declan (Standard gaps, Plenty Core and Plenty Connect gaps, Rust and non-Rust, privacy and security, build order; which privacy features go in Plenty Core, which rebuilt apps need an update, now or in one round) and his answers.
 
 ## Open questions
 
