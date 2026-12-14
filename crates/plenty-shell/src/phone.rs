@@ -183,6 +183,20 @@ pub fn sdk(phone: &Phone) -> i32 {
         .unwrap_or(26)
 }
 
+/// Time since the phone started, sleep included (`SystemClock.elapsedRealtime`), in ms; 0 when Android won't say.
+/// Apps can't read `/proc/uptime`; the Kotlin apps kept some running times in this clock (Clock's stopwatch).
+pub fn since_boot_ms(phone: &Phone) -> i64 {
+    phone
+        .with(
+            "the time since the phone started couldn't be read",
+            |env, _| {
+                env.call_static_method("android/os/SystemClock", "elapsedRealtime", "()J", &[])?
+                    .j()
+            },
+        )
+        .unwrap_or(0)
+}
+
 /// This phone's group for Plenty Connect (the Kotlin `Connect.group`): Android's ID for this signing key, hashed, the
 /// same for every Plenty app on the phone. None when Android won't say.
 pub fn group(phone: &Phone) -> Option<String> {

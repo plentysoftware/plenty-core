@@ -114,6 +114,11 @@ impl Shared {
     /// [`Shared::to_prefs`] wrote it). Keys it doesn't know are left for the app.
     pub fn from_prefs(p: &Map<String, Json>) -> Shared {
         let mut s = Shared::default();
+        // a Kotlin app that never had it chosen followed the phone (`PlentyTheme.themeMode`'s default); only a new
+        // install starts on True black
+        if !p.contains_key("plenty_theme_mode") {
+            s.choices.theme_mode = crate::theme::FOLLOW_PHONE;
+        }
         for (k, v) in p {
             let value = match v {
                 Json::Bool(b) => Value::Bool(*b),
@@ -450,6 +455,26 @@ pub enum Tapped {
 #[allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_kotlin_app_with_no_theme_chosen_followed_the_phone() {
+        let mut p = Map::new();
+        p.insert("plenty_bold".into(), Json::Bool(true));
+        assert_eq!(
+            Shared::from_prefs(&p).choices.theme_mode,
+            crate::theme::FOLLOW_PHONE
+        );
+        p.insert("plenty_theme_mode".into(), Json::from(crate::theme::BLACK));
+        assert_eq!(
+            Shared::from_prefs(&p).choices.theme_mode,
+            crate::theme::BLACK
+        );
+        let back = Shared::from_prefs(&Shared::default().to_prefs());
+        assert_eq!(
+            back.choices.theme_mode,
+            Shared::default().choices.theme_mode
+        );
+    }
 
     fn cx() -> Ctx {
         Ctx {
