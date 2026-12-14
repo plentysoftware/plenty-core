@@ -82,7 +82,7 @@ pub fn action(id: &str, app: &App, android: &str) -> Option<Do> {
         ),
         "privacy_link" => Do::Open(PRIVACY.into()),
         "licence" => Do::Open(LICENCE.into()),
-        "made_by" => Do::Open(WEBSITE.into()),
+        "made_by" | "plenty_software" => Do::Open(WEBSITE.into()),
         "version" => Do::Copy(app.version.clone()),
         "feedback" => {
             let subject = crate::feedback::subject(&app.name, Some(&app.version));

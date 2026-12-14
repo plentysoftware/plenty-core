@@ -382,6 +382,12 @@ pub fn main(app: &App) -> Page {
                         help,
                         action("plenty_send_feedback", "feedback", Some("feedback")),
                         page("plenty_about", "about", ids::ABOUT),
+                        // 0.11.1 (Declan, 14 Dec): the website, so people can find the other Plenty apps
+                        action(
+                            "plenty_core_plenty_software",
+                            "plenty_software",
+                            Some("plenty-mark"),
+                        ),
                     ],
                 )]
             }
@@ -2431,6 +2437,7 @@ mod tests {
             "plenty_help",
             "plenty_send_feedback",
             "plenty_about",
+            "plenty_core_plenty_software",
         ];
         assert_eq!(
             titles,

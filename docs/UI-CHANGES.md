@@ -10,6 +10,7 @@ Plenty Core's screens (`plenty-ui`) follow the Plenty Software Standard 2.4.0 an
 
 | Date | What | Why | Where |
 |---|---|---|---|
+| 20261214 | Help and About gains a last row, **Plenty Software** (one-colour Plenty mark), opening plentysoftware.org (0.11.1) | Declan: so people can find the other Plenty apps | `settings.rs` main page, `actions.rs` `plenty_software` |
 | 13 Dec | **Back** goes back a page or closes a dialog; on the main screen it closes the app | As today's apps | `PlentyWindow` |
 | 13 Dec | **Messages show over Settings pages** ("Saved", "Paired with…") | Today's toasts show over any page | `SettingsPage` |
 | 13 Dec | **The ⋮ menu**: a card under the ⋮, a tick on the current choice, red for the dangerous one; a tap outside or Back closes it | Kotlin `PlentyMenu` | `PlentyMenu` |
@@ -30,6 +31,7 @@ Also 14 Dec, the tool-screen pieces (Calculator handover §5.6): `TopBar` can ma
 
 ## For the Plenty Connect chat (the Standard and the layout sheet)
 
+00. **Help and About** (Standard §8, layout sheet page 4): Help · Send feedback · About · **Plenty Software** (opens plentysoftware.org). Declan, 14 December 2026.
 0. **Words** (Standard §8): "Sync with another device", "Transfer between devices", "Bring in a copy" (above).
 1. **Settings row icons** (Standard §8, layout sheet page 4): every main-page row has an accent icon. Plenty Connect's row uses the one-colour Plenty Connect logo; Make it yours a paintbrush; Format a ruler; Language and region a globe; Send feedback an outline speech bubble with "!".
 2. **The Settings gear** (Standard §5.1, "always a gear"): it's now a plain six-tooth gear. The Standard could show it, so no app draws a spiky one.

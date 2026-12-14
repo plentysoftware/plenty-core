@@ -2,12 +2,14 @@
 
 ## Where it's at
 
+- **0.11.1 (beta), 14 December 2026:** a Plenty Software row at the bottom of Help and About in every app's Settings, opening plentysoftware.org (Declan's request, 14 Dec).
 - **0.11.0 (beta), 14 December 2026:** the family look and shared Settings of the Plenty Software Standard 3.1.0 and the layout sheet 2.1.0 (Declan's answers to the family review): the lighter tab pill and action tabs, white chips on the bar, grey section labels, the header card's icon, accent text at 4.5:1, backups keeping 7 a day or 4 a week (or the person's choice) with no size limit on servers that list `backup-any-size`, screenshots off with the one-time question (the shell notices tries on Android 14+), Going online, the bin's switch and Export, the delete dialogs, money's thousands marks, What this app sends with Stays on this phone, the household note, one-screen first open with Join and Use Plenty Connect?'s card, "device" in pairing (core.json `replaces`), and AccessKit's clickable fix for Voice Access and Switch Access (`vendor/accesskit_android-0.9.1`, apps add a `[patch.crates-io]` line).
 - 0.10.3 (14 Dec): everything Plenty Calculator needed; Calculator 0.21.1 is on it.
 - Computer: Fedora 44, Rust 1.100.1, Java 17 (`~/opt/jdk-17`), Android SDK 36, NDK r30; phone Pixel 9a. Local Android builds: `cargo ndk -t arm64-v8a -o jniLibs build` with `ANDROID_JAR` set (SETUP-FEDORA.md), then Gradle from `~/.gradle/wrapper/dists/gradle-9.8.2-bin`.
 
 ## Decisions made for Declan
 
+- 14 Dec (his Plenty Software row): it goes last in Help and About, after About, as a plain row with no words under it (the main page's rule), titled "Plenty Software", with a new one-colour Plenty mark (shield and tree) so it matches the other accent icons; the full-colour logo would break the row style. Released as 0.11.1 straight away, and Calculator 0.21.2 and Plenty Connect 0.31.0 move to it before they go out, so they don't need another update later.
 - 14 Dec (family review answers): screenshots start off for everyone, updates included, because today's apps can't tell "never touched" from "chose off"; the one-time question puts the choice back. Android blanks a blocked screenshot itself, so "Blocked for privacy" with the logo is the app's own screen shown after it.
 - 14 Dec: the "device" words replace Kotlin ones through core.json's `replaces`, so en.json stays exactly the Kotlin's (its check still passes). "This phone" stays where it means the phone in hand.
 - 14 Dec: the Keep choices (2, 3, 4, 5, 7, 10, 14) live in plenty-ui and plenty-backup alike (plenty-ui doesn't depend on plenty-backup). The copy on Plenty Connect has no limit only when the server lists `backup-any-size` (Plenty Connect 0.31.0); older servers keep the 8 MB limit.
