@@ -4,6 +4,7 @@
 
 - **0.11.1 (beta), 14 December 2026:** a Plenty Software row at the bottom of Help and About in every app's Settings, opening plentysoftware.org (Declan's request, 14 Dec).
 - **0.11.0 (beta), 14 December 2026:** the family look and shared Settings of the Plenty Software Standard 3.1.0 and the layout sheet 2.1.0 (Declan's answers to the family review): the lighter tab pill and action tabs, white chips on the bar, grey section labels, the header card's icon, accent text at 4.5:1, backups keeping 7 a day or 4 a week (or the person's choice) with no size limit on servers that list `backup-any-size`, screenshots off with the one-time question (the shell notices tries on Android 14+), Going online, the bin's switch and Export, the delete dialogs, money's thousands marks, What this app sends with Stays on this phone, the household note, one-screen first open with Join and Use Plenty Connect?'s card, "device" in pairing (core.json `replaces`), and AccessKit's clickable fix for Voice Access and Switch Access (`vendor/accesskit_android-0.9.1`, apps add a `[patch.crates-io]` line).
+- **Branch `clock-shell` (14 Dec, not merged, no release):** the shell's pieces for Plenty Clock (handover §12 items 1, 2, 3, 5, 7, 8, 9 and the sound picker): `alarm`, `device`, `ring`, `speech`, `sound`, `calendar`, `screen`, more of `notify`; proved on the Pixel 9a (docs/SHELL.md, last section).
 - 0.10.3 (14 Dec): everything Plenty Calculator needed; Calculator 0.21.1 is on it.
 - Computer: Fedora 44, Rust 1.100.1, Java 17 (`~/opt/jdk-17`), Android SDK 36, NDK r30; phone Pixel 9a. Local Android builds: `cargo ndk -t arm64-v8a -o jniLibs build` with `ANDROID_JAR` set (SETUP-FEDORA.md), then Gradle from `~/.gradle/wrapper/dists/gradle-9.8.2-bin`.
 
@@ -15,6 +16,8 @@
 - 14 Dec: the Keep choices (2, 3, 4, 5, 7, 10, 14) live in plenty-ui and plenty-backup alike (plenty-ui doesn't depend on plenty-backup). The copy on Plenty Connect has no limit only when the server lists `backup-any-size` (Plenty Connect 0.31.0); older servers keep the 8 MB limit.
 - 14 Dec: AccessKit's fix is carried as a patched copy (MIT or Apache-2.0, `PLENTY-CHANGE.md`) until AccessKit releases it.
 - 14 Dec: the feature list gains `apps-first-sync` (Plenty Connect 0.30's), so the check against the Node server's list passes.
+- 14 Dec (`clock-shell`): an app opts in to alarms, ringing, speech, calendar and the screen saver by declaring them in its own manifest (docs/SHELL.md), so other apps gain no permission. The plan of rings is one JSON file in device-protected storage written only by the shell's Java, so a restart before the first unlock re-sets everything without the app's Rust; a ring starts before Rust hears of it, and Stop always stops before Rust decides anything.
+- 14 Dec (`clock-shell`): the ringing screen is the shell's plain one (Java, the ring's words and colours), which works before the first unlock and with the main screen open; `Ring::app_screen` opens the app at `ringing` instead once unlocked. A second Rust screen beside the main one isn't possible today (one Slint per process).
 - Earlier decisions (Slint with its screen-reader branch, ureq with rustls on ring, the App lock as Fossify's, one APK per processor, the history clean-up) stand as recorded in the 0.10.x releases.
 
 ## Held (waiting for Declan's go)
@@ -31,4 +34,4 @@
 
 ## Open questions
 
-- None.
+- Clock's styled ringing screen (handover 5.3: slide to stop, prove you're awake): the app's own screen through `app_screen` once unlocked, or plenty-ui drawing inside the shell's plain screen? For the design chat and the plenty-ui work.

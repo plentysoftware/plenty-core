@@ -57,4 +57,36 @@ public final class PlentyScreen {
             }
         });
     }
+
+    /** Keeps the screen on while the app shows (plenty_shell::screen::keep_on). */
+    public static void keepOn(final Activity a, final boolean on) {
+        a.runOnUiThread(() -> {
+            if (on) a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
+    }
+
+    /** The window's brightness, 0.01 to 1, or -1 to follow the phone (plenty_shell::screen::brightness). */
+    public static void brightness(final Activity a, final float level) {
+        a.runOnUiThread(() -> {
+            WindowManager.LayoutParams p = a.getWindow().getAttributes();
+            p.screenBrightness = level;
+            a.getWindow().setAttributes(p);
+        });
+    }
+
+    /** Over the lock screen, turning the screen on (plenty_shell::screen::over_lock). */
+    @SuppressWarnings("deprecation")
+    public static void overLock(final Activity a, final boolean on) {
+        a.runOnUiThread(() -> {
+            if (Build.VERSION.SDK_INT >= 27) {
+                a.setShowWhenLocked(on);
+                a.setTurnScreenOn(on);
+            } else {
+                int f = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON;
+                if (on) a.getWindow().addFlags(f);
+                else a.getWindow().clearFlags(f);
+            }
+        });
+    }
 }
