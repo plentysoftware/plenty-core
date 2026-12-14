@@ -86,6 +86,12 @@ macro_rules! instructions {
                 self.add("round", view, &backdrop.background().to_string())
             }
 
+            /// A view's background from one of the app's own drawables (`res/drawable/<name>.xml`): a rounded card in
+            /// a fixed colour, which a plain background colour can't give.
+            pub fn background_drawable(self, view: &str, name: &str) -> $t {
+                self.add("backres", view, &clean(name))
+            }
+
             /// An image view's tint (0xAARRGGBB): a tick circle in the accent (Plenty Core 0.12.0).
             pub fn tint(self, view: &str, argb: u32) -> $t {
                 self.add("tint", view, &argb.to_string())

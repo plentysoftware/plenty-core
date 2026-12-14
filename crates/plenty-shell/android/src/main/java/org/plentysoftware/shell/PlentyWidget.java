@@ -188,6 +188,11 @@ public class PlentyWidget extends AppWidgetProvider {
                     }
                     break;
                 }
+                case "backres": {
+                    int res = context.getResources().getIdentifier(p[2], "drawable", pkg);
+                    if (res != 0) v.setInt(view, "setBackgroundResource", res);
+                    break;
+                }
                 case "tint": v.setInt(view, "setColorFilter", (int) Long.parseLong(p[2])); break;
                 case "image": {
                     int res = context.getResources().getIdentifier(p[2], "drawable", pkg);
