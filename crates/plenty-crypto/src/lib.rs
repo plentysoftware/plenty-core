@@ -9,6 +9,7 @@
 //! ```
 
 pub mod applock;
+pub mod atrest;
 pub mod boxv1;
 pub mod encoding;
 mod error;
