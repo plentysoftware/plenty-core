@@ -515,6 +515,183 @@ pub fn share_file(
     })
 }
 
+/// A file made by [`shared_file`] as a `content://` address other apps may be given (the app's `plentyfiles`).
+fn file_uri<'a>(
+    env: &mut JNIEnv<'a>,
+    a: &JObject<'_>,
+    path: &str,
+) -> jni::errors::Result<JObject<'a>> {
+    let fp = class(env, a, "androidx.core.content.FileProvider")?;
+    let pkg = env
+        .call_method(a, "getPackageName", "()Ljava/lang/String;", &[])?
+        .l()?;
+    let pkg = text(env, &pkg)?;
+    let authority = env.new_string(format!("{pkg}.plentyfiles"))?;
+    let p = env.new_string(path)?;
+    let file = env.new_object(
+        "java/io/File",
+        "(Ljava/lang/String;)V",
+        &[JValue::Object(&p)],
+    )?;
+    env.call_static_method(
+        &fp,
+        "getUriForFile",
+        "(Landroid/content/Context;Ljava/lang/String;Ljava/io/File;)Landroid/net/Uri;",
+        &[
+            JValue::Object(a),
+            JValue::Object(&authority),
+            JValue::Object(&file),
+        ],
+    )?
+    .l()
+}
+
+/// Android's share sheet with several files made by [`shared_file`] (branch `warranty-core`: Plenty Warranty's Send
+/// its files and sharing selected receipts), each with its type; the app they go to may read them.
+pub fn share_files(
+    phone: &Phone,
+    files: &[(std::path::PathBuf, String)],
+    title: &str,
+) -> Result<(), String> {
+    if let [(path, mime)] = files {
+        return share_file(phone, path, mime, title);
+    }
+    let all: Vec<(String, String)> = files
+        .iter()
+        .map(|(p, m)| (p.to_string_lossy().into_owned(), m.clone()))
+        .collect();
+    let same = all
+        .first()
+        .map(|(_, m)| m.clone())
+        .filter(|m| all.iter().all(|(_, x)| x == m));
+    let mime = same.unwrap_or_else(|| "*/*".into());
+    phone.with_screen("the share sheet couldn't be opened", |env, a| {
+        let list = env.new_object("java/util/ArrayList", "()V", &[])?;
+        let label = env.new_string("")?;
+        let mut clip: Option<JObject<'_>> = None;
+        for (path, _) in &all {
+            let uri = file_uri(env, a, path)?;
+            env.call_method(
+                &list,
+                "add",
+                "(Ljava/lang/Object;)Z",
+                &[JValue::Object(&uri)],
+            )?;
+            match &clip {
+                None => {
+                    clip = Some(
+                        env.call_static_method(
+                            "android/content/ClipData",
+                            "newRawUri",
+                            "(Ljava/lang/CharSequence;Landroid/net/Uri;)Landroid/content/ClipData;",
+                            &[JValue::Object(&label), JValue::Object(&uri)],
+                        )?
+                        .l()?,
+                    );
+                }
+                Some(c) => {
+                    let item = env.new_object(
+                        "android/content/ClipData$Item",
+                        "(Landroid/net/Uri;)V",
+                        &[JValue::Object(&uri)],
+                    )?;
+                    env.call_method(
+                        c,
+                        "addItem",
+                        "(Landroid/content/ClipData$Item;)V",
+                        &[JValue::Object(&item)],
+                    )?;
+                }
+            }
+        }
+        let action = env.new_string("android.intent.action.SEND_MULTIPLE")?;
+        let i = env.new_object(
+            "android/content/Intent",
+            "(Ljava/lang/String;)V",
+            &[JValue::Object(&action)],
+        )?;
+        let m = env.new_string(&mime)?;
+        env.call_method(
+            &i,
+            "setType",
+            "(Ljava/lang/String;)Landroid/content/Intent;",
+            &[JValue::Object(&m)],
+        )?;
+        let k = env.new_string("android.intent.extra.STREAM")?;
+        env.call_method(
+            &i,
+            "putParcelableArrayListExtra",
+            "(Ljava/lang/String;Ljava/util/ArrayList;)Landroid/content/Intent;",
+            &[JValue::Object(&k), JValue::Object(&list)],
+        )?;
+        if let Some(c) = &clip {
+            env.call_method(
+                &i,
+                "setClipData",
+                "(Landroid/content/ClipData;)V",
+                &[JValue::Object(c)],
+            )?;
+        }
+        env.call_method(
+            &i,
+            "addFlags",
+            "(I)Landroid/content/Intent;",
+            &[JValue::Int(1)],
+        )?;
+        let t = env.new_string(title)?;
+        let chooser = env
+            .call_static_method(
+                "android/content/Intent",
+                "createChooser",
+                "(Landroid/content/Intent;Ljava/lang/CharSequence;)Landroid/content/Intent;",
+                &[JValue::Object(&i), JValue::Object(&t)],
+            )?
+            .l()?;
+        env.call_method(
+            a,
+            "startActivity",
+            "(Landroid/content/Intent;)V",
+            &[JValue::Object(&chooser)],
+        )?;
+        Ok(())
+    })
+}
+
+/// Opens a file made by [`shared_file`] in another app that shows it (branch `warranty-core`: the receipt viewer's
+/// Open in another app, for a Word document or a HEIC photo); an error in plain words when no app can.
+pub fn open_file(phone: &Phone, path: &std::path::Path, mime: &str) -> Result<(), String> {
+    let path = path.to_string_lossy().into_owned();
+    phone.with_screen("No app on this phone opens that file", |env, a| {
+        let uri = file_uri(env, a, &path)?;
+        let action = env.new_string("android.intent.action.VIEW")?;
+        let i = env.new_object(
+            "android/content/Intent",
+            "(Ljava/lang/String;)V",
+            &[JValue::Object(&action)],
+        )?;
+        let m = env.new_string(mime)?;
+        env.call_method(
+            &i,
+            "setDataAndType",
+            "(Landroid/net/Uri;Ljava/lang/String;)Landroid/content/Intent;",
+            &[JValue::Object(&uri), JValue::Object(&m)],
+        )?;
+        env.call_method(
+            &i,
+            "addFlags",
+            "(I)Landroid/content/Intent;",
+            &[JValue::Int(1)],
+        )?;
+        env.call_method(
+            a,
+            "startActivity",
+            "(Landroid/content/Intent;)V",
+            &[JValue::Object(&i)],
+        )?;
+        Ok(())
+    })
+}
+
 fn link_intent<'a>(env: &mut JNIEnv<'a>, link: &str) -> jni::errors::Result<JObject<'a>> {
     // an email address goes to an email app (SENDTO), anything else to whatever opens it (VIEW)
     let action = if link.to_ascii_lowercase().starts_with("mailto:") {
