@@ -11,6 +11,7 @@
 
 ## Decisions made for Declan
 
+- 14 Dec: `Phone::kept` replaces each app keeping its own phone in a `OnceLock`: when Android starts the screen again in the same process, the kept phone takes the new app handle (the sample showed keep-on and brightness doing nothing in that case). Calculator and Plenty Connect move to it with their next Plenty Core update. Speech's voice list must be asked for off the screen's thread (it froze the sample).
 - 14 Dec (his Plenty Software row): it goes last in Help and About, after About, as a plain row with no words under it (the main page's rule), titled "Plenty Software", with the real Plenty Software logo in its own colours (Declan asked for the actual logo, not a one-colour mark; rows can now keep an icon's own colours, `icons::OWN_COLOURS`). Released as 0.11.1 straight away, and Calculator 0.21.2 and Plenty Connect 0.31.0 move to it before they go out, so they don't need another update later.
 - 14 Dec (family review answers): screenshots start off for everyone, updates included, because today's apps can't tell "never touched" from "chose off"; the one-time question puts the choice back. Android blanks a blocked screenshot itself, so "Blocked for privacy" with the logo is the app's own screen shown after it.
 - 14 Dec: the "device" words replace Kotlin ones through core.json's `replaces`, so en.json stays exactly the Kotlin's (its check still passes). "This phone" stays where it means the phone in hand.
