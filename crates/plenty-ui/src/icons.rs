@@ -52,6 +52,7 @@ const ICONS: &[(&str, &[u8])] = &[
         "plenty-software",
         include_bytes!("../ui/icons/plenty-software.svg"),
     ),
+    ("plenty-mark", include_bytes!("../ui/icons/plenty-mark.svg")),
     ("plus", include_bytes!("../ui/icons/plus.svg")),
     ("search", include_bytes!("../ui/icons/search.svg")),
     ("send", include_bytes!("../ui/icons/send.svg")),

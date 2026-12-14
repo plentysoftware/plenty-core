@@ -1,6 +1,7 @@
 {
   "about": "Shared words newer than the Kotlin shared code: from the Plenty Software Standard (2.4.0 and later), the app layout sheet and design handovers. Written by hand; en.json stays exactly the Kotlin's. A word here never replaces one there.",
   "words": {
+    "plenty_core_plenty_software": "Plenty Software",
     "plenty_core_selected_count": "%d selected",
     "plenty_core_close": "Close",
     "plenty_core_lock_pin": "PIN",
