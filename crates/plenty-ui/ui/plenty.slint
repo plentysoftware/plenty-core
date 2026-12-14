@@ -2040,7 +2040,8 @@ export component WarningCard inherits Rectangle {
                 spacing: 4px;
                 horizontal-stretch: 1;
                 accessible-role: AccessibleRole.text;
-                accessible-label: root.title + ". " + root.line + (root.more != "" ? ". " + root.more : "");
+                // the line is a sentence with its own full stop, so "more" follows with a space (not ".. 1 more thing")
+                accessible-label: root.title + ". " + root.line + (root.more != "" ? " " + root.more : "");
                 accessible-live-region: polite;
                 Text { text: root.title; color: PlentyTheme.text; font-size: 1.286rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
                 Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
