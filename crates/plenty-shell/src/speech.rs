@@ -111,8 +111,10 @@ mod android {
 
     const SPEAK: &str = "org.plentysoftware.shell.PlentySpeak";
 
-    /// The phone's voices. Waits (up to five seconds) for Android's speech engine to start: never call it on
-    /// Android's main thread (a receiver, a button's answer); the app's screen thread is fine.
+    /// The phone's voices. Waits (up to five seconds) for Android's speech engine to start, which answers on
+    /// Android's main thread: call it on a thread of its own, never on Android's main thread (a receiver) or the
+    /// app's screen thread (Android's main thread waits for that one while the app starts or comes back, so both
+    /// would be held up: no voices, and "isn't responding"; found on the Pixel 9a, 14 December 2026).
     pub fn voices(phone: &Phone) -> Vec<Voice> {
         phone
             .with("the voices couldn't be listed", |env, c| {

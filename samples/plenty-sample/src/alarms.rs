@@ -109,9 +109,15 @@ pub fn try_out(phone: &Phone, place: &str) -> bool {
             phone.log(&format!("speech: speak {:?}", r.is_ok()));
         }
         "voices" => {
-            let v = speech::voices(phone);
-            let best = speech::best_voice(&v, "", "en-AU").map(|v| v.name.clone());
-            phone.log(&format!("speech: {} voices, best for en-AU {best:?}", v.len()));
+            // on a thread of its own: Android's speech engine answers on Android's main thread, which waits for the
+            // screen's thread while the app starts, so waiting on the screen's thread would hold both up
+            if let Some(p) = phone_static() {
+                std::thread::spawn(move || {
+                    let v = speech::voices(p);
+                    let best = speech::best_voice(&v, "", "en-AU").map(|v| v.name.clone());
+                    p.log(&format!("speech: {} voices, best for en-AU {best:?}", v.len()));
+                });
+            }
         }
         "calendar" => {
             if !calendar::allowed(phone) {
