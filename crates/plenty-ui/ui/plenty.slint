@@ -1075,7 +1075,8 @@ export component RecycleBin inherits Rectangle {
     in property <string> restore-label: "Bring it back";
     in property <[BinItem]> items;
     // Plenty Core 0.11.0: the switch that turns the bin off (things then go for good), and Export the bin
-    in property <bool> use-bin: true;
+    // two-way, so the app can put the switch back while it asks first (turning the bin off asks once)
+    in-out property <bool> use-bin: true;
     in property <string> use-label: "Use the recycle bin";
     in property <string> use-info;
     in property <string> export-label: "Export the bin";
@@ -1119,7 +1120,7 @@ export component RecycleBin inherits Rectangle {
                     }
                 }
                 Card {
-                    SwitchRow { label: root.use-label; line: root.use-info; on: root.use-bin; toggled(on) => { root.use-toggled(on); } }
+                    SwitchRow { label: root.use-label; line: root.use-info; on <=> root.use-bin; toggled(on) => { root.use-toggled(on); } }
                 }
                 if root.items.length == 0: Card {
                     VerticalLayout {
