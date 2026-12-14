@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 OUT = "crates/plenty-ocr/tests/receipts"
 FONT = "/usr/share/fonts/google-noto/NotoSansMono-Regular.ttf"
-WIDTH, COLS = 560, 40
+WIDTH, COLS = 620, 40
 
 RECEIPTS = {
     "woolworths": ("WOOLWORTHS TOWNSVILLE", "07/12/2026 10:41", [
@@ -51,7 +51,7 @@ def draw(lines, ink, paper, rng):
     img = Image.new("L", (WIDTH, 40 + step * len(lines) + 40), paper)
     d = ImageDraw.Draw(img)
     for i, l in enumerate(lines):
-        d.text((14, 30 + i * step), l, font=font, fill=ink)
+        d.text((40, 30 + i * step), l, font=font, fill=ink)
     return img
 
 

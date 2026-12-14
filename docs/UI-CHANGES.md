@@ -113,6 +113,16 @@ Not added, already there: the share sheet, the colour picker, the form screen wi
     in the family style: change, share, camera, scan, calendar, file, copy, turn, whole, add-page, again,
     open-elsewhere. GIF pictures (their first frame) are now read too, so Wallet reads a shared GIF on its next Core
     update.
+6e. **Budget's pieces** (branch `budget-core`), for the layout sheet: first open's own steps as full screens
+    (`StepScreen`: "Step 1 of 2" small and grey, a big title on the left, its line, the main button pinned) with
+    radio cards (`RadioCard`, the round mark on the left, an accent edge on the chosen one) or a tick list
+    (`TickList`, ✕ on a row written in) and Write your own (`WriteYourOwn`, a box and an outlined Add); the period
+    switcher (`PeriodSwitcher`: ‹ name ›, pinned under the bar); a donut with its total in the middle beside its list
+    (`DonutChart`), rows of bars (`BarRows`) and a thin progress bar (`ProgressBar`), each read as one full sentence;
+    the chart palette (eight colours a theme, each 3:1 on its cards: `chart::palette`), the "over" colour (lighter
+    than Delete's red, always with ⚠ and the word) and the money-in green (`PlentyTheme.over`, `money-in`); colour
+    swatches that wrap (`SwatchPicker`, 48dp and more, the chosen one ringed, "Colour 4 of 8, chosen"); a time row in
+    Settings (`make::time`, the shared `TimePicker` on a tap); two icons, `account` (a card) and `goal` (a target).
 6. The Calculator handover's own list (its §12) still stands: an app's own top-bar icons (like History); Notifications hidden when an app has none, Permissions "hidden when the app needs none"; Calculator's exception in §19.6; Calculator's picker in §18; the listing's new tools at release.
 
 ## For the Plenty Apps chat (today's Kotlin apps)

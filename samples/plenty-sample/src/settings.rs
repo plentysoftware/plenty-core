@@ -318,6 +318,14 @@ impl State {
                             icon: None,
                         },
                         settings::Row::Action {
+                            title: "Budget pieces".into(),
+                            info: None,
+                            id: "sample_budget",
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
+                        settings::Row::Action {
                             title: "Share sheet".into(),
                             info: None,
                             id: "sample_share_sheet",

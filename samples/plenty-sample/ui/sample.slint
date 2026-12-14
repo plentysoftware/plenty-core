@@ -1,6 +1,6 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
 export { PlentyTheme, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile, ReceiptTileData }
 
@@ -9,7 +9,7 @@ export struct Thing { name: string, line: string }
 export component SampleWindow inherits PlentyWindow {
     title: "Plenty sample";
     // Back: a dialog first, then the page (Settings goes back a page at a time)
-    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
+    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
     go-back => {
         if (root.menu-open) { root.menu-open = false; }
         else if (root.dialog == 8) { root.dialog = 0; root.check-answer(false); }
@@ -24,6 +24,7 @@ export component SampleWindow inherits PlentyWindow {
         else if (root.screen == 15) { root.wl-back(); }
         else if (root.screen == 16) { root.wr-back(); }
         else if (root.screen == 17 || root.screen == 18 || root.screen == 19) { root.screen = 16; }
+        else if (root.screen == 21 || root.screen == 22) { root.screen = 20; }
         else { root.screen = 1; }
     }
     in property <[Thing]> things;
@@ -226,6 +227,36 @@ export component SampleWindow inherits PlentyWindow {
     callback wr-tile(int);
     callback wr-width(length);
 
+    // Budget's pieces (screens 20 to 22, from Settings › Sample checks): the period switcher, chips in the bar, the
+    // donut and bars, the progress bar, swatches; first open's two step screens
+    in property <string> bg-period: "December 2026";
+    in property <[string]> bg-chips: ["Week", "Month", "Year"];
+    in-out property <int> bg-chip: 1;
+    in property <[DonutSlice]> bg-slices;
+    in property <string> bg-centre;
+    in property <string> bg-spoken;
+    in property <[BarRowData]> bg-bars;
+    in property <float> bg-used;
+    in property <string> bg-used-spoken;
+    in property <[color]> bg-swatches;
+    in property <[string]> bg-swatch-spoken;
+    in-out property <int> bg-swatch;
+    in-out property <int> bg-way: 2;
+    in property <[TickRowData]> bg-ticks;
+    in-out property <string> bg-own;
+    in property <string> bg-problem;
+    in property <string> bg-ticks-problem;
+    in property <string> bg-step1;
+    in property <string> bg-step2;
+    in-out property <string> bg-message;
+    callback bg-step(int);
+    callback bg-chip-chosen(int);
+    callback bg-swatch-picked(int);
+    callback bg-toggled(int);
+    callback bg-removed(int);
+    callback bg-added(string);
+    callback bg-done();
+
     // Wallet's pieces (screen 15, from Settings › Sample checks)
     in property <[SettingsSectionData]> wl-sections;
     in-out property <string> wl-message;
@@ -371,6 +402,77 @@ export component SampleWindow inherits PlentyWindow {
                     ReceiptGrid { tiles: root.wr-tiles; across: root.wr-across; tapped(i) => { root.wr-tile(i); } held(i) => { root.wr-tile(i); } }
                 }
             }
+        }
+    }
+    if root.screen == 20: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar {
+                title: "Budget pieces";
+                back: true;
+                chips: root.bg-chips;
+                chip <=> root.bg-chip;
+                go-back => { root.screen = 1; }
+                chip-chosen(i) => { root.bg-chip-chosen(i); }
+            }
+            HorizontalLayout {
+                padding: 14px;
+                padding-bottom: 0;
+                PeriodSwitcher { name: root.bg-period; earlier => { root.bg-step(-1); } later => { root.bg-step(1); } }
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 14px;
+                    alignment: start;
+                    Card {
+                        VerticalLayout {
+                            padding: 18px;
+                            spacing: 10px;
+                            Text { text: "Left to spend"; color: PlentyTheme.quiet; font-size: 1.0rem; }
+                            Text { text: "$612.40"; color: PlentyTheme.text; font-size: 2.6rem; font-weight: 700; }
+                            Text { text: "⚠ $14.20 over budget"; color: PlentyTheme.over; font-size: 1.0rem; }
+                            Text { text: "+$2,310.00"; color: PlentyTheme.money-in; font-size: 1.0rem; font-weight: 700; }
+                            ProgressBar { fraction: root.bg-used; spoken: root.bg-used-spoken; }
+                        }
+                    }
+                    SectionTitle { text: "Where it went"; }
+                    Card { HorizontalLayout { padding: 18px; DonutChart { slices: root.bg-slices; centre: root.bg-centre; spoken: root.bg-spoken; } } }
+                    SectionTitle { text: "By account"; }
+                    Card { HorizontalLayout { padding: 18px; BarRows { rows: root.bg-bars; } } }
+                    SectionTitle { text: "Colour"; }
+                    SwatchPicker { colours: root.bg-swatches; spoken: root.bg-swatch-spoken; chosen <=> root.bg-swatch; picked(i) => { root.bg-swatch-picked(i); } }
+                    Button { label: "First open's steps"; clicked => { root.screen = 21; } }
+                    if root.bg-message != "": Text { text: root.bg-message; color: PlentyTheme.quiet; wrap: word-wrap; }
+                }
+            }
+        }
+    }
+    if root.screen == 21: StepScreen {
+        step-label: root.bg-step1;
+        title: "How do you like to keep track?";
+        line: "You can change this any time in Settings › Keeping track.";
+        button: "Next";
+        carry-on => { root.screen = 22; }
+        RadioCard { title: "Every dollar"; line: "Log each expense and income, and the budget fills in from them."; chosen: root.bg-way == 0; clicked => { root.bg-way = 0; } }
+        RadioCard { title: "Budget sheet"; line: "Set how much goes to each category, then tick it off as you go. Like a spreadsheet."; chosen: root.bg-way == 1; clicked => { root.bg-way = 1; } }
+        RadioCard { title: "Both"; line: "A budget sheet that fills itself in from what you log."; chosen: root.bg-way == 2; clicked => { root.bg-way = 2; } }
+    }
+    if root.screen == 22: StepScreen {
+        step-label: root.bg-step2;
+        title: "Which accounts?";
+        line: "Tick the ones you use and add your own. You can add, rename and remove accounts later.";
+        button: "Done";
+        problem: root.bg-ticks-problem;
+        carry-on => { root.bg-done(); }
+        TickList { rows: root.bg-ticks; toggled(i) => { root.bg-toggled(i); } removed(i) => { root.bg-removed(i); } }
+        WriteYourOwn {
+            hint: "Holiday";
+            line: "Add as many as you like. Each one you add is ticked.";
+            problem: root.bg-problem;
+            text <=> root.bg-own;
+            added(t) => { root.bg-added(t); }
         }
     }
     if root.screen == 15: ChooserScreen {
