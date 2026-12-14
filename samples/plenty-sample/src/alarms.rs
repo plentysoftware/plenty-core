@@ -22,9 +22,18 @@ fn now() -> i64 {
 
 /// The channels, with the Kotlin Clock's ids.
 pub fn channels(phone: &Phone) {
-    let _ = notify::make_channel(phone, &Channel::ringing("ringing", "Alarms and timers ringing"));
-    let _ = notify::make_channel(phone, &Channel::new("readout", "Morning read-out", Importance::Low));
-    let _ = notify::make_channel(phone, &Channel::new("missed", "Missed alarms", Importance::Default));
+    let _ = notify::make_channel(
+        phone,
+        &Channel::ringing("ringing", "Alarms and timers ringing"),
+    );
+    let _ = notify::make_channel(
+        phone,
+        &Channel::new("readout", "Morning read-out", Importance::Low),
+    );
+    let _ = notify::make_channel(
+        phone,
+        &Channel::new("missed", "Missed alarms", Importance::Default),
+    );
 }
 
 /// A test ring, `secs` from now: heartbeat vibration, a 20-second fade from quiet, stops after 3 minutes.
@@ -115,7 +124,10 @@ pub fn try_out(phone: &Phone, place: &str) -> bool {
                 std::thread::spawn(move || {
                     let v = speech::voices(p);
                     let best = speech::best_voice(&v, "", "en-AU").map(|v| v.name.clone());
-                    p.log(&format!("speech: {} voices, best for en-AU {best:?}", v.len()));
+                    p.log(&format!(
+                        "speech: {} voices, best for en-AU {best:?}",
+                        v.len()
+                    ));
                 });
             }
         }
@@ -158,7 +170,9 @@ pub fn try_out(phone: &Phone, place: &str) -> bool {
                 }
             };
             let r = match p {
-                Some(p) if what == "sound" => sound::pick_sound(p, sound::SoundKind::Alarm, None, then),
+                Some(p) if what == "sound" => {
+                    sound::pick_sound(p, sound::SoundKind::Alarm, None, then)
+                }
                 Some(p) => sound::pick_sound_file(p, then),
                 None => Err("no phone".into()),
             };
@@ -214,10 +228,17 @@ fn status(phone: &Phone) {
     ));
     // the device store, round trip
     let mut kv = device::values(phone, "sample-locked.json");
-    let n = kv.get("opened").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0) + 1;
+    let n = kv
+        .get("opened")
+        .and_then(|v| v.parse::<u32>().ok())
+        .unwrap_or(0)
+        + 1;
     kv.set("opened", &n.to_string());
     let saved = device::save_values(phone, "sample-locked.json", &kv);
-    phone.log(&format!("status: device store opened {n} times, saved {:?}", saved.is_ok()));
+    phone.log(&format!(
+        "status: device store opened {n} times, saved {:?}",
+        saved.is_ok()
+    ));
 }
 
 /// The shell's alarm events (ids and counts only in the log).
@@ -244,7 +265,10 @@ pub fn event(e: &Event, phone: &Phone) {
         Event::Snooze { id } => {
             // snooze: the same ring again in a minute (Clock: its snooze length)
             let r = alarm::set(phone, &test_ring(id, 60));
-            phone.log(&format!("alarm event: snooze {id}, set again {:?}", r.is_ok()));
+            phone.log(&format!(
+                "alarm event: snooze {id}, set again {:?}",
+                r.is_ok()
+            ));
         }
         Event::Stop { id } => phone.log(&format!("alarm event: stop {id}")),
         Event::TimedOut { id } => phone.log(&format!("alarm event: timed out {id}")),
