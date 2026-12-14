@@ -17,6 +17,7 @@ const ICONS: &[(&str, &[u8])] = &[
     ),
     ("archive", include_bytes!("../ui/icons/archive.svg")),
     ("back", include_bytes!("../ui/icons/back.svg")),
+    ("backspace", include_bytes!("../ui/icons/backspace.svg")),
     ("backup", include_bytes!("../ui/icons/backup.svg")),
     ("bell", include_bytes!("../ui/icons/bell.svg")),
     ("bin", include_bytes!("../ui/icons/bin.svg")),

@@ -29,6 +29,24 @@ Plenty Core's screens (`plenty-ui`) follow the Plenty Software Standard 2.4.0 an
 
 Also 14 Dec, the tool-screen pieces (Calculator handover §5.6): `TopBar` can make its title open Switch to (a ⏷ after the title, spoken "Basic. Switch to"); `AnswersCard` (rows of label and value, the main answer bigger in the accent, "—" when there's nothing yet, tap to copy); `Stepper` (−, the number, +; 48dp buttons, spoken "Fewer: People sharing"); number boxes are `TextBox` with the decimal keyboard, read by `tools::number` (the region's decimal mark, a point always works too, thousands marks only before exactly three digits). The shell copies a tapped answer with `files::copy_text`. Checked on the Pixel 9a with the sample's "Tool screen: Pay" (Settings, Sample checks): the handover's example gives $1,235.00 a week and $64,220.00 a year.
 
+Also 14 Dec, Plenty Clock's pieces (Clock handover §4, §5, §6.3, §8.11 to §8.13 and §12 items 10 and 11), each off until an app uses it, so Calculator and Plenty Connect look as before. All are on the sample's "Clock pieces" screen (Settings, Sample checks):
+
+| What | Where |
+|---|---|
+| **Filter chips in the top bar** that scroll sideways when they don't fit (All · Work week · Night shift), chosen filled white as the Standard 3.1.0 says; with `chips-hold`, a hold on a chip (or a screen reader's expand action) gives `chip-held(i)` | `TopBar.chips`, `chip`, `chips-hold`, `chip-chosen`, `chip-held` |
+| **Pinned things** on the plain background under the bar, one to a line, each a pill as wide as its words with an optional accent icon; a tappable one is spoken as a button | `PinnedItems`, `PinnedItem` |
+| **A group's label with its switch** ("Work week · On"), spoken "Work week alarms, on"; without the switch just the label ("Not in a group") | `GroupLabel` |
+| **The warning card**: an icon in an accent tile, title, one line, "1 more thing to fix", one Fix it, a 2dp border; words and icon carry the meaning. `tone` lets Weather show a warning's level later | `WarningCard`, `warning::more_line` |
+| **A two-way choice** (Wake-up alarm / Standard alarm) with its line under it, each spoken as a radio button | `Segmented` |
+| **Day circles** from the region's first day, lit in the accent when on, each a switch spoken with the full day name; a small read-only row for cards, spoken as one line ("Monday, Tuesday and Friday") | `DayCircles`, `DayData`, `days::week`, `days::spoken` |
+| **A slider** with its value spoken in words, steppable by a screen reader and the arrow keys | `PlentySlider` |
+| **A number keypad** (1 to 9, 00, 0, delete; delete held clears), Calculator's keys as a shared piece, and the backspace icon moved into Plenty Core | `NumberKeypad`, `keypad::press`, `keypad::hms`, `ui/icons/backspace.svg` |
+| **Tonal buttons**: filled with a soft accent tint; `icon-only` shows only the icon and still speaks the label | `Button.tonal`, `Button.icon-only` |
+| **A time picker and a date picker** as Plenty dialogs: arrows that keep going when held, the up and down keys, spin boxes for screen readers; 12 or 24-hour from the caller; the date's parts in Format's order with the whole date in words | `TimePicker`, `DatePicker`, `pick::Time`, `pick::Date`, `pick::time_words`, `pick::date_order` |
+| **"Always on"**: a Settings row that can't be switched, with its ⓘ (shown, and spoken with the row) | `settings::always_on`, `Row::Fixed`, `Kind::Fixed` (9), `SettingsRowData.info` |
+| **A line under any Settings row** (a reason, a summary), and **Permissions in labelled sections** with each reason under its row and Allowed or Not allowed on the right, then an optional note card | `Row::lined`, `Row::base`, `settings::permissions_grouped`, `NeedGroup` |
+| **What this app sends**: already one switch per kind (Clock's four); `Row::sends_kind` gives a switch's kind back. **Stays on this phone** is now a note card of its own under the switches, saying "Stays on this phone, never sent: …" with "and" before the last thing | `Connect.kinds`, `Connect.stays_here` |
+
 ## For the Plenty Connect chat (the Standard and the layout sheet)
 
 00. **Help and About** (Standard §8, layout sheet page 4): Help · Send feedback · About · **Plenty Software** (opens plentysoftware.org). Declan, 14 December 2026.
