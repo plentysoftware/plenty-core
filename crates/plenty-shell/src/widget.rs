@@ -55,6 +55,16 @@ impl WidgetView {
         self
     }
 
+    /// The time zone a `TextClock` shows (an IANA name: a world clock).
+    pub fn zone(self, view: &str, zone: &str) -> WidgetView {
+        self.add("zone", view, zone)
+    }
+
+    /// Shows or hides a view (a row with nothing in it).
+    pub fn shown(self, view: &str, shown: bool) -> WidgetView {
+        self.add("shown", view, if shown { "1" } else { "0" })
+    }
+
     /// What a text view says.
     pub fn text(self, view: &str, value: &str) -> WidgetView {
         self.add("text", view, value)
@@ -229,6 +239,41 @@ mod android {
             .flatten()
     }
 
+    /// The widget class (its full name) a placed widget belongs to, for an app with more than one kind of widget.
+    pub fn provider_of(phone: &Phone, widget: i32) -> Option<String> {
+        phone
+            .with("the widget's kind couldn't be read", |env, c| {
+                let m = env
+                    .call_static_method(
+                        "android/appwidget/AppWidgetManager",
+                        "getInstance",
+                        "(Landroid/content/Context;)Landroid/appwidget/AppWidgetManager;",
+                        &[c.into()],
+                    )?
+                    .l()?;
+                let info = env
+                    .call_method(
+                        &m,
+                        "getAppWidgetInfo",
+                        "(I)Landroid/appwidget/AppWidgetProviderInfo;",
+                        &[widget.into()],
+                    )?
+                    .l()?;
+                if info.is_null() {
+                    return Ok(None);
+                }
+                let p = env
+                    .get_field(&info, "provider", "Landroid/content/ComponentName;")?
+                    .l()?;
+                let n = env
+                    .call_method(&p, "getClassName", "()Ljava/lang/String;", &[])?
+                    .l()?;
+                Ok(string(env, &n))
+            })
+            .ok()
+            .flatten()
+    }
+
     /// Draws every placed widget of the app's widget class `provider` again (its full name, such as
     /// `org.plentysoftware.clock.ClockWidget`), after a change it shows.
     pub fn refresh(phone: &Phone, provider: &str) -> Result<(), String> {
@@ -316,7 +361,7 @@ mod android {
 }
 
 #[cfg(target_os = "android")]
-pub use android::{opened_at, opened_link, refresh, set_shortcuts, set_tile};
+pub use android::{opened_at, opened_link, provider_of, refresh, set_shortcuts, set_tile};
 
 #[cfg(test)]
 #[allow(
@@ -345,5 +390,11 @@ mod tests {
         assert_eq!(e[5], "open\u{1f}display\u{1f}");
         assert_eq!(e.len(), 7);
         assert_eq!(none(1, None, &()), None);
+        let z = WidgetView::new("w")
+            .zone("clock_1", "Europe/London")
+            .shown("row_2", false)
+            .encode();
+        assert_eq!(z[1], "zone\u{1f}clock_1\u{1f}Europe/London");
+        assert_eq!(z[2], "shown\u{1f}row_2\u{1f}0");
     }
 }
