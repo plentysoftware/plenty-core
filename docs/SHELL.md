@@ -130,3 +130,11 @@ Nothing here is in the shell's own manifest, so Calculator and the other apps ga
 **Kept names.** `PlentyAlarm`, `PlentyRing`, `PlentyRingScreen` and `PlentyDream` aren't final, and the shell finds whichever of the app's declared parts is one of them (`PlentyParts`), so a rewritten app that must keep an older name declares a one-line subclass instead: Clock's `org.plentysoftware.clock.AlarmReceiver` (alarms the Kotlin app set still point at it; their `id` extra rings the planned ring of that id, and a ring already ringing isn't started twice) and `org.plentysoftware.clock.NightstandDream` (the person's screen-saver choice points at it). Its channel ids stay the Kotlin's (`ringing`, `readout`, `missed` and the rest), made with `notify::make_channel`.
 
 **Proved on the Pixel 9a (14 December 2026, the sample's `src/alarms.rs`, opened from adb with `--es plenty_open alarm:120` and the rest):** an alarm two minutes ahead rang with the app's process killed and the screen off, on time to the second: the screen turned on with `PlentyRingScreen` over the lock screen, the sound played on `USAGE_ALARM` and the vibration as an alarm; a volume key reached the app's hook, which stopped it. With Do Not Disturb on and the media volume at 0 it rang the same. After `adb reboot`, with the phone still locked (`RUNNING_LOCKED`), `PlentyAlarm` set the ring again on `LOCKED_BOOT_COMPLETED`, the app's hook ran and read device storage, and the ring rang on time over the lock screen; the phone's chosen alarm sound couldn't be read before the unlock, so the next sound in the list played (never silent). Stop on the screen stopped it.
+
+## The phone kept for the process (0.12.0)
+
+Android can start an app's screen again in the same process (closed from Recents while the process stays, or
+`--activity-clear-task`), and `android_main` runs again with a new app handle. A phone made once and kept in a
+`OnceLock` then talks to the closed screen: pickers, permissions, keep-on and brightness quietly do nothing. Use
+`Phone::kept(&app)` at the top of `android_main`, every time it runs: it makes the phone the first time and gives it the
+newest app handle after that. Found on the Pixel 9a with the sample, 14 December 2026.

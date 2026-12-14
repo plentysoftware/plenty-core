@@ -17,18 +17,19 @@ use crate::{
     AnswerRowData, PickerChip, PickerLine, PickerTile, SampleWindow, SharePerson, SharePlace,
 };
 
-static PHONE: OnceLock<Phone> = OnceLock::new();
+static PHONE: OnceLock<&'static Phone> = OnceLock::new();
 
-/// The phone made at start, for answers that come back later (a picker's).
+/// The phone made at start, for answers that come back later (a picker's). The shell keeps it up to date when Android
+/// starts the screen again in the same process (`Phone::kept`).
 pub fn phone() -> Option<&'static Phone> {
-    PHONE.get()
+    PHONE.get().copied()
 }
 
 /// At start: the phone, the notification channel, and a one-off job in five seconds. Gives whether that was
 /// scheduled, and what the last job wrote down.
 pub fn start(app: &slint::android::AndroidApp) -> (Result<(), String>, Option<String>) {
-    let phone = match Phone::from_app(app) {
-        Ok(p) => PHONE.get_or_init(|| p),
+    let phone = match Phone::kept(app) {
+        Ok(p) => *PHONE.get_or_init(|| p),
         Err(e) => return (Err(e), None),
     };
     let _ = notify::channel(phone, "sample", "Sample", false);

@@ -10,9 +10,14 @@ use jni::{JNIEnv, JavaVM};
 pub struct Phone {
     vm: JavaVM,
     context: GlobalRef,
-    // the open app: its current screen is asked for each time (a screen can close and be replaced while it runs)
-    app: Option<android_activity::AndroidApp>,
+    // the open app: its current screen is asked for each time (a screen can close and be replaced while it runs).
+    // Android can also start the app's screen again in the same process, with a new app handle: [`Phone::kept`]
+    // swaps it in, so a phone kept for the process never talks to a closed screen (0.12.0).
+    app: std::sync::RwLock<Option<android_activity::AndroidApp>>,
 }
+
+/// The phone kept for the whole process, so answers that come later (a picker's, a background job's) can reach it.
+static KEPT: std::sync::OnceLock<Phone> = std::sync::OnceLock::new();
 
 pub(crate) fn fail(what: &str, e: impl std::fmt::Display) -> String {
     format!("{what} ({e})")
@@ -51,8 +56,30 @@ impl Phone {
         Ok(Phone {
             vm,
             context,
-            app: Some(app.clone()),
+            app: std::sync::RwLock::new(Some(app.clone())),
         })
+    }
+
+    /// The phone kept for this process, made from the open app the first time and given the newest app handle every
+    /// time after (Android starts the app's screen again in the same process, for example after the app was closed
+    /// from Recents but its process kept). Call this at the top of `android_main`, each time it runs, instead of
+    /// keeping a phone of your own.
+    pub fn kept(app: &android_activity::AndroidApp) -> Result<&'static Phone, String> {
+        if let Some(p) = KEPT.get() {
+            p.use_app(app);
+            return Ok(p);
+        }
+        let made = Phone::from_app(app)?;
+        let p = KEPT.get_or_init(|| made);
+        p.use_app(app);
+        Ok(p)
+    }
+
+    /// Use this app handle (the newest screen) from now on.
+    pub fn use_app(&self, app: &android_activity::AndroidApp) {
+        if let Ok(mut a) = self.app.write() {
+            *a = Some(app.clone());
+        }
     }
 
     /// From a context Android handed the shell (background work).
@@ -63,7 +90,7 @@ impl Phone {
         Ok(Phone {
             vm: env.get_java_vm()?,
             context: env.new_global_ref(context)?,
-            app: None,
+            app: std::sync::RwLock::new(None),
         })
     }
 
@@ -131,7 +158,7 @@ impl Phone {
         what: &str,
         f: impl FnOnce(&mut JNIEnv<'_>, &JObject<'_>) -> jni::errors::Result<R>,
     ) -> Result<R, String> {
-        let Some(app) = &self.app else {
+        let Some(app) = self.app.read().ok().and_then(|a| a.clone()) else {
             return Err(fail(what, "the app isn't open"));
         };
         let ptr = app.activity_as_ptr();
