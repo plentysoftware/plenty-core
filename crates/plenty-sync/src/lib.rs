@@ -21,6 +21,9 @@ pub mod net;
 pub mod phone;
 pub mod restore;
 pub mod settings_copy;
+pub mod socket;
+#[cfg(feature = "http")]
+pub mod tiles;
 
 pub use client::{AppInfo, Client};
 pub use engine::{Engine, Report};

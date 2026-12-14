@@ -264,6 +264,250 @@ pub fn fetch(url: &str, max_bytes: u64) -> Result<Vec<u8>, String> {
     Ok(body)
 }
 
+/// The limits on an app's own fetch ([`fetch_limited`]): Plenty Weather's are [`FetchLimits::WEATHER`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FetchLimits {
+    /// To connect: every address of the host tried side by side (IPv6 and IPv4 in turn, a quarter of a second
+    /// apart), the first to answer kept.
+    pub connect: Duration,
+    /// For everything, from the look-up to the last byte of the answer, redirects included: the hard limit.
+    pub total: Duration,
+    /// The biggest answer taken.
+    pub max_bytes: u64,
+}
+
+impl FetchLimits {
+    /// Plenty Weather's (handover §8): 6 s to connect, 15 s for everything, 4 MB.
+    pub const WEATHER: FetchLimits = FetchLimits {
+        connect: Duration::from_secs(6),
+        total: Duration::from_secs(15),
+        max_bytes: 4 * 1024 * 1024,
+    };
+}
+
+/// Why an app's own fetch failed (each in plain words). Kept apart so an app can say which, as Weather's
+/// connection check does.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum FetchError {
+    /// Not an https address (or a redirect to one that isn't).
+    #[error("Only secure (https) addresses are fetched.")]
+    NotHttps,
+    /// Nothing answered.
+    #[error("Couldn't reach it. Check the phone is online.")]
+    Unreachable,
+    /// The limit on the whole fetch ran out.
+    #[error("It took too long to answer.")]
+    TooLong,
+    /// It answered with a problem (the HTTP status).
+    #[error("It answered with a problem ({0}).")]
+    Status(u16),
+    /// The answer was bigger than the limit.
+    #[error("The answer was too big.")]
+    TooBig,
+    /// The answer stopped part of the way.
+    #[error("The answer was cut short.")]
+    CutShort,
+}
+
+/// Connects the way [`crate::socket::race`] does, for ureq (its own tries each address in turn).
+#[cfg(feature = "http")]
+#[derive(Debug)]
+struct Racing {
+    connect: Duration,
+}
+
+#[cfg(feature = "http")]
+impl<In: ureq::unversioned::transport::Transport> ureq::unversioned::transport::Connector<In>
+    for Racing
+{
+    type Out = ureq::unversioned::transport::Either<In, Raced>;
+
+    fn connect(
+        &self,
+        details: &ureq::unversioned::transport::ConnectionDetails,
+        chained: Option<In>,
+    ) -> Result<Option<Self::Out>, ureq::Error> {
+        use ureq::unversioned::transport::{Either, LazyBuffers};
+        if let Some(c) = chained {
+            return Ok(Some(Either::A(c)));
+        }
+        let addrs: Vec<std::net::SocketAddr> = details.addrs.iter().copied().collect();
+        let stream = crate::socket::race(&addrs, self.connect).map_err(|e| {
+            ureq::Error::Io(std::io::Error::new(
+                match e {
+                    crate::socket::SocketError::TimedOut => std::io::ErrorKind::TimedOut,
+                    _ => std::io::ErrorKind::ConnectionRefused,
+                },
+                e.to_string(),
+            ))
+        })?;
+        let _ = stream.set_nodelay(true);
+        let buffers = LazyBuffers::new(
+            details.config.input_buffer_size(),
+            details.config.output_buffer_size(),
+        );
+        Ok(Some(Either::B(Raced { stream, buffers })))
+    }
+}
+
+/// The raced connection as ureq's transport (ureq keeps its own TCP transport private).
+#[cfg(feature = "http")]
+#[derive(Debug)]
+struct Raced {
+    stream: std::net::TcpStream,
+    buffers: ureq::unversioned::transport::LazyBuffers,
+}
+
+#[cfg(feature = "http")]
+fn timed(e: std::io::Error, reason: ureq::Timeout) -> ureq::Error {
+    match e.kind() {
+        std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock => {
+            ureq::Error::Timeout(reason)
+        }
+        _ => ureq::Error::Io(e),
+    }
+}
+
+#[cfg(feature = "http")]
+impl ureq::unversioned::transport::Transport for Raced {
+    fn buffers(&mut self) -> &mut dyn ureq::unversioned::transport::Buffers {
+        &mut self.buffers
+    }
+
+    fn transmit_output(
+        &mut self,
+        amount: usize,
+        timeout: ureq::unversioned::transport::NextTimeout,
+    ) -> Result<(), ureq::Error> {
+        use ureq::unversioned::transport::Buffers;
+        let t = timeout.for_write();
+        if t.after.is_zero() {
+            return Err(ureq::Error::Timeout(t.reason));
+        }
+        let _ = self.stream.set_write_timeout(t.not_zero().map(|d| *d));
+        let out = self.buffers.output().get(..amount).unwrap_or(&[]);
+        (&self.stream)
+            .write_all(out)
+            .map_err(|e| timed(e, t.reason))
+    }
+
+    fn await_input(
+        &mut self,
+        timeout: ureq::unversioned::transport::NextTimeout,
+    ) -> Result<bool, ureq::Error> {
+        use ureq::unversioned::transport::Buffers;
+        let t = timeout.for_read();
+        if t.after.is_zero() {
+            return Err(ureq::Error::Timeout(t.reason));
+        }
+        let _ = self.stream.set_read_timeout(t.not_zero().map(|d| *d));
+        loop {
+            match (&self.stream).read(self.buffers.input_append_buf()) {
+                Ok(n) => {
+                    self.buffers.input_appended(n);
+                    return Ok(n > 0);
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(e) => return Err(timed(e, t.reason)),
+            }
+        }
+    }
+
+    fn is_open(&mut self) -> bool {
+        if self.stream.set_nonblocking(true).is_err() {
+            return false;
+        }
+        let mut b = [0u8; 1];
+        let open = matches!((&self.stream).read(&mut b), Err(e) if e.kind() == std::io::ErrorKind::WouldBlock);
+        open && self.stream.set_nonblocking(false).is_ok()
+    }
+}
+
+/// Fetches `url` with a GET under hard `limits` (Plenty Core, branch `weather-core`, for Plenty Weather and any app's
+/// own fetches): https only, redirects too (up to 3); the host's addresses raced, IPv6 and IPv4 in turn; a limit on
+/// connecting and one on the whole fetch, answer included; a size limit. `headers` go with it (a User-Agent naming the
+/// app, as OpenStreetMap's tile policy asks). The same TLS as Plenty Connect.
+#[cfg(feature = "http")]
+#[allow(deprecated)]
+pub fn fetch_limited(
+    url: &str,
+    limits: FetchLimits,
+    headers: &[(&str, &str)],
+) -> Result<Vec<u8>, FetchError> {
+    use std::io::Read;
+    use std::sync::Arc;
+    use ureq::tls::{TlsConfig, TlsProvider};
+    use ureq::unversioned::resolver::DefaultResolver;
+    use ureq::unversioned::transport::{Connector, RustlsConnector};
+    if !url
+        .get(..8)
+        .is_some_and(|s| s.eq_ignore_ascii_case("https://"))
+    {
+        return Err(FetchError::NotHttps);
+    }
+    let tls = TlsConfig::builder()
+        .provider(TlsProvider::Rustls)
+        .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
+        .build();
+    let config = ureq::Agent::config_builder()
+        .https_only(true)
+        .max_redirects(3)
+        .http_status_as_error(false)
+        .timeout_global(Some(limits.total))
+        .timeout_connect(Some(limits.connect))
+        .user_agent("Plenty")
+        .tls_config(tls)
+        .build();
+    let connector = ()
+        .chain(Racing {
+            connect: limits.connect,
+        })
+        .chain(RustlsConnector::default());
+    let agent = ureq::Agent::with_parts(config, connector, DefaultResolver::default());
+    let mut req = agent.get(url);
+    for (k, v) in headers {
+        req = req.header(*k, *v);
+    }
+    let response = req.call().map_err(|e| match e {
+        ureq::Error::Timeout(_) => FetchError::TooLong,
+        ureq::Error::RequireHttpsOnly(_) => FetchError::NotHttps,
+        ureq::Error::Io(e) if e.kind() == std::io::ErrorKind::TimedOut => FetchError::TooLong,
+        _ => FetchError::Unreachable,
+    })?;
+    if !response.status().is_success() {
+        return Err(FetchError::Status(response.status().as_u16()));
+    }
+    if let Some(n) = response
+        .headers()
+        .get("content-length")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.trim().parse::<u64>().ok())
+    {
+        if n > limits.max_bytes {
+            return Err(FetchError::TooBig);
+        }
+    }
+    let mut body = Vec::new();
+    response
+        .into_body()
+        .into_reader()
+        .take(limits.max_bytes + 1)
+        .read_to_end(&mut body)
+        .map_err(|e| {
+            if e.kind() == std::io::ErrorKind::TimedOut
+                || e.to_string().to_lowercase().contains("timeout")
+            {
+                FetchError::TooLong
+            } else {
+                FetchError::CutShort
+            }
+        })?;
+    if body.len() as u64 > limits.max_bytes {
+        return Err(FetchError::TooBig);
+    }
+    Ok(body)
+}
+
 #[cfg(all(test, feature = "http"))]
 #[allow(clippy::unwrap_used, clippy::panic)]
 mod fetch_tests {
@@ -271,5 +515,81 @@ mod fetch_tests {
     fn only_https() {
         assert!(super::fetch("http://example.com/", 10).is_err());
         assert!(super::fetch("ftp://example.com/", 10).is_err());
+    }
+
+    /// Needs the internet: `cargo test -p plenty-sync -- --ignored online`.
+    #[test]
+    #[ignore]
+    fn online_fetch() {
+        let got = super::fetch_limited(
+            "https://api.open-meteo.com/v1/forecast?latitude=-19.31&longitude=146.73&current=temperature_2m",
+            super::FetchLimits::WEATHER,
+            &[("User-Agent", "PlentyCore-test")],
+        )
+        .unwrap();
+        assert!(String::from_utf8_lossy(&got).contains("temperature_2m"));
+        let small = super::FetchLimits {
+            max_bytes: 10,
+            ..super::FetchLimits::WEATHER
+        };
+        assert_eq!(
+            super::fetch_limited("https://example.com/", small, &[]),
+            Err(super::FetchError::TooBig)
+        );
+    }
+
+    #[test]
+    fn limited_only_https() {
+        use super::{fetch_limited, FetchError, FetchLimits};
+        for url in [
+            "http://example.com/",
+            "ftp://example.com/",
+            "example.com",
+            "",
+        ] {
+            assert_eq!(
+                fetch_limited(url, FetchLimits::WEATHER, &[]),
+                Err(FetchError::NotHttps)
+            );
+        }
+    }
+
+    #[test]
+    fn limited_keeps_to_its_limits() {
+        use super::{fetch_limited, FetchError, FetchLimits};
+        use std::io::Read;
+        use std::time::{Duration, Instant};
+        // a server that accepts and then says nothing: the whole fetch gives up at its limit
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            if let Ok((mut c, _)) = l.accept() {
+                let mut b = [0u8; 512];
+                let _ = c.read(&mut b);
+                std::thread::sleep(Duration::from_secs(3));
+            }
+        });
+        let limits = FetchLimits {
+            connect: Duration::from_secs(1),
+            total: Duration::from_millis(700),
+            max_bytes: 10,
+        };
+        let t = Instant::now();
+        let got = fetch_limited(&format!("https://127.0.0.1:{port}/"), limits, &[]);
+        assert!(t.elapsed() < Duration::from_secs(2), "{:?}", t.elapsed());
+        assert!(
+            matches!(got, Err(FetchError::TooLong | FetchError::Unreachable)),
+            "{got:?}"
+        );
+        // nothing listening: unreachable, quickly
+        let closed = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        assert_eq!(
+            fetch_limited(&format!("https://127.0.0.1:{closed}/"), limits, &[]),
+            Err(FetchError::Unreachable)
+        );
     }
 }

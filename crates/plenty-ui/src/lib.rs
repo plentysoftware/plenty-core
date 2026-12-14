@@ -11,6 +11,7 @@
 pub mod actions;
 pub mod arrange;
 pub mod bin;
+pub mod chart;
 pub mod colour;
 pub mod days;
 pub mod feedback;

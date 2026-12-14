@@ -113,7 +113,16 @@
     "plenty_core_thousands_info": "Show money and big numbers with a mark between the thousands ($1,234.00) or without ($1234.00).",
     "plenty_core_thousands_on": "$1,234.00",
     "plenty_core_thousands_off": "$1234.00",
-    "plenty_core_notification_needed_info": "Android shows this while %1$s is running. Turning it off hides it, and %1$s may be stopped sooner."
+    "plenty_core_notification_needed_info": "Android shows this while %1$s is running. Turning it off hides it, and %1$s may be stopped sooner.",
+    "plenty_core_level_severe": "Severe warning",
+    "plenty_core_level_watch": "Warning",
+    "plenty_core_level_information": "Information",
+    "plenty_core_chart_line": "%1$s: %2$s at %3$s, highest %4$s at %5$s, lowest %6$s at %7$s.",
+    "plenty_core_chart_empty": "%1$s: nothing to show yet.",
+    "plenty_core_chart_bars": "%1$s: highest %2$s at %3$s.",
+    "plenty_core_chart_bars_none": "%1$s: none.",
+    "plenty_core_chart_swipe": "Swipe for %1$s hours →",
+    "plenty_core_chart": "Chart"
   },
   "replaces_about": "Family decisions that replace a Kotlin word in Rust apps (Standard 3.1.0 §7; Declan, 14 December 2026: \"device\" instead of \"phone\" in pairing, Transfer and sending). en.json stays exactly the Kotlin's.",
   "replaces": {
