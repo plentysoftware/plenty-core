@@ -1,16 +1,23 @@
-# Plenty Core 0.13.0 (beta)
+# Plenty Core 0.14.0 (beta)
 
-Everything Plenty To Do's rewrite needs, for any app with lists, forms, reminders or list widgets. Apps that don't use these pieces gain nothing and look the same.
+Everything Plenty Weather's rewrite needs, for any app with charts, maps, pictures that zoom, or the internet. Apps that don't use these pieces gain nothing and look the same.
 
 **Screens**
-- An arrangeable grid of cards: hold to pick one up, drag to move it, Move earlier and Move later for screen readers and Switch Access, and the selection bar.
-- A form screen with one Save pinned at the bottom, and "Throw away your changes?" when leaving with changes.
-- Choice cards (Pick your look), and a bottom bar that gains or loses a tab while the app runs (Shopping only when there's a shopping list).
+- Charts with spoken summaries: line and bar charts, range bars, meters and column bars.
+- A picture you can pinch and zoom, with a timeline to step through or play frames.
+- Pick on a map, on OpenStreetMap's tiles (only when the app's Going online allows OpenStreetMap), and a picker for long lists.
+- Warning cards by level, and extra lines and dots in the top bar.
 
 **From the phone**
-- Reminders as notifications at a set time, with buttons that reach the app (Mark done), set again after a restart, an update, or a change of time or time zone.
-- List widgets: a scrolling list with a tick on each row, a tap that opens the app, and a step to pick a list when the widget is added.
-- The "today" door other Plenty apps read (Clock's morning read-out reads To Do's due to-dos), keeping each app's existing address and columns.
-- Opening the app afresh at a place from Android's app settings button or a join link, even while it's already open.
+- Rough location, asked for only when needed.
+- Notification buttons that open the app at a place.
+- Do Not Disturb access, for apps that must sound through it.
+- Asking the home screen to place a widget, and see-through widget backgrounds.
+- Text shared to the app from other apps.
+- Named secrets kept in the phone's keystore.
 
-Everything in 0.12.0 still holds.
+**Online**
+- Careful fetching: https only, hard limits on time and size, IPv6 and IPv4 tried side by side, and redirects handed back to the app instead of followed.
+- A cache for map tiles.
+
+Everything in 0.13.0 still holds.
