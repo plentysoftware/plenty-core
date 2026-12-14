@@ -1,23 +1,17 @@
-# Plenty Core 0.14.0 (beta)
+# Plenty Core 0.15.0 (beta)
 
-Everything Plenty Weather's rewrite needs, for any app with charts, maps, pictures that zoom, or the internet. Apps that don't use these pieces gain nothing and look the same.
-
-**Screens**
-- Charts with spoken summaries: line and bar charts, range bars, meters and column bars.
-- A picture you can pinch and zoom, with a timeline to step through or play frames.
-- Pick on a map, on OpenStreetMap's tiles (only when the app's Going online allows OpenStreetMap), and a picker for long lists.
-- Warning cards by level, and extra lines and dots in the top bar.
+Everything Plenty Wallet's rewrite needs, for any app with barcodes, tickets, pictures or files from other apps. Apps that don't use these pieces gain nothing and look the same.
 
 **From the phone**
-- Rough location, asked for only when needed.
-- Notification buttons that open the app at a place.
-- Do Not Disturb access, for apps that must sound through it.
-- Asking the home screen to place a widget, and see-through widget backgrounds.
-- Text shared to the app from other apps.
-- Named secrets kept in the phone's keystore.
+- Scanning any barcode with the camera, and knowing which kind it is.
+- A PDF's pages as pictures (for tickets).
+- Unlocking one thing with a fingerprint, face or the phone's PIN, and keeping one screen out of screenshots whatever the setting.
+- Reminder buttons that open a place in the app, and shortcuts with badge icons that can be pinned to the home screen.
+- Android's add-an-event chooser for calendars.
+- Files handed in by other apps (shared or opened with), read with a size limit.
 
-**Online**
-- Careful fetching: https only, hard limits on time and size, IPv6 and IPv4 tried side by side, and redirects handed back to the app instead of followed.
-- A cache for map tiles.
+**Pictures and screens**
+- Pictures read and saved in the app itself: PNG, JPEG and WebP, turned upright and made smaller.
+- A chooser screen (Add to your wallet), and spoken words for selecting.
 
-Everything in 0.13.0 still holds.
+Everything in 0.14.0 still holds.
