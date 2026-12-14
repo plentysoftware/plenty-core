@@ -104,9 +104,55 @@ fn icon(env: &mut JNIEnv<'_>, c: &JObject<'_>) -> jni::errors::Result<i32> {
         .i()
 }
 
+/// A notification with more to it than a [`Note`] (Plenty Clock's timers, stopwatch and "Are you awake?"): it can stay
+/// until taken away, count down or up by itself, open the app at a place, go by itself after a while, fill the screen
+/// (a full-screen notification, for something that can't wait), and stay quiet.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Notice {
+    /// The app's own number for it: showing the same number again replaces it.
+    pub id: i32,
+    /// Its channel.
+    pub channel: String,
+    /// Its title.
+    pub title: String,
+    /// Its words.
+    pub text: String,
+    /// Up to three buttons, each (its id, its words), coming back to the app's `plenty_notification_action`.
+    pub actions: Vec<(String, String)>,
+    /// It stays until the app takes it away (a timer running); else a tap takes it away.
+    pub ongoing: bool,
+    /// A clock in it that keeps time by itself: (the moment, in ms since 1970, counting down to it if `true`, else
+    /// up from it).
+    pub clock: Option<(i64, bool)>,
+    /// The place in the app a tap opens (`plenty_open`, as a widget's): empty for the app as it was.
+    pub open: String,
+    /// It goes by itself after this many ms (0: it stays).
+    pub timeout_ms: i64,
+    /// It fills the screen, over the lock screen too, opening the app at `open` (a full-screen notification).
+    pub full_screen: bool,
+    /// No sound or buzz, even on a channel that has them.
+    pub silent: bool,
+    /// Buttons that open the app at a place straight away, each (its words, the place), after `actions`; three
+    /// buttons at most in all (Weather's Read the warning).
+    pub opens: Vec<(String, String)>,
+}
+
+impl From<&Note> for Notice {
+    fn from(n: &Note) -> Notice {
+        Notice {
+            id: n.id,
+            channel: n.channel.clone(),
+            title: n.title.clone(),
+            text: n.text.clone(),
+            actions: n.actions.clone(),
+            ..Notice::default()
+        }
+    }
+}
+
 /// Shows a notification; tapping it opens the app.
 pub fn show(phone: &Phone, note: &Note) -> Result<(), String> {
-    show_at(phone, note, None, &[])
+    show_notice(phone, &Notice::from(note))
 }
 
 /// An intent that opens the app at `place` (read with `widget::opened_at`), told apart by `tag` so Android keeps each
@@ -116,6 +162,7 @@ fn open_intent<'a>(
     c: &JObject<'_>,
     place: Option<&str>,
     tag: &str,
+    clear: bool,
 ) -> jni::errors::Result<JObject<'a>> {
     let pm = env
         .call_method(
@@ -150,12 +197,18 @@ fn open_intent<'a>(
             "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;",
             &[JValue::Object(&k), JValue::Object(&v)],
         )?;
-        // a fresh screen, so the app reads where to open (Intent.FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TASK)
+        // a fresh screen, so the app reads where to open (Intent.FLAG_ACTIVITY_NEW_TASK, and FLAG_ACTIVITY_CLEAR_TASK
+        // unless it's a full-screen notice over what's open)
+        let flags = if clear {
+            0x1000_0000 | 0x0000_8000
+        } else {
+            0x1000_0000
+        };
         env.call_method(
             &launch,
             "addFlags",
             "(I)Landroid/content/Intent;",
-            &[JValue::Int(0x1000_0000 | 0x0000_8000)],
+            &[JValue::Int(flags)],
         )?;
         let u = env.new_string(format!("plenty-open://note/{tag}"))?;
         let uri = env
@@ -187,6 +240,18 @@ pub fn show_at(
     tap: Option<&str>,
     opens: &[(&str, &str)],
 ) -> Result<(), String> {
+    let mut n = Notice::from(note);
+    n.open = tap.unwrap_or_default().to_string();
+    n.opens = opens
+        .iter()
+        .map(|(w, p)| (w.to_string(), p.to_string()))
+        .collect();
+    show_notice(phone, &n)
+}
+
+/// Shows a [`Notice`].
+pub fn show_notice(phone: &Phone, note: &Notice) -> Result<(), String> {
+    let sdk = crate::phone::sdk(phone);
     phone.with("the notification couldn't be shown", |env, c| {
         let nm = manager(env, c)?;
         let ch = env.new_string(&note.channel)?;
@@ -200,9 +265,29 @@ pub fn show_at(
         let style = env.new_object("android/app/Notification$BigTextStyle", "()V", &[])?;
         env.call_method(&style, "bigText", "(Ljava/lang/CharSequence;)Landroid/app/Notification$BigTextStyle;", &[JValue::Object(&text)])?;
         env.call_method(&b, "setStyle", format!("(Landroid/app/Notification$Style;){ret}"), &[JValue::Object(&style)])?;
-        env.call_method(&b, "setAutoCancel", format!("(Z){ret}"), &[JValue::Bool(1)])?;
-        // a tap opens the app
-        let launch = open_intent(env, c, tap, &format!("{}/tap", note.id))?;
+        env.call_method(&b, "setAutoCancel", format!("(Z){ret}"), &[JValue::Bool(u8::from(!note.ongoing))])?;
+        if note.ongoing {
+            env.call_method(&b, "setOngoing", format!("(Z){ret}"), &[JValue::Bool(1)])?;
+        }
+        if note.silent {
+            // quiet: it alerts once at most, and its channel is a low one (Notification.Builder has no public
+            // setSilent: calling it failed the whole notice on Android 16)
+            env.call_method(&b, "setOnlyAlertOnce", format!("(Z){ret}"), &[JValue::Bool(1)])?;
+        }
+        if let Some((at, down)) = note.clock {
+            env.call_method(&b, "setWhen", format!("(J){ret}"), &[JValue::Long(at)])?;
+            env.call_method(&b, "setShowWhen", format!("(Z){ret}"), &[JValue::Bool(1)])?;
+            env.call_method(&b, "setUsesChronometer", format!("(Z){ret}"), &[JValue::Bool(1)])?;
+            if down && sdk >= 24 {
+                env.call_method(&b, "setChronometerCountDown", format!("(Z){ret}"), &[JValue::Bool(1)])?;
+            }
+        }
+        if note.timeout_ms > 0 {
+            env.call_method(&b, "setTimeoutAfter", format!("(J){ret}"), &[JValue::Long(note.timeout_ms)])?;
+        }
+        // a tap opens the app (at its place)
+        let place = (!note.open.is_empty()).then_some(note.open.as_str());
+        let launch = open_intent(env, c, place, &format!("{}/tap", note.id), !note.full_screen)?;
         if !launch.is_null() {
             // PendingIntent.FLAG_IMMUTABLE | FLAG_UPDATE_CURRENT
             let flags = 0x0400_0000 | 0x0800_0000;
@@ -210,6 +295,13 @@ pub fn show_at(
                 .call_static_method("android/app/PendingIntent", "getActivity", "(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;", &[JValue::Object(c), JValue::Int(note.id), JValue::Object(&launch), JValue::Int(flags)])?
                 .l()?;
             env.call_method(&b, "setContentIntent", format!("(Landroid/app/PendingIntent;){ret}"), &[JValue::Object(&pi)])?;
+            if note.full_screen {
+                env.call_method(&b, "setFullScreenIntent", format!("(Landroid/app/PendingIntent;Z){ret}"), &[JValue::Object(&pi), JValue::Bool(1)])?;
+                let cat = env.new_string("alarm")?;
+                env.call_method(&b, "setCategory", format!("(Ljava/lang/String;){ret}"), &[JValue::Object(&cat)])?;
+                // Notification.VISIBILITY_PUBLIC
+                env.call_method(&b, "setVisibility", format!("(I){ret}"), &[JValue::Int(1)])?;
+            }
         }
 
         // the buttons: each a broadcast to the shell's PlentyNotice, told apart by its action string
@@ -236,8 +328,8 @@ pub fn show_at(
         }
         // the buttons that open the app at a place
         let room = 3usize.saturating_sub(note.actions.len().min(3));
-        for (i, (words, place)) in (3..).zip(opens.iter().take(room)) {
-            let intent = open_intent(env, c, Some(place), &format!("{}/{i}", note.id))?;
+        for (i, (words, place)) in (3..).zip(note.opens.iter().take(room)) {
+            let intent = open_intent(env, c, Some(place.as_str()), &format!("{}/{i}", note.id), true)?;
             if intent.is_null() {
                 continue;
             }
@@ -484,6 +576,34 @@ pub fn alarm_volume(phone: &Phone) -> (i32, i32) {
             Ok((now, most))
         })
         .unwrap_or((0, 0))
+}
+
+/// Turns the alarm volume one step up or down, showing Android's volume bar (what the volume keys do while an alarm
+/// rings and the app's Volume buttons setting is "Change the volume").
+pub fn step_alarm_volume(phone: &Phone, up: bool) {
+    let _ = phone.with("the alarm volume couldn't be changed", |env, c| {
+        let name = env.new_string("audio")?;
+        let am = env
+            .call_method(
+                c,
+                "getSystemService",
+                "(Ljava/lang/String;)Ljava/lang/Object;",
+                &[JValue::Object(&name)],
+            )?
+            .l()?;
+        // AudioManager.STREAM_ALARM, ADJUST_RAISE (1) or ADJUST_LOWER (-1), FLAG_SHOW_UI (1)
+        env.call_method(
+            &am,
+            "adjustStreamVolume",
+            "(III)V",
+            &[
+                JValue::Int(4),
+                JValue::Int(if up { 1 } else { -1 }),
+                JValue::Int(1),
+            ],
+        )?;
+        Ok(())
+    });
 }
 
 /// Whether battery saving may hold the app back (it isn't on Android's "unrestricted" list).

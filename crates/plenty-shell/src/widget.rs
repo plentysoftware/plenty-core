@@ -151,6 +151,11 @@ impl WidgetView {
         self.add("empty", list, &clean(view))
     }
 
+    /// The time zone a `TextClock` shows (an IANA name: a world clock).
+    pub fn zone(self, view: &str, zone: &str) -> WidgetView {
+        self.add("zone", view, zone)
+    }
+
     /// The form the shell's Java reads: the layout, then one line per instruction; then, for a list, a `rows` line
     /// and each row's instructions after a `row` line.
     pub fn encode(&self) -> Vec<String> {
@@ -397,6 +402,11 @@ mod android {
     /// Which kind of widget `widget` is: the class name of the receiver it was placed from (an app with two kinds,
     /// such as To Do's Today and list widgets, declares a one-line stub of `PlentyWidget` for the second). None for a
     /// widget Android no longer knows.
+    pub fn provider_of(phone: &Phone, widget: i32) -> Option<String> {
+        provider(phone, widget)
+    }
+
+    /// Which kind of widget `widget` is (as [`provider_of`]).
     pub fn provider(phone: &Phone, widget: i32) -> Option<String> {
         phone
             .with("the widget's kind couldn't be read", |env, c| {
@@ -512,6 +522,38 @@ mod android {
             .filter(|t| !t.trim().is_empty())
     }
 
+    /// Draws every placed widget of the app's widget class `provider` again (its full name, such as
+    /// `org.plentysoftware.clock.ClockWidget`), after a change it shows.
+    pub fn refresh_of(phone: &Phone, provider: &str) -> Result<(), String> {
+        phone.with("the widgets couldn't be drawn again", |env, c| {
+            let w = crate::phone::class(env, c, "org.plentysoftware.shell.PlentyWidget")?;
+            let p = crate::phone::class(env, c, provider)?;
+            env.call_static_method(
+                &w,
+                "refresh",
+                "(Landroid/content/Context;Ljava/lang/Class;)V",
+                &[c.into(), (&p).into()],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// The Quick Settings tile's line under its name (Clock: the next alarm; empty for none). Kept, so the tile
+    /// shows it whenever it's pulled down.
+    pub fn set_tile(phone: &Phone, line: &str) -> Result<(), String> {
+        phone.with("the tile couldn't be changed", |env, c| {
+            let t = crate::phone::class(env, c, "org.plentysoftware.shell.PlentyTile")?;
+            let l = env.new_string(line)?;
+            env.call_static_method(
+                &t,
+                "setLine",
+                "(Landroid/content/Context;Ljava/lang/String;)V",
+                &[c.into(), (&l).into()],
+            )?;
+            Ok(())
+        })
+    }
+
     /// Sets the app's launcher shortcuts: each (id, label, the app's drawable name for its icon, place to open). Uses
     /// the same ids as the old app so shortcuts people pinned are updated, not lost.
     pub fn set_shortcuts(
@@ -568,7 +610,8 @@ mod android {
 
 #[cfg(target_os = "android")]
 pub use android::{
-    can_pin, opened_at, opened_link, opened_text, provider, refresh, request_pin, set_shortcuts,
+    can_pin, opened_at, opened_link, opened_text, provider, provider_of, refresh, refresh_of,
+    request_pin, set_shortcuts, set_tile,
 };
 
 #[cfg(test)]
@@ -598,6 +641,16 @@ mod tests {
         assert_eq!(e[5], "open\u{1f}display\u{1f}");
         assert_eq!(e.len(), 7);
         assert_eq!(none(1, None, &()), None);
+        let z = WidgetView::new("w")
+            .zone("clock_1", "Europe/London")
+            .shown("row_2", false)
+            .encode();
+        assert_eq!(z[1], "zone\u{1f}clock_1\u{1f}Europe/London");
+        assert_eq!(z[2], "shown\u{1f}row_2\u{1f}0");
+        let b = WidgetView::new("w")
+            .background_drawable("root", "clk_widget_bg_light!")
+            .encode();
+        assert_eq!(b[1], "backres\u{1f}root\u{1f}clk_widget_bg_light");
     }
 
     #[test]
