@@ -180,6 +180,10 @@ fn clean(name: &str) -> String {
         .collect()
 }
 
+/// The action Android's app-settings button opens an app with (its "App settings" or cog on the app's info page),
+/// as `widget::opened_action` reads it (Android only): an app opens its Settings for it.
+pub const SETTINGS_ACTION: &str = "android.intent.action.APPLICATION_PREFERENCES";
+
 /// The widget being set up, from the place the app was opened at (`widget_setup:<id>`, from the shell's
 /// `PlentyWidgetSetup`).
 ///
@@ -284,6 +288,26 @@ mod android {
                     }
                 }
                 Ok(None)
+            })
+            .ok()
+            .flatten()
+    }
+
+    /// The action of the intent that opened the app's screen (`android.intent.action.MAIN` from the launcher;
+    /// [`SETTINGS_ACTION`] from Android's app-settings button, through the app's settings alias), or None.
+    pub fn opened_action(phone: &Phone) -> Option<String> {
+        phone
+            .with_screen("the opening action couldn't be read", |env, a| {
+                let intent = env
+                    .call_method(a, "getIntent", "()Landroid/content/Intent;", &[])?
+                    .l()?;
+                if intent.is_null() {
+                    return Ok(None);
+                }
+                let action = env
+                    .call_method(&intent, "getAction", "()Ljava/lang/String;", &[])?
+                    .l()?;
+                Ok(string(env, &action))
             })
             .ok()
             .flatten()
@@ -457,7 +481,8 @@ mod android {
 
 #[cfg(target_os = "android")]
 pub use android::{
-    opened_at, opened_link, provider_of, refresh, refresh_all, set_shortcuts, set_tile,
+    opened_action, opened_at, opened_link, provider_of, refresh, refresh_all, set_shortcuts,
+    set_tile,
 };
 
 #[cfg(test)]
