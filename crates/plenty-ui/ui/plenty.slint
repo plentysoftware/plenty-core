@@ -213,8 +213,9 @@ export component Row inherits Rectangle {
             Text { text: root.label; color: root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; accessible-role: none; }
             if root.line != "": Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; accessible-role: none; }
         }
-        // a long value (a backup's problem) wraps within 12rem, never pushing the page wider than the screen
-        if root.value != "": Text { text: root.value; color: PlentyTheme.text-accent; font-size: 1.143rem; vertical-alignment: center; horizontal-alignment: right; wrap: word-wrap; max-width: 12rem; accessible-role: none; }
+        // a long value (a backup's problem) wraps within 12rem, never pushing the page wider than the screen; values
+        // line up in one quiet colour (layout sheet page 5, Standard 3.1.0 §8.2)
+        if root.value != "": Text { text: root.value; color: PlentyTheme.quiet; font-size: 1.143rem; vertical-alignment: center; horizontal-alignment: right; wrap: word-wrap; max-width: 12rem; accessible-role: none; }
         if root.opens: Image { source: @image-url("icons/chevron.svg"); colorize: PlentyTheme.quiet; width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
     }
     area := TouchArea { clicked => { root.clicked(); } }
