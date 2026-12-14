@@ -47,6 +47,26 @@ pub enum Pick {
     /// the answer is that file's path (read it, then let it go). The app asks for the camera permission first:
     /// Android refuses the camera app to an app that declares the permission without having it.
     Photo,
+    /// Several files to open at once, of this kind (branch `warranty-core`: Warranty's Choose a file, one or
+    /// several). The answer is their addresses, one to a line: read it with [`many`].
+    OpenMany(String),
+}
+
+/// The addresses in a [`Pick::OpenMany`] answer (none when the person backed out).
+///
+/// ```
+/// use plenty_shell::files::many;
+/// assert_eq!(many(Some("content://a/1\ncontent://a/2\n")), ["content://a/1", "content://a/2"]);
+/// assert!(many(None).is_empty());
+/// ```
+pub fn many(answer: Option<&str>) -> Vec<String> {
+    answer
+        .unwrap_or("")
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(String::from)
+        .collect()
 }
 
 type Answer = Box<dyn FnOnce(Option<String>) + Send>;
@@ -127,6 +147,10 @@ pub fn pick(
             }
             Pick::SoundFile => put_s(env, "kind", "soundfile")?,
             Pick::Photo => put_s(env, "kind", "photo")?,
+            Pick::OpenMany(mime) => {
+                put_s(env, "kind", "openmany")?;
+                put_s(env, "mime", mime)?;
+            }
             Pick::JoinOnce(package, link, device) => {
                 put_s(env, "kind", "joinonce")?;
                 put_s(env, "package", package)?;

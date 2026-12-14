@@ -85,6 +85,12 @@ public final class PlentyPick extends Activity {
             i = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
                 .putExtra(android.provider.MediaStore.EXTRA_OUTPUT, out)
                 .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } else if ("openmany".equals(kind)) {
+            // one or several files at once (Plenty Warranty's Choose a file)
+            i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType(mime != null ? mime : "*/*");
+            i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         } else if ("folder".equals(kind)) {
             i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
@@ -150,6 +156,23 @@ public final class PlentyPick extends Activity {
                 }
             }
             answer(picked == null ? null : picked + "\n" + soundTitle(picked));
+            return;
+        }
+        if ("openmany".equals(kind)) {
+            // each address on its own line; one file picked comes as data.getData(), several as the clip
+            StringBuilder all = new StringBuilder();
+            if (result == RESULT_OK && data != null) {
+                android.content.ClipData clip = data.getClipData();
+                if (clip != null) {
+                    for (int n = 0; n < clip.getItemCount(); n++) {
+                        Uri u = clip.getItemAt(n).getUri();
+                        if (u != null) all.append(u.toString()).append('\n');
+                    }
+                } else if (data.getData() != null) {
+                    all.append(data.getData().toString()).append('\n');
+                }
+            }
+            answer(all.length() == 0 ? null : all.toString());
             return;
         }
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
