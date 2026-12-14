@@ -8,10 +8,27 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- the shell's alarms, ringing, reading aloud, calendar and battery pieces, as an alarm clock declares them
+         (docs/SHELL.md "Alarms and ringing": only an app that rings adds these) -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- the second copy of the sample, for trying the family door -->
     <queries>
         <package android:name="org.plentysoftware.sample.two" />
         <package android:name="org.plentysoftware.sample" />
+        <!-- the phone's voices, for reading aloud -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
     <application android:label="Plenty sample" android:extractNativeLibs="false">
         <!-- the Rust library plenty-shell's Worker loads when the app isn't open -->
@@ -39,6 +56,38 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
             <meta-data android:name="org.plentysoftware.tile_open" android:value="pay" />
+        </service>
+        <!-- alarms: set again after a restart (before the first unlock too), a clock or time-zone change, an update -->
+        <receiver android:name="org.plentysoftware.shell.PlentyAlarm" android:directBootAware="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <!-- ringing, and its plain screen over the lock screen -->
+        <service android:name="org.plentysoftware.shell.PlentyRing" android:directBootAware="true"
+            android:exported="false" android:foregroundServiceType="systemExempted|mediaPlayback" />
+        <activity android:name="org.plentysoftware.shell.PlentyRingScreen" android:directBootAware="true"
+            android:exported="false" android:excludeFromRecents="true" android:launchMode="singleInstance"
+            android:showWhenLocked="true" android:turnScreenOn="true"
+            android:taskAffinity="${applicationId}.ringing"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+        <!-- reading aloud -->
+        <service android:name="org.plentysoftware.shell.PlentySpeak" android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <!-- the screen saver: opens the sample at its nightstand place -->
+        <service android:name="org.plentysoftware.shell.PlentyDream" android:exported="true"
+            android:label="Plenty sample" android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data android:name="org.plentysoftware.dream_open" android:value="nightstand" />
         </service>
     </application>
 </manifest>

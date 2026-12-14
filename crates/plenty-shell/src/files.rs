@@ -30,6 +30,11 @@ pub enum Pick {
     /// this phone's name. The answer is for [`plenty_sync::family::JoinOnce::from_answer`]; None when that app
     /// couldn't be started (too old for join-once).
     JoinOnce(String, String, String),
+    /// One of the phone's sounds, through Android's sound picker, with this one chosen. The answer is the address,
+    /// a new line, and its title ([`crate::sound::split_answer`]).
+    Sound(crate::sound::SoundKind, Option<String>),
+    /// A sound file, kept readable after a restart. The answer is as for [`Pick::Sound`].
+    SoundFile,
 }
 
 type Answer = Box<dyn FnOnce(Option<String>) + Send>;
@@ -88,6 +93,18 @@ pub fn pick(
                 put_s(env, "kind", "code")?;
                 put_s(env, "prompt", prompt)?;
             }
+            Pick::Sound(kind, current) => {
+                put_s(env, "kind", "sound")?;
+                put_s(env, "current", current.as_deref().unwrap_or(""))?;
+                let k = env.new_string("type")?;
+                env.call_method(
+                    &i,
+                    "putExtra",
+                    "(Ljava/lang/String;I)Landroid/content/Intent;",
+                    &[JValue::Object(&k), JValue::Int(kind.android_type())],
+                )?;
+            }
+            Pick::SoundFile => put_s(env, "kind", "soundfile")?,
             Pick::JoinOnce(package, link, device) => {
                 put_s(env, "kind", "joinonce")?;
                 put_s(env, "package", package)?;
@@ -635,63 +652,117 @@ pub fn tick(phone: &Phone) {
     });
 }
 
-/// Opens one of Android's own settings pages: "accessibility", "notifications" (this app's) or "app" (this app's
-/// details, where its permissions are).
+/// Opens one of Android's own settings pages: "accessibility", "notifications" (this app's), "channel:<id>" (one of
+/// its notification channels), "exact_alarms" ("Alarms and reminders", Android 12 and newer), "full_screen" (alarms
+/// over the lock screen, Android 14 and newer), "battery" (Android's question to let the app run unrestricted, when
+/// the app declares `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`; else the battery list), "dream" (the screen saver), or
+/// "app" (this app's details, where its permissions are). A page this Android hasn't got opens the app's details.
 pub fn open_system(phone: &Phone, page: &str) -> Result<(), String> {
     let page = page.to_string();
+    let sdk = crate::phone::sdk(phone);
     phone.with_screen("that settings page couldn't be opened", |env, a| {
-        let pkg = env
+        let pkg_obj = env
             .call_method(a, "getPackageName", "()Ljava/lang/String;", &[])?
             .l()?;
-        let action = match page.as_str() {
-            "accessibility" => "android.settings.ACCESSIBILITY_SETTINGS",
-            "notifications" => "android.settings.APP_NOTIFICATION_SETTINGS",
-            _ => "android.settings.APPLICATION_DETAILS_SETTINGS",
-        };
-        let act = env.new_string(action)?;
-        let intent = env.new_object(
-            "android/content/Intent",
-            "(Ljava/lang/String;)V",
-            &[JValue::Object(&act)],
-        )?;
-        match page.as_str() {
-            "notifications" => {
-                let k = env.new_string("android.provider.extra.APP_PACKAGE")?;
-                env.call_method(
-                    &intent,
-                    "putExtra",
-                    "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;",
-                    &[JValue::Object(&k), JValue::Object(&pkg)],
+        let pkg_ref = env.new_local_ref(&pkg_obj)?;
+        let pkg: String = env.get_string(&JString::from(pkg_ref))?.into();
+        // what to open: an action, whether it takes the package as data, and an extra channel id
+        let (action, data, channel) = settings_page(&page, sdk);
+        let try_open =
+            |env: &mut JNIEnv<'_>, action: &str, data: bool| -> jni::errors::Result<()> {
+                let act = env.new_string(action)?;
+                let intent = env.new_object(
+                    "android/content/Intent",
+                    "(Ljava/lang/String;)V",
+                    &[JValue::Object(&act)],
                 )?;
-            }
-            "accessibility" => {}
-            _ => {
-                let s: String = env.get_string(&pkg.into())?.into();
-                let u = env.new_string(format!("package:{s}"))?;
-                let uri = env
-                    .call_static_method(
-                        "android/net/Uri",
-                        "parse",
-                        "(Ljava/lang/String;)Landroid/net/Uri;",
+                if data {
+                    let u = uri(env, &format!("package:{pkg}"))?;
+                    env.call_method(
+                        &intent,
+                        "setData",
+                        "(Landroid/net/Uri;)Landroid/content/Intent;",
                         &[JValue::Object(&u)],
-                    )?
-                    .l()?;
+                    )?;
+                } else {
+                    let k = env.new_string("android.provider.extra.APP_PACKAGE")?;
+                    env.call_method(
+                        &intent,
+                        "putExtra",
+                        "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;",
+                        &[JValue::Object(&k), JValue::Object(&pkg_obj)],
+                    )?;
+                    if let Some(ch) = &channel {
+                        let (k, v) = (
+                            env.new_string("android.provider.extra.CHANNEL_ID")?,
+                            env.new_string(ch)?,
+                        );
+                        env.call_method(
+                            &intent,
+                            "putExtra",
+                            "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;",
+                            &[JValue::Object(&k), JValue::Object(&v)],
+                        )?;
+                    }
+                }
                 env.call_method(
-                    &intent,
-                    "setData",
-                    "(Landroid/net/Uri;)Landroid/content/Intent;",
-                    &[JValue::Object(&uri)],
+                    a,
+                    "startActivity",
+                    "(Landroid/content/Intent;)V",
+                    &[JValue::Object(&intent)],
                 )?;
-            }
+                Ok(())
+            };
+        if try_open(env, action, data).is_ok() {
+            return Ok(());
         }
-        env.call_method(
-            a,
-            "startActivity",
-            "(Landroid/content/Intent;)V",
-            &[JValue::Object(&intent)],
-        )?;
-        Ok(())
+        // not on this phone (or refused): the battery list, else the app's details
+        let _ = env.exception_clear();
+        if page == "battery"
+            && try_open(
+                env,
+                "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS",
+                false,
+            )
+            .is_ok()
+        {
+            return Ok(());
+        }
+        let _ = env.exception_clear();
+        try_open(env, "android.settings.APPLICATION_DETAILS_SETTINGS", true)
     })
+}
+
+/// The settings action for a page name ([`open_system`]): the action, whether the package goes as the data (else as
+/// an extra), and a channel id.
+fn settings_page(page: &str, sdk: i32) -> (&'static str, bool, Option<String>) {
+    const DETAILS: &str = "android.settings.APPLICATION_DETAILS_SETTINGS";
+    if let Some(ch) = page.strip_prefix("channel:") {
+        return (
+            "android.settings.CHANNEL_NOTIFICATION_SETTINGS",
+            false,
+            Some(ch.to_string()),
+        );
+    }
+    match page {
+        "accessibility" => ("android.settings.ACCESSIBILITY_SETTINGS", false, None),
+        "notifications" => ("android.settings.APP_NOTIFICATION_SETTINGS", false, None),
+        "exact_alarms" if sdk >= 31 => {
+            ("android.settings.REQUEST_SCHEDULE_EXACT_ALARM", true, None)
+        }
+        "full_screen" if sdk >= 34 => (
+            "android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT",
+            true,
+            None,
+        ),
+        "battery" => (
+            "android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+            true,
+            None,
+        ),
+        "dream" => ("android.settings.DREAM_SETTINGS", false, None),
+        _ => (DETAILS, true, None),
+    }
 }
 
 /// Hide from screenshots: the app's screens show blank in the recent apps view and in screenshots while `on`.
@@ -729,7 +800,7 @@ pub fn screenshot_tried(phone: &Phone) -> bool {
     phone
         .with_screen("Screenshots couldn't be checked", |env, a| {
             let cls = class(env, a, "org.plentysoftware.shell.PlentyScreen")?;
-            Ok(env.call_static_method(&cls, "takeTried", "()Z", &[])?.z()?)
+            env.call_static_method(&cls, "takeTried", "()Z", &[])?.z()
         })
         .unwrap_or(false)
 }
