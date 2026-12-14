@@ -98,6 +98,7 @@ macro_rules! slint_glue {
                                     colour: plenty_colour(x.colour),
                                     has_icon: svg.is_some(),
                                     opens: x.opens,
+                                    info: x.info.into(),
                                     icon: svg
                                         .and_then(|b| slint::Image::load_from_svg_data(b).ok())
                                         .unwrap_or_default(),

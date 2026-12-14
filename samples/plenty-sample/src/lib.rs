@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+mod clock_pieces;
 mod connect;
 mod moving;
 mod pairing;
@@ -34,7 +35,10 @@ pub(crate) fn show_settings(w: &SampleWindow, st: &settings::State) {
     } else {
         plenty_ui::settings::icon_for_page(&settings::app(), &p.id)
     };
-    let (img, has, is_app) = settings_header_icon(&icon, plenty_ui::icons::svg("plenty-software").unwrap_or(b""));
+    let (img, has, is_app) = settings_header_icon(
+        &icon,
+        plenty_ui::icons::svg("plenty-software").unwrap_or(b""),
+    );
     w.set_settings_header_icon(img);
     w.set_settings_has_header_icon(has);
     w.set_settings_header_is_app(is_app);
@@ -178,8 +182,15 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                 w.set_screen(1);
                 return;
             }
-            let row = st.borrow().row(s as usize, r as usize);
+            // a row with a line under it acts as the row itself
+            let row = st
+                .borrow()
+                .row(s as usize, r as usize)
+                .map(|r| r.base().clone());
             match row {
+                Some(Row::Fixed {
+                    info: Some(info), ..
+                }) => w.set_message(info.into()),
                 Some(Row::Page { page, .. }) => {
                     st.borrow_mut().stack.push(page);
                     show_settings(&w, &st.borrow());
@@ -270,6 +281,9 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     id: "sample_tool", ..
                 }) => system::open_pay(&w),
                 Some(Row::Action {
+                    id: "sample_clock", ..
+                }) => clock_pieces::open(&w),
+                Some(Row::Action {
                     id: "sample_share_sheet",
                     ..
                 }) => system::share_sheet(&w),
@@ -317,7 +331,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
         move |s, r, on| {
             let Some(w) = w.upgrade() else { return };
             let row = st.borrow().row(s as usize, r as usize);
-            if let Some(Row::Toggle { key, .. }) = row {
+            if let Some(kind) = row.as_ref().and_then(Row::sends_kind) {
+                w.set_message(format!("Sends {kind}: {}", if on { "on" } else { "off" }).into());
+            }
+            if let Some(Row::Toggle { key, .. }) = row.as_ref().map(Row::base) {
                 st.borrow_mut().set(key, &Value::Bool(on));
             }
             let c = st.borrow().choices.clone();

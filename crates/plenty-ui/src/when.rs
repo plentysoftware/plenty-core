@@ -13,7 +13,7 @@
 
 use crate::words::word;
 
-const MONTHS: [&str; 12] = [
+pub(crate) const MONTHS: [&str; 12] = [
     "January",
     "February",
     "March",
@@ -27,7 +27,7 @@ const MONTHS: [&str; 12] = [
     "November",
     "December",
 ];
-const WEEKDAYS: [&str; 7] = [
+pub(crate) const WEEKDAYS: [&str; 7] = [
     "Sunday",
     "Monday",
     "Tuesday",
@@ -104,12 +104,11 @@ pub fn label(g: &Group) -> String {
 pub fn time(at: i64, offset: i64, h24: bool) -> String {
     let mins = (at + offset).rem_euclid(DAY) / 60_000;
     let (h, m) = (mins / 60, mins % 60);
-    if h24 {
-        format!("{h:02}:{m:02}")
-    } else {
-        let h12 = if h % 12 == 0 { 12 } else { h % 12 };
-        format!("{h12}:{m:02} {}", if h < 12 { "am" } else { "pm" })
-    }
+    crate::pick::time_words(
+        u32::try_from(h).unwrap_or(0),
+        u32::try_from(m).unwrap_or(0),
+        h24,
+    )
 }
 
 /// The day: "Thursday 10 December", with the year when it isn't this year's.

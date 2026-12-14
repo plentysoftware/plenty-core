@@ -11,12 +11,15 @@
 pub mod actions;
 pub mod bin;
 pub mod colour;
+pub mod days;
 pub mod feedback;
 pub mod first_open;
 pub mod glue;
 pub mod icons;
 pub mod join;
+pub mod keypad;
 pub mod lock;
+pub mod pick;
 pub mod picker;
 pub mod protect;
 pub mod qr;
@@ -27,6 +30,7 @@ pub mod share;
 pub mod shared;
 pub mod theme;
 pub mod tools;
+pub mod warning;
 pub mod when;
 pub mod words;
 
