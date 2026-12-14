@@ -310,6 +310,14 @@ impl State {
                             icon: None,
                         },
                         settings::Row::Action {
+                            title: "Warranty pieces".into(),
+                            info: None,
+                            id: "sample_warranty",
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
+                        settings::Row::Action {
                             title: "Share sheet".into(),
                             info: None,
                             id: "sample_share_sheet",

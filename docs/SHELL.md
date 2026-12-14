@@ -386,3 +386,23 @@ pages drawn (and a locked PDF's words), Unlock with a fingerprint and with the P
 screenshot blocked while Keep out of screenshots is on with Hide from screenshots off, a reminder's Show pass button
 opening the sample at `card:sample`, pinning a badge shortcut and opening it, Add to calendar's chooser (an all-day
 event on the right day), a .pkpass, a PDF and two pictures shared to the sample, and a picture read and made smaller.
+
+## Plenty Warranty's pieces (branch `warranty-core`, 15 December 2026)
+
+| Call | What it reaches | Why it isn't plain Rust |
+|---|---|---|
+| `files::pick` with `Pick::Photo` | The phone's own camera app (`MediaStore.ACTION_IMAGE_CAPTURE`) through `PlentyPick`, writing the photo into the shell's `cache/plenty` folder through `PlentyFiles` (the same FileProvider as sharing); the answer is that file's path, or nothing when the person backs out. No camera screen of our own, so no CameraX. The app asks for the camera permission first (Android refuses the camera app to an app that declares the permission without it) | Only an activity gets the camera app's answer |
+
+Everything else Warranty needs is already here: PDF pages (`pdf`), notification buttons that run Rust or open a
+place (`notify`, `remind`), list widgets, shortcuts with fixed ids, the calendar's chooser, files handed in, the
+share sheet. The scanner's edges, straightening and cleaning, PDF writing (`plenty-pdf`), thumbnails and files kept
+by hash (`plenty-store`) are plain Rust.
+
+**Checked on the computer only (15 December 2026):** the Rust (tests), the Slint screens with the Slint compiler,
+the sample's host build. Not yet the Java (`PlentyPick`'s photo branch is compiled by the next Gradle build) and not
+yet on the Pixel 9a (Settings › Sample checks › Warranty pieces has each): Scan a receipt from the camera (the
+permission asked, the edges found, a corner dragged, Turn, Whole photo, Add a page, Keep this receipt into a two-page
+PDF), Scan a photo on the phone, View a photo (pinch, double-tap, drag), View a PDF, View a file it can't show,
+Receipt tiles (two across, more on a tablet), A list on paper (shared), Keep a file by its hash (a thumbnail for a
+photo).
+

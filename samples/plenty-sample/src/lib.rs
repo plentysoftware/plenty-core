@@ -14,6 +14,7 @@ mod system;
 mod todo_pieces;
 mod todo_shell;
 mod wallet_pieces;
+mod warranty_pieces;
 mod weather_pieces;
 
 use plenty_ui::settings::{Row, Value};
@@ -299,6 +300,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     id: "sample_wallet",
                     ..
                 }) => wallet_pieces::open(&w),
+                Some(Row::Action {
+                    id: "sample_warranty",
+                    ..
+                }) => warranty_pieces::open(&w),
                 Some(Row::Action {
                     id: "sample_share_sheet",
                     ..

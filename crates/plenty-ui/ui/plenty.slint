@@ -2904,6 +2904,9 @@ export component FormScreen inherits Rectangle {
     in property <string> ask-title: "Throw away your changes?";
     in property <string> throw-label: "Throw away";
     in property <string> keep-label: "Keep editing";
+    // the Standard 3.2.0 question (branch warranty-core): "Save your changes?" · Save (main) · Cancel, with Don't
+    // save in red on the left; ask-title and throw-label carry its words (plenty_ui::form::save_changes)
+    in property <bool> ask-saves;
     // a message over the form (a problem with Save: "Give it a name first" goes under its field instead)
     in-out property <string> message;
     in property <duration> stays: 4s;
@@ -2942,12 +2945,21 @@ export component FormScreen inherits Rectangle {
         y: root.height - self.height - 96px - max(PlentyTheme.inset-bottom, PlentyTheme.keyboard);
         gone => { root.message = ""; }
     }
-    if root.asking: Dialog {
+    if root.asking && !root.ask-saves: Dialog {
         title: root.ask-title;
         main-label: root.throw-label;
         main-danger: true;
         cancel-label: root.keep-label;
         main => { root.asking = false; root.throw-away(); }
+        cancel => { root.asking = false; }
+    }
+    if root.asking && root.ask-saves: Dialog {
+        title: root.ask-title;
+        main-label: root.save-label;
+        cancel-label: root.keep-label;
+        other-label: root.throw-label;
+        main => { root.asking = false; root.save(); }
+        other => { root.asking = false; root.throw-away(); }
         cancel => { root.asking = false; }
     }
 }
@@ -3496,5 +3508,314 @@ export component MapPicker inherits Rectangle {
                 }
             }
         }
+    }
+}
+
+// ---- Plenty Warranty's pieces (branch warranty-core): receipt tiles, the viewer and the scanner, shared with
+// Plenty Budget; their rules are plain Rust in plenty_ui::receipts and plenty_ui::scan ----
+
+// One receipt tile (plenty_ui::receipts::Tile): the thumbnail (or a file icon on a tinted square), a small kind badge,
+// line 1 bold, line 2 wrapping to a second line rather than cutting off. Tap opens; a hold selects (Standard §6.3).
+export struct ReceiptTileData { title: string, line: string, badge: string, spoken: string, thumb: image, has-thumb: bool, icon: image, selected: bool }
+
+export component ReceiptTile inherits Rectangle {
+    in property <ReceiptTileData> tile;
+    callback tapped();
+    callback held();
+    background: PlentyTheme.card;
+    border-radius: PlentyTheme.card-corner;
+    border-width: root.tile.selected ? 3px : 0px;
+    border-color: PlentyTheme.accent;
+    accessible-role: button;
+    accessible-label: root.tile.spoken;
+    accessible-checked: root.tile.selected;
+    accessible-action-default => { root.tapped(); }
+    VerticalLayout {
+        padding: 6px;
+        spacing: 4px;
+        Rectangle {
+            height: 120px;
+            clip: true;
+            border-radius: PlentyTheme.card-corner - 6px;
+            background: PlentyTheme.card.mix(PlentyTheme.accent, 0.8);
+            if root.tile.has-thumb: Image { width: parent.width; height: parent.height; source: root.tile.thumb; image-fit: cover; accessible-role: none; }
+            if !root.tile.has-thumb: Image { source: root.tile.icon; colorize: PlentyTheme.text-accent; width: 40px; height: 40px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+            if root.tile.badge != "": Rectangle {
+                x: 6px;
+                y: 6px;
+                width: badge.preferred-width + 12px;
+                height: 22px;
+                border-radius: 11px;
+                background: #000000aa;
+                badge := Text { text: root.tile.badge; color: #ffffff; font-size: 0.786rem; font-weight: 700; vertical-alignment: center; horizontal-alignment: center; accessible-role: none; }
+            }
+            if root.tile.selected: Rectangle {
+                x: parent.width - 30px;
+                y: 6px;
+                width: 24px;
+                height: 24px;
+                border-radius: 12px;
+                background: PlentyTheme.accent;
+                Image { source: @image-url("icons/check.svg"); colorize: PlentyTheme.on-accent; width: 18px; height: 18px; accessible-role: none; }
+            }
+        }
+        Text { text: root.tile.title; color: PlentyTheme.text; font-size: 1rem; font-weight: 700; overflow: elide; accessible-role: none; }
+        Text { text: root.tile.line; color: PlentyTheme.quiet; font-size: 0.857rem; wrap: word-wrap; max-height: 2.6rem; overflow: elide; vertical-stretch: 1; accessible-role: none; }
+    }
+    property <bool> was-held;
+    accessible-action-expand => { root.held(); }
+    ta := TouchArea {
+        clicked => {
+            if (!root.was-held) { root.tapped(); }
+            root.was-held = false;
+        }
+    }
+    Timer {
+        interval: 550ms;
+        running: ta.pressed && !root.was-held;
+        triggered => { root.was-held = true; root.held(); }
+    }
+}
+
+// Receipt tiles two across (more on wide screens: plenty_ui::receipts::across), as tall as they need to be.
+export component ReceiptGrid inherits Rectangle {
+    in property <[ReceiptTileData]> tiles;
+    in property <int> across: 2;
+    in property <length> tile-height: 196px;
+    callback tapped(int);
+    callback held(int);
+    property <length> gap: 10px;
+    property <length> tile-width: (root.width - (root.across - 1) * root.gap) / max(1, root.across);
+    height: ceil(root.tiles.length / max(1, root.across)) * (root.tile-height + root.gap);
+    for t[i] in root.tiles: ReceiptTile {
+        tile: t;
+        x: mod(i, max(1, root.across)) * (root.tile-width + root.gap);
+        y: floor(i / max(1, root.across)) * (root.tile-height + root.gap);
+        width: root.tile-width;
+        height: root.tile-height;
+        tapped => { root.tapped(i); }
+        held => { root.held(i); }
+    }
+}
+
+// The viewer (plenty_ui::receipts::Shows): a photo fitted, pinch, double-tap and drag (ZoomPicture); a PDF's pages one
+// under another with "Page 1 of 2 · pinch to zoom"; anything else a card with its icon, name and size and Open in
+// another app. Under it a card: where it's from, the card's button (Go to the warranty / Put it on a warranty), and a
+// line (On the claim RY-55821). ⋮ is the app's PlentyMenu (plenty_ui::receipts::menu).
+export component ReceiptViewer inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    // 0 a photo, 1 a PDF, 2 anything else, 3 not on this phone yet
+    in property <int> shows;
+    in property <image> photo;
+    // high over wide, so the picture keeps its shape
+    in property <float> photo-aspect: 1.4;
+    in property <[image]> pages;
+    in property <[float]> page-aspects;
+    in property <string> page-line;
+    in property <string> file-name;
+    in property <string> file-size;
+    in property <string> open-label: "Open in another app";
+    in property <string> waiting-line;
+    in property <string> from-line;
+    in property <string> card-button;
+    in property <string> card-line;
+    in property <bool> can-share: true;
+    in property <bool> has-menu: true;
+    in property <string> photo-spoken;
+    callback go-back();
+    callback share();
+    callback menu();
+    callback open-elsewhere();
+    callback card-action();
+    background: PlentyTheme.page;
+    VerticalLayout {
+        TopBar {
+            title: root.title;
+            subtitle: root.subtitle;
+            back: true;
+            go-back => { root.go-back(); }
+            if root.can-share: IconButton { icon: @image-url("icons/share.svg"); label: "Share"; clicked => { root.share(); } }
+            if root.has-menu: IconButton { icon: @image-url("icons/more.svg"); label: "More options"; clicked => { root.menu(); } }
+        }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                padding: PlentyTheme.gap + 4px;
+                spacing: PlentyTheme.gap;
+                if root.shows == 0: ZoomPicture {
+                    height: min(self.width * root.photo-aspect, 1200px);
+                    frame: root.photo;
+                    has-frame: true;
+                    spoken: root.photo-spoken;
+                }
+                if root.shows == 1: Text { text: root.page-line; color: PlentyTheme.quiet; font-size: 0.857rem; }
+                if root.shows == 1: VerticalLayout {
+                    spacing: 8px;
+                    for page[i] in root.pages: Rectangle {
+                        height: self.width * (root.page-aspects[i] > 0 ? root.page-aspects[i] : 1.414);
+                        background: #ffffff;
+                        border-radius: 4px;
+                        clip: true;
+                        Image { width: parent.width; height: parent.height; source: page; image-fit: fill; accessible-role: none; }
+                    }
+                }
+                if root.shows == 2: Card {
+                    VerticalLayout {
+                        padding: 20px;
+                        spacing: 8px;
+                        alignment: center;
+                        Image { source: @image-url("icons/file.svg"); colorize: PlentyTheme.text-accent; width: 48px; height: 48px; accessible-role: none; }
+                        Text { text: root.file-name; color: PlentyTheme.text; font-size: 1.143rem; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; }
+                        Text { text: root.file-size; color: PlentyTheme.quiet; horizontal-alignment: center; }
+                        Button { label: root.open-label; main: true; has-icon: true; icon: @image-url("icons/open-elsewhere.svg"); clicked => { root.open-elsewhere(); } }
+                    }
+                }
+                if root.shows == 3: Card {
+                    VerticalLayout {
+                        padding: 20px;
+                        Text { text: root.waiting-line; color: PlentyTheme.text; wrap: word-wrap; }
+                    }
+                }
+                if root.from-line != "" || root.card-button != "" || root.card-line != "": Card {
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 8px;
+                        if root.from-line != "": Text { text: root.from-line; color: PlentyTheme.text; wrap: word-wrap; }
+                        if root.card-line != "": Text { text: root.card-line; color: PlentyTheme.quiet; wrap: word-wrap; }
+                        if root.card-button != "": HorizontalLayout {
+                            alignment: start;
+                            Button { label: root.card-button; tonal: true; clicked => { root.card-action(); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// One corner's round handle on the scanner: dragged with a finger; a screen reader hears its name.
+component ScanHandle inherits Rectangle {
+    in property <string> label;
+    callback dragged(length, length);
+    callback let-go();
+    width: 44px;
+    height: 44px;
+    accessible-role: button;
+    accessible-label: root.label;
+    Rectangle {
+        width: 26px;
+        height: 26px;
+        border-radius: 13px;
+        background: PlentyTheme.accent;
+        border-width: 3px;
+        border-color: #ffffff;
+    }
+    TouchArea {
+        moved => { root.dragged(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y); }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.up {
+                root.let-go();
+            }
+        }
+    }
+}
+
+// The receipt scanner (plenty_ui::scan): the photo, the found edges as a teal outline with four round handles, the
+// line over it ("Page 2 of 2 · edges found"), the hint, the four tools (Turn · Whole photo · Add a page · Take
+// again) and Keep this receipt pinned at the bottom. Corners are in the photo's own pixels (plenty_ui::scan::Quad);
+// a drag calls corner-moved(i, x, y) with the new place in those pixels, and the app keeps it on the photo.
+export component ScanScreen inherits Rectangle {
+    in property <string> title: "Scan a receipt";
+    in property <string> line;
+    in property <string> hint: "Drag a corner to fit the receipt's edge.";
+    in property <image> photo;
+    in property <float> photo-width: 1;
+    in property <float> photo-height: 1;
+    in property <[float]> corners: [0, 0, 1, 0, 1, 1, 0, 1];
+    in property <[string]> corner-labels: ["Top left corner", "Top right corner", "Bottom right corner", "Bottom left corner"];
+    in property <string> turn-label: "Turn";
+    in property <string> whole-label: "Whole photo";
+    in property <string> add-label: "Add a page";
+    in property <string> again-label: "Take again";
+    in property <string> keep-label: "Keep this receipt";
+    in property <bool> can-add: true;
+    in property <bool> busy;
+    in property <string> busy-line: "Straightening…";
+    callback go-back();
+    callback corner-moved(int, float, float);
+    callback turn();
+    callback whole();
+    callback add-page();
+    callback again();
+    callback keep();
+    background: PlentyTheme.page;
+    VerticalLayout {
+        TopBar {
+            title: root.title;
+            subtitle: root.line;
+            back: true;
+            go-back => { root.go-back(); }
+        }
+        area := Rectangle {
+            vertical-stretch: 1;
+            // the photo fitted in the space, and where it sits
+            property <float> fit: min(self.width / 1px / max(1, root.photo-width), self.height / 1px / max(1, root.photo-height));
+            property <length> pw: root.photo-width * self.fit * 1px;
+            property <length> ph: root.photo-height * self.fit * 1px;
+            property <length> px: (self.width - self.pw) / 2;
+            property <length> py: (self.height - self.ph) / 2;
+            property <length> start-x;
+            property <length> start-y;
+            Image { x: area.px; y: area.py; width: area.pw; height: area.ph; source: root.photo; image-fit: fill; accessible-role: none; }
+            Path {
+                x: area.px;
+                y: area.py;
+                width: area.pw;
+                height: area.ph;
+                viewbox-width: root.photo-width;
+                viewbox-height: root.photo-height;
+                stroke: PlentyTheme.accent;
+                stroke-width: 3px;
+                commands: "M " + root.corners[0] + " " + root.corners[1] + " L " + root.corners[2] + " " + root.corners[3] + " L " + root.corners[4] + " " + root.corners[5] + " L " + root.corners[6] + " " + root.corners[7] + " Z";
+                accessible-role: none;
+            }
+            for i in 4: ScanHandle {
+                label: root.corner-labels[i];
+                x: area.px + root.corners[i * 2] * area.fit * 1px - self.width / 2;
+                y: area.py + root.corners[i * 2 + 1] * area.fit * 1px - self.height / 2;
+                dragged(dx, dy) => {
+                    root.corner-moved(i, root.corners[i * 2] + dx / 1px / area.fit, root.corners[i * 2 + 1] + dy / 1px / area.fit);
+                }
+            }
+        }
+        VerticalLayout {
+            padding: 12px;
+            spacing: 8px;
+            Text { text: root.hint; color: PlentyTheme.quiet; horizontal-alignment: center; wrap: word-wrap; }
+            HorizontalLayout {
+                spacing: 4px;
+                alignment: space-around;
+                Button { label: root.turn-label; has-icon: true; icon: @image-url("icons/turn.svg"); tonal: true; clicked => { root.turn(); } }
+                Button { label: root.whole-label; has-icon: true; icon: @image-url("icons/whole.svg"); tonal: true; clicked => { root.whole(); } }
+            }
+            HorizontalLayout {
+                spacing: 4px;
+                alignment: space-around;
+                if root.can-add: Button { label: root.add-label; has-icon: true; icon: @image-url("icons/add-page.svg"); tonal: true; clicked => { root.add-page(); } }
+                Button { label: root.again-label; has-icon: true; icon: @image-url("icons/again.svg"); tonal: true; clicked => { root.again(); } }
+            }
+        }
+        HorizontalLayout {
+            padding: 16px;
+            padding-bottom: 16px + PlentyTheme.inset-bottom;
+            Button { label: root.keep-label; main: true; horizontal-stretch: 1; min-height: 56px; clicked => { root.keep(); } }
+        }
+    }
+    if root.busy: Rectangle {
+        background: #00000099;
+        TouchArea { }
+        Text { text: root.busy-line; color: #ffffff; font-size: 1.143rem; horizontal-alignment: center; vertical-alignment: center; }
     }
 }

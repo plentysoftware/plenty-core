@@ -104,6 +104,15 @@ Not added, already there: the share sheet, the colour picker, the form screen wi
 6b. **Weather's pieces** (above), for the layout sheet: the list picker, the charts, the zoomable picture with its timeline, the map point picker (OpenStreetMap's tiles and its attribution), the top bar's own lines and dots, and the three warning levels' tones. The map picker adds Zoom in and Zoom out buttons the Weather mock-up doesn't draw: pinching can't be done with a screen reader or Switch Access.
 6c. **Wallet's chooser screen** (above), for the layout sheet: a screen of grouped rows with icons and lines and a
     note at the bottom, no search, no header card (Wallet's Add to your wallet; any app's "add from…").
+6d. **Warranty's pieces** (branch `warranty-core`, shared with Budget), for the layout sheet: receipt tiles two
+    across (thumbnail or file icon, a kind badge, line 1 bold, line 2 wrapping to two lines; hold selects), the
+    viewer (photo, PDF pages, a card for anything else, the card under it), the receipt scanner (the teal outline and
+    four round handles, Turn · Whole photo · Add a page · Take again, Keep this receipt pinned), and the form's
+    "Save your changes?" (Save in the accent, Cancel outlined, Don't save in red on the left: Standard 3.2.0 §6.4,
+    `FormScreen`'s `ask-saves`; To Do and Wallet keep "Throw away your changes?" until they move). Twelve new icons
+    in the family style: change, share, camera, scan, calendar, file, copy, turn, whole, add-page, again,
+    open-elsewhere. GIF pictures (their first frame) are now read too, so Wallet reads a shared GIF on its next Core
+    update.
 6. The Calculator handover's own list (its §12) still stands: an app's own top-bar icons (like History); Notifications hidden when an app has none, Permissions "hidden when the app needs none"; Calculator's exception in §19.6; Calculator's picker in §18; the listing's new tools at release.
 
 ## For the Plenty Apps chat (today's Kotlin apps)

@@ -2404,6 +2404,8 @@ checksum = "85ab80394333c02fe689eaf900ab500fbd0c2213da414687ebf995a65d5a6104"
 dependencies = [
  "bytemuck",
  "byteorder-lite",
+ "color_quant",
+ "gif",
  "image-webp",
  "moxcms",
  "num-traits",
@@ -3503,6 +3505,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdf-writer"
+version = "0.16.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4ebae694e2aa3805ba367e04697e9b41ebe8954ef86ae32b69534f4829899f3d"
+dependencies = [
+ "bitflags 2.13.2",
+ "itoa",
+ "memchr",
+ "ryu",
+]
+
+[[package]]
 name = "pem-rfc7468"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3633,7 +3647,7 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
 name = "plenty-backup"
-version = "0.12.0"
+version = "0.15.0"
 dependencies = [
  "plenty-crypto",
  "serde_json",
@@ -3643,7 +3657,7 @@ dependencies = [
 
 [[package]]
 name = "plenty-crypto"
-version = "0.12.0"
+version = "0.15.0"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
@@ -3662,15 +3676,22 @@ dependencies = [
 
 [[package]]
 name = "plenty-model"
-version = "0.12.0"
+version = "0.15.0"
 dependencies = [
  "serde",
  "serde_json",
 ]
 
 [[package]]
+name = "plenty-pdf"
+version = "0.15.0"
+dependencies = [
+ "pdf-writer",
+]
+
+[[package]]
 name = "plenty-protocol"
-version = "0.12.0"
+version = "0.15.0"
 dependencies = [
  "serde_json",
 ]
@@ -3682,6 +3703,7 @@ dependencies = [
  "plenty-backup",
  "plenty-crypto",
  "plenty-model",
+ "plenty-pdf",
  "plenty-shell",
  "plenty-store",
  "plenty-sync",
@@ -3693,7 +3715,7 @@ dependencies = [
 
 [[package]]
 name = "plenty-shell"
-version = "0.12.0"
+version = "0.15.0"
 dependencies = [
  "android-activity 0.6.1",
  "jni 0.21.1",
@@ -3705,7 +3727,7 @@ dependencies = [
 
 [[package]]
 name = "plenty-store"
-version = "0.12.0"
+version = "0.15.0"
 dependencies = [
  "base64 0.22.1",
  "plenty-model",
@@ -3717,7 +3739,7 @@ dependencies = [
 
 [[package]]
 name = "plenty-sync"
-version = "0.12.0"
+version = "0.15.0"
 dependencies = [
  "base64 0.22.1",
  "p256",
@@ -3734,11 +3756,12 @@ dependencies = [
 
 [[package]]
 name = "plenty-ui"
-version = "0.12.0"
+version = "0.15.0"
 dependencies = [
  "image",
  "plenty-crypto",
  "plenty-model",
+ "plenty-pdf",
  "qrcode",
  "serde_json",
 ]
@@ -4240,6 +4263,12 @@ name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
+
+[[package]]
+name = "ryu"
+version = "1.0.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 
 [[package]]
 name = "same-file"
