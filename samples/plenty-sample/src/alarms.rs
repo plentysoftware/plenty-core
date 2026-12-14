@@ -280,5 +280,9 @@ pub fn event(e: &Event, phone: &Phone) {
         Event::Flipped { id } => phone.log(&format!("alarm event: flipped {id}")),
         Event::Shaken { id, count } => phone.log(&format!("alarm event: shaken {id} {count}")),
         Event::SpeechDone => phone.log("alarm event: speech done"),
+        Event::Due { id } => phone.log(&format!("alarm event: due {id}")),
+        Event::BeepsEnded { stopped } => {
+            phone.log(&format!("alarm event: beeps ended, stopped {stopped}"))
+        }
     }
 }
