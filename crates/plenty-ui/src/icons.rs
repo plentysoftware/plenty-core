@@ -45,6 +45,8 @@ const ICONS: &[(&str, &[u8])] = &[
     ("more", include_bytes!("../ui/icons/more.svg")),
     ("palette", include_bytes!("../ui/icons/palette.svg")),
     ("person", include_bytes!("../ui/icons/person.svg")),
+    ("pin", include_bytes!("../ui/icons/pin.svg")),
+    ("pin-filled", include_bytes!("../ui/icons/pin-filled.svg")),
     (
         "plenty-connect",
         include_bytes!("../ui/icons/plenty-connect.svg"),

@@ -1,21 +1,25 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
-export { PlentyTheme, SettingsSectionData, Point, BinItem, PinnedItem, DayData }
+export { PlentyTheme, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab }
 
 export struct Thing { name: string, line: string }
 
 export component SampleWindow inherits PlentyWindow {
     title: "Plenty sample";
     // Back: a dialog first, then the page (Settings goes back a page at a time)
-    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 ? 1 : 0);
+    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
     go-back => {
         if (root.menu-open) { root.menu-open = false; }
         else if (root.dialog == 8) { root.dialog = 0; root.check-answer(false); }
         else if (root.dialog != 0) { root.dialog = 0; }
         else if (root.screen == 1) { root.settings-back(); }
         else if (root.screen == 5) { root.settings-tapped(-1, -1); }
+        else if (root.screen == 9 && root.td-selecting) { root.td-close(); }
+        else if (root.screen == 11 && root.td-asking) { root.td-asking = false; }
+        else if (root.screen == 11) { root.td-form-back(); }
+        else if (root.screen == 10) { root.screen = 9; }
         else { root.screen = 1; }
     }
     in property <[Thing]> things;
@@ -190,6 +194,155 @@ export component SampleWindow inherits PlentyWindow {
     callback add(string);
     callback undo();
     callback accessibility-changed();
+
+    // To Do's pieces (screens 9 to 11, from Settings › Sample checks)
+    in property <[GridCard]> td-cards;
+    in property <int> td-columns: 2;
+    in property <bool> td-selecting;
+    in property <string> td-count;
+    in property <int> td-only: -1;
+    in property <string> td-announce;
+    in property <string> td-earlier: "Move earlier";
+    in property <string> td-later: "Move later";
+    in property <[Tab]> td-tabs;
+    in property <int> td-tab;
+    in-out property <string> td-message;
+    in-out property <int> td-look;
+    in-out property <bool> td-asking;
+    in-out property <string> td-title;
+    in-out property <string> td-notes;
+    in property <string> td-problem;
+    callback td-opened(int);
+    callback td-held(int);
+    callback td-toggled(int);
+    callback td-pin(int);
+    callback td-moved(int, int);
+    callback td-close();
+    callback td-pin-selected();
+    callback td-select-all();
+    callback td-shopping();
+    callback td-tab-chosen(int);
+    callback td-form-back();
+    callback td-save();
+    callback td-thrown();
+    callback td-width(length);
+
+    if root.screen == 9: Rectangle {
+        background: PlentyTheme.page;
+        changed width => { root.td-width(self.width); }
+        init => { root.td-width(self.width); }
+        VerticalLayout {
+            if !root.td-selecting: TopBar {
+                title: "To Do pieces";
+                back: true;
+                go-back => { root.screen = 1; }
+                IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/palette.svg"); label: "Pick your look"; clicked => { root.screen = 10; } }
+                IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/more.svg"); label: "Show or hide the Shopping tab"; clicked => { root.td-shopping(); } }
+            }
+            if root.td-selecting: SelectBar {
+                count: root.td-count;
+                close => { root.td-close(); }
+                BarAction { label: "Pin"; has-icon: true; icon: @image-url("../../../crates/plenty-ui/ui/icons/pin.svg"); clicked => { root.td-pin-selected(); } }
+                BarAction { label: "Colour"; has-icon: true; icon: @image-url("../../../crates/plenty-ui/ui/icons/palette.svg"); clicked => { root.td-message = "Colour: Automatic, Colour 1 to 8"; } }
+                BarAction { label: "Archive"; has-icon: true; icon: @image-url("../../../crates/plenty-ui/ui/icons/archive.svg"); clicked => { root.td-message = "2 moved to Archived"; } }
+                BarAction { label: "Select all"; has-icon: true; icon: @image-url("../../../crates/plenty-ui/ui/icons/more.svg"); clicked => { root.td-select-all(); } }
+            }
+            Rectangle {
+                vertical-stretch: 1;
+                ArrangeGrid {
+                    cards: root.td-cards;
+                    columns: root.td-columns;
+                    selecting: root.td-selecting;
+                    only-selected: root.td-only;
+                    announce: root.td-announce;
+                    earlier-label: root.td-earlier;
+                    later-label: root.td-later;
+                    hint: "Drag a list to move it. Tap others to select them too.";
+                    opened(i) => { root.td-opened(i); }
+                    held(i) => { root.td-held(i); }
+                    toggled(i) => { root.td-toggled(i); }
+                    pin-tapped(i) => { root.td-pin(i); }
+                    moved(a, b) => { root.td-moved(a, b); }
+                }
+                if !root.td-selecting: MainAction {
+                    label: "New to-do";
+                    x: parent.width - self.width - 16px;
+                    y: parent.height - self.height - 16px;
+                    clicked => { root.td-title = "Put the bins out"; root.td-notes = ""; root.screen = 11; }
+                }
+                if root.td-message != "": Message {
+                    text: root.td-message;
+                    can-undo: true;
+                    x: 12px;
+                    width: parent.width - 24px;
+                    y: parent.height - self.height - 12px;
+                    gone => { root.td-message = ""; }
+                    undo => { root.td-message = ""; }
+                }
+            }
+            BottomBar {
+                tabs: root.td-tabs;
+                current: root.td-tab;
+                chosen(i) => { root.td-tab-chosen(i); }
+            }
+        }
+    }
+    if root.screen == 10: ChoiceScreen {
+        title: "Pick your look";
+        line: "How your lists show. You can change this any time in Settings › Lists and look.";
+        carry-on => { root.screen = 9; root.td-message = root.td-look == 0 ? "Sticky notes it is" : "Planner it is"; }
+        ChoiceCard {
+            title: "Sticky notes";
+            line: "Each list a coloured sticky note, on charcoal and yellow";
+            chosen: root.td-look == 0;
+            clicked => { root.td-look = 0; }
+            HorizontalLayout {
+                padding: 12px;
+                spacing: 12px;
+                Rectangle { height: 72px; border-radius: 6px; background: #FFF0B3; Text { text: "House"; color: #2A2A2A; font-weight: 700; accessible-role: none; } }
+                Rectangle { height: 72px; border-radius: 6px; background: #D4F0DC; Text { text: "Garden"; color: #2A2A2A; font-weight: 700; accessible-role: none; } }
+            }
+        }
+        ChoiceCard {
+            title: "Planner";
+            line: "Plain cards with a progress bar, on plum and lavender";
+            chosen: root.td-look == 1;
+            clicked => { root.td-look = 1; }
+            Rectangle {
+                background: #2E2350;
+                HorizontalLayout {
+                    padding: 12px;
+                    spacing: 12px;
+                    Rectangle { height: 72px; border-radius: 10px; background: #1E1C25; Text { text: "2 of 5 done"; color: #D8D0F0; accessible-role: none; } }
+                    Rectangle { height: 72px; border-radius: 10px; background: #1E1C25; Text { text: "1 of 2 done"; color: #D8D0F0; accessible-role: none; } }
+                }
+            }
+        }
+    }
+    if root.screen == 11: FormScreen {
+        title: "Change to-do";
+        has-menu: true;
+        asking <=> root.td-asking;
+        go-back => { root.td-form-back(); }
+        save => { root.td-save(); }
+        throw-away => { root.td-thrown(); }
+        menu => { root.td-message = "Move to list · Share this to-do · Delete"; }
+        TextBox { label: "What needs doing"; text <=> root.td-title; problem: root.td-problem; }
+        TextBox { label: "Notes"; text <=> root.td-notes; }
+        SectionTitle { text: "When"; }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Chip { label: "Today"; chosen: true; }
+            Chip { label: "Tomorrow"; }
+            Chip { label: "No date"; }
+        }
+        Card {
+            Row { label: "Time"; value: "6:00 pm"; }
+            Row { label: "Repeat"; value: "Every week"; }
+            Row { label: "Remind me"; value: "At the time"; }
+        }
+    }
 
     if root.screen == 0: VerticalLayout {
         TopBar {

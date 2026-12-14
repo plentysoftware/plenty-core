@@ -9,11 +9,13 @@
 //! ```
 
 pub mod actions;
+pub mod arrange;
 pub mod bin;
 pub mod colour;
 pub mod days;
 pub mod feedback;
 pub mod first_open;
+pub mod form;
 pub mod glue;
 pub mod icons;
 pub mod join;
@@ -28,6 +30,7 @@ pub mod send_once;
 pub mod settings;
 pub mod share;
 pub mod shared;
+pub mod tabs;
 pub mod theme;
 pub mod tools;
 pub mod warning;
