@@ -217,6 +217,9 @@ pub struct Ctx {
     pub accent: u32,
     /// The phone's region ("AU").
     pub phone_country: String,
+    /// The first day of the week as the phone's calendar gives it for the region in use
+    /// (`plenty_shell::phone::first_day`), or None for the table's.
+    pub phone_first_day: Option<i32>,
     /// Today, for Format's examples.
     pub today: (i32, u32, u32),
     /// The app's licence.
@@ -352,7 +355,8 @@ impl Nav {
             ids::ACCESSIBILITY => settings::accessibility(&s.choices, s.switch_marks),
             ids::LANGUAGE => settings::language(&s.region, &cx.phone_country),
             ids::FORMAT => settings::format(
-                &Region::new(s.region.clone(), &cx.phone_country, None, None),
+                &Region::new(s.region.clone(), &cx.phone_country, None, None)
+                    .with_phone_first_day(cx.phone_first_day),
                 &s.region,
                 cx.today,
             ),
@@ -498,6 +502,7 @@ mod tests {
             bar: 0xB3471D,
             accent: 0xFF8A4C,
             phone_country: "AU".into(),
+            phone_first_day: None,
             today: (2026, 12, 14),
             licence: "GPL-3.0".into(),
             credits: vec!["Slint".into()],

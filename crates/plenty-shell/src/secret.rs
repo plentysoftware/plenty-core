@@ -169,3 +169,54 @@ impl Sealed<'_> {
             .flatten()
     }
 }
+
+/// The Keystore key Other ways to sync seals its pairs and folder password with (the Kotlin `SyncStore`'s
+/// `plenty_sync_keys`), as `plenty_sync::phone::keep`'s [`Sealer`](plenty_sync::phone::keep::Sealer).
+pub struct KeystoreSealer {
+    phone: Phone,
+    alias: String,
+}
+
+impl KeystoreSealer {
+    /// Other ways to sync's key (`plenty_sync_keys`).
+    pub fn sync(phone: &Phone) -> Result<KeystoreSealer, String> {
+        Ok(KeystoreSealer {
+            phone: phone.without_screen()?,
+            alias: "plenty_sync_keys".into(),
+        })
+    }
+
+    fn call(&self, method: &str, bytes: &[u8]) -> Option<Vec<u8>> {
+        self.phone
+            .with("a secret couldn't be sealed or opened", |env, c| {
+                let cls = class(env, c, CLASS)?;
+                let a = env.new_string(&self.alias)?;
+                let b = env.byte_array_from_slice(bytes)?;
+                let got = env
+                    .call_static_method(
+                        &cls,
+                        method,
+                        "(Ljava/lang/String;[B)[B",
+                        &[JValue::Object(&a), JValue::Object(&b)],
+                    )?
+                    .l()?;
+                if got.is_null() {
+                    return Ok(None);
+                }
+                let arr = jni::objects::JByteArray::from(got);
+                Ok(Some(env.convert_byte_array(&arr)?))
+            })
+            .ok()
+            .flatten()
+    }
+}
+
+impl plenty_sync::phone::keep::Sealer for KeystoreSealer {
+    fn seal(&self, plain: &[u8]) -> Result<Vec<u8>, String> {
+        self.call("sealBytes", plain)
+            .ok_or_else(|| "That couldn't be kept safely on this phone.".to_string())
+    }
+    fn open(&self, sealed: &[u8]) -> Option<Vec<u8>> {
+        self.call("openBytes", sealed)
+    }
+}

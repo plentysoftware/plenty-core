@@ -60,6 +60,20 @@ impl Phone {
         })
     }
 
+    /// Another handle to this phone without its screen, for something kept apart from it (Other ways to sync's
+    /// Keystore sealer): the same Java machine and the app's context.
+    pub fn without_screen(&self) -> Result<Phone, String> {
+        // SAFETY (reviewed, docs/SHELL.md "The Java machine"): the process's JavaVM pointer, valid for its life.
+        #[allow(unsafe_code)]
+        let vm = unsafe { JavaVM::from_raw(self.vm.get_java_vm_pointer()) }
+            .map_err(|e| fail("the phone's system couldn't be reached", e))?;
+        Ok(Phone {
+            vm,
+            context: self.context.clone(),
+            app: std::sync::RwLock::new(None),
+        })
+    }
+
     /// The phone kept for this process, made from the open app the first time and given the newest app handle every
     /// time after (Android starts the app's screen again in the same process, for example after the app was closed
     /// from Recents but its process kept). Call this at the top of `android_main`, each time it runs, instead of
@@ -243,6 +257,61 @@ pub fn uses_24_hour(phone: &Phone) -> bool {
             .z()
         })
         .unwrap_or(true)
+}
+
+/// The first day of the week as the phone's own calendar says (1 = Sunday .. 7 = Saturday): for the phone's language
+/// and region (`country` None, the Kotlin `PlentyRegion.defaultFirstDay` while the region is the phone's, which also
+/// follows Android's own "First day of week" choice), or for the phone's language in a chosen region (the Kotlin
+/// `PlentyFormatDefaults`). None when it can't be read.
+pub fn first_day(phone: &Phone, country: Option<&str>) -> Option<i32> {
+    phone
+        .with("the first day of the week couldn't be read", |env, _| {
+            let mut locale = env
+                .call_static_method(
+                    "java/util/Locale",
+                    "getDefault",
+                    "()Ljava/util/Locale;",
+                    &[],
+                )?
+                .l()?;
+            if let Some(cc) = country {
+                let lang = env
+                    .call_method(&locale, "getLanguage", "()Ljava/lang/String;", &[])?
+                    .l()?;
+                let b = env.new_object("java/util/Locale$Builder", "()V", &[])?;
+                let b = env
+                    .call_method(
+                        &b,
+                        "setLanguage",
+                        "(Ljava/lang/String;)Ljava/util/Locale$Builder;",
+                        &[JValue::Object(&lang)],
+                    )?
+                    .l()?;
+                let r = env.new_string(cc)?;
+                let b = env
+                    .call_method(
+                        &b,
+                        "setRegion",
+                        "(Ljava/lang/String;)Ljava/util/Locale$Builder;",
+                        &[JValue::Object(&r)],
+                    )?
+                    .l()?;
+                locale = env
+                    .call_method(&b, "build", "()Ljava/util/Locale;", &[])?
+                    .l()?;
+            }
+            let cal = env
+                .call_static_method(
+                    "java/util/Calendar",
+                    "getInstance",
+                    "(Ljava/util/Locale;)Ljava/util/Calendar;",
+                    &[JValue::Object(&locale)],
+                )?
+                .l()?;
+            env.call_method(&cal, "getFirstDayOfWeek", "()I", &[])?.i()
+        })
+        .ok()
+        .filter(|d| (1..=7).contains(d))
 }
 
 /// What the server calls this phone until it's renamed there (the Kotlin `Connect.deviceName`): Android's maker and
