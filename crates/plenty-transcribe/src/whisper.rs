@@ -69,7 +69,7 @@ impl Engine for Whisper {
         p.set_abort_callback_safe(move || flag.load(Ordering::SeqCst));
         state
             .full(p, samples)
-            .map_err(|_| "Transcription didn't finish.".to_string())?;
+            .map_err(|e| format!("Transcription didn't finish ({e:?})."))?;
         let mut out = Vec::new();
         for i in 0..state.full_n_segments() {
             let Some(seg) = state.get_segment(i) else {
