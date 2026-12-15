@@ -3647,7 +3647,7 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
 name = "plenty-backup"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "plenty-crypto",
  "serde_json",
@@ -3657,7 +3657,7 @@ dependencies = [
 
 [[package]]
 name = "plenty-crypto"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
@@ -3676,7 +3676,7 @@ dependencies = [
 
 [[package]]
 name = "plenty-model"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3684,14 +3684,14 @@ dependencies = [
 
 [[package]]
 name = "plenty-pdf"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "pdf-writer",
 ]
 
 [[package]]
 name = "plenty-protocol"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "serde_json",
 ]
@@ -3715,11 +3715,12 @@ dependencies = [
 
 [[package]]
 name = "plenty-shell"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "android-activity 0.6.1",
  "jni 0.21.1",
  "plenty-crypto",
+ "plenty-store",
  "plenty-sync",
  "serde",
  "serde_json",
@@ -3727,7 +3728,7 @@ dependencies = [
 
 [[package]]
 name = "plenty-store"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "base64 0.22.1",
  "plenty-model",
@@ -3739,7 +3740,7 @@ dependencies = [
 
 [[package]]
 name = "plenty-sync"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "base64 0.22.1",
  "p256",
@@ -3756,12 +3757,13 @@ dependencies = [
 
 [[package]]
 name = "plenty-ui"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "image",
  "plenty-crypto",
  "plenty-model",
  "plenty-pdf",
+ "pulldown-cmark",
  "qrcode",
  "serde_json",
 ]

@@ -448,7 +448,7 @@ export component SampleWindow inherits PlentyWindow {
                 next => { root.nt-step(true); }
                 close => { root.nt-finding = false; root.nt-find(""); }
             }
-            if root.nt-message != "": Text { text: root.nt-message; color: PlentyTheme.quiet; font-size: 0.893rem; wrap: word-wrap; x: 16px; accessible-role: AccessibleRole.text; }
+            if root.nt-message != "": HorizontalLayout { padding-left: 16px; padding-right: 16px; Text { text: root.nt-message; color: PlentyTheme.quiet; font-size: 0.893rem; wrap: word-wrap; accessible-role: AccessibleRole.text; } }
             if !root.nt-formatted: VerticalLayout {
                 vertical-stretch: 1;
                 ed := MarkdownEditor {
