@@ -1,6 +1,6 @@
 [package]
 name = "plenty-pdf"
-description = "Writing PDFs: scanned pages as one PDF, and simple lists on A4 paper (the family's PDF writer)."
+description = "Writing PDFs: scanned pages as one PDF, and simple lists on A4 paper (the family's PDF writer); with `pages`, page work on a PDF (arrange, turn, extract, merge, find)."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,6 +10,11 @@ authors.workspace = true
 [dependencies]
 # Writing PDFs: pdf-writer (MIT or Apache-2.0, pure Rust, small; Helvetica needs no font file)
 pdf-writer = "0.16"
+# Page work on PDFs people have (Plenty Files): lopdf (MIT, pure Rust), only with the `pages` feature
+lopdf = { version = "0.48", default-features = false, optional = true }
+
+[features]
+pages = ["dep:lopdf"]
 
 [lints]
 workspace = true
