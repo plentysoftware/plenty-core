@@ -1,0 +1,13 @@
+[package]
+name = "plenty-player"
+description = "Playing a list of songs, for every Plenty app that plays one (Music first): gapless (each song's encoder delay and padding from LAME/Xing, iTunSMPB and the MP4 edit list), crossfade that never splits an album, volume levelling, a ten-band equaliser with a soft limiter, fades for the sleep timer and pauses, and the play clock. The decoder and the speaker sit behind traits, so it's all tested on a computer with made-up sound."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

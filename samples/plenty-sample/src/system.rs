@@ -806,7 +806,9 @@ pub fn widget_view(
     phone: &plenty_shell::phone::Phone,
 ) -> Option<plenty_shell::widget::WidgetView> {
     // the second kind, a list widget (To Do's pieces)
-    if plenty_shell::widget::provider_of(phone, id).is_some_and(|p| p.ends_with(".SampleListWidget")) {
+    if plenty_shell::widget::provider_of(phone, id)
+        .is_some_and(|p| p.ends_with(".SampleListWidget"))
+    {
         return crate::todo_shell::list_widget(tap, phone);
     }
     let file = phone.files()?.join("widget_sum.txt");

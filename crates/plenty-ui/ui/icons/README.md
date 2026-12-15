@@ -40,3 +40,5 @@ back, chevron, chevron-back (the chevron turned back: Previous match in find), c
 the Plenty icon set (STATUS, Open questions).
 | `change.svg`, `share.svg`, `camera.svg`, `scan.svg`, `calendar.svg`, `file.svg`, `copy.svg` | Change (the pencil), Share, Take a photo, Scan a receipt, Add to calendar, a file without a picture, Make a copy | Plenty Warranty's handover §7.1.1 (branch `warranty-core`): Core's set lacked them; drawn in the same style |
 | `turn.svg`, `whole.svg`, `add-page.svg`, `again.svg`, `open-elsewhere.svg` | The scanner's Turn, Whole photo, Add a page, Take again; the viewer's Open in another app | The same (the receipt scanner and viewer) |
+| `next.svg`, `previous.svg`, `shuffle.svg`, `repeat.svg`, `repeat-one.svg`, `queue.svg`, `lyrics.svg`, `speaker.svg`, `download.svg`, `downloaded.svg`, `offline.svg` | The player pieces (`MiniPlayer`, `PlayerControls`, Now playing's pills) and downloads, for every app that plays | From the Plenty Music design chat's icon set (14 December 2026), branch `music-core` |
+| `up.svg`, `down.svg` | `ArrangeRow`'s Move up and Move down | The same |
