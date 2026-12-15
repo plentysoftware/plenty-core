@@ -1,0 +1,17 @@
+[package]
+name = "plenty-web"
+description = "Reading web pages the person gives an app (Plenty Recipes' recipe links, Plenty Warranty's product pages): JSON-LD, meta tags, microdata and a page's words with scraper, the page's own character set, addresses made whole, and the safe-hop rule (https only, never on into the person's own network)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+scraper = { version = "0.29", default-features = false }
+ego-tree = "0.11"
+serde_json = { version = "1", features = ["preserve_order"] }
+plenty-sync = { path = "../plenty-sync", default-features = false }
+
+[lints]
+workspace = true
