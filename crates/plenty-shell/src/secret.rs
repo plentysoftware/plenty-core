@@ -252,6 +252,16 @@ impl KeystoreSealer {
         })
     }
 
+    /// Another Keystore key in the same format (12-byte IV then AES-GCM): a Kotlin app's own sealed values, such as
+    /// Plenty Music 0.20.4's sign-ins (`plenty_music_secrets`, values `ks1:` + base64), so they open after the rewrite
+    /// without being typed again (Plenty Core branch `music-core`).
+    pub fn named(phone: &Phone, alias: &str) -> Result<KeystoreSealer, String> {
+        Ok(KeystoreSealer {
+            phone: phone.without_screen()?,
+            alias: alias.into(),
+        })
+    }
+
     fn call(&self, method: &str, bytes: &[u8]) -> Option<Vec<u8>> {
         self.phone
             .with("a secret couldn't be sealed or opened", |env, c| {

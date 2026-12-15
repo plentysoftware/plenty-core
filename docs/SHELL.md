@@ -488,3 +488,17 @@ TensorFlow Lite on the same inputs. Not yet on the Pixel 9a (Settings › Sample
 sensor's readings (a lamp, a window, the dark), Switch to with homes and its row under the tiles, the chart with
 TalkBack, the labels and report PDFs through the share sheet.
 
+
+## Plenty Music's pieces (branch `music-core`, 16 December 2026)
+
+| Call | What it reaches | Why it isn't plain Rust |
+|---|---|---|
+| `media::update`, `media::stop` | `PlentyMedia`: Android's own `MediaSession` and `MediaBrowserService` in one foreground service of type `mediaPlayback` (no AndroidX media library): the lock screen and notification controls (`Notification.MediaStyle`, on Media3's channel id `default_channel_id` so an old app's choice carries over), Bluetooth, headset and watch buttons, the queue, audio focus (a call pauses, a short sound ducks) and headphones unplugged | Only Java reaches the media session, the notification and `AudioManager` |
+| `PlentyMedia.event` → the app's `media` hook (`app_hooks!`) | Every button, Android Auto's browsing (`browse`, answered with `media::items_json`) and voice search (`search`, `find`), focus changes, unplugging, Bluetooth devices connecting and going (`PlentyMedia.Bluetooth`, which an app subclasses under its old receiver name; "is a car" from the device class) | The calls come from Android |
+| `media::phone_songs` | Android's media library (MediaStore), for songs on this phone (needs Music and audio) | Only Java reaches the content resolver |
+| `media::output` | What's playing out of the phone: "This phone", "Headphones", "USB audio" or a Bluetooth device's name (each keeps its own equaliser) | `AudioManager.getDevices` |
+| `secret::KeystoreSealer::named` | Opens a Kotlin app's own sealed values under its own Keystore alias (Music 0.20.4's `plenty_music_secrets`, values `ks1:` + base64) | The Keystore |
+
+An app subclasses `PlentyMedia` under its old service name (Music: `org.plentysoftware.music.player.PlaybackService`) and declares it with the `android.media.browse.MediaBrowserService` filter; `update` finds it by that filter. The player itself is the new crate `plenty-player` (plain Rust: gapless, crossfade, levelling, the equaliser, fades); decoding and the speaker come from `plenty-audio` and the shell's AAudio once Voice Recorder's pieces are released (Core 0.21.0).
+
+**Checked on the computer only (16 December 2026):** `plenty-player`'s tests (gapless joins with no gap, trimming as it streams, LAME/iTunSMPB/edit-list reading, crossfade never inside an album, the sleep fade, a 6 dB band boost measured), `media`'s events and JSON. The Java and the Android half of `media` are compiled by Plenty Music's build. Not yet on the Pixel 9a.
