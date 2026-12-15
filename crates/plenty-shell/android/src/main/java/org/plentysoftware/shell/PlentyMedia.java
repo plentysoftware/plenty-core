@@ -201,8 +201,6 @@ public class PlentyMedia extends MediaBrowserService {
             @Override public void onSkipToQueueItem(long id) { send(PlentyMedia.this, "skip_to", "", id); }
             @Override public void onPlayFromMediaId(String id, Bundle extras) { send(PlentyMedia.this, "play_id", id, 0); }
             @Override public void onPlayFromSearch(String query, Bundle extras) { send(PlentyMedia.this, "search", query, 0); }
-            @Override public void onSetShuffleMode(int mode) { send(PlentyMedia.this, "shuffle", "", mode); }
-            @Override public void onSetRepeatMode(int mode) { send(PlentyMedia.this, "repeat", "", mode); }
         });
         session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
         Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
@@ -375,11 +373,6 @@ public class PlentyMedia extends MediaBrowserService {
     @Override
     public void onLoadChildren(String parentId, Result<List<MediaBrowser.MediaItem>> result) {
         result.sendResult(items(send(this, "browse", parentId, 0)));
-    }
-
-    @Override
-    public void onSearch(String query, Bundle extras, Result<List<MediaBrowser.MediaItem>> result) {
-        result.sendResult(items(send(this, "find", query, 0)));
     }
 
     /** JSON from Rust ([{id, title, sub, art, playable, browsable, grid}]) as Android's items. */
