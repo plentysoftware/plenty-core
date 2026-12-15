@@ -9,7 +9,7 @@ export struct Thing { name: string, line: string }
 export component SampleWindow inherits PlentyWindow {
     title: "Plenty sample";
     // Back: a dialog first, then the page (Settings goes back a page at a time)
-    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
+    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 ? 1 : 0) + (root.screen == 23 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
     go-back => {
         if (root.menu-open) { root.menu-open = false; }
         else if (root.dialog == 8) { root.dialog = 0; root.check-answer(false); }
@@ -25,6 +25,7 @@ export component SampleWindow inherits PlentyWindow {
         else if (root.screen == 16) { root.wr-back(); }
         else if (root.screen == 17 || root.screen == 18 || root.screen == 19) { root.screen = 16; }
         else if (root.screen == 21 || root.screen == 22) { root.screen = 20; }
+        else if (root.screen == 23 && root.rp-menu) { root.rp-menu = false; }
         else { root.screen = 1; }
     }
     in property <[Thing]> things;
@@ -226,6 +227,19 @@ export component SampleWindow inherits PlentyWindow {
     callback wr-keep();
     callback wr-tile(int);
     callback wr-width(length);
+
+    // Recipes' pieces (screen 23, from Settings › Sample checks): a recipe page read with plenty-web, the volume keys
+    // handed to a screen, a long job with its progress notification and Stop, the new icons, the + with a menu above
+    in property <string> rp-web;
+    in-out property <bool> rp-keys-on;
+    in property <string> rp-key;
+    in property <string> rp-job;
+    in-out property <bool> rp-menu;
+    in property <string> rp-picked;
+    callback rp-read-page();
+    callback rp-keys(bool);
+    callback rp-start-job();
+    callback rp-menu-picked(int);
 
     // Budget's pieces (screens 20 to 22, from Settings › Sample checks): the period switcher, chips in the bar, the
     // donut and bars, the progress bar, swatches; first open's two step screens
@@ -447,6 +461,56 @@ export component SampleWindow inherits PlentyWindow {
                     if root.bg-message != "": Text { text: root.bg-message; color: PlentyTheme.quiet; wrap: word-wrap; }
                 }
             }
+        }
+    }
+    if root.screen == 23: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar { title: "Recipes pieces"; back: true; go-back => { root.screen = 1; } }
+            ScrollView {
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+                    alignment: start;
+                    SectionTitle { text: "Reading a web page"; }
+                    Button { label: "Read a made-up recipe page"; clicked => { root.rp-read-page(); } }
+                    if root.rp-web != "": Text { text: root.rp-web; color: PlentyTheme.text; wrap: word-wrap; }
+                    SectionTitle { text: "Volume keys"; }
+                    Card { SwitchRow { label: "Hand the volume keys to this screen"; on <=> root.rp-keys-on; toggled(v) => { root.rp-keys(v); } } }
+                    if root.rp-key != "": Text { text: root.rp-key; color: PlentyTheme.quiet; wrap: word-wrap; }
+                    SectionTitle { text: "A long job"; }
+                    Button { label: "Start a 5-page job"; clicked => { root.rp-start-job(); } }
+                    if root.rp-job != "": Text { text: root.rp-job; color: PlentyTheme.quiet; wrap: word-wrap; }
+                    SectionTitle { text: "Icons"; }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/recipes.svg"); label: "Recipes"; }
+                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/basket.svg"); label: "Shopping list"; }
+                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/history.svg"); label: "Cooking history"; }
+                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/book.svg"); label: "Books"; }
+                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/plan.svg"); label: "Plan"; }
+                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/timer.svg"); label: "Timer"; }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/link.svg"); label: "Link"; }
+                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/heart.svg"); label: "Favourite"; }
+                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/heart-filled.svg"); label: "Favourite, on"; }
+                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/edit.svg"); label: "Edit"; }
+                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/stop.svg"); label: "Stop"; }
+                    }
+                    if root.rp-picked != "": Text { text: root.rp-picked; color: PlentyTheme.quiet; }
+                }
+            }
+        }
+        MainAction { label: "Add"; x: parent.width - self.width - 16px; y: parent.height - self.height - PlentyTheme.inset-bottom - 16px; clicked => { root.rp-menu = true; } }
+        if root.rp-menu: PlentyMenu {
+            at-action: true;
+            items: [{ title: "New book" }, { title: "Scan a cookbook" }, { title: "Import a PDF book" }];
+            closed => { root.rp-menu = false; }
+            picked(i) => { root.rp-menu-picked(i); }
         }
     }
     if root.screen == 21: StepScreen {

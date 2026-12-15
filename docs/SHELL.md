@@ -416,3 +416,28 @@ photo).
   changed file is refused with plain words. Reading is pure Rust (`ocrs`, `rten`): no Java, no C.
 - Not yet on the phone: reading speed and memory on the Pixel 9a (about 0.5 to 0.9 s a receipt on the laptop).
 
+
+## Plenty Recipes' pieces (branch `recipes-core`, 15 December 2026)
+
+| Call | What Android does | Why it can't be plain Rust |
+|---|---|---|
+| `screen::volume_keys(phone, on)`, `screen::take_volume_key(phone)` | `PlentyActivity.dispatchKeyEvent` queues each volume-key press (up or down, repeats left out, at most 32 waiting) for the screen's Rust while a screen asks for them and nothing rings; the volume isn't changed. While something rings the keys stay the ringing's (they quieten it, as always). Rust reads the presses from a short timer | Only the activity sees key presses |
+| `job::show(phone, progress)`, `job::stop_asked(phone)`, `job::finish(phone)` | `PlentyJob`, a foreground service (special use on Android 14 and newer) showing the app's title, words and a progress bar with **Stop**; Stop only sets a flag the app's Rust reads between steps. The work is the app's Rust on its own thread; the service keeps the process going with the app in the background | Services are Java classes Android starts |
+
+**What an app adds to its manifest for a long job** (Plenty Recipes' scanning; Voice Recorder's transcription later):
+
+```xml
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+<service android:name="org.plentysoftware.shell.PlentyJob" android:exported="false"
+    android:foregroundServiceType="specialUse">
+    <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="Reading scanned cookbook pages on the phone" />
+</service>
+```
+
+The channel is the app's own (Recipes keeps 0.20.4's `scan`); the "done" notification ("Scan read: check your recipes") is an ordinary `notify::show` after `job::finish`.
+
+Everything else Recipes needs is already here: exact alarms that ring through Do Not Disturb, the ringing service and full-screen ring, re-arming after a restart, an update or a time change (`alarm`, `ring`), notifications with buttons and a clock that counts down by itself (`notify::Notice`), keeping the screen on (`screen::keep_on`), PDF pages as pictures (`pdf`), the camera app (`Pick::Photo`), picked photos, files handed in, shortcuts with fixed ids, list widgets. Printing comes with `notes-core`.
+
+**Checked on the computer (15 December 2026):** the Rust (tests, clippy for Android arm64), the sample built for Android (`cargo ndk check`). Not yet the Java through Gradle (Check's `shell-java` job compiles it) and not yet on the Pixel 9a (Settings › Sample checks › Recipes pieces has each: hand over the volume keys and press them; start the 5-page job, watch the notification, tap Stop; the + menu).

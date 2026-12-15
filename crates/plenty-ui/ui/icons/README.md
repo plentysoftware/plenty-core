@@ -26,6 +26,12 @@ help, home, import, info, key, language, lock, message, person, send, shield, so
 | `account.svg` | Plenty Budget's Accounts (and any app's accounts) | A card: rounded rectangle 18 × 13 at 3,6, a line across at y 10, a short line at 15.5–17.5, 14.5 (Budget handover §12 #10, branch `budget-core`) |
 | `goal.svg` | Plenty Budget's Savings goals | A target: circles of radius 9, 5 and 1 at the centre (the same) |
 | `export.svg` | Save out rows (Budget's Export activity as CSV, Warranty's Save out) | `import`'s tray with the arrow pointing up: both apps named an `export` icon that didn't exist, and their rows had none (Budget's Pixel check, 15 Dec 2026, branch `budget-core`) |
+| `recipes.svg`, `basket.svg`, `history.svg`, `book.svg`, `plan.svg` | Plenty Recipes' own Settings rows and tabs (Recipes and meal plan, Shopping list, Cooking history, Books, Plan) | Redrawn on the grid from 0.20.4's: a pot with steam, a basket, a clock with a turning arrow, an open book, a calendar with lines (Recipes handover §7.1, §12 #8, branch `recipes-core`) |
+| `timer.svg` | Timers (Recipes' Cooking, Clock later) | A stopwatch (the same) |
+| `link.svg` | From a website, web links | Two chain links (the same) |
+| `heart.svg`, `heart-filled.svg` | Favourite (off, on) | A heart, outline and filled (the same) |
+| `edit.svg` | Edit | A pencil (the same) |
+| `stop.svg` | Stop (a timer, a job) | A rounded square, the partner of `play` and `pause` (the same) |
 
 ## Stand-ins
 

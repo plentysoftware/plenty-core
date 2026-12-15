@@ -91,6 +91,16 @@ checks):
 
 Not added, already there: the share sheet, the colour picker, the form screen with its pinned Save, Undo messages.
 
+### Plenty Recipes' pieces (branch `recipes-core`, 15 December 2026)
+
+| What | Where |
+|---|---|
+| **The + with a menu above it** (Books: New book · Scan a cookbook · Import a PDF book): the ⋮ menu's card, drawn above the + at the bottom right instead of under the top bar's ⋮; everything else as the ⋮ menu (a tap outside or Back closes it) | `PlentyMenu` `at-action` |
+| **Eleven icons** on the 24 grid: `recipes` (a pot), `basket`, `history`, `book`, `plan`, `timer`, `link`, `heart` and `heart-filled`, `edit`, `stop` (Recipes handover §7.1, §12 #8) | `ui/icons/README.md`, `icons.rs` |
+| **Reading web pages** (not a screen piece): JSON-LD, meta tags, microdata, a page's words in its own character set, addresses made whole, the safe-hop rule (Standard §4.4 "HTML reading: `scraper`"; Warranty's own copy moves here next) | new crate `plenty-web` |
+
+Not added, already there: the pinned Save and "Save your changes?" (`FormScreen` `ask-saves`), the selection bar, chips in the top bar, Undo messages, the bin explained once, the share sheet and Send once, the Notifications page with a time row.
+
 ## For the Plenty Connect chat (the Standard and the layout sheet)
 
 00. **Help and About** (Standard §8, layout sheet page 4): Help · Send feedback · About · **Plenty Software** (opens plentysoftware.org). Declan, 14 December 2026.
