@@ -148,3 +148,13 @@ Today's apps still say "Sync with your other phone", "Move to a new phone" and "
 Still saying "phone" in the pairing and Move steps ("Pair a phone", "Waiting for the other phone…", "Scan another phone's code", "Send to a phone nearby"): left as they are for now; a design chat could decide whether every one becomes "device" (STATUS, Open questions).
 
 Today's apps still have the filled Send feedback icon, the palette for Make it yours, the globe for Format, and the spiky gear. If they should match the Rust apps before their rewrites, those four icons change in `plenty-apps` (`res/drawable/plenty_ic_feedback.xml`, `plenty_ic_palette.xml`, Format's row, and the gear). Nothing is needed otherwise: each app gets the new look when it's rewritten.
+
+## Voice Recorder's screen pieces (branch `recorder-core`, part 2, 15 Dec)
+
+- `Waveform`: a sound's bars from the middle; live while recording (newest at the right, not read out), then seekable with the played part in the accent, markers as flags, spoken as a slider ("At 12:04 of 42:18", a swipe moves five seconds), or two trim handles with the kept part lit (`cut` lights the outside). `plenty_ui::waveform` does the sums (bars fitted to the width keeping the loudest, the newest while recording, places, clocks, the words).
+- `PlayerCard`: the card above the bottom bar: name, "12:04 of 42:18", a progress line, Back 10 seconds, Play or Pause in the accent, the speed (tap to change).
+- `RoundButton`: a round button with its word under it (filled in the accent, or outlined; `danger` makes it red): Voice Recorder's big Record and its Discard · Pause · Save.
+- `BottomBar`: an action tab can show words in its pill (`action-text`, the time while recording) with `action-line` under it ("● Recording"), its own spoken words, and a hold (`action-holdable`, `held(i)`; the tap that ends a hold doesn't also choose it). Tabs and other apps are unchanged.
+- The Notifications page's own rows were already there (`settings::notifications` with each kind's switch and ⓘ); nothing new was needed.
+- Icons: `mic`, `lines`, `star`, `star-filled`, `back-10`, `forward-10`, `list`, `flag`.
+- The shell's widgets: `live_clock(view, since_ms, running)`, a `Chronometer` that counts by itself, so a widget's time moves every second while recording without the app waking (Android limits widget updates).
