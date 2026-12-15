@@ -52,6 +52,18 @@ public class PlentyRecorder extends Service {
     private static native void event(String kind);
     private static native void pcm(short[] samples, int count);
 
+    /**
+     * The app's Rust library is loaded by NativeActivity outside the class loader's list, so `event` and `pcm` (found
+     * by name) aren't seen from here until the class loader loads it too, as every other class here does.
+     */
+    private static void loadRust(Context c) {
+        try {
+            PlentyRust.load(c);
+        } catch (Throwable e) {
+            Log.w(TAG, "the Rust library didn't load", e);
+        }
+    }
+
     private static volatile AudioRecord mic;
     private static volatile Thread micThread;
     private static volatile boolean micPaused;
@@ -109,6 +121,7 @@ public class PlentyRecorder extends Service {
      * "" when it's running, else what went wrong (in Android's words, for the log).
      */
     public static String startMic(int rate, int channels, int deviceId, boolean call, boolean noise, boolean agc, Context c) {
+        loadRust(c);
         stopMic();
         int chMask = channels == 2 ? AudioFormat.CHANNEL_IN_STEREO : AudioFormat.CHANNEL_IN_MONO;
         int min = AudioRecord.getMinBufferSize(rate, chMask, AudioFormat.ENCODING_PCM_16BIT);
@@ -420,6 +433,7 @@ public class PlentyRecorder extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        loadRust(this);
         if (intent != null && STOP.equals(intent.getAction())) {
             if (!running) {
                 try {
