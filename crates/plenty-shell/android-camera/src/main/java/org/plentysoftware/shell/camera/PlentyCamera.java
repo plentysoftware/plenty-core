@@ -196,7 +196,7 @@ public final class PlentyCamera {
                 f.addListener(() -> {
                     try {
                         provider = f.get();
-                        if (!o.optString("extension").isEmpty() && extensions == null) {
+                        if (extensions == null) {
                             com.google.common.util.concurrent.ListenableFuture<ExtensionsManager> e = ExtensionsManager.getInstanceAsync(a, provider);
                             e.addListener(() -> {
                                 try { extensions = e.get(); } catch (Throwable ignored) { extensions = null; }
@@ -381,8 +381,11 @@ public final class PlentyCamera {
 
     // ------------------------------------------------------------------ photos
 
-    /** Takes a photo into {@code path} (the app's cache): tells "photo <path>" when it's whole, or "photo-failed". */
-    public static void take(Activity a, String path, String flash) {
+    /**
+     * Takes a photo into {@code path} (the app's cache): tells "photo <path>" when it's whole, or "photo-failed".
+     * {@code mirror}: saved as the screen showed it (selfies); {@code lat}/{@code lon}: the place, or NaN.
+     */
+    public static void take(Activity a, String path, String flash, boolean mirror, double lat, double lon) {
         ImageCapture c = capture;
         if (c == null) {
             tell("photo-failed");
@@ -391,7 +394,17 @@ public final class PlentyCamera {
         try {
             c.setFlashMode(flashMode(flash));
             File f = new File(path);
-            ImageCapture.OutputFileOptions out = new ImageCapture.OutputFileOptions.Builder(f).build();
+            ImageCapture.Metadata m = new ImageCapture.Metadata();
+            m.setReversedHorizontal(mirror);
+            // the place, looked at only now, only when "Add where it was taken" is on (NaN: none)
+            if (!Double.isNaN(lat) && !Double.isNaN(lon)) {
+                android.location.Location l = new android.location.Location("plenty");
+                l.setLatitude(lat);
+                l.setLongitude(lon);
+                l.setTime(System.currentTimeMillis());
+                m.setLocation(l);
+            }
+            ImageCapture.OutputFileOptions out = new ImageCapture.OutputFileOptions.Builder(f).setMetadata(m).build();
             c.takePicture(out, work, new ImageCapture.OnImageSavedCallback() {
                 @Override
                 public void onImageSaved(@NonNull ImageCapture.OutputFileResults r) {
@@ -549,6 +562,52 @@ public final class PlentyCamera {
     /** The camera's face finding: "count across" (across from 0 to 1000 for the biggest face; -1 when unknown). */
     public static String faces() {
         return faceCount + " " + faceX;
+    }
+
+    // ------------------------------------------------------------------ which way the phone points
+
+    private static android.hardware.SensorEventListener sensing;
+    private static volatile float azimuth = Float.NaN, pitch = Float.NaN, roll = Float.NaN;
+
+    /** Starts or stops reading which way the phone points (the spirit level, the panorama's turn). */
+    public static void sense(Context c, boolean on) {
+        try {
+            android.hardware.SensorManager sm = (android.hardware.SensorManager) c.getSystemService(Context.SENSOR_SERVICE);
+            if (sm == null) return;
+            if (!on) {
+                if (sensing != null) sm.unregisterListener(sensing);
+                sensing = null;
+                azimuth = pitch = roll = Float.NaN;
+                return;
+            }
+            if (sensing != null) return;
+            android.hardware.Sensor rv = sm.getDefaultSensor(android.hardware.Sensor.TYPE_ROTATION_VECTOR);
+            if (rv == null) rv = sm.getDefaultSensor(android.hardware.Sensor.TYPE_GAME_ROTATION_VECTOR);
+            if (rv == null) return;
+            sensing = new android.hardware.SensorEventListener() {
+                final float[] m = new float[9];
+                final float[] o = new float[3];
+                @Override
+                public void onSensorChanged(android.hardware.SensorEvent e) {
+                    android.hardware.SensorManager.getRotationMatrixFromVector(m, e.values);
+                    android.hardware.SensorManager.getOrientation(m, o);
+                    azimuth = (float) Math.toDegrees(o[0]);
+                    pitch = (float) Math.toDegrees(o[1]);
+                    // how far the phone leans sideways, from gravity in the rotation matrix
+                    roll = (float) Math.toDegrees(Math.atan2(m[6], m[8]));
+                }
+                @Override
+                public void onAccuracyChanged(android.hardware.Sensor s, int a) {}
+            };
+            sm.registerListener(sensing, rv, android.hardware.SensorManager.SENSOR_DELAY_UI);
+        } catch (Throwable ignored) {
+            // no sensor
+        }
+    }
+
+    /** "azimuth pitch roll" in degrees, or "NaN NaN NaN" before the first reading. */
+    public static String pointing() {
+        return azimuth + " " + pitch + " " + roll;
     }
 
     // ------------------------------------------------------------------ frames for Rust
@@ -807,6 +866,49 @@ public final class PlentyCamera {
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    // ------------------------------------------------------------------ answering another app
+
+    /**
+     * Answers the app that asked for a photo or a video (IMAGE_CAPTURE, VIDEO_CAPTURE): the file at {@code path}
+     * goes to the place that app gave (EXTRA_OUTPUT), or, with none, a small picture inside the answer (a photo) or
+     * the saved video's address ({@code saved}); then the screen closes. {@code path} empty: the person backed out.
+     */
+    public static void answer(Activity a, String path, String saved) {
+        a.runOnUiThread(() -> {
+            try {
+                android.content.Intent asked = a.getIntent();
+                if (path == null || path.isEmpty()) {
+                    a.setResult(Activity.RESULT_CANCELED);
+                    a.finish();
+                    return;
+                }
+                Uri out = asked == null ? null : asked.getParcelableExtra(MediaStore.EXTRA_OUTPUT);
+                android.content.Intent result = new android.content.Intent();
+                if (out != null) {
+                    if (!copy(new File(path), a.getContentResolver().openOutputStream(out))) {
+                        a.setResult(Activity.RESULT_CANCELED);
+                        a.finish();
+                        return;
+                    }
+                    result.setData(out);
+                } else if (asked != null && MediaStore.ACTION_VIDEO_CAPTURE.equals(asked.getAction())) {
+                    if (saved != null && !saved.isEmpty()) result.setData(Uri.parse(saved));
+                } else {
+                    android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                    o.inSampleSize = 8;
+                    android.graphics.Bitmap small = android.graphics.BitmapFactory.decodeFile(path, o);
+                    if (small != null) result.putExtra("data", small);
+                }
+                result.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                a.setResult(Activity.RESULT_OK, result);
+                a.finish();
+            } catch (Throwable t) {
+                a.setResult(Activity.RESULT_CANCELED);
+                a.finish();
+            }
+        });
     }
 
     private static boolean copy(File from, OutputStream out) {
