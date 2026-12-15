@@ -1,6 +1,6 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, QuickPanel, QuickRowData, ActionCard } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, LineChart, QuickPanel, QuickRowData, ActionCard } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
 export { PlentyTheme, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile, ReceiptTileData, MdBlock, GroupedItem, QuickRowData }
 
@@ -9,7 +9,7 @@ export struct Thing { name: string, line: string }
 export component SampleWindow inherits PlentyWindow {
     title: "Plenty sample";
     // Back: a dialog first, then the page (Settings goes back a page at a time)
-    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 28 ? 1 : 0) + (root.screen == 28 && root.cm-panel ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
+    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 25 || root.screen == 26 || root.screen == 28 ? 1 : 0) + (root.screen == 28 && root.cm-panel ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
     go-back => {
         if (root.menu-open) { root.menu-open = false; }
         else if (root.dialog == 8) { root.dialog = 0; root.check-answer(false); }
@@ -30,6 +30,8 @@ export component SampleWindow inherits PlentyWindow {
         else if (root.screen == 23 && root.nt-menu) { root.nt-menu = false; }
         else if (root.screen == 23 && root.nt-finding) { root.nt-finding = false; root.nt-find(""); }
         else if (root.screen == 23 && root.nt-formatted) { root.nt-show(false); }
+        else if (root.screen == 26) { root.screen = 25; }
+        else if (root.screen == 25) { root.pp-light(false); root.screen = 1; }
         else { root.screen = 1; }
     }
     in property <[Thing]> things;
@@ -232,6 +234,23 @@ export component SampleWindow inherits PlentyWindow {
     callback wr-tile(int);
     callback wr-width(length);
 
+    // Plants' pieces (screens 25 and 26, from Settings › Sample checks): Switch to with homes, readings over time,
+    // the light sensor, pages laid out by hand
+    in property <string> pp-line;
+    in property <[ChartMark]> pp-dots;
+    in property <[ChartMark]> pp-ticks;
+    in property <string> pp-high;
+    in property <string> pp-low;
+    in property <string> pp-spoken;
+    in property <[PickerLine]> pp-lines;
+    in property <string> pp-lux;
+    in property <string> pp-message;
+    in-out property <bool> pp-light-on;
+    callback pp-homes();
+    callback pp-picked(string);
+    callback pp-footer();
+    callback pp-pdf(int);
+    callback pp-light(bool);
     // Recipes' pieces (screen 24, from Settings › Sample checks): a recipe page read with plenty-web, the volume keys
     // handed to a screen, a long job with its progress notification and Stop, the new icons, the + with a menu above
     // 28: Camera pieces (camera-core)
@@ -459,6 +478,45 @@ export component SampleWindow inherits PlentyWindow {
                 }
             }
         }
+    }
+    if root.screen == 25: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar { title: "Plants pieces"; back: true; go-back => { root.pp-light(false); root.pp-light-on = false; root.screen = 1; } }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    padding: 16px;
+                    spacing: 12px;
+                    Text { text: "Each piece tries one of Plenty Plants' Plenty Core pieces with made-up plants."; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; }
+                    Button { label: "Switch to: homes"; clicked => { root.pp-homes(); } }
+                    Card {
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 8px;
+                            Text { text: "Height"; color: PlentyTheme.text; font-size: 1.071rem; font-weight: 700; }
+                            LineChart { line: root.pp-line; dots: root.pp-dots; ticks: root.pp-ticks; high: root.pp-high; low: root.pp-low; spoken: root.pp-spoken; }
+                        }
+                    }
+                    Text { text: root.pp-lux; color: PlentyTheme.text; font-size: 1.0rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                    Button { label: root.pp-light-on ? "Stop the light sensor" : "Start the light sensor"; clicked => { root.pp-light-on = !root.pp-light-on; root.pp-light(root.pp-light-on); } }
+                    Button { label: "Pot labels (PDF)"; clicked => { root.pp-pdf(0); } }
+                    Button { label: "A report page (PDF)"; clicked => { root.pp-pdf(1); } }
+                    if root.pp-message != "": Text { text: root.pp-message; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                }
+            }
+        }
+    }
+    if root.screen == 26: ModePicker {
+        title: "Switch to";
+        search-hint: "Search homes";
+        lines: root.pp-lines;
+        footer-title: "Homes and spots";
+        footer-line: "Add, rename or change homes";
+        go-back => { root.screen = 25; }
+        picked(id) => { root.pp-picked(id); }
+        footer => { root.pp-footer(); }
     }
     if root.screen == 23: Rectangle {
         background: PlentyTheme.page;

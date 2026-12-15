@@ -47,6 +47,9 @@ pub mod calendar;
 /// The screen: kept on, its brightness, over the lock screen; the screen saver.
 pub mod screen;
 
+/// The light sensor while a screen asks for it (Plants' light meter).
+pub mod sensor;
+
 /// Rough location, once, while the app is open (the choosing is plain Rust; the asking is Android's).
 pub mod location;
 
