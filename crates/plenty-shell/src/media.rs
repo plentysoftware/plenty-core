@@ -267,7 +267,7 @@ mod android {
     }
 
     /// Saves a copy of `source` (in the app's own folders) as `name` in Pictures (or Movies, for a video) under
-    /// `folder`; where it went.
+    /// `folder`, or in `folder` itself when it starts with `Pictures/`, `Movies/` or `DCIM/`; where it went.
     pub fn save(
         phone: &Phone,
         source: &str,
@@ -382,6 +382,33 @@ mod android {
             .unwrap_or(false)
     }
 
+    /// Free room on the phone's storage (bytes).
+    pub fn free_space(phone: &Phone) -> Option<u64> {
+        phone
+            .with("", |env, c| {
+                let cls = class(env, c, MEDIA)?;
+                env.call_static_method(&cls, "freeSpace", "()J", &[])?.j()
+            })
+            .ok()
+            .and_then(|v| u64::try_from(v).ok())
+    }
+
+    /// On Wi-Fi or another connection that isn't metered.
+    pub fn unmetered(phone: &Phone) -> bool {
+        phone
+            .with("", |env, c| {
+                let cls = class(env, c, MEDIA)?;
+                env.call_static_method(
+                    &cls,
+                    "unmetered",
+                    "(Landroid/content/Context;)Z",
+                    &[JValue::Object(c)],
+                )?
+                .z()
+            })
+            .unwrap_or(false)
+    }
+
     /// Where the last video stopped (ms); -1 when it couldn't be played.
     pub fn last_position(phone: &Phone) -> i64 {
         phone
@@ -396,7 +423,9 @@ mod android {
 }
 
 #[cfg(target_os = "android")]
-pub use android::{last_position, list, picture, play, save, scan, thumbnail, wallpaper};
+pub use android::{
+    free_space, last_position, list, picture, play, save, scan, thumbnail, unmetered, wallpaper,
+};
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
