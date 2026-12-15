@@ -157,6 +157,8 @@
     "plenty_core_dont_save": "Don't save",
     "plenty_core_chart_slice": "%1$s %2$s, %3$s percent.",
     "plenty_core_chart_bar": "%1$s, %2$s, %3$s percent",
+    "plenty_core_chart_reading": "%1$s on %2$s",
+    "plenty_core_chart_readings": "%1$s: %2$s.",
     "plenty_core_step": "Step %1$s of %2$s",
     "plenty_core_earlier_period": "Earlier period",
     "plenty_core_later_period": "Later period",

@@ -439,3 +439,28 @@ on the Pixel 9a (Settings › Sample checks › Notes pieces): each formatting t
 cursor, Table, Show formatted (ticks in the accent, the table, the quote, the link opening the browser, the web picture
 not loaded), Find (3 of 7, Previous, Next, the match picked in the text), the grouped ⋮, Print (Android's print screen
 with a two-page PDF), Lock with a password (600,000 rounds, timed).
+
+
+## Plenty Plants' pieces (branch `plants-core`, 15 December 2026)
+
+| Call | What it reaches | Why it isn't plain Rust |
+|---|---|---|
+| `sensor::has_light`, `sensor::start_light`, `sensor::light`, `sensor::stop_light` | The phone's light sensor (`Sensor.TYPE_LIGHT`, about five readings a second) while a screen asks for it, through the shell's small `PlentySensor`: Rust starts it when the light meter opens, asks for the latest reading and how old it is every half second (a Slint timer), and stops it when the screen closes or the app goes to the background. No permission. Keeping the readings, the 20-second average and the last minute's graph are plain Rust (`sensor::Readings`) | Only Java reaches `SensorManager` |
+
+Everything else Plants needs is already here or plain Rust: the phone's camera app and several photos at once
+(`Pick::Photo`, `Pick::OpenMany`), reminders with buttons (All done, Snooze till tomorrow), widgets with a done
+button on each row (To Do's list widgets), the tile and shortcuts, files by hash, the share sheet and printing. The plant
+identifier is the new crate `plenty-ml` (pure Rust on `rten`, the same runtime as `plenty-ocr`): no Java, no C. Its
+model is never kept in a repo: Plants' build fetches Iris 9 from Hugging Face at a pinned revision, converts it once to
+ONNX and checks it against its SHA-256 (`plenty-plants/tools/iris-model.sh`); `Classifier::new` checks it again. Pot
+labels and the progress report are `plenty_pdf::sheet` (pages laid out by hand: text, JPEG photos, lines, boxes, a QR
+code's squares).
+
+**Checked on the computer only (15 December 2026):** the Rust (tests: `plenty-ml`'s framing matches Pillow 12.3 byte
+for byte on its vectors, `sensor::Readings`, `chart::over_time`, `plenty_pdf::sheet`), the Slint pieces and the
+sample's screen with Clippy for Android (arm64), the shell's Rust with Clippy for Android. `PlentySensor` is compiled
+by Check's `shell-java` job. Plants' model check (`plenty-plants/.github/workflows/model.yml`) runs `plenty-ml` beside
+TensorFlow Lite on the same inputs. Not yet on the Pixel 9a (Settings › Sample checks › Plants pieces): the light
+sensor's readings (a lamp, a window, the dark), Switch to with homes and its row under the tiles, the chart with
+TalkBack, the labels and report PDFs through the share sheet.
+
