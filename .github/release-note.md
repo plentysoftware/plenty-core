@@ -1,11 +1,11 @@
-# Plenty Core 0.20.0 (beta)
+# Plenty Core 0.21.0 (beta)
 
-Plenty Plants' pieces, shared by the family.
+Plenty Voice Recorder's pieces, shared by the family.
 
-- **Recognising things in pictures on the phone** (plenty-ml, a new crate): an image classifier on the rten runtime, with the model pinned by SHA-256 and photos shrunk exactly as the model was trained. First used by Plants to identify plants.
-- **Readings over time** (`chart::over_time`, LineChart): fitted to the width, and read aloud reading by reading.
-- **Switch to with homes:** ModePicker tiles take a second line, with a row under the grid.
-- **Pages laid out by hand** (`plenty_pdf::sheet`): text, photos, lines, boxes, QR squares and a label grid, for pot labels and reports.
-- **The light sensor** (sensor, PlentySensor), for a light meter.
+- **Sound** (plenty-audio, a new crate): WAV written as it goes and repaired after a crash, FLAC and MP3 (LAME) of our own, M4A and 3GP through the phone; decoding, trim and cut, playback at 0.75× to 2× with the pitch kept, and skip silence.
+- **Writing down speech on the phone** (plenty-transcribe, a new crate): whisper.cpp with FUTO's English models pinned by SHA-256, a queue on disk, and lines that end with their piece. Builds for 64-bit and 32-bit ARM phones (`tools/android-bindgen.sh`).
+- **The recorder service** (PlentyRecorder): the foreground service with a three-button notification (Pause, Mark, Save). It loads the app's Rust library first, so the sound reaches Rust.
+- **The waveform:** live, seekable, with markers and trim handles, read aloud as a slider. A tap away from a handle moves where it plays from.
+- **Message buttons** take their own word (such as Name it beside Undo), and the shell can stream to a picked file (`open_write`).
 
-Everything in 0.19.1 still holds.
+Everything in 0.20.0 still holds.

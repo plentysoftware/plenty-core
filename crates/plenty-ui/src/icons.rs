@@ -157,6 +157,14 @@ const ICONS: &[(&str, &[u8])] = &[
     ("history", include_bytes!("../ui/icons/history.svg")),
     ("basket", include_bytes!("../ui/icons/basket.svg")),
     ("recipes", include_bytes!("../ui/icons/recipes.svg")),
+    ("back-10", include_bytes!("../ui/icons/back-10.svg")),
+    ("flag", include_bytes!("../ui/icons/flag.svg")),
+    ("forward-10", include_bytes!("../ui/icons/forward-10.svg")),
+    ("lines", include_bytes!("../ui/icons/lines.svg")),
+    ("list", include_bytes!("../ui/icons/list.svg")),
+    ("mic", include_bytes!("../ui/icons/mic.svg")),
+    ("star", include_bytes!("../ui/icons/star.svg")),
+    ("star-filled", include_bytes!("../ui/icons/star-filled.svg")),
 ];
 
 /// Icons drawn in their own colours on a Settings row, not tinted in the accent: the Plenty Software logo (0.11.1).
