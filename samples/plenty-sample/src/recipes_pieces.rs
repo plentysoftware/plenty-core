@@ -75,7 +75,7 @@ pub fn open(w: &SampleWindow) {
             job(&w);
         }
     });
-    w.set_screen(23);
+    w.set_screen(24);
 }
 
 #[cfg(target_os = "android")]
@@ -104,7 +104,7 @@ fn keys(w: &SampleWindow, on: bool) {
                 t2.stop();
                 return;
             };
-            if !w.get_rp_keys_on() || w.get_screen() != 23 {
+            if !w.get_rp_keys_on() || w.get_screen() != 24 {
                 let _ = plenty_shell::screen::volume_keys(phone, false);
                 t2.stop();
                 return;

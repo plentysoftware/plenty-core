@@ -240,7 +240,8 @@ manifest, so Calculator, Plenty Connect, Clock and To Do gain no permission or p
 | `notify::through_dnd`, `policy_access`, `open_policy_page` | A channel that may sound through Do Not Disturb (high, sound, `bypass_dnd`), whether the person gave the app Do Not Disturb access (`isNotificationPolicyAccessGranted`), and Android's page to give it (`files::open_system("notification_policy")`). Without access Android quietly keeps the channel quiet in Do Not Disturb | |
 | `widget::can_pin`, `request_pin` | Asks the home screen to place one of the app's widgets (`AppWidgetManager.requestPinAppWidget`, Android 8 and newer, when the home screen allows it); false means the app shows its how-to | Android's home screen is asked only through Java |
 | `widget::Backdrop`, `WidgetView::backdrop` | A widget background that keeps its rounded shape: the app colour, dark, light or see-through, the Kotlin Weather's colours exactly (see-through 0x55000000 with white words); `Backdrop::text` gives the words' colour. Android 12 and newer tint the view's own drawable (`setBackgroundTintList`), older ones take a plain colour | |
-| `widget::opened_text`, `opened_link(phone, "geo")` | Text another app shared (`ACTION_SEND`, `EXTRA_TEXT`, up to 4,000 characters) and a `geo:` link the app was opened with | The opening intent is Java's |
+| `widget::opened_text`, `opened_subject`, `opened_link(phone, "geo")` | Text another app shared (`ACTION_SEND`, `EXTRA_TEXT`, up to 4,000 characters), its subject (`EXTRA_SUBJECT`, one line, up to 200: Plenty Notes titles a shared note with it), and a `geo:` link the app was opened with | The opening intent is Java's |
+| `widget::done_setting_up` | A widget set up in the app (its note or list picked): the app steps back to the home screen | `Activity.moveTaskToBack` |
 | `table::Cell::Null` | A null in a table (Weather's today door: no warning, no rain chance), handed to Android's cursor as null | |
 | `secret::keep`, `get`, `plain_name` | An app's own secret by name (Weather's Open-Meteo key `om_key`), sealed as the backup password is, under its own Keystore key `plenty_secret_<name>` in the preferences file `plenty_secrets` | The Keystore is Android's |
 | `background::cancel`, `When::every` | Stops a scheduled job; `When::every(minutes)` keeps a period to 15 minutes to a day (Weather's 15 minutes to 3 hours) | |
@@ -441,3 +442,24 @@ The channel is the app's own (Recipes keeps 0.20.4's `scan`); the "done" notific
 Everything else Recipes needs is already here: exact alarms that ring through Do Not Disturb, the ringing service and full-screen ring, re-arming after a restart, an update or a time change (`alarm`, `ring`), notifications with buttons and a clock that counts down by itself (`notify::Notice`), keeping the screen on (`screen::keep_on`), PDF pages as pictures (`pdf`), the camera app (`Pick::Photo`), picked photos, files handed in, shortcuts with fixed ids, list widgets. Printing comes with `notes-core`.
 
 **Checked on the computer (15 December 2026):** the Rust (tests, clippy for Android arm64), the sample built for Android (`cargo ndk check`). Not yet the Java through Gradle (Check's `shell-java` job compiles it) and not yet on the Pixel 9a (Settings › Sample checks › Recipes pieces has each: hand over the volume keys and press them; start the 5-page job, watch the notification, tap Stop; the + menu).
+## Plenty Notes' pieces (branch `notes-core`, 15 December 2026)
+
+| Call | What it reaches | Why it isn't plain Rust |
+|---|---|---|
+| `files::DocTree` (a `plenty_store::tree::Tree`) | A folder the person picked (`Pick::Folder`), as a whole tree: folders inside folders listed, files read and written a piece at a time, renamed (`DocumentsContract.renameDocument` in one folder; copied then deleted across folders), deleted, folders made, through Android's document providers (Nextcloud, Syncthing, Dropbox, a memory card). Files are made as `application/octet-stream`, so a provider keeps the name as given. `can_write` says whether the kept permission still writes (a rewrite with the same app ID keeps the Kotlin app's), `name` gives the folder's name | Only Android's `ContentResolver` reaches a picked folder |
+| `print::print(phone, pdf, title)`, `print::available` | Android's print service (`PrintManager`) with the PDF Rust made (`plenty-pdf`), through the shell's small `PlentyPrint`, which draws nothing: the person picks a printer or Save as PDF on Android's own screen. "Printing isn't available on this phone" (`print::NONE_HERE`) when there's no print service. Declan's yes, 14 December 2026 | Only Java reaches the print service |
+| `screen::listen_off`, `screen::off_count`, `screen::went_off` | The screen turning off (`ACTION_SCREEN_OFF`, a receiver on the app's own context in `PlentyScreen`), counted; Rust compares the count it saw with the one now. Notes closes open locked notes when it changes | Only a broadcast receiver hears it |
+
+Everything else Notes needs is already here: `secure_while` (a locked note always out of screenshots), files handed
+in (shared text, photos, PDFs; a `.md` or `.txt` opened, content addresses only), `Pick::Photo`, `Pick::OpenMany`,
+the share sheet, `open_file`, widgets with fixed ids, the tile and shortcuts. Locked notes' sealing
+(`plenty_crypto::notelock`), the folder tree on disk (`plenty_store::tree::DirTree`), the Markdown tools and
+formatted view (`plenty_ui::markdown`) and the note's PDF (`plenty_pdf::document`) are plain Rust.
+
+**Checked on the computer only (15 December 2026):** the Rust (tests, with locked-note vectors made by 0.20.4's own
+`NoteLock.kt`), the Slint pieces and the sample's screen with the Slint compiler, the shell's Rust with Clippy for
+Android (arm64). The Java (`PlentyPrint`, `PlentyScreen.listenOff`) is compiled by Check's `shell-java` job. Not yet
+on the Pixel 9a (Settings › Sample checks › Notes pieces): each formatting tool on a selection and on an empty
+cursor, Table, Show formatted (ticks in the accent, the table, the quote, the link opening the browser, the web picture
+not loaded), Find (3 of 7, Previous, Next, the match picked in the text), the grouped ⋮, Print (Android's print screen
+with a two-page PDF), Lock with a password (600,000 rounds, timed).

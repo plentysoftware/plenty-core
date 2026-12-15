@@ -14,6 +14,7 @@
 //! ```
 
 pub mod takeover;
+pub mod tree;
 
 use std::fs;
 use std::io::{Read, Write};

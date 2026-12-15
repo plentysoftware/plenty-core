@@ -513,6 +513,20 @@ mod android {
     /// target in its manifest (docs/SHELL.md). A `geo:` link comes through [`opened_link`] with the scheme "geo"
     /// (Plenty Core branch `weather-core`).
     pub fn opened_text(phone: &Phone) -> Option<String> {
+        shared_extra(phone, "android.intent.extra.TEXT", 4000)
+    }
+
+    /// The subject another app gave with what it shared (`ACTION_SEND` with `EXTRA_SUBJECT`: an email's subject, a
+    /// page's title), when the app was opened that way; None otherwise. Plenty Notes titles a shared note with it,
+    /// as 0.20.4 did. At most 200 characters, on one line.
+    pub fn opened_subject(phone: &Phone) -> Option<String> {
+        shared_extra(phone, "android.intent.extra.SUBJECT", 200)
+            .map(|t| t.split_whitespace().collect::<Vec<_>>().join(" "))
+            .filter(|t| !t.is_empty())
+    }
+
+    /// One words extra of the `ACTION_SEND` the app was opened with, at most `cap` characters.
+    fn shared_extra(phone: &Phone, key: &str, cap: usize) -> Option<String> {
         phone
             .with_screen("what was shared couldn't be read", |env, a| {
                 let intent = env
@@ -527,7 +541,7 @@ mod android {
                 if string(env, &action).as_deref() != Some("android.intent.action.SEND") {
                     return Ok(None);
                 }
-                let k = env.new_string("android.intent.extra.TEXT")?;
+                let k = env.new_string(key)?;
                 let v = env
                     .call_method(
                         &intent,
@@ -542,8 +556,8 @@ mod android {
                 let text = env
                     .call_method(&v, "toString", "()Ljava/lang/String;", &[])?
                     .l()?;
-                // a share is at most a few lines: anything past 4,000 characters is left out
-                Ok(string(env, &text).map(|t| t.chars().take(4000).collect::<String>()))
+                // a share is at most a few lines: anything past `cap` characters is left out
+                Ok(string(env, &text).map(|t| t.chars().take(cap).collect::<String>()))
             })
             .ok()
             .flatten()
@@ -576,6 +590,21 @@ mod android {
                 env.call_static_method(&a, "takeFresh", "()Z", &[])?.z()
             })
             .unwrap_or(false)
+    }
+
+    /// A widget set up (its note or list picked in the app, after [`setting_up`]): the app steps back so the
+    /// person is on the home screen with the new widget again, as the Kotlin apps' setup screens did (the app stayed
+    /// open; the Notes Pixel check, 15 Dec 2026). The app's screen stays as it was for next time.
+    pub fn done_setting_up(phone: &Phone) {
+        let _ = phone.with_screen("the app couldn't step back", |env, a| {
+            env.call_method(
+                a,
+                "moveTaskToBack",
+                "(Z)Z",
+                &[jni::objects::JValue::Bool(1)],
+            )?
+            .z()
+        });
     }
 
     /// The Quick Settings tile's line under its name (Clock: the next alarm; empty for none). Kept, so the tile
@@ -650,8 +679,8 @@ mod android {
 
 #[cfg(target_os = "android")]
 pub use android::{
-    can_pin, opened_action, opened_at, opened_link, opened_text, provider_of, refresh, refresh_all,
-    request_pin, set_shortcuts, set_tile, took_new_intent,
+    can_pin, done_setting_up, opened_action, opened_at, opened_link, opened_subject, opened_text,
+    provider_of, refresh, refresh_all, request_pin, set_shortcuts, set_tile, took_new_intent,
 };
 
 #[cfg(test)]
