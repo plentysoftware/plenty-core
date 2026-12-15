@@ -633,12 +633,14 @@ fn show_picker(w: &SampleWindow, query: &str) {
         name: name.clone().into(),
         icon: icon.clone(),
         on: *on,
+        detail: "".into(),
     };
     let empty = PickerTile {
         id: "".into(),
         name: "".into(),
         icon: icon.clone(),
         on: false,
+        detail: "".into(),
     };
     let lines: Vec<PickerLine> = v
         .lines
