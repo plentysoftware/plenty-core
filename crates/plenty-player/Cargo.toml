@@ -7,7 +7,13 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 
+[features]
+default = []
+# songs read with plenty-audio (symphonia), with Music's extra formats
+decode = ["dep:plenty-audio"]
+
 [dependencies]
+plenty-audio = { path = "../plenty-audio", features = ["music"], optional = true }
 
 [lints]
 workspace = true

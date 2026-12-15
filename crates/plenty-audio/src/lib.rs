@@ -6,7 +6,8 @@
 //!   (our own encoder: fixed predictors, Rice codes, mid and side, the MD5 in its header), and MP3 with LAME
 //!   (`mp3`, behind the `mp3` feature: it wraps C). Each is a [`SoundWriter`].
 //! - **Reading:** [`decode`] reads WAV, FLAC, MP3, AAC (LC) and MP4 with `symphonia` (pure Rust), as 16-bit samples
-//!   a piece at a time, with seeking.
+//!   a piece at a time, with seeking (the `music` feature adds Ogg Vorbis, ALAC, Matroska and AIFF); [`growing`]
+//!   plays a song while it still downloads.
 //! - **For transcription:** [`resample`] makes 16 kHz mono with a windowed-sinc filter, [`speech`] cuts it into
 //!   pieces at pauses (8 to 25 seconds) and drops what's only quiet.
 //! - **For playing:** [`peaks`] (waveform bars), [`silence`] (skipping quiet stretches, the file untouched),
@@ -35,6 +36,7 @@
 pub mod decode;
 pub mod edit;
 pub mod flac;
+pub mod growing;
 #[cfg(feature = "mp3")]
 pub mod mp3;
 pub mod peaks;

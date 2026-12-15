@@ -6,6 +6,8 @@
 //! - [`gapless`]: each song's encoder delay and padding (LAME/Xing, iTunSMPB, the MP4 edit list) and the trimming.
 //! - [`eq`]: the ten-band equaliser, volume levelling and the soft limiter.
 //! - [`engine`]: the player itself: gapless joins, crossfade that never splits an album, fades, the clock.
+//! - [`deck`]: the engine on its own thread, filling the speaker 20 ms at a time.
+//! - `source` (feature `decode`): songs read with `plenty-audio`, from a file or while they download, with their trim.
 //!
 //! ```
 //! use plenty_player::eq::levelling_db;
@@ -22,6 +24,10 @@
     )
 )]
 
+#[cfg(feature = "decode")]
+pub mod source;
+
+pub mod deck;
 pub mod engine;
 pub mod eq;
 pub mod gapless;
