@@ -73,6 +73,8 @@ impl Engine for Whisper {
         state
             .full(p, samples)
             .map_err(|e| format!("Transcription didn't finish ({e:?})."))?;
+        // a line the model gave no end to runs to the end of whisper's 30 second window: it ends with the piece
+        let piece_ms = samples.len() as u64 * 1000 / 16_000;
         let mut out = Vec::new();
         for i in 0..state.full_n_segments() {
             let Some(seg) = state.get_segment(i) else {
@@ -82,9 +84,10 @@ impl Engine for Whisper {
                 continue;
             }
             let text = seg.to_str_lossy().map(|t| one_line(&t)).unwrap_or_default();
+            let end_ms = ((seg.end_timestamp().max(0) as u64) * 10).min(piece_ms);
             out.push(Segment {
-                start_ms: (seg.start_timestamp().max(0) as u64) * 10,
-                end_ms: (seg.end_timestamp().max(0) as u64) * 10,
+                start_ms: ((seg.start_timestamp().max(0) as u64) * 10).min(end_ms),
+                end_ms,
                 text,
             });
         }
