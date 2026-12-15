@@ -150,17 +150,20 @@ public final class PlentyMedia {
 
     /**
      * Saves a copy of `source` (a file in the app's own folders) as `name` in Pictures or Movies under `folder`
-     * ("Shared with me", "Plenty Gallery/Received"); a name already there gets " (2)" and so on, nothing is replaced.
+     * ("Plenty Gallery/Received"), or in `folder` itself when it starts with Pictures/, Movies/ or DCIM/ ("Pictures/Shared
+     * with me", where videos go too); a name already there gets " (2)" and so on, nothing is replaced.
      * Its path, or "" if it couldn't be saved.
      */
     public static String save(Context c, String source, String name, String mime, String folder, boolean video) {
         String top = video ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES;
+        boolean full = folder.startsWith("Pictures/") || folder.startsWith("Movies/") || folder.startsWith("DCIM/");
+        String rel = full ? folder : top + "/" + folder;
         try {
             if (Build.VERSION.SDK_INT >= 29) {
                 ContentValues v = new ContentValues();
                 v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
                 v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-                v.put(MediaStore.MediaColumns.RELATIVE_PATH, top + "/" + folder);
+                v.put(MediaStore.MediaColumns.RELATIVE_PATH, rel);
                 v.put(MediaStore.MediaColumns.IS_PENDING, 1);
                 Uri col = video ? MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
                     : MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
@@ -184,7 +187,7 @@ public final class PlentyMedia {
                 return "";
             }
             @SuppressWarnings("deprecation")
-            File dir = new File(Environment.getExternalStoragePublicDirectory(top), folder);
+            File dir = new File(Environment.getExternalStorageDirectory(), rel);
             if (!dir.isDirectory() && !dir.mkdirs()) return "";
             int dot = name.lastIndexOf('.');
             String base = dot > 0 ? name.substring(0, dot) : name, ext = dot > 0 ? name.substring(dot) : "";
@@ -236,6 +239,25 @@ public final class PlentyMedia {
             if (!(c instanceof android.app.Activity)) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             c.startActivity(i);
             return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Free room on the phone's storage (bytes), or -1. */
+    public static long freeSpace() {
+        try {
+            return new android.os.StatFs(Environment.getExternalStorageDirectory().getPath()).getAvailableBytes();
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
+    /** On a connection that isn't metered (Wi-Fi, Ethernet): big downloads wait for one unless the person allows mobile data. */
+    public static boolean unmetered(Context c) {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            return cm != null && cm.getActiveNetwork() != null && !cm.isActiveNetworkMetered();
         } catch (Throwable t) {
             return false;
         }

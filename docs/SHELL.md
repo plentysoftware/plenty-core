@@ -499,6 +499,7 @@ TalkBack, the labels and report PDFs through the share sheet.
 | `media::picture` | A picture decoded by the phone (`ImageDecoder`, Android 9+; `BitmapFactory` before) to a size, upright; the pixels checked by plain Rust (`media::picture_from`, tested) | The phone's own decoders read HEIC, AVIF and the rest |
 | `media::save`, `media::scan` | A copy into Pictures or Movies through the media index (a name already there gets " (2)"); telling the index files changed | The media index is Android's |
 | `media::wallpaper` | `WallpaperManager` (home, lock or both) | Android's wallpaper service |
+| `media::free_space`, `media::unmetered` | Free room on the storage (`StatFs`); whether the connection is metered (`ConnectivityManager`) | Android's storage and network services |
 | `media::play`, `media::last_position` | A video full screen in `PlentyVideo` (Android's `VideoView` with its own controls; speed, looping, no sound, where to start) and where it stopped (-1: it couldn't be played). The app declares `org.plentysoftware.shell.PlentyVideo` in its manifest | Android's media player (family answer 48) |
 
 **Checked on the computer only (16 December 2026):** `read_list` and `picture_from` (tests), the shell's Rust with
