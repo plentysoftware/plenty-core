@@ -65,6 +65,13 @@ pub mod shortcut;
 /// A long job with a progress notification and Stop (a foreground service), the work in the app's Rust.
 pub mod job;
 
+/// Recording and playing: the microphone (the recording service's `AudioRecord`), the speaker (AAudio), the events
+/// that pause them, Android's effects, the microphone list.
+pub mod audio;
+
+/// The phone's own AAC and AMR-WB encoders and MP4 writer, and its decoders, through the NDK.
+pub mod codec;
+
 /// What the shell needs from Android, in Rust, through JNI.
 #[cfg(target_os = "android")]
 pub mod android;
