@@ -68,6 +68,10 @@ pub mod shortcut;
 /// A long job with a progress notification and Stop (a foreground service), the work in the app's Rust.
 pub mod job;
 
+/// The phone's storage for a file manager: All files access, the storage places, the media index, opening and
+/// sharing any file (Plenty Files).
+pub mod storage;
+
 /// What the shell needs from Android, in Rust, through JNI.
 #[cfg(target_os = "android")]
 pub mod android;
