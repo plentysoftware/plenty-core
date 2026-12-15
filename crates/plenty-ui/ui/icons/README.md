@@ -26,6 +26,7 @@ help, home, import, info, key, language, lock, message, person, send, shield, so
 | `account.svg` | Plenty Budget's Accounts (and any app's accounts) | A card: rounded rectangle 18 × 13 at 3,6, a line across at y 10, a short line at 15.5–17.5, 14.5 (Budget handover §12 #10, branch `budget-core`) |
 | `goal.svg` | Plenty Budget's Savings goals | A target: circles of radius 9, 5 and 1 at the centre (the same) |
 | `export.svg` | Save out rows (Budget's Export activity as CSV, Warranty's Save out) | `import`'s tray with the arrow pointing up: both apps named an `export` icon that didn't exist, and their rows had none (Budget's Pixel check, 15 Dec 2026, branch `budget-core`) |
+| `format-attach`, `format-heading`, `format-bold`, `format-italic`, `format-strikethrough`, `format-bullet-list`, `format-checkbox`, `format-numbered-list`, `format-table`, `format-quote`, `format-code`, `format-dividing-line`, `format-link` | The formatting row (`FormatRow`), in that order: Add a photo or file, then the 12 Markdown tools | Drawn by the Plenty Notes design chat (handover 1.1.0 §15), for every app with a Markdown editor (Notes, Recipes, Plants; branch `notes-core`) |
 
 ## Stand-ins
 

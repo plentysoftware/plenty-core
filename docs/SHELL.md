@@ -416,3 +416,25 @@ photo).
   changed file is refused with plain words. Reading is pure Rust (`ocrs`, `rten`): no Java, no C.
 - Not yet on the phone: reading speed and memory on the Pixel 9a (about 0.5 to 0.9 s a receipt on the laptop).
 
+
+## Plenty Notes' pieces (branch `notes-core`, 15 December 2026)
+
+| Call | What it reaches | Why it isn't plain Rust |
+|---|---|---|
+| `files::DocTree` (a `plenty_store::tree::Tree`) | A folder the person picked (`Pick::Folder`), as a whole tree: folders inside folders listed, files read and written a piece at a time, renamed (`DocumentsContract.renameDocument` in one folder; copied then deleted across folders), deleted, folders made, through Android's document providers (Nextcloud, Syncthing, Dropbox, a memory card). Files are made as `application/octet-stream`, so a provider keeps the name as given. `can_write` says whether the kept permission still writes (a rewrite with the same app ID keeps the Kotlin app's), `name` gives the folder's name | Only Android's `ContentResolver` reaches a picked folder |
+| `print::print(phone, pdf, title)`, `print::available` | Android's print service (`PrintManager`) with the PDF Rust made (`plenty-pdf`), through the shell's small `PlentyPrint`, which draws nothing: the person picks a printer or Save as PDF on Android's own screen. "Printing isn't available on this phone" (`print::NONE_HERE`) when there's no print service. Declan's yes, 14 December 2026 | Only Java reaches the print service |
+| `screen::listen_off`, `screen::off_count`, `screen::went_off` | The screen turning off (`ACTION_SCREEN_OFF`, a receiver on the app's own context in `PlentyScreen`), counted; Rust compares the count it saw with the one now. Notes closes open locked notes when it changes | Only a broadcast receiver hears it |
+
+Everything else Notes needs is already here: `secure_while` (a locked note always out of screenshots), files handed
+in (shared text, photos, PDFs; a `.md` or `.txt` opened, content addresses only), `Pick::Photo`, `Pick::OpenMany`,
+the share sheet, `open_file`, widgets with fixed ids, the tile and shortcuts. Locked notes' sealing
+(`plenty_crypto::notelock`), the folder tree on disk (`plenty_store::tree::DirTree`), the Markdown tools and
+formatted view (`plenty_ui::markdown`) and the note's PDF (`plenty_pdf::document`) are plain Rust.
+
+**Checked on the computer only (15 December 2026):** the Rust (tests, with locked-note vectors made by 0.20.4's own
+`NoteLock.kt`), the Slint pieces and the sample's screen with the Slint compiler, the shell's Rust with Clippy for
+Android (arm64). The Java (`PlentyPrint`, `PlentyScreen.listenOff`) is compiled by Check's `shell-java` job. Not yet
+on the Pixel 9a (Settings › Sample checks › Notes pieces): each formatting tool on a selection and on an empty
+cursor, Table, Show formatted (ticks in the accent, the table, the quote, the link opening the browser, the web picture
+not loaded), Find (3 of 7, Previous, Next, the match picked in the text), the grouped ⋮, Print (Android's print screen
+with a two-page PDF), Lock with a password (600,000 rounds, timed).
