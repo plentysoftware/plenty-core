@@ -154,7 +154,9 @@
     "plenty_core_view_cant_show": "This kind of file opens in another app.",
     "plenty_core_save_changes": "Save your changes?",
     "plenty_core_save_changes_line": "You changed some things here.",
-    "plenty_core_dont_save": "Don't save"
+    "plenty_core_dont_save": "Don't save",
+    "plenty_core_allow_notifications": "Allow notifications",
+    "plenty_core_back": "Back"
   },
   "replaces_about": "Family decisions that replace a Kotlin word in Rust apps (Standard 3.1.0 §7; Declan, 14 December 2026: \"device\" instead of \"phone\" in pairing, Transfer and sending). en.json stays exactly the Kotlin's.",
   "replaces": {
