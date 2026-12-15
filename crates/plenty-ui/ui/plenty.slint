@@ -887,6 +887,8 @@ export component Choice inherits Rectangle {
 export component Message inherits Rectangle {
     in property <string> text;
     in property <bool> can-undo;
+    // the button's word (Undo; Voice Recorder's "Saved “Recording 4” · Name it")
+    in property <string> action-label: "Undo";
     // how long it stays (longer with Accessibility's Messages stay longer); gone() then says to take it away
     in property <duration> stays: 4s;
     callback undo();
@@ -912,9 +914,9 @@ export component Message inherits Rectangle {
             min-width: 72px;
             min-height: PlentyTheme.touch;
             accessible-role: button;
-            accessible-label: "Undo";
+            accessible-label: root.action-label;
             accessible-action-default => { root.undo(); }
-            Text { text: "Undo"; color: PlentyTheme.accent; font-size: 1.071rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+            Text { text: root.action-label; color: PlentyTheme.accent; font-size: 1.071rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
             TouchArea { clicked => { root.undo(); } }
         }
     }
