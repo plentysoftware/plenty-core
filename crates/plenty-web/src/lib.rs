@@ -96,7 +96,8 @@ impl Page {
     }
 
     /// Every value of a microdata property (`itemprop="recipeIngredient"`), in page order: a `content` attribute
-    /// when the element has one (meta tags, times), else its words. Empty ones are left out.
+    /// when the element has one (meta tags, times), else its words with their line breaks (`<br>`, blocks). Empty ones
+    /// are left out.
     pub fn microdata(&self, prop: &str) -> Vec<String> {
         let Some(s) = sel("[itemprop]") else {
             return Vec::new();
@@ -110,7 +111,7 @@ impl Page {
             })
             .map(|e| match e.value().attr("content") {
                 Some(c) => collapse(c),
-                None => words_of(e),
+                None => lines_of(e),
             })
             .filter(|t| !t.is_empty())
             .collect()
@@ -258,6 +259,12 @@ fn walk(node: ego_tree::NodeRef<'_, Node>, out: &mut String) {
             _ => {}
         }
     }
+}
+
+fn lines_of(e: ElementRef<'_>) -> String {
+    let mut out = String::new();
+    walk(*e, &mut out);
+    tidy_lines(&out)
 }
 
 fn words_of(e: ElementRef<'_>) -> String {
