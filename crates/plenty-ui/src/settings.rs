@@ -1070,7 +1070,7 @@ pub fn privacy(lock_on: bool, lock_after_ms: i64, hide_screens: bool, online: &[
     }
 }
 
-/// About: version (tap to copy), who made it, privacy, licence, source, what's new, credits.
+/// About: the app's version and Plenty Core's (tap either to copy), who made it, privacy, licence, source, what's new, credits.
 pub fn about(app: &App, licence: &str, credits: &[&str]) -> Page {
     // a Rust app has none of Fossify's code, so Fossify isn't credited (Calculator handover §4 #14)
     let mut credit_rows = Vec::new();
@@ -1086,10 +1086,18 @@ pub fn about(app: &App, licence: &str, credits: &[&str]) -> Page {
                 None,
                 vec![
                     Row::Action {
-                        title: w("plenty_about_version"),
+                        title: w("plenty_core_app_version"),
                         info: Some(w("plenty_about_version_info")),
                         id: "version",
                         value: Some(app.version.clone()),
+                        danger: false,
+                        icon: None,
+                    },
+                    Row::Action {
+                        title: w("plenty_core_core_version"),
+                        info: Some(w("plenty_core_core_version_info")),
+                        id: "core_version",
+                        value: Some(crate::CORE_VERSION.into()),
                         danger: false,
                         icon: None,
                     },
@@ -2593,6 +2601,25 @@ mod tests {
             about(&app(), "GPL-3.0", &["Slint"]),
             your_data(vec![]),
         ]
+    }
+
+    #[test]
+    fn about_shows_the_app_version_then_plenty_cores() {
+        let page = about(&app(), "GPL-3.0", &["Slint"]);
+        let rows: Vec<(String, Option<String>)> = page.sections[0]
+            .rows
+            .iter()
+            .take(2)
+            .map(|r| match r {
+                Row::Action { title, value, .. } => (title.clone(), value.clone()),
+                _ => (String::new(), None),
+            })
+            .collect();
+        assert_eq!(rows[0], ("App version".into(), Some(app().version)));
+        assert_eq!(
+            rows[1],
+            ("Core version".into(), Some(crate::CORE_VERSION.into()))
+        );
     }
 
     #[test]

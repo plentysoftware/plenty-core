@@ -8,6 +8,9 @@
 //! assert_eq!(t.page, 0x000000, "true black is the default");
 //! ```
 
+/// The Plenty Core version this app is built with (About shows it under the app's own version).
+pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
+
 pub mod actions;
 pub mod arrange;
 pub mod bin;
