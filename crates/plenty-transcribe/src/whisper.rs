@@ -65,8 +65,11 @@ impl Engine for Whisper {
         p.set_suppress_blank(true);
         p.set_suppress_nst(true);
         p.set_audio_ctx(o.audio_ctx.max(0));
-        let flag = stop.clone();
-        p.set_abort_callback_safe(move || flag.load(Ordering::SeqCst));
+        // whisper-rs 0.16's safe abort callback reads its closure as the wrong type (it aborted every piece), so a
+        // stop takes effect when the piece in hand is done (25 seconds of sound at most); its lines are then dropped
+        if stop.load(Ordering::SeqCst) {
+            return Ok(Vec::new());
+        }
         state
             .full(p, samples)
             .map_err(|e| format!("Transcription didn't finish ({e:?})."))?;
