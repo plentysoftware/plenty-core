@@ -11,7 +11,7 @@ Bake."}]}</script>
 <script type="application/ld+json">not json at all</script>
 </head><body><h1>Pavlova</h1><p>Serves&nbsp;8</p><script>var x = 1;</script>
 <ul><li itemprop="recipeIngredient">4 <b>egg</b> whites</li><li itemprop="recipeIngredient">  </li>
-<li><meta itemprop="cookTime" content="PT1H"></li></ul></body></html>"#;
+<li><meta itemprop="cookTime" content="PT1H"></li></ul><div itemprop="recipeInstructions">Mix.<br>Bake.</div></body></html>"#;
 
 #[test]
 fn json_ld_blocks_and_things() {
@@ -56,6 +56,7 @@ fn meta_microdata_title_text() {
     assert_eq!(p.meta("twitter:image"), None);
     assert_eq!(p.microdata("recipeIngredient"), ["4 egg whites"]);
     assert_eq!(p.microdata("cookTime"), ["PT1H"]);
+    assert_eq!(p.microdata("recipeInstructions"), ["Mix.\nBake."]);
     assert_eq!(p.title(), "Pavlova | Dishes with Dee");
     let text = p.text();
     assert!(text.starts_with("Pavlova\nServes 8"));
