@@ -203,6 +203,13 @@ public class PlentyMedia extends MediaBrowserService {
             @Override public void onPlayFromSearch(String query, Bundle extras) { send(PlentyMedia.this, "search", query, 0); }
         });
         session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
+        // headphones' and the car's buttons still reach the app after Android has closed it: the button starts this
+        // service again (onStartCommand hands the key to the session)
+        Intent mb = new Intent(Intent.ACTION_MEDIA_BUTTON).setComponent(new ComponentName(this, getClass()));
+        int mbFlags = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
+        session.setMediaButtonReceiver(Build.VERSION.SDK_INT >= 26
+            ? PendingIntent.getForegroundService(this, 1, mb, mbFlags)
+            : PendingIntent.getService(this, 1, mb, mbFlags));
         Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
         if (open != null) {
             open.putExtra("org.plentysoftware.open", "now_playing");
@@ -225,6 +232,9 @@ public class PlentyMedia extends MediaBrowserService {
         apply();
         if (intent != null && ACTION.equals(intent.getAction())) {
             send(this, intent.getStringExtra("kind"), "", 0);
+        } else if (intent != null && Intent.ACTION_MEDIA_BUTTON.equals(intent.getAction()) && session != null) {
+            android.view.KeyEvent key = intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT);
+            if (key != null) session.getController().dispatchMediaButtonEvent(key);
         }
         return START_NOT_STICKY;
     }
