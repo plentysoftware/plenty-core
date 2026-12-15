@@ -169,7 +169,9 @@
     "plenty_core_colour_of": "Colour %1$s of %2$s",
     "plenty_core_chosen": "chosen",
     "plenty_core_next": "Next",
-    "plenty_core_done": "Done"
+    "plenty_core_done": "Done",
+    "plenty_core_allow_notifications": "Allow notifications",
+    "plenty_core_back": "Back"
   },
   "replaces_about": "Family decisions that replace a Kotlin word in Rust apps (Standard 3.1.0 §7; Declan, 14 December 2026: \"device\" instead of \"phone\" in pairing, Transfer and sending). en.json stays exactly the Kotlin's.",
   "replaces": {
