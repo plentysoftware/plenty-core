@@ -243,6 +243,39 @@ pub fn group(phone: &Phone) -> Option<String> {
         .flatten()
 }
 
+/// Android's ID for this app's signing key on this phone (`Settings.Secure.ANDROID_ID`), as it is: the same for a
+/// rewritten app with the same key, so a server that names devices by it (Plenty Music's Jellyfin device id,
+/// `plenty-music-<id>`) sees the same device after the update. None when Android won't say.
+pub fn android_id(phone: &Phone) -> Option<String> {
+    phone
+        .with("the phone's ID couldn't be read", |env, c| {
+            let cr = env
+                .call_method(
+                    c,
+                    "getContentResolver",
+                    "()Landroid/content/ContentResolver;",
+                    &[],
+                )?
+                .l()?;
+            let name = env.new_string("android_id")?;
+            let id = env
+                .call_static_method(
+                    "android/provider/Settings$Secure",
+                    "getString",
+                    "(Landroid/content/ContentResolver;Ljava/lang/String;)Ljava/lang/String;",
+                    &[(&cr).into(), (&name).into()],
+                )?
+                .l()?;
+            if id.is_null() {
+                return Ok(None);
+            }
+            let s: String = env.get_string(&jni::objects::JString::from(id))?.into();
+            Ok(Some(s).filter(|s| !s.is_empty()))
+        })
+        .ok()
+        .flatten()
+}
+
 /// Whether the phone shows times on the 24-hour clock (Android's own setting, `DateFormat.is24HourFormat`), for
 /// times an app shows as the phone does (Plenty Connect's warranty reminder hour).
 pub fn uses_24_hour(phone: &Phone) -> bool {
