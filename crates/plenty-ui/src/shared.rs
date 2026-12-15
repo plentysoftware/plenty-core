@@ -387,6 +387,10 @@ impl Nav {
     pub fn tap(&mut self, row: &Row) -> Tapped {
         let row = row.base();
         match row {
+            // Help with an app's own help page is a row with › whose page is a web address: it opens in the
+            // browser (it opened a page that isn't there: the main page's rows under Help's icon; the Notes Pixel
+            // check, 15 Dec 2026)
+            Row::Page { page, .. } if page.contains("://") => Tapped::Action("help".to_string()),
             Row::Page { page, .. } => {
                 self.query.clear();
                 self.open(page);
@@ -564,6 +568,19 @@ mod tests {
         };
         assert!(matches!(nav.tap(&row), Tapped::Opened));
         assert_eq!(nav.stack.last().map(String::as_str), Some("move"));
+    }
+
+    #[test]
+    fn an_apps_help_page_opens_in_the_browser() {
+        let mut nav = Nav::default();
+        let row = Row::Page {
+            title: "Help".into(),
+            icon: "help",
+            page: "https://github.com/plentysoftware/plenty-notes#help".into(),
+            summary: None,
+        };
+        assert_eq!(nav.tap(&row), Tapped::Action("help".into()));
+        assert!(nav.stack.is_empty(), "no page opened");
     }
 
     #[test]

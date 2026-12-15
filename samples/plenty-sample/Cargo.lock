@@ -3803,6 +3803,7 @@ dependencies = [
  "android-activity 0.6.1",
  "jni 0.21.1",
  "plenty-crypto",
+ "plenty-store",
  "plenty-sync",
  "serde",
  "serde_json",
@@ -3845,6 +3846,7 @@ dependencies = [
  "plenty-crypto",
  "plenty-model",
  "plenty-pdf",
+ "pulldown-cmark",
  "qrcode",
  "serde_json",
 ]

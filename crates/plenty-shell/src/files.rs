@@ -1311,3 +1311,270 @@ impl Folder for TreeFolder<'_> {
             .map(|_| ())
     }
 }
+
+/// A folder the person picked (`Pick::Folder`) as a whole [`plenty_store::tree::Tree`]: folders inside folders, read,
+/// written, renamed and deleted through Android's document providers (Plenty Notes' notes folder, branch
+/// `notes-core`). Files are made as `application/octet-stream`, so a provider keeps the name as given (`Pasta.md`,
+/// never `Pasta.md.txt`). Each step walks from the top by name, as the Kotlin `DocumentFile.findFile` did.
+pub struct DocTree<'a> {
+    folder: TreeFolder<'a>,
+}
+
+fn not_there() -> std::io::Error {
+    std::io::Error::from(std::io::ErrorKind::NotFound)
+}
+
+fn bad_place(path: &str) -> std::io::Result<()> {
+    if plenty_store::tree::safe(path) {
+        Ok(())
+    } else {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "that isn't a place in the folder",
+        ))
+    }
+}
+
+impl<'a> DocTree<'a> {
+    /// The tree at a picked folder's address (`content://…/tree/…`).
+    pub fn new(phone: &'a Phone, tree: &str) -> DocTree<'a> {
+        DocTree {
+            folder: TreeFolder::new(phone, tree),
+        }
+    }
+
+    /// Whether this app may still write to the folder: its permission was kept (also across an update from the
+    /// Kotlin app with the same ID) and the folder is there. When it isn't, the app says to pick it again.
+    pub fn can_write(&self) -> bool {
+        let Ok(root) = self.folder.root() else {
+            return false;
+        };
+        let Ok(address) = self.folder.address(&root) else {
+            return false;
+        };
+        self.folder
+            .phone
+            .with("the folder couldn't be checked", |env, c| {
+                let u = uri(env, &address)?;
+                // Intent.FLAG_GRANT_WRITE_URI_PERMISSION; PackageManager.PERMISSION_GRANTED is 0
+                let r = env
+                    .call_method(
+                        c,
+                        "checkCallingOrSelfUriPermission",
+                        "(Landroid/net/Uri;I)I",
+                        &[JValue::Object(&u), JValue::Int(2)],
+                    )?
+                    .i()?;
+                Ok(r == 0)
+            })
+            .unwrap_or(false)
+            && self.folder.children(&root).is_ok()
+    }
+
+    /// The folder's name as the person sees it (Settings › Notes folder), or None.
+    pub fn name(&self) -> Option<String> {
+        let root = self.folder.root().ok()?;
+        let address = self.folder.address(&root).ok()?;
+        display_name(self.folder.phone, &address)
+    }
+
+    /// The document at a path (the top for `""`).
+    fn find(&self, path: &str) -> std::io::Result<Option<Doc>> {
+        bad_place(path)?;
+        let root = self.folder.root().map_err(io)?;
+        let mut here = Doc {
+            id: root,
+            name: String::new(),
+            dir: true,
+            len: 0,
+            modified: 0,
+        };
+        if path.is_empty() {
+            return Ok(Some(here));
+        }
+        for part in path.split('/') {
+            if !here.dir {
+                return Ok(None);
+            }
+            match self
+                .folder
+                .children(&here.id)
+                .map_err(io)?
+                .into_iter()
+                .find(|d| d.name == part)
+            {
+                Some(d) => here = d,
+                None => return Ok(None),
+            }
+        }
+        Ok(Some(here))
+    }
+
+    /// The folder's id at a path, made (with the folders it's in) when missing.
+    fn make(&self, path: &str) -> std::io::Result<String> {
+        bad_place(path)?;
+        let mut id = self.folder.root().map_err(io)?;
+        if path.is_empty() {
+            return Ok(id);
+        }
+        for part in path.split('/') {
+            let found = self
+                .folder
+                .children(&id)
+                .map_err(io)?
+                .into_iter()
+                .find(|d| d.name == part);
+            id = match found {
+                Some(d) if d.dir => d.id,
+                Some(_) => return Err(std::io::Error::from(std::io::ErrorKind::AlreadyExists)),
+                None => self.folder.create(&id, DIR, part).map_err(io)?,
+            };
+        }
+        Ok(id)
+    }
+
+    fn delete(&self, id: &str) -> std::io::Result<()> {
+        let address = self.folder.address(id).map_err(io)?;
+        self.folder
+            .phone
+            .with("it couldn't be deleted", |env, c| {
+                let u = uri(env, &address)?;
+                let cr = resolver(env, c)?;
+                env.call_static_method(
+                    DC,
+                    "deleteDocument",
+                    "(Landroid/content/ContentResolver;Landroid/net/Uri;)Z",
+                    &[JValue::Object(&cr), JValue::Object(&u)],
+                )?
+                .z()
+            })
+            .map_err(io)
+            .map(|_| ())
+    }
+}
+
+fn entry_of(d: Doc) -> plenty_store::tree::Entry {
+    plenty_store::tree::Entry {
+        name: d.name,
+        dir: d.dir,
+        size: if d.dir { 0 } else { d.len },
+        modified: d.modified,
+    }
+}
+
+impl plenty_store::tree::Tree for DocTree<'_> {
+    fn list(&self, dir: &str) -> std::io::Result<Vec<plenty_store::tree::Entry>> {
+        match self.find(dir)? {
+            Some(d) if d.dir => Ok(self
+                .folder
+                .children(&d.id)
+                .map_err(io)?
+                .into_iter()
+                .map(entry_of)
+                .collect()),
+            _ => Ok(Vec::new()),
+        }
+    }
+
+    fn info(&self, path: &str) -> Option<plenty_store::tree::Entry> {
+        self.find(path).ok().flatten().map(entry_of)
+    }
+
+    fn read(&self, path: &str) -> std::io::Result<Box<dyn Read + '_>> {
+        let d = self.find(path)?.filter(|d| !d.dir).ok_or_else(not_there)?;
+        let address = self.folder.address(&d.id).map_err(io)?;
+        Ok(Box::new(
+            open(self.folder.phone, &address, "r").map_err(io)?,
+        ))
+    }
+
+    fn write(&self, path: &str) -> std::io::Result<Box<dyn Write + '_>> {
+        if path.is_empty() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "the top isn't a file",
+            ));
+        }
+        let (id, mode) = match self.find(path)? {
+            Some(d) if !d.dir => (d.id, "wt"),
+            Some(_) => return Err(std::io::Error::from(std::io::ErrorKind::AlreadyExists)),
+            None => {
+                let dir = self.make(plenty_store::tree::parent(path))?;
+                let name = plenty_store::tree::name(path);
+                (
+                    self.folder
+                        .create(&dir, "application/octet-stream", name)
+                        .map_err(io)?,
+                    "w",
+                )
+            }
+        };
+        let address = self.folder.address(&id).map_err(io)?;
+        Ok(Box::new(
+            open(self.folder.phone, &address, mode).map_err(io)?,
+        ))
+    }
+
+    fn remove(&self, path: &str) -> std::io::Result<()> {
+        match self.find(path)? {
+            Some(d) if !d.dir => self.delete(&d.id),
+            _ => Ok(()),
+        }
+    }
+
+    fn remove_dir(&self, path: &str) -> std::io::Result<()> {
+        if path.is_empty() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "the top can't be deleted",
+            ));
+        }
+        match self.find(path)? {
+            Some(d) if d.dir => self.delete(&d.id),
+            _ => Ok(()),
+        }
+    }
+
+    fn make_dir(&self, path: &str) -> std::io::Result<()> {
+        self.make(path).map(|_| ())
+    }
+
+    fn rename(&self, from: &str, to: &str) -> std::io::Result<()> {
+        if self.find(to)?.is_some() {
+            return Err(std::io::Error::from(std::io::ErrorKind::AlreadyExists));
+        }
+        let d = self.find(from)?.filter(|d| !d.dir).ok_or_else(not_there)?;
+        if plenty_store::tree::parent(from) != plenty_store::tree::parent(to) {
+            // another folder: copied, then the old one deleted (moveDocument isn't in every provider)
+            {
+                let mut r = self.read(from)?;
+                let mut w = self.write(to)?;
+                std::io::copy(&mut r, &mut w)?;
+                w.flush()?;
+            }
+            return self.delete(&d.id);
+        }
+        let address = self.folder.address(&d.id).map_err(io)?;
+        let name = plenty_store::tree::name(to).to_string();
+        self.folder
+            .phone
+            .with("it couldn't be renamed", |env, c| {
+                let u = uri(env, &address)?;
+                let cr = resolver(env, c)?;
+                let n = env.new_string(&name)?;
+                let renamed = env
+                    .call_static_method(
+                        DC,
+                        "renameDocument",
+                        "(Landroid/content/ContentResolver;Landroid/net/Uri;Ljava/lang/String;)Landroid/net/Uri;",
+                        &[JValue::Object(&cr), JValue::Object(&u), JValue::Object(&n)],
+                    )?
+                    .l()?;
+                if renamed.is_null() {
+                    return Err(jni::errors::Error::NullPtr("renameDocument"));
+                }
+                Ok(())
+            })
+            .map_err(io)
+    }
+}

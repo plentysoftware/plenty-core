@@ -57,6 +57,9 @@ export component IconButton inherits Rectangle {
 export component SearchBar inherits Rectangle {
     in property <string> hint;
     in-out property <string> text;
+    // the app raises it by one to put the cursor in the box (a "Search" shortcut on the home screen)
+    in property <int> focus-serial;
+    changed focus-serial => { input.focus(); }
     callback edited(string);
     height: PlentyTheme.touch;
     border-radius: self.height / 2;
@@ -386,6 +389,8 @@ export component TopBar inherits Rectangle {
     in property <bool> searchable;
     in property <string> search-hint: "Search";
     in-out property <string> search;
+    // raise by one to put the cursor in the search box
+    in property <int> search-focus;
     // the title opens "Switch to" (a ⏷ after it), as in apps that switch modes from their title
     in property <bool> switcher;
     in property <string> switcher-label: "Switch to";
@@ -485,7 +490,7 @@ export component TopBar inherits Rectangle {
         if root.searchable: HorizontalLayout {
             padding-left: 12px;
             padding-right: 12px;
-            SearchBar { hint: root.search-hint; text <=> root.search; edited(t) => { root.searched(t); } }
+            SearchBar { hint: root.search-hint; text <=> root.search; focus-serial: root.search-focus; edited(t) => { root.searched(t); } }
         }
         if root.chips.length > 0: chip-strip := Flickable {
             height: PlentyTheme.touch;
@@ -4212,5 +4217,340 @@ export component SwatchPicker inherits Rectangle {
         accessible-action-default => { root.chosen = i; root.picked(i); }
         Rectangle { width: root.chosen == i ? parent.width - 10px : parent.width; height: self.width; border-radius: self.width / 2; background: c; }
         TouchArea { clicked => { root.chosen = i; root.picked(i); } }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The Markdown editor's pieces (branch notes-core, Plenty Notes handover 1.1.0 §5.5 and §11; Recipes and Plants
+// use the same). The rules are plain Rust in plenty_ui::markdown; these only draw.
+
+// The formatting row: in the app colour above the keyboard, curved top corners, in place of a bottom bar. Its 13
+// tools in the handover's order (Add a photo or file, Heading, Bold, Italic, Strikethrough, Bullet list, Checkbox,
+// Numbered list, Table, Quote, Code, Dividing line, Link), each 48dp with its spoken name; the row scrolls sideways
+// when it doesn't fit. tool(i) is markdown::Tool::ALL[i].
+export component FormatRow inherits Rectangle {
+    // the tools' spoken names, in order (markdown::Tool::words)
+    in property <[string]> labels;
+    in property <string> label: "Formatting";
+    callback tool(int);
+    property <[image]> icons: [
+        @image-url("icons/format-attach.svg"), @image-url("icons/format-heading.svg"), @image-url("icons/format-bold.svg"),
+        @image-url("icons/format-italic.svg"), @image-url("icons/format-strikethrough.svg"), @image-url("icons/format-bullet-list.svg"),
+        @image-url("icons/format-checkbox.svg"), @image-url("icons/format-numbered-list.svg"), @image-url("icons/format-table.svg"),
+        @image-url("icons/format-quote.svg"), @image-url("icons/format-code.svg"), @image-url("icons/format-dividing-line.svg"),
+        @image-url("icons/format-link.svg"),
+    ];
+    vertical-stretch: 0;
+    height: PlentyTheme.touch + 8px;
+    background: PlentyTheme.bar;
+    border-top-left-radius: PlentyTheme.bar-corner;
+    border-top-right-radius: PlentyTheme.bar-corner;
+    accessible-role: groupbox;
+    accessible-label: root.label;
+    Flickable {
+        content-width: max(self.width, row.preferred-width);
+        row := HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 8px;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            spacing: 0px;
+            for icon[i] in root.icons: IconButton { icon: icon; label: root.labels[i]; clicked => { root.tool(i); } }
+        }
+    }
+}
+
+// One block of the formatted view (markdown::Block, made ready by the app): kind 0 heading (level 1–6), 1
+// paragraph, 2 list item (depth, marker "•", "3." or a box, checked), 3 quote, 4 code, 5 dividing line, 6 table row
+// (cells, head), 7 picture (picture, or only alt for a web picture, which is never loaded). text is the block's words
+// as styled text (bold, italic, strikethrough, code, links); a ticked item's words come crossed out.
+export struct MdBlock { kind: int, level: int, depth: int, marker: string, checked: bool, text: styled-text, plain: string, cells: [styled-text], head: bool, picture: image, has-picture: bool, alt: string }
+
+// The formatted view: headings, lists, checkboxes ticked in the accent, tables, quotes, code, links (link(url) opens
+// them in the browser), pictures in place. Read only; a tap on a box calls tick(i) where the app allows changes.
+export component MarkdownView inherits VerticalLayout {
+    in property <[MdBlock]> blocks;
+    in property <bool> can-tick;
+    callback link(string);
+    callback tick(int);
+    callback picture(int);
+    spacing: 8px * PlentyTheme.space;
+    for b[i] in root.blocks: VerticalLayout {
+        if b.kind == 0: StyledText {
+            text: b.text;
+            default-color: PlentyTheme.text;
+            link-color: PlentyTheme.text-accent;
+            default-font-size: b.level == 1 ? 1.714rem : b.level == 2 ? 1.429rem : 1.214rem;
+            accessible-role: AccessibleRole.text;
+            accessible-label: b.plain;
+            link-clicked(u) => { root.link(u); }
+        }
+        if b.kind == 1: StyledText {
+            text: b.text;
+            default-color: PlentyTheme.text;
+            link-color: PlentyTheme.text-accent;
+            default-font-size: 1.143rem;
+            accessible-role: AccessibleRole.text;
+            accessible-label: b.plain;
+            link-clicked(u) => { root.link(u); }
+        }
+        if b.kind == 2: HorizontalLayout {
+            padding-left: 20px * b.depth;
+            spacing: 10px;
+            if b.marker != "": Text { text: b.marker; color: PlentyTheme.quiet; font-size: 1.143rem; min-width: 1.4rem; accessible-role: none; }
+            if b.marker == "": Rectangle {
+                width: 22px;
+                height: 22px;
+                y: 2px;
+                border-radius: 5px;
+                border-width: 2px;
+                border-color: b.checked ? PlentyTheme.accent : PlentyTheme.quiet;
+                background: b.checked ? PlentyTheme.accent : transparent;
+                accessible-role: checkbox;
+                accessible-checkable: true;
+                accessible-checked: b.checked;
+                accessible-label: b.plain;
+                accessible-action-default => { if root.can-tick { root.tick(i); } }
+                if b.checked: Image { source: @image-url("icons/check.svg"); colorize: PlentyTheme.on-accent; width: 16px; height: 16px; accessible-role: none; }
+                TouchArea { enabled: root.can-tick; clicked => { root.tick(i); } }
+            }
+            // a box's words are said by the box itself
+            if b.marker == "": StyledText {
+                horizontal-stretch: 1;
+                text: b.text;
+                default-color: b.checked ? PlentyTheme.quiet : PlentyTheme.text;
+                link-color: PlentyTheme.text-accent;
+                default-font-size: 1.143rem;
+                accessible-role: none;
+                link-clicked(u) => { root.link(u); }
+            }
+            if b.marker != "": StyledText {
+                horizontal-stretch: 1;
+                text: b.text;
+                default-color: PlentyTheme.text;
+                link-color: PlentyTheme.text-accent;
+                default-font-size: 1.143rem;
+                accessible-role: AccessibleRole.text;
+                accessible-label: b.marker + " " + b.plain;
+                link-clicked(u) => { root.link(u); }
+            }
+        }
+        if b.kind == 3: HorizontalLayout {
+            spacing: 12px;
+            Rectangle { width: 4px; border-radius: 2px; background: PlentyTheme.text-accent; }
+            StyledText {
+                horizontal-stretch: 1;
+                text: b.text;
+                default-color: PlentyTheme.quiet;
+                link-color: PlentyTheme.text-accent;
+                default-font-size: 1.143rem;
+                accessible-role: AccessibleRole.text;
+                accessible-label: b.plain;
+                link-clicked(u) => { root.link(u); }
+            }
+        }
+        if b.kind == 4: Rectangle {
+            background: PlentyTheme.card;
+            border-radius: 10px * PlentyTheme.corner;
+            HorizontalLayout {
+                padding: 12px;
+                Text { text: b.plain; color: PlentyTheme.text; font-family: "monospace"; font-size: 1rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            }
+        }
+        if b.kind == 5: Rectangle { height: 1px; background: PlentyTheme.quiet; opacity: 0.6; accessible-role: none; }
+        if b.kind == 6: Rectangle {
+            background: b.head ? PlentyTheme.card : transparent;
+            border-radius: 6px * PlentyTheme.corner;
+            HorizontalLayout {
+                padding: 6px;
+                spacing: 8px;
+                for c in b.cells: StyledText {
+                    horizontal-stretch: 1;
+                    text: c;
+                    default-color: PlentyTheme.text;
+                    link-color: PlentyTheme.text-accent;
+                    default-font-size: 1rem;
+                    link-clicked(u) => { root.link(u); }
+                }
+            }
+        }
+        if b.kind == 7 && b.has-picture: Image {
+            source: b.picture;
+            image-fit: contain;
+            horizontal-alignment: left;
+            height: min(self.width * self.source.height / max(1, self.source.width), 480px);
+            accessible-role: image;
+            accessible-label: b.alt;
+            TouchArea { clicked => { root.picture(i); } }
+        }
+        if b.kind == 7 && !b.has-picture: Text { text: b.alt != "" ? "[" + b.alt + "]" : ""; color: PlentyTheme.quiet; font-size: 1rem; accessible-role: AccessibleRole.text; }
+    }
+}
+
+// The find bar in a top bar (Plenty Notes' Find in note): the words to find, "3 of 7" (or "None"), Previous match,
+// Next match and Close find. The app marks the matches (markdown::find) in both views.
+export component FindBar inherits Rectangle {
+    in-out property <string> query;
+    in property <string> hint: "Find in this note";
+    in property <string> count;
+    in property <string> previous-label: "Previous match";
+    in property <string> next-label: "Next match";
+    in property <string> close-label: "Close find";
+    callback edited(string);
+    callback previous();
+    callback next();
+    callback close();
+    vertical-stretch: 0;
+    background: PlentyTheme.bar;
+    border-bottom-left-radius: PlentyTheme.bar-corner;
+    border-bottom-right-radius: PlentyTheme.bar-corner;
+    // the box takes the focus (and the keyboard comes up) as find opens: typing went nowhere (the Notes Pixel check)
+    init => { box.focus(); }
+    VerticalLayout {
+        padding-top: PlentyTheme.inset-top;
+        padding-bottom: 8px;
+        HorizontalLayout {
+            padding-left: 4px;
+            padding-right: 4px;
+            spacing: 4px;
+            IconButton { icon: @image-url("icons/close.svg"); label: root.close-label; clicked => { root.close(); } }
+            Rectangle {
+                horizontal-stretch: 1;
+                border-radius: 12px * PlentyTheme.corner;
+                background: #ffffff20;
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    box := TextInput {
+                        text <=> root.query;
+                        color: PlentyTheme.on-bar;
+                        font-size: 1.143rem;
+                        vertical-alignment: center;
+                        single-line: true;
+                        accessible-label: root.hint;
+                        edited => { root.edited(self.text); }
+                    }
+                }
+                if root.query == "": Text { x: 12px; text: root.hint; color: PlentyTheme.on-bar; opacity: 0.7; font-size: 1.143rem; vertical-alignment: center; accessible-role: none; }
+            }
+            Text { text: root.count; color: PlentyTheme.on-bar; font-size: 1rem; vertical-alignment: center; accessible-role: AccessibleRole.text; accessible-live-region: polite; }
+            IconButton { icon: @image-url("icons/chevron-back.svg"); label: root.previous-label; clicked => { root.previous(); } }
+            IconButton { icon: @image-url("icons/chevron.svg"); label: root.next-label; clicked => { root.next(); } }
+        }
+    }
+}
+
+// A menu in groups (Plenty Notes' ⋮ in a note; Sort by and Show as with ticks): PlentyMenu's look, with a group's
+// label above its first row ("" for none) and a line between groups. picked(i) is the row's place in items.
+export struct GroupedItem { group: string, first: bool, title: string, line: string, ticked: bool, danger: bool }
+export component GroupedMenu inherits Rectangle {
+    in property <[GroupedItem]> items;
+    callback picked(int);
+    callback closed();
+    TouchArea { clicked => { root.closed(); } }
+    card := Rectangle {
+        x: root.width - self.width - 8px;
+        y: PlentyTheme.inset-top + 56px;
+        width: min(root.width - 32px, 300px);
+        height: min(rows.preferred-height, root.height - self.y - 16px);
+        background: PlentyTheme.card;
+        border-radius: 16px * PlentyTheme.corner;
+        drop-shadow-blur: 12px;
+        drop-shadow-color: #00000060;
+        TouchArea { }
+        Flickable {
+            content-height: rows.preferred-height;
+            rows := VerticalLayout {
+                padding-top: 6px;
+                padding-bottom: 6px;
+                for item[i] in root.items: VerticalLayout {
+                    if item.first && i > 0: Rectangle { height: 1px; background: PlentyTheme.quiet; opacity: 0.3; accessible-role: none; }
+                    if item.first && item.group != "": HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        Text {
+                            text: item.group;
+                            color: PlentyTheme.quiet;
+                            font-size: 0.893rem;
+                            font-weight: 700;
+                            height: 32px;
+                            vertical-alignment: center;
+                            accessible-role: AccessibleRole.text;
+                        }
+                    }
+                    Rectangle {
+                        min-height: PlentyTheme.touch;
+                        accessible-role: button;
+                        accessible-label: item.title;
+                        accessible-description: item.line;
+                        accessible-checkable: item.ticked;
+                        accessible-checked: item.ticked;
+                        accessible-action-default => { root.closed(); root.picked(i); }
+                        HorizontalLayout {
+                            padding-left: 16px;
+                            padding-right: 16px;
+                            padding-top: 10px;
+                            padding-bottom: 10px;
+                            spacing: 12px;
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 1;
+                                Text { text: item.title; color: item.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.143rem; wrap: word-wrap; accessible-role: none; }
+                                if item.line != "": Text { text: item.line; color: PlentyTheme.quiet; font-size: 0.893rem; wrap: word-wrap; accessible-role: none; }
+                            }
+                            if item.ticked: Image { source: @image-url("icons/check.svg"); colorize: PlentyTheme.text-accent; width: 22px; height: 22px; y: (parent.height - self.height) / 2; accessible-role: none; }
+                        }
+                        TouchArea { clicked => { root.closed(); root.picked(i); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// The note's text box (handover §11.1, "a text box that keeps the selection for the tools"): the Markdown as typed,
+// scrolling, with its hint when empty. cursor and anchor say where the selection is (UTF-8 byte offsets, for
+// markdown::apply); the app moves the selection (after a tool, or to a found match) by setting select-start and
+// select-end and adding one to select-serial.
+export component MarkdownEditor inherits Rectangle {
+    in-out property <string> text;
+    in property <string> hint;
+    in property <bool> read-only;
+    in property <int> select-start;
+    in property <int> select-end;
+    in property <int> select-serial;
+    out property <int> cursor: input.cursor-position-byte-offset;
+    out property <int> anchor: input.anchor-position-byte-offset;
+    callback edited(string);
+    changed select-serial => {
+        input.set-selection-offsets(root.select-start, root.select-end);
+        input.focus();
+    }
+    vertical-stretch: 1;
+    flick := Flickable {
+        content-height: max(self.height, input.preferred-height + 32px);
+        input := TextInput {
+            x: 16px;
+            y: 16px;
+            width: parent.width - 32px;
+            text <=> root.text;
+            read-only: root.read-only;
+            color: PlentyTheme.text;
+            font-size: 1.143rem;
+            wrap: word-wrap;
+            single-line: false;
+            accessible-label: root.hint;
+            edited => { root.edited(self.text); }
+        }
+        if root.text == "": Text {
+            x: 16px;
+            y: 16px;
+            width: parent.width - 32px;
+            text: root.hint;
+            color: PlentyTheme.quiet;
+            font-size: 1.143rem;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
     }
 }

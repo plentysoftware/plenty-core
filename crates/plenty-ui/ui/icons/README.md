@@ -32,10 +32,11 @@ help, home, import, info, key, language, lock, message, person, send, shield, so
 | `heart.svg`, `heart-filled.svg` | Favourite (off, on) | A heart, outline and filled (the same) |
 | `edit.svg` | Edit | A pencil (the same) |
 | `stop.svg` | Stop (a timer, a job) | A rounded square, the partner of `play` and `pause` (the same) |
+| `format-attach`, `format-heading`, `format-bold`, `format-italic`, `format-strikethrough`, `format-bullet-list`, `format-checkbox`, `format-numbered-list`, `format-table`, `format-quote`, `format-code`, `format-dividing-line`, `format-link` | The formatting row (`FormatRow`), in that order: Add a photo or file, then the 12 Markdown tools | Drawn by the Plenty Notes design chat (handover 1.1.0 §15), for every app with a Markdown editor (Notes, Recipes, Plants; branch `notes-core`) |
 
 ## Stand-ins
 
-back, chevron, clock, more, plus, close, check, search: plain drawings of our own, until a design chat draws the rest of
+back, chevron, chevron-back (the chevron turned back: Previous match in find), clock, more, plus, close, check, search: plain drawings of our own, until a design chat draws the rest of
 the Plenty icon set (STATUS, Open questions).
 | `change.svg`, `share.svg`, `camera.svg`, `scan.svg`, `calendar.svg`, `file.svg`, `copy.svg` | Change (the pencil), Share, Take a photo, Scan a receipt, Add to calendar, a file without a picture, Make a copy | Plenty Warranty's handover §7.1.1 (branch `warranty-core`): Core's set lacked them; drawn in the same style |
 | `turn.svg`, `whole.svg`, `add-page.svg`, `again.svg`, `open-elsewhere.svg` | The scanner's Turn, Whole photo, Add a page, Take again; the viewer's Open in another app | The same (the receipt scanner and viewer) |

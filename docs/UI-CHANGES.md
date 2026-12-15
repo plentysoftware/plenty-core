@@ -101,7 +101,11 @@ Not added, already there: the share sheet, the colour picker, the form screen wi
 
 Not added, already there: the pinned Save and "Save your changes?" (`FormScreen` `ask-saves`), the selection bar, chips in the top bar, Undo messages, the bin explained once, the share sheet and Send once, the Notifications page with a time row.
 
+Also 15 Dec, Plenty Notes' pieces (branch `notes-core`, Notes handover 1.1.0 §5.5, §5.6, §5.7 and §11): **`FormatRow`** (the formatting row: in the app colour above the keyboard with curved top corners, the 13 tools as the design's line icons in its order, 48dp each, spoken by 0.20.4's names, scrolling sideways); **`MarkdownEditor`** (the note's text box: keeps its selection, which the app can move); **`MarkdownView`** (the formatted view with Slint 1.20's `StyledText`: headings, lists, boxes ticked in the accent with the words crossed out, tables, quotes, code, links that open the browser, pictures in place; a web picture shows only its words and is never loaded); **`FindBar`** (Find in note in the top bar: "3 of 7" or "None", Previous match, Next match, Close find); **`GroupedMenu`** (the ⋮ menu in groups with lines between them and an optional label over each, ticks for Sort by / Show as). A note's top bar with no title is `TopBar` with an empty title and the app's own icons as children (the handover's §11 item 8 needed nothing new). The rules are plain Rust in `plenty_ui::markdown` (the tools, the blocks, find, plain words, the PDF's blocks, and `tick` for a box tapped in the formatted view).
+
 ## For the Plenty Connect chat (the Standard and the layout sheet)
+
+- **(15 Dec, Plenty Notes)** A thing whose name is typed at the top of its page (a note, a recipe, a plant) has no title in its top bar, and its own icons (Find, Show formatted / Edit, Pin) sit before ⋮ (Notes handover §11 items 2 and 5). The formatting row's 13 icons are part of the family's set (`format-*`).
 
 00. **Help and About** (Standard §8, layout sheet page 4): Help · Send feedback · About · **Plenty Software** (opens plentysoftware.org). Declan, 14 December 2026.
 0. **Words** (Standard §8): "Sync with another device", "Transfer between devices", "Bring in a copy" (above).

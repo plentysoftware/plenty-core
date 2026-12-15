@@ -56,6 +56,9 @@ pub mod scan;
 /// PDF pages as pictures, through Android's own `PdfRenderer`.
 pub mod pdf;
 
+/// Printing a PDF through Android's print service (Plenty Notes).
+pub mod print;
+
 /// Launcher shortcuts with their own icons, and pinning one to the home screen.
 pub mod shortcut;
 
