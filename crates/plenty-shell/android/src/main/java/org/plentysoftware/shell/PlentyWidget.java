@@ -2,6 +2,7 @@ package org.plentysoftware.shell;
 
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
+import android.graphics.Bitmap;
 import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
@@ -197,6 +198,12 @@ public class PlentyWidget extends AppWidgetProvider {
                 case "image": {
                     int res = context.getResources().getIdentifier(p[2], "drawable", pkg);
                     if (res != 0) v.setImageViewResource(view, res);
+                    break;
+                }
+                // a photo file, made small (Plenty Gallery's folder widget)
+                case "photo": {
+                    Bitmap b = PlentyMedia.small(p[2], 480);
+                    if (b != null) v.setImageViewBitmap(view, b);
                     break;
                 }
                 // a ProgressBar's fill, 0 to 1000 (Budget's S2 bar under Left to spend)

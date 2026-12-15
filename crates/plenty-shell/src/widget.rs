@@ -96,6 +96,11 @@ macro_rules! instructions {
                 self.add("image", view, &clean(drawable))
             }
 
+            /// An image view's picture from a photo file on the phone, made small (Plenty Gallery's folder widget).
+            pub fn photo(self, view: &str, path: &str) -> $t {
+                self.add("photo", view, path)
+            }
+
             /// The time zone a `TextClock` shows (an IANA name: a world clock).
             pub fn zone(self, view: &str, zone: &str) -> $t {
                 self.add("zone", view, zone)
