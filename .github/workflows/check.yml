@@ -38,7 +38,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
         with:
-          key: native
+          # whisper.cpp is built for any x86-64 runner (GGML_NATIVE off below): a cached build made with one runner's
+          # own CPU instructions stopped another runner with SIGILL (gallery-core, 16 Dec)
+          key: native-portable
       - run: rustup toolchain install stable --profile minimal --component clippy
       - name: CMake and clang for whisper.cpp
         run: sudo apt-get install -y -q cmake libclang-dev > /dev/null
@@ -50,6 +52,8 @@ jobs:
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/m/jfk.wav" https://raw.githubusercontent.com/ggml-org/whisper.cpp/96ec4d9823e9d0211944172da35f9f29134af990/samples/jfk.wav
           sha256sum "$RUNNER_TEMP/m/jfk.wav"
       - name: whisper.cpp on this computer, writing down the clip
+        env:
+          GGML_NATIVE: "OFF"
         run: |
           cargo clippy -p plenty-transcribe --all-targets --features whisper -- -D warnings
           PLENTY_WHISPER_MODEL="$RUNNER_TEMP/m/english-39.bin" PLENTY_WHISPER_CLIP="$RUNNER_TEMP/m/jfk.wav" \
