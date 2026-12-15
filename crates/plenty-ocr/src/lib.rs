@@ -43,7 +43,10 @@ pub use scan_hook::ScanReader;
 pub struct ModelFile {
     /// The file's name.
     pub name: &'static str,
-    /// Where it comes from (`ocrs`'s own models, Apache-2.0 or MIT, robertknight/ocrs-models).
+    /// Where it comes from (`ocrs`'s own models, robertknight/ocrs-models). The models are CC BY-SA 4.0 (trained
+    /// on Google Research's HierText dataset, whose licence they inherit; the repo's code is MIT or Apache-2.0): an
+    /// app that ships them credits "Ocrs models (https://github.com/robertknight/ocrs-models), trained on the
+    /// HierText dataset by Google Research. Licensed under CC BY-SA 4.0."
     pub url: &'static str,
     /// Its size in bytes.
     pub size: u64,
