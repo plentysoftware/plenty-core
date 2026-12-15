@@ -97,7 +97,7 @@ fn refuse(path: &str) -> io::Result<()> {
 /// A whole file, refusing one bigger than `max` bytes.
 pub fn read_all(tree: &dyn Tree, path: &str, max: u64) -> io::Result<Vec<u8>> {
     let mut out = Vec::new();
-    tree.read(path)?.take(max + 1).read_to_end(&mut out)?;
+    tree.read(path)?.take(max.saturating_add(1)).read_to_end(&mut out)?;
     if out.len() as u64 > max {
         return Err(io::Error::new(io::ErrorKind::InvalidData, "it's too big"));
     }
