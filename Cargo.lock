@@ -1201,7 +1201,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "plenty-backup"
-version = "0.19.1"
+version = "0.20.0"
 dependencies = [
  "plenty-crypto",
  "serde_json",
@@ -1212,7 +1212,7 @@ dependencies = [
 
 [[package]]
 name = "plenty-crypto"
-version = "0.19.1"
+version = "0.20.0"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
@@ -1233,7 +1233,7 @@ dependencies = [
 
 [[package]]
 name = "plenty-ml"
-version = "0.18.0"
+version = "0.20.0"
 dependencies = [
  "image",
  "rten",
@@ -1244,7 +1244,7 @@ dependencies = [
 
 [[package]]
 name = "plenty-model"
-version = "0.19.1"
+version = "0.20.0"
 dependencies = [
  "plenty-testkit",
  "proptest",
@@ -1254,7 +1254,7 @@ dependencies = [
 
 [[package]]
 name = "plenty-ocr"
-version = "0.19.1"
+version = "0.20.0"
 dependencies = [
  "image",
  "ocrs",
@@ -1266,14 +1266,14 @@ dependencies = [
 
 [[package]]
 name = "plenty-pdf"
-version = "0.19.1"
+version = "0.20.0"
 dependencies = [
  "pdf-writer",
 ]
 
 [[package]]
 name = "plenty-protocol"
-version = "0.19.1"
+version = "0.20.0"
 dependencies = [
  "plenty-testkit",
  "serde_json",
@@ -1281,7 +1281,7 @@ dependencies = [
 
 [[package]]
 name = "plenty-shell"
-version = "0.19.1"
+version = "0.20.0"
 dependencies = [
  "android-activity",
  "jni 0.21.1",
@@ -1294,7 +1294,7 @@ dependencies = [
 
 [[package]]
 name = "plenty-store"
-version = "0.19.1"
+version = "0.20.0"
 dependencies = [
  "base64 0.22.1",
  "plenty-model",
@@ -1307,7 +1307,7 @@ dependencies = [
 
 [[package]]
 name = "plenty-sync"
-version = "0.19.1"
+version = "0.20.0"
 dependencies = [
  "base64 0.22.1",
  "p256",
@@ -1327,7 +1327,7 @@ dependencies = [
 
 [[package]]
 name = "plenty-testkit"
-version = "0.19.1"
+version = "0.20.0"
 dependencies = [
  "serde_json",
  "thiserror 2.0.21",
@@ -1335,7 +1335,7 @@ dependencies = [
 
 [[package]]
 name = "plenty-ui"
-version = "0.19.1"
+version = "0.20.0"
 dependencies = [
  "image",
  "plenty-crypto",
@@ -1349,7 +1349,7 @@ dependencies = [
 
 [[package]]
 name = "plenty-web"
-version = "0.19.1"
+version = "0.20.0"
 dependencies = [
  "ego-tree",
  "plenty-sync",
