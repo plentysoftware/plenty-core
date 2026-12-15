@@ -3288,6 +3288,8 @@ export component LineChart inherits VerticalLayout {
                 viewbox-y: 0;
                 viewbox-width: 100;
                 viewbox-height: 100;
+                // stretched to the plot (a Path keeps its viewbox's shape otherwise: a square in the middle)
+                fit: fill;
                 commands: root.line;
                 stroke: root.line-colour;
                 stroke-width: 3px;
