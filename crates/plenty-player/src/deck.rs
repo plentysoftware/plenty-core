@@ -17,8 +17,8 @@ pub const PIECE: usize = 960;
 /// How long paused before the speaker is let go.
 pub const LET_GO_AFTER: Duration = Duration::from_secs(60);
 
-/// Where the sound goes.
-pub trait Speaker: Send {
+/// Where the sound goes (made and used on the deck's own thread only, so it needn't be Send: AAudio's stream isn't).
+pub trait Speaker {
     /// The rate it really plays at.
     fn rate(&self) -> u32;
     /// Starts (or carries on) playing.
