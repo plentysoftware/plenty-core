@@ -234,7 +234,14 @@ public class PlentyMedia extends MediaBrowserService {
             send(this, intent.getStringExtra("kind"), "", 0);
         } else if (intent != null && Intent.ACTION_MEDIA_BUTTON.equals(intent.getAction()) && session != null) {
             android.view.KeyEvent key = intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT);
-            if (key != null) session.getController().dispatchMediaButtonEvent(key);
+            // the app was closed: the queue comes back from its file first (Rust hears "service started"), then the key
+            // is played, or the first button press after Android closed the app would be lost
+            if (key != null) {
+                final android.view.KeyEvent k = key;
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                    if (session != null) session.getController().dispatchMediaButtonEvent(k);
+                }, 2000);
+            }
         }
         return START_NOT_STICKY;
     }
