@@ -32,7 +32,7 @@ jobs:
   # the shell, plenty-audio and plenty-transcribe built for Android (arm64, Android 8), whisper.cpp and LAME included
   native:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
@@ -62,6 +62,18 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           cargo ndk -t arm64-v8a --platform 26 clippy -p plenty-shell -p plenty-audio -p plenty-transcribe \
             --features plenty-audio/mp3,plenty-transcribe/whisper -- -D warnings
+      - name: Slint with its screen-reader changes (fidderr/slint@a7e3398, the same download as on Declan's computer)
+        run: |
+          curl -sSL -o slint.tgz https://codeload.github.com/fidderr/slint/tar.gz/a7e339888d0b4067f283789df3dc60b3f446e124
+          echo "db4cfb48af49db3b717be18ac5c778db4ca66bc21262413992828c5fe4abf79b  slint.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/slint" && tar -xzf slint.tgz -C "$RUNNER_TEMP/slint" --strip-components=1
+          sed -i "s#/home/plentydev/plenty/trial-deps/slint-a11y-a7e339888#$RUNNER_TEMP/slint#g" samples/plenty-sample/Cargo.toml
+      - name: The sample app for Android (its Voice Recorder pieces screen with whisper.cpp and LAME)
+        working-directory: samples/plenty-sample
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null
+          export ANDROID_JAR="$ANDROID_HOME/platforms/android-36/android.jar" ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          cargo ndk -t arm64-v8a --platform 26 check
   # plenty-shell's Java (the pickers, the camera, the widgets…) compiled on every push, through the sample's Android
   # project: no Rust library or emulator needed, so a mistake in the Java shows here, not first in an app's build
   shell-java:
