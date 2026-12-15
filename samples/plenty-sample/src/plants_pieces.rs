@@ -168,20 +168,20 @@ pub fn open(w: &SampleWindow) {
     let weak = w.as_weak();
     w.on_pp_homes(move || {
         if let Some(w) = weak.upgrade() {
-            w.set_screen(25);
+            w.set_screen(26);
         }
     });
     let weak = w.as_weak();
     w.on_pp_picked(move |id| {
         if let Some(w) = weak.upgrade() {
-            w.set_screen(24);
+            w.set_screen(25);
             w.set_pp_message(format!("Showing {id}").into());
         }
     });
     let weak = w.as_weak();
     w.on_pp_footer(move || {
         if let Some(w) = weak.upgrade() {
-            w.set_screen(24);
+            w.set_screen(25);
             w.set_pp_message("Homes and spots would open here".into());
         }
     });
@@ -239,5 +239,5 @@ pub fn open(w: &SampleWindow) {
             w.set_pp_lux("The light sensor is on the phone only".into());
         }
     });
-    w.set_screen(24);
+    w.set_screen(25);
 }

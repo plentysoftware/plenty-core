@@ -38,6 +38,33 @@ pub fn note_held(on: bool) -> bool {
     secure_wanted(SETTING.load(Ordering::SeqCst), on)
 }
 
+/// A volume key a screen asked for (Plenty Recipes' Cooking: volume down is next, up is back), from
+/// [`take_volume_key`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VolumeKey {
+    /// Volume up.
+    Up,
+    /// Volume down.
+    Down,
+}
+
+impl VolumeKey {
+    /// From the shell's Java (1 up, 0 down, anything else none).
+    ///
+    /// ```
+    /// use plenty_shell::screen::VolumeKey;
+    /// assert_eq!(VolumeKey::from_java(0), Some(VolumeKey::Down));
+    /// assert_eq!(VolumeKey::from_java(-1), None);
+    /// ```
+    pub fn from_java(n: i32) -> Option<VolumeKey> {
+        match n {
+            1 => Some(VolumeKey::Up),
+            0 => Some(VolumeKey::Down),
+            _ => None,
+        }
+    }
+}
+
 #[cfg(target_os = "android")]
 mod android {
     use jni::objects::JValue;
@@ -46,6 +73,7 @@ mod android {
     use crate::phone::{class, Phone};
 
     const SCREEN: &str = "org.plentysoftware.shell.PlentyScreen";
+    const ACTIVITY: &str = "org.plentysoftware.shell.PlentyActivity";
 
     fn call(
         phone: &Phone,
@@ -122,6 +150,18 @@ mod android {
         )
     }
 
+    /// Hands the volume keys to the app while one screen asks (Plenty Recipes' Cooking), or gives them back to
+    /// Android. While something rings they stay the ringing's (they quieten it, as always); the volume itself isn't
+    /// changed while the screen has them. Read each press with [`take_volume_key`]; turn it off when the screen
+    /// closes or the app goes to the background.
+    pub fn volume_keys(phone: &Phone, on: bool) -> Result<(), String> {
+        phone.with("the volume keys couldn't be handed over", |env, c| {
+            let a = class(env, c, ACTIVITY)?;
+            env.call_static_method(&a, "volumeKeys", "(Z)V", &[JValue::Bool(u8::from(on))])?;
+            Ok(())
+        })
+    }
+
     /// Starts counting the times the screen turns off (once per process; again does nothing).
     pub fn listen_off(phone: &Phone) -> Result<(), String> {
         phone.with_screen("the screen couldn't be watched", |env, a| {
@@ -136,6 +176,18 @@ mod android {
         })
     }
 
+    /// The next volume key pressed since the screen asked for them ([`volume_keys`]), oldest first; `None` when there
+    /// are no more. Call it from a short timer while the screen is open.
+    pub fn take_volume_key(phone: &Phone) -> Option<super::VolumeKey> {
+        phone
+            .with("the volume keys couldn't be read", |env, c| {
+                let a = class(env, c, ACTIVITY)?;
+                env.call_static_method(&a, "takeVolumeKey", "()I", &[])?.i()
+            })
+            .ok()
+            .and_then(super::VolumeKey::from_java)
+    }
+
     /// How many times the screen has turned off since [`listen_off`] (0 before; only ever goes up).
     pub fn off_count(phone: &Phone) -> i32 {
         phone
@@ -148,7 +200,10 @@ mod android {
 }
 
 #[cfg(target_os = "android")]
-pub use android::{bars, brightness, keep_on, listen_off, off_count, over_lock, secure_while};
+pub use android::{
+    bars, brightness, keep_on, listen_off, off_count, over_lock, secure_while, take_volume_key,
+    volume_keys,
+};
 
 /// Whether the screen turned off since a count was taken from [`off_count`] (Plenty Notes: open locked notes close
 /// when the screen turns off). The count only goes up, so any change means at least one.
