@@ -152,12 +152,14 @@ export component Row inherits Rectangle {
     // only the line in the danger colour (Plenty Connect's "Didn't join: …")
     in property <bool> line-danger;
     callback clicked;
-    min-height: max(56px, 3.4rem);
+    // at least as tall as its words need: a line under the title that wraps onto two lines made the row (and the card)
+    // too short, and the next row was drawn over it (the Pixel check, 15 Dec 2026: Your data's own rows)
+    min-height: max(56px, 3.4rem, lay.min-height);
     accessible-role: button;
     accessible-label: (value == "" ? label : label + ", " + value) + (line == "" ? "" : ". " + line);
     accessible-action-default => { clicked(); }
     background: area.pressed ? #80808020 : transparent;
-    HorizontalLayout {
+    lay := HorizontalLayout {
         padding-left: 16px;
         padding-right: 16px;
         padding-top: 8px * PlentyTheme.space;
@@ -227,15 +229,19 @@ export component SwitchRow inherits Rectangle {
     in property <string> line;
     in-out property <bool> on;
     callback toggled(bool);
-    min-height: max(56px, 3.4rem);
+    // as tall as its words need, with room above and below (a line under the label that wraps sat on the row's edges;
+    // the Pixel check, 15 Dec 2026)
+    min-height: max(56px, 3.4rem, lay.min-height);
     accessible-role: switch;
     accessible-label: line == "" ? label : label + ". " + line;
     accessible-checkable: true;
     accessible-checked: on;
     accessible-action-default => { on = !on; toggled(on); }
-    HorizontalLayout {
+    lay := HorizontalLayout {
         padding-left: 16px;
         padding-right: 12px;
+        padding-top: 8px * PlentyTheme.space;
+        padding-bottom: 8px * PlentyTheme.space;
         spacing: 12px;
         VerticalLayout {
             alignment: center;
@@ -1009,6 +1015,9 @@ export component PlentyWindow inherits Window {
         if (self.depth < self.last-depth) { keys.focus(); }
         self.last-depth = self.depth;
     }
+    // the app calls this when it changes screen with Back's depth unchanged (a form saved back to its list): the text
+    // box that had the focus is gone, and Back would close the app (Budget's Pixel check, 15 Dec 2026)
+    public function take-back-focus() { keys.focus(); }
     keys := FocusScope {
         key-pressed(event) => {
             if ((event.text == Key.Back || event.text == Key.Escape) && root.depth > 0) {
@@ -1237,6 +1246,10 @@ export struct Point { title: string, body: string }
 export component FirstOpen inherits Rectangle {
     in property <image> icon;
     in property <bool> show-icon;
+    // the app's own full-colour icon drawn as it is, filling the tile (Budget's money tree, Warranty's, Wallet's);
+    // off, `icon` is a one-colour glyph tinted on the app's colour (the Pixel check, 15 Dec 2026: a full-colour icon
+    // came out as a white square)
+    in property <bool> whole-icon;
     in property <string> title;
     in property <string> body;
     in property <string> tagline;
@@ -1279,8 +1292,10 @@ export component FirstOpen inherits Rectangle {
                         width: 96px;
                         height: 96px;
                         border-radius: 26px;
-                        background: PlentyTheme.bar;
-                        Image { source: root.icon; width: 56px; height: 56px; colorize: PlentyTheme.on-bar; accessible-role: none; }
+                        clip: root.whole-icon;
+                        background: root.whole-icon ? transparent : PlentyTheme.bar;
+                        if !root.whole-icon: Image { source: root.icon; width: 56px; height: 56px; colorize: PlentyTheme.on-bar; accessible-role: none; }
+                        if root.whole-icon: Image { source: root.icon; width: 96px; height: 96px; accessible-role: none; }
                     }
                 }
                 Text { text: root.title; color: PlentyTheme.text; font-size: 1.857rem; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; }

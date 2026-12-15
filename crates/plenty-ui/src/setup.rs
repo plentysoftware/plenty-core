@@ -9,7 +9,7 @@
 //! assert_eq!(step_label(1, 2), "Step 1 of 2");
 //! let mut l = TickList::new(vec![("a_bills", "Bills", "", true), ("a_more", "Investments", "Saving account", false)]);
 //! l.add("a_x1", "Lexi", "Your own").unwrap();
-//! assert_eq!(l.add("a_x2", " lexi ", "Your own").unwrap_err(), "You've already got one called lexi.");
+//! assert_eq!(l.add("a_x2", " lexi ", "Your own").unwrap_err(), "You've already got one called Lexi.");
 //! assert_eq!(l.ticked().len(), 2);
 //! ```
 
@@ -73,12 +73,13 @@ impl TickList {
         if n.is_empty() {
             return Err(word("plenty_core_type_first").to_string());
         }
-        if self
+        // named as it's already written ("Lexi", not the "lexi" just typed: handover C1)
+        if let Some(there) = self
             .rows
             .iter()
-            .any(|r| r.title.to_lowercase() == n.to_lowercase())
+            .find(|r| r.title.to_lowercase() == n.to_lowercase())
         {
-            return Err(fill("plenty_core_already_there", &[n]));
+            return Err(fill("plenty_core_already_there", &[&there.title]));
         }
         self.rows.push(Tick {
             id: id.into(),
