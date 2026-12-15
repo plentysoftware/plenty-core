@@ -22,6 +22,8 @@
     )
 )]
 
+pub mod document;
+
 use pdf_writer::{Content, Filter, Finish, Name, Pdf, Rect, Ref, Str};
 
 /// A4, in points.
@@ -261,7 +263,7 @@ pub fn fit(s: &str, size: f32, bold: bool, width: f32) -> String {
     "…".into()
 }
 
-fn encode(s: &str) -> Vec<u8> {
+pub(crate) fn encode(s: &str) -> Vec<u8> {
     s.chars().map(win_ansi).collect()
 }
 

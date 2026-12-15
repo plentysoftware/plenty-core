@@ -1,15 +1,15 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
-export { PlentyTheme, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile, ReceiptTileData }
+export { PlentyTheme, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile, ReceiptTileData, MdBlock, GroupedItem }
 
 export struct Thing { name: string, line: string }
 
 export component SampleWindow inherits PlentyWindow {
     title: "Plenty sample";
     // Back: a dialog first, then the page (Settings goes back a page at a time)
-    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
+    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
     go-back => {
         if (root.menu-open) { root.menu-open = false; }
         else if (root.dialog == 8) { root.dialog = 0; root.check-answer(false); }
@@ -25,6 +25,9 @@ export component SampleWindow inherits PlentyWindow {
         else if (root.screen == 16) { root.wr-back(); }
         else if (root.screen == 17 || root.screen == 18 || root.screen == 19) { root.screen = 16; }
         else if (root.screen == 21 || root.screen == 22) { root.screen = 20; }
+        else if (root.screen == 23 && root.nt-menu) { root.nt-menu = false; }
+        else if (root.screen == 23 && root.nt-finding) { root.nt-finding = false; root.nt-find(""); }
+        else if (root.screen == 23 && root.nt-formatted) { root.nt-show(false); }
         else { root.screen = 1; }
     }
     in property <[Thing]> things;
@@ -227,6 +230,28 @@ export component SampleWindow inherits PlentyWindow {
     callback wr-tile(int);
     callback wr-width(length);
 
+    // Notes' pieces (screen 23, from Settings › Sample checks): a note's top bar with no title, Find, the formatting
+    // row on the text and its selection, the formatted view, the grouped ⋮ menu
+    in-out property <string> nt-text;
+    in property <int> nt-sel-start;
+    in property <int> nt-sel-end;
+    in property <int> nt-sel-serial;
+    in property <[string]> nt-tools;
+    in-out property <bool> nt-formatted;
+    in property <[MdBlock]> nt-blocks;
+    in-out property <bool> nt-finding;
+    in-out property <string> nt-query;
+    in property <string> nt-count;
+    in-out property <bool> nt-menu;
+    in property <[GroupedItem]> nt-items;
+    in property <string> nt-message;
+    callback nt-tool(int, int, int);
+    callback nt-show(bool);
+    callback nt-find(string);
+    callback nt-step(bool);
+    callback nt-picked(int);
+    callback nt-link(string);
+
     // Budget's pieces (screens 20 to 22, from Settings › Sample checks): the period switcher, chips in the bar, the
     // donut and bars, the progress bar, swatches; first open's two step screens
     in property <string> bg-period: "December 2026";
@@ -402,6 +427,51 @@ export component SampleWindow inherits PlentyWindow {
                     ReceiptGrid { tiles: root.wr-tiles; across: root.wr-across; tapped(i) => { root.wr-tile(i); } held(i) => { root.wr-tile(i); } }
                 }
             }
+        }
+    }
+    if root.screen == 23: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            if !root.nt-finding: TopBar {
+                title: "";
+                back: true;
+                go-back => { root.screen = 1; }
+                IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/search.svg"); label: "Find in note"; clicked => { root.nt-finding = true; } }
+                IconButton { icon: root.nt-formatted ? @image-url("../../../crates/plenty-ui/ui/icons/change.svg") : @image-url("../../../crates/plenty-ui/ui/icons/format-quote.svg"); label: root.nt-formatted ? "Edit" : "Show formatted"; clicked => { root.nt-show(!root.nt-formatted); } }
+                IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/more.svg"); label: "More"; clicked => { root.nt-menu = true; } }
+            }
+            if root.nt-finding: FindBar {
+                query <=> root.nt-query;
+                count: root.nt-count;
+                edited(q) => { root.nt-find(q); }
+                previous => { root.nt-step(false); }
+                next => { root.nt-step(true); }
+                close => { root.nt-finding = false; root.nt-find(""); }
+            }
+            if root.nt-message != "": Text { text: root.nt-message; color: PlentyTheme.quiet; font-size: 0.893rem; wrap: word-wrap; x: 16px; accessible-role: AccessibleRole.text; }
+            if !root.nt-formatted: VerticalLayout {
+                vertical-stretch: 1;
+                ed := MarkdownEditor {
+                    text <=> root.nt-text;
+                    hint: "Write here. **bold**, _italic_, - lists and - [ ] checkboxes all work.";
+                    select-start: root.nt-sel-start;
+                    select-end: root.nt-sel-end;
+                    select-serial: root.nt-sel-serial;
+                }
+                FormatRow { labels: root.nt-tools; tool(i) => { root.nt-tool(i, ed.anchor, ed.cursor); } }
+            }
+            if root.nt-formatted: ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: 16px;
+                    MarkdownView { blocks: root.nt-blocks; link(u) => { root.nt-link(u); } }
+                }
+            }
+        }
+        if root.nt-menu: GroupedMenu {
+            items: root.nt-items;
+            picked(i) => { root.nt-picked(i); }
+            closed => { root.nt-menu = false; }
         }
     }
     if root.screen == 20: Rectangle {

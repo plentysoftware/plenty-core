@@ -17,6 +17,8 @@ qrcode = { version = "0.15", default-features = false, features = ["std"] }
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 # Writing PDFs (the scanner's pages): Plenty Core's own PDF writer
 plenty-pdf = { path = "../plenty-pdf" }
+# Reading Markdown for the formatted view (Notes, Recipes, Plants): CommonMark with tables, task lists and strikethrough, pure Rust (MIT)
+pulldown-cmark = { version = "0.13", default-features = false }
 
 [dev-dependencies]
 plenty-testkit = { path = "../plenty-testkit" }
