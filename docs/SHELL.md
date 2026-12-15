@@ -463,3 +463,17 @@ on the Pixel 9a (Settings › Sample checks › Notes pieces): each formatting t
 cursor, Table, Show formatted (ticks in the accent, the table, the quote, the link opening the browser, the web picture
 not loaded), Find (3 of 7, Previous, Next, the match picked in the text), the grouped ⋮, Print (Android's print screen
 with a two-page PDF), Lock with a password (600,000 rounds, timed).
+
+## The camera: Plenty Camera's pieces (branch `camera-core`, 15 December 2026)
+
+Declan's yes (Camera handover §2, 14 December 2026): the camera itself lives in the shell, on CameraX 1.5.1 (the
+version Plenty Camera 0.3.3 uses), in its own Android library so only apps that use the camera carry it.
+
+| Piece | What | Why it can't be Rust |
+|---|---|---|
+| `camera` (Rust), `android-camera` (`PlentyCamera.java`) | `open` (CameraX bound to the app's own NativeActivity through a small lifecycle owner that follows its start and stop), `place`, `close`; `take` (a photo into the cache, then `save` moves it into DCIM/Camera through MediaStore, written whole, or into a chosen folder); `record`, `pause`, `resume`, `stop` (straight into DCIM/Camera, or a file for a chosen folder); `torch`, `zoom`, `focus`, `exposure`, `manual` (ISO, shutter, focus, white balance through Camera2 interop); `faces` (Camera2's face statistics); `frame` (the newest grey frame, at most 1280 px long, a few a second, only when asked); `facts` (each camera's lens, sensor, RAW, manual control, 10-bit HDR, Ultra HDR, video sizes, high-speed rates, zoom, ISO and shutter ranges); `own_modes` (the phone maker's Night and Portrait); `folder_ok`, `copy_out`, `delete` (the bin). What happened comes back as lines read with `event` ("photo <path>", "video-time <ms>", "video-saved <uri>", "turned 90"…) | Android's camera is only reachable through its Java API |
+| See-through screen | `open` makes the window translucent and puts CameraX's `PreviewView` (a `SurfaceView`) under the Rust screen at `place`; the app's `PlentyWindow { see-through: true; }` paints nothing behind its pieces, so the picture shows wherever the screen draws nothing. The picture never passes through Rust. `close` takes it away and makes the window opaque again | A `SurfaceView` is Android's |
+
+**What an app adds:** `include(":shell-camera")` with `project(":shell-camera").projectDir = file("…/plenty-core/crates/plenty-shell/android-camera")` in its `settings.gradle.kts`, `implementation(project(":shell-camera"))` in its app, and (in its own manifest) `RECORD_AUDIO` if it films with sound. The camera permission comes with the library.
+
+**Not yet proved on a phone** (Plenty Camera's part B checks these first): the see-through window on the Pixel 9a, the face statistics, the phone maker's modes, and Ultra HDR. RAW (`DngCreator`), HEIC (`HeifWriter`), slow motion (Camera2 high-speed) and the time-lapse encoder are not in this first cut: Plenty Camera holds them with its suggestion.
