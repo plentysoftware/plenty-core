@@ -110,9 +110,9 @@ pub fn open(w: &SampleWindow) {
         move |w: &SampleWindow| {
             let Ok(s) = state.try_borrow() else { return };
             let q = quick(&s.0, s.1);
-            w.set_cp_title(q.title.clone().into());
-            w.set_cp_rows(rows(&q));
-            w.set_cp_link(q.link.clone().unwrap_or_default().into());
+            w.set_cm_title(q.title.clone().into());
+            w.set_cm_rows(rows(&q));
+            w.set_cm_link(q.link.clone().unwrap_or_default().into());
             let mut card = Card::new(
                 "Link",
                 "plentysoftware.org",
@@ -123,13 +123,15 @@ pub fn open(w: &SampleWindow) {
             .button("Share", "share");
             if s.2 {
                 card = card.warned("This link isn't secure: what's sent can be read on the way.");
-                card.buttons[0].0 = "Open anyway".into();
+                if let Some(b) = card.buttons.first_mut() {
+                    b.0 = "Open anyway".into();
+                }
             }
-            w.set_cp_kind(card.kind.clone().into());
-            w.set_cp_big(card.big.clone().into());
-            w.set_cp_small(card.small.clone().into());
-            w.set_cp_warning(card.warning.clone().unwrap_or_default().into());
-            w.set_cp_buttons(ModelRc::new(VecModel::from(
+            w.set_cm_kind(card.kind.clone().into());
+            w.set_cm_big(card.big.clone().into());
+            w.set_cm_small(card.small.clone().into());
+            w.set_cm_warning(card.warning.clone().unwrap_or_default().into());
+            w.set_cm_buttons(ModelRc::new(VecModel::from(
                 card.labels()
                     .into_iter()
                     .map(Into::into)
@@ -138,12 +140,12 @@ pub fn open(w: &SampleWindow) {
         }
     };
     show(w);
-    w.set_cp_read("".into());
-    w.set_cp_said("".into());
+    w.set_cm_read("".into());
+    w.set_cm_said("".into());
     let weak = w.as_weak();
     let st = state.clone();
     let sh = show.clone();
-    w.on_cp_chip(move |row, chip| {
+    w.on_cm_chip(move |row, chip| {
         let Some(w) = weak.upgrade() else { return };
         let q = st.try_borrow().map(|s| quick(&s.0, s.1)).ok();
         if let (Some(q), Ok(mut s)) = (q, st.try_borrow_mut()) {
@@ -156,7 +158,7 @@ pub fn open(w: &SampleWindow) {
     let weak = w.as_weak();
     let st = state.clone();
     let sh = show.clone();
-    w.on_cp_switched(move |row| {
+    w.on_cm_switched(move |row| {
         let Some(w) = weak.upgrade() else { return };
         let q = st.try_borrow().map(|s| quick(&s.0, s.1)).ok();
         if let (Some(q), Ok(mut s)) = (q, st.try_borrow_mut()) {
@@ -169,7 +171,7 @@ pub fn open(w: &SampleWindow) {
     let weak = w.as_weak();
     let st = state.clone();
     let sh = show.clone();
-    w.on_cp_warn(move || {
+    w.on_cm_warn(move || {
         let Some(w) = weak.upgrade() else { return };
         if let Ok(mut s) = st.try_borrow_mut() {
             s.2 = !s.2;
@@ -177,15 +179,15 @@ pub fn open(w: &SampleWindow) {
         sh(&w);
     });
     let weak = w.as_weak();
-    w.on_cp_pressed(move |i| {
+    w.on_cm_pressed(move |i| {
         if let Some(w) = weak.upgrade() {
-            w.set_cp_said(format!("Pressed button {}", i + 1).into());
+            w.set_cm_said(format!("Pressed button {}", i + 1).into());
         }
     });
     let weak = w.as_weak();
-    w.on_cp_read_code(move || {
+    w.on_cm_read_code(move || {
         if let Some(w) = weak.upgrade() {
-            w.set_cp_read(read_made_up_code().into());
+            w.set_cm_read(read_made_up_code().into());
         }
     });
     w.set_screen(28);
