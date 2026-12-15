@@ -93,7 +93,15 @@ export component BottomBar inherits Rectangle {
     in property <[Tab]> tabs;
     in-out property <int> current;
     in property <bool> labels-always: true;
+    // an action tab can show words in its pill instead of its icon (Voice Recorder's time while recording, "12:04"),
+    // action-line under it in place of its label ("● Recording"), and be spoken as action-spoken; it can be held
+    // (Voice Recorder's Quick record): held(i), and the tap that ends a hold doesn't also call chosen (0.20.x)
+    in property <string> action-text;
+    in property <string> action-line;
+    in property <string> action-spoken;
+    in property <bool> action-holdable;
     callback chosen(int);
+    callback held(int);
     vertical-stretch: 0;
     background: PlentyTheme.bar;
     border-top-left-radius: PlentyTheme.bar-corner;
@@ -101,30 +109,47 @@ export component BottomBar inherits Rectangle {
     HorizontalLayout {
         padding-top: 8px;
         padding-bottom: 8px + PlentyTheme.inset-bottom;
-        for t[i] in root.tabs: Rectangle {
+        for t[i] in root.tabs: cell := Rectangle {
+            property <bool> was-held;
+            property <bool> words: t.action && root.action-text != "";
             horizontal-stretch: 1;
             min-height: PlentyTheme.touch;
             accessible-role: tab;
-            accessible-label: t.label;
-            accessible-checkable: true;
-            accessible-checked: root.current == i;
-            accessible-action-default => { root.current = i; root.chosen(i); }
+            accessible-label: t.action && root.action-spoken != "" ? root.action-spoken : t.label;
+            accessible-checkable: !t.action;
+            accessible-checked: !t.action && root.current == i;
+            accessible-action-default => { if (!t.action) { root.current = i; } root.chosen(i); }
+            accessible-action-expand => { if (t.action && root.action-holdable) { root.held(i); } }
             VerticalLayout {
                 alignment: center;
                 spacing: 4px;
                 HorizontalLayout {
                     alignment: center;
                     Rectangle {
-                        width: 56px;
+                        width: cell.words ? max(56px, tw.preferred-width + 20px) : 56px;
                         height: 30px;
                         border-radius: 15px;
                         background: t.action ? PlentyTheme.accent : (root.current == i ? PlentyTheme.on-bar.with-alpha(0.24) : transparent);
-                        Image { source: t.icon; width: 22px; height: 22px; colorize: t.action ? PlentyTheme.on-accent : PlentyTheme.on-bar; accessible-role: none; }
+                        if !cell.words: Image { source: t.icon; width: 22px; height: 22px; colorize: t.action ? PlentyTheme.on-accent : PlentyTheme.on-bar; accessible-role: none; }
+                        tw := Text { visible: cell.words; text: root.action-text; color: PlentyTheme.on-accent; font-size: 1.071rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
                     }
                 }
-                if root.labels-always || root.current == i || t.action: Text { text: t.label; color: PlentyTheme.on-bar; font-size: 0.929rem; font-weight: root.current == i ? 700 : 400; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }
+                if root.labels-always || root.current == i || t.action: Text { text: cell.words && root.action-line != "" ? root.action-line : t.label; color: PlentyTheme.on-bar; font-size: 0.929rem; font-weight: root.current == i && !t.action ? 700 : 400; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }
             }
-            TouchArea { clicked => { root.current = i; root.chosen(i); } }
+            ta := TouchArea {
+                clicked => {
+                    if (!cell.was-held) {
+                        if (!t.action) { root.current = i; }
+                        root.chosen(i);
+                    }
+                    cell.was-held = false;
+                }
+            }
+            Timer {
+                interval: 550ms;
+                running: t.action && root.action-holdable && ta.pressed && !cell.was-held;
+                triggered => { cell.was-held = true; root.held(i); }
+            }
         }
     }
 }
@@ -4551,6 +4576,214 @@ export component MarkdownEditor inherits Rectangle {
             font-size: 1.143rem;
             wrap: word-wrap;
             accessible-role: none;
+        }
+    }
+}
+
+// A sound's waveform (Plenty Voice Recorder; Music and Talk's voicemail can use it): bars from 0 to 1, drawn from the
+// middle (plenty_ui::waveform fits a recording's bars to the width). live: recording, the newest at the right, not
+// seekable and hidden from screen readers. Otherwise the played part (up to position) is in the accent, a tap or drag
+// seeks (seek(fraction)), markers are flags at their fractions, and it's spoken as a slider (value-text "At 12:04 of
+// 42:18"; swiping up or down calls nudge(1 or -1), the app moves five seconds). With handles: two trim handles at
+// start and end (fractions), dragged with start-moved and end-moved; the part kept is lit (between them, or outside
+// them with cut).
+export component Waveform inherits Rectangle {
+    in property <[float]> bars;
+    in property <float> position;
+    in property <[float]> markers;
+    in property <bool> live;
+    in property <bool> handles;
+    in property <bool> cut;
+    in property <float> start: 0;
+    in property <float> end: 1;
+    in property <string> label;
+    in property <string> value-text;
+    callback seek(float);
+    callback start-moved(float);
+    callback end-moved(float);
+    callback nudge(int);
+    property <int> count: root.bars.length;
+    property <length> step: root.count > 0 ? root.width / root.count : 1px;
+    property <int> dragging: 0;
+    pure function at(x: length) -> float { return max(0, min(1, x / max(1px, root.width))); }
+    pure function lit(f: float) -> bool {
+        if (root.live) { return true; }
+        if (root.handles) { return root.cut ? (f < root.start || f > root.end) : (f >= root.start && f <= root.end); }
+        return f <= root.position;
+    }
+    min-height: 72px;
+    accessible-role: none;
+    for b[i] in root.bars: Rectangle {
+        x: i * root.step + root.step * 0.2;
+        width: max(1px, root.step * 0.6);
+        height: max(2px, b * root.height * 0.9);
+        y: (root.height - self.height) / 2;
+        border-radius: min(self.width, 2px) / 2;
+        background: root.lit((i + 0.5) / max(1, root.count)) ? PlentyTheme.accent : PlentyTheme.quiet.with-alpha(0.55);
+        accessible-role: none;
+    }
+    for m in root.markers: Rectangle {
+        x: m * root.width - 1px;
+        width: 2px;
+        height: root.height;
+        background: PlentyTheme.text-accent;
+        accessible-role: none;
+        Rectangle { x: 0; y: 0; width: 9px; height: 7px; background: PlentyTheme.text-accent; }
+    }
+    if !root.live && !root.handles: Rectangle {
+        x: root.position * root.width - 1px;
+        width: 2px;
+        height: root.height;
+        background: PlentyTheme.text;
+        accessible-role: none;
+    }
+    if root.handles: Rectangle {
+        x: root.start * root.width - 12px;
+        width: 24px;
+        height: root.height;
+        accessible-role: none;
+        Rectangle { width: 3px; height: parent.height; background: PlentyTheme.text-accent; }
+        Rectangle { y: parent.height - 18px; width: 18px; height: 18px; border-radius: 9px; background: PlentyTheme.text-accent; }
+    }
+    if root.handles: Rectangle {
+        x: root.end * root.width - 12px;
+        width: 24px;
+        height: root.height;
+        accessible-role: none;
+        Rectangle { width: 3px; height: parent.height; background: PlentyTheme.text-accent; }
+        Rectangle { y: parent.height - 18px; width: 18px; height: 18px; border-radius: 9px; background: PlentyTheme.text-accent; }
+    }
+    // spoken as a slider only when it can be moved (not while recording)
+    if !root.live: Rectangle {
+        accessible-role: slider;
+        accessible-label: root.label;
+        accessible-value: root.value-text;
+        accessible-action-increment => { root.nudge(1); }
+        accessible-action-decrement => { root.nudge(-1); }
+    }
+    if !root.live: TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                let f = root.at(self.mouse-x);
+                if (root.handles) {
+                    root.dragging = abs(f - root.start) <= abs(f - root.end) ? 1 : 2;
+                    if (root.dragging == 1) { root.start-moved(f); } else { root.end-moved(f); }
+                } else {
+                    root.dragging = 3;
+                    root.seek(f);
+                }
+            }
+            if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { root.dragging = 0; }
+        }
+        moved => {
+            if (self.pressed) {
+                let f = root.at(self.mouse-x);
+                if (root.dragging == 1) { root.start-moved(f); }
+                if (root.dragging == 2) { root.end-moved(f); }
+                if (root.dragging == 3) { root.seek(f); }
+            }
+        }
+    }
+}
+
+// A round button with its word under it (Voice Recorder's big Record on New recording, and Discard · Pause · Save
+// while recording; Talk's End call): main is filled in the accent, otherwise outlined; danger makes the word and icon
+// red (behind a dialog, never on the accent). size is the circle's.
+export component RoundButton inherits VerticalLayout {
+    in property <image> icon;
+    in property <string> label;
+    in property <string> spoken;
+    in property <bool> main;
+    in property <bool> danger;
+    in property <length> size: 64px;
+    callback clicked;
+    spacing: 6px;
+    alignment: start;
+    accessible-role: button;
+    accessible-label: root.spoken != "" ? root.spoken : root.label;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            width: root.size;
+            height: root.size;
+            border-radius: root.size / 2;
+            background: root.main ? (ra.pressed ? PlentyTheme.accent.darker(0.15) : PlentyTheme.accent) : (ra.pressed ? #80808030 : transparent);
+            border-width: root.main ? 0 : 1.5px;
+            border-color: root.danger ? PlentyTheme.danger : PlentyTheme.text-accent;
+            Image { source: root.icon; width: root.size * 0.42; height: root.size * 0.42; colorize: root.main ? PlentyTheme.on-accent : root.danger ? PlentyTheme.danger : PlentyTheme.text; accessible-role: none; }
+            ra := TouchArea { clicked => { root.clicked(); } }
+        }
+    }
+    if root.label != "": Text { text: root.label; color: root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 0.929rem; horizontal-alignment: center; accessible-role: none; }
+}
+
+// The player card at the foot of a list, just above the bottom bar (Voice Recorder; Music and Clock's timers can use
+// it): the name, a line ("12:04 of 42:18", or "Fetching from your server…"), a thin progress line, Back 10 seconds,
+// Play or Pause in the accent, and the speed ("1×", tap to change, the speed spoken). A tap on the words opens it.
+export component PlayerCard inherits Rectangle {
+    in property <string> title;
+    in property <string> line;
+    in property <float> progress;
+    in property <bool> playing;
+    in property <string> speed;
+    in property <string> back-label: "Back 10 seconds";
+    in property <string> play-label: "Play";
+    in property <string> pause-label: "Pause";
+    in property <string> speed-spoken;
+    in property <image> back-icon: @image-url("icons/back-10.svg");
+    callback back;
+    callback play;
+    callback speed-tapped;
+    callback opened;
+    vertical-stretch: 0;
+    background: PlentyTheme.card;
+    border-radius: PlentyTheme.card-corner;
+    VerticalLayout {
+        padding: 10px;
+        padding-left: 16px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 4px;
+            Rectangle {
+                horizontal-stretch: 1;
+                accessible-role: button;
+                accessible-label: root.title + ". " + root.line;
+                accessible-action-default => { root.opened(); }
+                VerticalLayout {
+                    alignment: center;
+                    Text { text: root.title; color: PlentyTheme.text; font-size: 1.071rem; font-weight: 700; overflow: elide; accessible-role: none; }
+                    Text { text: root.line; color: PlentyTheme.quiet; font-size: 0.929rem; overflow: elide; accessible-role: none; }
+                }
+                TouchArea { clicked => { root.opened(); } }
+            }
+            IconButton { icon: root.back-icon; label: root.back-label; tint: PlentyTheme.text; y: (parent.height - self.height) / 2; clicked => { root.back(); } }
+            Rectangle {
+                width: PlentyTheme.touch;
+                height: PlentyTheme.touch;
+                border-radius: self.width / 2;
+                background: PlentyTheme.accent;
+                accessible-role: button;
+                accessible-label: root.playing ? root.pause-label : root.play-label;
+                accessible-action-default => { root.play(); }
+                Image { source: root.playing ? @image-url("icons/pause.svg") : @image-url("icons/play.svg"); colorize: PlentyTheme.on-accent; width: 22px; height: 22px; accessible-role: none; }
+                TouchArea { clicked => { root.play(); } }
+            }
+            Rectangle {
+                min-width: PlentyTheme.touch;
+                height: PlentyTheme.touch;
+                accessible-role: button;
+                accessible-label: root.speed-spoken != "" ? root.speed-spoken : root.speed;
+                accessible-action-default => { root.speed-tapped(); }
+                Text { text: root.speed; color: PlentyTheme.text-accent; font-size: 1.071rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+                TouchArea { clicked => { root.speed-tapped(); } }
+            }
+        }
+        Rectangle {
+            height: 3px;
+            border-radius: 1.5px;
+            background: PlentyTheme.quiet.with-alpha(0.35);
+            Rectangle { x: 0; width: parent.width * max(0, min(1, root.progress)); height: parent.height; border-radius: 1.5px; background: PlentyTheme.accent; }
         }
     }
 }

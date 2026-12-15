@@ -199,7 +199,15 @@
     "plenty_core_md_find_previous": "Previous match",
     "plenty_core_md_find_next": "Next match",
     "plenty_core_md_find_close": "Close find",
-    "plenty_core_md_formatting": "Formatting"
+    "plenty_core_md_formatting": "Formatting",
+    "plenty_core_wave_at": "At %1$s of %2$s",
+    "plenty_core_wave_hint": "Swipe up or down to move five seconds.",
+    "plenty_core_wave_of": "%1$s of %2$s",
+    "plenty_core_back_10": "Back 10 seconds",
+    "plenty_core_forward_10": "Forward 10 seconds",
+    "plenty_core_play_named": "Play %1$s",
+    "plenty_core_pause_named": "Pause %1$s",
+    "plenty_core_speed_spoken": "Speed %1$s. Tap to change."
   },
   "replaces_about": "Family decisions that replace a Kotlin word in Rust apps (Standard 3.1.0 §7; Declan, 14 December 2026: \"device\" instead of \"phone\" in pairing, Transfer and sending). en.json stays exactly the Kotlin's.",
   "replaces": {

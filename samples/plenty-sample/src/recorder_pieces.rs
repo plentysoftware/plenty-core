@@ -2,11 +2,39 @@
 //! Record five seconds in each format (WAV, FLAC and MP3 written in Rust; M4A and 3GP by the phone's own encoder)
 //! with the recording's notification and its three buttons; play the last one at 0.75× to 2× with skip silence
 //! (our own time-stretch, AAudio out); see its waveform bars; download FUTO's English-39 (pinned by SHA-256) and write
-//! down the last recording with whisper.cpp.
+//! down the last recording with whisper.cpp. Part 2's screen pieces: the waveform (live while recording, then
+//! seekable with the marks made, then trim handles), the player card, the Record action tab showing the time while
+//! recording (hold it for a quick five seconds), and round buttons with words.
 
-use slint::ComponentHandle;
+use std::sync::Mutex;
+
+use plenty_ui::waveform;
+use slint::{ComponentHandle, ModelRc, VecModel};
 
 use crate::SampleWindow;
+
+/// The last recording's bars, length and marks (ms), for the waveform.
+pub static LAST_WAVE: Mutex<(Vec<u8>, u64, Vec<i64>)> = Mutex::new((Vec::new(), 0, Vec::new()));
+
+fn floats(v: Vec<f32>) -> ModelRc<f32> {
+    ModelRc::new(VecModel::from(v))
+}
+
+/// Shows the last recording's waveform at `at_ms`.
+pub fn show_wave(w: &SampleWindow, at_ms: u64) {
+    let Ok(last) = LAST_WAVE.lock() else { return };
+    let (bars, of, marks) = &*last;
+    w.set_vr_live(false);
+    w.set_vr_bars(floats(waveform::fit(bars, 80)));
+    w.set_vr_marks(floats(waveform::markers(marks, *of)));
+    w.set_vr_at(waveform::fraction(at_ms, *of));
+    w.set_vr_time(waveform::of(at_ms, *of).into());
+    w.set_vr_wave_spoken(waveform::spoken(at_ms, *of).into());
+}
+
+fn last_len() -> u64 {
+    LAST_WAVE.lock().map(|l| l.1).unwrap_or(0)
+}
 
 /// The formats tried, in the buttons' order.
 pub const FORMATS: [&str; 5] = ["wav", "flac", "mp3", "m4a", "3gp"];
@@ -52,6 +80,39 @@ pub fn open(w: &SampleWindow) {
             phone::transcribe(&w);
         }
     });
+    let weak = w.as_weak();
+    w.on_vr_seek(move |f| {
+        if let Some(w) = weak.upgrade() {
+            show_wave(&w, waveform::ms_at(f, last_len()));
+        }
+    });
+    let weak = w.as_weak();
+    w.on_vr_nudge(move |by| {
+        if let Some(w) = weak.upgrade() {
+            let of = last_len();
+            let at = waveform::ms_at(w.get_vr_at(), of);
+            let step = if by.abs() > 1 { waveform::SKIP_MS } else { waveform::NUDGE_MS };
+            show_wave(&w, waveform::moved(at, of, i64::from(by.signum()), step));
+        }
+    });
+    let weak = w.as_weak();
+    w.on_vr_mark(move || {
+        if let Some(w) = weak.upgrade() {
+            let of = last_len();
+            let at = waveform::ms_at(w.get_vr_at(), of);
+            if let Ok(mut l) = LAST_WAVE.lock() {
+                l.2.push(at as i64);
+            }
+            show_wave(&w, at);
+        }
+    });
+    let weak = w.as_weak();
+    w.on_vr_quick(move || {
+        if let Some(w) = weak.upgrade() {
+            phone::record(&w, "m4a");
+        }
+    });
+    show_wave(w, 0);
     w.set_screen(27);
 }
 
@@ -143,6 +204,13 @@ mod phone {
                         break;
                     }
                 }
+                let live = plenty_ui::waveform::latest(peaks.bars(), 60);
+                let time = plenty_ui::waveform::clock(started.elapsed().as_millis() as u64);
+                let _ = weak.upgrade_in_event_loop(move |w| {
+                    w.set_vr_live(true);
+                    w.set_vr_bars(slint::ModelRc::new(slint::VecModel::from(live)));
+                    w.set_vr_time(time.into());
+                });
             }
             let _ = audio::stop_mic(phone);
             while let Ok(p) = rx.try_recv() {
@@ -169,6 +237,10 @@ mod phone {
             if let Ok(mut l) = LAST.lock() {
                 *l = Some(path);
             }
+            if let Ok(mut l) = super::LAST_WAVE.lock() {
+                *l = (bars.clone(), ms, Vec::new());
+            }
+            let _ = weak.upgrade_in_event_loop(|w| super::show_wave(&w, 0));
             say(&weak, format!("{}: {size} bytes, {:.1} s. {} waveform bars, the loudest {loudest} of 255.", fmt.to_uppercase(), ms as f64 / 1000.0, bars.len()));
         });
     }
@@ -222,6 +294,7 @@ mod phone {
                 Err(e) => return say(&weak, e),
             };
             let _ = speaker.start();
+            let _ = weak.upgrade_in_event_loop(|w| w.set_vr_playing(true));
             let mut at = 0;
             while at < out.len() {
                 match speaker.write(out.get(at..).unwrap_or(&[]), Duration::from_millis(500)) {
@@ -232,6 +305,7 @@ mod phone {
             std::thread::sleep(Duration::from_millis(300));
             let _ = speaker.pause();
             let _ = audio::playing(phone, false);
+            let _ = weak.upgrade_in_event_loop(|w| w.set_vr_playing(false));
             say(&weak, format!("Played {:.1} s of sound in {:.1} s", pieces.len() as f64 / f64::from(rate) / f64::from(ch), out.len() as f64 / f64::from(rate) / f64::from(ch)));
         });
         w.set_vr_status("Playing…".into());
