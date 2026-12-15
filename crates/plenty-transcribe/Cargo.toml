@@ -1,0 +1,22 @@
+[package]
+name = "plenty-transcribe"
+description = "Writing down what's said, on the phone: a queue of pieces on disk that survives the app closing, a runner that reads them in order with one model loaded, whisper.cpp through whisper-rs (feature `whisper`), whisper.cpp's model check, and a model download pinned by size and SHA-256 that carries on where it stopped."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[features]
+default = []
+# whisper.cpp (MIT, C++) through whisper-rs (Unlicense): built with CMake for each processor (GitHub only, it's heavy)
+whisper = ["dep:whisper-rs"]
+
+[dependencies]
+thiserror = "2"
+sha2 = "0.10"
+plenty-sync = { path = "../plenty-sync", default-features = false }
+whisper-rs = { version = "0.16", optional = true }
+
+[lints]
+workspace = true
