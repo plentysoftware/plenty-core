@@ -48,6 +48,26 @@ public final class PlentyScreen {
         return Build.VERSION.SDK_INT >= 34;
     }
 
+    private static volatile int screenOffs;
+    private static boolean listeningOff;
+
+    /** Starts counting the times the screen turns off (Plenty Notes closes open locked notes then). Once per process. */
+    public static synchronized void listenOff(final Activity a) {
+        if (listeningOff) return;
+        listeningOff = true;
+        a.getApplicationContext().registerReceiver(new android.content.BroadcastReceiver() {
+            @Override
+            public void onReceive(android.content.Context c, android.content.Intent i) {
+                screenOffs++;
+            }
+        }, new android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF));
+    }
+
+    /** How many times the screen has turned off since {@link #listenOff} (only ever goes up). */
+    public static int offCount() {
+        return screenOffs;
+    }
+
     public static void secure(final Activity a, final boolean on) {
         a.runOnUiThread(new Runnable() {
             @Override

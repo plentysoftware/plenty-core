@@ -121,10 +121,45 @@ mod android {
             JValue::Bool(u8::from(on)),
         )
     }
+
+    /// Starts counting the times the screen turns off (once per process; again does nothing).
+    pub fn listen_off(phone: &Phone) -> Result<(), String> {
+        phone.with_screen("the screen couldn't be watched", |env, a| {
+            let cls = class(env, a, SCREEN)?;
+            env.call_static_method(
+                &cls,
+                "listenOff",
+                "(Landroid/app/Activity;)V",
+                &[JValue::Object(a)],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// How many times the screen has turned off since [`listen_off`] (0 before; only ever goes up).
+    pub fn off_count(phone: &Phone) -> i32 {
+        phone
+            .with_screen("the screen couldn't be watched", |env, a| {
+                let cls = class(env, a, SCREEN)?;
+                env.call_static_method(&cls, "offCount", "()I", &[])?.i()
+            })
+            .unwrap_or(0)
+    }
 }
 
 #[cfg(target_os = "android")]
-pub use android::{bars, brightness, keep_on, over_lock, secure_while};
+pub use android::{bars, brightness, keep_on, listen_off, off_count, over_lock, secure_while};
+
+/// Whether the screen turned off since a count was taken from [`off_count`] (Plenty Notes: open locked notes close
+/// when the screen turns off). The count only goes up, so any change means at least one.
+///
+/// ```
+/// assert!(!plenty_shell::screen::went_off(3, 3));
+/// assert!(plenty_shell::screen::went_off(3, 4));
+/// ```
+pub fn went_off(then: i32, now: i32) -> bool {
+    now != then
+}
 
 #[cfg(test)]
 mod tests {
