@@ -20,3 +20,6 @@ whisper-rs = { version = "0.16", optional = true }
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+plenty-audio = { path = "../plenty-audio" }
