@@ -208,6 +208,14 @@ public class PlentyWidget extends AppWidgetProvider {
                 }
                 // a ProgressBar's fill, 0 to 1000 (Budget's S2 bar under Left to spend)
                 case "progress": v.setProgressBar(view, 1000, Math.max(0, Math.min(1000, Integer.parseInt(p[2]))), false); break;
+                // a Chronometer counting up from a time (ms since 1970), or standing still (Voice Recorder's widgets)
+                case "chrono": {
+                    String[] c = p[2].split(",");
+                    long since = Long.parseLong(c[0]);
+                    long base = android.os.SystemClock.elapsedRealtime() - (System.currentTimeMillis() - since);
+                    v.setChronometer(view, base, null, c.length > 1 && "1".equals(c[1]));
+                    break;
+                }
                 case "shown": v.setViewVisibility(view, "1".equals(p[2]) ? View.VISIBLE : View.GONE); break;
                 case "strike": {
                     int flags = android.graphics.Paint.ANTI_ALIAS_FLAG
