@@ -11,6 +11,7 @@
 
 const ICONS: &[(&str, &[u8])] = &[
     ("about", include_bytes!("../ui/icons/about.svg")),
+    ("account", include_bytes!("../ui/icons/account.svg")),
     (
         "accessibility",
         include_bytes!("../ui/icons/accessibility.svg"),
@@ -39,11 +40,13 @@ const ICONS: &[(&str, &[u8])] = &[
     ("file", include_bytes!("../ui/icons/file.svg")),
     ("filter", include_bytes!("../ui/icons/filter.svg")),
     ("format", include_bytes!("../ui/icons/format.svg")),
+    ("goal", include_bytes!("../ui/icons/goal.svg")),
     ("gear", include_bytes!("../ui/icons/gear.svg")),
     ("globe", include_bytes!("../ui/icons/globe.svg")),
     ("help", include_bytes!("../ui/icons/help.svg")),
     ("home", include_bytes!("../ui/icons/home.svg")),
     ("import", include_bytes!("../ui/icons/import.svg")),
+    ("export", include_bytes!("../ui/icons/export.svg")),
     ("info", include_bytes!("../ui/icons/info.svg")),
     ("key", include_bytes!("../ui/icons/key.svg")),
     ("language", include_bytes!("../ui/icons/language.svg")),

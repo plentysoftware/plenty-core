@@ -1,0 +1,25 @@
+[package]
+name = "plenty-ocr"
+description = "Reading text in pictures on the phone (Plenty Budget's receipts, Plenty Recipes and Plenty Camera): ocrs with its models pinned by SHA-256, pictures made ready for it, lines in reading order."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+ocrs = { version = "0.14", default-features = false, features = ["onnx"] }
+rten = { version = "0.28", default-features = false, features = ["onnx_format"] }
+rten-imageproc = "0.28"
+sha2 = "0.10"
+plenty-ui = { path = "../plenty-ui", optional = true }
+
+[features]
+# the scanner's Reader hook (plenty_ui::scan::Reader); off for the reader's own tests, which don't need Slint
+scan = ["dep:plenty-ui"]
+
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+
+[lints]
+workspace = true

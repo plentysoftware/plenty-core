@@ -1,0 +1,51 @@
+{
+ "shop": "WOOLWORTHS TOWNSVILLE",
+ "date": "2026-12-07",
+ "total": 2995,
+ "items": [
+  {
+   "name": "MILK 2L",
+   "cents": 340
+  },
+  {
+   "name": "BREAD WHITE",
+   "cents": 280
+  },
+  {
+   "name": "CHEESE BLOCK 500G",
+   "cents": 750
+  },
+  {
+   "name": "BANANAS 1.2KG",
+   "cents": 420
+  },
+  {
+   "name": "PASTA PENNE",
+   "cents": 210
+  },
+  {
+   "name": "DOG TREATS",
+   "cents": 995
+  }
+ ],
+ "text": [
+  "         WOOLWORTHS TOWNSVILLE          ",
+  "           ABN 88 000 014 675           ",
+  "              Tax Invoice               ",
+  "",
+  "07/12/2026 10:41",
+  "",
+  "MILK 2L                             3.40",
+  "BREAD WHITE                         2.80",
+  "CHEESE BLOCK 500G                   7.50",
+  "BANANAS 1.2KG                       4.20",
+  "PASTA PENNE                         2.10",
+  "DOG TREATS                          9.95",
+  "SUBTOTAL                           29.95",
+  "GST INCLUDED                        2.72",
+  "TOTAL                              29.95",
+  "EFTPOS                             29.95",
+  "",
+  "         Thank you for shopping         "
+ ]
+}

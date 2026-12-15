@@ -35,6 +35,7 @@ pub mod region;
 pub mod scan;
 pub mod send_once;
 pub mod settings;
+pub mod setup;
 pub mod share;
 pub mod shared;
 pub mod tabs;
