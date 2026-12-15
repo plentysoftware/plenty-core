@@ -53,6 +53,10 @@ pub mod location;
 /// Scanning any barcode with the camera: the scanner's answer, format and text.
 pub mod scan;
 
+/// The camera itself for a Rust app (Plenty Camera): the live picture under the screen, photos, video, the torch,
+/// zoom, focus, Pro, frames for Rust, and what the phone can do (the shell's `android-camera` library).
+pub mod camera;
+
 /// PDF pages as pictures, through Android's own `PdfRenderer`.
 pub mod pdf;
 

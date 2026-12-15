@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 mod alarms;
 mod budget_pieces;
+mod camera_pieces;
 mod clock_pieces;
 mod connect;
 mod moving;
@@ -315,6 +316,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     id: "sample_recipes",
                     ..
                 }) => recipes_pieces::open(&w),
+                Some(Row::Action {
+                    id: "sample_camera",
+                    ..
+                }) => camera_pieces::open(&w),
                 Some(Row::Action {
                     id: "sample_notes", ..
                 }) => notes_pieces::open(&w),

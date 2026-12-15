@@ -1,0 +1,825 @@
+//! The camera (docs/SHELL.md "The camera"; Plenty Camera handover §11 and §12 #3; Declan's yes for the camera in the
+//! shell, 14 December 2026): CameraX in the shell's own small library (`android-camera`, `PlentyCamera`), which an
+//! app that uses the camera adds to its Gradle build. The live picture sits under the app's Rust screen (the screen
+//! is see-through there: `PlentyWindow.see-through`) and never passes through Rust. Rust asks for photos, video,
+//! the torch, zoom, focus and Pro's manual controls, and reads back what happened ([`Event`]), small grey frames
+//! for codes, pages and the palm ([`Frame`]), and what the phone can do ([`Facts`]).
+//!
+//! The parsing here is plain Rust, tested on the computer; the calls are in [`android`](self) on the phone.
+
+use serde_json::Value;
+
+/// What happened, read from the shell's queue.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Event {
+    /// The camera is open and showing.
+    Opened,
+    /// It couldn't open (no camera, refused, in use).
+    OpenFailed,
+    /// Frames couldn't run beside the photo or video on this phone.
+    FramesOff,
+    /// A photo is whole at this path.
+    Photo(String),
+    /// The photo couldn't be taken.
+    PhotoFailed,
+    /// Filming: how long so far, in milliseconds.
+    VideoTime(u64),
+    /// The video is saved (its address, or the file's path when a folder was chosen).
+    VideoSaved(String),
+    /// Filming failed.
+    VideoFailed,
+    /// The phone turned (0, 90, 180 or 270 degrees).
+    Turned(u32),
+}
+
+impl Event {
+    /// Reads one of the shell's lines.
+    ///
+    /// ```
+    /// use plenty_shell::camera::Event;
+    /// assert_eq!(Event::from_line("photo /cache/a.jpg"), Some(Event::Photo("/cache/a.jpg".into())));
+    /// assert_eq!(Event::from_line("video-time 1500"), Some(Event::VideoTime(1500)));
+    /// assert_eq!(Event::from_line("nonsense"), None);
+    /// ```
+    pub fn from_line(line: &str) -> Option<Event> {
+        let (head, rest) = line.split_once(' ').unwrap_or((line, ""));
+        Some(match head {
+            "open" => Event::Opened,
+            "open-failed" => Event::OpenFailed,
+            "frames-off" => Event::FramesOff,
+            "photo" if !rest.is_empty() => Event::Photo(rest.to_string()),
+            "photo-failed" => Event::PhotoFailed,
+            "video-time" => Event::VideoTime(rest.parse().ok()?),
+            "video-saved" if !rest.is_empty() => Event::VideoSaved(rest.to_string()),
+            "video-failed" => Event::VideoFailed,
+            "turned" => Event::Turned(
+                rest.parse()
+                    .ok()
+                    .filter(|d| [0, 90, 180, 270].contains(d))?,
+            ),
+            _ => return None,
+        })
+    }
+}
+
+/// One of the phone's cameras, as Android describes it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct CameraFacts {
+    /// Android's id.
+    pub id: String,
+    /// `back`, `front` or `other`.
+    pub facing: String,
+    /// Focal length (mm).
+    pub focal: f32,
+    /// Sensor width and height (mm).
+    pub sensor: (f32, f32),
+    /// The closest it focuses (diopters).
+    pub closest: f32,
+    /// Sensor megapixels.
+    pub mp: f32,
+    /// The biggest JPEG, in megapixels.
+    pub max_mp: f32,
+    /// RAW.
+    pub raw: bool,
+    /// Manual control.
+    pub manual: bool,
+    /// 10-bit HDR video.
+    pub hdr10: bool,
+    /// A flash.
+    pub flash: bool,
+    /// Finds faces.
+    pub faces: bool,
+    /// Ultra HDR photos.
+    pub ultra_hdr: bool,
+    /// The video sizes it records (`4k`, `1080p`, `720p`).
+    pub videos: Vec<String>,
+    /// High-speed rates (120, 240).
+    pub slow: Vec<u32>,
+    /// Field of view across (degrees).
+    pub fov: f32,
+    /// Zoom range.
+    pub zoom: (f32, f32),
+    /// ISO range.
+    pub iso: (i32, i32),
+    /// Shutter range (ns).
+    pub shutter: (i64, i64),
+}
+
+/// What the phone's cameras can do.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Facts {
+    /// Each camera.
+    pub cameras: Vec<CameraFacts>,
+    /// The Android version.
+    pub sdk: i32,
+}
+
+impl Facts {
+    /// Reads the shell's JSON; anything missing is "can't".
+    ///
+    /// ```
+    /// use plenty_shell::camera::Facts;
+    /// let f = Facts::from_json(r#"{"sdk":34,"cameras":[{"id":"0","facing":"back","manual":true,"videos":["1080p"],"slow":[120]}]}"#);
+    /// assert_eq!(f.sdk, 34);
+    /// assert!(f.back().unwrap().manual);
+    /// assert!(f.front().is_none());
+    /// assert_eq!(Facts::from_json("junk"), Facts::default());
+    /// ```
+    pub fn from_json(json: &str) -> Facts {
+        let Ok(v) = serde_json::from_str::<Value>(json) else {
+            return Facts::default();
+        };
+        let f = |o: &Value, k: &str| o.get(k).and_then(Value::as_f64).unwrap_or(0.0) as f32;
+        let b = |o: &Value, k: &str| o.get(k).and_then(Value::as_bool).unwrap_or(false);
+        let i = |o: &Value, k: &str| o.get(k).and_then(Value::as_i64).unwrap_or(0);
+        let cameras = v
+            .get("cameras")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .take(16)
+                    .map(|o| CameraFacts {
+                        id: o
+                            .get("id")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .chars()
+                            .take(16)
+                            .collect(),
+                        facing: o
+                            .get("facing")
+                            .and_then(Value::as_str)
+                            .unwrap_or("other")
+                            .into(),
+                        focal: f(o, "focal"),
+                        sensor: (f(o, "sensor_w"), f(o, "sensor_h")),
+                        closest: f(o, "closest"),
+                        mp: f(o, "mp"),
+                        max_mp: f(o, "max_mp"),
+                        raw: b(o, "raw"),
+                        manual: b(o, "manual"),
+                        hdr10: b(o, "hdr10"),
+                        flash: b(o, "flash"),
+                        faces: b(o, "faces"),
+                        ultra_hdr: b(o, "ultra_hdr"),
+                        videos: o
+                            .get("videos")
+                            .and_then(Value::as_array)
+                            .map(|x| {
+                                x.iter()
+                                    .filter_map(|s| s.as_str().map(str::to_string))
+                                    .collect()
+                            })
+                            .unwrap_or_default(),
+                        slow: o
+                            .get("slow")
+                            .and_then(Value::as_array)
+                            .map(|x| {
+                                x.iter()
+                                    .filter_map(|s| s.as_u64().and_then(|n| u32::try_from(n).ok()))
+                                    .collect()
+                            })
+                            .unwrap_or_default(),
+                        fov: f(o, "fov"),
+                        zoom: (f(o, "zoom_min").max(0.1), f(o, "zoom_max").max(1.0)),
+                        iso: (
+                            i32::try_from(i(o, "iso_min")).unwrap_or(0),
+                            i32::try_from(i(o, "iso_max")).unwrap_or(0),
+                        ),
+                        shutter: (i(o, "shutter_min"), i(o, "shutter_max")),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        Facts {
+            cameras,
+            sdk: i32::try_from(i(&v, "sdk")).unwrap_or(0),
+        }
+    }
+
+    /// The first back camera (the main one, as Android lists it).
+    pub fn back(&self) -> Option<&CameraFacts> {
+        self.cameras.iter().find(|c| c.facing == "back")
+    }
+
+    /// The first front camera.
+    pub fn front(&self) -> Option<&CameraFacts> {
+        self.cameras.iter().find(|c| c.facing == "front")
+    }
+}
+
+/// A grey frame from the camera: one byte a pixel, row by row, and how far to turn it (clockwise) to stand upright.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Frame {
+    /// Width.
+    pub w: usize,
+    /// Height.
+    pub h: usize,
+    /// The pixels.
+    pub luma: Vec<u8>,
+    /// Degrees to turn it clockwise.
+    pub turn: u32,
+}
+
+impl Frame {
+    /// The frame stood upright (as the person sees it), so a barcode held level reads level.
+    ///
+    /// ```
+    /// use plenty_shell::camera::Frame;
+    /// let f = Frame { w: 2, h: 1, luma: vec![1, 2], turn: 90 };
+    /// let u = f.upright();
+    /// assert_eq!((u.w, u.h, u.luma), (1, 2, vec![1, 2]));
+    /// ```
+    pub fn upright(&self) -> Frame {
+        let (w, h) = (self.w, self.h);
+        if self.luma.len() != w * h {
+            return self.clone();
+        }
+        let at = |x: usize, y: usize| *self.luma.get(y * w + x).unwrap_or(&0);
+        let mut out = Vec::with_capacity(self.luma.len());
+        let (nw, nh) = match self.turn {
+            90 | 270 => (h, w),
+            _ => (w, h),
+        };
+        for y in 0..nh {
+            for x in 0..nw {
+                out.push(match self.turn {
+                    90 => at(y, h - 1 - x),
+                    180 => at(w - 1 - x, h - 1 - y),
+                    270 => at(w - 1 - y, x),
+                    _ => at(x, y),
+                });
+            }
+        }
+        Frame {
+            w: nw,
+            h: nh,
+            luma: out,
+            turn: 0,
+        }
+    }
+}
+
+/// What to open (the shell's `open` JSON).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Open {
+    /// The front camera.
+    pub front: bool,
+    /// `photo`, `video` or `scan`.
+    pub what: String,
+    /// Where the picture goes, in pixels: x, y, width, height.
+    pub place: (i32, i32, i32, i32),
+    /// Hand Rust grey frames.
+    pub frames: bool,
+    /// The gap between frames (ms).
+    pub frame_gap_ms: u32,
+    /// JPEG quality.
+    pub quality: u8,
+    /// Ultra HDR.
+    pub ultra_hdr: bool,
+    /// The phone maker's mode: "", `night` or `portrait`.
+    pub extension: String,
+    /// Video size: `4k`, `1080p`, `720p`.
+    pub video: String,
+    /// Find faces.
+    pub faces: bool,
+    /// Flash: `auto`, `on`, `off`.
+    pub flash: String,
+}
+
+impl Open {
+    /// As the shell's JSON.
+    ///
+    /// ```
+    /// use plenty_shell::camera::Open;
+    /// let o = Open { front: true, what: "photo".into(), place: (0, 10, 100, 200), frames: false, frame_gap_ms: 200,
+    ///     quality: 92, ultra_hdr: false, extension: String::new(), video: "1080p".into(), faces: false, flash: "auto".into() };
+    /// let v: serde_json::Value = serde_json::from_str(&o.json()).unwrap();
+    /// assert_eq!(v["facing"], "front");
+    /// assert_eq!(v["h"], 200);
+    /// ```
+    pub fn json(&self) -> String {
+        serde_json::json!({
+            "facing": if self.front { "front" } else { "back" },
+            "use": self.what,
+            "x": self.place.0, "y": self.place.1, "w": self.place.2, "h": self.place.3,
+            "frames": self.frames,
+            "frame_gap_ms": self.frame_gap_ms,
+            "quality": self.quality,
+            "ultra_hdr": self.ultra_hdr,
+            "extension": self.extension,
+            "video": self.video,
+            "faces": self.faces,
+            "flash": self.flash,
+        })
+        .to_string()
+    }
+}
+
+/// Pro's manual settings: None is Auto.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Manual {
+    /// ISO.
+    pub iso: Option<i32>,
+    /// Shutter (ns).
+    pub shutter_ns: Option<i64>,
+    /// Focus (diopters; 0 is far).
+    pub focus: Option<f32>,
+    /// Camera2's white balance mode.
+    pub awb: Option<i32>,
+}
+
+impl Manual {
+    /// As the shell's JSON.
+    ///
+    /// ```
+    /// use plenty_shell::camera::Manual;
+    /// let m = Manual { iso: Some(400), ..Manual::default() };
+    /// assert_eq!(m.json(), r#"{"iso":400}"#);
+    /// ```
+    pub fn json(&self) -> String {
+        let mut o = serde_json::Map::new();
+        if let Some(v) = self.iso {
+            o.insert("iso".into(), v.into());
+        }
+        if let Some(v) = self.shutter_ns {
+            o.insert("shutter_ns".into(), v.into());
+        }
+        if let Some(v) = self.focus {
+            o.insert("focus".into(), f64::from(v).into());
+        }
+        if let Some(v) = self.awb {
+            o.insert("awb".into(), v.into());
+        }
+        Value::Object(o).to_string()
+    }
+}
+
+/// The camera's face finding: how many faces, and where the biggest is across (0 to 1), when known.
+pub fn faces_from(line: &str) -> Option<(u32, Option<f32>)> {
+    let mut p = line.split(' ');
+    let n: i32 = p.next()?.parse().ok()?;
+    let x: i32 = p.next()?.parse().ok()?;
+    if n < 0 {
+        return None;
+    }
+    Some((n as u32, (0..=1000).contains(&x).then(|| x as f32 / 1000.0)))
+}
+
+#[cfg(target_os = "android")]
+pub use self::android::*;
+
+#[cfg(target_os = "android")]
+mod android {
+    use jni::objects::{JByteArray, JObject, JString, JValue};
+
+    use super::{Event, Facts, Frame, Manual, Open};
+    use crate::phone::{class, Phone};
+
+    const CAMERA: &str = "org.plentysoftware.shell.camera.PlentyCamera";
+
+    fn screen_call(
+        phone: &Phone,
+        what: &str,
+        method: &str,
+        sig: &str,
+        args: &[JValue<'_, '_>],
+    ) -> Result<(), String> {
+        phone.with_screen(what, |env, a| {
+            let cls = class(env, a, CAMERA)?;
+            let mut all: Vec<JValue<'_, '_>> = vec![JValue::Object(a)];
+            all.extend_from_slice(args);
+            env.call_static_method(&cls, method, sig, &all)?;
+            Ok(())
+        })
+    }
+
+    fn plain_call(
+        phone: &Phone,
+        what: &str,
+        method: &str,
+        sig: &str,
+        args: &[JValue<'_, '_>],
+    ) -> Result<(), String> {
+        phone.with(what, |env, c| {
+            let cls = class(env, c, CAMERA)?;
+            env.call_static_method(&cls, method, sig, args)?;
+            Ok(())
+        })
+    }
+
+    fn text_call(phone: &Phone, what: &str, method: &str) -> Option<String> {
+        phone
+            .with(what, |env, c| {
+                let cls = class(env, c, CAMERA)?;
+                let s = env
+                    .call_static_method(&cls, method, "()Ljava/lang/String;", &[])?
+                    .l()?;
+                if s.is_null() {
+                    return Ok(None);
+                }
+                let s: String = env.get_string(&JString::from(s))?.into();
+                Ok(Some(s))
+            })
+            .ok()
+            .flatten()
+    }
+
+    /// Opens the camera under the screen (an [`Event::Opened`] follows).
+    pub fn open(phone: &Phone, o: &Open) -> Result<(), String> {
+        phone.with_screen("the camera couldn't open", |env, a| {
+            let cls = class(env, a, CAMERA)?;
+            let j = env.new_string(o.json())?;
+            env.call_static_method(
+                &cls,
+                "open",
+                "(Landroid/app/Activity;Ljava/lang/String;)V",
+                &[JValue::Object(a), JValue::Object(&j)],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// Moves the picture.
+    pub fn place(phone: &Phone, x: i32, y: i32, w: i32, h: i32) -> Result<(), String> {
+        screen_call(
+            phone,
+            "the picture couldn't move",
+            "place",
+            "(Landroid/app/Activity;IIII)V",
+            &[
+                JValue::Int(x),
+                JValue::Int(y),
+                JValue::Int(w),
+                JValue::Int(h),
+            ],
+        )
+    }
+
+    /// Closes the camera.
+    pub fn close(phone: &Phone) -> Result<(), String> {
+        screen_call(
+            phone,
+            "the camera couldn't close",
+            "close",
+            "(Landroid/app/Activity;)V",
+            &[],
+        )
+    }
+
+    /// Takes a photo into `path` (an [`Event::Photo`] follows).
+    pub fn take(phone: &Phone, path: &str, flash: &str) -> Result<(), String> {
+        phone.with_screen("the photo couldn't be taken", |env, a| {
+            let cls = class(env, a, CAMERA)?;
+            let p = env.new_string(path)?;
+            let f = env.new_string(flash)?;
+            env.call_static_method(
+                &cls,
+                "take",
+                "(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;)V",
+                &[JValue::Object(a), JValue::Object(&p), JValue::Object(&f)],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// Starts filming: into DCIM/Camera as `name`, or into `path` when a folder was chosen.
+    pub fn record(phone: &Phone, name: &str, path: &str, sound: bool) -> Result<(), String> {
+        phone.with_screen("filming couldn't start", |env, a| {
+            let cls = class(env, a, CAMERA)?;
+            let n = env.new_string(name)?;
+            let p = env.new_string(path)?;
+            env.call_static_method(
+                &cls,
+                "record",
+                "(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;Z)V",
+                &[
+                    JValue::Object(a),
+                    JValue::Object(&n),
+                    JValue::Object(&p),
+                    JValue::Bool(u8::from(sound)),
+                ],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// Pauses filming.
+    pub fn pause(phone: &Phone) -> Result<(), String> {
+        plain_call(phone, "filming couldn't pause", "pause", "()V", &[])
+    }
+
+    /// Carries on filming.
+    pub fn resume(phone: &Phone) -> Result<(), String> {
+        plain_call(phone, "filming couldn't carry on", "resume", "()V", &[])
+    }
+
+    /// Stops filming.
+    pub fn stop(phone: &Phone) -> Result<(), String> {
+        plain_call(phone, "filming couldn't stop", "stop", "()V", &[])
+    }
+
+    /// The torch.
+    pub fn torch(phone: &Phone, on: bool) -> Result<(), String> {
+        plain_call(
+            phone,
+            "the torch couldn't change",
+            "torch",
+            "(Z)V",
+            &[JValue::Bool(u8::from(on))],
+        )
+    }
+
+    /// The zoom ratio.
+    pub fn zoom(phone: &Phone, ratio: f32) -> Result<(), String> {
+        plain_call(
+            phone,
+            "the zoom couldn't change",
+            "zoom",
+            "(F)V",
+            &[JValue::Float(ratio)],
+        )
+    }
+
+    /// The open camera's zoom range.
+    pub fn zoom_range(phone: &Phone) -> (f32, f32) {
+        let s = text_call(phone, "the zoom couldn't be read", "zoomRange").unwrap_or_default();
+        let mut p = s.split(' ').filter_map(|x| x.parse::<f32>().ok());
+        (p.next().unwrap_or(1.0), p.next().unwrap_or(1.0))
+    }
+
+    /// Focuses and meters at a spot (0 to 1 across and down the picture).
+    pub fn focus(phone: &Phone, x: f32, y: f32) -> Result<(), String> {
+        plain_call(
+            phone,
+            "the camera couldn't focus",
+            "focus",
+            "(FF)V",
+            &[JValue::Float(x), JValue::Float(y)],
+        )
+    }
+
+    /// Brightness: the exposure step.
+    pub fn exposure(phone: &Phone, index: i32) -> Result<(), String> {
+        plain_call(
+            phone,
+            "the brightness couldn't change",
+            "exposure",
+            "(I)V",
+            &[JValue::Int(index)],
+        )
+    }
+
+    /// Brightness's range and step.
+    pub fn exposure_range(phone: &Phone) -> (i32, i32, f32) {
+        let s = text_call(phone, "the brightness couldn't be read", "exposureRange")
+            .unwrap_or_default();
+        let p: Vec<&str> = s.split(' ').collect();
+        let n = |i: usize| p.get(i).and_then(|x| x.parse::<f32>().ok()).unwrap_or(0.0);
+        (n(0) as i32, n(1) as i32, n(2))
+    }
+
+    /// Pro's manual settings.
+    pub fn manual(phone: &Phone, m: &Manual) -> Result<(), String> {
+        phone.with("Pro couldn't change", |env, c| {
+            let cls = class(env, c, CAMERA)?;
+            let j = env.new_string(m.json())?;
+            env.call_static_method(
+                &cls,
+                "manual",
+                "(Ljava/lang/String;)V",
+                &[JValue::Object(&j)],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// Faces found now (see [`super::faces_from`]).
+    pub fn faces(phone: &Phone) -> Option<(u32, Option<f32>)> {
+        text_call(phone, "faces couldn't be read", "faces").and_then(|s| super::faces_from(&s))
+    }
+
+    /// The next thing that happened.
+    pub fn event(phone: &Phone) -> Option<Event> {
+        text_call(phone, "the camera couldn't be read", "event").and_then(|s| Event::from_line(&s))
+    }
+
+    /// The newest grey frame since the last ask.
+    pub fn frame(phone: &Phone) -> Option<Frame> {
+        let bytes = phone
+            .with("a frame couldn't be read", |env, c| {
+                let cls = class(env, c, CAMERA)?;
+                let a = env
+                    .call_static_method(&cls, "takeFrame", "()[B", &[])?
+                    .l()?;
+                if a.is_null() {
+                    return Ok(None);
+                }
+                Ok(Some(env.convert_byte_array(JByteArray::from(a))?))
+            })
+            .ok()
+            .flatten()?;
+        let size = text_call(phone, "a frame couldn't be read", "frameSize")?;
+        let p: Vec<usize> = size.split(' ').filter_map(|x| x.parse().ok()).collect();
+        let (w, h, turn) = (*p.first()?, *p.get(1)?, *p.get(2)? as u32);
+        (w * h == bytes.len()).then_some(Frame {
+            w,
+            h,
+            luma: bytes,
+            turn,
+        })
+    }
+
+    /// What the phone's cameras can do.
+    pub fn facts(phone: &Phone) -> Facts {
+        phone
+            .with("the camera's facts couldn't be read", |env, c| {
+                let cls = class(env, c, CAMERA)?;
+                let s = env
+                    .call_static_method(
+                        &cls,
+                        "facts",
+                        "(Landroid/content/Context;)Ljava/lang/String;",
+                        &[JValue::Object(c)],
+                    )?
+                    .l()?;
+                let s: String = env.get_string(&JString::from(s))?.into();
+                Ok(Facts::from_json(&s))
+            })
+            .unwrap_or_default()
+    }
+
+    /// The phone maker's modes on the back camera ("night", "portrait"), once a camera has opened with one asked.
+    pub fn own_modes(phone: &Phone) -> Vec<String> {
+        text_call(phone, "the phone's modes couldn't be read", "ownModes")
+            .map(|s| {
+                s.split(' ')
+                    .filter(|x| !x.is_empty())
+                    .map(str::to_string)
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    fn ctx_text_call(
+        phone: &Phone,
+        what: &str,
+        method: &str,
+        sig: &str,
+        texts: &[&str],
+    ) -> Result<Option<String>, String> {
+        phone.with(what, |env, c| {
+            let cls = class(env, c, CAMERA)?;
+            let mut held: Vec<JObject<'_>> = Vec::new();
+            for t in texts {
+                held.push(env.new_string(t)?.into());
+            }
+            let mut args: Vec<JValue<'_, '_>> = vec![JValue::Object(c)];
+            for h in &held {
+                args.push(JValue::Object(h));
+            }
+            let r = env.call_static_method(&cls, method, sig, &args)?.l()?;
+            if r.is_null() {
+                return Ok(None);
+            }
+            let s: String = env.get_string(&JString::from(r))?.into();
+            Ok(Some(s))
+        })
+    }
+
+    /// Saves a finished file into DCIM/Camera, or the chosen folder (`tree`, "" for none): its address.
+    pub fn save(phone: &Phone, path: &str, name: &str, mime: &str, tree: &str) -> Option<String> {
+        ctx_text_call(
+            phone,
+            "the picture couldn't be saved",
+            "save",
+            "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+            &[path, name, mime, tree],
+        )
+        .ok()
+        .flatten()
+    }
+
+    /// Whether a chosen folder is still ours to write to.
+    pub fn folder_ok(phone: &Phone, tree: &str) -> bool {
+        phone
+            .with("the folder couldn't be checked", |env, c| {
+                let cls = class(env, c, CAMERA)?;
+                let t = env.new_string(tree)?;
+                env.call_static_method(
+                    &cls,
+                    "folderOk",
+                    "(Landroid/content/Context;Ljava/lang/String;)Z",
+                    &[JValue::Object(c), JValue::Object(&t)],
+                )?
+                .z()
+            })
+            .unwrap_or(false)
+    }
+
+    /// Copies a saved picture's bytes into `path`: how many, or None.
+    pub fn copy_out(phone: &Phone, uri: &str, path: &str) -> Option<u64> {
+        phone
+            .with("the picture couldn't be copied", |env, c| {
+                let cls = class(env, c, CAMERA)?;
+                let u = env.new_string(uri)?;
+                let p = env.new_string(path)?;
+                env.call_static_method(
+                    &cls,
+                    "copyOut",
+                    "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)J",
+                    &[JValue::Object(c), JValue::Object(&u), JValue::Object(&p)],
+                )?
+                .j()
+            })
+            .ok()
+            .and_then(|n| u64::try_from(n).ok())
+    }
+
+    /// Takes a saved picture out of the camera folder.
+    pub fn delete(phone: &Phone, uri: &str) -> bool {
+        phone
+            .with("the picture couldn't be deleted", |env, c| {
+                let cls = class(env, c, CAMERA)?;
+                let u = env.new_string(uri)?;
+                env.call_static_method(
+                    &cls,
+                    "delete",
+                    "(Landroid/content/Context;Ljava/lang/String;)Z",
+                    &[JValue::Object(c), JValue::Object(&u)],
+                )?
+                .z()
+            })
+            .unwrap_or(false)
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lines_read_as_the_java_writes_them() {
+        assert_eq!(Event::from_line("open"), Some(Event::Opened));
+        assert_eq!(
+            Event::from_line("video-saved content://media/1"),
+            Some(Event::VideoSaved("content://media/1".into()))
+        );
+        assert_eq!(Event::from_line("turned 90"), Some(Event::Turned(90)));
+        assert_eq!(Event::from_line("turned 45"), None);
+        assert_eq!(Event::from_line("photo"), None);
+        assert_eq!(Event::from_line("video-time x"), None);
+        assert_eq!(faces_from("2 500"), Some((2, Some(0.5))));
+        assert_eq!(faces_from("0 -1"), Some((0, None)));
+        assert_eq!(faces_from("-1 -1"), None);
+    }
+
+    #[test]
+    fn frames_turn_upright() {
+        // 3 wide, 2 high: 1 2 3 / 4 5 6
+        let f = Frame {
+            w: 3,
+            h: 2,
+            luma: vec![1, 2, 3, 4, 5, 6],
+            turn: 90,
+        };
+        let u = f.upright();
+        assert_eq!((u.w, u.h), (2, 3));
+        assert_eq!(u.luma, vec![4, 1, 5, 2, 6, 3]);
+        let half = Frame {
+            turn: 180,
+            ..f.clone()
+        }
+        .upright();
+        assert_eq!(half.luma, vec![6, 5, 4, 3, 2, 1]);
+        let back = Frame {
+            turn: 270,
+            ..f.clone()
+        }
+        .upright();
+        assert_eq!(back.luma, vec![3, 6, 2, 5, 1, 4]);
+        let bad = Frame {
+            w: 9,
+            h: 9,
+            luma: vec![1],
+            turn: 90,
+        };
+        assert_eq!(bad.upright(), bad);
+    }
+
+    #[test]
+    fn facts_with_two_cameras() {
+        let f = Facts::from_json(
+            r#"{"sdk":36,"cameras":[{"id":"0","facing":"back","focal":6.8,"sensor_w":9.8,"sensor_h":7.3,"raw":true,
+            "videos":["4k","1080p"],"slow":[120,240],"zoom_min":0.5,"zoom_max":20,"iso_min":50,"iso_max":6400,
+            "shutter_min":10000,"shutter_max":1000000000},{"id":"1","facing":"front"}]}"#,
+        );
+        let b = f.back().unwrap();
+        assert!(b.raw && !b.manual);
+        assert_eq!(b.slow, vec![120, 240]);
+        assert_eq!(b.zoom, (0.5, 20.0));
+        assert_eq!(f.front().unwrap().id, "1");
+        assert_eq!(f.front().unwrap().zoom, (0.1, 1.0));
+    }
+}

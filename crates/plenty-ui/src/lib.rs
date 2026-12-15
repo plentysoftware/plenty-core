@@ -11,6 +11,7 @@
 /// The Plenty Core version this app is built with (About shows it under the app's own version).
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+pub mod action_card;
 pub mod actions;
 pub mod arrange;
 pub mod bin;
@@ -34,6 +35,7 @@ pub mod picker;
 pub mod picture;
 pub mod protect;
 pub mod qr;
+pub mod quick;
 pub mod receipts;
 pub mod region;
 pub mod scan;

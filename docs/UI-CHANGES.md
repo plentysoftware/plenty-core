@@ -10,6 +10,7 @@ Plenty Core's screens (`plenty-ui`) follow the Plenty Software Standard 2.4.0 an
 
 | Date | What | Why | Where |
 |---|---|---|---|
+| 15 Dec 2026 (`camera-core`) | `QuickPanel` (a panel rising from the bottom: title and ✕, chip rows, switch rows, a link; two thirds high at most; closes on ✕, Back or a tap above) and `ActionCard` (kind in the accent, big and small lines, a warning box, the first button filled unless there's a warning, ✕), with `plenty_ui::quick` and `plenty_ui::action_card`; `PlentyWindow.see-through`; Make it yours shows Widget style only when the app has a home-screen widget (`has_home_widget`) | Plenty Camera handover §12 #1, #2, #3, #4 | Standard §5.3 and §6: the quick panel and the action card as shared building blocks; §5.6: Widget style only with a widget |
 | 20261214 | Help and About gains a last row, **Plenty Software** (the Plenty Software logo in its own colours), opening plentysoftware.org (0.11.1) | Declan: so people can find the other Plenty apps | `settings.rs` main page, `actions.rs` `plenty_software` |
 | 13 Dec | **Back** goes back a page or closes a dialog; on the main screen it closes the app | As today's apps | `PlentyWindow` |
 | 13 Dec | **Messages show over Settings pages** ("Saved", "Paired with…") | Today's toasts show over any page | `SettingsPage` |

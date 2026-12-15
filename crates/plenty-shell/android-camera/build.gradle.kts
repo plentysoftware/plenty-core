@@ -1,0 +1,30 @@
+// plenty-shell's camera (Plenty Camera handover §11 and §12 #3; Declan's yes, 14 December 2026): the live picture
+// under the app's Rust screen, photos, video, the torch, zoom, focus, Pro's manual controls, the phone maker's modes
+// and frames handed to Rust, on CameraX. Its own library so only apps that use the camera carry CameraX. Each call
+// hands straight to the app's Rust; no logic here (docs/SHELL.md "The camera").
+plugins { id("com.android.library") }
+
+android {
+    namespace = "org.plentysoftware.shell.camera"
+    compileSdk = 36
+    defaultConfig {
+        minSdk = 26
+        consumerProguardFiles("consumer-rules.pro")
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // the same CameraX Plenty Camera 0.3.3 used (its gradle/libs.versions.toml)
+    val camerax = "1.5.1"
+    implementation("androidx.camera:camera-core:$camerax")
+    implementation("androidx.camera:camera-camera2:$camerax")
+    implementation("androidx.camera:camera-lifecycle:$camerax")
+    implementation("androidx.camera:camera-view:$camerax")
+    implementation("androidx.camera:camera-video:$camerax")
+    implementation("androidx.camera:camera-extensions:$camerax")
+    implementation("androidx.core:core:1.18.0")
+}

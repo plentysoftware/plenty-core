@@ -1,15 +1,15 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, QuickPanel, QuickRowData, ActionCard } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
-export { PlentyTheme, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile, ReceiptTileData, MdBlock, GroupedItem }
+export { PlentyTheme, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile, ReceiptTileData, MdBlock, GroupedItem, QuickRowData }
 
 export struct Thing { name: string, line: string }
 
 export component SampleWindow inherits PlentyWindow {
     title: "Plenty sample";
     // Back: a dialog first, then the page (Settings goes back a page at a time)
-    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
+    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 28 ? 1 : 0) + (root.screen == 28 && root.cp-panel ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
     go-back => {
         if (root.menu-open) { root.menu-open = false; }
         else if (root.dialog == 8) { root.dialog = 0; root.check-answer(false); }
@@ -26,6 +26,7 @@ export component SampleWindow inherits PlentyWindow {
         else if (root.screen == 17 || root.screen == 18 || root.screen == 19) { root.screen = 16; }
         else if (root.screen == 21 || root.screen == 22) { root.screen = 20; }
         else if (root.screen == 24 && root.rp-menu) { root.rp-menu = false; }
+        else if (root.screen == 28 && root.cp-panel) { root.cp-panel = false; }
         else if (root.screen == 23 && root.nt-menu) { root.nt-menu = false; }
         else if (root.screen == 23 && root.nt-finding) { root.nt-finding = false; root.nt-find(""); }
         else if (root.screen == 23 && root.nt-formatted) { root.nt-show(false); }
@@ -233,6 +234,23 @@ export component SampleWindow inherits PlentyWindow {
 
     // Recipes' pieces (screen 24, from Settings › Sample checks): a recipe page read with plenty-web, the volume keys
     // handed to a screen, a long job with its progress notification and Stop, the new icons, the + with a menu above
+    // 28: Camera pieces (camera-core)
+    in-out property <bool> cp-panel;
+    in property <string> cp-title;
+    in property <[QuickRowData]> cp-rows;
+    in property <string> cp-link;
+    in property <string> cp-kind;
+    in property <string> cp-big;
+    in property <string> cp-small;
+    in property <string> cp-warning;
+    in property <[string]> cp-buttons;
+    in property <string> cp-read;
+    in property <string> cp-said;
+    callback cp-chip(int, int);
+    callback cp-switched(int);
+    callback cp-warn();
+    callback cp-pressed(int);
+    callback cp-read-code();
     in property <string> rp-web;
     in-out property <bool> rp-keys-on;
     in property <string> rp-key;
@@ -530,6 +548,37 @@ export component SampleWindow inherits PlentyWindow {
                     if root.bg-message != "": Text { text: root.bg-message; color: PlentyTheme.quiet; wrap: word-wrap; }
                 }
             }
+        }
+    }
+    if root.screen == 28: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar { title: "Camera pieces"; back: true; go-back => { root.screen = 1; } }
+            ScrollView {
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+                    alignment: start;
+                    SectionTitle { text: "The quick panel"; }
+                    Button { label: "Open the quick panel"; clicked => { root.cp-panel = true; } }
+                    SectionTitle { text: "The action card"; }
+                    ActionCard { kind: root.cp-kind; big: root.cp-big; small: root.cp-small; warning: root.cp-warning; buttons: root.cp-buttons; pressed(i) => { root.cp-pressed(i); } closed => { root.cp-pressed(-1); } }
+                    Button { label: "Warning on or off"; clicked => { root.cp-warn(); } }
+                    if root.cp-said != "": Text { text: root.cp-said; color: PlentyTheme.quiet; }
+                    SectionTitle { text: "Reading codes (plenty-codes)"; }
+                    Button { label: "Read a made-up QR code"; clicked => { root.cp-read-code(); } }
+                    if root.cp-read != "": Text { text: root.cp-read; color: PlentyTheme.text; wrap: word-wrap; }
+                }
+            }
+        }
+        if root.cp-panel: QuickPanel {
+            title: root.cp-title;
+            rows: root.cp-rows;
+            link: root.cp-link;
+            chip(r, c) => { root.cp-chip(r, c); }
+            switched(r) => { root.cp-switched(r); }
+            link-tapped => { root.cp-panel = false; }
+            closed => { root.cp-panel = false; }
         }
     }
     if root.screen == 24: Rectangle {
