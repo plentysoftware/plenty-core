@@ -72,6 +72,10 @@ pub mod job;
 /// the wallpaper and a video player (Plenty Gallery).
 pub mod media;
 
+/// Answering another app that asked for files (choose one or more, make one, a ringtone): what it asked, and
+/// handing files back (Plenty Files, Plenty Gallery).
+pub mod reply;
+
 /// What the shell needs from Android, in Rust, through JNI.
 #[cfg(target_os = "android")]
 pub mod android;
