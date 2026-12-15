@@ -423,4 +423,93 @@ public class PlentyMedia extends MediaBrowserService {
             send(c, "bluetooth", name, (on ? 1 : 0) | (car ? 2 : 0));
         }
     }
+
+    /** Another family app (Plenty Clock) asks for music to play now: its intent's "play" (what to play, "stop" or
+     *  "pause" to pause for a snooze) and "fade_seconds" go to Rust (event "wake"), and it finishes straight away,
+     *  OK when something will play. The app subclasses this under its old activity name and declares it with the
+     *  family's signature permission. No logic here. */
+    public static class Wake extends android.app.Activity {
+        @Override
+        protected void onCreate(Bundle saved) {
+            super.onCreate(saved);
+            if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
+            Intent i = getIntent();
+            String what = i == null ? null : i.getStringExtra("play");
+            int fade = i == null ? 30 : i.getIntExtra("fade_seconds", 30);
+            final String w = what == null ? "liked" : what;
+            final android.content.Context app = getApplicationContext();
+            new Thread(() -> {
+                final String a = send(app, "wake", w, fade);
+                runOnUiThread(() -> {
+                    setResult(a != null ? RESULT_OK : RESULT_CANCELED);
+                    finish();
+                });
+            }, "plenty-wake").start();
+        }
+    }
+
+    /** Another family app (Plenty Clock) asks what an alarm should wake you up to: Rust gives the choices (event
+     *  "wake_choices": a JSON array of [value, title, line]), shown in Android's own list dialog; the one picked goes
+     *  back as "play" and "name". No logic here. */
+    public static class WakePick extends android.app.Activity {
+        @Override
+        protected void onCreate(Bundle saved) {
+            super.onCreate(saved);
+            final android.content.Context app = getApplicationContext();
+            new Thread(() -> {
+                final String a = send(app, "wake_choices", "", 0);
+                runOnUiThread(() -> show(a));
+            }, "plenty-wake-pick").start();
+        }
+
+        private void show(String answer) {
+            final List<String> values = new ArrayList<>();
+            final List<String> titles = new ArrayList<>();
+            List<CharSequence> rows = new ArrayList<>();
+            String heading = "Wake up to";
+            try {
+                JSONArray arr = new JSONArray(answer == null ? "[]" : answer);
+                for (int n = 0; n < arr.length(); n++) {
+                    JSONArray r = arr.getJSONArray(n);
+                    if (r.getString(0).isEmpty()) { heading = r.getString(1); continue; }
+                    values.add(r.getString(0));
+                    titles.add(r.getString(1));
+                    String line = r.optString(2, "");
+                    rows.add(line.isEmpty() ? r.getString(1) : r.getString(1) + "\n" + line);
+                }
+            } catch (Exception e) {
+                // nothing to pick from
+            }
+            if (values.isEmpty()) {
+                setResult(RESULT_CANCELED);
+                finish();
+                return;
+            }
+            android.app.AlertDialog d = new android.app.AlertDialog.Builder(this)
+                .setTitle(heading)
+                .setItems(rows.toArray(new CharSequence[0]), (dlg, which) -> {
+                    setResult(RESULT_OK, new Intent().putExtra("play", values.get(which)).putExtra("name", titles.get(which)));
+                    finish();
+                })
+                .setOnCancelListener(x -> {
+                    setResult(RESULT_CANCELED);
+                    finish();
+                })
+                .create();
+            d.show();
+        }
+    }
+
+    /** Another family app (Plenty Clock) says an alarm playing music was snoozed: event "wake_pause" to Rust. */
+    public static class WakePause extends BroadcastReceiver {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            final PendingResult r = goAsync();
+            final Context app = c.getApplicationContext();
+            new Thread(() -> {
+                send(app, "wake_pause", "", 0);
+                r.finish();
+            }, "plenty-wake-pause").start();
+        }
+    }
 }

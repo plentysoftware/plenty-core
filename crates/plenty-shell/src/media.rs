@@ -84,6 +84,20 @@ pub enum Event {
     },
     /// The service started or stopped.
     Service(bool),
+    /// Another family app (Plenty Clock's alarm) asks for music now: what to play (the app's own value from
+    /// [`Event::WakeChoices`]; "stop" or "pause" pause for a snooze) and how many seconds it fades in. Answer
+    /// `Some` when something will play.
+    Wake {
+        /// What to play.
+        what: String,
+        /// Fade-in seconds (0 to 600).
+        fade: i64,
+    },
+    /// Plenty Clock's alarm was snoozed: pause.
+    WakePause,
+    /// Plenty Clock asks what an alarm can wake you up to: answer a JSON array of `[value, title, line]` (a first
+    /// row with an empty value is the list's heading).
+    WakeChoices,
 }
 
 impl Event {
@@ -111,6 +125,12 @@ impl Event {
                 car: n & 2 != 0,
             },
             "service" => Event::Service(arg == "started"),
+            "wake" => Event::Wake {
+                what: arg.into(),
+                fade: n.clamp(0, 600),
+            },
+            "wake_pause" => Event::WakePause,
+            "wake_choices" => Event::WakeChoices,
             _ => return None,
         })
     }
@@ -311,6 +331,25 @@ pub fn none<T>(_event: &Event, _phone: &T) -> Option<String> {
 #[allow(clippy::unwrap_used, clippy::indexing_slicing)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plenty_clocks_wake_hooks() {
+        assert_eq!(
+            Event::from_parts("wake", "playlist:s|p", 9_000),
+            Some(Event::Wake {
+                what: "playlist:s|p".into(),
+                fade: 600
+            })
+        );
+        assert_eq!(
+            Event::from_parts("wake_pause", "", 0),
+            Some(Event::WakePause)
+        );
+        assert_eq!(
+            Event::from_parts("wake_choices", "", 0),
+            Some(Event::WakeChoices)
+        );
+    }
 
     #[test]
     fn events_from_the_phone() {
