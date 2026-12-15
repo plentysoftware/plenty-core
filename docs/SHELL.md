@@ -423,7 +423,7 @@ photo).
 | Call | What Android does | Why it can't be plain Rust |
 |---|---|---|
 | `screen::volume_keys(phone, on)`, `screen::take_volume_key(phone)` | `PlentyActivity.dispatchKeyEvent` queues each volume-key press (up or down, repeats left out, at most 32 waiting) for the screen's Rust while a screen asks for them and nothing rings; the volume isn't changed. While something rings the keys stay the ringing's (they quieten it, as always). Rust reads the presses from a short timer | Only the activity sees key presses |
-| `job::show(phone, progress)`, `job::stop_asked(phone)`, `job::finish(phone)` | `PlentyJob`, a foreground service (special use on Android 14 and newer) showing the app's title, words and a progress bar with **Stop**; Stop only sets a flag the app's Rust reads between steps. The work is the app's Rust on its own thread; the service keeps the process going with the app in the background | Services are Java classes Android starts |
+| `job::show(phone, progress)`, `job::stop_asked(phone)`, `job::finish(phone)` | `PlentyJob`, a foreground service (special use on Android 14 and newer) showing the app's title, words and a progress bar with **Stop**; Stop only sets a flag the app's Rust reads between steps. The work is the app's Rust on its own thread; the service keeps the process going with the app in the background. `finish` reaches the service as a command after the last progress (not `stopService`), so a job that ends straight after a progress can't stop the service before it's in the foreground (that closed the app) | Services are Java classes Android starts |
 
 **What an app adds to its manifest for a long job** (Plenty Recipes' scanning; Voice Recorder's transcription later):
 

@@ -23,6 +23,7 @@ public class PlentyJob extends Service {
     static final int NOTE = 0x504c4a;
     static final String SHOW = "org.plentysoftware.shell.JOB_SHOW";
     static final String STOP = "org.plentysoftware.shell.JOB_STOP";
+    static final String FINISH = "org.plentysoftware.shell.JOB_FINISH";
     /** Android 14's special-use type (ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE). */
     static final int SPECIAL_USE = 0x40000000;
 
@@ -48,12 +49,24 @@ public class PlentyJob extends Service {
         return stopAsked;
     }
 
+    /**
+     * The job is done. It goes to the service as a command after the last progress, not as stopService: stopped while
+     * Android still waits for a just-started service to reach the foreground, the app was closed
+     * (ForegroundServiceDidNotStartInTimeException, Recipes' part 3 on the Pixel: a scan's last page).
+     */
     public static void finish(Context c) {
+        if (!running) return;
         running = false;
+        Intent i = new Intent(FINISH).setComponent(PlentyParts.find(c, PlentyJob.class, PlentyParts.SERVICE));
         try {
-            c.stopService(new Intent().setComponent(PlentyParts.find(c, PlentyJob.class, PlentyParts.SERVICE)));
+            c.startService(i);
         } catch (Throwable t) {
-            Log.w(TAG, "the job couldn't be finished", t);
+            // Android refused the command (the app in the background): stop it outright
+            try {
+                c.stopService(new Intent().setComponent(PlentyParts.find(c, PlentyJob.class, PlentyParts.SERVICE)));
+            } catch (Throwable t2) {
+                Log.w(TAG, "the job couldn't be finished", t2);
+            }
         }
     }
 
@@ -68,6 +81,18 @@ public class PlentyJob extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && STOP.equals(intent.getAction())) {
             stopAsked = true;
+            return START_NOT_STICKY;
+        }
+        if (intent != null && FINISH.equals(intent.getAction())) {
+            // after the progress that started it (commands come in order), so it was in the foreground
+            if (!running) {
+                try {
+                    stopForeground(STOP_FOREGROUND_REMOVE);
+                } catch (Throwable ignored) {
+                    // never got there
+                }
+                stopSelf();
+            }
             return START_NOT_STICKY;
         }
         JSONObject p;
