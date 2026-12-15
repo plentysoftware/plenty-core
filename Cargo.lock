@@ -1493,6 +1493,7 @@ dependencies = [
 name = "plenty-transcribe"
 version = "0.19.0"
 dependencies = [
+ "plenty-audio",
  "plenty-sync",
  "sha2",
  "thiserror 2.0.21",
