@@ -232,12 +232,18 @@ pub fn show_at(
 ) -> Result<(), String> {
     let mut notice = Notice::from(note);
     notice.open = tap.unwrap_or_default().to_string();
-    show_with(phone, &notice, opens, true)
+    show_with(phone, &notice, opens, true, None)
 }
 
 /// Shows a [`Notice`].
 pub fn show_notice(phone: &Phone, note: &Notice) -> Result<(), String> {
-    show_with(phone, note, &[], false)
+    show_with(phone, note, &[], false, None)
+}
+
+/// Shows a [`Notice`] with a progress bar, `done` of `total` (Plenty Music's downloads: "Downloading 12 of 40").
+/// `total` 0 shows a bar that only moves (how much is left isn't known).
+pub fn show_progress(phone: &Phone, note: &Notice, done: i32, total: i32) -> Result<(), String> {
+    show_with(phone, note, &[], false, Some((done.max(0), total.max(0))))
 }
 
 /// Shows a [`Notice`] with `opens` buttons (see [`show_at`]); with `fresh`, a tap at a place opens the app afresh
@@ -247,6 +253,7 @@ fn show_with(
     note: &Notice,
     opens: &[(&str, &str)],
     fresh: bool,
+    progress: Option<(i32, i32)>,
 ) -> Result<(), String> {
     let sdk = crate::phone::sdk(phone);
     phone.with("the notification couldn't be shown", |env, c| {
@@ -278,6 +285,9 @@ fn show_with(
             if down && sdk >= 24 {
                 env.call_method(&b, "setChronometerCountDown", format!("(Z){ret}"), &[JValue::Bool(1)])?;
             }
+        }
+        if let Some((done, total)) = progress {
+            env.call_method(&b, "setProgress", format!("(IIZ){ret}"), &[JValue::Int(total), JValue::Int(done.min(total)), JValue::Bool(u8::from(total == 0))])?;
         }
         if note.timeout_ms > 0 {
             env.call_method(&b, "setTimeoutAfter", format!("(J){ret}"), &[JValue::Long(note.timeout_ms)])?;
