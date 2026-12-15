@@ -1,13 +1,12 @@
-# Plenty Core 0.17.0 (beta)
+# Plenty Core 0.18.0 (beta)
 
-Plenty Budget's pieces, shared by the family.
+Plenty Notes' pieces, shared by the family.
 
-- **Reading text in pictures** (plenty-ocr): on the phone, in pure Rust (ocrs), with nothing sent anywhere. The models are fetched by `tools/ocr-models.sh` and pinned by SHA-256. They are CC BY-SA 4.0 (from the HierText dataset) and credited as their author asks. First used by Budget's receipts; Recipes and Camera come next.
-- **First open's setup steps:** StepScreen, radio cards, a tick-box list and "Write your own". First open can draw an app's full-colour icon whole (`whole-icon`).
-- **Money and charts:** the period switcher, a donut chart and bar rows with spoken summaries, a chart palette with 3:1 contrast, a progress bar (also in widgets).
-- **Settings:** a colour swatch picker, a time row, and rows whose wrapped second line no longer overlaps the next row.
-- **Icons:** account, goal, export.
-- **Backups:** `plenty_backup::csv`, the shared formula guard and quoting for spreadsheet exports (Standard §4.4). `files::asset` reads files shipped in the app.
-- `PlentyWindow::take-back-focus()`, so a screen change that keeps Back's depth doesn't leave focus in an old text box.
+- **Writing with formatting** (plenty_ui::markdown): the Markdown editor with the 13 formatting tools working on the selection, the formatted view (headings, lists, tick boxes you can tap, links, photos in place, tables), Find, and FormatRow, MarkdownEditor, MarkdownView, FindBar and GroupedMenu (the grouped ⋮ menu with Sort by and Show as).
+- **Locked notes** (plenty_crypto::notelock): the `plenty-lock v1` format and sealed files exactly as Plenty Notes 0.20.4 wrote them (AES-GCM, PBKDF2-SHA256), checked against 0.20.4's own code.
+- **Picked folders** (plenty_store::tree, DirTree, and the shell's DocTree through Android's document provider), with a check that the folder can be written.
+- **Printing and A4 PDFs** (plenty_shell::print, plenty_pdf::document: a note on A4 pages with photos and page numbers).
+- The screen turning off (`screen::listen_off`, `off_count`), a share's subject (`widget::opened_subject`), back to the home screen after a widget's setup (`widget::done_setting_up`), and search boxes that take the focus (`search-focus`).
+- **A fix for every app with a help page:** Help opened a page that doesn't exist; it now opens the app's help page.
 
-Everything in 0.16.1 still holds.
+Everything in 0.17.0 still holds.
