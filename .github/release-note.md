@@ -1,5 +1,11 @@
-# Plenty Core 0.19.1 (beta)
+# Plenty Core 0.20.0 (beta)
 
-**About shows both versions:** **App version** (the app's own) and, under it, **Core version** (the Plenty Core it's built on). Tap either to copy it. Send feedback's details now include the Plenty Core version too, so a report says exactly what someone is running.
+Plenty Plants' pieces, shared by the family.
 
-Each app picks this up the next time it's updated. Everything in 0.19.0 still holds.
+- **Recognising things in pictures on the phone** (plenty-ml, a new crate): an image classifier on the rten runtime, with the model pinned by SHA-256 and photos shrunk exactly as the model was trained. First used by Plants to identify plants.
+- **Readings over time** (`chart::over_time`, LineChart): fitted to the width, and read aloud reading by reading.
+- **Switch to with homes:** ModePicker tiles take a second line, with a row under the grid.
+- **Pages laid out by hand** (`plenty_pdf::sheet`): text, photos, lines, boxes, QR squares and a label grid, for pot labels and reports.
+- **The light sensor** (sensor, PlentySensor), for a light meter.
+
+Everything in 0.19.1 still holds.

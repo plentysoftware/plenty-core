@@ -474,10 +474,149 @@ pub fn bar_spoken(name: &str, value: &str, percent: i64) -> String {
     )
 }
 
+/// One reading on a chart over time (Plants' progress: a plant's height on a day).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Reading {
+    /// When (any steady number: milliseconds, days), oldest first.
+    pub at: f64,
+    /// The reading.
+    pub value: f64,
+    /// The reading in words ("82 cm").
+    pub text: String,
+    /// When in words ("2 December").
+    pub when: String,
+}
+
+/// A chart of readings over time, worked out to fit its width (`LineChart`): the line and its dots in a 100 × 100 box
+/// (x from the first reading to the last; the values padded a tenth above and below, a flat line in the middle), the
+/// marks along the bottom (months, at their x), the lowest and highest readings' words, and what a screen reader hears.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct OverTime {
+    /// The line's drawing commands ("" with no reading).
+    pub line: String,
+    /// Each reading's dot (x, y, its words).
+    pub dots: Vec<Mark>,
+    /// The marks along the bottom that fall inside the chart.
+    pub ticks: Vec<Mark>,
+    /// The highest reading's words (top left).
+    pub high: String,
+    /// The lowest reading's words (bottom left).
+    pub low: String,
+    /// "Height: 58 cm on 1 June, 82 cm on 2 December."
+    pub spoken: String,
+}
+
+/// Works out a chart over time. `ticks` are (when, words) for the bottom, such as each month's first day.
+///
+/// ```
+/// use plenty_ui::chart::{over_time, Reading};
+/// let r = |at: f64, v: f64, when: &str| Reading { at, value: v, text: format!("{v} cm"), when: when.into() };
+/// let c = over_time("Height", &[r(0.0, 58.0, "1 June"), r(10.0, 82.0, "2 December")], &[(5.0, "Sep".into())]);
+/// assert_eq!(c.line, "M 0.00 90.00 L 100.00 10.00");
+/// assert_eq!(c.ticks[0].x, 50.0);
+/// assert_eq!(c.spoken, "Height: 58 cm on 1 June, 82 cm on 2 December.");
+/// ```
+pub fn over_time(name: &str, readings: &[Reading], ticks: &[(f64, String)]) -> OverTime {
+    let mut out = OverTime::default();
+    let pts: Vec<&Reading> = readings
+        .iter()
+        .filter(|r| r.at.is_finite() && r.value.is_finite())
+        .collect();
+    let (Some(first), Some(last)) = (pts.first(), pts.last()) else {
+        out.spoken = fill("plenty_core_chart_empty", &[name]);
+        return out;
+    };
+    let (t0, t1) = (first.at, last.at);
+    let lo = pts.iter().map(|r| r.value).fold(f64::INFINITY, f64::min);
+    let hi = pts
+        .iter()
+        .map(|r| r.value)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let x = |t: f64| {
+        if t1 > t0 {
+            (t - t0) / (t1 - t0) * 100.0
+        } else {
+            50.0
+        }
+    };
+    let y = |v: f64| {
+        if hi > lo {
+            90.0 - (v - lo) / (hi - lo) * 80.0
+        } else {
+            50.0
+        }
+    };
+    let mut line = String::new();
+    for (i, r) in pts.iter().enumerate() {
+        let (px, py) = (x(r.at), y(r.value));
+        if !line.is_empty() {
+            line.push(' ');
+        }
+        line.push_str(&format!(
+            "{} {px:.2} {py:.2}",
+            if i == 0 { "M" } else { "L" }
+        ));
+        out.dots.push(Mark {
+            x: px as f32,
+            y: py as f32,
+            text: r.text.clone(),
+        });
+    }
+    out.line = line;
+    out.ticks = ticks
+        .iter()
+        .filter(|(t, _)| *t >= t0 && *t <= t1 && t1 > t0)
+        .map(|(t, s)| Mark {
+            x: x(*t) as f32,
+            y: 100.0,
+            text: s.clone(),
+        })
+        .collect();
+    let words = |v: f64| {
+        pts.iter()
+            .find(|r| r.value == v)
+            .map(|r| r.text.clone())
+            .unwrap_or_default()
+    };
+    out.high = words(hi);
+    out.low = words(lo);
+    let each: Vec<String> = pts
+        .iter()
+        .map(|r| fill("plenty_core_chart_reading", &[&r.text, &r.when]))
+        .collect();
+    out.spoken = fill("plenty_core_chart_readings", &[name, &each.join(", ")]);
+    out
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn readings_over_time() {
+        let r = |at: f64, v: f64| Reading {
+            at,
+            value: v,
+            text: format!("{v}"),
+            when: format!("day {at}"),
+        };
+        let c = over_time(
+            "Leaves",
+            &[r(0.0, 9.0), r(5.0, 9.0), r(10.0, 14.0)],
+            &[(-1.0, "x".into()), (10.0, "Dec".into())],
+        );
+        assert_eq!(c.dots.len(), 3);
+        assert_eq!((c.dots[1].x, c.dots[1].y), (50.0, 90.0));
+        assert_eq!(c.ticks.len(), 1);
+        assert_eq!((c.high.as_str(), c.low.as_str()), ("14", "9"));
+        // one reading: a dot in the middle, no marks
+        let one = over_time("Height", &[r(3.0, 40.0)], &[(3.0, "Jun".into())]);
+        assert_eq!(one.line, "M 50.00 50.00");
+        assert!(one.ticks.is_empty());
+        assert_eq!(one.spoken, "Height: 40 on day 3.");
+        assert_eq!(over_time("Height", &[], &[]).line, "");
+    }
 
     fn hour(i: usize, v: Option<f64>, bar: f64) -> Point {
         let label = format!("{i}");
