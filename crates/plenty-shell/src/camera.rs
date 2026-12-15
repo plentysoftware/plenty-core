@@ -366,6 +366,20 @@ pub fn faces_from(line: &str) -> Option<(u32, Option<f32>)> {
     Some((n as u32, (0..=1000).contains(&x).then(|| x as f32 / 1000.0)))
 }
 
+/// Which way the phone points, from the shell's "azimuth pitch roll" (None before the first reading).
+///
+/// ```
+/// assert_eq!(plenty_shell::camera::pointing_from("10 -2.5 1"), Some((10.0, -2.5, 1.0)));
+/// assert_eq!(plenty_shell::camera::pointing_from("NaN NaN NaN"), None);
+/// ```
+pub fn pointing_from(line: &str) -> Option<(f32, f32, f32)> {
+    let v: Vec<f32> = line.split(' ').filter_map(|x| x.parse().ok()).collect();
+    match v.as_slice() {
+        [a, p, r] if a.is_finite() && p.is_finite() && r.is_finite() => Some((*a, *p, *r)),
+        _ => None,
+    }
+}
+
 #[cfg(target_os = "android")]
 pub use self::android::*;
 
@@ -467,8 +481,16 @@ mod android {
         )
     }
 
-    /// Takes a photo into `path` (an [`Event::Photo`] follows).
-    pub fn take(phone: &Phone, path: &str, flash: &str) -> Result<(), String> {
+    /// Takes a photo into `path` (an [`Event::Photo`] follows): mirrored as the screen showed it (selfies), with the
+    /// place when given.
+    pub fn take(
+        phone: &Phone,
+        path: &str,
+        flash: &str,
+        mirror: bool,
+        place: Option<(f64, f64)>,
+    ) -> Result<(), String> {
+        let (lat, lon) = place.unwrap_or((f64::NAN, f64::NAN));
         phone.with_screen("the photo couldn't be taken", |env, a| {
             let cls = class(env, a, CAMERA)?;
             let p = env.new_string(path)?;
@@ -476,11 +498,38 @@ mod android {
             env.call_static_method(
                 &cls,
                 "take",
-                "(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;)V",
-                &[JValue::Object(a), JValue::Object(&p), JValue::Object(&f)],
+                "(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;ZDD)V",
+                &[
+                    JValue::Object(a),
+                    JValue::Object(&p),
+                    JValue::Object(&f),
+                    JValue::Bool(u8::from(mirror)),
+                    JValue::Double(lat),
+                    JValue::Double(lon),
+                ],
             )?;
             Ok(())
         })
+    }
+
+    /// Starts or stops reading which way the phone points.
+    pub fn sense(phone: &Phone, on: bool) -> Result<(), String> {
+        phone.with("the phone's turn couldn't be read", |env, c| {
+            let cls = class(env, c, CAMERA)?;
+            env.call_static_method(
+                &cls,
+                "sense",
+                "(Landroid/content/Context;Z)V",
+                &[JValue::Object(c), JValue::Bool(u8::from(on))],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// Which way the phone points: (azimuth, pitch, roll) in degrees, once read.
+    pub fn pointing(phone: &Phone) -> Option<(f32, f32, f32)> {
+        text_call(phone, "the phone's turn couldn't be read", "pointing")
+            .and_then(|s| super::pointing_from(&s))
     }
 
     /// Starts filming: into DCIM/Camera as `name`, or into `path` when a folder was chosen.
@@ -734,6 +783,22 @@ mod android {
             })
             .ok()
             .and_then(|n| u64::try_from(n).ok())
+    }
+
+    /// Answers the app that asked for a photo or video with the file at `path` (empty: backed out), then closes.
+    pub fn answer(phone: &Phone, path: &str, saved: &str) -> Result<(), String> {
+        phone.with_screen("the answer couldn't be given", |env, a| {
+            let cls = class(env, a, CAMERA)?;
+            let p = env.new_string(path)?;
+            let s = env.new_string(saved)?;
+            env.call_static_method(
+                &cls,
+                "answer",
+                "(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;)V",
+                &[JValue::Object(a), JValue::Object(&p), JValue::Object(&s)],
+            )?;
+            Ok(())
+        })
     }
 
     /// Takes a saved picture out of the camera folder.
