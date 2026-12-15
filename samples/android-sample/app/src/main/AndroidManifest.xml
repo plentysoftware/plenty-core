@@ -18,6 +18,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -160,6 +161,12 @@
         <!-- reading aloud -->
         <service android:name="org.plentysoftware.shell.PlentySpeak" android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+        <!-- a long job with its progress notification and Stop (Recipes pieces) -->
+        <service android:name="org.plentysoftware.shell.PlentyJob" android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="A sample long job with its progress" />
+        </service>
         <!-- the screen saver: opens the sample at its nightstand place -->
         <service android:name="org.plentysoftware.shell.PlentyDream" android:exported="true"
             android:label="Plenty sample" android:permission="android.permission.BIND_DREAM_SERVICE">

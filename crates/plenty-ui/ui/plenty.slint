@@ -1838,18 +1838,22 @@ export component ShareSheet inherits Dialog {
 // One row of a ⋮ menu (the Kotlin PlentyListItem): its name, a line under it, a tick, red for the dangerous one.
 export struct MenuItem { title: string, line: string, ticked: bool, danger: bool }
 
-// The ⋮ menu (the Kotlin PlentyMenu.show): a rounded card in the card colour under the top bar's ⋮ button, with the
+// The ⋮ menu (the Kotlin PlentyMenu.show): a rounded card in the card colour under the top bar's ⋮ button (or above
+// the + with at-action), with the
 // page's text colour, following every Make it yours choice. Tapping a row closes the menu, then picked(i) runs it; a
 // tap outside (or Back, through the app's depth) closes it.
 export component PlentyMenu inherits Rectangle {
     in property <[MenuItem]> items;
+    // Plenty Core branch `recipes-core`: the menu opens above the + at the bottom right (MainAction), not under the
+    // top bar's ⋮ (Plenty Recipes' Books: New book, Scan a cookbook, Import a PDF book)
+    in property <bool> at-action;
     callback picked(int);
     callback closed();
     // the scrim catches a tap outside
     TouchArea { clicked => { root.closed(); } }
     card := Rectangle {
-        x: root.width - self.width - 8px;
-        y: PlentyTheme.inset-top + 56px;
+        x: root.width - self.width - (root.at-action ? 16px : 8px);
+        y: root.at-action ? root.height - self.height - PlentyTheme.inset-bottom - 16px - 64px - 12px : PlentyTheme.inset-top + 56px;
         width: min(root.width - 32px, 280px);
         height: rows.preferred-height;
         background: PlentyTheme.card;

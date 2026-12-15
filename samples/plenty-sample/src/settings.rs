@@ -326,6 +326,14 @@ impl State {
                             icon: None,
                         },
                         settings::Row::Action {
+                            title: "Recipes pieces".into(),
+                            info: None,
+                            id: "sample_recipes",
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
+                        settings::Row::Action {
                             title: "Share sheet".into(),
                             info: None,
                             id: "sample_share_sheet",

@@ -59,6 +59,9 @@ pub mod pdf;
 /// Launcher shortcuts with their own icons, and pinning one to the home screen.
 pub mod shortcut;
 
+/// A long job with a progress notification and Stop (a foreground service), the work in the app's Rust.
+pub mod job;
+
 /// What the shell needs from Android, in Rust, through JNI.
 #[cfg(target_os = "android")]
 pub mod android;
