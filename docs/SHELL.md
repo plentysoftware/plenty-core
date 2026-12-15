@@ -488,3 +488,21 @@ TensorFlow Lite on the same inputs. Not yet on the Pixel 9a (Settings › Sample
 sensor's readings (a lamp, a window, the dark), Switch to with homes and its row under the tiles, the chart with
 TalkBack, the labels and report PDFs through the share sheet.
 
+
+
+## Plenty Files' pieces (branch `files-core`, 16 December 2026)
+
+| Call | What it reaches | Why it isn't plain Rust |
+|---|---|---|
+| `storage::all_files_allowed`, `storage::ask_all_files` | Whether All files access is allowed (`Environment.isExternalStorageManager`, Android 11+; the storage permission before) and Android's page to allow it | Only Java reaches Android's settings and permission checks |
+| `storage::places` | The storage places mounted now (`StorageManager.getStorageVolumes`, `StatFs`, `StorageStatsManager`) as JSON; which is an SD card or a USB drive is plain Rust (`storage::read_places`, `is_usb`, tested) | Android's storage service is Java only |
+| `storage::scan` | Tells Android's media index files changed or went (`MediaScannerConnection`) | Java only |
+| `storage::open_page` | Android's storage settings (Eject safely), default apps, and "Clear temporary app files" (`StorageManager.ACTION_CLEAR_APP_CACHE`, Android 11+, needs All files access) | Android's own pages |
+| `storage::open`, `storage::install`, `storage::share` | Any file on the phone opened (VIEW or EDIT, with or without the chooser), installed (an APK) or shared, through `PlentyFiles` with the app's own `plenty_file_paths.xml` covering the phone's storage | Intents and content addresses are Java |
+
+Everything else Files needs is already here: `secret::Sealed` opens 0.20.4's sealed cloud passwords where they are
+(`plenty_files_secrets`), `biometric::unlock` for the safe folder, `shortcut::pin` for folder shortcuts, `pdf` for PDF
+pages, `print`, `job` for long copies with progress, `files::Pick` for pickers, `nearby::Wifi` for the multicast lock.
+
+**Checked on the computer only (16 December 2026):** `read_places` and `is_usb` (tests), the shell's Rust with Clippy.
+`PlentyStorage` is compiled by Check's `shell-java` job. Not yet on the Pixel 9a.
