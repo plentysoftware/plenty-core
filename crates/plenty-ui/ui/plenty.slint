@@ -57,6 +57,9 @@ export component IconButton inherits Rectangle {
 export component SearchBar inherits Rectangle {
     in property <string> hint;
     in-out property <string> text;
+    // the app raises it by one to put the cursor in the box (a "Search" shortcut on the home screen)
+    in property <int> focus-serial;
+    changed focus-serial => { input.focus(); }
     callback edited(string);
     height: PlentyTheme.touch;
     border-radius: self.height / 2;
@@ -386,6 +389,8 @@ export component TopBar inherits Rectangle {
     in property <bool> searchable;
     in property <string> search-hint: "Search";
     in-out property <string> search;
+    // raise by one to put the cursor in the search box
+    in property <int> search-focus;
     // the title opens "Switch to" (a ⏷ after it), as in apps that switch modes from their title
     in property <bool> switcher;
     in property <string> switcher-label: "Switch to";
@@ -485,7 +490,7 @@ export component TopBar inherits Rectangle {
         if root.searchable: HorizontalLayout {
             padding-left: 12px;
             padding-right: 12px;
-            SearchBar { hint: root.search-hint; text <=> root.search; edited(t) => { root.searched(t); } }
+            SearchBar { hint: root.search-hint; text <=> root.search; focus-serial: root.search-focus; edited(t) => { root.searched(t); } }
         }
         if root.chips.length > 0: chip-strip := Flickable {
             height: PlentyTheme.touch;
@@ -4395,6 +4400,8 @@ export component FindBar inherits Rectangle {
     background: PlentyTheme.bar;
     border-bottom-left-radius: PlentyTheme.bar-corner;
     border-bottom-right-radius: PlentyTheme.bar-corner;
+    // the box takes the focus (and the keyboard comes up) as find opens: typing went nowhere (the Notes Pixel check)
+    init => { box.focus(); }
     VerticalLayout {
         padding-top: PlentyTheme.inset-top;
         padding-bottom: 8px;
@@ -4423,7 +4430,7 @@ export component FindBar inherits Rectangle {
                 if root.query == "": Text { x: 12px; text: root.hint; color: PlentyTheme.on-bar; opacity: 0.7; font-size: 1.143rem; vertical-alignment: center; accessible-role: none; }
             }
             Text { text: root.count; color: PlentyTheme.on-bar; font-size: 1rem; vertical-alignment: center; accessible-role: AccessibleRole.text; accessible-live-region: polite; }
-            IconButton { icon: @image-url("icons/back.svg"); label: root.previous-label; clicked => { root.previous(); } }
+            IconButton { icon: @image-url("icons/chevron-back.svg"); label: root.previous-label; clicked => { root.previous(); } }
             IconButton { icon: @image-url("icons/chevron.svg"); label: root.next-label; clicked => { root.next(); } }
         }
     }
