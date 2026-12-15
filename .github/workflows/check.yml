@@ -21,6 +21,8 @@ jobs:
       # plenty-audio's MP3 (LAME, C) and plenty-transcribe's model download
       - run: cargo clippy -p plenty-audio --all-targets --all-features -- -D warnings
       - run: cargo test -p plenty-audio --all-features
+      - run: cargo clippy -p plenty-pdf --all-targets --features pages -- -D warnings
+      - run: cargo test -p plenty-pdf --features pages
       # plenty-ocr's scanner hook (plenty-ui) and its reading of the made-up receipts with the pinned models
       - run: cargo clippy -p plenty-ocr --all-targets --features scan -- -D warnings
       - name: The text reader on made-up receipts, with its pinned models
