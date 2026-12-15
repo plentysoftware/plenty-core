@@ -511,6 +511,23 @@ TalkBack, the labels and report PDFs through the share sheet.
 
 
 
+## Plenty Gallery's pieces (branch `gallery-core`, 16 December 2026)
+
+| Call | What it reaches | Why it isn't plain Rust |
+|---|---|---|
+| `media::list` | Every photo and video in Android's media index (`MediaStore.Files`, images and videos) as JSON; read and checked by plain Rust (`media::read_list`, tested) | The media index is Android's |
+| `media::thumbnail` | A small JPEG Android makes and keeps (`ContentResolver.loadThumbnail`, Android 10+; the old thumbnails before) | Android's thumbnail cache |
+| `media::picture` | A picture decoded by the phone (`ImageDecoder`, Android 9+; `BitmapFactory` before) to a size, upright; the pixels checked by plain Rust (`media::picture_from`, tested) | The phone's own decoders read HEIC, AVIF and the rest |
+| `media::save`, `media::scan` | A copy into Pictures or Movies through the media index (a name already there gets " (2)"); telling the index files changed | The media index is Android's |
+| `media::wallpaper` | `WallpaperManager` (home, lock or both) | Android's wallpaper service |
+| `media::free_space`, `media::unmetered` | Free room on the storage (`StatFs`); whether the connection is metered (`ConnectivityManager`) | Android's storage and network services |
+| `media::video_info`, `media::frame`, `media::trim` | A video's length, sound, turn and size, and one moment of it as a picture (`MediaMetadataRetriever`); a new MP4 from part of one, without its sound or turned (`MediaExtractor` and `MediaMuxer`: the samples copied, never encoded again, so the start moves back to the nearest key frame) | Android's media framework (the second pass, 16 December) |
+| `widget::WidgetView::photo` | A photo file on a widget, made small (`PlentyMedia.small`, `setImageViewBitmap`): Gallery's folder widget | Widgets are drawn only by Android |
+| `media::play`, `media::last_position` | A video full screen in `PlentyVideo` (Android's `VideoView` with its own controls; speed, looping, no sound, where to start) and where it stopped (-1: it couldn't be played). The app declares `org.plentysoftware.shell.PlentyVideo` in its manifest | Android's media player (family answer 48) |
+
+**Checked on the computer only (16 December 2026):** `read_list` and `picture_from` (tests), the shell's Rust with
+Clippy. `PlentyMedia` and `PlentyVideo` are compiled by Check's `shell-java` job. Not yet on the Pixel 9a.
+
 ## Plenty Files' pieces (branch `files-core`, 16 December 2026)
 
 | Call | What it reaches | Why it isn't plain Rust |

@@ -72,6 +72,10 @@ pub mod job;
 /// sharing any file (Plenty Files).
 pub mod storage;
 
+/// Photos and videos through Android's media index: the list, thumbnails, pictures decoded by the phone, saving,
+/// the wallpaper and a video player (Plenty Gallery).
+pub mod media;
+
 /// Answering another app that asked for files (choose one or more, make one, a ringtone): what it asked, and
 /// handing files back (Plenty Files, Plenty Gallery).
 pub mod reply;
