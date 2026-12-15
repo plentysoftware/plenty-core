@@ -23,6 +23,7 @@
 )]
 
 pub mod document;
+pub mod sheet;
 
 use pdf_writer::{Content, Filter, Finish, Name, Pdf, Rect, Ref, Str};
 

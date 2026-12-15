@@ -1896,7 +1896,8 @@ export component PlentyMenu inherits Rectangle {
 
 // The mode picker's pieces (plenty_ui::picker): a recent chip, a tile, and a line (a group's label, or a row of two).
 export struct PickerChip { id: string, name: string }
-export struct PickerTile { id: string, name: string, icon: image, on: bool }
+// `detail`: a second, quieter line under the name ("Canberra · 5 plants", Plants' homes; "" for none)
+export struct PickerTile { id: string, name: string, icon: image, on: bool, detail: string }
 export struct PickerLine { label: string, left: PickerTile, right: PickerTile, two: bool }
 
 component PickerTileView inherits Rectangle {
@@ -1912,7 +1913,7 @@ component PickerTileView inherits Rectangle {
     border-width: root.tile.on ? 2px : 0px;
     border-color: PlentyTheme.accent;
     accessible-role: button;
-    accessible-label: root.tile.name;
+    accessible-label: root.tile.detail == "" ? root.tile.name : root.tile.name + ", " + root.tile.detail;
     accessible-checkable: true;
     accessible-checked: root.tile.on;
     accessible-action-default => { root.picked(root.tile.id); }
@@ -1920,7 +1921,14 @@ component PickerTileView inherits Rectangle {
         padding: 14px;
         spacing: 12px;
         Image { source: root.tile.icon; colorize: PlentyTheme.text-accent; width: 24px; height: 24px; y: (parent.height - self.height) / 2; accessible-role: none; }
-        Text { text: root.tile.name; color: PlentyTheme.text; font-size: 1.143rem; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; accessible-role: none; }
+        if root.tile.detail == "": Text { text: root.tile.name; color: PlentyTheme.text; font-size: 1.143rem; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; accessible-role: none; }
+        if root.tile.detail != "": VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text { text: root.tile.name; color: PlentyTheme.text; font-size: 1.143rem; wrap: word-wrap; accessible-role: none; }
+            Text { text: root.tile.detail; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: none; }
+        }
         if root.tile.on: Image { source: @image-url("icons/check.svg"); colorize: PlentyTheme.text-accent; width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
     }
     TouchArea { clicked => { root.picked(root.tile.id); } }
@@ -1938,9 +1946,13 @@ export component ModePicker inherits Rectangle {
     in property <[PickerChip]> recent;
     in property <[PickerLine]> lines;
     in property <bool> nothing;
+    // a row under the tiles that opens a page (Plants' "Homes and spots · Add, rename or change homes"; "" for none)
+    in property <string> footer-title;
+    in property <string> footer-line;
     callback go-back();
     callback searched(string);
     callback picked(string);
+    callback footer();
     background: PlentyTheme.page;
     VerticalLayout {
         TopBar {
@@ -1975,6 +1987,27 @@ export component ModePicker inherits Rectangle {
                     }
                 }
                 if root.nothing: Text { text: root.nothing-label; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; }
+                if root.footer-title != "": Rectangle {
+                    min-height: max(PlentyTheme.touch + 8px, foot.preferred-height);
+                    border-radius: 16px * PlentyTheme.corner;
+                    background: PlentyTheme.card;
+                    accessible-role: button;
+                    accessible-label: root.footer-line == "" ? root.footer-title : root.footer-title + ", " + root.footer-line;
+                    accessible-action-default => { root.footer(); }
+                    foot := HorizontalLayout {
+                        padding: 14px;
+                        spacing: 12px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 2px;
+                            Text { text: root.footer-title; color: PlentyTheme.text; font-size: 1.143rem; wrap: word-wrap; accessible-role: none; }
+                            if root.footer-line != "": Text { text: root.footer-line; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: none; }
+                        }
+                        Image { source: @image-url("icons/chevron.svg"); colorize: PlentyTheme.quiet; width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
+                    }
+                    TouchArea { clicked => { root.footer(); } }
+                }
             }
         }
     }
@@ -3212,6 +3245,69 @@ export component LineBarChart inherits VerticalLayout {
         if root.bar-name != "": Text { text: root.bar-name; color: PlentyTheme.quiet; font-size: 0.929rem; vertical-alignment: center; accessible-role: none; }
         Rectangle { horizontal-stretch: 1; }
         if root.hint != "": Text { text: root.hint; color: PlentyTheme.quiet; font-size: 0.929rem; vertical-alignment: center; accessible-role: none; }
+    }
+}
+
+// Readings over time, fitted to the width (Plants' progress chart; plenty_ui::chart::over_time): a line through each
+// reading with a dot on it, the highest and lowest readings' words on the left, marks (months) along the bottom. A
+// screen reader hears `spoken` (every reading and its day) in place of the picture.
+export component LineChart inherits VerticalLayout {
+    in property <string> line;
+    in property <[ChartMark]> dots;
+    in property <[ChartMark]> ticks;
+    in property <string> high;
+    in property <string> low;
+    in property <string> spoken;
+    in property <length> plot-height: 150px;
+    in property <color> line-colour: PlentyTheme.accent;
+    spacing: 6px;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.spoken;
+    HorizontalLayout {
+        spacing: 8px;
+        VerticalLayout {
+            width: 56px;
+            Text { text: root.high; color: PlentyTheme.quiet; font-size: 0.929rem; horizontal-alignment: right; accessible-role: none; }
+            Rectangle { vertical-stretch: 1; }
+            Text { text: root.low; color: PlentyTheme.quiet; font-size: 0.929rem; horizontal-alignment: right; accessible-role: none; }
+        }
+        plot := Rectangle {
+            height: root.plot-height + 24px;
+            horizontal-stretch: 1;
+            Rectangle { y: root.plot-height; height: 1px; background: PlentyTheme.quiet.with-alpha(0.4); }
+            if root.line != "": Path {
+                x: 0px;
+                y: 0px;
+                width: plot.width;
+                height: root.plot-height;
+                viewbox-x: 0;
+                viewbox-y: 0;
+                viewbox-width: 100;
+                viewbox-height: 100;
+                commands: root.line;
+                stroke: root.line-colour;
+                stroke-width: 3px;
+                fill: transparent;
+                accessible-role: none;
+            }
+            for d in root.dots: Rectangle {
+                x: d.x * plot.width / 100 - 5px;
+                y: d.y * root.plot-height / 100 - 5px;
+                width: 10px;
+                height: 10px;
+                border-radius: 5px;
+                background: root.line-colour;
+                accessible-role: none;
+            }
+            for t in root.ticks: Text {
+                x: max(0px, min(plot.width - 32px, t.x * plot.width / 100 - 16px));
+                y: root.plot-height + 4px;
+                text: t.text;
+                color: PlentyTheme.quiet;
+                font-size: 0.929rem;
+                accessible-role: none;
+            }
+        }
     }
 }
 
