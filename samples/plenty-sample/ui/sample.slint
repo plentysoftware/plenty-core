@@ -1,6 +1,6 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyWindow, MiniPlayer, SeekBar, PlayerControls, Pill, SliderRow, ArrangeRow, TilePalette, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, LineChart } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyWindow, MiniPlayer, SeekBar, PlayerControls, Pill, SliderRow, ArrangeRow, TilePalette, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, Waveform, PlayerCard, RoundButton, LineChart } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
 export { PlentyTheme, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile, ReceiptTileData, MdBlock, GroupedItem }
 
@@ -9,7 +9,7 @@ export struct Thing { name: string, line: string }
 export component SampleWindow inherits PlentyWindow {
     title: "Plenty sample";
     // Back: a dialog first, then the page (Settings goes back a page at a time)
-    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 25 || root.screen == 26 || root.screen == 29 ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
+    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 25 || root.screen == 26 || root.screen == 27 || root.screen == 29 ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
     go-back => {
         if (root.menu-open) { root.menu-open = false; }
         else if (root.dialog == 8) { root.dialog = 0; root.check-answer(false); }
@@ -262,6 +262,31 @@ export component SampleWindow inherits PlentyWindow {
     callback rp-keys(bool);
     callback rp-start-job();
     callback rp-menu-picked(int);
+    in-out property <string> vr-status;
+    in-out property <string> vr-speed;
+    in-out property <float> vr-speed-value: 1.0;
+    in-out property <bool> vr-skip-silence;
+    callback vr-record(int);
+    callback vr-play();
+    callback vr-next-speed();
+    callback vr-download();
+    callback vr-transcribe();
+    // part 2's screen pieces: the waveform (live while recording, then seekable with markers, then trim handles),
+    // the player card, the Record action tab showing the time, round buttons with words
+    in-out property <[float]> vr-bars;
+    in-out property <[float]> vr-marks;
+    in-out property <float> vr-at;
+    in-out property <bool> vr-live;
+    in-out property <bool> vr-trim;
+    in-out property <float> vr-start: 0.2;
+    in-out property <float> vr-end: 0.8;
+    in-out property <string> vr-time;
+    in-out property <string> vr-wave-spoken;
+    in-out property <bool> vr-playing;
+    callback vr-seek(float);
+    callback vr-nudge(int);
+    callback vr-mark();
+    callback vr-quick();
     // Notes' pieces (screen 23, from Settings › Sample checks): a note's top bar with no title, Find, the formatting
     // row on the text and its selection, the formatted view, the grouped ⋮ menu
     in-out property <string> nt-text;
@@ -698,6 +723,98 @@ export component SampleWindow inherits PlentyWindow {
             items: [{ title: "New book" }, { title: "Scan a cookbook" }, { title: "Import a PDF book" }];
             closed => { root.rp-menu = false; }
             picked(i) => { root.rp-menu-picked(i); }
+        }
+    }
+    if root.screen == 27: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar { title: "Voice Recorder pieces"; back: true; go-back => { root.screen = 1; } }
+            ScrollView {
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+                    alignment: start;
+                    SectionTitle { text: "Record five seconds"; }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        Button { label: "WAV"; clicked => { root.vr-record(0); } }
+                        Button { label: "FLAC"; clicked => { root.vr-record(1); } }
+                        Button { label: "MP3"; clicked => { root.vr-record(2); } }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        Button { label: "M4A"; clicked => { root.vr-record(3); } }
+                        Button { label: "3GP"; clicked => { root.vr-record(4); } }
+                    }
+                    SectionTitle { text: "Play the last one"; }
+                    Card { SwitchRow { label: "Skip silence"; on <=> root.vr-skip-silence; } }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        Button { label: "Speed " + root.vr-speed; clicked => { root.vr-next-speed(); } }
+                        Button { label: "Play"; clicked => { root.vr-play(); } }
+                    }
+                    SectionTitle { text: "Write it down"; }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        Button { label: "Download English-39"; clicked => { root.vr-download(); } }
+                        Button { label: "Transcribe"; clicked => { root.vr-transcribe(); } }
+                    }
+                    if root.vr-status != "": Text { text: root.vr-status; color: PlentyTheme.text; wrap: word-wrap; }
+                    SectionTitle { text: "The waveform"; }
+                    Card {
+                        VerticalLayout {
+                            padding: 12px;
+                            Waveform {
+                                bars: root.vr-bars;
+                                markers: root.vr-marks;
+                                position: root.vr-at;
+                                live: root.vr-live;
+                                handles: root.vr-trim;
+                                start: root.vr-start;
+                                end: root.vr-end;
+                                label: "Waveform";
+                                value-text: root.vr-wave-spoken;
+                                seek(f) => { root.vr-seek(f); }
+                                nudge(by) => { root.vr-nudge(by); }
+                                start-moved(f) => { root.vr-start = min(f, root.vr-end); }
+                                end-moved(f) => { root.vr-end = max(f, root.vr-start); }
+                            }
+                        }
+                    }
+                    Card { SwitchRow { label: "Trim handles"; on <=> root.vr-trim; } }
+                    HorizontalLayout {
+                        spacing: 24px;
+                        alignment: center;
+                        RoundButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/close.svg"); label: "Discard"; danger: true; }
+                        RoundButton { icon: root.vr-playing ? @image-url("../../../crates/plenty-ui/ui/icons/pause.svg") : @image-url("../../../crates/plenty-ui/ui/icons/play.svg"); label: root.vr-playing ? "Pause" : "Play"; main: true; size: 80px; clicked => { root.vr-play(); } }
+                        RoundButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/flag.svg"); label: "Mark"; clicked => { root.vr-mark(); } }
+                    }
+                }
+            }
+            PlayerCard {
+                title: "The last recording";
+                line: root.vr-time;
+                progress: root.vr-at;
+                playing: root.vr-playing;
+                speed: root.vr-speed;
+                speed-spoken: "Speed " + root.vr-speed + ". Tap to change.";
+                play => { root.vr-play(); }
+                speed-tapped => { root.vr-next-speed(); }
+                back => { root.vr-nudge(-2); }
+            }
+            BottomBar {
+                tabs: [
+                    { label: "Recordings", icon: @image-url("../../../crates/plenty-ui/ui/icons/list.svg") },
+                    { label: "Record", icon: @image-url("../../../crates/plenty-ui/ui/icons/mic.svg"), action: true },
+                    { label: "Starred", icon: @image-url("../../../crates/plenty-ui/ui/icons/star.svg") },
+                ];
+                action-text: root.vr-live ? root.vr-time : "";
+                action-line: "● Recording";
+                action-spoken: root.vr-live ? "Recording, " + root.vr-time + ". Tap to see it." : "Record. Hold for Quick record.";
+                action-holdable: true;
+                chosen(i) => { if (i == 1) { root.vr-record(0); } }
+                held(i) => { root.vr-quick(); }
+            }
         }
     }
     if root.screen == 21: StepScreen {

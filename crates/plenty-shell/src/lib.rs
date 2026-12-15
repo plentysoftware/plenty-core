@@ -71,6 +71,13 @@ pub mod job;
 /// devices and the media library (Plenty Core branch `music-core`).
 pub mod media;
 
+/// Recording and playing: the microphone (the recording service's `AudioRecord`), the speaker (AAudio), the events
+/// that pause them, Android's effects, the microphone list.
+pub mod audio;
+
+/// The phone's own AAC and AMR-WB encoders and MP4 writer, and its decoders, through the NDK.
+pub mod codec;
+
 /// What the shell needs from Android, in Rust, through JNI.
 #[cfg(target_os = "android")]
 pub mod android;
