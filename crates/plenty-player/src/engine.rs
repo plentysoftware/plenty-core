@@ -239,6 +239,14 @@ impl Engine {
         self.stop_after_fade = true;
     }
 
+    /// Starts from silence and comes up over `ms` (Plenty Clock's wake-up music).
+    pub fn fade_in(&mut self, ms: u64) {
+        self.playing = true;
+        self.stop_after_fade = false;
+        self.volume = 0.0;
+        self.fade(1.0, ms);
+    }
+
     fn fade(&mut self, to: f32, ms: u64) {
         let frames = (ms * u64::from(self.rate) / 1000).max(1) as f32;
         self.fade_to = to;
@@ -396,6 +404,9 @@ impl Engine {
         // the equaliser on everything, then play/pause and sleep fades
         let (pcm, _) = out.split_at_mut(at * 2);
         self.eq.process(pcm);
+        // a pause or the sleep timer's fade silences what follows it; a song list that simply ended keeps its last
+        // frames (beyond them is silence already)
+        let mut faded = false;
         for pair in out.as_chunks_mut::<2>().0.iter_mut() {
             if self.fade_step != 0.0 {
                 self.volume += self.fade_step;
@@ -409,6 +420,7 @@ impl Engine {
                         self.stop_after_fade = false;
                         self.volume = 1.0;
                         self.events.push(Event::FadedOut);
+                        faded = true;
                         for x in pair.iter_mut() {
                             *x = 0.0;
                         }
@@ -416,7 +428,7 @@ impl Engine {
                     }
                 }
             }
-            if !self.playing {
+            if faded {
                 pair.iter_mut().for_each(|x| *x = 0.0);
             } else {
                 pair.iter_mut().for_each(|x| *x *= self.volume);
@@ -552,6 +564,17 @@ mod tests {
         let mut out = vec![0.0f32; 2 * 2500];
         e.fill(&mut out);
         assert!((out[2 * 2500 - 2] - 0.9).abs() < 0.11, "the limiter only");
+    }
+
+    #[test]
+    fn the_last_song_ending_keeps_its_last_frames() {
+        let mut e = Engine::new(1000);
+        e.play_now(song(0.5, 100), info("a", ""));
+        let mut out = vec![0.0f32; 400];
+        e.fill(&mut out);
+        assert_eq!(out[198], 0.5);
+        assert_eq!(out[200], 0.0);
+        assert!(e.events().contains(&Event::Finished));
     }
 
     #[test]
