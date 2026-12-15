@@ -19,6 +19,10 @@ plenty-sync = { path = "../plenty-sync" }
 plenty-store = { path = "../plenty-store" }
 jni = "0.21"
 android-activity = { version = "0.6", features = ["native-activity"] }
+# AAudio for playing and the NDK's codecs (recorder-core); API 26, the family's oldest Android
+ndk = { version = "0.9", default-features = false, features = ["audio", "media"] }
+ndk-sys = { version = "0.6", features = ["media"] }
+plenty-audio = { path = "../plenty-audio" }
 
 # The workspace's lints, except that unsafe code is denied (not forbidden) so this crate's reviewed system calls can be
 # allowed one by one, each with why (docs/SHELL.md). Every other crate forbids it.

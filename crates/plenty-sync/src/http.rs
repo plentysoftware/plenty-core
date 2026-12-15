@@ -48,6 +48,9 @@ pub struct Response {
     pub body: Vec<u8>,
     /// Bytes written to the sink.
     pub streamed: u64,
+    /// Where a redirect points (`Location`), if anything (Plenty Core 0.20.0's `recorder-core`: FUTO's models
+    /// download through a redirect).
+    pub location: Option<String>,
 }
 
 /// Couldn't get an answer.
@@ -167,10 +170,12 @@ impl Http for UreqHttp {
         };
         let box_header = header("x-plenty-box");
         let length = header("content-length").and_then(|v| v.trim().parse::<u64>().ok());
+        let location = header("location");
         let mut out = Response {
             status,
             box_header,
             length,
+            location,
             ..Response::default()
         };
         match sink {
