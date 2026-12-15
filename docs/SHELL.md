@@ -451,8 +451,8 @@ Everything else Plants needs is already here or plain Rust: the phone's camera a
 (`Pick::Photo`, `Pick::OpenMany`), reminders with buttons (All done, Snooze till tomorrow), widgets with a done
 button on each row (To Do's list widgets), the tile and shortcuts, files by hash, the share sheet and printing. The plant
 identifier is the new crate `plenty-ml` (pure Rust on `rten`, the same runtime as `plenty-ocr`): no Java, no C. Its
-model is never kept in a repo: Plants' build fetches Iris 9 from Hugging Face at a pinned revision, converts it once to
-ONNX and checks it against its SHA-256 (`plenty-plants/tools/iris-model.sh`); `Classifier::new` checks it again. Pot
+model is never kept in a repo: Plants' build fetches Iris 9 from Hugging Face at a pinned revision, turns it into ONNX
+with its own converter and checks it against its SHA-256 (`plenty-plants/tools/iris-model.sh`); `Classifier::new` checks it again. Pot
 labels and the progress report are `plenty_pdf::sheet` (pages laid out by hand: text, JPEG photos, lines, boxes, a QR
 code's squares).
 
