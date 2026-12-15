@@ -29,7 +29,8 @@ jobs:
           PLENTY_OCR_MODELS="$RUNNER_TEMP/ocr-models" cargo test -p plenty-ocr
   # the native parts, built on GitHub (they're heavy): whisper.cpp (through whisper-rs) and LAME on this computer,
   # with FUTO's English-39 writing down whisper.cpp's JFK sample (as Plenty Voice Recorder 0.20.3's Native check); then
-  # the shell, plenty-audio and plenty-transcribe built for Android (arm64, Android 8), whisper.cpp and LAME included
+  # the shell, plenty-audio and plenty-transcribe built for Android (arm64 and 32-bit ARM, Android 8), whisper.cpp and
+  # LAME included (32-bit ARM through tools/android-bindgen.sh, so whisper-rs's bindings are made for it)
   native:
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -55,12 +56,15 @@ jobs:
             cargo test --release -p plenty-transcribe --features whisper -- --nocapture
       - name: Rust for Android
         run: |
-          rustup target add aarch64-linux-android
+          rustup target add aarch64-linux-android armv7-linux-androideabi
           cargo install cargo-ndk --locked
       - name: The shell, plenty-audio (with LAME) and plenty-transcribe (with whisper.cpp) for Android
+        env:
+          GGML_NATIVE: "OFF"
         run: |
           export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
-          cargo ndk -t arm64-v8a --platform 26 clippy -p plenty-shell -p plenty-audio -p plenty-transcribe \
+          tools/android-bindgen.sh cargo ndk -t arm64-v8a -t armeabi-v7a --platform 26 clippy \
+            -p plenty-shell -p plenty-audio -p plenty-transcribe \
             --features plenty-audio/mp3,plenty-transcribe/whisper -- -D warnings
       - name: Slint with its screen-reader changes (fidderr/slint@a7e3398, the same download as on Declan's computer)
         run: |
