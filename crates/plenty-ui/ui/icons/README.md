@@ -23,6 +23,9 @@ help, home, import, info, key, language, lock, message, person, send, shield, so
 | `place.svg` | The map picker's pin | A plain map pin (branch `weather-core`) |
 | `play.svg`, `pause.svg` | The timeline's Play and Pause | Plenty Weather's radar playback (branch `weather-core`) |
 | `backspace.svg` | The number keypad's delete key | Calculator's own delete key, moved here when Clock's keypad needed it too (Standard 3.1.0 §5.4) |
+| `account.svg` | Plenty Budget's Accounts (and any app's accounts) | A card: rounded rectangle 18 × 13 at 3,6, a line across at y 10, a short line at 15.5–17.5, 14.5 (Budget handover §12 #10, branch `budget-core`) |
+| `goal.svg` | Plenty Budget's Savings goals | A target: circles of radius 9, 5 and 1 at the centre (the same) |
+| `export.svg` | Save out rows (Budget's Export activity as CSV, Warranty's Save out) | `import`'s tray with the arrow pointing up: both apps named an `export` icon that didn't exist, and their rows had none (Budget's Pixel check, 15 Dec 2026, branch `budget-core`) |
 
 ## Stand-ins
 

@@ -354,6 +354,126 @@ pub fn chart_word() -> &'static str {
     word("plenty_core_chart")
 }
 
+/// The chart colours on a dark card (true black's and dark's), in order: each at least 3:1 against the card
+/// (Standard §13, WCAG 1.4.11), and told apart by their words too (a list beside every chart).
+pub const PALETTE_DARK: [u32; 8] = [
+    0x6EA1F5, 0xF2B33D, 0xEC7FA6, 0xE3A15A, 0x4DBE8A, 0xB096E6, 0x5CC4D6, 0xC9B26B,
+];
+/// The chart colours on a light card (white), in order, each at least 3:1.
+pub const PALETTE_LIGHT: [u32; 8] = [
+    0x2F5FC4, 0x9A6500, 0xC2366B, 0xB0521A, 0x1D7F52, 0x7650B8, 0x12798A, 0x6F6227,
+];
+
+/// The chart colours for a theme.
+pub fn palette(dark: bool) -> [u32; 8] {
+    if dark {
+        PALETTE_DARK
+    } else {
+        PALETTE_LIGHT
+    }
+}
+
+/// The `i`th chart colour, going round again after eight.
+pub fn colour(dark: bool, i: usize) -> u32 {
+    palette(dark).get(i % 8).copied().unwrap_or(0x808080)
+}
+
+/// "Over" (overspent, over planned): lighter than Delete's red and always with ⚠ and the word "over"; text at
+/// 4.5:1 on the cards.
+pub fn over_colour(dark: bool) -> u32 {
+    if dark {
+        0xF5A07A
+    } else {
+        0xA84A12
+    }
+}
+
+/// Money in, shown with a "+": text at 4.5:1 on the cards.
+pub fn money_in_colour(dark: bool) -> u32 {
+    if dark {
+        0x5FD08F
+    } else {
+        0x1E7A46
+    }
+}
+
+/// A donut's slices as drawing commands in a 100 × 100 box (the ring between radius 50 and 32, starting at the top,
+/// going clockwise), one per value in order. Values of nothing or less get an empty path.
+pub fn donut(values: &[i64]) -> Vec<String> {
+    let total: i128 = values
+        .iter()
+        .filter(|v| **v > 0)
+        .map(|v| i128::from(*v))
+        .sum();
+    let mut out = Vec::with_capacity(values.len());
+    let mut start = 0.0f64;
+    for v in values {
+        if *v <= 0 || total <= 0 {
+            out.push(String::new());
+            continue;
+        }
+        let share = (*v as f64) / (total as f64);
+        let end = start + share;
+        out.push(ring_slice(start, end.min(1.0)));
+        start = end;
+    }
+    out
+}
+
+fn at(turn: f64, r: f64) -> (f64, f64) {
+    let a = turn * std::f64::consts::TAU - std::f64::consts::FRAC_PI_2;
+    (50.0 + r * a.cos(), 50.0 + r * a.sin())
+}
+
+fn ring_slice(from: f64, to: f64) -> String {
+    const OUTER: f64 = 50.0;
+    const INNER: f64 = 32.0;
+    // a whole ring is two halves (one arc can't go all the way round)
+    if to - from >= 0.9999 {
+        return format!("{} {}", ring_slice(0.0, 0.5), ring_slice(0.5, 1.0));
+    }
+    let large = i32::from(to - from > 0.5);
+    let (x0, y0) = at(from, OUTER);
+    let (x1, y1) = at(to, OUTER);
+    let (x2, y2) = at(to, INNER);
+    let (x3, y3) = at(from, INNER);
+    format!(
+        "M {x0:.2} {y0:.2} A {OUTER} {OUTER} 0 {large} 1 {x1:.2} {y1:.2} L {x2:.2} {y2:.2} A {INNER} {INNER} 0 {large} 0 {x3:.2} {y3:.2} Z"
+    )
+}
+
+/// What a screen reader hears for a donut and its list: the lead ("Out $1,226.") then each slice ("Groceries
+/// $412, 34 percent.").
+pub fn donut_spoken(lead: &str, slices: &[(&str, &str, i64)]) -> String {
+    let mut s = lead.to_string();
+    for (name, value, percent) in slices {
+        if !s.is_empty() {
+            s.push(' ');
+        }
+        s.push_str(&fill(
+            "plenty_core_chart_slice",
+            &[name, value, &percent.to_string()],
+        ));
+    }
+    s
+}
+
+/// A bar row's length, 0 to 1, against the longest.
+pub fn bar_fraction(value: i64, most: i64) -> f32 {
+    if most <= 0 || value <= 0 {
+        return 0.0;
+    }
+    ((value as f64) / (most as f64)).clamp(0.0, 1.0) as f32
+}
+
+/// What a screen reader hears for one bar row: "Spending, $722, 59 percent".
+pub fn bar_spoken(name: &str, value: &str, percent: i64) -> String {
+    fill(
+        "plenty_core_chart_bar",
+        &[name, value, &percent.to_string()],
+    )
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 mod tests {
@@ -438,5 +558,60 @@ mod tests {
             "Rain in the next hour: Now none, +15 min 0.2 mm."
         );
         assert_eq!(swipe_hint(48), "Swipe for 48 hours →");
+    }
+
+    #[test]
+    fn chart_colours_pass_3_to_1_and_over_and_money_in_4_5() {
+        use crate::theme::contrast;
+        for c in PALETTE_DARK {
+            assert!(
+                contrast(c, 0x1C1C1E) >= 3.0 && contrast(c, 0x1B2433) >= 3.0,
+                "{c:06X}"
+            );
+        }
+        for c in PALETTE_LIGHT {
+            assert!(contrast(c, 0xFFFFFF) >= 3.0, "{c:06X}");
+        }
+        for dark in [true, false] {
+            let cards: &[u32] = if dark {
+                &[0x1C1C1E, 0x1B2433, 0x000000]
+            } else {
+                &[0xFFFFFF, 0xF4F6F9]
+            };
+            for card in cards {
+                assert!(contrast(over_colour(dark), *card) >= 4.5);
+                assert!(contrast(money_in_colour(dark), *card) >= 4.5);
+            }
+        }
+        assert_eq!(colour(true, 9), PALETTE_DARK[1]);
+    }
+
+    #[test]
+    fn a_donut_goes_round_once() {
+        let d = donut(&[50, 25, 25, 0]);
+        assert_eq!(d.len(), 4);
+        assert!(
+            d[0].starts_with("M 50.00 0.00 A 50 50 0 0 1 50.00 100.00"),
+            "{}",
+            d[0]
+        );
+        assert!(d[3].is_empty());
+        assert!(d[2].contains("L ") && d[2].ends_with('Z'));
+        // one slice is the whole ring, in two halves
+        assert_eq!(donut(&[7])[0].matches('M').count(), 2);
+        assert!(donut(&[0, 0]).iter().all(String::is_empty));
+        assert_eq!(
+            donut_spoken(
+                "Out $1,226.",
+                &[("Groceries", "$412", 34), ("Fuel", "$213", 17)]
+            ),
+            "Out $1,226. Groceries $412, 34 percent. Fuel $213, 17 percent."
+        );
+        assert_eq!(
+            bar_spoken("Spending", "$722", 59),
+            "Spending, $722, 59 percent"
+        );
+        assert_eq!(bar_fraction(410, 722), 410.0 / 722.0);
+        assert_eq!(bar_fraction(5, 0), 0.0);
     }
 }

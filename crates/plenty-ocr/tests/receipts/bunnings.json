@@ -1,0 +1,41 @@
+{
+ "shop": "BUNNINGS WAREHOUSE",
+ "date": "2026-12-05",
+ "total": 5147,
+ "items": [
+  {
+   "name": "GARDEN HOSE 20M",
+   "cents": 2400
+  },
+  {
+   "name": "HOSE FITTING",
+   "cents": 698
+  },
+  {
+   "name": "POTTING MIX 25L",
+   "cents": 1150
+  },
+  {
+   "name": "GLOVES",
+   "cents": 899
+  }
+ ],
+ "text": [
+  "           BUNNINGS WAREHOUSE           ",
+  "              Tax Invoice               ",
+  "  Lowest prices are just the beginning  ",
+  "",
+  "05/12/2026 09:12",
+  "",
+  "GARDEN HOSE 20M                    24.00",
+  "HOSE FITTING                        6.98",
+  "POTTING MIX 25L                    11.50",
+  "GLOVES                              8.99",
+  "SUBTOTAL                           51.47",
+  "GST INCLUDED                        4.68",
+  "TOTAL                              51.47",
+  "EFTPOS                             51.47",
+  "",
+  "         Thank you for shopping         "
+ ]
+}

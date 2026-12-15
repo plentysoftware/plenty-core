@@ -1,0 +1,35 @@
+{
+ "shop": "PRICELINE PHARMACY",
+ "date": "2026-12-11",
+ "total": 2448,
+ "items": [
+  {
+   "name": "PARACETAMOL 20",
+   "cents": 450
+  },
+  {
+   "name": "SUNSCREEN 50+",
+   "cents": 1599
+  },
+  {
+   "name": "TOOTHPASTE",
+   "cents": 399
+  }
+ ],
+ "text": [
+  "           PRICELINE PHARMACY           ",
+  "              Tax Invoice               ",
+  "",
+  "11/12/2026 13:30",
+  "",
+  "PARACETAMOL 20                      4.50",
+  "SUNSCREEN 50+                      15.99",
+  "TOOTHPASTE                          3.99",
+  "SUBTOTAL                           24.48",
+  "GST INCLUDED                        2.23",
+  "TOTAL                              24.48",
+  "EFTPOS                             24.48",
+  "",
+  "         Thank you for shopping         "
+ ]
+}

@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.16.1"
+version = "0.17.0"
 edition = "2021"
 license = "GPL-3.0-only"
 repository = "https://github.com/plentysoftware/plenty-core"
@@ -26,3 +26,21 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# plenty-ocr's reader is far too slow unoptimised; tests and debug builds optimise it (and only it)
+[profile.dev.package.ocrs]
+opt-level = 3
+[profile.dev.package.rten]
+opt-level = 3
+[profile.dev.package.rten-gemm]
+opt-level = 3
+[profile.dev.package.rten-simd]
+opt-level = 3
+[profile.dev.package.rten-vecmath]
+opt-level = 3
+[profile.dev.package.rten-tensor]
+opt-level = 3
+[profile.dev.package.rten-imageproc]
+opt-level = 3
+[profile.dev.package.rten-base]
+opt-level = 3

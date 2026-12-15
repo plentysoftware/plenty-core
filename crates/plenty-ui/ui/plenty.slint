@@ -15,6 +15,9 @@ export global PlentyTheme {
     in-out property <color> on-accent: #000000;
     in-out property <color> text-accent: #2FBF71;
     in-out property <color> danger: #FF6B6B;
+    // "over" (overspent: always with ⚠ and the word) and money in (with a +), each 4.5:1 on the cards (Budget §4 #19)
+    in-out property <color> over: #F5A07A;
+    in-out property <color> money-in: #5FD08F;
     // corner factor: 0 square .. 1.4 extra
     in-out property <float> corner: 1;
     // space factor: 0.75 compact, 1 normal, 1.3 roomy
@@ -149,12 +152,14 @@ export component Row inherits Rectangle {
     // only the line in the danger colour (Plenty Connect's "Didn't join: …")
     in property <bool> line-danger;
     callback clicked;
-    min-height: max(56px, 3.4rem);
+    // at least as tall as its words need: a line under the title that wraps onto two lines made the row (and the card)
+    // too short, and the next row was drawn over it (the Pixel check, 15 Dec 2026: Your data's own rows)
+    min-height: max(56px, 3.4rem, lay.min-height);
     accessible-role: button;
     accessible-label: (value == "" ? label : label + ", " + value) + (line == "" ? "" : ". " + line);
     accessible-action-default => { clicked(); }
     background: area.pressed ? #80808020 : transparent;
-    HorizontalLayout {
+    lay := HorizontalLayout {
         padding-left: 16px;
         padding-right: 16px;
         padding-top: 8px * PlentyTheme.space;
@@ -224,15 +229,19 @@ export component SwitchRow inherits Rectangle {
     in property <string> line;
     in-out property <bool> on;
     callback toggled(bool);
-    min-height: max(56px, 3.4rem);
+    // as tall as its words need, with room above and below (a line under the label that wraps sat on the row's edges;
+    // the Pixel check, 15 Dec 2026)
+    min-height: max(56px, 3.4rem, lay.min-height);
     accessible-role: switch;
     accessible-label: line == "" ? label : label + ". " + line;
     accessible-checkable: true;
     accessible-checked: on;
     accessible-action-default => { on = !on; toggled(on); }
-    HorizontalLayout {
+    lay := HorizontalLayout {
         padding-left: 16px;
         padding-right: 12px;
+        padding-top: 8px * PlentyTheme.space;
+        padding-bottom: 8px * PlentyTheme.space;
         spacing: 12px;
         VerticalLayout {
             alignment: center;
@@ -1006,6 +1015,9 @@ export component PlentyWindow inherits Window {
         if (self.depth < self.last-depth) { keys.focus(); }
         self.last-depth = self.depth;
     }
+    // the app calls this when it changes screen with Back's depth unchanged (a form saved back to its list): the text
+    // box that had the focus is gone, and Back would close the app (Budget's Pixel check, 15 Dec 2026)
+    public function take-back-focus() { keys.focus(); }
     keys := FocusScope {
         key-pressed(event) => {
             if ((event.text == Key.Back || event.text == Key.Escape) && root.depth > 0) {
@@ -1234,6 +1246,10 @@ export struct Point { title: string, body: string }
 export component FirstOpen inherits Rectangle {
     in property <image> icon;
     in property <bool> show-icon;
+    // the app's own full-colour icon drawn as it is, filling the tile (Budget's money tree, Warranty's, Wallet's);
+    // off, `icon` is a one-colour glyph tinted on the app's colour (the Pixel check, 15 Dec 2026: a full-colour icon
+    // came out as a white square)
+    in property <bool> whole-icon;
     in property <string> title;
     in property <string> body;
     in property <string> tagline;
@@ -1276,8 +1292,10 @@ export component FirstOpen inherits Rectangle {
                         width: 96px;
                         height: 96px;
                         border-radius: 26px;
-                        background: PlentyTheme.bar;
-                        Image { source: root.icon; width: 56px; height: 56px; colorize: PlentyTheme.on-bar; accessible-role: none; }
+                        clip: root.whole-icon;
+                        background: root.whole-icon ? transparent : PlentyTheme.bar;
+                        if !root.whole-icon: Image { source: root.icon; width: 56px; height: 56px; colorize: PlentyTheme.on-bar; accessible-role: none; }
+                        if root.whole-icon: Image { source: root.icon; width: 96px; height: 96px; accessible-role: none; }
                     }
                 }
                 Text { text: root.title; color: PlentyTheme.text; font-size: 1.857rem; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; }
@@ -3860,5 +3878,335 @@ export component ScanScreen inherits Rectangle {
         background: #00000099;
         TouchArea { }
         Text { text: root.busy-line; color: #ffffff; font-size: 1.143rem; horizontal-alignment: center; vertical-alignment: center; }
+    }
+}
+
+// ---- Plenty Budget's pieces (branch budget-core; Budget handover §12 items 1 to 4 and 8) ----
+
+// First open's own step (Standard §6.1, layout sheet page 7): "Step 1 of 2" small and quiet, a big title on the
+// left, its line, the step's choices (children: RadioCards, or a TickList and WriteYourOwn), and one main button
+// pinned at the bottom (Next, Done). `problem` shows above the button ("Tick at least one account.").
+export component StepScreen inherits Rectangle {
+    in property <string> step-label;
+    in property <string> title;
+    in property <string> line;
+    in property <string> button: "Next";
+    in property <string> problem;
+    callback carry-on();
+    background: PlentyTheme.page;
+    VerticalLayout {
+        padding-top: PlentyTheme.inset-top;
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                padding: 20px;
+                padding-top: 48px;
+                spacing: 16px;
+                if root.step-label != "": Text { text: root.step-label; color: PlentyTheme.quiet; font-size: 1.071rem; font-weight: 700; accessible-role: AccessibleRole.text; }
+                Text { text: root.title; color: PlentyTheme.text; font-size: 2.286rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                if root.line != "": Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.214rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                @children
+            }
+        }
+        if root.problem != "": HorizontalLayout {
+            padding-left: 20px;
+            padding-right: 20px;
+            Text { text: root.problem; color: PlentyTheme.danger; font-size: 1.071rem; wrap: word-wrap; horizontal-alignment: center; horizontal-stretch: 1; accessible-role: AccessibleRole.text; accessible-live-region: assertive; }
+        }
+        HorizontalLayout {
+            padding: 20px;
+            padding-bottom: 20px + PlentyTheme.inset-bottom + PlentyTheme.keyboard;
+            Button { label: root.button; main: true; horizontal-stretch: 1; min-height: 56px; clicked => { root.carry-on(); } }
+        }
+    }
+}
+
+// One card of a set where one is chosen (a radio group): the round mark on the left (filled in the accent when
+// chosen), the title and its line; the chosen card has an accent edge. Spoken as a radio button with its state.
+export component RadioCard inherits Rectangle {
+    in property <string> title;
+    in property <string> line;
+    in property <bool> chosen;
+    callback clicked();
+    background: PlentyTheme.card;
+    border-radius: 24px * PlentyTheme.corner;
+    border-width: root.chosen ? 3px : 0px;
+    border-color: PlentyTheme.accent;
+    min-height: PlentyTheme.touch + 24px;
+    accessible-role: AccessibleRole.radio-button;
+    accessible-label: root.line == "" ? root.title : root.title + ". " + root.line;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        padding: 18px;
+        spacing: 16px;
+        Rectangle {
+            width: 28px;
+            height: 28px;
+            y: 2px;
+            border-radius: 14px;
+            border-width: root.chosen ? 0px : 2.5px;
+            border-color: PlentyTheme.quiet;
+            background: root.chosen ? PlentyTheme.accent : transparent;
+            if root.chosen: Rectangle { width: 10px; height: 10px; border-radius: 5px; background: PlentyTheme.on-accent; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            Text { text: root.title; color: PlentyTheme.text; font-size: 1.286rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
+            if root.line != "": Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.143rem; wrap: word-wrap; accessible-role: none; }
+        }
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+// A tick list's row (plenty_ui::setup::Tick): its name, the line under it, ticked, and whether it was written in.
+export struct TickRowData { title: string, line: string, ticked: bool, own: bool, remove-spoken: string }
+
+// A card of tick boxes (in the accent when ticked), each row its name and line; a row written in has an ✕ to remove
+// it. Each box is spoken as a check box with its state.
+export component TickList inherits Rectangle {
+    in property <[TickRowData]> rows;
+    callback toggled(int);
+    callback removed(int);
+    background: PlentyTheme.card;
+    border-radius: 24px * PlentyTheme.corner;
+    VerticalLayout {
+        padding-top: 6px;
+        padding-bottom: 6px;
+        for r[i] in root.rows: VerticalLayout {
+            if i > 0: HorizontalLayout { padding-left: 16px; padding-right: 16px; Rectangle { height: 1px; background: PlentyTheme.quiet.with-alpha(0.25); } }
+            HorizontalLayout {
+                padding-right: 8px;
+                Rectangle {
+                    horizontal-stretch: 1;
+                    min-height: max(PlentyTheme.touch + 12px, 3.6rem);
+                    accessible-role: AccessibleRole.checkbox;
+                    accessible-label: r.line == "" ? r.title : r.title + ". " + r.line;
+                    accessible-checkable: true;
+                    accessible-checked: r.ticked;
+                    accessible-action-default => { root.toggled(i); }
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        spacing: 16px;
+                        Rectangle {
+                            width: 28px;
+                            height: 28px;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: 7px * PlentyTheme.corner;
+                            background: r.ticked ? PlentyTheme.accent : transparent;
+                            border-width: r.ticked ? 0px : 2.5px;
+                            border-color: PlentyTheme.quiet;
+                            if r.ticked: Image { source: @image-url("icons/check.svg"); colorize: PlentyTheme.on-accent; width: 20px; height: 20px; accessible-role: none; }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            horizontal-stretch: 1;
+                            Text { text: r.title; color: PlentyTheme.text; font-size: 1.286rem; wrap: word-wrap; accessible-role: none; }
+                            if r.line != "": Text { text: r.line; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
+                        }
+                    }
+                    TouchArea { clicked => { root.toggled(i); } }
+                }
+                if r.own: IconButton { icon: @image-url("icons/close.svg"); label: r.remove-spoken; tint: PlentyTheme.quiet; y: (parent.height - self.height) / 2; clicked => { root.removed(i); } }
+            }
+        }
+    }
+}
+
+// Write your own: its label, a box with a hint, Add (outlined) beside it, the line under it, and the problem in plain
+// words. Add and the keyboard's Done both call added(text); the app clears `text` once it's in.
+export component WriteYourOwn inherits VerticalLayout {
+    in property <string> label: "Write your own";
+    in property <string> hint;
+    in property <string> add-label: "Add";
+    in property <string> line;
+    in property <string> problem;
+    in-out property <string> text;
+    callback added(string);
+    property <bool> focused;
+    spacing: 8px;
+    Text { text: root.label; color: PlentyTheme.quiet; font-size: 1.071rem; font-weight: 700; accessible-role: none; }
+    HorizontalLayout {
+        spacing: 12px;
+        Rectangle {
+            horizontal-stretch: 1;
+            min-height: PlentyTheme.touch + 8px;
+            border-radius: 16px * PlentyTheme.corner;
+            background: PlentyTheme.card;
+            border-width: 1.5px;
+            border-color: root.problem != "" ? PlentyTheme.danger : root.focused ? PlentyTheme.text-accent : transparent;
+            clip: true;
+            input := TextInput {
+                x: 16px;
+                width: parent.width - 32px;
+                height: parent.height;
+                text <=> root.text;
+                color: PlentyTheme.text;
+                font-size: 1.214rem;
+                vertical-alignment: TextVerticalAlignment.center;
+                single-line: true;
+                accessible-label: root.label;
+                accessible-placeholder-text: root.hint;
+                changed has-focus => { root.focused = self.has-focus; }
+                accepted => { root.added(self.text); }
+            }
+            if root.text == "": Text { x: 16px; height: parent.height; text: root.hint; color: PlentyTheme.quiet; font-size: 1.214rem; vertical-alignment: center; accessible-role: none; }
+        }
+        Button { label: root.add-label; clicked => { root.added(root.text); } }
+    }
+    if root.problem != "": Text { text: root.problem; color: PlentyTheme.danger; font-size: 1.0rem; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: assertive; }
+    if root.line != "": Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+}
+
+// The period switcher (Budget handover §5, §12 item 3): pinned on the page just under the top bar, a card with ‹ (spoken
+// "Earlier period"), the period's name ("December 2026", "4 – 17 Dec"), › ("Later period").
+export component PeriodSwitcher inherits Rectangle {
+    in property <string> name;
+    in property <string> earlier-label: "Earlier period";
+    in property <string> later-label: "Later period";
+    callback earlier();
+    callback later();
+    background: PlentyTheme.card;
+    border-radius: PlentyTheme.card-corner;
+    vertical-stretch: 0;
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        IconButton { icon: @image-url("icons/back.svg"); label: root.earlier-label; tint: PlentyTheme.text; clicked => { root.earlier(); } }
+        Text { text: root.name; color: PlentyTheme.text; font-size: 1.214rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+        Rectangle {
+            width: PlentyTheme.touch;
+            height: PlentyTheme.touch;
+            accessible-role: button;
+            accessible-label: root.later-label;
+            accessible-action-default => { root.later(); }
+            Image { source: @image-url("icons/chevron.svg"); colorize: PlentyTheme.text; width: 24px; height: 24px; accessible-role: none; }
+            TouchArea { clicked => { root.later(); } }
+        }
+    }
+}
+
+// One slice of a donut and its row in the list beside it (plenty_ui::chart::donut gives the path).
+export struct DonutSlice { path: string, colour: color, name: string, value: string }
+
+// A donut with the total in its middle, beside the list of its slices (colour square, name, value): the list is the
+// words; the whole reads as `spoken` (plenty_ui::chart::donut_spoken: "Out $1,226. Groceries $412, 34 percent…").
+export component DonutChart inherits HorizontalLayout {
+    in property <[DonutSlice]> slices;
+    in property <string> centre;
+    in property <string> spoken;
+    in property <length> size: 128px;
+    spacing: 20px;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.spoken;
+    Rectangle {
+        width: root.size;
+        height: root.size;
+        y: max(0px, (parent.height - self.height) / 2);
+        accessible-role: none;
+        for s in root.slices: Path {
+            width: parent.width;
+            height: parent.height;
+            viewbox-width: 100;
+            viewbox-height: 100;
+            commands: s.path;
+            fill: s.colour;
+            stroke: PlentyTheme.card;
+            stroke-width: 1.5px;
+            accessible-role: none;
+        }
+        Text { text: root.centre; color: PlentyTheme.text; font-size: 1.286rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        spacing: 8px;
+        for s in root.slices: HorizontalLayout {
+            spacing: 10px;
+            accessible-role: none;
+            Rectangle { width: 14px; height: 14px; y: (parent.height - self.height) / 2; border-radius: 3px; background: s.colour; }
+            Text { text: s.name; color: PlentyTheme.text; font-size: 1.071rem; horizontal-stretch: 1; wrap: word-wrap; vertical-alignment: center; accessible-role: none; }
+            Text { text: s.value; color: PlentyTheme.text; font-size: 1.071rem; font-weight: 700; horizontal-alignment: right; vertical-alignment: center; accessible-role: none; }
+        }
+    }
+}
+
+// One row of bars: a name and its value on one line, then a bar in its colour (fraction 0 to 1 of the longest).
+export struct BarRowData { name: string, value: string, colour: color, fraction: float, spoken: string }
+
+// Rows of bars (Budget's By account): each read as its `spoken` ("Spending, $722, 59 percent").
+export component BarRows inherits VerticalLayout {
+    in property <[BarRowData]> rows;
+    spacing: 12px;
+    for r in root.rows: VerticalLayout {
+        spacing: 6px;
+        accessible-role: AccessibleRole.text;
+        accessible-label: r.spoken;
+        HorizontalLayout {
+            Text { text: r.name; color: PlentyTheme.text; font-size: 1.143rem; horizontal-stretch: 1; wrap: word-wrap; accessible-role: none; }
+            Text { text: r.value; color: PlentyTheme.text; font-size: 1.143rem; font-weight: 700; accessible-role: none; }
+        }
+        Rectangle {
+            height: 14px;
+            Rectangle {
+                x: 0;
+                width: max(14px, parent.width * clamp(r.fraction, 0, 1));
+                height: parent.height;
+                border-radius: 7px;
+                background: r.colour;
+            }
+        }
+    }
+}
+
+// A thin progress bar on a dark track (Left to spend's S2 bar, a goal's bar): `fraction` 0 to 1, in `colour`; spoken
+// as `spoken` ("59 percent of the spending plan used").
+export component ProgressBar inherits Rectangle {
+    in property <float> fraction;
+    in property <color> colour: PlentyTheme.accent;
+    in property <string> spoken;
+    height: 14px;
+    border-radius: 7px;
+    background: PlentyTheme.quiet.with-alpha(0.25);
+    accessible-role: AccessibleRole.progress-indicator;
+    accessible-label: root.spoken;
+    accessible-value: round(clamp(root.fraction, 0, 1) * 100) + "%";
+    Rectangle {
+        x: 0;
+        width: parent.width * clamp(root.fraction, 0, 1);
+        height: parent.height;
+        border-radius: 7px;
+        background: root.colour;
+    }
+}
+
+// Colour swatches (Budget's Add an account; handover §5.8): 48dp circles that wrap onto more lines, the chosen one
+// ringed; each spoken as given (plenty_ui::setup::swatch_spoken: "Colour 4 of 8, chosen").
+export component SwatchPicker inherits Rectangle {
+    in property <[color]> colours;
+    in property <[string]> spoken;
+    in-out property <int> chosen;
+    callback picked(int);
+    property <length> cell: 56px;
+    property <int> across: max(1, floor((self.width + 8px) / (root.cell + 8px)));
+    height: ceil(root.colours.length / root.across) * (root.cell + 8px);
+    for c[i] in root.colours: Rectangle {
+        x: mod(i, root.across) * (root.cell + 8px);
+        y: floor(i / root.across) * (root.cell + 8px);
+        width: root.cell;
+        height: root.cell;
+        border-radius: self.width / 2;
+        border-width: root.chosen == i ? 3px : 0px;
+        border-color: PlentyTheme.text;
+        accessible-role: AccessibleRole.radio-button;
+        accessible-label: root.spoken[i];
+        accessible-checkable: true;
+        accessible-checked: root.chosen == i;
+        accessible-action-default => { root.chosen = i; root.picked(i); }
+        Rectangle { width: root.chosen == i ? parent.width - 10px : parent.width; height: self.width; border-radius: self.width / 2; background: c; }
+        TouchArea { clicked => { root.chosen = i; root.picked(i); } }
     }
 }

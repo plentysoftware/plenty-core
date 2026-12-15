@@ -1,0 +1,46 @@
+{
+ "shop": "COLES KIRWAN",
+ "date": "2026-12-12",
+ "total": 2954,
+ "items": [
+  {
+   "name": "APPLES PINK LADY",
+   "cents": 550
+  },
+  {
+   "name": "CHICKEN BREAST",
+   "cents": 1240
+  },
+  {
+   "name": "RICE 1KG",
+   "cents": 300
+  },
+  {
+   "name": "YOGHURT",
+   "cents": 475
+  },
+  {
+   "name": "TOMATOES",
+   "cents": 389
+  }
+ ],
+ "text": [
+  "              COLES KIRWAN              ",
+  "              Tax Invoice               ",
+  "               Store 4321               ",
+  "",
+  "12/12/2026 17:05",
+  "",
+  "APPLES PINK LADY                    5.50",
+  "CHICKEN BREAST                     12.40",
+  "RICE 1KG                            3.00",
+  "YOGHURT                             4.75",
+  "TOMATOES                            3.89",
+  "SUBTOTAL                           29.54",
+  "GST INCLUDED                        2.69",
+  "TOTAL                              29.54",
+  "EFTPOS                             29.54",
+  "",
+  "         Thank you for shopping         "
+ ]
+}

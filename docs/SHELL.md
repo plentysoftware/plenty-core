@@ -406,3 +406,13 @@ PDF), Scan a photo on the phone, View a photo (pinch, double-tap, drag), View a 
 Receipt tiles (two across, more on a tablet), A list on paper (shared), Keep a file by its hash (a thumbnail for a
 photo).
 
+## Plenty Budget's pieces (branch `budget-core`, 15 December 2026)
+
+- **`files::asset(phone, name, max)`**: a file the app was built with, read from its assets through Android's
+  `AssetManager` (works without the screen). Plenty Budget's text reader reads its two model files this way.
+- **The text reader's models** are never kept in a repo. An app's build fetches them into its assets and checks each
+  against its SHA-256: `plenty-core/tools/ocr-models.sh android/app/src/main/assets` (2.5 MB and 9.7 MB, from
+  `ocrs`'s own model store). `plenty_ocr::TextReader::new` checks them again before reading anything, so a damaged or
+  changed file is refused with plain words. Reading is pure Rust (`ocrs`, `rten`): no Java, no C.
+- Not yet on the phone: reading speed and memory on the Pixel 9a (about 0.5 to 0.9 s a receipt on the laptop).
+
