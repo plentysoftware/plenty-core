@@ -9,6 +9,11 @@ import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.ImageDecoder;
+import android.media.MediaCodec;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
+import android.media.MediaMetadataRetriever;
+import android.media.MediaMuxer;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
@@ -24,6 +29,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.ByteBuffer;
 
 /**
  * Photos and videos through Android's media index (plenty_shell::media), for Plenty Gallery and any app that shows
@@ -242,6 +248,147 @@ public final class PlentyMedia {
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    /** A video's length (ms), whether it has sound (1 or 0), how it's turned (degrees), its width and height; null if it can't be read. */
+    public static long[] videoInfo(String path) {
+        MediaMetadataRetriever r = new MediaMetadataRetriever();
+        try {
+            r.setDataSource(path);
+            long[] out = new long[5];
+            out[0] = number(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
+            out[1] = "yes".equals(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)) ? 1 : 0;
+            out[2] = number(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION));
+            out[3] = number(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH));
+            out[4] = number(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT));
+            return out;
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            try { r.release(); } catch (Throwable ignored) { }
+        }
+    }
+
+    private static long number(String s) {
+        try { return s == null ? 0 : Long.parseLong(s.trim()); } catch (NumberFormatException e) { return 0; }
+    }
+
+    /** One moment of a video (at `ms`) as a picture at most `maxSide` on its long side, upright: width, height, then ARGB pixels; null if it can't be had. */
+    public static int[] frame(String path, long ms, int maxSide) {
+        MediaMetadataRetriever r = new MediaMetadataRetriever();
+        try {
+            r.setDataSource(path);
+            long us = Math.max(0, ms) * 1000L;
+            Bitmap b = r.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST);
+            if (b == null) b = r.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+            if (b == null) return null;
+            int w = b.getWidth(), h = b.getHeight(), big = Math.max(w, h);
+            if (big > maxSide) {
+                float k = maxSide / (float) big;
+                Bitmap s = Bitmap.createScaledBitmap(b, Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)), true);
+                if (s != b) b.recycle();
+                b = s;
+            }
+            if (b.getConfig() != Bitmap.Config.ARGB_8888) {
+                Bitmap copy = b.copy(Bitmap.Config.ARGB_8888, false);
+                b.recycle();
+                b = copy;
+            }
+            w = b.getWidth();
+            h = b.getHeight();
+            int[] out = new int[2 + w * h];
+            out[0] = w;
+            out[1] = h;
+            b.getPixels(out, 2, w, 0, 0, w, h);
+            b.recycle();
+            return out;
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            try { r.release(); } catch (Throwable ignored) { }
+        }
+    }
+
+    /**
+     * Makes a new video from part of one (Plenty Gallery's video editor): from `startMs` to `endMs` (0: the end),
+     * without its sound when `mute`, turned `degrees` more (the turn is kept in the file, so every player shows it).
+     * The samples are copied as they are, never encoded again, so the start moves back to the nearest moment before
+     * it that a player can start from. "" when it worked, else the problem's name (the half-made file is deleted).
+     */
+    public static String trim(String source, String out, long startMs, long endMs, boolean mute, int degrees) {
+        MediaExtractor ex = new MediaExtractor();
+        MediaMuxer mux = null;
+        boolean started = false;
+        try {
+            ex.setDataSource(source);
+            int n = ex.getTrackCount();
+            int[] map = new int[n];
+            java.util.Arrays.fill(map, -1);
+            mux = new MediaMuxer(out, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+            int size = 1 << 20;
+            int kept = 0;
+            for (int i = 0; i < n; i++) {
+                MediaFormat f = ex.getTrackFormat(i);
+                String mime = f.getString(MediaFormat.KEY_MIME);
+                if (mime == null) continue;
+                boolean audio = mime.startsWith("audio/");
+                if (!audio && !mime.startsWith("video/")) continue;
+                if (audio && mute) continue;
+                ex.selectTrack(i);
+                map[i] = mux.addTrack(f);
+                kept++;
+                if (f.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) size = Math.max(size, f.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE));
+            }
+            if (kept == 0) throw new IllegalStateException("no tracks");
+            long[] info = videoInfo(source);
+            int turned = (int) ((((info == null ? 0 : info[2]) + degrees) % 360 + 360) % 360);
+            mux.setOrientationHint(turned);
+            mux.start();
+            started = true;
+            ByteBuffer buf = ByteBuffer.allocate(size);
+            MediaCodec.BufferInfo bi = new MediaCodec.BufferInfo();
+            long startUs = Math.max(0, startMs) * 1000L;
+            long endUs = endMs > 0 ? endMs * 1000L : Long.MAX_VALUE;
+            ex.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
+            long first = -1;
+            while (true) {
+                int t = ex.getSampleTrackIndex();
+                if (t < 0) break;
+                long time = ex.getSampleTime();
+                if (time > endUs) {
+                    ex.unselectTrack(t);
+                    continue;
+                }
+                bi.offset = 0;
+                bi.size = ex.readSampleData(buf, 0);
+                if (bi.size < 0) break;
+                if (first < 0) first = time;
+                bi.presentationTimeUs = Math.max(0, time - first);
+                bi.flags = (ex.getSampleFlags() & MediaExtractor.SAMPLE_FLAG_SYNC) != 0 ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0;
+                if (t < map.length && map[t] >= 0) mux.writeSampleData(map[t], buf, bi);
+                ex.advance();
+            }
+            started = false;
+            mux.stop();
+            return "";
+        } catch (Throwable e) {
+            new File(out).delete();
+            String m = e.getClass().getSimpleName();
+            return m.isEmpty() ? "error" : m;
+        } finally {
+            try { ex.release(); } catch (Throwable ignored) { }
+            if (mux != null) {
+                try { if (started) mux.stop(); } catch (Throwable ignored) { }
+                try { mux.release(); } catch (Throwable ignored) { }
+            }
+        }
+    }
+
+    /** A picture file made small for a widget (at most `maxSide`, upright), or null. */
+    static Bitmap small(String path, int maxSide) {
+        int[] px = picture(null, path, maxSide);
+        if (px == null || px.length < 2) return null;
+        return Bitmap.createBitmap(px, 2, px[0], px[0], px[1], Bitmap.Config.ARGB_8888);
     }
 
     /** Free room on the phone's storage (bytes), or -1. */

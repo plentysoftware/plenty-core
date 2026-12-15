@@ -413,6 +413,113 @@ pub fn strip_location(bytes: &mut [u8]) -> bool {
     changed
 }
 
+/// The orientation tag (IFD0).
+const ORIENTATION: u16 = 0x0112;
+
+/// EXIF's orientation after turning a photo a quarter to the right `quarters` times (negative: to the left), keeping
+/// a mirrored photo mirrored: 1 → 6 → 3 → 8 → 1, and mirrored 2 → 7 → 4 → 5 → 2. Anything unknown counts as 1.
+///
+/// ```
+/// use plenty_photo::exif::turned;
+/// assert_eq!(turned(1, 1), 6);
+/// assert_eq!(turned(6, -1), 1);
+/// assert_eq!(turned(2, 2), 4);
+/// ```
+pub fn turned(now: u16, quarters: i32) -> u16 {
+    const PLAIN: [u16; 4] = [1, 6, 3, 8];
+    const MIRRORED: [u16; 4] = [2, 7, 4, 5];
+    let (ring, at) = match (
+        PLAIN.iter().position(|v| *v == now),
+        MIRRORED.iter().position(|v| *v == now),
+    ) {
+        (Some(i), _) => (&PLAIN, i),
+        (None, Some(i)) => (&MIRRORED, i),
+        _ => (&PLAIN, 0),
+    };
+    let i = (at as i32 + quarters).rem_euclid(4) as usize;
+    ring.get(i).copied().unwrap_or(1)
+}
+
+/// Where IFD0's orientation value is (from the file's start) and the reader, or None.
+fn orientation_spot(bytes: &[u8]) -> Option<(usize, bool, u16)> {
+    let start = tiff_start(bytes)?;
+    let t = Tiff::new(bytes.get(start..)?)?;
+    let e = t
+        .entries(t.first_ifd()?)
+        .into_iter()
+        .find(|e| e.tag == ORIENTATION && e.kind == 3 && e.count == 1)?;
+    let now = t.u16(e.at)?;
+    Some((start + e.at, t.little, now))
+}
+
+/// Turns a photo by changing only its EXIF orientation, in place (Plenty Gallery's Turn: nothing in the picture is
+/// encoded again). False when the file has no orientation entry to change (then the picture itself is turned).
+pub fn turn_in_place(bytes: &mut [u8], quarters: i32) -> bool {
+    let Some((at, little, now)) = orientation_spot(bytes) else {
+        return false;
+    };
+    let v = turned(now, quarters);
+    let b = if little {
+        v.to_le_bytes()
+    } else {
+        v.to_be_bytes()
+    };
+    match bytes.get_mut(at..at + 2) {
+        Some(s) => {
+            s.copy_from_slice(&b);
+            true
+        }
+        None => false,
+    }
+}
+
+/// A JPEG's EXIF block (its whole APP1 segment, marker included), or None.
+pub fn exif_segment(jpeg: &[u8]) -> Option<&[u8]> {
+    let start = tiff_start(jpeg)?;
+    // the segment starts 10 bytes before TIFF's start: FF E1, its length, "Exif\0\0"
+    let seg = start.checked_sub(10)?;
+    if start == 0 || jpeg.get(seg..seg + 2)? != [0xFF, 0xE1] {
+        return None;
+    }
+    let len = usize::from(u16::from_be_bytes([
+        *jpeg.get(seg + 2)?,
+        *jpeg.get(seg + 3)?,
+    ]));
+    jpeg.get(seg..seg + 2 + len)
+}
+
+/// A newly made JPEG (an edited copy) with the original's EXIF block put back right after its start, upright (the
+/// orientation set to 1, as the new picture is drawn the right way up), so the copy keeps its date taken, camera and
+/// place. A JPEG that already has an EXIF block, or isn't a JPEG, comes back as it was.
+pub fn with_exif(jpeg: &[u8], segment: &[u8]) -> Vec<u8> {
+    if jpeg.get(0..2) != Some(&[0xFF, 0xD8][..]) || tiff_start(jpeg).is_some() {
+        return jpeg.to_vec();
+    }
+    if segment.get(0..2) != Some(&[0xFF, 0xE1][..]) || segment.get(4..10) != Some(&b"Exif\0\0"[..])
+    {
+        return jpeg.to_vec();
+    }
+    let mut seg = segment.to_vec();
+    // a stand-in JPEG start, so the orientation can be found inside the segment alone
+    let mut probe = vec![0xFF, 0xD8];
+    probe.extend_from_slice(&seg);
+    if let Some((at, little, _)) = orientation_spot(&probe) {
+        let b = if little {
+            1u16.to_le_bytes()
+        } else {
+            1u16.to_be_bytes()
+        };
+        if let Some(s) = seg.get_mut(at - 2..at) {
+            s.copy_from_slice(&b);
+        }
+    }
+    let mut out = Vec::with_capacity(jpeg.len() + seg.len());
+    out.extend_from_slice(&[0xFF, 0xD8]);
+    out.extend_from_slice(&seg);
+    out.extend_from_slice(jpeg.get(2..).unwrap_or_default());
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -514,6 +621,40 @@ mod tests {
         assert_eq!(&j[j.len() - 9..], &before[before.len() - 9..]);
         // a second time: nothing left to take out
         assert!(!strip_location(&mut j));
+    }
+
+    #[test]
+    fn turning_changes_only_the_orientation() {
+        let mut j = jpeg(&tiff());
+        let before = j.clone();
+        assert!(turn_in_place(&mut j, 1));
+        assert_eq!(read(&j).unwrap().orientation, Some(3));
+        assert_eq!(j.len(), before.len());
+        assert!(turn_in_place(&mut j, -2));
+        assert_eq!(read(&j).unwrap().orientation, Some(1));
+        let mut png = b"\x89PNG\r\n\x1a\n....".to_vec();
+        assert!(!turn_in_place(&mut png, 1));
+        assert_eq!(turned(5, 1), 2);
+        assert_eq!(turned(0, 1), 6);
+        assert_eq!(turned(8, 1), 1);
+    }
+
+    #[test]
+    fn an_edited_copy_keeps_the_details_upright() {
+        let original = jpeg(&tiff());
+        let seg = exif_segment(&original).unwrap().to_vec();
+        assert_eq!(&seg[0..2], &[0xFF, 0xE1]);
+        let plain = vec![0xFF, 0xD8, 0xFF, 0xDA, 0, 2, 9, 9, 0xFF, 0xD9];
+        let copy = with_exif(&plain, &seg);
+        let d = read(&copy).unwrap();
+        assert_eq!(d.orientation, Some(1));
+        assert_eq!(d.taken, Some((2026, 12, 12, 9, 41, 7)));
+        assert_eq!(&copy[copy.len() - 8..], &plain[2..]);
+        // the original isn't changed, and a copy that has EXIF already stays as it is
+        assert_eq!(read(&original).unwrap().orientation, Some(6));
+        assert_eq!(with_exif(&copy, &seg), copy);
+        assert_eq!(with_exif(b"nope", &seg), b"nope".to_vec());
+        assert_eq!(exif_segment(&plain), None);
     }
 
     #[test]

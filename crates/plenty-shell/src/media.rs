@@ -7,6 +7,8 @@
 //! - [`picture`]: a picture decoded by the phone's own decoders (HEIC, AVIF and the rest wherever the phone has them)
 //!   to a size, upright, as RGBA;
 //! - [`save`]: a copy into Pictures or Movies (a name already there gets " (2)"), [`scan`], [`wallpaper`];
+//! - [`video_info`], [`frame`] (one moment of a video as a picture) and [`trim`] (a new video from part of one, without
+//!   its sound or turned, copied as it is: Plenty Gallery's video editor);
 //! - [`play`]: a video in the shell's `PlentyVideo` (Android's own player and its controls, family answer 48); the
 //!   app declares `org.plentysoftware.shell.PlentyVideo` in its manifest to use it.
 //!
@@ -177,11 +179,64 @@ pub struct Play {
     pub start_ms: i64,
 }
 
+/// A video's details from the phone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct VideoInfo {
+    /// Its length (ms).
+    pub length_ms: i64,
+    /// It has sound.
+    pub has_sound: bool,
+    /// Degrees it's turned (0, 90, 180, 270).
+    pub turned: u32,
+    /// Width as stored.
+    pub width: u32,
+    /// Height as stored.
+    pub height: u32,
+}
+
+/// Reads `PlentyMedia.videoInfo`'s answer (length, sound, turn, width, height); None when it doesn't add up.
+///
+/// ```
+/// let v = plenty_shell::media::video_info_from(&[6000, 1, 90, 1920, 1080]).unwrap();
+/// assert_eq!((v.length_ms, v.has_sound, v.turned), (6000, true, 90));
+/// assert_eq!(plenty_shell::media::video_info_from(&[1, 2]), None);
+/// ```
+pub fn video_info_from(v: &[i64]) -> Option<VideoInfo> {
+    let [length, sound, turned, width, height] = v else {
+        return None;
+    };
+    Some(VideoInfo {
+        length_ms: (*length).max(0),
+        has_sound: *sound == 1,
+        turned: u32::try_from(turned.rem_euclid(360)).unwrap_or(0),
+        width: u32::try_from(*width).unwrap_or(0),
+        height: u32::try_from(*height).unwrap_or(0),
+    })
+}
+
+/// A new video from part of one ([`trim`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Trim {
+    /// From (ms).
+    pub start_ms: i64,
+    /// To (ms; 0 is the end).
+    pub end_ms: i64,
+    /// Without its sound.
+    pub mute: bool,
+    /// Turned this many degrees more (a quarter turn is 90).
+    pub degrees: i32,
+}
+
 #[cfg(target_os = "android")]
 mod android {
     use jni::objects::{JByteArray, JIntArray, JObject, JObjectArray, JString, JValue};
 
-    use super::{picture_from, read_list, Item, Picture, Play, Wallpaper, MAX_SIDE};
+    use jni::objects::JLongArray;
+
+    use super::{
+        picture_from, read_list, video_info_from, Item, Picture, Play, Trim, VideoInfo, Wallpaper,
+        MAX_SIDE,
+    };
     use crate::phone::{class, Phone};
 
     const MEDIA: &str = "org.plentysoftware.shell.PlentyMedia";
@@ -382,6 +437,102 @@ mod android {
             .unwrap_or(false)
     }
 
+    /// A video's length, sound, turn and size, or None when it can't be read.
+    pub fn video_info(phone: &Phone, path: &str) -> Option<VideoInfo> {
+        let v = phone
+            .with("the video couldn't be read", |env, c| {
+                let cls = class(env, c, MEDIA)?;
+                let p = env.new_string(path)?;
+                let arr: JLongArray = env
+                    .call_static_method(
+                        &cls,
+                        "videoInfo",
+                        "(Ljava/lang/String;)[J",
+                        &[JValue::Object(&p)],
+                    )?
+                    .l()?
+                    .into();
+                if arr.is_null() {
+                    return Ok(None);
+                }
+                let n = usize::try_from(env.get_array_length(&arr)?)
+                    .unwrap_or(0)
+                    .min(16);
+                let mut out = vec![0i64; n];
+                env.get_long_array_region(&arr, 0, &mut out)?;
+                Ok(Some(out))
+            })
+            .ok()
+            .flatten()?;
+        video_info_from(&v)
+    }
+
+    /// One moment of a video (`ms` in) as a picture at most `max_side` on its long side, upright.
+    pub fn frame(phone: &Phone, path: &str, ms: i64, max_side: u32) -> Option<Picture> {
+        let side = i32::try_from(max_side.clamp(16, MAX_SIDE)).ok()?;
+        let ints = phone
+            .with("a moment of the video couldn't be read", |env, c| {
+                let cls = class(env, c, MEDIA)?;
+                let p = env.new_string(path)?;
+                let arr: JIntArray = env
+                    .call_static_method(
+                        &cls,
+                        "frame",
+                        "(Ljava/lang/String;JI)[I",
+                        &[
+                            JValue::Object(&p),
+                            JValue::Long(ms.max(0)),
+                            JValue::Int(side),
+                        ],
+                    )?
+                    .l()?
+                    .into();
+                if arr.is_null() {
+                    return Ok(None);
+                }
+                let n = usize::try_from(env.get_array_length(&arr)?).unwrap_or(0);
+                let mut out = vec![0i32; n];
+                env.get_int_array_region(&arr, 0, &mut out)?;
+                Ok(Some(out))
+            })
+            .ok()
+            .flatten()?;
+        picture_from(&ints)
+    }
+
+    /// Makes `out` (an MP4 in the app's own folders) from part of the video at `source`. Takes a while: call it away
+    /// from the screen. Err holds the phone's own name for what went wrong.
+    pub fn trim(phone: &Phone, source: &str, out: &str, how: &Trim) -> Result<(), String> {
+        let got = phone.with("the video couldn't be made", |env, c| {
+            let cls = class(env, c, MEDIA)?;
+            let (s, o) = (env.new_string(source)?, env.new_string(out)?);
+            let r = env
+                .call_static_method(
+                    &cls,
+                    "trim",
+                    "(Ljava/lang/String;Ljava/lang/String;JJZI)Ljava/lang/String;",
+                    &[
+                        JValue::Object(&s),
+                        JValue::Object(&o),
+                        JValue::Long(how.start_ms.max(0)),
+                        JValue::Long(how.end_ms.max(0)),
+                        JValue::Bool(u8::from(how.mute)),
+                        JValue::Int(how.degrees),
+                    ],
+                )?
+                .l()?;
+            if r.is_null() {
+                return Ok("error".to_string());
+            }
+            Ok(env.get_string(&JString::from(r))?.into())
+        })?;
+        if got.is_empty() {
+            Ok(())
+        } else {
+            Err(got)
+        }
+    }
+
     /// Free room on the phone's storage (bytes).
     pub fn free_space(phone: &Phone) -> Option<u64> {
         phone
@@ -424,7 +575,8 @@ mod android {
 
 #[cfg(target_os = "android")]
 pub use android::{
-    free_space, last_position, list, picture, play, save, scan, thumbnail, unmetered, wallpaper,
+    frame, free_space, last_position, list, picture, play, save, scan, thumbnail, trim, unmetered,
+    video_info, wallpaper,
 };
 
 #[cfg(test)]
