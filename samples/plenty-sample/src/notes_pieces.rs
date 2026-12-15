@@ -16,7 +16,8 @@ const NOTE: &str = "# Weekend\n\nPick up **bread** and _milk_, then ~~fuel~~ `co
 static FOUND: Mutex<(Vec<(usize, usize)>, usize)> = Mutex::new((Vec::new(), 0));
 
 fn styled(inline: &str) -> StyledText {
-    StyledText::from_markdown(inline).unwrap_or_else(|_| StyledText::from_plain_text(&markdown::unmark(inline)))
+    StyledText::from_markdown(inline)
+        .unwrap_or_else(|_| StyledText::from_plain_text(&markdown::unmark(inline)))
 }
 
 fn block(b: &Block) -> MdBlock {
@@ -33,7 +34,11 @@ fn block(b: &Block) -> MdBlock {
             m.text = styled(inline);
             m.plain = markdown::unmark(inline).into();
         }
-        Block::Item { depth, marker, inline } => {
+        Block::Item {
+            depth,
+            marker,
+            inline,
+        } => {
             m.kind = 2;
             m.depth = i32::from(*depth);
             let ticked = matches!(marker, Marker::Check(true));
@@ -44,7 +49,11 @@ fn block(b: &Block) -> MdBlock {
             };
             m.checked = ticked;
             // a ticked item's words crossed out
-            m.text = styled(&if ticked { format!("~~{inline}~~") } else { inline.clone() });
+            m.text = styled(&if ticked {
+                format!("~~{inline}~~")
+            } else {
+                inline.clone()
+            });
             m.plain = markdown::unmark(inline).into();
         }
         Block::Quote { inline } => {
@@ -61,7 +70,16 @@ fn block(b: &Block) -> MdBlock {
             m.kind = 6;
             m.head = *head;
             m.cells = ModelRc::new(VecModel::from(
-                cells.iter().map(|c| styled(if *head { &format!("**{c}**") } else { c })).collect::<Vec<_>>(),
+                cells
+                    .iter()
+                    .map(|c| {
+                        if *head {
+                            styled(&format!("**{c}**"))
+                        } else {
+                            styled(c)
+                        }
+                    })
+                    .collect::<Vec<_>>(),
             ));
         }
         Block::Picture { alt, .. } => {
@@ -115,7 +133,11 @@ fn print(w: &SampleWindow) {
     let message = match plenty_pdf::document::write(&doc) {
         Err(e) => e.words().to_string(),
         Ok(pdf) => match crate::system::phone() {
-            None => format!("Made a {}-page PDF ({} bytes); the phone's system isn't reachable here", plenty_pdf::page_count(&pdf).unwrap_or(0), pdf.len()),
+            None => format!(
+                "Made a {}-page PDF ({} bytes); the phone's system isn't reachable here",
+                plenty_pdf::page_count(&pdf).unwrap_or(0),
+                pdf.len()
+            ),
             Some(phone) => match plenty_shell::files::shared_file(phone, "Weekend.pdf") {
                 None => "The PDF couldn't be kept for printing".into(),
                 Some(path) => match std::fs::write(&path, &pdf) {
@@ -141,7 +163,10 @@ fn lock(w: &SampleWindow) {
         Ok(sealed) => match plenty_crypto::notelock::key_for(&sealed, "sample password")
             .and_then(|k| plenty_crypto::notelock::open(&sealed, &k))
         {
-            Ok(back) if back == text => format!("Locked ({} characters sealed) and opened again with its password", sealed.len()),
+            Ok(back) if back == text => format!(
+                "Locked ({} characters sealed) and opened again with its password",
+                sealed.len()
+            ),
             Ok(_) => "Opened, but it said something else".into(),
             Err(e) => e.to_string(),
         },
@@ -153,7 +178,10 @@ fn lock(w: &SampleWindow) {
 pub fn open(w: &SampleWindow) {
     w.set_nt_text(NOTE.into());
     w.set_nt_tools(ModelRc::new(VecModel::from(
-        Tool::ALL.iter().map(|t| SharedString::from(t.words())).collect::<Vec<_>>(),
+        Tool::ALL
+            .iter()
+            .map(|t| SharedString::from(t.words()))
+            .collect::<Vec<_>>(),
     )));
     w.set_nt_items(ModelRc::new(VecModel::from(menu())));
     w.set_nt_formatted(false);
@@ -187,7 +215,10 @@ pub fn open(w: &SampleWindow) {
     w.on_nt_show(move |on| {
         let Some(w) = weak.upgrade() else { return };
         if on {
-            let blocks: Vec<MdBlock> = markdown::blocks(&w.get_nt_text()).iter().map(block).collect();
+            let blocks: Vec<MdBlock> = markdown::blocks(&w.get_nt_text())
+                .iter()
+                .map(block)
+                .collect();
             w.set_nt_blocks(ModelRc::new(VecModel::from(blocks)));
         }
         w.set_nt_formatted(on);

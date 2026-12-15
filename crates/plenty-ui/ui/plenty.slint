@@ -4239,7 +4239,7 @@ export component FormatRow inherits Rectangle {
     accessible-role: groupbox;
     accessible-label: root.label;
     Flickable {
-        viewport-width: max(self.width, row.preferred-width);
+        content-width: max(self.width, row.preferred-width);
         row := HorizontalLayout {
             padding-left: 8px;
             padding-right: 8px;
@@ -4448,21 +4448,24 @@ export component GroupedMenu inherits Rectangle {
         drop-shadow-color: #00000060;
         TouchArea { }
         Flickable {
-            viewport-height: rows.preferred-height;
+            content-height: rows.preferred-height;
             rows := VerticalLayout {
                 padding-top: 6px;
                 padding-bottom: 6px;
                 for item[i] in root.items: VerticalLayout {
                     if item.first && i > 0: Rectangle { height: 1px; background: PlentyTheme.quiet; opacity: 0.3; accessible-role: none; }
-                    if item.first && item.group != "": Text {
-                        text: item.group;
-                        color: PlentyTheme.quiet;
-                        font-size: 0.893rem;
-                        font-weight: 700;
-                        x: 16px;
-                        height: 32px;
-                        vertical-alignment: center;
-                        accessible-role: AccessibleRole.text;
+                    if item.first && item.group != "": HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        Text {
+                            text: item.group;
+                            color: PlentyTheme.quiet;
+                            font-size: 0.893rem;
+                            font-weight: 700;
+                            height: 32px;
+                            vertical-alignment: center;
+                            accessible-role: AccessibleRole.text;
+                        }
                     }
                     Rectangle {
                         min-height: PlentyTheme.touch;
