@@ -1,0 +1,22 @@
+[package]
+name = "plenty-ml"
+description = "Small picture models on the phone (Plenty Plants' plant identifier first; Plenty Camera later): a classifier on rten with its model pinned by SHA-256, and pictures framed exactly as each model was trained (Pillow's box and bilinear resampling, byte for byte)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+# the same runtime as plenty-ocr (pure Rust, MIT or Apache-2.0): ONNX models loaded as they are
+rten = { version = "0.28", default-features = false, features = ["onnx_format"] }
+rten-tensor = "0.28"
+sha2 = "0.10"
+
+[dev-dependencies]
+# the parity tool (examples/classify.rs) reads PNG and JPEG photos
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+serde_json = "1"
+
+[lints]
+workspace = true
