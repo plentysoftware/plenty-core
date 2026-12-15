@@ -235,12 +235,24 @@ public class PlentyMedia extends MediaBrowserService {
         } else if (intent != null && Intent.ACTION_MEDIA_BUTTON.equals(intent.getAction()) && session != null) {
             android.view.KeyEvent key = intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT);
             // the app was closed: the queue comes back from its file first (Rust hears "service started"), then the key
-            // is played, or the first button press after Android closed the app would be lost
-            if (key != null) {
-                final android.view.KeyEvent k = key;
-                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-                    if (session != null) session.getController().dispatchMediaButtonEvent(k);
-                }, 2000);
+            // is acted on, or the first button press after Android closed the app would be lost. (The session has no
+            // playback state yet, so its own key handling would ignore the key: it goes to Rust as the callbacks would.)
+            if (key != null && key.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+                final String kind;
+                switch (key.getKeyCode()) {
+                    case android.view.KeyEvent.KEYCODE_MEDIA_PLAY:
+                    case android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+                    case android.view.KeyEvent.KEYCODE_HEADSETHOOK: kind = "play"; break;
+                    case android.view.KeyEvent.KEYCODE_MEDIA_PAUSE: kind = "pause"; break;
+                    case android.view.KeyEvent.KEYCODE_MEDIA_NEXT: kind = "next"; break;
+                    case android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS: kind = "previous"; break;
+                    case android.view.KeyEvent.KEYCODE_MEDIA_STOP: kind = "stop"; break;
+                    default: kind = null;
+                }
+                if (kind != null) {
+                    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                        () -> send(PlentyMedia.this, kind, "", 0), 2000);
+                }
             }
         }
         return START_NOT_STICKY;
