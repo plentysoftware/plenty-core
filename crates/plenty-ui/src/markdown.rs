@@ -644,6 +644,71 @@ pub fn step(at: usize, total: usize, forward: bool) -> usize {
     }
 }
 
+/// Ticks or unticks the `nth` checkbox (0 first, in the order the formatted view shows them: `- [ ]`, `* [x]`,
+/// `+ [ ]` and `1. [ ]` items, at any depth, outside code), for a tap on a box in the formatted view. The text is
+/// unchanged when there's no such box.
+///
+/// ```
+/// use plenty_ui::markdown::tick;
+/// let t = "- [ ] milk\n```\n- [ ] not a box\n```\n  * [x] eggs\n1. [ ] tea";
+/// assert_eq!(tick(t, 1), "- [ ] milk\n```\n- [ ] not a box\n```\n  * [ ] eggs\n1. [ ] tea");
+/// assert_eq!(tick(t, 0), "- [x] milk\n```\n- [ ] not a box\n```\n  * [x] eggs\n1. [ ] tea");
+/// assert_eq!(tick(t, 2), "- [ ] milk\n```\n- [ ] not a box\n```\n  * [x] eggs\n1. [x] tea");
+/// assert_eq!(tick(t, 5), t);
+/// ```
+pub fn tick(text: &str, nth: usize) -> String {
+    let mut seen = 0;
+    let mut in_code = false;
+    let mut out = String::with_capacity(text.len());
+    for (i, line) in text.split('\n').enumerate() {
+        if i > 0 {
+            out.push('\n');
+        }
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+            in_code = !in_code;
+            out.push_str(line);
+            continue;
+        }
+        let indent = line.len() - trimmed.len();
+        let after_marker = if let Some(r) = trimmed
+            .strip_prefix("- ")
+            .or_else(|| trimmed.strip_prefix("* "))
+            .or_else(|| trimmed.strip_prefix("+ "))
+        {
+            Some(r)
+        } else {
+            let digits = trimmed.chars().take_while(char::is_ascii_digit).count();
+            if digits > 0 {
+                trimmed
+                    .get(digits..)
+                    .and_then(|r| r.strip_prefix(". ").or_else(|| r.strip_prefix(") ")))
+            } else {
+                None
+            }
+        };
+        let boxed = after_marker.filter(|r| {
+            !in_code && (r.starts_with("[ ]") || r.starts_with("[x]") || r.starts_with("[X]"))
+        });
+        match boxed {
+            Some(r) => {
+                if seen == nth {
+                    let at = indent + (trimmed.len() - r.len());
+                    let ticked = !r.starts_with("[ ]");
+                    out.push_str(line.get(..at).unwrap_or(""));
+                    out.push_str(if ticked { "[ ]" } else { "[x]" });
+                    out.push_str(line.get(at + 3..).unwrap_or(""));
+                } else {
+                    out.push_str(line);
+                }
+                seen += 1;
+            }
+            None => out.push_str(line),
+        }
+    }
+    out
+}
+
 /// A block's inline Markdown as plain words: marks taken out, a link as "words (address)", escapes undone (screen
 /// readers, the PDF).
 ///
