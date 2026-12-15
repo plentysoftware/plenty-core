@@ -1048,6 +1048,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "plenty-ml"
+version = "0.18.0"
+dependencies = [
+ "image",
+ "rten",
+ "rten-tensor",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "plenty-model"
 version = "0.18.0"
 dependencies = [
