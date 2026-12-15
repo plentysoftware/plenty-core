@@ -84,9 +84,15 @@ pub fn action(id: &str, app: &App, android: &str) -> Option<Do> {
         "licence" => Do::Open(LICENCE.into()),
         "made_by" | "plenty_software" => Do::Open(WEBSITE.into()),
         "version" => Do::Copy(app.version.clone()),
+        "core_version" => Do::Copy(crate::CORE_VERSION.into()),
         "feedback" => {
             let subject = crate::feedback::subject(&app.name, Some(&app.version));
-            let details = format!("{} {}\nAndroid {android}", app.name, app.version);
+            let details = format!(
+                "{} {}\nPlenty Core {}\nAndroid {android}",
+                app.name,
+                app.version,
+                crate::CORE_VERSION
+            );
             Do::Open(crate::feedback::mailto(
                 FEEDBACK,
                 &subject,
