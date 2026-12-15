@@ -4730,7 +4730,7 @@ export component Waveform inherits Rectangle {
         accessible-role: none;
         Rectangle { x: 0; y: 0; width: 9px; height: 7px; background: PlentyTheme.text-accent; }
     }
-    if !root.live && !root.handles: Rectangle {
+    if !root.live: Rectangle {
         x: root.position * root.width - 1px;
         width: 2px;
         height: root.height;
@@ -4766,8 +4766,16 @@ export component Waveform inherits Rectangle {
             if (e.kind == PointerEventKind.down) {
                 let f = root.at(self.mouse-x);
                 if (root.handles) {
-                    root.dragging = abs(f - root.start) <= abs(f - root.end) ? 1 : 2;
-                    if (root.dragging == 1) { root.start-moved(f); } else { root.end-moved(f); }
+                    // a press at a handle takes it; a tap anywhere else moves where it plays from
+                    let ds = abs(f - root.start) * root.width;
+                    let de = abs(f - root.end) * root.width;
+                    if (min(ds, de) <= 28px) {
+                        root.dragging = ds <= de ? 1 : 2;
+                        if (root.dragging == 1) { root.start-moved(f); } else { root.end-moved(f); }
+                    } else {
+                        root.dragging = 3;
+                        root.seek(f);
+                    }
                 } else {
                     root.dragging = 3;
                     root.seek(f);
