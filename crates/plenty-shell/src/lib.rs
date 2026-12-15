@@ -68,6 +68,10 @@ pub mod shortcut;
 /// A long job with a progress notification and Stop (a foreground service), the work in the app's Rust.
 pub mod job;
 
+/// Photos and videos through Android's media index: the list, thumbnails, pictures decoded by the phone, saving,
+/// the wallpaper and a video player (Plenty Gallery).
+pub mod media;
+
 /// What the shell needs from Android, in Rust, through JNI.
 #[cfg(target_os = "android")]
 pub mod android;

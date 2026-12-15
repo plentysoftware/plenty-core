@@ -1272,6 +1272,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "plenty-photo"
+version = "0.20.0"
+
+[[package]]
 name = "plenty-protocol"
 version = "0.20.0"
 dependencies = [
