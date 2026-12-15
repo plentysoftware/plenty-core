@@ -17,6 +17,7 @@ pub mod folder;
 pub mod keys;
 pub mod locked;
 pub mod mailbox;
+pub mod notelock;
 pub mod pairing;
 pub mod parcel;
 pub mod signing;
