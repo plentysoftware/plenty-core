@@ -542,6 +542,38 @@ mod android {
             .filter(|t| !t.is_empty())
     }
 
+    /// The screen's name the app was opened through, when it isn't the app's own (an `<activity-alias>`: Plenty
+    /// Bookmarks' second share-sheet entry, "Add to reading list"): its full class name, or None (branch
+    /// `bookmarks-core`).
+    pub fn opened_component(phone: &Phone) -> Option<String> {
+        phone
+            .with_screen("how the app was opened couldn't be read", |env, a| {
+                let intent = env
+                    .call_method(a, "getIntent", "()Landroid/content/Intent;", &[])?
+                    .l()?;
+                if intent.is_null() {
+                    return Ok(None);
+                }
+                let c = env
+                    .call_method(
+                        &intent,
+                        "getComponent",
+                        "()Landroid/content/ComponentName;",
+                        &[],
+                    )?
+                    .l()?;
+                if c.is_null() {
+                    return Ok(None);
+                }
+                let name = env
+                    .call_method(&c, "getClassName", "()Ljava/lang/String;", &[])?
+                    .l()?;
+                Ok(string(env, &name))
+            })
+            .ok()
+            .flatten()
+    }
+
     /// One words extra of the `ACTION_SEND` the app was opened with, at most `cap` characters.
     fn shared_extra(phone: &Phone, key: &str, cap: usize) -> Option<String> {
         phone
@@ -696,8 +728,9 @@ mod android {
 
 #[cfg(target_os = "android")]
 pub use android::{
-    can_pin, done_setting_up, opened_action, opened_at, opened_link, opened_subject, opened_text,
-    provider_of, refresh, refresh_all, request_pin, set_shortcuts, set_tile, took_new_intent,
+    can_pin, done_setting_up, opened_action, opened_at, opened_component, opened_link,
+    opened_subject, opened_text, provider_of, refresh, refresh_all, request_pin, set_shortcuts,
+    set_tile, took_new_intent,
 };
 
 #[cfg(test)]
