@@ -23,6 +23,8 @@ import org.maplibre.android.maps.MapView;
 import org.maplibre.android.maps.Style;
 import org.maplibre.android.style.expressions.Expression;
 import org.maplibre.android.style.layers.CircleLayer;
+import org.maplibre.android.style.layers.FillLayer;
+import org.maplibre.android.style.layers.LineLayer;
 import org.maplibre.android.style.layers.Property;
 import org.maplibre.android.style.layers.PropertyFactory;
 import org.maplibre.android.style.layers.SymbolLayer;
@@ -46,6 +48,11 @@ public final class PlentyMap {
     private static GeoJsonSource pins;
     private static GeoJsonSource me;
     private static String pendingPins;
+    private static GeoJsonSource people;
+    private static GeoJsonSource circles;
+    private static String pendingPeople;
+    private static String pendingCircles;
+    private static final String EMPTY = "{\"type\":\"FeatureCollection\",\"features\":[]}";
     private static int accent = 0xFF8A3D, onAccent = 0x000000;
 
     private static void tell(String line) {
@@ -79,7 +86,7 @@ public final class PlentyMap {
                     m.getUiSettings().setCompassEnabled(false);
                     m.moveCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(lat, lon), zoom));
                     m.addOnCameraIdleListener(PlentyMap::moved);
-                    m.setStyle(new Style.Builder().fromUri(styleUrl), s -> {
+                    m.setStyle(styleUrl.trim().startsWith("{") ? new Style.Builder().fromJson(styleUrl) : new Style.Builder().fromUri(styleUrl), s -> {
                         style = s;
                         addLayers(s);
                         tell("ready");
@@ -117,6 +124,17 @@ public final class PlentyMap {
         pins = new GeoJsonSource("plenty-pins", pendingPins == null ? "{\"type\":\"FeatureCollection\",\"features\":[]}" : pendingPins,
                 new GeoJsonOptions().withCluster(true).withClusterRadius(48).withClusterMaxZoom(12));
         s.addSource(pins);
+        // Plenty Find: places' and areas' circles under everything, people as round pins (never clustered)
+        circles = new GeoJsonSource("plenty-circles", pendingCircles == null ? EMPTY : pendingCircles);
+        s.addSource(circles);
+        FillLayer circleFill = new FillLayer("plenty-circle-fill", "plenty-circles");
+        circleFill.setProperties(PropertyFactory.fillColor(Expression.toColor(Expression.get("colour"))), PropertyFactory.fillOpacity(0.18f));
+        s.addLayer(circleFill);
+        LineLayer circleLine = new LineLayer("plenty-circle-line", "plenty-circles");
+        circleLine.setProperties(PropertyFactory.lineColor(Expression.toColor(Expression.get("colour"))), PropertyFactory.lineWidth(2f));
+        s.addLayer(circleLine);
+        people = new GeoJsonSource("plenty-people", pendingPeople == null ? EMPTY : pendingPeople);
+        s.addSource(people);
         me = new GeoJsonSource("plenty-me");
         s.addSource(me);
         CircleLayer clusters = new CircleLayer("plenty-clusters", "plenty-pins");
@@ -147,6 +165,20 @@ public final class PlentyMap {
                 PropertyFactory.symbolSortKey(Expression.switchCase(Expression.toBool(Expression.get("best")),
                         Expression.literal(2), Expression.toBool(Expression.get("chosen")), Expression.literal(1), Expression.literal(0))));
         s.addLayer(labels);
+        CircleLayer faces = new CircleLayer("plenty-people", "plenty-people");
+        faces.setProperties(PropertyFactory.circleColor(Expression.toColor(Expression.get("colour"))), PropertyFactory.circleRadius(20f),
+                PropertyFactory.circleStrokeColor(0xFFFFFFFF), PropertyFactory.circleStrokeWidth(3f),
+                PropertyFactory.circleOpacity(Expression.switchCase(Expression.toBool(Expression.get("dim")), Expression.literal(0.5f), Expression.literal(1f))));
+        s.addLayer(faces);
+        SymbolLayer initials = new SymbolLayer("plenty-people-initials", "plenty-people");
+        initials.setProperties(PropertyFactory.textField(Expression.get("initials")), PropertyFactory.textSize(15f),
+                PropertyFactory.textColor(0xFFFFFFFF), PropertyFactory.textAllowOverlap(true), PropertyFactory.textIgnorePlacement(true));
+        s.addLayer(initials);
+        SymbolLayer under = new SymbolLayer("plenty-people-labels", "plenty-people");
+        under.setProperties(PropertyFactory.textField(Expression.get("label")), PropertyFactory.textSize(12f),
+                PropertyFactory.textColor(0xFFFFFFFF), PropertyFactory.textHaloColor(0xFF000000), PropertyFactory.textHaloWidth(1.5f),
+                PropertyFactory.textOffset(new Float[] {0f, 2.4f}), PropertyFactory.textAllowOverlap(true));
+        s.addLayer(under);
         CircleLayer dot = new CircleLayer("plenty-me", "plenty-me");
         dot.setProperties(PropertyFactory.circleColor(0xFF4C8DFF), PropertyFactory.circleRadius(9f),
                 PropertyFactory.circleStrokeColor(0xFFFFFFFF), PropertyFactory.circleStrokeWidth(3f));
@@ -184,6 +216,8 @@ public final class PlentyMap {
             map = null;
             style = null;
             pins = null;
+            people = null;
+            circles = null;
             me = null;
             if (v == null) return;
             v.onPause();
@@ -204,6 +238,22 @@ public final class PlentyMap {
             accent = accentColour;
             onAccent = onAccentColour;
             if (pins != null) pins.setGeoJson(geojson);
+        });
+    }
+
+    /** People's round pins (Plenty Find), as GeoJSON: id, initials, colour, label, dim. */
+    public static void people(Activity a, String geojson) {
+        a.runOnUiThread(() -> {
+            pendingPeople = geojson;
+            if (people != null) people.setGeoJson(geojson);
+        });
+    }
+
+    /** Circles (places, areas) as GeoJSON polygons with a colour. */
+    public static void circles(Activity a, String geojson) {
+        a.runOnUiThread(() -> {
+            pendingCircles = geojson;
+            if (circles != null) circles.setGeoJson(geojson);
         });
     }
 
@@ -243,7 +293,7 @@ public final class PlentyMap {
         a.runOnUiThread(() -> {
             MapLibreMap m = map;
             if (m == null) return;
-            List<Feature> hit = m.queryRenderedFeatures(new PointF(x, y), "plenty-labels", "plenty-clusters", "plenty-counts");
+            List<Feature> hit = m.queryRenderedFeatures(new PointF(x, y), "plenty-people", "plenty-people-initials", "plenty-labels", "plenty-clusters", "plenty-counts");
             for (Feature f : hit) {
                 if (f.hasProperty("point_count")) {
                     m.animateCamera(CameraUpdateFactory.zoomBy(2, new Point((int) x, (int) y)));
