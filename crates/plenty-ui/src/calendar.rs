@@ -225,6 +225,7 @@ pub fn room(width_px: f32, font_px: f32) -> usize {
 }
 
 #[cfg(test)]
+#[allow(clippy::indexing_slicing)]
 mod tests {
     use super::*;
 
