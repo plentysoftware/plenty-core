@@ -155,6 +155,29 @@ mod android {
             .unwrap_or_default()
     }
 
+    /// The phone's connection: (online, unmetered). Online: Android checked it reaches the internet; unmetered: Wi-Fi
+    /// or another connection not charged by the amount. Both true when it can't be asked.
+    pub fn network(phone: &Phone) -> (bool, bool) {
+        let s = phone
+            .with("the connection couldn't be asked", |env, c| {
+                let cls = class(env, c, PAGE)?;
+                let s: JString = env
+                    .call_static_method(
+                        &cls,
+                        "network",
+                        "(Landroid/content/Context;)Ljava/lang/String;",
+                        &[JValue::Object(c)],
+                    )?
+                    .l()?
+                    .into();
+                let out: String = env.get_string(&s)?.into();
+                Ok(out)
+            })
+            .unwrap_or_else(|_| "1|1".into());
+        let mut p = s.split('|');
+        (p.next() != Some("0"), p.next() != Some("0"))
+    }
+
     /// Stops the page out of sight and blanks it, so its scripts don't keep running.
     pub fn blank(phone: &Phone) {
         let _ = phone.with("the page couldn't be stopped", |env, c| {
@@ -265,7 +288,7 @@ mod android {
 }
 
 #[cfg(target_os = "android")]
-pub use android::{blank, open, run, show, state};
+pub use android::{blank, network, open, run, show, state};
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
