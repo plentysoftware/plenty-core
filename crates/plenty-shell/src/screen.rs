@@ -231,8 +231,8 @@ mod android {
 
 #[cfg(target_os = "android")]
 pub use android::{
-    bars, brightness, keep_on, listen_off, off_count, over_lock, secure_while, take_volume_key,
-    volume_keys,
+    allow_while, bars, brightness, keep_on, listen_off, off_count, over_lock, secure_while,
+    take_volume_key, volume_keys,
 };
 
 /// Whether the screen turned off since a count was taken from [`off_count`] (Plenty Notes: open locked notes close
