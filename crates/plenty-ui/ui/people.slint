@@ -52,9 +52,9 @@ export component GroupChips inherits Flickable {
     in property <int> chosen;
     callback picked(int);
     height: PlentyTheme.touch;
-    viewport-height: self.height;
-    viewport-width: max(self.width, row.preferred-width);
-    interactive: self.viewport-width > self.width;
+    content-height: self.height;
+    content-width: max(self.width, row.preferred-width);
+    interactive: self.content-width > self.width;
     row := HorizontalLayout {
         spacing: 8px;
         padding-left: 12px;
