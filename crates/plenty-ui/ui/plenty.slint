@@ -4680,6 +4680,201 @@ export component MarkdownEditor inherits Rectangle {
     }
 }
 
+// ================================================================ the player's pieces (branch `music-core`)
+
+// The palette for colourful tiles (mixes, radio): each passes contrast with white words in all three themes.
+export global TilePalette {
+    out property <[color]> colours: [#7C3AED, #DB2777, #0E7490, #B45309, #15803D, #1D4ED8, #BE123C, #4338CA];
+}
+
+// The mini player: above the bottom bar, and at the foot of album, artist and playlist screens, whenever something is
+// queued. The card colour, the theme's text, the accent progress line. Tap: Now playing.
+export component MiniPlayer inherits Rectangle {
+    in property <image> cover;
+    in property <bool> has-cover;
+    in property <string> title;
+    in property <string> line;
+    in property <bool> playing;
+    in property <float> progress;
+    in property <string> play-label;
+    in property <string> pause-label;
+    in property <string> next-label;
+    in property <string> open-label;
+    callback opened();
+    callback toggled();
+    callback next();
+    height: 64px;
+    border-radius: 14px * PlentyTheme.corner;
+    background: PlentyTheme.card;
+    clip: true;
+    accessible-role: button;
+    accessible-label: root.open-label + ": " + root.title + ", " + root.line;
+    accessible-action-default => { root.opened(); }
+    TouchArea { clicked => { root.opened(); } }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 4px;
+        spacing: 10px;
+        Rectangle {
+            width: 48px;
+            height: 48px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 8px * PlentyTheme.corner;
+            background: PlentyTheme.bar;
+            clip: true;
+            if root.has-cover: Image { source: root.cover; width: 48px; height: 48px; image-fit: ImageFit.cover; accessible-role: none; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: root.title; color: PlentyTheme.text; font-size: 1.0rem; font-weight: 600; overflow: elide; accessible-role: none; }
+            Text { text: root.line; color: PlentyTheme.quiet; font-size: 0.857rem; overflow: elide; accessible-role: none; }
+        }
+        IconButton { icon: root.playing ? @image-url("icons/pause.svg") : @image-url("icons/play.svg"); tint: PlentyTheme.text; label: root.playing ? root.pause-label : root.play-label; y: (parent.height - self.height) / 2; clicked => { root.toggled(); } }
+        IconButton { icon: @image-url("icons/next.svg"); tint: PlentyTheme.text; label: root.next-label; y: (parent.height - self.height) / 2; clicked => { root.next(); } }
+    }
+    Rectangle {
+        y: parent.height - 3px;
+        x: 0;
+        height: 3px;
+        width: parent.width * max(0, min(1, root.progress));
+        background: PlentyTheme.accent;
+    }
+}
+
+// The seek bar of a full-screen player: the accent fill, the times either side, a small label in the middle.
+export component SeekBar inherits VerticalLayout {
+    in-out property <float> value;
+    in property <string> left;
+    in property <string> right;
+    in property <string> middle;
+    in property <string> label;
+    callback seeked(float);
+    spacing: 0px;
+    PlentySlider { minimum: 0; maximum: 1; value <=> root.value; label: root.label; value-text: root.left + " of " + root.right; released(v) => { root.seeked(v); } }
+    HorizontalLayout {
+        Text { text: root.left; color: PlentyTheme.quiet; font-size: 0.857rem; accessible-role: none; }
+        Text { text: root.middle; color: PlentyTheme.quiet; font-size: 0.786rem; horizontal-alignment: center; horizontal-stretch: 1; overflow: elide; accessible-role: none; }
+        Text { text: root.right; color: PlentyTheme.quiet; font-size: 0.857rem; horizontal-alignment: TextHorizontalAlignment.right; accessible-role: none; }
+    }
+}
+
+// A full-screen player's controls: shuffle, previous, the big accent Play/Pause (the one main action), next, repeat.
+// repeat: 0 off, 1 all, 2 this song.
+export component PlayerControls inherits HorizontalLayout {
+    in property <bool> playing;
+    in property <bool> shuffle;
+    in property <int> repeat;
+    in property <string> play-label;
+    in property <string> pause-label;
+    in property <string> next-label;
+    in property <string> previous-label;
+    in property <string> shuffle-label;
+    in property <string> repeat-label;
+    in property <length> big: 72px;
+    callback shuffled();
+    callback previous();
+    callback toggled();
+    callback next();
+    callback repeated();
+    alignment: space-between;
+    IconButton { icon: @image-url("icons/shuffle.svg"); tint: root.shuffle ? PlentyTheme.text-accent : PlentyTheme.text; label: root.shuffle-label; y: (parent.height - self.height) / 2; clicked => { root.shuffled(); } }
+    IconButton { icon: @image-url("icons/previous.svg"); tint: PlentyTheme.text; label: root.previous-label; y: (parent.height - self.height) / 2; clicked => { root.previous(); } }
+    Rectangle {
+        width: root.big;
+        height: root.big;
+        border-radius: self.width / 2;
+        background: big-area.pressed ? PlentyTheme.accent.darker(0.15) : PlentyTheme.accent;
+        accessible-role: button;
+        accessible-label: root.playing ? root.pause-label : root.play-label;
+        accessible-action-default => { root.toggled(); }
+        Image { source: root.playing ? @image-url("icons/pause.svg") : @image-url("icons/play.svg"); colorize: PlentyTheme.on-accent; width: root.big * 0.42; height: root.big * 0.42; accessible-role: none; }
+        big-area := TouchArea { clicked => { root.toggled(); } }
+    }
+    IconButton { icon: @image-url("icons/next.svg"); tint: PlentyTheme.text; label: root.next-label; y: (parent.height - self.height) / 2; clicked => { root.next(); } }
+    IconButton { icon: root.repeat == 2 ? @image-url("icons/repeat-one.svg") : @image-url("icons/repeat.svg"); tint: root.repeat != 0 ? PlentyTheme.text-accent : PlentyTheme.text; label: root.repeat-label; y: (parent.height - self.height) / 2; clicked => { root.repeated(); } }
+}
+
+// A pill under a full-screen player (the output, Lyrics, Up next, the sleep timer): words and/or an icon; accent when on.
+export component Pill inherits Rectangle {
+    in property <string> label;
+    in property <string> spoken: root.label;
+    in property <image> icon;
+    in property <bool> has-icon;
+    in property <bool> on;
+    callback clicked();
+    min-height: PlentyTheme.touch;
+    min-width: PlentyTheme.touch;
+    border-radius: self.height / 2;
+    background: root.on ? PlentyTheme.accent : PlentyTheme.card;
+    accessible-role: button;
+    accessible-label: root.spoken;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        padding-left: root.label == "" ? 12px : 14px;
+        padding-right: root.label == "" ? 12px : 14px;
+        spacing: 6px;
+        alignment: center;
+        if root.has-icon: Image { source: root.icon; colorize: root.on ? PlentyTheme.on-accent : PlentyTheme.text; width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        if root.label != "": Text { text: root.label; color: root.on ? PlentyTheme.on-accent : PlentyTheme.text; font-size: 0.929rem; vertical-alignment: center; overflow: elide; accessible-role: none; }
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+// A Settings slider row: its name and value, then the slider (an equaliser band: spoken "32 hertz, plus 3 decibels").
+export component SliderRow inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value-text;
+    in property <string> spoken: root.label + ", " + root.value-text;
+    in property <float> minimum;
+    in property <float> maximum: 1;
+    in property <float> step;
+    in-out property <float> value;
+    callback moved(float);
+    callback released(float);
+    padding-left: 16px;
+    padding-right: 16px;
+    HorizontalLayout {
+        Text { text: root.label; color: PlentyTheme.text; font-size: 1.0rem; horizontal-stretch: 1; accessible-role: none; }
+        Text { text: root.value-text; color: PlentyTheme.text-accent; font-size: 1.0rem; accessible-role: none; }
+    }
+    PlentySlider { minimum: root.minimum; maximum: root.maximum; step: root.step; value <=> root.value; label: root.label; value-text: root.spoken; moved(v) => { root.moved(v); } released(v) => { root.released(v); } }
+}
+
+// A Settings arrange row: name, short line, Move up, Move down, an optional switch, an optional remove.
+export component ArrangeRow inherits Rectangle {
+    in property <string> title;
+    in property <string> line;
+    in property <bool> can-up: true;
+    in property <bool> can-down: true;
+    in property <bool> has-switch;
+    in-out property <bool> on;
+    in property <bool> has-remove;
+    in property <string> up-label;
+    in property <string> down-label;
+    in property <string> remove-label;
+    callback up();
+    callback down();
+    callback toggled(bool);
+    callback removed();
+    min-height: 64px;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 8px;
+        spacing: 4px;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: root.title; color: PlentyTheme.text; font-size: 1.0rem; wrap: word-wrap; }
+            if root.line != "": Text { text: root.line; color: PlentyTheme.quiet; font-size: 0.857rem; wrap: word-wrap; }
+        }
+        IconButton { icon: @image-url("icons/up.svg"); tint: root.can-up ? PlentyTheme.text-accent : PlentyTheme.quiet.with-alpha(0.4); label: root.up-label + ": " + root.title; y: (parent.height - self.height) / 2; clicked => { if (root.can-up) { root.up(); } } }
+        IconButton { icon: @image-url("icons/down.svg"); tint: root.can-down ? PlentyTheme.text-accent : PlentyTheme.quiet.with-alpha(0.4); label: root.down-label + ": " + root.title; y: (parent.height - self.height) / 2; clicked => { if (root.can-down) { root.down(); } } }
+        if root.has-switch: Switch { on <=> root.on; label: root.title; y: (parent.height - self.height) / 2; toggled(v) => { root.toggled(v); } }
+        if root.has-remove: IconButton { icon: @image-url("icons/close.svg"); tint: PlentyTheme.danger; label: root.remove-label + ": " + root.title; y: (parent.height - self.height) / 2; clicked => { root.removed(); } }
+    }
+}
+
 // A sound's waveform (Plenty Voice Recorder; Music and Talk's voicemail can use it): bars from 0 to 1, drawn from the
 // middle (plenty_ui::waveform fits a recording's bars to the width). live: recording, the newest at the right, not
 // seekable and hidden from screen readers. Otherwise the played part (up to position) is in the accent, a tap or drag
