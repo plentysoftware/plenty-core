@@ -377,7 +377,9 @@ pub fn fill(card: &mut Card, d: &Value, group: Option<&str>) {
                 a.iter()
                     .filter_map(|e| match e {
                         Value::String(s) => Some(s.clone()),
-                        Value::Object(_) => e.get(field).and_then(Value::as_str).map(str::to_string),
+                        Value::Object(_) => {
+                            e.get(field).and_then(Value::as_str).map(str::to_string)
+                        }
                         _ => None,
                     })
                     .collect()
@@ -863,8 +865,10 @@ mod tests {
     }
 
     fn rec(id: &str, owner: &str, share: &str, rev: i64, data: Value) -> Record {
-        serde_json::from_value(json!({"c": "contacts", "id": id, "rev": rev, "owner": owner, "share": share,
-            "deleted": data.is_null(), "data": data}))
+        serde_json::from_value(
+            json!({"c": "contacts", "id": id, "rev": rev, "owner": owner, "share": share,
+            "deleted": data.is_null(), "data": data}),
+        )
         .unwrap()
     }
 
@@ -919,17 +923,14 @@ mod tests {
                     7,
                     json!({"name": "Coach Bob", "phones": ["0411"], "group": "g_1"}),
                 ),
-                rec(
-                    "mine",
-                    "per_me000001",
-                    "private",
-                    8,
-                    json!({"name": "Me"}),
-                ),
+                rec("mine", "per_me000001", "private", 8, json!({"name": "Me"})),
             ],
         );
         let nan = book.get(&known["hh_1"].local).unwrap();
-        assert_eq!((nan.given.as_str(), nan.groups.clone()), ("Nan", vec!["Family".to_string()]));
+        assert_eq!(
+            (nan.given.as_str(), nan.groups.clone()),
+            ("Nan", vec!["Family".to_string()])
+        );
         assert!(!known["hh_1"].edit);
         let bob = book.get(&known["ct_2"].local).unwrap();
         assert_eq!(bob.groups, vec!["Footy · Sarah".to_string()]);
@@ -960,7 +961,10 @@ mod tests {
         assert_eq!(changes[0]["data"]["phones"][1]["number"], "0422");
         assert_eq!(changes[1]["data"]["group"], "g_1");
         assert_eq!(changes[1]["data"]["groupName"], "Footy");
-        for (a, r) in after.into_iter().zip([json!({"ok": true, "rev": 9}), json!({"ok": true, "rev": 10})]) {
+        for (a, r) in after.into_iter().zip([
+            json!({"ok": true, "rev": 9}),
+            json!({"ok": true, "rev": 10}),
+        ]) {
             answered(&mut known, a, &r);
         }
         assert_eq!(known["ct_2"].rev, 9);
@@ -968,7 +972,11 @@ mod tests {
         // the household's copy keeps what this phone doesn't show
         let nan_back = known["hh_1"].clone();
         assert_eq!(nan_back.rev, 0);
-        let up = data_of(&n, serde_json::from_str::<Value>(&nan_back.data).ok().as_ref(), true);
+        let up = data_of(
+            &n,
+            serde_json::from_str::<Value>(&nan_back.data).ok().as_ref(),
+            true,
+        );
         assert_eq!(up["addresses"][0]["street"], "1 Main St");
         assert_eq!(up["family"], true);
 
@@ -983,7 +991,10 @@ mod tests {
         assert!(!known.contains_key("hh_1"));
         book.delete(&known["ct_2"].local.clone());
         let (changes, _, _) = plan_up(&mut known, &groups, &book);
-        assert_eq!(changes[0], json!({"c": "contacts", "id": "ct_2", "base": 9, "deleted": true}));
+        assert_eq!(
+            changes[0],
+            json!({"c": "contacts", "id": "ct_2", "base": 9, "deleted": true})
+        );
     }
 
     #[test]
@@ -1013,7 +1024,15 @@ mod tests {
         assert!(can_edit("private", "per_me000001", "per_me000001"));
         assert!(can_edit("household", "household", "per_me000001"));
         assert!(!can_edit("household:view", "household", "per_me000001"));
-        assert!(can_edit("people:per_me000001=edit", "per_x00000001", "per_me000001"));
-        assert!(!can_edit("people:per_me000001=view", "per_x00000001", "per_me000001"));
+        assert!(can_edit(
+            "people:per_me000001=edit",
+            "per_x00000001",
+            "per_me000001"
+        ));
+        assert!(!can_edit(
+            "people:per_me000001=view",
+            "per_x00000001",
+            "per_me000001"
+        ));
     }
 }
