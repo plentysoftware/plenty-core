@@ -38,7 +38,13 @@ public final class PlentyPrint {
             @Override
             public void run() {
                 try {
-                    pm.print(name, new Adapter(file, name), null);
+                    // A4 (Letter in the US and Canada) to start with: an index card was the print screen's choice
+                    // when the first printer listed was a photo printer
+                    String country = java.util.Locale.getDefault().getCountry();
+                    PrintAttributes.MediaSize size = ("US".equals(country) || "CA".equals(country))
+                            ? PrintAttributes.MediaSize.NA_LETTER : PrintAttributes.MediaSize.ISO_A4;
+                    PrintAttributes attrs = new PrintAttributes.Builder().setMediaSize(size).build();
+                    pm.print(name, new Adapter(file, name), attrs);
                 } catch (RuntimeException ignored) {
                     // the print service went away: nothing printed, nothing broken
                 }
