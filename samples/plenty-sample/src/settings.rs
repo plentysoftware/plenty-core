@@ -365,6 +365,14 @@ impl State {
                             danger: false,
                             icon: None,
                         },
+                        Row::Action {
+                            title: "Music pieces".into(),
+                            info: None,
+                            id: "sample_music",
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
                         settings::Row::Action {
                             title: "Share sheet".into(),
                             info: None,

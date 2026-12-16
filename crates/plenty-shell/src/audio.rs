@@ -606,7 +606,12 @@ mod android {
                     wait.as_nanos().min(i64::MAX as u128) as i64,
                 )
             }
-            .map_err(|e| err("the sound couldn't be played", e))?;
+            // `ndk` 0.9 turns AAudio's frame count (a positive result) into an error carrying that count: a write that
+            // took frames is a success; the Err of a real fault is a negative code
+            .or_else(|e| match i32::from(e) {
+                taken if taken > 0 => Ok(taken as u32),
+                _ => Err(err("the sound couldn't be played", e)),
+            })?;
             Ok(n as usize * self.channels)
         }
     }

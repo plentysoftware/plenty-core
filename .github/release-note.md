@@ -1,4 +1,4 @@
-# Plenty Core 0.23.0 (beta)
+# Plenty Core 0.24.0 (beta)
 
 Plenty Camera's pieces, shared by the family.
 
@@ -11,4 +11,4 @@ Plenty Camera's pieces, shared by the family.
 - **Widget style** in Make it yours shows only for apps with a home-screen widget.
 - **Long words in rows:** a long file name with no spaces now breaks onto the next line instead of making the whole page wider than the screen.
 
-Everything in 0.22.0 still holds.
+Everything in 0.23.0 still holds.
