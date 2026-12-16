@@ -58,13 +58,19 @@ mod android {
         phone
             .with_screen("contacts couldn't open", |env, a| {
                 let cls = class(env, a, HANDOFF)?;
-                let v: Vec<_> = [name, mobile, email, work, address]
-                    .iter()
-                    .map(|x| env.new_string(x))
-                    .collect::<Result<_, _>>()?;
-                let args: Vec<JValue> = std::iter::once(JValue::Object(a))
-                    .chain(v.iter().map(JValue::Object))
-                    .collect();
+                let n = env.new_string(name)?;
+                let m = env.new_string(mobile)?;
+                let e = env.new_string(email)?;
+                let w = env.new_string(work)?;
+                let ad = env.new_string(address)?;
+                let args = [
+                    JValue::Object(a),
+                    JValue::Object(&n),
+                    JValue::Object(&m),
+                    JValue::Object(&e),
+                    JValue::Object(&w),
+                    JValue::Object(&ad),
+                ];
                 env.call_static_method(
                     &cls,
                     "contact",
