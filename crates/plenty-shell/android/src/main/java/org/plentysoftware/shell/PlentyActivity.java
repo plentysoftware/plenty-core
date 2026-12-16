@@ -1,6 +1,8 @@
 package org.plentysoftware.shell;
 
 import android.app.NativeActivity;
+import android.content.Context;
+import android.content.res.Configuration;
 import android.content.Intent;
 import android.view.KeyEvent;
 
@@ -23,6 +25,28 @@ public class PlentyActivity extends NativeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         fresh = true;
+    }
+
+    /** When the phone's own dark mode last came on while the screen was open (ms since 1970), or 0. */
+    private static volatile long darkSince;
+
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        boolean was = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        super.onConfigurationChanged(c);
+        boolean now = (c.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        if (now && !was) darkSince = System.currentTimeMillis();
+        if (!now) darkSince = 0;
+    }
+
+    /** Whether the phone's own dark mode is on now (plenty_shell::screen::phone_dark). */
+    public static boolean isDark(Context c) {
+        return (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    /** When dark mode came on while the screen was open, or 0 (plenty_shell::screen::dark_since). */
+    public static long darkSince() {
+        return darkSince;
     }
 
     /** Whether a new intent came since the last ask; asking forgets it. */
