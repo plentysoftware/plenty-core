@@ -5235,7 +5235,11 @@ component BarChip inherits Rectangle {
     property <bool> held;
     property <bool> lifted: root.held && ta.pressed;
     min-height: PlentyTheme.touch;
+    preferred-height: PlentyTheme.touch;
+    min-width: row.preferred-width;
+    preferred-width: row.preferred-width;
     horizontal-stretch: 0;
+    vertical-stretch: 0;
     accessible-role: button;
     accessible-label: root.label;
     accessible-checkable: !root.more;
@@ -5243,7 +5247,7 @@ component BarChip inherits Rectangle {
     accessible-action-default => { root.clicked(); }
     accessible-action-increment => { if (root.can-drag) { root.moved(1); } }
     accessible-action-decrement => { if (root.can-drag) { root.moved(-1); } }
-    HorizontalLayout {
+    row := HorizontalLayout {
         x: root.lifted ? ta.mouse-x - ta.pressed-x : 0px;
         width: root.width;
         padding-top: (PlentyTheme.touch - 34px) / 2;
@@ -5307,7 +5311,7 @@ export component ChipsWithMore inherits HorizontalLayout {
         moved(by) => { if (by != 0) { root.arranged(c.id, by); } }
     }
     BarChip { label: root.more-label; bolt: root.more-bolt; more: true; clicked => { root.more(); } }
-    Rectangle { horizontal-stretch: 1; }
+    Rectangle { horizontal-stretch: 1; vertical-stretch: 0; }
 }
 
 // Other's menu: a card under the bar with sections, each row the item's name (tap: look once) and a 48dp star (tap:
