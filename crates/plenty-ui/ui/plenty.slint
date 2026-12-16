@@ -5221,12 +5221,19 @@ export component ActionCard inherits Rectangle {
 export struct MoreChip { id: string, label: string, chosen: bool, bolt: bool, starred: bool, section: string }
 
 // A chip in the bar: filled white when chosen, outlined otherwise; the Other chip has a dashed look (a dotted ring).
+// With `can-drag` (a starred chip), holding it lifts it, and moving the finger along the bar and letting go gives
+// moved(places): how many chips along it went (negative: earlier). A screen reader's increment and decrement move it
+// one place later or earlier.
 component BarChip inherits Rectangle {
     in property <string> label;
     in property <bool> chosen;
     in property <bool> bolt;
     in property <bool> more;
+    in property <bool> can-drag;
     callback clicked;
+    callback moved(int);
+    property <bool> held;
+    property <bool> lifted: root.held && ta.pressed;
     min-height: PlentyTheme.touch;
     horizontal-stretch: 0;
     accessible-role: button;
@@ -5234,14 +5241,20 @@ component BarChip inherits Rectangle {
     accessible-checkable: !root.more;
     accessible-checked: root.chosen;
     accessible-action-default => { root.clicked(); }
+    accessible-action-increment => { if (root.can-drag) { root.moved(1); } }
+    accessible-action-decrement => { if (root.can-drag) { root.moved(-1); } }
     HorizontalLayout {
+        x: root.lifted ? ta.mouse-x - ta.pressed-x : 0px;
+        width: root.width;
         padding-top: (PlentyTheme.touch - 34px) / 2;
         padding-bottom: (PlentyTheme.touch - 34px) / 2;
         Rectangle {
             border-radius: 17px;
-            background: root.chosen ? PlentyTheme.on-bar : transparent;
+            background: root.chosen ? PlentyTheme.on-bar : root.lifted ? PlentyTheme.on-bar.with-alpha(0.2) : transparent;
             border-width: root.chosen ? 0px : 1.5px;
             border-color: root.more ? PlentyTheme.on-bar.with-alpha(0.4) : PlentyTheme.on-bar.with-alpha(0.55);
+            drop-shadow-blur: root.lifted ? 8px : 0px;
+            drop-shadow-color: #00000060;
             HorizontalLayout {
                 padding-left: 14px;
                 padding-right: 14px;
@@ -5252,19 +5265,47 @@ component BarChip inherits Rectangle {
             }
         }
     }
-    TouchArea { clicked => { root.clicked(); } }
+    ta := TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                root.held = false;
+            }
+            if (e.kind == PointerEventKind.up && root.held) {
+                // each chip is about its own width along the bar, with 8px between
+                root.moved(Math.round((self.mouse-x - self.pressed-x) / (root.width + 8px)));
+            }
+        }
+        clicked => {
+            if (!root.held) { root.clicked(); }
+        }
+    }
+    Timer {
+        interval: 450ms;
+        running: root.can-drag && ta.pressed && !root.held;
+        triggered => { root.held = true; }
+    }
 }
 
 // The starred items as chips, then Other (dashed, ⏷), which opens its menu (ChipsMenu). The app works out which fit
-// (plenty_ui::chips::fit) and gives `bar`; `more-label` is "Other".
+// (plenty_ui::chips::fit) and gives `bar`; `more-label` is "Other". With `can-arrange`, a starred chip held and
+// dragged along the bar gives arranged(id, places) (negative: earlier), for the app to keep the new order.
 export component ChipsWithMore inherits HorizontalLayout {
     in property <[MoreChip]> bar;
     in property <string> more-label;
     in property <bool> more-bolt: true;
+    in property <bool> can-arrange;
     callback chosen(string);
     callback more();
+    callback arranged(string, int);
     spacing: 8px;
-    for c in root.bar: BarChip { label: c.label; chosen: c.chosen; bolt: c.bolt; clicked => { root.chosen(c.id); } }
+    for c in root.bar: BarChip {
+        label: c.label;
+        chosen: c.chosen;
+        bolt: c.bolt;
+        can-drag: root.can-arrange && c.starred;
+        clicked => { root.chosen(c.id); }
+        moved(by) => { if (by != 0) { root.arranged(c.id, by); } }
+    }
     BarChip { label: root.more-label; bolt: root.more-bolt; more: true; clicked => { root.more(); } }
     Rectangle { horizontal-stretch: 1; }
 }
