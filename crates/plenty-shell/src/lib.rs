@@ -105,6 +105,10 @@ pub mod reply;
 /// that pause them, Android's effects, the microphone list.
 pub mod audio;
 
+/// Web pages in Android's own browser: one out of sight for reading (a shop that turns plain requests away), and one
+/// on screen with the app's one button (Plenty Core branch `pricetracker-core`, Plenty Price Tracker).
+pub mod webpage;
+
 /// The phone's own AAC and AMR-WB encoders and MP4 writer, and its decoders, through the NDK.
 pub mod codec;
 
