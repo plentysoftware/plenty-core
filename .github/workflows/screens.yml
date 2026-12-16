@@ -41,6 +41,8 @@ jobs:
           curl -sSL -o slint.tgz https://codeload.github.com/fidderr/slint/tar.gz/a7e339888d0b4067f283789df3dc60b3f446e124
           echo "db4cfb48af49db3b717be18ac5c778db4ca66bc21262413992828c5fe4abf79b  slint.tgz" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/slint" && tar -xzf slint.tgz -C "$RUNNER_TEMP/slint" --strip-components=1
+          # the privacy round's private keyboard (vendor/slint-private-keyboard.patch), as every app's build has it
+          tools/slint-private-keyboard.sh "$RUNNER_TEMP/slint"
           sed -i "s#/home/dev/plenty/trial-deps/slint-a11y-a7e339888#$RUNNER_TEMP/slint#g" samples/plenty-sample/Cargo.toml
 
       - name: Android's platform 36 and the emulator's KVM
@@ -61,7 +63,10 @@ jobs:
           export ANDROID_JAR="$ANDROID_HOME/platforms/android-36/android.jar"
           ls "$ANDROID_JAR"
           export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
-          cargo ndk -t x86_64 -o jniLibs build --release
+          # Android 8 (26) as the apps: ndk-sys links AAudio, which the NDK has only from 26 (cargo-ndk's own lower
+          # default stopped the link at -laaudio). whisper.cpp is C++, so libc++_shared.so goes in the APK too, as in
+          # Plenty Voice Recorder and Plenty Talk (without it Talk crashed on start)
+          cargo ndk --platform 26 -t x86_64 --link-libcxx-shared -o jniLibs build --release
 
       - uses: gradle/actions/setup-gradle@v4
         with:
