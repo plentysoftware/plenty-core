@@ -127,6 +127,8 @@ fn agent(connect: Duration) -> ureq::Agent {
         .timeout_per_read(Some(READ_TIMEOUT))
         .user_agent("Plenty")
         .tls_config(tls)
+        // the household's own Plenty Connect never goes through a proxy (Declan's answer P4)
+        .proxy(None)
         .build()
         .into()
 }
@@ -138,6 +140,10 @@ impl Http for UreqHttp {
         request: Request<'_>,
         sink: Option<&mut dyn Write>,
     ) -> Result<Response, NetError> {
+        // offline mode stops Plenty Connect too (crate::outside)
+        if !crate::outside::may_reach_home() {
+            return Err(NetError::Unreachable);
+        }
         let agent = if request.connect_timeout <= HOME_TIMEOUT {
             &self.home
         } else {
@@ -234,6 +240,10 @@ pub fn fetch(url: &str, max_bytes: u64) -> Result<Vec<u8>, String> {
     if !url.starts_with("https://") {
         return Err("Only secure (https) addresses are fetched.".into());
     }
+    if !crate::outside::may_go(url) {
+        return Err(crate::outside::OFFLINE_WORDS.into());
+    }
+    let proxy = outside_proxy();
     let tls = TlsConfig::builder()
         .provider(TlsProvider::Rustls)
         .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
@@ -246,6 +256,7 @@ pub fn fetch(url: &str, max_bytes: u64) -> Result<Vec<u8>, String> {
         .timeout_per_read(Some(Duration::from_secs(20)))
         .user_agent("Plenty")
         .tls_config(tls)
+        .proxy(proxy)
         .build()
         .into();
     let response = agent
@@ -633,6 +644,10 @@ fn limited_call(
     if !secure && !plain_http {
         return Err(FetchError::NotHttps);
     }
+    // offline mode: nothing goes out (the app says why with outside::offline); else noted for What this app sent
+    if !crate::outside::may_go(url) {
+        return Err(FetchError::Unreachable);
+    }
     let tls = TlsConfig::builder()
         .provider(TlsProvider::Rustls)
         .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
@@ -645,8 +660,12 @@ fn limited_call(
         .timeout_connect(Some(limits.connect))
         .user_agent("Plenty")
         .tls_config(tls)
+        .proxy(outside_proxy())
         .build();
+    // a SOCKS or CONNECT proxy, when one is set, makes the connection; else ours races the addresses
     let connector = ()
+        .chain(ureq::unversioned::transport::SocksConnector::default())
+        .chain(ureq::unversioned::transport::ConnectProxyConnector::default())
         .chain(Racing {
             connect: limits.connect,
         })
@@ -662,6 +681,12 @@ fn limited_call(
         ureq::Error::Io(e) if e.kind() == std::io::ErrorKind::TimedOut => FetchError::TooLong,
         _ => FetchError::Unreachable,
     })
+}
+
+/// The proxy for outside fetches ([`crate::outside`]), as ureq takes it.
+#[cfg(feature = "http")]
+fn outside_proxy() -> Option<ureq::Proxy> {
+    crate::outside::proxy().and_then(|p| ureq::Proxy::new(&p).ok())
 }
 
 #[cfg(feature = "http")]

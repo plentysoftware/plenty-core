@@ -19,6 +19,7 @@ pub mod identity;
 pub mod link;
 pub mod live;
 pub mod net;
+pub mod outside;
 pub mod parcels;
 pub mod phone;
 pub mod restore;
@@ -26,6 +27,7 @@ pub mod settings_copy;
 pub mod socket;
 #[cfg(feature = "http")]
 pub mod tiles;
+pub mod ways;
 
 pub use client::{AppInfo, Client};
 pub use engine::{Engine, Report};

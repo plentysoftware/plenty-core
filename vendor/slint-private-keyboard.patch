@@ -1,0 +1,21 @@
+Plenty Software's one change to Slint (fidderr/slint@a7e3398, the screen-reader branch every Plenty app builds with),
+for the privacy round's private keyboard: a text box asks the keyboard not to learn what's typed while
+plenty_shell::shield::private_keyboard is on. Without the patch nothing breaks; the keyboard just isn't asked.
+Applied by tools/slint-private-keyboard.sh <slint folder> (local builds and each app's workflow, after the download).
+Remove once Slint offers the flag itself.
+
+diff -ru a/internal/backends/android-activity/java/SlintAndroidJavaHelper.java b/internal/backends/android-activity/java/SlintAndroidJavaHelper.java
+--- a/internal/backends/android-activity/java/SlintAndroidJavaHelper.java
++++ b/internal/backends/android-activity/java/SlintAndroidJavaHelper.java
+@@ -541,6 +541,11 @@
+         }
+         outAttrs.inputType = mInputType;
+         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI;
++        // Plenty Software: a sensitive text box asks the keyboard not to learn what's typed
++        // (plenty_shell::shield::private_keyboard sets this property; IME_FLAG_NO_PERSONALIZED_LEARNING, Android 8)
++        if ("1".equals(System.getProperty("org.plentysoftware.private-keyboard"))) {
++            outAttrs.imeOptions |= 0x1000000;
++        }
+         mInputConnection = new SlintInputConnection();
+         outAttrs.initialSelStart = mEditable.getSelectionStart();
+         outAttrs.initialSelEnd = mEditable.getSelectionEnd();

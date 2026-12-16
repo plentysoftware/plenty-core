@@ -41,6 +41,24 @@ pub struct Shared {
     pub screenshots_asked: bool,
     /// `plenty_use_recycle_bin`: deleted things wait 30 days in the bin (on), or go straight away (off).
     pub use_bin: bool,
+    /// `plenty_share_privately` (the privacy round; starting values are Declan's answer P4): on.
+    pub share_privately: bool,
+    /// `plenty_plain_names`: on.
+    pub plain_names: bool,
+    /// `plenty_rough_location`: on.
+    pub rough_location: bool,
+    /// `plenty_clipboard_clear_ms`: 1 minute (0 is never).
+    pub clipboard_clear_ms: i64,
+    /// `plenty_private_notifications`: off.
+    pub private_notifications: bool,
+    /// `plenty_lock_exports`: off.
+    pub lock_exports: bool,
+    /// `plenty_offline`: off.
+    pub offline: bool,
+    /// `plenty_proxy`: "" (off), "orbot", or a proxy's address.
+    pub proxy: String,
+    /// `plenty_keep_for_days`: 0 (keep everything).
+    pub keep_for_days: i64,
 }
 
 impl Default for Shared {
@@ -52,6 +70,15 @@ impl Default for Shared {
             hide_screens: true,
             screenshots_asked: false,
             use_bin: true,
+            share_privately: true,
+            plain_names: true,
+            rough_location: true,
+            clipboard_clear_ms: 60_000,
+            private_notifications: false,
+            lock_exports: false,
+            offline: false,
+            proxy: String::new(),
+            keep_for_days: 0,
         }
     }
 }
@@ -97,6 +124,30 @@ impl Shared {
             "plenty_secure_screen" => self.hide_screens = on,
             "plenty_screenshots_asked" => self.screenshots_asked = on,
             "plenty_use_recycle_bin" => self.use_bin = on,
+            "plenty_share_privately" => self.share_privately = on,
+            "plenty_plain_names" => self.plain_names = on,
+            "plenty_rough_location" => self.rough_location = on,
+            "plenty_clipboard_clear_ms" => {
+                self.clipboard_clear_ms = match v {
+                    Value::Int(i) => (*i).clamp(0, 3_600_000),
+                    _ => 0,
+                }
+            }
+            "plenty_private_notifications" => self.private_notifications = on,
+            "plenty_lock_exports" => self.lock_exports = on,
+            "plenty_offline" => self.offline = on,
+            "plenty_proxy" => {
+                self.proxy = match v {
+                    Value::Text(t) => t.trim().chars().take(200).collect(),
+                    _ => String::new(),
+                }
+            }
+            "plenty_keep_for_days" => {
+                self.keep_for_days = match v {
+                    Value::Int(i) => (*i).clamp(0, 3650),
+                    _ => 0,
+                }
+            }
             "plenty_region_country" => self.region.country = text(v),
             "plenty_region_units" => self.region.units = text(v),
             "plenty_format_temperature" => self.region.temperature = text(v),
@@ -187,6 +238,18 @@ impl Shared {
         put("plenty_secure_screen", self.hide_screens.into());
         put("plenty_screenshots_asked", self.screenshots_asked.into());
         put("plenty_use_recycle_bin", self.use_bin.into());
+        put("plenty_share_privately", self.share_privately.into());
+        put("plenty_plain_names", self.plain_names.into());
+        put("plenty_rough_location", self.rough_location.into());
+        put("plenty_clipboard_clear_ms", self.clipboard_clear_ms.into());
+        put(
+            "plenty_private_notifications",
+            self.private_notifications.into(),
+        );
+        put("plenty_lock_exports", self.lock_exports.into());
+        put("plenty_offline", self.offline.into());
+        put("plenty_proxy", self.proxy.clone().into());
+        put("plenty_keep_for_days", self.keep_for_days.into());
         let r = &self.region;
         for (k, v) in [
             ("plenty_region_country", &r.country),
@@ -235,6 +298,9 @@ pub struct Ctx {
     /// Going online (Plenty Core 0.11.0): every website or service the app reaches, each a switch row (its key the
     /// app's own setting) with what it's for; empty for an app that never goes online.
     pub online: Vec<Row>,
+    /// The privacy round (docs/PRIVACY-ROUND.md): which pieces the app turns on, Is this app genuine?, and What this
+    /// app sent. `Default::default()` for none.
+    pub privacy: crate::privacy::Privacy,
 }
 
 /// Which Settings page is open, the search, and the choice being made.
@@ -360,10 +426,21 @@ impl Nav {
                 &s.region,
                 cx.today,
             ),
-            ids::PRIVACY => settings::privacy(cx.lock.0, cx.lock.1, s.hide_screens, &cx.online),
+            ids::PRIVACY => with_privacy(
+                settings::privacy(cx.lock.0, cx.lock.1, s.hide_screens, &cx.online),
+                crate::privacy::sections(&cx.privacy, s),
+            ),
+            crate::privacy::SENT_PAGE => crate::privacy::sent_page(&cx.privacy),
             ids::ABOUT => {
                 let credits: Vec<&str> = cx.credits.iter().map(String::as_str).collect();
-                settings::about(&cx.app, &cx.licence, &credits)
+                let mut about = settings::about(&cx.app, &cx.licence, &credits);
+                if let (Some(row), Some(first)) = (
+                    crate::privacy::genuine_row(&cx.privacy),
+                    about.sections.first_mut(),
+                ) {
+                    first.rows.push(row);
+                }
+                about
             }
             ids::YOUR_DATA => settings::your_data(cx.your_data.clone()),
             "move" => settings::move_page(name, cx.internet, cx.app.connect),
@@ -469,6 +546,30 @@ pub enum Tapped {
     Nothing,
 }
 
+/// Privacy and security with the privacy round's sections: Going online's rows join the page's own Going online
+/// (taking the place of "This app doesn't go online"), the rest go before Our promise.
+fn with_privacy(mut page: Page, extra: Vec<Section>) -> Page {
+    let online = crate::words::word("plenty_core_going_online").to_string();
+    let none = crate::words::word("plenty_core_going_online_none").to_string();
+    for sec in extra {
+        if sec.label.as_deref() == Some(online.as_str()) {
+            if let Some(own) = page
+                .sections
+                .iter_mut()
+                .find(|s| s.label.as_deref() == Some(online.as_str()))
+            {
+                own.rows
+                    .retain(|r| !matches!(r, Row::Note { text } if *text == none));
+                own.rows.extend(sec.rows);
+                continue;
+            }
+        }
+        let at = page.sections.len().saturating_sub(1);
+        page.sections.insert(at, sec);
+    }
+    page
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 mod tests {
@@ -524,6 +625,7 @@ mod tests {
             your_data: vec![],
             lock: (false, 0),
             online: vec![],
+            privacy: Default::default(),
         }
     }
 
