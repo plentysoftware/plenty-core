@@ -1,0 +1,19 @@
+[package]
+name = "plenty-links"
+description = "Links, for Plenty Bookmarks and any app that keeps or shows links: cleaning tracking bits from an address, the match key that finds a link saved twice, a page's title, picture and site icon, the readable copy of an article, a link check's outcome, and browser bookmark files (Netscape HTML and XBEL) both ways. Pure Rust, so it also builds for WebAssembly."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+url = "2"
+scraper = { version = "0.29", default-features = false }
+libreadability = "0.3"
+ammonia = "4"
+quick-xml = "0.38"
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[lints]
+workspace = true
