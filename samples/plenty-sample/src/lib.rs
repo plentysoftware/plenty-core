@@ -14,6 +14,7 @@ mod plants_pieces;
 mod pairing;
 mod picking;
 mod recipes_pieces;
+mod recorder_pieces;
 mod settings;
 mod system;
 mod todo_pieces;
@@ -321,6 +322,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     id: "sample_camera",
                     ..
                 }) => camera_pieces::open(&w),
+                Some(Row::Action {
+                    id: "sample_recorder",
+                    ..
+                }) => recorder_pieces::open(&w),
                 Some(Row::Action {
                     id: "sample_notes", ..
                 }) => notes_pieces::open(&w),

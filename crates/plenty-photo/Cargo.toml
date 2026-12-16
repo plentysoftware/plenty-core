@@ -1,0 +1,13 @@
+[package]
+name = "plenty-photo"
+description = "Photos and videos as files: which kinds there are, a photo's details (date taken, camera, where it was taken, which way up) and taking out where it was taken, without touching the picture."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

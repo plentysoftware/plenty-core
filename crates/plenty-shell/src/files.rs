@@ -269,6 +269,12 @@ pub fn open_read(phone: &Phone, address: &str) -> Result<File, String> {
     open(phone, address, "r")
 }
 
+/// Opens what's at a picked address for writing over, as a file to stream into (Voice Recorder's recordings and its
+/// zip saved where the person picks, any size), without holding it all in memory.
+pub fn open_write(phone: &Phone, address: &str) -> Result<File, String> {
+    open(phone, address, "wt")
+}
+
 /// The name a picked file shows (its `DISPLAY_NAME`), or None.
 pub fn display_name(phone: &Phone, address: &str) -> Option<String> {
     phone

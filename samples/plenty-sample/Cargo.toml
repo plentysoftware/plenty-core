@@ -22,6 +22,8 @@ plenty-backup = { path = "../../crates/plenty-backup" }
 plenty-pdf = { path = "../../crates/plenty-pdf" }
 plenty-web = { path = "../../crates/plenty-web" }
 plenty-codes = { path = "../../crates/plenty-codes" }
+plenty-audio = { path = "../../crates/plenty-audio", features = ["mp3"] }
+plenty-transcribe = { path = "../../crates/plenty-transcribe", features = ["whisper"] }
 serde_json = "1"
 slint = { path = "/home/plentydev/plenty/trial-deps/slint-a11y-a7e339888/api/rs/slint", default-features = false, features = ["std", "compat-1-2", "backend-android-activity-06", "accessibility", "renderer-femtovg"] }
 
