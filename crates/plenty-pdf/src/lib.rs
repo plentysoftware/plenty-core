@@ -23,6 +23,8 @@
 )]
 
 pub mod document;
+#[cfg(feature = "pages")]
+pub mod pages;
 pub mod sheet;
 
 use pdf_writer::{Content, Filter, Finish, Name, Pdf, Rect, Ref, Str};
