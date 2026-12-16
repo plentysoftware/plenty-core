@@ -893,6 +893,35 @@ pub fn tick(phone: &Phone) {
     feel(phone, 2);
 }
 
+/// A short beep, as a shop's scanner gives when it reads a code (Plenty Code Scanner), on the notification sound's
+/// volume, so a phone on silent or vibrate stays quiet. One tone maker (`ToneGenerator`) is kept for the app's life:
+/// making one each time is slow, and Android allows only a few at once.
+pub fn beep(phone: &Phone) {
+    static TONE: Mutex<Option<jni::objects::GlobalRef>> = Mutex::new(None);
+    let _ = phone.with("the beep couldn't play", |env, _| {
+        let mut kept = TONE.lock().unwrap_or_else(|e| e.into_inner());
+        if kept.is_none() {
+            // AudioManager.STREAM_NOTIFICATION (5), at 80 of 100
+            let t = env.new_object(
+                "android/media/ToneGenerator",
+                "(II)V",
+                &[JValue::Int(5), JValue::Int(80)],
+            )?;
+            *kept = Some(env.new_global_ref(&t)?);
+        }
+        if let Some(t) = kept.as_ref() {
+            // ToneGenerator.TONE_PROP_BEEP (24), 150 ms
+            env.call_method(
+                t.as_obj(),
+                "startTone",
+                "(II)Z",
+                &[JValue::Int(24), JValue::Int(150)],
+            )?;
+        }
+        Ok(())
+    });
+}
+
 /// A short, firm click you can feel (a photo taken: Plenty Camera's shutter), stronger than [`tick`]. Needs
 /// `android.permission.VIBRATE`.
 pub fn click(phone: &Phone) {
