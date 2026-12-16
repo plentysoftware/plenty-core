@@ -322,7 +322,8 @@ mod android {
     }
 
     /// Saves a copy of `source` (in the app's own folders) as `name` in Pictures (or Movies, for a video) under
-    /// `folder`, or in `folder` itself when it starts with `Pictures/`, `Movies/` or `DCIM/`; where it went.
+    /// `folder`, or in `folder` itself when it starts with `Pictures/`, `Movies/` or `DCIM/`; where it went. A folder
+    /// starting `Documents/` or `Download/` takes any file, such as a PDF (Plenty Camera's `Documents/Scans`).
     pub fn save(
         phone: &Phone,
         source: &str,

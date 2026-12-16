@@ -1,12 +1,11 @@
-# Plenty Core 0.23.0 (beta)
+# Plenty Core 0.25.0 (beta)
 
-Plenty Music's pieces, shared by the family.
+Plenty Calendar's pieces, shared by the family.
 
-- **Playing music** (plenty-player, a new crate): a queue played on its own thread through the phone's speaker (AAudio), gapless from each song's own delay and padding (LAME, iTunSMPB, MP4 edit lists), crossfade that never cuts inside an album, an equaliser, levelling, the sleep timer's fade, and wake-up music that fades in.
-- **More formats and streaming** (plenty-audio's `music` feature): Ogg Vorbis, ALAC, Matroska and WebM, AIFF and ID3v2, and songs read while they download, so a streamed song starts at once and a skipped one stops downloading.
-- **What's playing, for the phone** (the shell's `playing`, PlentyPlaying): Android's own media session and media browser in one foreground service, with the notification, the lock screen, Bluetooth and car buttons, Android Auto's browsing, audio focus, what's playing out of (phone, headphones, USB or a Bluetooth device), the phone's own songs, and Plenty Clock's wake-up hooks.
-- **A notice with a progress bar** (`notify::show_progress`), for downloads.
-- **Fixed:** a speaker write that took frames is a success (ndk 0.9 reports AAudio's frame count as an error, so the speaker was reopened again and again and no sound came out).
-- The shell's what's-playing piece is named `playing` so it sits beside Gallery's `media` (photos and videos).
+- **Calendar pieces for screens** (plenty-ui's `calendar`): the month grid with each day's events, the week and day time grid with event blocks and the line for now, the year of small months, an event card, and the bar of actions with a raised + in the middle.
+- **Android's calendar store, both ways** (the shell's `calstore`): the phone's own calendar accounts (DAVx⁵, Google and others) read and written through their own sync, and an app's own read-only account, so other apps (Plenty Clock, widgets) can see a copy of its calendars.
+- **Contacts' birthdays and anniversaries** (the shell's `contacts`), read only, after asking with a plain reason. Names are never logged.
+- **Reminder sounds as Calendar had them** (the shell's `calnotify`): each calendar's reminders play on the stream chosen in "Plays as" (alarm, ringtone, notifications or system), through Do Not Disturb, with or without vibration; "Keep ringing" makes a reminder sound until it's dismissed; channels left from older choices are tidied away.
+- **Fixed:** the time grid scrolls with the newer content size, as Slint asks.
 
-Everything in 0.22.0 still holds.
+Everything in 0.24.0 still holds.
