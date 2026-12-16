@@ -71,6 +71,14 @@ pub mod job;
 /// devices and the media library (Plenty Core branch `music-core`).
 pub mod playing;
 
+/// Photos and videos through Android's media index: the list, thumbnails, pictures decoded by the phone, saving,
+/// the wallpaper and a video player (Plenty Gallery).
+pub mod media;
+
+/// Answering another app that asked for files (choose one or more, make one, a ringtone): what it asked, and
+/// handing files back (Plenty Files, Plenty Gallery).
+pub mod reply;
+
 /// Recording and playing: the microphone (the recording service's `AudioRecord`), the speaker (AAudio), the events
 /// that pause them, Android's effects, the microphone list.
 pub mod audio;

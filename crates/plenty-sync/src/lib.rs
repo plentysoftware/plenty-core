@@ -18,6 +18,7 @@ pub mod http;
 pub mod identity;
 pub mod link;
 pub mod net;
+pub mod parcels;
 pub mod phone;
 pub mod restore;
 pub mod settings_copy;
