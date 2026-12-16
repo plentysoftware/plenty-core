@@ -5345,7 +5345,7 @@ export component ActionCard inherits Rectangle {
 export struct TagRow { tags: [string], first: int }
 
 // Tag chips that wrap onto more lines: a tag icon and the tag's words; a tap calls tapped(i) (open the tag, or take
-// it off where removable). Spoken "Tag cooking", or "Remove tag cooking".
+// it off where removable). Spoken "Tag cooking", or "Remove tag cooking". A tag longer than the line ends in "…".
 export component TagChips inherits VerticalLayout {
     in property <[TagRow]> rows;
     in property <bool> removable;
@@ -5373,7 +5373,8 @@ export component TagChips inherits VerticalLayout {
                         padding-right: 14px;
                         spacing: 6px;
                         Image { source: @image-url("icons/tag.svg"); colorize: PlentyTheme.quiet; width: 18px; height: 18px; y: (parent.height - self.height) / 2; accessible-role: none; }
-                        Text { text: t; color: PlentyTheme.text; font-size: 1.071rem; vertical-alignment: center; accessible-role: none; }
+                        // a tag too long for the line is cut short with "…" (it's spoken in full)
+                        Text { text: t; color: PlentyTheme.text; font-size: 1.071rem; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; accessible-role: none; }
                         if root.removable: Image { source: @image-url("icons/close.svg"); colorize: PlentyTheme.quiet; width: 16px; height: 16px; y: (parent.height - self.height) / 2; accessible-role: none; }
                     }
                 }
