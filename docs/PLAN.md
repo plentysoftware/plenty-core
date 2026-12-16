@@ -152,7 +152,7 @@ These never bend. They are repeated in the Standard and in every handover.
 8. **Every move can be undone.** The last Kotlin version of each app stays published, and the rewritten app keeps the old data untouched for 30 days so going back loses nothing. The server can go back to the Node image by changing its tag.
 9. **Rust first.** Another language only for the shell list in §2. Anything else needs Declan's yes.
 10. **Tests decide, not opinions.** A piece of Rust replaces a piece of old code only when the shared test files (§9) pass on both.
-11. **All the standing rules still apply:** no the build session credit anywhere; commits as Declan Plenty; hold bugs and ideas until "go"; outline before big work; plain Australian English; beta releases go out when checks pass.
+11. **All the standing rules still apply:** commits as Declan Plenty; hold bugs and ideas until "go"; outline before big work; plain Australian English; beta releases go out when checks pass.
 
 ---
 
@@ -304,9 +304,9 @@ gh repo create plentysoftware/plenty-core --public --description "Plenty Core: t
 
 **Set up the build session:** on your Fedora computer, start the build session in `~/plenty/plenty-core` and give it the handover. Its first session walks you through setup (guide §25).
 
-**Start the server rewrite:** give the Plenty Connect chat the handover ("Plenty Connect in Rust"), with the same documents attached. It writes the outline with you; when you're happy, it turns that into the build session handover and the building happens in the build session.
+**Start the server rewrite:** give the Plenty Connect chat the handover ("Plenty Connect in Rust"), with the same documents attached. It writes the outline with you; when you're happy, it turns that into the build handover and the building happens in the build session.
 
-**The toolkit trial (Phase 0):** the build session installs the trial apps on your phone over USB; try them on your Pixel 9a with TalkBack on and with the text size turned right up, and pick one.
+**The toolkit trial (Phase 0):** The build session installs the trial apps on your phone over USB; try them on your Pixel 9a with TalkBack on and with the text size turned right up, and pick one.
 
 **Before the real server switch (Phase 3, later):** take a manual backup from the server's web page (Server › Backups › Back up now), and keep the Node image tag handy. The handover gives the exact Dockge lines at that point.
 

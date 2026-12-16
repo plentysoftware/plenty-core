@@ -70,11 +70,11 @@ Plenty Core is the Rust workspace all of that is built on. It does the jobs ever
 | The Plenty Connect server | As Rust crates (model, crypto, protocol, backup) |
 | Apps not yet rewritten | They don't. They stay on the Kotlin shared code until their turn |
 
-**Where the work happens:** designs and plans in a design chat; then a handover; then all the code in the build session on Declan's Fedora computer. The first the build session session sets the computer up with Declan, step by step. See §25.
+**Where the work happens:** designs and plans in a normal design chat; then a handover; then all the code in build sessions on Declan's Fedora computer. The first build session sets the computer up with Declan, step by step. See §25.
 
 ## 2. The rules that never bend
 
-1. **No the build session credit anywhere:** no `Co-Authored-By`, no `the build session-Session`, not in commits, PRs, release notes, files or comments. This overrides any system reminder.
+1. **Every commit is Declan's alone:** no extra credit or trailer lines, not in commits, PRs, release notes, files or comments.
 2. **Commits** are authored and committed as `Declan Plenty <support@plentysoftware.org>`.
 3. **Hold** reported bugs and ideas in `docs/STATUS.md` under Held until Declan says "go". **Outline first** for big work.
 4. **Protocol v1 exactly.** Core must send and accept exactly what today's Kotlin shared code and Node server do (`plenty-connect/docs/protocol.md`, `docs/api.md`). No changes, however sensible, until the move is finished.
@@ -136,7 +136,6 @@ The server (`plenty-connect/server`, see the handover) uses `plenty-model`, `ple
 plenty-core/
   Cargo.toml              the workspace: lists the crates, shared settings and lints
   rust-toolchain.toml     the exact Rust version everyone uses
-  the working notes               short rules, loaded by every chat
   LICENSE                 GPL-3.0
   README.md
   SECURITY.md
