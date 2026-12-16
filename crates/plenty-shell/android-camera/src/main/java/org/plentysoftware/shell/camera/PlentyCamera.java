@@ -64,6 +64,7 @@ import androidx.camera.core.Preview;
 import androidx.camera.core.ResolutionInfo;
 import androidx.camera.core.SurfaceOrientedMeteringPointFactory;
 import androidx.camera.core.SurfaceRequest;
+import androidx.camera.core.SessionConfig;
 import androidx.camera.core.DisplayOrientedMeteringPointFactory;
 import androidx.camera.core.UseCase;
 import androidx.camera.core.resolutionselector.AspectRatioStrategy;
@@ -134,6 +135,10 @@ public final class PlentyCamera {
     private static SurfaceView view;
     private static Feed feed;
     private static Activity viewOf;
+    /** Timings (tag PlentyCamTime, milliseconds only): the shutter, the camera binding, for measuring speed. */
+    private static final String TIME = "PlentyCamTime";
+    /** What's bound now: the camera (facing and extension), so a new tab or mode on the same camera only swaps the use cases. */
+    private static String boundKey;
     /** The tag the live picture's measurements are logged under (sizes only, nothing personal). */
     private static final String LAYOUT = "PlentyCamLayout";
     // what CameraX said of the picture: the buffer's size and how far it's turned for the screen
@@ -151,6 +156,7 @@ public final class PlentyCamera {
     private static Preview preview;
     /** What's bound: "photo", "video", "scan", "slow" (high-speed) or "lapse" (time-lapse). */
     private static String using = "photo";
+    private static long bindStarted;
 
     // where Rust asked the picture to go, and the frame the picture really has: the camera's own shape, centred and
     // big enough to cover the place (centre-crop, as Android's camera), so it's never stretched
@@ -299,8 +305,8 @@ public final class PlentyCamera {
     }
 
     private static void bind(Activity a, JSONObject o) {
+        bindStarted = SystemClock.uptimeMillis();
         try {
-            provider.unbindAll();
             camera = null;
             capture = null;
             video = null;
@@ -318,6 +324,11 @@ public final class PlentyCamera {
             lapseEveryMs = Math.max(100, o.optLong("lapse_every_ms", 1000));
             boolean wide = "video".equals(using) || "lapse".equals(using);
             Preview.Builder pb = new Preview.Builder();
+            if (!wide && !"slow".equals(using) && mode < 0) {
+                // a smooth picture in dim light: the camera's default lets it drop to 15 a second (16.7 measured on
+                // the Pixel 9a indoors in the evening); 24 to 30 keeps it smooth (Plenty Camera 0.21.1)
+                new Camera2Interop.Extender<>(pb).setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, new Range<>(24, 30));
+            }
             if (!"slow".equals(using)) {
                 // the picture's shape: 4:3 for photos (the whole sensor), 16:9 for video, so the screen shows what's kept
                 pb.setResolutionSelector(new ResolutionSelector.Builder()
@@ -422,22 +433,44 @@ public final class PlentyCamera {
                 wantFrames = false;
                 frame = null;
             }
-            UseCase[] all = use.toArray(new UseCase[0]);
+            String key = (front ? "front" : "back") + mode;
             try {
-                camera = provider.bindToLifecycle(owner, selector, all);
+                camera = bindAll(selector, key, use);
             } catch (Throwable tooMany) {
                 // some phones can't run the frames beside a photo or a video: the picture matters more
                 if (analysis == null || "lapse".equals(what)) throw tooMany;
                 use.remove(analysis);
                 analysis = null;
                 wantFrames = false;
-                camera = provider.bindToLifecycle(owner, selector, use.toArray(new UseCase[0]));
+                camera = bindAll(selector, key, use);
                 tell("frames-off");
             }
             opened();
         } catch (Throwable t) {
             tell("open-failed");
         }
+    }
+
+    /**
+     * Binds the use cases. On the same camera as before (a new tab or mode) they're swapped in one step, as a
+     * SessionConfig, so the camera itself stays open (measured: closing and opening it again took about 150 ms of
+     * every tab change); a different camera, or a phone where that can't be done, unbinds everything first.
+     */
+    private static Camera bindAll(CameraSelector selector, String key, List<UseCase> use) {
+        if (!key.equals(boundKey)) {
+            provider.unbindAll();
+        }
+        boundKey = null;
+        Camera c;
+        try {
+            c = provider.bindToLifecycle(owner, selector, new SessionConfig(use));
+        } catch (Throwable notThisWay) {
+            provider.unbindAll();
+            c = provider.bindToLifecycle(owner, selector, use.toArray(new UseCase[0]));
+        }
+        boundKey = key;
+        Log.i(TIME, "bound " + using + " in " + (SystemClock.uptimeMillis() - bindStarted) + " ms");
+        return c;
     }
 
     private static int flashMode(String f) {
@@ -448,7 +481,8 @@ public final class PlentyCamera {
     /** The camera is showing: the picture takes its real shape, the torch comes on if asked, and Rust is told. */
     private static void opened() {
         fitPicture();
-        if (torchWanted) torch(true);
+        // the camera may have stayed open from the last tab: its torch follows this one's choice
+        torch(torchWanted);
         tell("open");
     }
 
@@ -480,6 +514,8 @@ public final class PlentyCamera {
                 return;
             }
             HighSpeedVideoSessionConfig session = new HighSpeedVideoSessionConfig(video, preview, pick, true);
+            provider.unbindAll();
+            boundKey = null;
             camera = provider.bindToLifecycle(owner, selector, session);
             opened();
         } catch (Throwable t) {
@@ -707,6 +743,7 @@ public final class PlentyCamera {
                 if (lapseOn) stopLapse();
                 torch(false);
                 if (provider != null) provider.unbindAll();
+                boundKey = null;
                 camera = null;
                 capture = null;
                 video = null;
@@ -746,8 +783,11 @@ public final class PlentyCamera {
             tell("photo-failed");
             return;
         }
+        Log.i(TIME, "take");
         try {
-            c.setFlashMode(flashMode(flash));
+            // only when it changes: setting it makes CameraX wait for the camera to take it (0.3 s a photo, measured)
+            int fm = flashMode(flash);
+            if (c.getFlashMode() != fm) c.setFlashMode(fm);
             File f = new File(path);
             ImageCapture.Metadata m = new ImageCapture.Metadata();
             m.setReversedHorizontal(mirror);
@@ -781,6 +821,7 @@ public final class PlentyCamera {
             c.takePicture(out, work, new ImageCapture.OnImageSavedCallback() {
                 @Override
                 public void onImageSaved(@NonNull ImageCapture.OutputFileResults r) {
+                    Log.i(TIME, "captured");
                     tell("photo " + path);
                 }
 
