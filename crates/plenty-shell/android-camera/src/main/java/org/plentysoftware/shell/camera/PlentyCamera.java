@@ -263,7 +263,11 @@ public final class PlentyCamera {
                     a.addContentView(view, new FrameLayout.LayoutParams(1, 1));
                 }
                 using = o.optString("use", "photo");
-                shown = 0;
+                // until the camera says, the picture takes the shape it's sure to be close to (4:3 for photos,
+                // 16:9 for video, upright on a tall screen), so it's never shown stretched to the place for a moment
+                String u = o.optString("use", "photo");
+                float guess = "video".equals(u) || "lapse".equals(u) || "slow".equals(u) ? 16f / 9f : 4f / 3f;
+                shown = o.optInt("h", 1) >= o.optInt("w", 1) ? 1f / guess : guess;
                 bufTurn = -1;
                 placeNow(o.optInt("x"), o.optInt("y"), o.optInt("w", 1), o.optInt("h", 1));
                 if (owner == null || owner.activity != a) {
