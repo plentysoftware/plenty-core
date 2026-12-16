@@ -230,6 +230,85 @@ impl Share {
     }
 }
 
+/// The people a share names as **log only** (`<person>=log`, Plenty Connect's level for Little Joey's children,
+/// branch `joey-core`): they may add records inside it and see it, never change or delete what others added.
+/// [`Share::parse`] reads `=log` the way the server always read a word it didn't know (the share's own default), so
+/// an app that knows nothing of it is unchanged; an app that has a log level asks here first.
+///
+/// ```
+/// use plenty_model::share::log_people;
+/// assert_eq!(log_people(Some("people:per_emily0001=edit,per_daycare01=log")), vec!["per_daycare01".to_string()]);
+/// assert_eq!(log_people(Some("household;per_daycare01=log")), vec!["per_daycare01".to_string()]);
+/// assert!(log_people(Some("private")).is_empty());
+/// ```
+pub fn log_people(share: Option<&str>) -> Vec<String> {
+    let raw = share.unwrap_or("private");
+    let mut parts = raw.split(';');
+    let base = parts.next().unwrap_or("");
+    let extra = parts.next().unwrap_or("");
+    let base = base.strip_suffix(":view").unwrap_or(base);
+    let list = if base == "household" {
+        extra
+    } else if let Some(l) = base.strip_prefix("people:") {
+        l
+    } else {
+        return Vec::new();
+    };
+    let mut out: Vec<String> = Vec::new();
+    for part in list.split(',').filter(|p| !p.is_empty()) {
+        let mut bits = part.split('=');
+        let id = bits.next().unwrap_or("");
+        let is_log = bits.next() == Some("log");
+        if !valid_person(id) {
+            continue;
+        }
+        // the last word for a person wins, as in [`Share::parse`]
+        out.retain(|p| p != id);
+        if is_log {
+            out.push(id.to_string());
+        }
+    }
+    out
+}
+
+/// A share written with some people as **log only**: `share`'s own form, then each of `log` as `<person>=log`
+/// (taking the place of any right they had in it). Nobody else changes.
+///
+/// ```
+/// use plenty_model::share::{with_log, Share};
+/// let s = Share::parse(Some("people:per_emily0001=edit"));
+/// assert_eq!(with_log(&s, &["per_daycare01".into()]), "people:per_emily0001=edit,per_daycare01=log");
+/// assert_eq!(with_log(&Share::private(), &["per_daycare01".into()]), "people:per_daycare01=log");
+/// assert_eq!(with_log(&Share::parse(Some("household")), &["per_daycare01".into()]), "household;per_daycare01=log");
+/// ```
+pub fn with_log(share: &Share, log: &[String]) -> String {
+    let log: Vec<&String> = log.iter().filter(|p| valid_person(p)).collect();
+    let mut rest = share.clone();
+    rest.people.retain(|(p, _)| !log.iter().any(|l| *l == p));
+    if log.is_empty() {
+        return rest.format();
+    }
+    let tail: Vec<String> = log.iter().map(|p| format!("{p}=log")).collect();
+    let tail = tail.join(",");
+    match rest.kind {
+        Kind::Household => {
+            let f = rest.format();
+            if f.contains(';') {
+                format!("{f},{tail}")
+            } else {
+                format!("{f};{tail}")
+            }
+        }
+        _ => {
+            let f = rest.format();
+            match f.strip_prefix("people:") {
+                Some(list) => format!("people:{list},{tail}"),
+                None => format!("people:{tail}"),
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 #[allow(
     clippy::unwrap_used,
