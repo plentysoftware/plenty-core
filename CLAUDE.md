@@ -51,7 +51,7 @@ cargo test --workspace
 ```
 
 - All three must pass before every push. Push once per batch.
-- Android builds run locally on Fedora and in GitHub Actions; iPhone builds only in GitHub Actions. Results:
+- Android builds run locally on Fedora and in GitHub Actions; iPhone builds only in GitHub Actions. On Declan's laptop, builds run on GitHub (the laptop overheats), with at most three helpers at a time; app rebuilds follow `/srv/plenty-inbox/3-Plenty-Core/20261215 App rebuild playbook 1.0.0.md`. Results:
   ```
   git fetch origin +ci-results:refs/remotes/origin/ci-results
   git show origin/ci-results:check/latest.md
