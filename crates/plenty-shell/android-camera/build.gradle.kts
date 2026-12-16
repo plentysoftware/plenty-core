@@ -27,4 +27,6 @@ dependencies {
     implementation("androidx.camera:camera-video:$camerax")
     implementation("androidx.camera:camera-extensions:$camerax")
     implementation("androidx.core:core:1.18.0")
+    // HEIC photos (Android 9 and later), as Plenty Camera 0.3.3's format choice promised
+    implementation("androidx.heifwriter:heifwriter:1.1.0")
 }

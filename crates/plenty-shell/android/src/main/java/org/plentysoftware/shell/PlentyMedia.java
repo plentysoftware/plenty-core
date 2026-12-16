@@ -157,12 +157,14 @@ public final class PlentyMedia {
     /**
      * Saves a copy of `source` (a file in the app's own folders) as `name` in Pictures or Movies under `folder`
      * ("Plenty Gallery/Received"), or in `folder` itself when it starts with Pictures/, Movies/ or DCIM/ ("Pictures/Shared
-     * with me", where videos go too); a name already there gets " (2)" and so on, nothing is replaced.
+     * with me", where videos go too); a name already there gets " (2)" and so on, nothing is replaced. A folder starting
+     * Documents/ or Download/ takes any file, such as a PDF (Plenty Camera's "Documents/Scans").
      * Its path, or "" if it couldn't be saved.
      */
     public static String save(Context c, String source, String name, String mime, String folder, boolean video) {
         String top = video ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES;
-        boolean full = folder.startsWith("Pictures/") || folder.startsWith("Movies/") || folder.startsWith("DCIM/");
+        boolean files = folder.startsWith("Documents/") || folder.startsWith("Download/");
+        boolean full = files || folder.startsWith("Pictures/") || folder.startsWith("Movies/") || folder.startsWith("DCIM/");
         String rel = full ? folder : top + "/" + folder;
         try {
             if (Build.VERSION.SDK_INT >= 29) {
@@ -171,7 +173,8 @@ public final class PlentyMedia {
                 v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
                 v.put(MediaStore.MediaColumns.RELATIVE_PATH, rel);
                 v.put(MediaStore.MediaColumns.IS_PENDING, 1);
-                Uri col = video ? MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                Uri col = files ? MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                    : video ? MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
                     : MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
                 Uri uri = c.getContentResolver().insert(col, v);
                 if (uri == null) return "";

@@ -30,6 +30,14 @@ pub enum Event {
     VideoFailed,
     /// The phone turned (0, 90, 180 or 270 degrees).
     Turned(u32),
+    /// A RAW (DNG) file beside the photo just taken is whole at this path.
+    Raw(String),
+    /// Filming without sound: sound was asked for but the microphone isn't allowed.
+    VideoNoSound,
+    /// The microphone failed while filming (the picture carries on without sound).
+    VideoSoundFailed,
+    /// Slow motion couldn't start on this camera.
+    SlowFailed,
 }
 
 impl Event {
@@ -39,6 +47,8 @@ impl Event {
     /// use plenty_shell::camera::Event;
     /// assert_eq!(Event::from_line("photo /cache/a.jpg"), Some(Event::Photo("/cache/a.jpg".into())));
     /// assert_eq!(Event::from_line("video-time 1500"), Some(Event::VideoTime(1500)));
+    /// assert_eq!(Event::from_line("raw /cache/a.jpg.dng"), Some(Event::Raw("/cache/a.jpg.dng".into())));
+    /// assert_eq!(Event::from_line("video-no-sound"), Some(Event::VideoNoSound));
     /// assert_eq!(Event::from_line("nonsense"), None);
     /// ```
     pub fn from_line(line: &str) -> Option<Event> {
@@ -52,6 +62,10 @@ impl Event {
             "video-time" => Event::VideoTime(rest.parse().ok()?),
             "video-saved" if !rest.is_empty() => Event::VideoSaved(rest.to_string()),
             "video-failed" => Event::VideoFailed,
+            "raw" if !rest.is_empty() => Event::Raw(rest.to_string()),
+            "video-no-sound" => Event::VideoNoSound,
+            "video-sound-failed" => Event::VideoSoundFailed,
+            "slow-failed" => Event::SlowFailed,
             "turned" => Event::Turned(
                 rest.parse()
                     .ok()
@@ -265,9 +279,10 @@ impl Frame {
 pub struct Open {
     /// The front camera.
     pub front: bool,
-    /// `photo`, `video` or `scan`.
+    /// `photo`, `video`, `scan`, `slow` (slow motion) or `lapse` (time-lapse).
     pub what: String,
-    /// Where the picture goes, in pixels: x, y, width, height.
+    /// Where the picture goes, in pixels: x, y, width, height. The picture keeps the camera's own shape and covers
+    /// this place, centred (centre-crop); what spills over is cut off by the screen or covered by the app.
     pub place: (i32, i32, i32, i32),
     /// Hand Rust grey frames.
     pub frames: bool,
@@ -283,8 +298,14 @@ pub struct Open {
     pub video: String,
     /// Find faces.
     pub faces: bool,
-    /// Flash: `auto`, `on`, `off`.
+    /// Flash: `auto`, `on`, `off`, or `torch` (the light stays on before and while taking).
     pub flash: String,
+    /// A RAW (DNG) file beside each photo, where the phone can (an [`Event::Raw`] follows each photo).
+    pub raw: bool,
+    /// Slow motion's rate: 120 or 240 a second.
+    pub slow_fps: u32,
+    /// Time-lapse: the milliseconds between pictures.
+    pub lapse_every_ms: u32,
 }
 
 impl Open {
@@ -293,10 +314,12 @@ impl Open {
     /// ```
     /// use plenty_shell::camera::Open;
     /// let o = Open { front: true, what: "photo".into(), place: (0, 10, 100, 200), frames: false, frame_gap_ms: 200,
-    ///     quality: 92, ultra_hdr: false, extension: String::new(), video: "1080p".into(), faces: false, flash: "auto".into() };
+    ///     quality: 92, ultra_hdr: false, extension: String::new(), video: "1080p".into(), faces: false, flash: "torch".into(),
+    ///     raw: false, slow_fps: 120, lapse_every_ms: 1000 };
     /// let v: serde_json::Value = serde_json::from_str(&o.json()).unwrap();
     /// assert_eq!(v["facing"], "front");
     /// assert_eq!(v["h"], 200);
+    /// assert_eq!(v["flash"], "torch");
     /// ```
     pub fn json(&self) -> String {
         serde_json::json!({
@@ -311,6 +334,9 @@ impl Open {
             "video": self.video,
             "faces": self.faces,
             "flash": self.flash,
+            "raw": self.raw,
+            "slow_fps": self.slow_fps,
+            "lapse_every_ms": self.lapse_every_ms,
         })
         .to_string()
     }
@@ -747,6 +773,25 @@ mod android {
         )
         .ok()
         .flatten()
+    }
+
+    /// Turns a JPEG into a HEIC (Android 9 and later; upright, `quality` 50 to 100, as Plenty Camera 0.3.3): false if
+    /// it couldn't, and the JPEG is kept.
+    pub fn heic(phone: &Phone, from: &str, to: &str, quality: i32) -> bool {
+        phone
+            .with("the HEIC couldn't be made", |env, c| {
+                let cls = class(env, c, CAMERA)?;
+                let (f, t) = (env.new_string(from)?, env.new_string(to)?);
+                Ok(env
+                    .call_static_method(
+                        &cls,
+                        "heic",
+                        "(Ljava/lang/String;Ljava/lang/String;I)Z",
+                        &[JValue::Object(&f), JValue::Object(&t), JValue::Int(quality)],
+                    )?
+                    .z()?)
+            })
+            .unwrap_or(false)
     }
 
     /// Whether a chosen folder is still ours to write to.
