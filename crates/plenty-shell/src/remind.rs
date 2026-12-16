@@ -43,6 +43,10 @@ pub const ID_MAX: usize = 200;
 /// The longest a reminder's words may be (title, text, each button), in characters.
 pub const WORDS_MAX: usize = 1000;
 
+/// The channel of a quiet reminder: nothing is shown, the app only hears [`Event::Shown`] (or `Late`, `Missed`) and
+/// does the work itself (Talk's scheduled texts, sent on the minute as 0.20.4 sent them, with no notification).
+pub const QUIET: &str = "plenty-quiet";
+
 /// How late a reminder that came due while the phone was off may be and still show (12 hours).
 pub const LATE_MS: i64 = 12 * 60 * 60 * 1000;
 
@@ -102,7 +106,8 @@ pub struct Reminder {
     pub title: String,
     /// Its line (the list).
     pub text: String,
-    /// The channel (made by the app first with `notify::channel`, under the Kotlin app's id: To Do's `due`).
+    /// The channel (made by the app first with `notify::channel`, under the Kotlin app's id: To Do's `due`);
+    /// [`QUIET`] shows nothing.
     pub channel: String,
     /// The place a tap opens the app at (`plenty_open`, as a widget's); "" opens it as it was.
     pub open: String,
@@ -444,6 +449,14 @@ pub use android::{cancel, exact_allowed, plan, planned, set};
 )]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_quiet_reminder_keeps_its_channel() {
+        let mut r = Reminder::new("text-1", 1_797_134_700_000, 0);
+        r.channel = QUIET.into();
+        assert_eq!(r.checked().unwrap().channel, QUIET);
+        assert!(r.to_json().contains("plenty-quiet"));
+    }
 
     fn todo(id: &str, at: i64) -> Reminder {
         Reminder {
