@@ -50,6 +50,9 @@ pub mod calstore;
 /// Contacts' birthdays and anniversaries, read only (Calendar).
 pub mod contacts;
 
+/// Calendar's reminder sounds: each calendar's channel on the chosen stream, Keep ringing, old channels tidied.
+pub mod calnotify;
+
 /// The screen: kept on, its brightness, over the lock screen; the screen saver.
 pub mod screen;
 
