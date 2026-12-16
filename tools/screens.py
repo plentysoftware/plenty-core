@@ -207,6 +207,8 @@ def skipped(name):
 
 DIALOG_BUTTONS = {"Cancel", "OK", "Done", "Close", "Not now", "It doesn't", "No, leave separate"}
 FIRST_OPEN = ("Let's start", "I agree, carry on", "Start fresh", "Not now", "Sticky note", "Got it", "Done", "OK", "Next")
+# a first open's last button named for the app ("Start using Little Joey")
+FIRST_OPEN_LAST = re.compile(r"^Start using ")
 
 
 def first_open(mode):
@@ -221,6 +223,8 @@ def first_open(mode):
         # the plain choice each time, as the Kotlin check makes
         here = dict(tappables(root))
         go = next((here[c] for c in FIRST_OPEN if c in here), None)
+        if go is None:
+            go = next((v for k, v in here.items() if FIRST_OPEN_LAST.match(k)), None)
         if go is None:
             return
         shot(f"{mode}: first open {i + 1}")
