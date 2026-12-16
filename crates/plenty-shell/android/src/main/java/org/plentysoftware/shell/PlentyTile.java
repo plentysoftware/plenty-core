@@ -8,7 +8,9 @@ import android.service.quicksettings.TileService;
 /**
  * The Quick Settings tile (docs/SHELL.md "Widgets, the tile and shortcuts"): tapping it opens the app. Its name and icon
  * are the app's (the service's label and icon in its manifest); the place it opens is the manifest's
- * org.plentysoftware.tile_open meta-data, if any. No logic here.
+ * org.plentysoftware.tile_open meta-data, if any. A tile with org.plentysoftware.tile_tap meta-data acts instead of
+ * opening the app (Health's Add water): the tap key goes to the app's Rust widget hook as widget -1 (widget.rs TILE),
+ * which does the job and sets the tile's line ("Added 250 mL"). No logic here.
  */
 public class PlentyTile extends TileService {
     private static final String PREFS = "plenty_tile";
@@ -40,12 +42,21 @@ public class PlentyTile extends TileService {
         Intent o = getPackageManager().getLaunchIntentForPackage(getPackageName());
         if (o == null) return;
         String place = null;
+        String tap = null;
         try {
             android.content.pm.ServiceInfo s = getPackageManager().getServiceInfo(
                 new android.content.ComponentName(this, getClass()), android.content.pm.PackageManager.GET_META_DATA);
-            if (s.metaData != null) place = s.metaData.getString("org.plentysoftware.tile_open");
+            if (s.metaData != null) {
+                place = s.metaData.getString("org.plentysoftware.tile_open");
+                tap = s.metaData.getString("org.plentysoftware.tile_tap");
+            }
         } catch (Exception e) {
             // no place: open as it was
+        }
+        if (tap != null) {
+            PlentyWidget.ask(getApplicationContext(), -1, tap);
+            onStartListening();
+            return;
         }
         if (place != null) o.putExtra("plenty_open", place);
         o.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);

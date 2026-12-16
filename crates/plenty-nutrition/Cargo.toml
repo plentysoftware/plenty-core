@@ -1,0 +1,17 @@
+[package]
+name = "plenty-nutrition"
+description = "Food and nutrients, shared (Plenty Health; Plenty Recipes later): the nutrient set in whole units, amounts from per 100 g, the Australian food list (FSANZ, a bundled read-only SQLite file) searched by words, and Open Food Facts (product and search only, the agreed User-Agent, nothing about the person) with its phone-only cache."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+plenty-sync = { path = "../plenty-sync", default-features = false }
+
+[lints]
+workspace = true
