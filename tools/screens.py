@@ -253,9 +253,21 @@ def explore(mode, path, depth, done):
     afresh by its words right before it's tapped (the page may have moved since)."""
     page = title(dump())
     scrolls = 0
+    deferred = 0
     while scrolls < 10:
         root = dump()
         todo = [(name, n) for name, n in tappables(root) if (page, name) not in done and not covered(root, n)]
+        # a row waiting under the bottom bar comes before the bar's own tabs: scroll it up first (Settings › Recycle
+        # bin was never reached, the walk went to the Watching tab instead)
+        waiting = [n for name, n in tappables(root) if (page, name) not in done and covered(root, n)]
+        if todo and waiting and deferred < 20:
+            mid = lambda m: (bounds(m)[1] + bounds(m)[3]) // 2
+            if mid(todo[0][1]) >= min(mid(m) for m in waiting):
+                before = signature(root)
+                scroll()
+                deferred += 1
+                if signature(dump()) != before:
+                    continue
         if not todo:
             before = signature(root)
             scroll()
