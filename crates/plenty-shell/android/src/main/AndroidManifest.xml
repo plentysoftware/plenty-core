@@ -53,6 +53,8 @@
         <package android:name="org.plentysoftware.gallery.debug" />
         <package android:name="org.plentysoftware.plants" />
         <package android:name="org.plentysoftware.plants.debug" />
+        <package android:name="org.plentysoftware.littlejoey" />
+        <package android:name="org.plentysoftware.littlejoey.debug" />
         <package android:name="org.plentysoftware.mail" />
         <package android:name="org.plentysoftware.mail.debug" />
         <package android:name="org.plentysoftware.weather" />

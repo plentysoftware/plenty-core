@@ -85,6 +85,18 @@ public final class PlentyPick extends Activity {
             i = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
                 .putExtra(android.provider.MediaStore.EXTRA_OUTPUT, out)
                 .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } else if ("image".equals(kind)) {
+            // Android's photo picker (images only, one): never the file picker, whose Recents shows the person's
+            // own file names. Android 13 and newer, and 11 and 12 with the picker's update; older phones get the
+            // gallery's own pick
+            boolean picker = android.os.Build.VERSION.SDK_INT >= 33
+                || (android.os.Build.VERSION.SDK_INT >= 30
+                    && android.os.ext.SdkExtensions.getExtensionVersion(android.os.Build.VERSION_CODES.R) >= 2);
+            if (picker) {
+                i = new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).setType("image/*");
+            } else {
+                i = new Intent(Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+            }
         } else if ("openmany".equals(kind)) {
             // one or several files at once (Plenty Warranty's Choose a file)
             i = new Intent(Intent.ACTION_OPEN_DOCUMENT);

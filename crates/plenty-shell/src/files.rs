@@ -23,6 +23,10 @@ pub enum Pick {
     Create(String, String),
     /// A folder, kept across restarts (folder sync, backups).
     Folder,
+    /// One photo through Android's photo picker (images only; never the file picker, whose Recents shows the
+    /// person's own file names): Android 13 and newer, 11 and 12 with the picker's update, else the gallery's own
+    /// pick. The answer is the photo's address, read with [`read`] (Plenty Core branch `joey-core`).
+    Image,
     /// A QR code, through the camera (joining Plenty Connect, pairing, Move): the words shown over the camera. The
     /// answer is the code's text.
     Code(String),
@@ -147,6 +151,7 @@ pub fn pick(
             }
             Pick::SoundFile => put_s(env, "kind", "soundfile")?,
             Pick::Photo => put_s(env, "kind", "photo")?,
+            Pick::Image => put_s(env, "kind", "image")?,
             Pick::OpenMany(mime) => {
                 put_s(env, "kind", "openmany")?;
                 put_s(env, "mime", mime)?;
