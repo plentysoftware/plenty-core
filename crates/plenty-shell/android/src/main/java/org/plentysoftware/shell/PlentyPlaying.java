@@ -42,10 +42,10 @@ import java.util.List;
  * headset buttons, watches, Android Auto) and MediaBrowserService (Android Auto's browsing and "Hey Google, play …"),
  * in one foreground service of type mediaPlayback. It also asks for audio focus, hears headphones unplugged, and reads
  * Android's media library for songs on this phone. No logic: every button and every browse goes to the app's Rust
- * (PlentyMedia.event), and the app hands back what to show (update). An app can subclass it under an older name, so
+ * (PlentyPlaying.event), and the app hands back what to show (update). An app can subclass it under an older name, so
  * Android Auto and Bluetooth keep finding the same service.
  */
-public class PlentyMedia extends MediaBrowserService {
+public class PlentyPlaying extends MediaBrowserService {
     private static native String event(Context context, String kind, String arg, long n);
 
     /** Media3's channel id, so a person's choice for the old app's notification carries over. */
@@ -53,7 +53,7 @@ public class PlentyMedia extends MediaBrowserService {
     private static final int NOTE = 1001;
     private static final String ACTION = "org.plentysoftware.shell.MEDIA";
 
-    private static PlentyMedia running;
+    private static PlentyPlaying running;
     private static JSONObject state = new JSONObject();
     private static Bitmap art;
 
@@ -87,7 +87,7 @@ public class PlentyMedia extends MediaBrowserService {
         }
         if (cover != null) art = BitmapFactory.decodeByteArray(cover, 0, cover.length);
         else if (state.optBoolean("noArt")) art = null;
-        PlentyMedia s = running;
+        PlentyPlaying s = running;
         if (s != null) {
             s.apply();
         } else if (state.optBoolean("playing")) {
@@ -104,11 +104,11 @@ public class PlentyMedia extends MediaBrowserService {
 
     /** Stops the service and takes the notification away (the queue ended, or the app stops). */
     public static void stop(Context c) {
-        PlentyMedia s = running;
+        PlentyPlaying s = running;
         if (s != null) s.stopSelf();
     }
 
-    /** This app's own media service (PlentyMedia or its subclass, found by its MediaBrowserService filter). */
+    /** This app's own media service (PlentyPlaying or its subclass, found by its MediaBrowserService filter). */
     private static ComponentName component(Context c) {
         Intent i = new Intent("android.media.browse.MediaBrowserService").setPackage(c.getPackageName());
         List<ResolveInfo> r = c.getPackageManager().queryIntentServices(i, 0);
@@ -192,15 +192,15 @@ public class PlentyMedia extends MediaBrowserService {
         audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         session = new MediaSession(this, "Plenty");
         session.setCallback(new MediaSession.Callback() {
-            @Override public void onPlay() { send(PlentyMedia.this, "play", "", 0); }
-            @Override public void onPause() { send(PlentyMedia.this, "pause", "", 0); }
-            @Override public void onStop() { send(PlentyMedia.this, "stop", "", 0); }
-            @Override public void onSkipToNext() { send(PlentyMedia.this, "next", "", 0); }
-            @Override public void onSkipToPrevious() { send(PlentyMedia.this, "previous", "", 0); }
-            @Override public void onSeekTo(long pos) { send(PlentyMedia.this, "seek", "", pos); }
-            @Override public void onSkipToQueueItem(long id) { send(PlentyMedia.this, "skip_to", "", id); }
-            @Override public void onPlayFromMediaId(String id, Bundle extras) { send(PlentyMedia.this, "play_id", id, 0); }
-            @Override public void onPlayFromSearch(String query, Bundle extras) { send(PlentyMedia.this, "search", query, 0); }
+            @Override public void onPlay() { send(PlentyPlaying.this, "play", "", 0); }
+            @Override public void onPause() { send(PlentyPlaying.this, "pause", "", 0); }
+            @Override public void onStop() { send(PlentyPlaying.this, "stop", "", 0); }
+            @Override public void onSkipToNext() { send(PlentyPlaying.this, "next", "", 0); }
+            @Override public void onSkipToPrevious() { send(PlentyPlaying.this, "previous", "", 0); }
+            @Override public void onSeekTo(long pos) { send(PlentyPlaying.this, "seek", "", pos); }
+            @Override public void onSkipToQueueItem(long id) { send(PlentyPlaying.this, "skip_to", "", id); }
+            @Override public void onPlayFromMediaId(String id, Bundle extras) { send(PlentyPlaying.this, "play_id", id, 0); }
+            @Override public void onPlayFromSearch(String query, Bundle extras) { send(PlentyPlaying.this, "search", query, 0); }
         });
         session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
         Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());

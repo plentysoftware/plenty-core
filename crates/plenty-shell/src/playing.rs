@@ -1,4 +1,4 @@
-//! What's playing, for the phone (Plenty Core branch `music-core`, built for Plenty Music): the shell's `PlentyMedia`
+//! What's playing, for the phone (Plenty Core branch `music-core`, built for Plenty Music): the shell's `PlentyPlaying`
 //! holds Android's own MediaSession and MediaBrowserService in one foreground service (the lock screen and
 //! notification controls, Bluetooth and headset buttons, Android Auto's browsing and voice search), asks for audio
 //! focus and hears headphones unplugged. The app tells it what's playing ([`update`]); every button, browse, focus
@@ -101,7 +101,7 @@ pub enum Event {
 }
 
 impl Event {
-    /// From what `PlentyMedia` sends.
+    /// From what `PlentyPlaying` sends.
     pub fn from_parts(kind: &str, arg: &str, n: i64) -> Option<Event> {
         Some(match kind {
             "play" => Event::Play,
@@ -155,7 +155,7 @@ pub struct Item {
     pub grid: bool,
 }
 
-/// The browse answer `PlentyMedia` reads.
+/// The browse answer `PlentyPlaying` reads.
 pub fn items_json(items: &[Item]) -> String {
     serde_json::to_string(items).unwrap_or_else(|_| "[]".into())
 }
@@ -194,7 +194,7 @@ pub struct PhoneSong {
     pub uri: String,
 }
 
-/// Reads what `PlentyMedia.songs` gives.
+/// Reads what `PlentyPlaying.songs` gives.
 pub fn phone_songs_from(json: &str) -> Vec<PhoneSong> {
     serde_json::from_str(json).unwrap_or_default()
 }
@@ -208,7 +208,7 @@ mod android {
     use super::{Event, NowPlaying, PhoneSong};
     use crate::phone::{class, Phone};
 
-    const CLASS: &str = "org.plentysoftware.shell.PlentyMedia";
+    const CLASS: &str = "org.plentysoftware.shell.PlentyPlaying";
 
     extern "Rust" {
         // Defined by the app, through `plenty_shell::app_hooks!`.
@@ -283,12 +283,12 @@ mod android {
             .unwrap_or_default()
     }
 
-    /// `PlentyMedia.event`: a button, a browse, a focus change or a Bluetooth device, to the app.
-    // The name Android's JNI looks for. Reviewed (docs/SHELL.md "PlentyMedia.event"): only reads what JNI hands it, and
+    /// `PlentyPlaying.event`: a button, a browse, a focus change or a Bluetooth device, to the app.
+    // The name Android's JNI looks for. Reviewed (docs/SHELL.md "PlentyPlaying.event"): only reads what JNI hands it, and
     // calls the app's media hook, which app_hooks! defines with exactly this signature.
     #[allow(unsafe_code)]
     #[no_mangle]
-    pub extern "system" fn Java_org_plentysoftware_shell_PlentyMedia_event<'a>(
+    pub extern "system" fn Java_org_plentysoftware_shell_PlentyPlaying_event<'a>(
         mut env: JNIEnv<'a>,
         _class: JClass<'a>,
         context: JObject<'a>,

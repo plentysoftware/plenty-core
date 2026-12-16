@@ -69,7 +69,7 @@ pub mod shortcut;
 pub mod job;
 /// What's playing: Android's own media session, notification, Android Auto's browsing, audio focus, Bluetooth
 /// devices and the media library (Plenty Core branch `music-core`).
-pub mod media;
+pub mod playing;
 
 /// Recording and playing: the microphone (the recording service's `AudioRecord`), the speaker (AAudio), the events
 /// that pause them, Android's effects, the microphone list.
@@ -162,7 +162,7 @@ pub mod defaults {
 /// "generated stub", docs/SHELL.md): the app's background jobs, its family door, its notification buttons, and,
 /// optionally, its home-screen widget, its alarm events (firings, ringing buttons, volume keys, flips, shakes,
 /// restarts and speech: [`alarm::Event`]), its reminder events ([`remind::Event`], Plenty Core 0.12.0) and the table
-/// it shares with other Plenty apps ([`table::Table`], 0.12.0) and its media events ([`media::Event`], `music-core`). Use [`defaults`] for what an app doesn't need;
+/// it shares with other Plenty apps ([`table::Table`], 0.12.0) and its media events ([`playing::Event`], `music-core`). Use [`defaults`] for what an app doesn't need;
 /// `widget`, `alarm`, `reminder` and `table` may be left out, in that order when given. These are the app's only
 /// exported functions, a reviewed exception to "no unsafe": an app sets `unsafe_code = "deny"` (not "forbid"), as
 /// plenty-shell does.
@@ -189,13 +189,13 @@ macro_rules! app_hooks {
     (@or [] $default:path) => { $default };
     (@or [$given:path] $default:path) => { $given };
     (@all $background:path, $door:path, $notification:path, $widget:tt, $alarm:tt, $reminder:tt, $table:tt, $media:tt) => {
-        /// The app's media events (plenty-shell's `PlentyMedia` calls this): buttons, Android Auto's browsing and
+        /// The app's media events (plenty-shell's `PlentyPlaying` calls this): buttons, Android Auto's browsing and
         /// searches (answered with a list), audio focus, headphones unplugged, Bluetooth devices.
         #[cfg(target_os = "android")]
         #[allow(unsafe_code)]
         #[no_mangle]
-        pub fn plenty_media_event(event: &$crate::media::Event, phone: &$crate::phone::Phone) -> Option<String> {
-            let hook = $crate::app_hooks!(@or $media $crate::media::none);
+        pub fn plenty_media_event(event: &$crate::playing::Event, phone: &$crate::phone::Phone) -> Option<String> {
+            let hook = $crate::app_hooks!(@or $media $crate::playing::none);
             hook(event, phone)
         }
 
