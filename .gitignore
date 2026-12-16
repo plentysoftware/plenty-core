@@ -2,3 +2,5 @@ target/
 *.aar
 .DS_Store
 __pycache__/
+tools/make-vectors/*/.gradle/
+tools/make-vectors/*/build/
