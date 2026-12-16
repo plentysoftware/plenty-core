@@ -1,4 +1,4 @@
-20261217 · Privacy round plan · 1.0.0
+20261217 · Privacy round plan · 1.1.0
 
 # The privacy round: Plenty Core's shared pieces
 
@@ -36,7 +36,7 @@ Settings › Privacy and security only when the app turns that piece on (`plenty
 | Hide while the screen is shared or recorded (Android 15 and newer) | the shell's `shield` (and `screen`) | always on | Every app, on its sensitive screens: Wallet's ID cards, locked notes, Health, Files' Safe folder, Gallery's locked album, Bookmarks' locked folders, App lock, any password box, pairing QR codes |
 | Tap protection on important buttons (taps ignored while another app draws over the screen) | the shell's `shield::guard_taps` | always on | Every app, while a dangerous or paying step is on screen (Delete for good, Allow, Pay, Join) |
 | Private keyboard (the keyboard doesn't learn what's typed) | the shell's `shield::private_keyboard`, with Slint's text box patched (`vendor/slint-private-keyboard.patch`) | always on in sensitive boxes | Every app with a password box; Wallet (card numbers), Notes (private notes), Health, Budget (account numbers) |
-| Sending to a nearby phone without shared Wi-Fi (P3): a private Wi-Fi link, then Bluetooth (up to 500 MB, warned each time) | the shell's `hotspot`, `wifi_join`, `bluetooth`; the rules in `plenty_sync::ways` | none (offered when same Wi-Fi fails) | Every app that sends to a device nearby (Move, pairing, phone-to-phone sync) |
+| Sending to a nearby phone without shared Wi-Fi (P3): a private Wi-Fi link, then Bluetooth (up to 500 MB, warned each time) | the shell's `hotspot`, `wifi_join`, `bluetooth` (Bluetooth LE, found by a token in the QR code); the rules and codes in `plenty_sync::ways` | none (offered when same Wi-Fi fails) | Every app that sends to a device nearby (Move, pairing, phone-to-phone sync) |
 | Link cleaner and link safety check (already built) | `plenty-links` (`clean`, `check`) on branch `bookmarks-core`, released with Bookmarks | none | Cleaner: Talk (Messages), News, Notes, Code Scanner, Recipes, Price Tracker, Bookmarks. Safety check: Talk, Code Scanner, News |
 | Locked containers sealed end to end (already built) | `plenty_crypto::container` on `bookmarks-core` | none | Bookmarks' locked folders; later Wallet's ID cards and Gallery's locked album |
 
@@ -57,3 +57,15 @@ Settings › Privacy and security only when the app turns that piece on (`plenty
 4. The Settings rows in plenty-ui's Privacy and security page, each shown only when the app turns its piece on.
 
 No version raise, no merge into `main`, no tag: the release is the main session's.
+
+## Where it stands (17 December 2026, 1.1.0)
+
+- **All four passes are on `privacy-core`.** Every piece in the table has its Core home and tests; GitHub's Check
+  builds the Rust, clippy for Android and the shell's Java.
+- **Not yet on the Pixel 9a:** the private Wi-Fi link, joining it, Bluetooth (and its real speed, which sets the
+  500 MB limit), hiding while recorded, tap protection and the private keyboard.
+- **Held, each with a suggestion in Core's STATUS:** one proxy setting for every Plenty app; Share privately for
+  videos and recordings; wiring the private Wi-Fi link and Bluetooth into phone-to-phone sending and its "Couldn't
+  reach the other device" screen.
+- **What each app adds at its next update:** its `Pieces` in `Ctx::privacy`, `outside::set` and `set_recorder` at
+  start, `tools/slint-private-keyboard.sh` after downloading Slint, and the calls where each piece acts.
