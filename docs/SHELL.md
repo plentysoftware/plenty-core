@@ -577,3 +577,41 @@ pages, `print`, `job` for long copies with progress, `files::Pick` for pickers, 
 
 **Checked on the computer only (16 December 2026):** `read_places` and `is_usb` (tests), the shell's Rust with Clippy.
 `PlentyStorage` is compiled by Check's `shell-java` job. Not yet on the Pixel 9a.
+
+## Little Joey's pieces (branch `joey-core`, 16 December 2026)
+
+| Call | What Android does | Why it can't be plain Rust |
+|---|---|---|
+| `listen::start(phone, words)`, `listen::stop(phone)`, `listen::is_on(phone)` ("Listening") | `PlentyListen`, a quiet foreground service (special use on Android 14 and newer, the lowest notification importance) showing the app's words ("Listening for Need a hand?"), so the process stays while the app's Rust thread holds Plenty Connect's live channel open (`plenty_sync::live`). It remembers it's on; when Android starts it again by itself, or after a restart or update (`PlentyListen$Boot`), it loads the app's Rust and hands the app's background hook the job `plenty-listen` (`Java_org_plentysoftware_shell_PlentyListen_started`, reviewed: only what JNI gives it, never panics). No new app hook | Services and boot receivers are Java classes Android starts |
+| `nfc::available`, `nfc::opened_with(phone, app)`, `nfc::write(phone, link)`, `nfc::write_result`, `nfc::cancel` ("NFC") | `PlentyNfc`: the link of the sticker the screen was opened with (the manifest's `NDEF_DISCOVERED` filter for the app's own `plenty-<app>:` scheme), taken once; writing one NDEF link to the next sticker held to the phone while the app is open (reader mode, then off). Nothing else on a sticker is read | NFC tags reach only an activity or Android's reader mode |
+
+**What an app adds to its manifest** (Little Joey):
+
+```xml
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+<uses-permission android:name="android.permission.NFC" />
+<uses-feature android:name="android.hardware.nfc" android:required="false" />
+<service android:name="org.plentysoftware.shell.PlentyListen" android:exported="false"
+    android:foregroundServiceType="specialUse">
+    <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="Keeps a family's live connection open so a call for help arrives straight away" />
+</service>
+<receiver android:name="org.plentysoftware.shell.PlentyListen$Boot" android:exported="false">
+    <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+    </intent-filter>
+</receiver>
+<!-- inside PlentyActivity -->
+<intent-filter>
+    <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <data android:scheme="plenty-littlejoey" />
+</intent-filter>
+```
+
+Plenty Core's other new pieces for Little Joey: `plenty_sync::live` (the long poll on `/api/v1/live`), `plenty_model::share::{log_people, with_log}` (log only), `plenty_ui::theme::Overlay` (night look over the person's theme) and `settings::make_it_yours_with` (the app's own colour presets). The running timer's notification is the existing `notify::Notice` (`ongoing`, a `clock` counting up, three buttons).
+
+**Checked on the computer (16 December 2026):** nothing locally (the laptop builds no Core); GitHub's Check runs the Rust, clippy for Android and the Java. Not yet on the Pixel 9a.

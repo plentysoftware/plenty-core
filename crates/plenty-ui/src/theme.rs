@@ -240,6 +240,78 @@ impl Theme {
     }
 }
 
+/// An app's own colours laid over the person's theme at runtime (Plenty Core branch `joey-core`, for Little Joey's
+/// night look: warm amber on black, with no white or blue light). Each colour is kept only where it still reads at
+/// 4.5:1; anything that wouldn't is made readable the family's way. The person's chosen theme is never changed: the
+/// app draws with the overlaid theme while its overlay is on.
+///
+/// ```
+/// use plenty_ui::theme::{contrast, Choices, Overlay, Theme};
+/// let t = Theme::from(&Choices::default(), true);
+/// let night = Overlay { page: 0x000000, text: 0xC98A5C, bar: 0x2A140C, on_bar: 0xC98A5C, accent: 0x5A2A14, on_accent: 0xE0A070 };
+/// let n = t.overlay(&night);
+/// assert_eq!((n.page, n.text, n.bar, n.accent), (0x000000, 0xC98A5C, 0x2A140C, 0x5A2A14));
+/// assert!(contrast(n.on_accent, n.accent) >= 4.5);
+/// assert_eq!(n.corner, t.corner);
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Overlay {
+    /// The page.
+    pub page: u32,
+    /// Text on the page.
+    pub text: u32,
+    /// The bars.
+    pub bar: u32,
+    /// Text and icons on the bars.
+    pub on_bar: u32,
+    /// Filled buttons, switches, the chosen tab.
+    pub accent: u32,
+    /// Text and icons on the accent.
+    pub on_accent: u32,
+}
+
+/// `want` on `behind` if it reads at 4.5:1, else the family's readable choice.
+fn kept_or_readable(want: u32, behind: u32, fallback: impl Fn() -> u32) -> u32 {
+    if contrast(want, behind) >= 4.5 {
+        want
+    } else {
+        fallback()
+    }
+}
+
+impl Theme {
+    /// This theme with an app's own colours laid over it ([`Overlay`]); sizes, corners and spacing stay the
+    /// person's.
+    pub fn overlay(&self, o: &Overlay) -> Theme {
+        let page = o.page & 0xFFFFFF;
+        let dark = luminance(page) < 0.2;
+        let text = kept_or_readable(o.text & 0xFFFFFF, page, || {
+            readable_hint(o.text & 0xFFFFFF, page, 4.5, 0.0)
+        });
+        let bar = o.bar & 0xFFFFFF;
+        let on_bar = kept_or_readable(o.on_bar & 0xFFFFFF, bar, || {
+            readable_hint(o.on_bar & 0xFFFFFF, bar, 4.5, 0.0)
+        });
+        let accent = o.accent & 0xFFFFFF;
+        let on_accent = kept_or_readable(o.on_accent & 0xFFFFFF, accent, || {
+            readable_hint(o.on_accent & 0xFFFFFF, accent, 4.5, 0.0)
+        });
+        // thin accent lines and accent words: the on-accent colour where it reads on the page, else the text
+        let text_accent = kept_or_readable(on_accent, page, || text);
+        Theme {
+            dark,
+            page,
+            text,
+            bar,
+            on_bar,
+            accent,
+            on_accent,
+            text_accent,
+            ..self.clone()
+        }
+    }
+}
+
 fn channel(c: u32) -> f64 {
     let v = f64::from(c) / 255.0;
     if v <= 0.03928 {
