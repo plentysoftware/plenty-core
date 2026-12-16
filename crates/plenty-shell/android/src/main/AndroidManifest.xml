@@ -57,6 +57,8 @@
         <package android:name="org.plentysoftware.littlejoey.debug" />
         <package android:name="org.plentysoftware.bookmarks" />
         <package android:name="org.plentysoftware.bookmarks.debug" />
+        <package android:name="org.plentysoftware.news" />
+        <package android:name="org.plentysoftware.news.debug" />
         <package android:name="org.plentysoftware.mail" />
         <package android:name="org.plentysoftware.mail.debug" />
         <package android:name="org.plentysoftware.weather" />

@@ -8,6 +8,7 @@
 //! - [`readable`]: the readable copy of an article, and its reading time.
 //! - [`check`]: a link check's outcome, and the Wayback Machine's addresses.
 //! - [`bookmark_files`]: Netscape HTML and XBEL both ways.
+//! - [`pixels`]: tracking pixels taken out of a story's HTML before anything loads (branch `news-core`).
 //!
 //! Pure Rust with no network of its own (the app fetches through Plenty Core's network piece), so the same code
 //! builds for WebAssembly for the browser extension later. Outside input never panics. Nothing is logged.
@@ -27,4 +28,5 @@ pub mod check;
 pub mod clean;
 pub mod details;
 pub mod matchkey;
+pub mod pixels;
 pub mod readable;
