@@ -256,6 +256,8 @@ public class PlentyReminder extends BroadcastReceiver {
     /** Posts a reminder's notification from its plan entry: a tap opens the app at its place; its buttons go to Rust. */
     static void show(Context c, JSONObject r) {
         try {
+            // a quiet reminder (plenty_shell::remind::QUIET) shows nothing: the app does the work when it hears of it
+            if ("plenty-quiet".equals(r.optString("channel"))) return;
             NotificationManager nm = c.getSystemService(NotificationManager.class);
             if (nm == null) return;
             int note = r.optInt("note");
