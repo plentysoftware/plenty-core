@@ -197,7 +197,7 @@ fn md_escape(s: &str) -> String {
 }
 
 fn md_url(u: &str) -> String {
-    u.replace(')', "%29").replace(' ', "%20")
+    u.replace('(', "%28").replace(')', "%29").replace(' ', "%20")
 }
 
 /// One node as inline Markdown.
@@ -401,6 +401,14 @@ pub fn markdown(html: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn brackets_in_links_are_encoded_so_the_link_closes() {
+        assert_eq!(
+            md_url("https://en.wikipedia.org/wiki/Reading_(process)#a b"),
+            "https://en.wikipedia.org/wiki/Reading_%28process%29#a%20b"
+        );
+    }
 
     fn para(n: usize, word: &str) -> String {
         format!("<p>{}</p>", vec![word; n].join(" "))
