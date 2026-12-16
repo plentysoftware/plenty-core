@@ -23,7 +23,7 @@ serde_json = { version = "1", features = ["preserve_order"] }
 url = "2"
 idna = "1"
 psl = "2"
-resvg = { version = "0.50", default-features = false, features = ["text", "raster-images"], optional = true }
+resvg = { version = "0.50", default-features = false, features = ["text", "raster-images", "system-fonts"], optional = true }
 
 [dev-dependencies]
 rxing = { version = "0.9.4", default-features = false, features = ["aztec", "qrcode", "datamatrix", "oned", "pdf417", "encoders", "decoders", "multi_barcode_readers", "encoding_rs"] }
