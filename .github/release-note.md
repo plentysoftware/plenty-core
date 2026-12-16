@@ -1,4 +1,4 @@
-# Plenty Core 0.25.0 (beta)
+# Plenty Core 0.26.0 (beta)
 
 Plenty Calendar's pieces, shared by the family.
 
@@ -8,4 +8,4 @@ Plenty Calendar's pieces, shared by the family.
 - **Reminder sounds as Calendar had them** (the shell's `calnotify`): each calendar's reminders play on the stream chosen in "Plays as" (alarm, ringtone, notifications or system), through Do Not Disturb, with or without vibration; "Keep ringing" makes a reminder sound until it's dismissed; channels left from older choices are tidied away.
 - **Fixed:** the time grid scrolls with the newer content size, as Slint asks.
 
-Everything in 0.24.0 still holds.
+Everything in 0.25.0 still holds.

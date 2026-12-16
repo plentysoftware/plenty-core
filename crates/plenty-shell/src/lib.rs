@@ -84,6 +84,10 @@ pub mod job;
 /// devices and the media library (Plenty Core branch `music-core`).
 pub mod playing;
 
+/// The phone's storage for a file manager: All files access, the storage places, the media index, opening and
+/// sharing any file (Plenty Files).
+pub mod storage;
+
 /// Photos and videos through Android's media index: the list, thumbnails, pictures decoded by the phone, saving,
 /// the wallpaper and a video player (Plenty Gallery).
 pub mod media;
