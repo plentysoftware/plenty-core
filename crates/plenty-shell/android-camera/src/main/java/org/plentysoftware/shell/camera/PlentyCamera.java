@@ -37,6 +37,9 @@ import android.util.Size;
 import android.view.Gravity;
 import android.view.OrientationEventListener;
 import android.view.Surface;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
+import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -60,6 +63,8 @@ import androidx.camera.core.MeteringPoint;
 import androidx.camera.core.Preview;
 import androidx.camera.core.ResolutionInfo;
 import androidx.camera.core.SurfaceOrientedMeteringPointFactory;
+import androidx.camera.core.SurfaceRequest;
+import androidx.camera.core.DisplayOrientedMeteringPointFactory;
 import androidx.camera.core.UseCase;
 import androidx.camera.core.resolutionselector.AspectRatioStrategy;
 import androidx.camera.core.resolutionselector.ResolutionSelector;
@@ -81,7 +86,6 @@ import androidx.camera.video.Recording;
 import androidx.camera.video.VideoCapabilities;
 import androidx.camera.video.VideoCapture;
 import androidx.camera.video.VideoRecordEvent;
-import androidx.camera.view.PreviewView;
 import androidx.heifwriter.HeifWriter;
 import androidx.core.content.ContextCompat;
 import androidx.lifecycle.Lifecycle;
@@ -106,7 +110,7 @@ import java.util.concurrent.Executors;
 
 /**
  * The camera for a Rust app (docs/SHELL.md "The camera"; Plenty Camera handover §11): CameraX opened on the app's
- * own NativeActivity, its live picture in a PreviewView placed under the Rust screen (the window is made
+ * own NativeActivity, its live picture in a SurfaceView of its own placed under the Rust screen (the window is made
  * translucent, and the Rust screen draws nothing over the picture's place), photos and video saved where Rust says,
  * the torch, zoom, focus, Pro's manual controls through Camera2, the phone maker's modes, the camera's own face
  * finding, and small grey frames for Rust to read codes, pages and the palm in. Everything that happens comes back
@@ -121,7 +125,21 @@ public final class PlentyCamera {
     private static final ExecutorService work = Executors.newSingleThreadExecutor();
     private static final ExecutorService frames = Executors.newSingleThreadExecutor();
 
-    private static PreviewView view;
+    /**
+     * The live picture: a plain SurfaceView sized to the picture's own shape. Not CameraX's PreviewView: its
+     * SurfaceView is laid out at the camera's buffer size (1440 x 1080, sideways) and corrected with setScaleX/Y,
+     * which a NativeActivity window never applies (it draws no views), so the picture came out squashed into a
+     * landscape box at the top with black below (Plenty Camera 0.21.0). Here the view's own size is the picture's.
+     */
+    private static SurfaceView view;
+    private static Feed feed;
+    private static Activity viewOf;
+    /** Timings (tag PlentyCamTime, milliseconds only): the shutter, the camera binding, for measuring speed. */
+    private static final String TIME = "PlentyCamTime";
+    /** The tag the live picture's measurements are logged under (sizes only, nothing personal). */
+    private static final String LAYOUT = "PlentyCamLayout";
+    // what CameraX said of the picture: the buffer's size and how far it's turned for the screen
+    private static int bufW, bufH, bufTurn = -1;
     private static ProcessCameraProvider provider;
     private static ExtensionsManager extensions;
     private static Camera camera;
@@ -135,6 +153,7 @@ public final class PlentyCamera {
     private static Preview preview;
     /** What's bound: "photo", "video", "scan", "slow" (high-speed) or "lapse" (time-lapse). */
     private static String using = "photo";
+    private static long bindStarted;
 
     // where Rust asked the picture to go, and the frame the picture really has: the camera's own shape, centred and
     // big enough to cover the place (centre-crop, as Android's camera), so it's never stretched
@@ -240,14 +259,19 @@ public final class PlentyCamera {
                 // see-through: the Rust screen lets the picture under it show
                 a.getWindow().setFormat(PixelFormat.TRANSLUCENT);
                 if (view == null) {
-                    view = new PreviewView(a);
-                    view.setImplementationMode(PreviewView.ImplementationMode.PERFORMANCE);
-                    view.setScaleType(PreviewView.ScaleType.FILL_CENTER);
+                    view = new SurfaceView(a);
                     view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                    feed = new Feed(view);
+                    viewOf = a;
                     a.addContentView(view, new FrameLayout.LayoutParams(1, 1));
                 }
                 using = o.optString("use", "photo");
-                shown = 0;
+                // until the camera says, the picture takes the shape it's sure to be close to (4:3 for photos,
+                // 16:9 for video, upright on a tall screen), so it's never shown stretched to the place for a moment
+                String u = o.optString("use", "photo");
+                float guess = "video".equals(u) || "lapse".equals(u) || "slow".equals(u) ? 16f / 9f : 4f / 3f;
+                shown = o.optInt("h", 1) >= o.optInt("w", 1) ? 1f / guess : guess;
+                bufTurn = -1;
                 placeNow(o.optInt("x"), o.optInt("y"), o.optInt("w", 1), o.optInt("h", 1));
                 if (owner == null || owner.activity != a) {
                     if (owner != null) owner.end();
@@ -278,8 +302,8 @@ public final class PlentyCamera {
     }
 
     private static void bind(Activity a, JSONObject o) {
+        bindStarted = SystemClock.uptimeMillis();
         try {
-            provider.unbindAll();
             camera = null;
             capture = null;
             video = null;
@@ -297,6 +321,11 @@ public final class PlentyCamera {
             lapseEveryMs = Math.max(100, o.optLong("lapse_every_ms", 1000));
             boolean wide = "video".equals(using) || "lapse".equals(using);
             Preview.Builder pb = new Preview.Builder();
+            if (!wide && !"slow".equals(using) && mode < 0) {
+                // a smooth picture in dim light: the camera's default lets it drop to 15 a second (16.7 measured on
+                // the Pixel 9a indoors in the evening); 24 to 30 keeps it smooth (Plenty Camera 0.21.1)
+                new Camera2Interop.Extender<>(pb).setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, new Range<>(24, 30));
+            }
             if (!"slow".equals(using)) {
                 // the picture's shape: 4:3 for photos (the whole sensor), 16:9 for video, so the screen shows what's kept
                 pb.setResolutionSelector(new ResolutionSelector.Builder()
@@ -326,7 +355,7 @@ public final class PlentyCamera {
                 faceCount = -1;
             }
             preview = pb.build();
-            preview.setSurfaceProvider(view.getSurfaceProvider());
+            preview.setSurfaceProvider(ContextCompat.getMainExecutor(a), feed);
             if ("slow".equals(using)) {
                 bindSlow(selector, o.optInt("slow_fps", 120));
                 return;
@@ -401,22 +430,33 @@ public final class PlentyCamera {
                 wantFrames = false;
                 frame = null;
             }
-            UseCase[] all = use.toArray(new UseCase[0]);
             try {
-                camera = provider.bindToLifecycle(owner, selector, all);
+                camera = bindAll(selector, use);
             } catch (Throwable tooMany) {
                 // some phones can't run the frames beside a photo or a video: the picture matters more
                 if (analysis == null || "lapse".equals(what)) throw tooMany;
                 use.remove(analysis);
                 analysis = null;
                 wantFrames = false;
-                camera = provider.bindToLifecycle(owner, selector, use.toArray(new UseCase[0]));
+                camera = bindAll(selector, use);
                 tell("frames-off");
             }
             opened();
         } catch (Throwable t) {
             tell("open-failed");
         }
+    }
+
+    /**
+     * Binds the use cases, the view staying where it is (a new tab or mode keeps showing the last picture until the
+     * new one comes, instead of going black). Swapping them as one SessionConfig was tried and measured: CameraX
+     * still closed and opened the camera, so it gained nothing (0.43 to 0.49 s a tab either way) and it's not used.
+     */
+    private static Camera bindAll(CameraSelector selector, List<UseCase> use) {
+        provider.unbindAll();
+        Camera c = provider.bindToLifecycle(owner, selector, use.toArray(new UseCase[0]));
+        Log.i(TIME, "bound " + using + " in " + (SystemClock.uptimeMillis() - bindStarted) + " ms");
+        return c;
     }
 
     private static int flashMode(String f) {
@@ -427,7 +467,8 @@ public final class PlentyCamera {
     /** The camera is showing: the picture takes its real shape, the torch comes on if asked, and Rust is told. */
     private static void opened() {
         fitPicture();
-        if (torchWanted) torch(true);
+        // the camera may have stayed open from the last tab: its torch follows this one's choice
+        torch(torchWanted);
         tell("open");
     }
 
@@ -459,6 +500,7 @@ public final class PlentyCamera {
                 return;
             }
             HighSpeedVideoSessionConfig session = new HighSpeedVideoSessionConfig(video, preview, pick, true);
+            provider.unbindAll();
             camera = provider.bindToLifecycle(owner, selector, session);
             opened();
         } catch (Throwable t) {
@@ -472,13 +514,20 @@ public final class PlentyCamera {
         float aspect = 0;
         try {
             ResolutionInfo ri = preview == null ? null : preview.getResolutionInfo();
+            int w0 = bufW, h0 = bufH, turn = bufTurn;
             if (ri != null) {
-                Size s = ri.getResolution();
-                boolean turned = ri.getRotationDegrees() == 90 || ri.getRotationDegrees() == 270;
-                float w = turned ? s.getHeight() : s.getWidth();
-                float h = turned ? s.getWidth() : s.getHeight();
-                if (w > 0 && h > 0) aspect = w / h;
+                Log.i(LAYOUT, "resolution-info " + ri.getResolution().getWidth() + "x" + ri.getResolution().getHeight()
+                    + " turn " + ri.getRotationDegrees() + " crop " + ri.getCropRect().toShortString());
+                if (turn < 0 || w0 <= 0) {
+                    w0 = ri.getResolution().getWidth();
+                    h0 = ri.getResolution().getHeight();
+                    turn = ri.getRotationDegrees();
+                }
             }
+            boolean turned = turn == 90 || turn == 270;
+            float w = turned ? h0 : w0;
+            float h = turned ? w0 : h0;
+            if (w > 0 && h > 0) aspect = w / h;
         } catch (Throwable ignored) {
             // the guess below
         }
@@ -488,6 +537,7 @@ public final class PlentyCamera {
             aspect = askH >= askW ? 1f / a : a;
         }
         shown = aspect;
+        Log.i(LAYOUT, "picture " + using + " shown " + aspect);
         placeNow(askX, askY, askW, askH);
     }
 
@@ -531,12 +581,148 @@ public final class PlentyCamera {
         picY = askY + (askH - fh) / 2;
         picW = fw;
         picH = fh;
+        // Rust's place is in the window's own pixels (Slint draws the whole NativeActivity window, under the bars);
+        // the view sits in the content frame, which may start lower (or further in): take its offset off, once
+        int[] at = new int[2];
+        View parent = view.getParent() instanceof View ? (View) view.getParent() : null;
+        if (parent != null) parent.getLocationInWindow(at);
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(fw, fh);
         p.gravity = Gravity.TOP | Gravity.START;
-        p.leftMargin = picX;
-        p.topMargin = picY;
+        p.leftMargin = picX - at[0];
+        p.topMargin = picY - at[1];
         view.setLayoutParams(p);
         view.setVisibility(View.VISIBLE);
+        measure("place asked " + askX + "," + askY + " " + askW + "x" + askH + " picture " + picX + "," + picY + " "
+            + fw + "x" + fh + " frame-at " + at[0] + "," + at[1]);
+    }
+
+    /** Logs the live picture's sizes (tag PlentyCamLayout): what was asked, and what the views really are once laid out. */
+    private static void measure(String what) {
+        Log.i(LAYOUT, what + " using " + using + " shown " + shown);
+        final SurfaceView v = view;
+        final Activity a = viewOf;
+        if (v == null || a == null) return;
+        v.post(() -> {
+            try {
+                int[] win = new int[2], scr = new int[2];
+                v.getLocationInWindow(win);
+                v.getLocationOnScreen(scr);
+                View decor = a.getWindow().getDecorView();
+                View content = a.findViewById(android.R.id.content);
+                int[] cAt = new int[2];
+                if (content != null) content.getLocationInWindow(cAt);
+                String insets = "";
+                if (Build.VERSION.SDK_INT >= 30 && decor.getRootWindowInsets() != null) {
+                    android.graphics.Insets i = decor.getRootWindowInsets().getInsets(android.view.WindowInsets.Type.systemBars());
+                    insets = " bars " + i.left + "," + i.top + "," + i.right + "," + i.bottom;
+                }
+                android.util.DisplayMetrics dm = a.getResources().getDisplayMetrics();
+                int turn = a.getWindowManager().getDefaultDisplay().getRotation();
+                String sensor = "";
+                try {
+                    if (camera != null) sensor = " sensor " + camera.getCameraInfo().getSensorRotationDegrees();
+                } catch (Throwable ignored) {
+                    // not open yet
+                }
+                Log.i(LAYOUT, "laid-out view " + v.getWidth() + "x" + v.getHeight() + " at-window " + win[0] + "," + win[1]
+                    + " at-screen " + scr[0] + "," + scr[1] + " window " + decor.getWidth() + "x" + decor.getHeight()
+                    + " content " + (content == null ? "-" : content.getWidth() + "x" + content.getHeight() + " at " + cAt[0] + "," + cAt[1])
+                    + " display " + dm.widthPixels + "x" + dm.heightPixels + " rotation " + turn + sensor + insets
+                    + " buffer " + bufW + "x" + bufH + " turn " + bufTurn);
+            } catch (Throwable ignored) {
+                // only a log
+            }
+        });
+    }
+
+    /**
+     * Answers CameraX's request for the live picture's surface with the SurfaceView's own, once it has the buffer size
+     * CameraX asked for (CameraX's own PreviewView waits the same way). The camera turns what it sends for a
+     * SurfaceView itself (and mirrors the front camera), so only the view's size matters: it's the picture's shape.
+     */
+    private static final class Feed implements SurfaceHolder.Callback, Preview.SurfaceProvider {
+        private final SurfaceView sv;
+        private SurfaceRequest request;
+        private Size has;
+        private boolean given;
+
+        Feed(SurfaceView sv) {
+            this.sv = sv;
+            sv.getHolder().addCallback(this);
+        }
+
+        @Override
+        public void onSurfaceRequested(@NonNull SurfaceRequest r) {
+            if (request != null && !given) request.willNotProvideSurface();
+            request = r;
+            given = false;
+            Size want = r.getResolution();
+            Log.i(LAYOUT, "surface-request " + want.getWidth() + "x" + want.getHeight() + " using " + using);
+            r.setTransformationInfoListener(ContextCompat.getMainExecutor(sv.getContext()), info -> {
+                bufW = want.getWidth();
+                bufH = want.getHeight();
+                bufTurn = info.getRotationDegrees();
+                Log.i(LAYOUT, "transformation turn " + info.getRotationDegrees() + " crop " + info.getCropRect().toShortString());
+                if (view == sv) fitPicture();
+            });
+            sv.getHolder().setFixedSize(want.getWidth(), want.getHeight());
+            give();
+        }
+
+        private void give() {
+            SurfaceRequest r = request;
+            if (r == null || given || has == null || !has.equals(r.getResolution())) return;
+            Surface s = sv.getHolder().getSurface();
+            if (s == null || !s.isValid()) return;
+            given = true;
+            r.provideSurface(s, ContextCompat.getMainExecutor(sv.getContext()), result -> {
+                Log.i(LAYOUT, "surface-done " + result.getResultCode());
+                if (request == r) {
+                    request = null;
+                    given = false;
+                }
+            });
+        }
+
+        @Override
+        public void surfaceCreated(@NonNull SurfaceHolder h) {}
+
+        @Override
+        public void surfaceChanged(@NonNull SurfaceHolder h, int format, int w, int hh) {
+            has = new Size(w, hh);
+            Log.i(LAYOUT, "surface " + w + "x" + hh);
+            give();
+        }
+
+        @Override
+        public void surfaceDestroyed(@NonNull SurfaceHolder h) {
+            has = null;
+            SurfaceRequest r = request;
+            request = null;
+            if (r == null) return;
+            if (given) {
+                // the surface is gone: CameraX lets go of it (SurfaceRequest.invalidate, CameraX 1.3 and newer)
+                try {
+                    SurfaceRequest.class.getMethod("invalidate").invoke(r);
+                } catch (Throwable ignored) {
+                    // the camera closes with the view anyway
+                }
+            } else {
+                r.willNotProvideSurface();
+            }
+            given = false;
+        }
+    }
+
+    /** The photo's flash, as soon as it's chosen ("auto", "on", "off", "torch"), so the next photo needn't wait. */
+    public static void flash(String f) {
+        try {
+            ImageCapture c = capture;
+            int fm = flashMode(f);
+            if (c != null && c.getFlashMode() != fm) c.setFlashMode(fm);
+        } catch (Throwable ignored) {
+            // set again at the photo
+        }
     }
 
     /** Moves the picture (the shape changed, or the screen turned). */
@@ -553,7 +739,7 @@ public final class PlentyCamera {
                 if (lapseOn) stopLapse();
                 torch(false);
                 if (provider != null) provider.unbindAll();
-                camera = null;
+                    camera = null;
                 capture = null;
                 video = null;
                 analysis = null;
@@ -566,6 +752,11 @@ public final class PlentyCamera {
                     ViewGroup parent = (ViewGroup) view.getParent();
                     if (parent != null) parent.removeView(view);
                     view = null;
+                    feed = null;
+                    viewOf = null;
+                    bufW = 0;
+                    bufH = 0;
+                    bufTurn = -1;
                 }
                 a.getWindow().setFormat(PixelFormat.OPAQUE);
             } catch (Throwable ignored) {
@@ -587,8 +778,11 @@ public final class PlentyCamera {
             tell("photo-failed");
             return;
         }
+        Log.i(TIME, "take");
         try {
-            c.setFlashMode(flashMode(flash));
+            // only when it changes: setting it makes CameraX wait for the camera to take it (0.3 s a photo, measured)
+            int fm = flashMode(flash);
+            if (c.getFlashMode() != fm) c.setFlashMode(fm);
             File f = new File(path);
             ImageCapture.Metadata m = new ImageCapture.Metadata();
             m.setReversedHorizontal(mirror);
@@ -622,6 +816,7 @@ public final class PlentyCamera {
             c.takePicture(out, work, new ImageCapture.OnImageSavedCallback() {
                 @Override
                 public void onImageSaved(@NonNull ImageCapture.OutputFileResults r) {
+                    Log.i(TIME, "captured");
                     tell("photo " + path);
                 }
 
@@ -929,7 +1124,7 @@ public final class PlentyCamera {
             if (camera == null || view == null) return;
             // x and y are across and down the place Rust gave; the view is bigger (it keeps the picture's shape)
             float vx = askX + x * askW - picX, vy = askY + y * askH - picY;
-            MeteringPoint p = view.getMeteringPointFactory().createPoint(vx, vy);
+            MeteringPoint p = new DisplayOrientedMeteringPointFactory(view.getDisplay(), camera.getCameraInfo(), picW, picH).createPoint(vx, vy);
             camera.getCameraControl().startFocusAndMetering(new FocusMeteringAction.Builder(p).build());
         } catch (Throwable ignored) {
             // the phone can't focus there

@@ -1,11 +1,11 @@
-# Plenty Core 0.26.0 (beta)
+# Plenty Core 0.27.0 (beta)
 
-Plenty Calendar's pieces, shared by the family.
+Plenty Camera 0.21.1's pieces, shared by the family.
 
-- **Calendar pieces for screens** (plenty-ui's `calendar`): the month grid with each day's events, the week and day time grid with event blocks and the line for now, the year of small months, an event card, and the bar of actions with a raised + in the middle.
-- **Android's calendar store, both ways** (the shell's `calstore`): the phone's own calendar accounts (DAVx⁵, Google and others) read and written through their own sync, and an app's own read-only account, so other apps (Plenty Clock, widgets) can see a copy of its calendars.
-- **Contacts' birthdays and anniversaries** (the shell's `contacts`), read only, after asking with a plain reason. Names are never logged.
-- **Reminder sounds as Calendar had them** (the shell's `calnotify`): each calendar's reminders play on the stream chosen in "Plays as" (alarm, ringtone, notifications or system), through Do Not Disturb, with or without vibration; "Keep ringing" makes a reminder sound until it's dismissed; channels left from older choices are tidied away.
-- **Fixed:** the time grid scrolls with the newer content size, as Slint asks.
+- **The live camera picture in its true shape** (the shell's `camera`): the picture now sits in a view of its own, sized to the camera's real shape. Full and Video cover the screen (centre crop), 4:3, 16:9 and 1:1 fit their box, never stretched, even for a frame while the camera starts. Its sizes are logged as `PlentyCamLayout`.
+- **Faster photos:** the flash mode is given to the camera only when it changes, and as soon as it's chosen (`camera::flash`), which saves about 0.3 s a photo. Photo and Scan's live picture holds 24 to 30 frames a second in dim light. Changing tab or mode keeps the last picture on screen until the new one arrives. Timings are logged as `PlentyCamTime`.
+- **Four flash icons** in plenty-ui: Auto, On when taking a photo, Always on and Off.
+- `files::click` for a photo just taken.
+- **Also in:** the working notes are no longer in the public repo, and the docs are in neutral words.
 
-Everything in 0.25.0 still holds.
+Everything in 0.26.0 still holds.
