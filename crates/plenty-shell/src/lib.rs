@@ -85,6 +85,8 @@ pub mod job;
 pub mod listen;
 /// NFC stickers: reading the app's own sticker links, and writing one (Plenty Core branch `joey-core`).
 pub mod nfc;
+/// Handing a code's details to another app's screen: Wi-Fi, a contact, an event (Plenty Code Scanner).
+pub mod handoff;
 /// What's playing: Android's own media session, notification, Android Auto's browsing, audio focus, Bluetooth
 /// devices and the media library (Plenty Core branch `music-core`).
 pub mod playing;
