@@ -8,9 +8,9 @@ A new app goes through three steps, in two places:
 
 | Step | Where | What happens | What comes out |
 |---|---|---|---|
-| 1. Plan and design | A normal Claude chat | The outline, research, every screen, the icon, the colours, every word on screen | Designs and an outline Declan is happy with |
-| 2. Handover | The same chat | One handover document holding everything Claude Code needs | `2-New-Apps/<App>/Handovers/YYYYMMDD <App> handover X.Y.Z.md` |
-| 3. Build | Claude Code on Declan's Fedora computer | The code, tests, checks, releases, STATUS and wrap-ups | Released software |
+| 1. Plan and design | A normal design chat | The outline, research, every screen, the icon, the colours, every word on screen | Designs and an outline Declan is happy with |
+| 2. Handover | The same chat | One handover document holding everything the build session needs | `2-New-Apps/<App>/Handovers/YYYYMMDD <App> handover X.Y.Z.md` |
+| 3. Build | The build session on Declan's Fedora computer | The code, tests, checks, releases, STATUS and wrap-ups | Released software |
 
 ## For the design chat (steps 1 and 2)
 
@@ -20,7 +20,7 @@ A new app goes through three steps, in two places:
 1. **Outline:** what the app does, what you'll research, how long it'll take, how much effort. Wait for "go".
 2. **Designs** on a design canvas (Android): concept screens first, then icon options, then colours (an app colour for the bars and icon, an accent for things you press). Every screen follows the layout sheet. Wait for approval.
 3. **Ask Declan to create the repo**, with the exact name (`plentysoftware/plenty-<app>`, or the brand's own name). Give him the exact command.
-4. **Write the handover** once he says he's happy with everything, named `YYYYMMDD <App> handover 1.0.0.md` with the same as its first line (Standard §2). Claude Code can't see the chat, past chats, memory or the design canvas, so the handover must hold:
+4. **Write the handover** once he says he's happy with everything, named `YYYYMMDD <App> handover 1.0.0.md` with the same as its first line (Standard §2). The build session can't see the chat, past chats, memory or the design canvas, so the handover must hold:
    - what the app is for and who uses it
    - every screen, described in words, with the mock-ups exported as pictures for `2-New-Apps/<App>/Designs/`
    - the app colour, accent, icon, bottom bar tabs and Settings sections
@@ -28,9 +28,9 @@ A new app goes through three steps, in two places:
    - the research already done (sources, other apps looked at, Rust crates it may use and their licences (never another app's code: Standard §17 "Our own code"))
    - what syncs with Plenty Connect, and the "For the Plenty Connect chat" list (below)
    - the order of work, the checks, and the questions still open
-5. **Tell Declan where each file goes:** the handover in `2-New-Apps/<App>/Handovers/` (apps stay in `2-New-Apps/` until their first release), the mock-ups in `Designs/`. If the app has no folder yet, give him its filled-in card too (from `2-New-Apps/App-folder-template/README.md`). Claude Code files and tidies from there.
+5. **Tell Declan where each file goes:** the handover in `2-New-Apps/<App>/Handovers/` (apps stay in `2-New-Apps/` until their first release), the mock-ups in `Designs/`. If the app has no folder yet, give him its filled-in card too (from `2-New-Apps/App-folder-template/README.md`). The build session files and tidies from there.
 
-## For Claude Code (step 3)
+## For the build session (step 3)
 
 **Read in this order:** `/srv/plenty-inbox/README.md`, the Standard §2, `2-New-Apps/<App>/README.md`, then the newest handover in its `Handovers/`.
 
@@ -41,7 +41,7 @@ A new app goes through three steps, in two places:
 - Until then, stop and ask Declan: wait for Plenty Core, or build now on the Kotlin shared code (as Little Joey does) and rewrite later.
 
 **Building on the Kotlin shared code (until Plenty Core is ready)**
-1. Start from the newest Plenty app's structure (Budget, To Do or Wallet), on the newest `plenty-apps` main, with the four workflows (build, screens, household, release), `CLAUDE.md` and `docs/STATUS.md`.
+1. Start from the newest Plenty app's structure (Budget, To Do or Wallet), on the newest `plenty-apps` main, with the four workflows (build, screens, household, release) and `docs/STATUS.md`.
 2. **Signing:** give Declan exact commands for the secrets `PLENTY_KEYSTORE_B64`, `PLENTY_KEYSTORE_PASSWORD` and `PLENTY_KEY_ALIAS` (the family's one release key, Standard §4).
 3. **Checks:** unit tests, build, screens (read every screenshot before a first release) and household, in debug and release.
 4. **Release 0.1.0 (beta)** as soon as every check is green, without waiting for Declan.
@@ -58,7 +58,6 @@ Settings already travel by themselves (`ConnectSettingsCopy`, Plenty Connect 0.2
 
 ## Things new apps often get wrong
 
-- `Co-Authored-By` or `Claude-Session` lines. Never, in anything.
 - Building a reported bug or idea straight away. Hold it until "go".
 - Their own dialogs, menus or settings pages instead of the shared ones. Settings in any order but the fixed one.
 - Settings as a bottom tab, or the cog anywhere but top right and last.

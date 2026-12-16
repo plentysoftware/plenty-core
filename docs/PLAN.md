@@ -24,7 +24,7 @@ Version 1 · approved by Declan, 10 December 2026 · Plenty Software
 10. [Risks, and what we do about each](#10-risks-and-what-we-do-about-each)
 11. [Decisions made](#11-decisions-made)
 12. [What Declan does by hand](#12-what-declan-does-by-hand)
-13. [Where the work happens: design chats, then Claude Code](#13-where-the-work-happens-design-chats-then-claude-code)
+13. [Where the work happens: design chats, then the build session](#13-where-the-work-happens-design-chats-then-the-build-session)
 14. [Which chat does what](#14-which-chat-does-what)
 15. [The documents](#15-the-documents)
 16. [Words used in these documents](#16-words-used-in-these-documents)
@@ -154,7 +154,7 @@ These never bend. They are repeated in the Standard and in every handover.
 8. **Every move can be undone.** The last Kotlin version of each app stays published, and the rewritten app keeps the old data untouched for 30 days so going back loses nothing. The server can go back to the Node image by changing its tag.
 9. **Rust first.** Another language only for the shell list in §2. Anything else needs Declan's yes.
 10. **Tests decide, not opinions.** A piece of Rust replaces a piece of old code only when the shared test files (§9) pass on both.
-11. **All the standing rules still apply:** no Claude credit anywhere; commits as Declan Plenty; hold bugs and ideas until "go"; outline before big work; plain Australian English; beta releases go out when checks pass.
+11. **All the standing rules still apply:** commits as Declan Plenty; hold bugs and ideas until "go"; outline before big work; plain Australian English; beta releases go out when checks pass.
 
 ---
 
@@ -238,7 +238,7 @@ Simplest and lowest-risk first. Each must be released and quiet for a couple of 
 | 13 | **Restock** (Android and iPhone together), then the Restock server | One Rust app for both phones |
 | 14 | **Plenty Flow** | iPhone first |
 
-**New apps** (Plenty Find, Plenty News, Plenty Health and later ones) are written in Rust from the start once Phase 5 has released its first app. If one is ready to build before then, Claude Code asks Declan: wait for Plenty Core, or build on the Kotlin shared code now and rewrite it in its turn. **Little Joey** is the exception: it is built now on the Kotlin shared code so it's ready for January 2027, and is rewritten in Rust in its turn.
+**New apps** (Plenty Find, Plenty News, Plenty Health and later ones) are written in Rust from the start once Phase 5 has released its first app. If one is ready to build before then, the build session asks Declan: wait for Plenty Core, or build on the Kotlin shared code now and rewrite it in its turn. **Little Joey** is the exception: it is built now on the Kotlin shared code so it's ready for January 2027, and is rewritten in Rust in its turn.
 
 ---
 
@@ -294,7 +294,7 @@ Agreed with Declan on 10 December 2026.
 
 ## 12. What Declan does by hand
 
-Chats and Claude Code can't create repos or add secrets for you. These are the exact commands.
+Chats and the build session can't create repos or add secrets for you. These are the exact commands.
 
 **Create the repo** (run on your computer):
 
@@ -302,31 +302,31 @@ Chats and Claude Code can't create repos or add secrets for you. These are the e
 gh repo create plentysoftware/plenty-core --public --description "Plenty Core: the Rust workspace every Plenty Software app and the Plenty Connect server are built on"
 ```
 
-**Start the Plenty Core design chat:** open a new normal chat and attach this plan, the Plenty Core guide, the Plenty Software Standard (edition 2) and the new-chat starter. It plans Phase 0 with you and picks the toolkits to trial. When you're happy, it writes the handover for Claude Code.
+**Start the Plenty Core design chat:** open a new normal chat and attach this plan, the Plenty Core guide, the Plenty Software Standard (edition 2) and the new-chat starter. It plans Phase 0 with you and picks the toolkits to trial. When you're happy, it writes the handover for the build session.
 
-**Set up Claude Code:** on your Fedora computer, start Claude Code in `~/plenty/plenty-core` and give it the handover. Its first session walks you through setup (guide §25).
+**Set up the build session:** on your Fedora computer, start the build session in `~/plenty/plenty-core` and give it the handover. Its first session walks you through setup (guide §25).
 
-**Start the server rewrite:** give the Plenty Connect chat the handover ("Plenty Connect in Rust"), with the same documents attached. It writes the outline with you; when you're happy, it turns that into the Claude Code handover and the building happens in Claude Code.
+**Start the server rewrite:** give the Plenty Connect chat the handover ("Plenty Connect in Rust"), with the same documents attached. It writes the outline with you; when you're happy, it turns that into the build handover and the building happens in the build session.
 
-**The toolkit trial (Phase 0):** Claude Code installs the trial apps on your phone over USB; try them on your Pixel 9a with TalkBack on and with the text size turned right up, and pick one.
+**The toolkit trial (Phase 0):** The build session installs the trial apps on your phone over USB; try them on your Pixel 9a with TalkBack on and with the text size turned right up, and pick one.
 
 **Before the real server switch (Phase 3, later):** take a manual backup from the server's web page (Server › Backups › Back up now), and keep the Node image tag handy. The handover gives the exact Dockge lines at that point.
 
 ---
 
-## 13. Where the work happens: design chats, then Claude Code
+## 13. Where the work happens: design chats, then the build session
 
 Every piece of this plan (Plenty Core, the server, each rewrite, each new app) goes the same way:
 
-1. **Plan and design in a normal Claude chat.** All the user interface work happens here: screens, mock-ups, colours, icons, wording, the outline, research and questions. No code except mock-ups.
-2. **A handover.** When Declan is happy with the whole plan and every design, the chat writes one handover document. It holds everything Claude Code needs, because Claude Code can't see the chat, past chats or Claude's memory.
-3. **Build in Claude Code on Declan's computer (Fedora Linux).** All the coding, testing, building, pushing and releasing. Claude Code reads each repo's `CLAUDE.md` by itself, so every standing rule still applies.
+1. **Plan and design in a normal design chat.** All the user interface work happens here: screens, mock-ups, colours, icons, wording, the outline, research and questions. No code except mock-ups.
+2. **A handover.** When Declan is happy with the whole plan and every design, the chat writes one handover document. It holds everything the build session needs, because the build session can't see the chat or past chats.
+3. **Build on Declan's computer (Fedora Linux).** All the coding, testing, building, pushing and releasing. The build session reads each repo's own instructions by itself, so every standing rule still applies.
 
-**Handing over:** Declan saves the handover (and any designs) into **`/srv/plenty-inbox`** on his computer: the app's `Handovers/` (in `2-New-Apps/` until its first release, then `4-Apps/`), Plenty Core's papers in `3-Plenty-Core/`, the Standard in `1-Standards/`. Claude Code reads it from there and copies it into the repo (Plenty Core guide §25.4).
+**Handing over:** Declan saves the handover (and any designs) into **`/srv/plenty-inbox`** on his computer: the app's `Handovers/` (in `2-New-Apps/` until its first release, then `4-Apps/`), Plenty Core's papers in `3-Plenty-Core/`, the Standard in `1-Standards/`. The build session reads it from there and copies it into the repo (Plenty Core guide §25.4).
 
-If building turns up something the handover doesn't cover (a new screen, a changed design, a new setting), Claude Code stops, notes it in `docs/STATUS.md`, and Declan takes it back to a design chat.
+If building turns up something the handover doesn't cover (a new screen, a changed design, a new setting), the build session stops, notes it in `docs/STATUS.md`, and Declan takes it back to a design chat.
 
-**Setting up Claude Code:** the first Claude Code session sets up the computer with Declan before any code. The agent tells him exactly what to do, one step at a time, with copy-paste commands for Fedora. Before every download or install it says what it is, why, how big and where from, and waits for a yes. It never runs `sudo` itself, explains every permission Claude Code asks for, turns off Claude's credit on commits first and proves it with a test commit, and writes down what was installed. The full list and the rules are in the Plenty Core guide, §25.
+**Setting up the build agent:** the first build session sets up the computer with Declan before any code. The agent tells him exactly what to do, one step at a time, with copy-paste commands for Fedora. Before every download or install it says what it is, why, how big and where from, and waits for a yes. It never runs `sudo` itself, explains every permission the build agent asks for, and writes down what was installed. The full list and the rules are in the Plenty Core guide, §25.
 
 Two limits to know: **releases and signing stay in GitHub Actions** (the signing keys never come onto the computer), and **iPhone builds need a Mac**, so they run on GitHub's Mac runners.
 
@@ -342,7 +342,7 @@ Two limits to know: **releases and signing stay in GitHub Actions** (the signing
 | **Restock chat** | `Restock`, `restock-server` | Restock's rewrite, and the Restock server in Rust |
 | **Little Joey chat** | `little-joey` | Builds on the Kotlin shared code now; rewrites later |
 
-Each "chat" in this table is a pair: a normal chat for planning and design, and Claude Code sessions in that repo for building (§13). Neither edits another chat's repo. Requests go on a list for the owning chat, as now (standard §15).
+Each "chat" in this table is a pair: a normal chat for planning and design, and build sessions in that repo for building (§13). Neither edits another chat's repo. Requests go on a list for the owning chat, as now (standard §15).
 
 ---
 

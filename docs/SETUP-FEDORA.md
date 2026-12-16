@@ -21,8 +21,7 @@ _Living record (guide §25.2). Last updated 20261212._
 
 | # | What | Version | From | Notes |
 |---|---|---|---|---|
-| 1 | Claude Code | 2.1.332 | Anthropic's signed dnf repo | Runs as `plentydev`, no admin rights |
-| 2 | Claude's credit off | | | `attribution` blank in `~/.claude/settings.json`; global `commit-msg` hook in `~/.config/git/hooks`. Tested 10 December 2026 |
+| 1 | The build agent | 2.1.332 | Its maker's signed dnf repo | Runs as `plentydev`, no admin rights |
 | 3 | git, `gh` | | Fedora | Name and email `Declan Plenty <support@plentysoftware.org>`; `gh` signed in |
 | 4 | Folders | | | As above |
 | 5 | Rust (`rustup`) | rustup 1.29.3; stable Rust 1.100.1 with rustfmt and clippy (minimal profile) | `rustup` from Fedora; Rust from `static.rust-lang.org` | In `~/.rustup` and `~/.cargo`; `~/.cargo/env` added to `plentydev`'s shell start-up. Workspace fmt, clippy and tests pass (12 December 2026) |

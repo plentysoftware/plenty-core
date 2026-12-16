@@ -2,7 +2,7 @@
 
 # Plenty Core, Phase 0: getting ready
 
-**For:** Declan, for a go or changes. **From:** the Plenty Core session in Claude Code, 12 December 2026, after setting up the Fedora computer.
+**For:** Declan, for a go or changes. **From:** the Plenty Core build session, 12 December 2026, after setting up the Fedora computer.
 **Built on:** the plan 1.2.0 §7 (Phase 0), the guide 1.2.0 §12 to §14, and a read-only look at `plenty-connect` and `plenty-apps` on GitHub today.
 
 ## 1. The job in one paragraph
@@ -103,7 +103,7 @@ Any real code in `plenty-model`, `-crypto`, `-protocol` (that's Phase 1); any ch
 
 ## 8. Questions for you
 
-1. **Part B: who does it?** It's step 0 of the Plenty Connect chat's handover, in its repo. (a) I do it here in Claude Code, on a branch of `plenty-connect`, test files and the test-only switch only, and tell the Plenty Connect chat; or (b) the Plenty Connect chat's own Claude Code session does it, and I wait for its recorded vectors. I'd suggest **(a)**: it's the same work Phase 0 needs, and it unblocks the Rust server sooner.
+1. **Part B: who does it?** It's step 0 of the Plenty Connect chat's handover, in its repo. (a) I do it here in the build session, on a branch of `plenty-connect`, test files and the test-only switch only, and tell the Plenty Connect chat; or (b) the Plenty Connect chat's own build session does it, and I wait for its recorded vectors. I'd suggest **(a)**: it's the same work Phase 0 needs, and it unblocks the Rust server sooner.
 2. **The Kotlin writer in `plenty-apps`.** It's one test file (plus a CI step that saves its output), no app change. OK for me to add it on a branch there?
 3. **The test-only switch in the Node server** (`PLENTY_TEST_FIXTURES=1`: a settable clock and data seeding, never on in the image). It touches the server's start-up code, though not its behaviour. OK, or should it go past the Plenty Connect chat first?
 4. **Dioxus draws inside a web view on phones.** Try it anyway for comparison (my suggestion), or skip it and spend the time on Slint and egui?

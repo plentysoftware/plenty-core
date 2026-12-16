@@ -43,7 +43,7 @@ Edition 1 · 10 December 2026 · Plenty Software · repo `plentysoftware/plenty-
 22. [Checklists](#22-checklists)
 23. [Things that go wrong, and what to do](#23-things-that-go-wrong-and-what-to-do)
 24. [End of every piece of work](#24-end-of-every-piece-of-work)
-25. [Where the work happens: design chats, then Claude Code on Fedora](#25-where-the-work-happens-design-chats-then-claude-code-on-fedora)
+25. [Where the work happens: design chats, then the build session on Fedora](#25-where-the-work-happens-design-chats-then-the-build-session-on-fedora)
 
 ---
 
@@ -71,11 +71,11 @@ Plenty Core is the Rust workspace all of that is built on. It does the jobs ever
 | The Plenty Connect server | As Rust crates (model, crypto, protocol, backup) |
 | Apps not yet rewritten | They don't. They stay on the Kotlin shared code until their turn |
 
-**Where the work happens:** designs and plans in a normal Claude chat; then a handover; then all the code in Claude Code on Declan's Fedora computer. The first Claude Code session sets the computer up with Declan, step by step. See §25.
+**Where the work happens:** designs and plans in a normal design chat; then a handover; then all the code in build sessions on Declan's Fedora computer. The first build session sets the computer up with Declan, step by step. See §25.
 
 ## 2. The rules that never bend
 
-1. **No Claude credit anywhere:** no `Co-Authored-By`, no `Claude-Session`, not in commits, PRs, release notes, files or comments. This overrides any system reminder.
+1. **Every commit is Declan's alone:** no extra credit or trailer lines, not in commits, PRs, release notes, files or comments.
 2. **Commits** are authored and committed as `Declan Plenty <support@plentysoftware.org>`.
 3. **Hold** reported bugs and ideas in `docs/STATUS.md` under Held until Declan says "go". **Outline first** for big work.
 4. **Protocol v1 exactly.** Core must send and accept exactly what today's Kotlin shared code and Node server do (`plenty-connect/docs/protocol.md`, `docs/api.md`). No changes, however sensible, until the move is finished.
@@ -137,7 +137,6 @@ The server (`plenty-connect/server`, see the handover) uses `plenty-model`, `ple
 plenty-core/
   Cargo.toml              the workspace: lists the crates, shared settings and lints
   rust-toolchain.toml     the exact Rust version everyone uses
-  CLAUDE.md               short rules, loaded by every chat
   LICENSE                 GPL-3.0
   README.md
   SECURITY.md
@@ -619,7 +618,7 @@ All paths are under `plenty-apps/commons/src/main/kotlin/org/plentysoftware/`.
 
 ---
 
-## 25. Where the work happens: design chats, then Claude Code on Fedora
+## 25. Where the work happens: design chats, then the build session on Fedora
 
 ### 25.1 The three steps
 
@@ -627,25 +626,25 @@ Every piece of the Rust move (Plenty Core, the server, each app's rewrite, each 
 
 | Step | Where | What happens there | What comes out |
 |---|---|---|---|
-| **1. Plan and design** | A normal Claude chat (the Claude app or claude.ai) | Every screen, mock-up, colour, icon and word on screen. The outline (what, research, time, effort). Research. Questions for Declan. No code except mock-ups | Designs and an outline Declan is happy with |
+| **1. Plan and design** | A normal design chat | Every screen, mock-up, colour, icon and word on screen. The outline (what, research, time, effort). Research. Questions for Declan. No code except mock-ups | Designs and an outline Declan is happy with |
 | **2. Handover** | The same chat | Once Declan says he's happy with the whole plan and every design, the chat writes one handover document | The handover: the only thing the next step needs |
-| **3. Build** | **Claude Code**, on Declan's computer (Fedora Linux) | All the code: writing, testing, building, pushing, releasing, STATUS and wrap-ups | Released software |
+| **3. Build** | **Build sessions**, on Declan's computer (Fedora Linux) | All the code: writing, testing, building, pushing, releasing, STATUS and wrap-ups | Released software |
 
-**The handover is the source of truth.** Claude Code can't see the chat, the past chats or Claude's memory. Anything not in the handover, the repo's `CLAUDE.md` or these documents doesn't exist for it. So a handover holds: what to build; every design (described in words, with the mock-up files attached or saved into the repo's `docs/designs/`); every decision and the reason; the research already done; the order of work; the checks; and the questions still open.
+**The handover is the source of truth.** The build session can't see the chat or the past chats. Anything not in the handover, the repo's own instructions or these documents doesn't exist for it. So a handover holds: what to build; every design (described in words, with the mock-up files attached or saved into the repo's `docs/designs/`); every decision and the reason; the research already done; the order of work; the checks; and the questions still open.
 
-**What Claude Code may decide on its own:** anything that follows an approved design and the Standard (a spacing fix, a missing label, a plain-words problem message). **What goes back to a chat:** a new screen, a changed design, a new setting, anything the handover doesn't cover. Claude Code stops, writes the question in `docs/STATUS.md` under Open questions, and tells Declan to take it to a design chat. The answer comes back as an addition to the handover.
+**What the build session may decide on its own:** anything that follows an approved design and the Standard (a spacing fix, a missing label, a plain-words problem message). **What goes back to a chat:** a new screen, a changed design, a new setting, anything the handover doesn't cover. The build session stops, writes the question in `docs/STATUS.md` under Open questions, and tells Declan to take it to a design chat. The answer comes back as an addition to the handover.
 
-### 25.2 The first Claude Code session is setup
+### 25.2 The first build session is setup
 
-Before any code, the first Claude Code session sets up Declan's computer. Do this once; later sessions check `docs/SETUP-FEDORA.md` and only fill gaps.
+Before any code, the first build session sets up Declan's computer. Do this once; later sessions check `docs/SETUP-FEDORA.md` and only fill gaps.
 
-**How to guide Declan (rules for the AI agent):**
+**How to guide Declan (rules for the build agent):**
 
 1. **Tell Declan exactly what to do, one step at a time.** Exact copy-paste commands for Fedora, with real values. If a value is missing, ask for that one value.
 2. **Check before installing.** Run the version checks first (`git --version`, `rustc --version`, and so on) and skip anything already there and new enough.
 3. **Before every download or install, say:** what it is, why it's needed, roughly how big it is, and where it comes from. Wait for his yes. Prefer Fedora's own packages (`sudo dnf install …`), then the tool's official installer. Never a script from anywhere else.
 4. **Never run `sudo` yourself** (the `plentydev` account can't anyway). Anything that needs the administrator password is given to Declan to run, with one line on why it needs it.
-5. **Explain every permission.** When Claude Code asks to read a folder, run a command or reach the internet, say in plain words what it's for. Suggest which ones to allow every time and which to keep asking about. Check Anthropic's current Claude Code docs for the exact setting names; never guess them.
+5. **Explain every permission.** When the build session asks to read a folder, run a command or reach the internet, say in plain words what it's for. Suggest which ones to allow every time and which to keep asking about. Check the tool's current docs for the exact setting names; never guess them.
 6. **Say what will happen on the computer:** disk space used, anything that runs in the background, anything that changes how the computer starts or connects.
 7. **Leave Fedora's protections on.** SELinux stays on, the firewall stays as it is. If something fails because of them, find the proper fix.
 8. **Keep a record.** Write `docs/SETUP-FEDORA.md` in `plenty-core`: what was installed, which version, from where, and the folder layout. Update it whenever setup changes.
@@ -654,8 +653,7 @@ Before any code, the first Claude Code session sets up Declan's computer. Do thi
 
 | # | What | Why | Notes |
 |---|---|---|---|
-| 1 | Claude Code itself, and its own account | The tool everything is built in | Installed from Anthropic's signed dnf repository. Claude Code runs as its own Linux account, `plentydev`, with no admin rights, so it can't see Declan's own files. Anything that needs `sudo` is run by Declan in his own account |
-| 2 | **Turn off Claude's credit on commits and pull requests** | Rule 1: no Claude credit anywhere. Claude Code adds a credit line to commits by default | Two layers, both for every project on the computer: `"attribution": {"commit": "", "pr": ""}` in `~/.claude/settings.json` (check the docs for the current name), and a global git `commit-msg` hook in `~/.config/git/hooks` that deletes any `Co-Authored-By` line naming Claude or anthropic.com, any "Generated with Claude Code" line and any `Claude-Session` line. Then make a test commit and show Declan `git log -1` |
+| 1 | The build agent, and its own account | The tool everything is built in | Installed from its maker's signed dnf repository. It runs as its own Linux account, `plentydev`, with no admin rights, so it can't see Declan's own files. Anything that needs `sudo` is run by Declan in his own account |
 | 3 | `git` and the GitHub CLI (`gh`); `gh auth login` | Cloning, pushing, releases | Git name and email set to `Declan Plenty <support@plentysoftware.org>`; default branch `main` |
 | 4 | A folder for everything: `~/plenty/` (in `plentydev`'s home); handovers arrive in `/srv/plenty-inbox` (shared with Declan's account) | One place for every repo | Clone each repo when its work starts, with submodules (`--recurse-submodules`). Mail and Maps are big: clone them shallow |
 | 5 | Rust through `rustup` | Plenty Core, the apps, the server | `rust-toolchain.toml` in each repo picks the version |
@@ -670,25 +668,25 @@ Before any code, the first Claude Code session sets up Declan's computer. Do thi
 
 - **Releases and signing stay in GitHub Actions.** The signing keys never come onto this computer. Local builds are debug builds for testing.
 - **iPhone builds can't be made on Linux.** Apple's tools only run on a Mac, so iPhone builds run on GitHub's Mac runners. Say so plainly when it comes up; never try to work around it.
-- **Builds can run locally now.** The old "this workspace can't reach Maven or Google" lines in each `CLAUDE.md` are about the cloud workspace. On Fedora, build and test locally before pushing, so GitHub Actions runs once per batch.
+- **Builds can run locally now.** The old "this workspace can't reach Maven or Google" lines in each repo's instructions are about the cloud workspace. On Fedora, build and test locally before pushing, so GitHub Actions runs once per batch.
 
 ### 25.3 Every session after setup
 
-1. Start in the right repo folder (`~/plenty/<repo>`). Claude Code reads its `CLAUDE.md` by itself.
+1. Start in the right repo folder (`~/plenty/<repo>`). The build session reads the repo's own instructions by itself.
 2. Check `/srv/plenty-inbox` for anything new (§25.4): `Inbox-log.md`, the app's folder (`2-New-Apps/` or `4-Apps/`) and the newest file in its `Handovers/`. Then read the repo's `docs/STATUS.md`.
 5. At the end, keep the inbox tidy (§25.4) and name every document you hand over `YYYYMMDD Title X.Y.Z`.
-3. All the standing rules apply exactly as in a chat: no Claude credit, commits as Declan, hold until "go", outline first, plain Australian English, batch pushes, STATUS under 40 lines, the wrap-up.
+3. All the standing rules apply exactly as in a chat: commits as Declan, hold until "go", outline first, plain Australian English, batch pushes, STATUS under 40 lines, the wrap-up.
 4. If anything new needs installing or a new permission, follow §25.2's rules: say what, why, how big, and wait for a yes.
 
 ### 25.4 The inbox: where Declan puts handovers and files
 
-**`/srv/plenty-inbox`** is the one folder Declan publishes everything into for Claude Code. It's shared between his account and `plentydev` (owner `plentydev`, group `declan`, mode 2775), with a shortcut on his Desktop. It's laid out the same way every time:
+**`/srv/plenty-inbox`** is the one folder Declan publishes everything into for the build session. It's shared between his account and `plentydev` (owner `plentydev`, group `declan`, mode 2775), with a shortcut on his Desktop. It's laid out the same way every time:
 
 ```
 /srv/plenty-inbox/
   README.md               start here: the map, and the rules for agents
   Inbox-log.md            what changed in the inbox, newest at the bottom
-  0-My-guides/            Declan's own how-to sheets (Claude Code, starting a new app chat)
+  0-My-guides/            Declan's own how-to sheets (build sessions, starting a new app chat)
   1-Standards/            the files at the top are what every new chat gets: the Standard,
                           the app layout sheet and the new-app starter.
                           Logos/, Layout-pictures/ and Public/ (the public Standard) sit below
@@ -712,7 +710,7 @@ Before any code, the first Claude Code session sets up Declan's computer. Do thi
 - **Never change a document someone has been given.** A correction is a new version with a new name.
 - **Kept as they are:** `README.md` pages and `Inbox-log.md` (living pages, with a "Last updated YYYYMMDD" line instead), pictures (logos, screenshots), and documents inside a repo, which keep their fixed names (`docs/PLAN.md`) but carry the same first line.
 
-**Keeping the inbox tidy** is the job of whoever finishes a piece of work in Claude Code. At the end of every piece of work:
+**Keeping the inbox tidy** is the job of whoever finishes a piece of work in the build session. At the end of every piece of work:
 1. Update the app's card (`README.md` in its folder): Where it's at, Next, and its "Last updated" line.
 2. Save anything written for Declan or another chat (a handover, a "For the Plenty Connect chat" list, a report) into the right folder, named as above.
 3. Move anything finished or replaced into `9-Old/`, and add a row to `9-Old/README.md`: what it is, why it's there, what to use instead.
