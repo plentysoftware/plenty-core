@@ -5,13 +5,14 @@ use std::rc::Rc;
 
 mod alarms;
 mod budget_pieces;
+mod camera_pieces;
 mod clock_pieces;
 mod connect;
 mod moving;
 mod notes_pieces;
-mod plants_pieces;
 mod pairing;
 mod picking;
+mod plants_pieces;
 mod recipes_pieces;
 mod recorder_pieces;
 mod settings;
@@ -318,6 +319,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     ..
                 }) => recipes_pieces::open(&w),
                 Some(Row::Action {
+                    id: "sample_camera",
+                    ..
+                }) => camera_pieces::open(&w),
+                Some(Row::Action {
                     id: "sample_recorder",
                     ..
                 }) => recorder_pieces::open(&w),
@@ -328,6 +333,9 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     id: "sample_plants",
                     ..
                 }) => plants_pieces::open(&w),
+                Some(Row::Action {
+                    id: "sample_music", ..
+                }) => w.set_screen(29),
                 Some(Row::Action {
                     id: "sample_share_sheet",
                     ..

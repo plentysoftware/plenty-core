@@ -56,6 +56,10 @@ pub mod location;
 /// Scanning any barcode with the camera: the scanner's answer, format and text.
 pub mod scan;
 
+/// The camera itself for a Rust app (Plenty Camera): the live picture under the screen, photos, video, the torch,
+/// zoom, focus, Pro, frames for Rust, and what the phone can do (the shell's `android-camera` library).
+pub mod camera;
+
 /// PDF pages as pictures, through Android's own `PdfRenderer`.
 pub mod pdf;
 
@@ -67,6 +71,9 @@ pub mod shortcut;
 
 /// A long job with a progress notification and Stop (a foreground service), the work in the app's Rust.
 pub mod job;
+/// What's playing: Android's own media session, notification, Android Auto's browsing, audio focus, Bluetooth
+/// devices and the media library (Plenty Core branch `music-core`).
+pub mod playing;
 
 /// The phone's storage for a file manager: All files access, the storage places, the media index, opening and
 /// sharing any file (Plenty Files).
@@ -171,7 +178,7 @@ pub mod defaults {
 /// "generated stub", docs/SHELL.md): the app's background jobs, its family door, its notification buttons, and,
 /// optionally, its home-screen widget, its alarm events (firings, ringing buttons, volume keys, flips, shakes,
 /// restarts and speech: [`alarm::Event`]), its reminder events ([`remind::Event`], Plenty Core 0.12.0) and the table
-/// it shares with other Plenty apps ([`table::Table`], 0.12.0). Use [`defaults`] for what an app doesn't need;
+/// it shares with other Plenty apps ([`table::Table`], 0.12.0) and its media events ([`playing::Event`], `music-core`). Use [`defaults`] for what an app doesn't need;
 /// `widget`, `alarm`, `reminder` and `table` may be left out, in that order when given. These are the app's only
 /// exported functions, a reviewed exception to "no unsafe": an app sets `unsafe_code = "deny"` (not "forbid"), as
 /// plenty-shell does.
@@ -191,13 +198,23 @@ pub mod defaults {
 macro_rules! app_hooks {
     (background: $background:path, door: $door:path, notification: $notification:path
         $(, widget: $widget:path)? $(, alarm: $alarm:path)? $(, reminder: $reminder:path)?
-        $(, table: $table:path)? $(,)?) => {
+        $(, table: $table:path)? $(, media: $media:path)? $(,)?) => {
         $crate::app_hooks!(@all $background, $door, $notification,
-            [$($widget)?], [$($alarm)?], [$($reminder)?], [$($table)?]);
+            [$($widget)?], [$($alarm)?], [$($reminder)?], [$($table)?], [$($media)?]);
     };
     (@or [] $default:path) => { $default };
     (@or [$given:path] $default:path) => { $given };
-    (@all $background:path, $door:path, $notification:path, $widget:tt, $alarm:tt, $reminder:tt, $table:tt) => {
+    (@all $background:path, $door:path, $notification:path, $widget:tt, $alarm:tt, $reminder:tt, $table:tt, $media:tt) => {
+        /// The app's media events (plenty-shell's `PlentyPlaying` calls this): buttons, Android Auto's browsing and
+        /// searches (answered with a list), audio focus, headphones unplugged, Bluetooth devices.
+        #[cfg(target_os = "android")]
+        #[allow(unsafe_code)]
+        #[no_mangle]
+        pub fn plenty_media_event(event: &$crate::playing::Event, phone: &$crate::phone::Phone) -> Option<String> {
+            let hook = $crate::app_hooks!(@or $media $crate::playing::none);
+            hook(event, phone)
+        }
+
         /// The app's home-screen widget (plenty-shell's `PlentyWidget` calls this): its view for widget `widget`,
         /// after a tap on key `tap`.
         #[cfg(target_os = "android")]
@@ -293,5 +310,8 @@ mod hook_forms {
     }
     mod table_only {
         crate::app_hooks! { background: a::b, door: a::c, notification: a::d, table: a::h }
+    }
+    mod media {
+        crate::app_hooks! { background: a::b, door: a::c, notification: a::d, widget: a::e, media: a::m }
     }
 }
