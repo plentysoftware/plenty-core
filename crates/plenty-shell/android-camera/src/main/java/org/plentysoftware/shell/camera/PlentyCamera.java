@@ -139,7 +139,7 @@ public final class PlentyCamera {
     // where Rust asked the picture to go, and the frame the picture really has: the camera's own shape, centred and
     // big enough to cover the place (centre-crop, as Android's camera), so it's never stretched
     private static int askX, askY, askW = 1, askH = 1;
-    private static int frameX, frameY, frameW = 1, frameH = 1;
+    private static int picX, picY, picW = 1, picH = 1;
     /** The picture's width over its height as it shows on the screen (0 until known). */
     private static float shown;
 
@@ -527,14 +527,14 @@ public final class PlentyCamera {
                 fw = Math.round(askH * shown);
             }
         }
-        frameX = askX + (askW - fw) / 2;
-        frameY = askY + (askH - fh) / 2;
-        frameW = fw;
-        frameH = fh;
+        picX = askX + (askW - fw) / 2;
+        picY = askY + (askH - fh) / 2;
+        picW = fw;
+        picH = fh;
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(fw, fh);
         p.gravity = Gravity.TOP | Gravity.START;
-        p.leftMargin = frameX;
-        p.topMargin = frameY;
+        p.leftMargin = picX;
+        p.topMargin = picY;
         view.setLayoutParams(p);
         view.setVisibility(View.VISIBLE);
     }
@@ -928,7 +928,7 @@ public final class PlentyCamera {
         try {
             if (camera == null || view == null) return;
             // x and y are across and down the place Rust gave; the view is bigger (it keeps the picture's shape)
-            float vx = askX + x * askW - frameX, vy = askY + y * askH - frameY;
+            float vx = askX + x * askW - picX, vy = askY + y * askH - picY;
             MeteringPoint p = view.getMeteringPointFactory().createPoint(vx, vy);
             camera.getCameraControl().startFocusAndMetering(new FocusMeteringAction.Builder(p).build());
         } catch (Throwable ignored) {
