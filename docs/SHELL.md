@@ -616,6 +616,8 @@ pages, `print`, `job` for long copies with progress, `files::Pick` for pickers, 
 
 `screen::phone_dark(phone)` and `screen::dark_since(phone)` (second pass): whether the phone's own dark mode is on, and when it came on while the screen was open (`PlentyActivity.onConfigurationChanged` notes it; the app reads it on its own tick). The shell's `<queries>` list Little Joey for the family door.
 
+`files::Pick::Image` (fix pass): one photo through Android's photo picker (`MediaStore.ACTION_PICK_IMAGES` on Android 13+, and 11 and 12 with the picker's update; the gallery's `ACTION_PICK` on older phones), never the file picker, whose Recents shows the person's own file names.
+
 Plenty Core's other new pieces for Little Joey: `plenty_sync::live` (the long poll on `/api/v1/live`), `plenty_model::share::{log_people, with_log}` (log only), `plenty_ui::theme::Overlay` (night look over the person's theme) and `settings::make_it_yours_with` (the app's own colour presets). The running timer's notification is the existing `notify::Notice` (`ongoing`, a `clock` counting up, three buttons).
 
 **Checked on the computer (16 December 2026):** nothing locally (the laptop builds no Core); GitHub's Check runs the Rust, clippy for Android and the Java. Not yet on the Pixel 9a.
