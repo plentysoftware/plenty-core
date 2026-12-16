@@ -67,7 +67,7 @@
     "plenty_core_sync_device": "Sync with another device",
     "plenty_core_sync_device_desc": "Keep %1$s the same on your devices, over your Wi-Fi.",
     "plenty_core_other_sync_desc": "Keep this app in step without the server: with a folder, or straight with another device.",
-    "plenty_core_sync_qr_hint": "On your other device, open %1$s, go to Settings, Other ways to sync, Sync with another device, Pair a phone, and tap Scan a code.",
+    "plenty_core_sync_qr_hint": "On your other device, open %1$s, go to Settings, Other ways to sync, Sync with another device, Pair a device, and tap Scan a code.",
     "plenty_core_today": "Today",
     "plenty_core_yesterday": "Yesterday",
     "plenty_core_this_week": "Earlier this week",

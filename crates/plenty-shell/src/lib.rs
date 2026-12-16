@@ -47,8 +47,22 @@ pub mod calendar;
 /// Android's calendar store both ways: phone accounts' calendars and an app's own read-only account (Calendar).
 pub mod calstore;
 
-/// Contacts' birthdays and anniversaries, read only (Calendar).
+/// Contacts' birthdays and anniversaries, read only (Calendar); and the permissions to read and write contacts
+/// (Talk, whose contacts go through [`rows`]).
 pub mod contacts;
+
+/// Calls, the default phone and texting roles, and the Talk family's system events (Plenty Talk).
+pub mod telecom;
+
+/// Sending texts and picture messages (Plenty Talk).
+pub mod texting;
+
+/// Android's content stores row by row: contacts, the call log, texts (Plenty Talk).
+pub mod rows;
+
+/// Calling the shell's static Java methods with plain arguments.
+#[cfg(target_os = "android")]
+pub(crate) mod jcall;
 
 /// Calendar's reminder sounds: each calendar's channel on the chosen stream, Keep ringing, old channels tidied.
 pub mod calnotify;
@@ -207,13 +221,27 @@ pub mod defaults {
 macro_rules! app_hooks {
     (background: $background:path, door: $door:path, notification: $notification:path
         $(, widget: $widget:path)? $(, alarm: $alarm:path)? $(, reminder: $reminder:path)?
-        $(, table: $table:path)? $(, media: $media:path)? $(,)?) => {
+        $(, table: $table:path)? $(, media: $media:path)? $(, telecom: $telecom:path)? $(,)?) => {
         $crate::app_hooks!(@all $background, $door, $notification,
-            [$($widget)?], [$($alarm)?], [$($reminder)?], [$($table)?], [$($media)?]);
+            [$($widget)?], [$($alarm)?], [$($reminder)?], [$($table)?], [$($media)?], [$($telecom)?]);
     };
     (@or [] $default:path) => { $default };
     (@or [$given:path] $default:path) => { $given };
-    (@all $background:path, $door:path, $notification:path, $widget:tt, $alarm:tt, $reminder:tt, $table:tt, $media:tt) => {
+    (@all $background:path, $door:path, $notification:path, $widget:tt, $alarm:tt, $reminder:tt, $table:tt, $media:tt,
+        $telecom:tt) => {
+        /// The Talk family's system events (plenty-shell's `PlentyTelecom` calls this): calls, screening, texts
+        /// arriving, roles, the family's private contacts. Apps without calls or texts answer nothing.
+        #[cfg(target_os = "android")]
+        #[allow(unsafe_code)]
+        #[no_mangle]
+        pub fn plenty_telecom_event(
+            event: &$crate::telecom::Event,
+            phone: &$crate::phone::Phone,
+        ) -> Option<String> {
+            let hook = $crate::app_hooks!(@or $telecom $crate::telecom::none);
+            hook(event, phone)
+        }
+
         /// The app's media events (plenty-shell's `PlentyPlaying` calls this): buttons, Android Auto's browsing and
         /// searches (answered with a list), audio focus, headphones unplugged, Bluetooth devices.
         #[cfg(target_os = "android")]
@@ -322,5 +350,10 @@ mod hook_forms {
     }
     mod media {
         crate::app_hooks! { background: a::b, door: a::c, notification: a::d, widget: a::e, media: a::m }
+    }
+    mod telecom {
+        crate::app_hooks! {
+            background: a::b, door: a::c, notification: a::d, reminder: a::g, telecom: a::t,
+        }
     }
 }

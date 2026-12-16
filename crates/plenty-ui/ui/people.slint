@@ -1,0 +1,348 @@
+// People and call pieces (Plenty Talk design handover 1.0.0 §12 items 1 to 6; branch talk-core), for every app that
+// shows people or things: a person's picture (photo or initial, with a ring or fill in their own colour), group chips
+// in the top bar that scroll sideways, the pinned row (up to 8, 2 rows of 4, with an add slot; hold to move), the
+// fast-scroll letter strip, the call card, the round call buttons (the red End call and Decline are the agreed
+// exception to "red only as text"), the 3 x 2 call button grid with on and off states, and the call bar pinned on top
+// while a call is on (Declan, 16 December 2026). Apps import this file beside plenty.slint ("@plenty/people.slint");
+// plenty_ui::people works out initials, letters and text colours.
+import { PlentyTheme, Chip } from "plenty.slint";
+
+// A person's picture: their photo inside a ring of their colour, or their initial on a circle of it. `ink` is the
+// text colour that reads on the colour (plenty_ui::people::ink).
+export component Person inherits Rectangle {
+    in property <image> photo;
+    in property <bool> has-photo;
+    in property <string> initial;
+    in property <color> colour: #8D99AE;
+    in property <color> ink: #000000;
+    in property <length> size: 44px;
+    // the ring's width around a photo (0 for none)
+    in property <length> ring: max(2px, root.size / 18);
+    width: root.size;
+    height: root.size;
+    accessible-role: none;
+    Rectangle {
+        border-radius: root.size / 2;
+        background: root.colour;
+        if root.has-photo: Rectangle {
+            x: root.ring;
+            y: root.ring;
+            width: root.size - 2 * root.ring;
+            height: root.size - 2 * root.ring;
+            border-radius: self.width / 2;
+            clip: true;
+            Image { source: root.photo; width: parent.width; height: parent.height; image-fit: cover; accessible-role: none; }
+        }
+        if !root.has-photo: Text {
+            text: root.initial;
+            color: root.ink;
+            font-size: root.size * 0.42;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}
+
+// Group chips under the search in the top bar (All · Family · each group · Private), scrolling sideways; the
+// chosen one filled.
+export component GroupChips inherits Flickable {
+    in property <[string]> names;
+    in property <int> chosen;
+    callback picked(int);
+    height: PlentyTheme.touch;
+    viewport-height: self.height;
+    viewport-width: max(self.width, row.preferred-width);
+    interactive: self.viewport-width > self.width;
+    row := HorizontalLayout {
+        spacing: 8px;
+        padding-left: 12px;
+        padding-right: 12px;
+        for n[i] in root.names: Chip { label: n; chosen: i == root.chosen; on-bar: true; clicked => { root.picked(i); } }
+    }
+}
+
+export struct PinnedPerson { name: string, spoken: string, initial: string, photo: image, has-photo: bool, colour: color, ink: color }
+
+// The pinned row on the plain background at the top of a list: up to 8, 2 rows of 4, each a picture and a name,
+// and an add slot (+) while there's room. Tap calls tapped(i); hold calls held(i) (move or unpin), and the tap that
+// ends a hold doesn't also tap.
+export component PinnedPeople inherits Rectangle {
+    in property <[PinnedPerson]> people;
+    in property <bool> can-add;
+    in property <string> add-label;
+    callback tapped(int);
+    callback held(int);
+    callback add();
+    property <int> cells: min(8, root.people.length + (root.can-add && root.people.length < 8 ? 1 : 0));
+    property <length> cell-w: root.width / 4;
+    property <length> cell-h: 96px;
+    height: root.cells == 0 ? 0px : (root.cells > 4 ? 2 : 1) * root.cell-h;
+    for p[i] in root.people: cell := Rectangle {
+        property <bool> was-held;
+        x: mod(i, 4) * root.cell-w;
+        y: floor(i / 4) * root.cell-h;
+        width: root.cell-w;
+        height: root.cell-h;
+        visible: i < 8;
+        accessible-role: button;
+        accessible-label: p.spoken != "" ? p.spoken : p.name;
+        accessible-action-default => { root.tapped(i); }
+        accessible-action-expand => { root.held(i); }
+        VerticalLayout {
+            alignment: center;
+            spacing: 6px;
+            HorizontalLayout {
+                alignment: center;
+                Person { photo: p.photo; has-photo: p.has-photo; initial: p.initial; colour: p.colour; ink: p.ink; size: 56px; }
+            }
+            Text { text: p.name; color: PlentyTheme.text; font-size: 0.929rem; horizontal-alignment: center; overflow: elide; accessible-role: none; }
+        }
+        ta := TouchArea {
+            clicked => {
+                if (!cell.was-held) { root.tapped(i); }
+                cell.was-held = false;
+            }
+        }
+        Timer {
+            interval: 550ms;
+            running: ta.pressed && !cell.was-held;
+            triggered => { cell.was-held = true; root.held(i); }
+        }
+    }
+    if root.can-add && root.people.length < 8: Rectangle {
+        x: mod(root.people.length, 4) * root.cell-w;
+        y: floor(root.people.length / 4) * root.cell-h;
+        width: root.cell-w;
+        height: root.cell-h;
+        accessible-role: button;
+        accessible-label: root.add-label;
+        accessible-action-default => { root.add(); }
+        VerticalLayout {
+            alignment: center;
+            spacing: 6px;
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 56px;
+                    height: 56px;
+                    border-radius: 28px;
+                    border-width: 1.5px;
+                    border-color: PlentyTheme.quiet;
+                    Image { source: @image-url("icons/plus.svg"); colorize: PlentyTheme.text-accent; width: 24px; height: 24px; accessible-role: none; }
+                }
+            }
+            Text { text: root.add-label; color: PlentyTheme.quiet; font-size: 0.929rem; horizontal-alignment: center; accessible-role: none; }
+        }
+        TouchArea { clicked => { root.add(); } }
+    }
+}
+
+// The fast-scroll letters down the right of a long list: tap or slide to a letter; picked(i) with the letter's place.
+export component LetterStrip inherits Rectangle {
+    in property <[string]> letters;
+    callback picked(int);
+    width: 28px;
+    accessible-role: list;
+    property <length> step: root.letters.length == 0 ? 1px : root.height / root.letters.length;
+    VerticalLayout {
+        for l[i] in root.letters: Rectangle {
+            accessible-role: button;
+            accessible-label: l;
+            accessible-action-default => { root.picked(i); }
+            Text { text: l; color: PlentyTheme.text-accent; font-size: 0.786rem; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+        }
+    }
+    ta := TouchArea {
+        moved => { root.picked(max(0, min(root.letters.length - 1, floor(self.mouse-y / root.step)))); }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) { root.picked(max(0, min(root.letters.length - 1, floor(self.mouse-y / root.step)))); }
+        }
+    }
+}
+
+// A round call button: the red Decline or End call, or the accent Answer, or Call, with its word under it.
+export component RoundCallButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    // "end" (red), "answer" (the accent)
+    in property <string> kind: "answer";
+    in property <length> size: 72px;
+    callback clicked;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    VerticalLayout {
+        spacing: 8px;
+        alignment: start;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: root.size;
+                height: root.size;
+                border-radius: root.size / 2;
+                background: root.kind == "end" ? (ta.pressed ? #B3261E : #E5484D) : (ta.pressed ? PlentyTheme.accent.darker(0.2) : PlentyTheme.accent);
+                Image {
+                    source: root.icon;
+                    colorize: root.kind == "end" ? #FFFFFF : PlentyTheme.on-accent;
+                    width: root.size * 0.42;
+                    height: root.size * 0.42;
+                    accessible-role: none;
+                }
+                ta := TouchArea { clicked => { root.clicked(); } }
+            }
+        }
+        Text { text: root.label; color: PlentyTheme.text; font-size: 0.929rem; horizontal-alignment: center; accessible-role: none; }
+    }
+}
+
+export struct CallKey { icon: image, label: string, on: bool, enabled: bool }
+
+// The 3 x 2 grid on a call: Mute · Keypad · Speaker / Hold · Add call · Merge (or Swap and Manage), each a rounded
+// button whose chosen state is shown by fill and spoken.
+export component CallGrid inherits Rectangle {
+    in property <[CallKey]> keys;
+    callback pressed(int);
+    property <length> gap: 14px;
+    property <length> key-w: (root.width - 2 * root.gap) / 3;
+    property <length> key-h: 76px;
+    height: 2 * root.key-h + root.gap;
+    for k[j] in root.keys: Rectangle {
+        x: mod(j, 3) * (root.key-w + root.gap);
+        y: floor(j / 3) * (root.key-h + root.gap);
+        width: root.key-w;
+        height: root.key-h;
+        visible: j < 6;
+        border-radius: 18px * PlentyTheme.corner;
+        background: k.on ? PlentyTheme.on-bar : PlentyTheme.card;
+        opacity: k.enabled ? 1 : 0.4;
+        accessible-role: button;
+        accessible-label: k.label;
+        accessible-checkable: true;
+        accessible-checked: k.on;
+        accessible-action-default => { if (k.enabled) { root.pressed(j); } }
+        VerticalLayout {
+            alignment: center;
+            spacing: 6px;
+            HorizontalLayout {
+                alignment: center;
+                Image { source: k.icon; colorize: k.on ? PlentyTheme.bar : PlentyTheme.text; width: 26px; height: 26px; accessible-role: none; }
+            }
+            Text { text: k.label; color: k.on ? PlentyTheme.bar : PlentyTheme.text; font-size: 0.857rem; horizontal-alignment: center; accessible-role: none; }
+        }
+        TouchArea { enabled: k.enabled; clicked => { root.pressed(j); } }
+    }
+}
+
+// The card at the top of the incoming and on-a-call screens, with curved bottom corners, in the person's colour (the
+// app colour for unknown callers): a line over the picture ("Incoming call · SIM 1"), the picture, the name, the
+// number's line, and a last line (the last call note, or the call's time).
+export component CallCard inherits Rectangle {
+    in property <color> colour: PlentyTheme.bar;
+    in property <color> ink: PlentyTheme.on-bar;
+    in property <string> top-line;
+    in property <string> name;
+    in property <string> number-line;
+    in property <string> last-line;
+    in property <string> warning;
+    in property <image> photo;
+    in property <bool> has-photo;
+    in property <string> initial;
+    background: root.colour;
+    border-bottom-left-radius: PlentyTheme.bar-corner * 1.4;
+    border-bottom-right-radius: PlentyTheme.bar-corner * 1.4;
+    accessible-role: text;
+    accessible-label: root.top-line + ". " + root.name + ". " + root.number-line + (root.warning != "" ? ". " + root.warning : "") + (root.last-line != "" ? ". " + root.last-line : "");
+    VerticalLayout {
+        padding-top: PlentyTheme.inset-top + 24px;
+        padding-bottom: 28px;
+        padding-left: 20px;
+        padding-right: 20px;
+        spacing: 10px;
+        alignment: start;
+        Text { text: root.top-line; color: root.ink.with-alpha(0.85); font-size: 0.929rem; horizontal-alignment: center; accessible-role: none; }
+        HorizontalLayout {
+            alignment: center;
+            Person { photo: root.photo; has-photo: root.has-photo; initial: root.initial; colour: root.ink.with-alpha(0.25); ink: root.ink; size: 96px; }
+        }
+        Text { text: root.name; color: root.ink; font-size: 1.857rem; font-weight: 600; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }
+        Text { text: root.number-line; color: root.ink.with-alpha(0.85); font-size: 1rem; horizontal-alignment: center; accessible-role: none; }
+        if root.warning != "": HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                border-radius: 14px;
+                background: #E5484D;
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    padding-top: 4px;
+                    padding-bottom: 4px;
+                    Text { text: root.warning; color: #FFFFFF; font-size: 0.929rem; font-weight: 600; accessible-role: none; }
+                }
+            }
+        }
+        if root.last-line != "": Text { text: root.last-line; color: root.ink.with-alpha(0.85); font-size: 0.929rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }
+    }
+}
+
+// One round button on the call bar (on: filled lightly; end: red).
+component BarButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> on;
+    in property <bool> end;
+    callback clicked;
+    width: PlentyTheme.touch;
+    height: PlentyTheme.touch;
+    border-radius: self.width / 2;
+    background: root.end ? #E5484D : (root.on ? PlentyTheme.on-accent.with-alpha(0.25) : transparent);
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: !root.end;
+    accessible-checked: root.on;
+    accessible-action-default => { root.clicked(); }
+    Image { source: root.icon; colorize: root.end ? #FFFFFF : PlentyTheme.on-accent; width: 22px; height: 22px; accessible-role: none; }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+// The call bar pinned at the top of every screen while a call is on (Declan, 16 December 2026): the name or number,
+// the running time, and Mute, Speaker and End. Tapping the words opens the call screen.
+export component CallBar inherits Rectangle {
+    in property <string> title;
+    in property <string> time;
+    in property <bool> muted;
+    in property <bool> speaker;
+    in property <string> mute-label;
+    in property <string> speaker-label;
+    in property <string> end-label;
+    in property <string> open-spoken;
+    callback open();
+    callback mute();
+    callback speaker-pressed();
+    callback end();
+    background: PlentyTheme.accent;
+    height: PlentyTheme.inset-top + max(PlentyTheme.touch, 52px);
+    HorizontalLayout {
+        padding-top: PlentyTheme.inset-top;
+        padding-left: 16px;
+        padding-right: 8px;
+        spacing: 4px;
+        Rectangle {
+            horizontal-stretch: 1;
+            accessible-role: button;
+            accessible-label: root.open-spoken;
+            accessible-action-default => { root.open(); }
+            HorizontalLayout {
+                spacing: 10px;
+                Image { source: @image-url("icons/call.svg"); colorize: PlentyTheme.on-accent; width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
+                Text { text: root.title; color: PlentyTheme.on-accent; font-size: 1rem; font-weight: 600; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; accessible-role: none; }
+                Text { text: root.time; color: PlentyTheme.on-accent; font-size: 1rem; vertical-alignment: center; accessible-role: none; }
+            }
+            TouchArea { clicked => { root.open(); } }
+        }
+        BarButton { icon: @image-url("icons/mute.svg"); label: root.mute-label; on: root.muted; clicked => { root.mute(); } }
+        BarButton { icon: @image-url("icons/speaker.svg"); label: root.speaker-label; on: root.speaker; clicked => { root.speaker-pressed(); } }
+        BarButton { icon: @image-url("icons/end-call.svg"); label: root.end-label; end: true; clicked => { root.end(); } }
+    }
+}
