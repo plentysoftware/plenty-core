@@ -263,7 +263,13 @@ fn show_with(
         let small = icon(env, c)?;
         let ret = "Landroid/app/Notification$Builder;";
         env.call_method(&b, "setSmallIcon", format!("(I){ret}"), &[JValue::Int(small)])?;
-        let (title, text) = (env.new_string(&note.title)?, env.new_string(&note.text)?);
+        // private notifications: the app's plain words instead (crate::lockscreen)
+        let (title, text, private) = crate::lockscreen::shown(&note.channel, &note.title, &note.text);
+        let (title, text) = (env.new_string(&title)?, env.new_string(&text)?);
+        if private {
+            // Notification.VISIBILITY_PRIVATE, so the lock screen follows the person's own setting too
+            env.call_method(&b, "setVisibility", format!("(I){ret}"), &[JValue::Int(0)])?;
+        }
         env.call_method(&b, "setContentTitle", format!("(Ljava/lang/CharSequence;){ret}"), &[JValue::Object(&title)])?;
         env.call_method(&b, "setContentText", format!("(Ljava/lang/CharSequence;){ret}"), &[JValue::Object(&text)])?;
         let style = env.new_object("android/app/Notification$BigTextStyle", "()V", &[])?;

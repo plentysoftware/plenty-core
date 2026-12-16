@@ -56,6 +56,24 @@ pub mod calnotify;
 /// The screen: kept on, its brightness, over the lock screen; the screen saver.
 pub mod screen;
 
+/// Private notifications: plain words instead of names and details (the privacy round).
+pub mod lockscreen;
+
+/// Hiding sensitive screens while the screen is shared or recorded, tap protection, the private keyboard.
+pub mod shield;
+
+/// Is this app genuine?: the app's signing certificates' digests.
+pub mod signer;
+
+/// A private Wi-Fi link: Android's local-only hotspot (sending nearby without shared Wi-Fi).
+pub mod hotspot;
+
+/// Joining another phone's private Wi-Fi link from its QR code.
+pub mod wifi_join;
+
+/// Sending to a phone nearby over Bluetooth.
+pub mod bluetooth;
+
 /// The light sensor while a screen asks for it (Plants' light meter).
 pub mod sensor;
 
