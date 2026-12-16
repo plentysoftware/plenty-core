@@ -5521,5 +5521,350 @@ export component PinMap inherits Rectangle {
         accessible-action-default => { root.locate(); }
         Image { source: @image-url("icons/my-location.svg"); colorize: PlentyTheme.text; width: 24px; height: 24px; accessible-role: none; }
         TouchArea { clicked => { root.locate(); } }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Plenty Bookmarks' pieces (branch bookmarks-core, handover §12.1 #2–#5): tag chips that wrap, the tag picker, a row
+// with a progress bar under it, and the reader view with its Text and theme panel. Any app may use them (Notes,
+// Recipes and Warranty for tags; News for the reader).
+
+// One line of tag chips: plenty_ui::tags::pack lays tags into lines that fit (Slint has no wrapping row of its own).
+// first is the index of the line's first tag among them all.
+export struct TagRow { tags: [string], first: int }
+
+// Tag chips that wrap onto more lines: a tag icon and the tag's words; a tap calls tapped(i) (open the tag, or take
+// it off where removable). Spoken "Tag cooking", or "Remove tag cooking". A tag longer than the line ends in "…".
+export component TagChips inherits VerticalLayout {
+    in property <[TagRow]> rows;
+    in property <bool> removable;
+    in property <string> tag-word: "Tag";
+    in property <string> remove-word: "Remove tag";
+    callback tapped(int);
+    spacing: 4px;
+    for r in root.rows: HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        for t[ti] in r.tags: Rectangle {
+            min-height: PlentyTheme.touch;
+            horizontal-stretch: 0;
+            accessible-role: button;
+            accessible-label: (root.removable ? root.remove-word : root.tag-word) + " " + t;
+            accessible-action-default => { root.tapped(r.first + ti); }
+            HorizontalLayout {
+                padding-top: (PlentyTheme.touch - 34px) / 2;
+                padding-bottom: (PlentyTheme.touch - 34px) / 2;
+                Rectangle {
+                    border-radius: 17px;
+                    background: PlentyTheme.quiet.with-alpha(0.18);
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 14px;
+                        spacing: 6px;
+                        Image { source: @image-url("icons/tag.svg"); colorize: PlentyTheme.quiet; width: 18px; height: 18px; y: (parent.height - self.height) / 2; accessible-role: none; }
+                        // a tag too long for the line is cut short with "…" (it's spoken in full)
+                        Text { text: t; color: PlentyTheme.text; font-size: 1.071rem; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; accessible-role: none; }
+                        if root.removable: Image { source: @image-url("icons/close.svg"); colorize: PlentyTheme.quiet; width: 16px; height: 16px; y: (parent.height - self.height) / 2; accessible-role: none; }
+                    }
+                }
+            }
+            TouchArea { clicked => { root.tapped(r.first + ti); } }
+        }
+    }
+}
+
+// The tag picker (Add a link's Tags, selecting several, Rules): the tags chosen (tap to take one off), a box to
+// type in, suggestions as you type (plenty_ui::tags::suggest) and "Add 'cooking'" when it's new. typed(text) asks
+// for new suggestions; pick(i) chooses suggestion i; add() adds what's typed; remove(i) takes chosen tag i off.
+export component TagPicker inherits VerticalLayout {
+    in property <[TagRow]> chosen;
+    in property <[string]> suggestions;
+    in property <string> add-label;
+    in property <string> hint: "Type a tag";
+    in property <string> chosen-label: "Tags";
+    in-out property <string> text;
+    callback typed(string);
+    callback pick(int);
+    callback add();
+    callback remove(int);
+    spacing: 8px;
+    alignment: start;
+    if root.chosen.length > 0: Text { text: root.chosen-label; color: PlentyTheme.quiet; font-size: 0.929rem; font-weight: 600; accessible-role: AccessibleRole.text; }
+    TagChips { rows: root.chosen; removable: true; tapped(i) => { root.remove(i); } }
+    TextBox {
+        hint: root.hint;
+        text <=> root.text;
+        edited(t) => { root.typed(t); }
+    }
+    if root.add-label != "": Row {
+        has-icon: true;
+        icon: @image-url("icons/plus.svg");
+        label: root.add-label;
+        clicked => { root.add(); }
+    }
+    for s[i] in root.suggestions: Row {
+        has-icon: true;
+        icon: @image-url("icons/tag.svg");
+        label: s;
+        clicked => { root.pick(i); }
+    }
+}
+
+// A row with a thin progress bar under it in the accent (the reading list): the row's own words, and the bar says
+// its value ("Read so far, 40%").
+export component ProgressRow inherits VerticalLayout {
+    in property <image> icon;
+    in property <bool> has-icon;
+    in property <string> initial;
+    in property <string> label;
+    in property <string> line;
+    in property <string> value;
+    in property <bool> opens;
+    // 0 to 100; below 1 shows no bar
+    in property <int> progress;
+    in property <string> progress-word: "Read so far";
+    callback clicked;
+    Row {
+        icon: root.icon;
+        has-icon: root.has-icon;
+        initial: root.initial;
+        label: root.label;
+        line: root.line;
+        value: root.value;
+        opens: root.opens;
+        clicked => { root.clicked(); }
+    }
+    if root.progress >= 1: HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-bottom: 8px;
+        Rectangle {
+            height: 4px;
+            border-radius: 2px;
+            background: PlentyTheme.quiet.with-alpha(0.25);
+            accessible-role: AccessibleRole.progress-indicator;
+            accessible-label: root.progress-word;
+            accessible-value: min(100, root.progress) + "%";
+            Rectangle { x: 0; width: parent.width * min(100, root.progress) / 100; height: parent.height; border-radius: 2px; background: PlentyTheme.accent; }
+        }
+    }
+}
+
+// The reader view's page (plenty_ui::reader): the line above the title, the title, then the article's blocks
+// (Markdown blocks, as MarkdownView's) in the reader's own size, spacing, colours and font, on its own page colour.
+// moved(progress) says where you're up to (0–100) as it scrolls; go-to raises by one to scroll to start-at.
+export component ReaderView inherits Rectangle {
+    in property <string> meta;
+    in property <string> title;
+    in property <[MdBlock]> blocks;
+    in property <float> scale: 1.1;
+    in property <length> gap: 14px;
+    in property <color> page: PlentyTheme.page;
+    in property <color> words: PlentyTheme.text;
+    in property <color> quiet: PlentyTheme.quiet;
+    in property <bool> serif;
+    in property <int> start-at;
+    in property <int> go-to;
+    out property <int> progress: scroller.content-height > scroller.height + 1px ? round(clamp(-scroller.content-y / (scroller.content-height - scroller.height), 0, 1) * 100) : 100;
+    callback moved(int);
+    callback link(string);
+    callback picture(int);
+    background: root.page;
+    changed progress => { root.moved(root.progress); }
+    changed go-to => { scroller.content-y = -max(0px, scroller.content-height - scroller.height) * clamp(root.start-at, 0, 100) / 100; }
+    scroller := Flickable {
+        width: root.width;
+        height: root.height;
+        content-width: self.width;
+        content-height: body.preferred-height;
+        body := VerticalLayout {
+            width: scroller.width;
+            alignment: start;
+            padding-left: 20px;
+            padding-right: 20px;
+            padding-top: 16px;
+            padding-bottom: 48px;
+            spacing: root.gap;
+            if root.meta != "": Text { text: root.meta; color: root.quiet; font-size: 0.929rem * root.scale; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            Text { text: root.title; color: root.words; font-size: 1.857rem * root.scale; font-weight: 700; wrap: word-wrap; font-family: root.serif ? "serif" : ""; accessible-role: AccessibleRole.text; }
+            for b[i] in root.blocks: VerticalLayout {
+                if b.kind == 0: StyledText {
+                    text: b.text;
+                    default-color: root.words;
+                    link-color: PlentyTheme.text-accent;
+                    default-font-size: (b.level <= 1 ? 1.571rem : b.level == 2 ? 1.357rem : 1.214rem) * root.scale;
+                    accessible-role: AccessibleRole.text;
+                    accessible-label: b.plain;
+                    link-clicked(u) => { root.link(u); }
+                }
+                if b.kind == 1: StyledText {
+                    text: b.text;
+                    default-color: root.words;
+                    link-color: PlentyTheme.text-accent;
+                    default-font-size: 1.143rem * root.scale;
+                    accessible-role: AccessibleRole.text;
+                    accessible-label: b.plain;
+                    link-clicked(u) => { root.link(u); }
+                }
+                if b.kind == 2: HorizontalLayout {
+                    padding-left: 20px * b.depth;
+                    spacing: 10px;
+                    Text { text: b.marker != "" ? b.marker : "•"; color: root.quiet; font-size: 1.143rem * root.scale; min-width: 1.4rem; accessible-role: none; }
+                    StyledText {
+                        horizontal-stretch: 1;
+                        text: b.text;
+                        default-color: root.words;
+                        link-color: PlentyTheme.text-accent;
+                        default-font-size: 1.143rem * root.scale;
+                        accessible-role: AccessibleRole.text;
+                        accessible-label: b.marker + " " + b.plain;
+                        link-clicked(u) => { root.link(u); }
+                    }
+                }
+                if b.kind == 3: HorizontalLayout {
+                    spacing: 12px;
+                    Rectangle { width: 4px; border-radius: 2px; background: PlentyTheme.text-accent; }
+                    StyledText {
+                        horizontal-stretch: 1;
+                        text: b.text;
+                        default-color: root.quiet;
+                        link-color: PlentyTheme.text-accent;
+                        default-font-size: 1.143rem * root.scale;
+                        accessible-role: AccessibleRole.text;
+                        accessible-label: b.plain;
+                        link-clicked(u) => { root.link(u); }
+                    }
+                }
+                if b.kind == 4: Rectangle {
+                    background: root.quiet.with-alpha(0.15);
+                    border-radius: 10px * PlentyTheme.corner;
+                    HorizontalLayout {
+                        padding: 12px;
+                        Text { text: b.plain; color: root.words; font-family: "monospace"; font-size: 1rem * root.scale; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                    }
+                }
+                if b.kind == 5: Rectangle { height: 1px; background: root.quiet; opacity: 0.6; accessible-role: none; }
+                if b.kind == 6: Rectangle {
+                    background: b.head ? root.quiet.with-alpha(0.15) : transparent;
+                    border-radius: 6px * PlentyTheme.corner;
+                    HorizontalLayout {
+                        padding: 6px;
+                        spacing: 8px;
+                        for c in b.cells: StyledText {
+                            horizontal-stretch: 1;
+                            text: c;
+                            default-color: root.words;
+                            link-color: PlentyTheme.text-accent;
+                            default-font-size: 1rem * root.scale;
+                            link-clicked(u) => { root.link(u); }
+                        }
+                    }
+                }
+                if b.kind == 7 && b.has-picture: Image {
+                    source: b.picture;
+                    image-fit: contain;
+                    horizontal-alignment: left;
+                    height: min(self.width * self.source.height / max(1, self.source.width), 480px);
+                    accessible-role: image;
+                    accessible-label: b.alt;
+                    TouchArea { clicked => { root.picture(i); } }
+                }
+                if b.kind == 7 && !b.has-picture && b.alt != "": Text { text: "[" + b.alt + "]"; color: root.quiet; font-size: 1rem * root.scale; accessible-role: AccessibleRole.text; }
+            }
+        }
+    }
+    // the thin bar under the top bar: how far you've read
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: 3px;
+        background: PlentyTheme.quiet.with-alpha(0.2);
+        accessible-role: none;
+        Rectangle { x: 0; width: parent.width * root.progress / 100; height: parent.height; background: PlentyTheme.accent; }
+    }
+}
+
+// The reader's Text and theme panel (on QuickPanel's look): Text size and Line spacing sliders (1 to 5), Theme
+// (Light, Dark, True black), Font (Sans, Serif), and the panel's main button (Mark as read).
+export component ReaderPanel inherits Rectangle {
+    in property <string> title: "Text and theme";
+    in property <string> size-label: "Text size";
+    in property <string> spacing-label: "Line spacing";
+    in property <string> theme-label: "Theme";
+    in property <[string]> themes: ["Light", "Dark", "True black"];
+    in property <string> font-label: "Font";
+    in property <[string]> fonts: ["Sans", "Serif"];
+    in property <string> main-label: "Mark as read";
+    in property <string> close-label: "Close";
+    in-out property <float> size: 3;
+    in-out property <float> spacing: 3;
+    in-out property <int> theme;
+    in-out property <int> font;
+    callback look-changed(float, float, int, int);
+    callback main();
+    callback closed();
+    background: #00000066;
+    TouchArea { clicked => { root.closed(); } }
+    sheet := Rectangle {
+        width: root.width;
+        height: min((root.height - PlentyTheme.inset-top) * 4 / 5, box.preferred-height + PlentyTheme.inset-bottom);
+        y: root.height - self.height;
+        background: PlentyTheme.card;
+        border-top-left-radius: 24px * PlentyTheme.corner;
+        border-top-right-radius: 24px * PlentyTheme.corner;
+        TouchArea { }
+        box := VerticalLayout {
+            padding-left: 20px;
+            padding-right: 20px;
+            padding-top: 8px;
+            padding-bottom: PlentyTheme.inset-bottom + 16px;
+            spacing: 10px;
+            HorizontalLayout {
+                Text { text: root.title; color: PlentyTheme.text; font-size: 1.429rem; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; accessible-role: AccessibleRole.text; }
+                IconButton { icon: @image-url("icons/close.svg"); label: root.close-label; tint: PlentyTheme.text; clicked => { root.closed(); } }
+            }
+            Text { text: root.size-label; color: PlentyTheme.quiet; font-size: 0.929rem; accessible-role: none; }
+            HorizontalLayout {
+                spacing: 10px;
+                Text { text: "A"; color: PlentyTheme.text; font-size: 0.929rem; vertical-alignment: center; accessible-role: none; }
+                PlentySlider {
+                    horizontal-stretch: 1;
+                    minimum: 1;
+                    maximum: 5;
+                    step: 1;
+                    value <=> root.size;
+                    label: root.size-label;
+                    released(v) => { root.look-changed(root.size, root.spacing, root.theme, root.font); }
+                }
+                Text { text: "A"; color: PlentyTheme.text; font-size: 1.571rem; vertical-alignment: center; accessible-role: none; }
+            }
+            Text { text: root.spacing-label; color: PlentyTheme.quiet; font-size: 0.929rem; accessible-role: none; }
+            HorizontalLayout {
+                spacing: 10px;
+                Text { text: "−"; color: PlentyTheme.text; font-size: 1.214rem; vertical-alignment: center; accessible-role: none; }
+                PlentySlider {
+                    horizontal-stretch: 1;
+                    minimum: 1;
+                    maximum: 5;
+                    step: 1;
+                    value <=> root.spacing;
+                    label: root.spacing-label;
+                    released(v) => { root.look-changed(root.size, root.spacing, root.theme, root.font); }
+                }
+                Text { text: "+"; color: PlentyTheme.text; font-size: 1.214rem; vertical-alignment: center; accessible-role: none; }
+            }
+            Text { text: root.theme-label; color: PlentyTheme.quiet; font-size: 0.929rem; accessible-role: none; }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                for t[i] in root.themes: Chip { label: t; chosen: i == root.theme; clicked => { root.theme = i; root.look-changed(root.size, root.spacing, root.theme, root.font); } }
+            }
+            Text { text: root.font-label; color: PlentyTheme.quiet; font-size: 0.929rem; accessible-role: none; }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                for f[i] in root.fonts: Chip { label: f; chosen: i == root.font; clicked => { root.font = i; root.look-changed(root.size, root.spacing, root.theme, root.font); } }
+            }
+            Button { label: root.main-label; main: true; clicked => { root.main(); } }
+        }
     }
 }
