@@ -1815,6 +1815,8 @@ export component ShareSheet inherits Dialog {
     in property <string> off-label;
     in property <string> view-label;
     in property <string> edit-label;
+    // Plenty Core branch `joey-core`: a fourth level, log only (right 3), shown only when it has words (Little Joey)
+    in property <string> log-label;
     callback place-picked(int);
     callback right-picked(int, int);
     for p[i] in root.places: Rectangle {
@@ -1858,6 +1860,7 @@ export component ShareSheet inherits Dialog {
                 spacing: 8px;
                 if person.allow-off: Chip { label: root.off-label; spoken: person.name + ": " + root.off-label; chosen: person.right == 0; off-background: PlentyTheme.card.mix(PlentyTheme.accent, 0.75); off-text: PlentyTheme.text-accent; clicked => { root.right-picked(i, 0); } }
                 Chip { label: root.view-label; spoken: person.name + ": " + root.view-label; chosen: person.right == 1; off-background: PlentyTheme.card.mix(PlentyTheme.accent, 0.75); off-text: PlentyTheme.text-accent; clicked => { root.right-picked(i, 1); } }
+                if root.log-label != "": Chip { label: root.log-label; spoken: person.name + ": " + root.log-label; chosen: person.right == 3; off-background: PlentyTheme.card.mix(PlentyTheme.accent, 0.75); off-text: PlentyTheme.text-accent; clicked => { root.right-picked(i, 3); } }
                 Chip { label: root.edit-label; spoken: person.name + ": " + root.edit-label; chosen: person.right == 2; off-background: PlentyTheme.card.mix(PlentyTheme.accent, 0.75); off-text: PlentyTheme.text-accent; clicked => { root.right-picked(i, 2); } }
             }
         }

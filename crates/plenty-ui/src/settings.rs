@@ -533,6 +533,19 @@ pub fn has_home_widget(rows: &[Row]) -> bool {
 /// Accent and Same colours in every Plenty app; then Style, Corners and Spacing (kept: a rewrite loses nothing), and
 /// Names under the tabs in apps with a bottom bar.
 pub fn make_it_yours(c: &Choices, app: &App, bar: u32, accent: u32) -> Page {
+    make_it_yours_with(c, app, bar, accent, Vec::new())
+}
+
+/// [`make_it_yours`] with the app's own colour rows (Plenty Core branch `joey-core`: Little Joey's Colour ideas, a
+/// choice of presets that each set the App colour and Accent), placed first in the colours group, where the Standard
+/// puts "the app's own colours".
+pub fn make_it_yours_with(
+    c: &Choices,
+    app: &App,
+    bar: u32,
+    accent: u32,
+    own_colours: Vec<Row>,
+) -> Page {
     let simple = c.style == 1;
     let mut sections = vec![section(None, vec![Row::Preview])];
     if !app.widgets.is_empty() {
@@ -601,7 +614,8 @@ pub fn make_it_yours(c: &Choices, app: &App, bar: u32, accent: u32) -> Page {
             summary: None,
         },
     ];
-    let mut colours = look;
+    let mut colours = own_colours;
+    colours.extend(look);
     if app.home_assistant {
         colours.push(Row::Colour {
             title: w("plenty_ha_colour"),

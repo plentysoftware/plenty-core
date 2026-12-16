@@ -31,8 +31,25 @@ macro_rules! slint_glue {
             bar: u32,
             accent: u32,
         ) {
+            apply_theme_over(w, c, phone_dark, bar, accent, None);
+        }
+
+        /// [`apply_theme`] with an app's own colours laid over it (`theme::Overlay`; Little Joey's night look).
+        #[allow(dead_code)]
+        pub(crate) fn apply_theme_over(
+            w: &$window,
+            c: &$crate::theme::Choices,
+            phone_dark: bool,
+            bar: u32,
+            accent: u32,
+            over: Option<&$crate::theme::Overlay>,
+        ) {
             use slint::ComponentHandle;
-            let t = $crate::theme::Theme::for_app(c, phone_dark, bar, accent);
+            let base = $crate::theme::Theme::for_app(c, phone_dark, bar, accent);
+            let t = match over {
+                Some(o) => base.overlay(o),
+                None => base,
+            };
             let g = w.global::<PlentyTheme>();
             let card = $crate::theme::card_on(t.page, t.dark);
             g.set_page(plenty_colour(t.page));

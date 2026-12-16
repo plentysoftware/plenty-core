@@ -243,3 +243,45 @@ mod tests {
         assert!(!note_setting(false));
     }
 }
+
+/// The phone's own dark mode (Plenty Core branch `joey-core`, for Little Joey's night look "Also when the phone goes
+/// dark"): whether it's on now, and when it came on while the app's screen was open (`PlentyActivity` notes the
+/// change; the app reads it on its own tick, so no hook is needed).
+#[cfg(target_os = "android")]
+mod dark {
+    use jni::objects::JValue;
+
+    use crate::phone::{class, Phone};
+
+    const ACTIVITY: &str = "org.plentysoftware.shell.PlentyActivity";
+
+    /// Whether the phone's own dark mode is on.
+    pub fn phone_dark(phone: &Phone) -> bool {
+        phone
+            .with("dark mode couldn't be read", |env, c| {
+                let cls = class(env, c, ACTIVITY)?;
+                env.call_static_method(
+                    &cls,
+                    "isDark",
+                    "(Landroid/content/Context;)Z",
+                    &[JValue::Object(c)],
+                )?
+                .z()
+            })
+            .unwrap_or(true)
+    }
+
+    /// When the phone's dark mode came on while the screen was open (ms since 1970), if it did.
+    pub fn dark_since(phone: &Phone) -> Option<i64> {
+        phone
+            .with("dark mode couldn't be read", |env, c| {
+                let cls = class(env, c, ACTIVITY)?;
+                env.call_static_method(&cls, "darkSince", "()J", &[])?.j()
+            })
+            .ok()
+            .filter(|t| *t > 0)
+    }
+}
+
+#[cfg(target_os = "android")]
+pub use dark::{dark_since, phone_dark};

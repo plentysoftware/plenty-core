@@ -80,6 +80,11 @@ pub mod shortcut;
 
 /// A long job with a progress notification and Stop (a foreground service), the work in the app's Rust.
 pub mod job;
+/// Listening in the background: a quiet foreground service that keeps the app alive while it holds Plenty Connect's
+/// live channel open (Plenty Core branch `joey-core`, Little Joey's Need a hand?).
+pub mod listen;
+/// NFC stickers: reading the app's own sticker links, and writing one (Plenty Core branch `joey-core`).
+pub mod nfc;
 /// What's playing: Android's own media session, notification, Android Auto's browsing, audio focus, Bluetooth
 /// devices and the media library (Plenty Core branch `music-core`).
 pub mod playing;
