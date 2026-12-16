@@ -120,6 +120,8 @@ fn agent(connect: Duration) -> ureq::Agent {
     ureq::Agent::config_builder()
         .http_status_as_error(false)
         .max_redirects(0)
+        // WebDAV's PROPFIND, MKCOL, MOVE and COPY (ureq refuses any method outside HTTP's own nine by default)
+        .allow_non_standard_methods(true)
         .timeout_connect(Some(connect))
         .timeout_recv_response(Some(READ_TIMEOUT))
         .timeout_per_read(Some(READ_TIMEOUT))
