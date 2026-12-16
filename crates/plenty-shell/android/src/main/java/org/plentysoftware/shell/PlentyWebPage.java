@@ -150,6 +150,22 @@ public final class PlentyWebPage {
         });
     }
 
+    /**
+     * The phone's connection: "online|unmetered", each "1" or "0" (online: Android checked it reaches the internet;
+     * unmetered: Wi-Fi or another connection not charged by the amount). Needs ACCESS_NETWORK_STATE.
+     */
+    public static String network(Context c) {
+        try {
+            android.net.ConnectivityManager cm = c.getSystemService(android.net.ConnectivityManager.class);
+            android.net.NetworkCapabilities caps = cm.getNetworkCapabilities(cm.getActiveNetwork());
+            boolean online = caps != null && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+            boolean free = !cm.isActiveNetworkMetered();
+            return (online ? "1" : "0") + "|" + (free ? "1" : "0");
+        } catch (Throwable t) {
+            return "1|1";
+        }
+    }
+
     /** "finished|status|failed|no browser". */
     public static String state() {
         return (finished ? "1" : "0") + "|" + status + "|" + (failed ? "1" : "0") + "|" + (noBrowser ? "1" : "0");
