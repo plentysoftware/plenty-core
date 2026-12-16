@@ -782,14 +782,13 @@ mod android {
             .with("the HEIC couldn't be made", |env, c| {
                 let cls = class(env, c, CAMERA)?;
                 let (f, t) = (env.new_string(from)?, env.new_string(to)?);
-                Ok(env
-                    .call_static_method(
-                        &cls,
-                        "heic",
-                        "(Ljava/lang/String;Ljava/lang/String;I)Z",
-                        &[JValue::Object(&f), JValue::Object(&t), JValue::Int(quality)],
-                    )?
-                    .z()?)
+                env.call_static_method(
+                    &cls,
+                    "heic",
+                    "(Ljava/lang/String;Ljava/lang/String;I)Z",
+                    &[JValue::Object(&f), JValue::Object(&t), JValue::Int(quality)],
+                )?
+                .z()
             })
             .unwrap_or(false)
     }
