@@ -17,6 +17,8 @@ pub const WEBSITE: &str = "https://plentysoftware.org";
 pub const PRIVACY: &str = crate::first_open::PRIVACY_URL;
 /// The GPL-3.0's text.
 pub const LICENCE: &str = "https://www.gnu.org/licenses/gpl-3.0.html";
+/// The id of Help's Plenty Software row ([crate::shared::Nav::tap] answers it with `Tapped::Open(WEBSITE)`).
+pub const PLENTY_SOFTWARE: &str = "plenty_software";
 /// Where feedback goes.
 pub const FEEDBACK: &str = "support@plentysoftware.org";
 

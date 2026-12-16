@@ -470,7 +470,7 @@ pub fn main(app: &App) -> Page {
                         // 0.11.1 (Declan, 14 Dec): the website, so people can find the other Plenty apps
                         action(
                             "plenty_core_plenty_software",
-                            "plenty_software",
+                            crate::actions::PLENTY_SOFTWARE,
                             Some("plenty-software"),
                         ),
                     ],
