@@ -23,5 +23,9 @@
 -keep public interface androidx.work.Operation
 # The QR scanner's activity is started by name.
 -keep class com.journeyapps.barcodescanner.** { *; }
+# zxing-android-embedded's ScanContract names androidx.activity's ActivityResultContract, which isn't in the apps
+# (the shell starts the scanner by intent, never through ScanContract); without this R8 stops an app's release
+# build. Apps that carry the same line in their own rules can drop it.
+-dontwarn androidx.activity.result.contract.ActivityResultContract
 # FileProvider.getUriForFile, called from Rust (files.rs share_file).
 -keep public class androidx.core.content.FileProvider { public *; }
