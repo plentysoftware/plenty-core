@@ -750,12 +750,18 @@ pub fn open_file(phone: &Phone, path: &std::path::Path, mime: &str) -> Result<()
 }
 
 fn link_intent<'a>(env: &mut JNIEnv<'a>, link: &str) -> jni::errors::Result<JObject<'a>> {
-    // an email address goes to an email app (SENDTO), anything else to whatever opens it (VIEW)
-    let action = if link.to_ascii_lowercase().starts_with("mailto:") {
-        "android.intent.action.SENDTO"
-    } else {
-        "android.intent.action.VIEW"
-    };
+    // an email address or a text message goes to its app (SENDTO), a phone number to the dial screen (DIAL: ready to
+    // call, never calling by itself), anything else to whatever opens it (VIEW)
+    let lower = link.to_ascii_lowercase();
+    let action =
+        if lower.starts_with("mailto:") || lower.starts_with("smsto:") || lower.starts_with("sms:")
+        {
+            "android.intent.action.SENDTO"
+        } else if lower.starts_with("tel:") {
+            "android.intent.action.DIAL"
+        } else {
+            "android.intent.action.VIEW"
+        };
     let a = env.new_string(action)?;
     let u = uri(env, link)?;
     env.new_object(
