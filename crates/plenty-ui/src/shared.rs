@@ -365,8 +365,10 @@ impl Nav {
                 let credits: Vec<&str> = cx.credits.iter().map(String::as_str).collect();
                 settings::about(&cx.app, &cx.licence, &credits)
             }
-            ids::YOUR_DATA => settings::your_data(cx.your_data.clone()),
-            "move" => settings::move_page(name, cx.internet, cx.app.connect),
+            ids::YOUR_DATA => settings::your_data_offering(cx.your_data.clone(), cx.app.export),
+            "move" => {
+                settings::move_page_offering(name, cx.internet, cx.app.connect, cx.app.export)
+            }
             _ => settings::main(&cx.app),
         }
     }
@@ -503,6 +505,7 @@ mod tests {
                 home_assistant: false,
                 widgets: vec![],
                 bottom_bar: false,
+                export: Default::default(),
             },
             bar: 0xB3471D,
             accent: 0xFF8A4C,
