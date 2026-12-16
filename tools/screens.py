@@ -113,6 +113,36 @@ def tappables(root):
     return [(name, n) for _, name, n in sorted(out, key=lambda x: x[0])]
 
 
+def covered(root, n):
+    """Whether something drawn later (the bottom bar's tabs, a floating button) sits over the middle of `n`, where a
+    tap lands. A row scrolled partly out of its list still reports its whole box (Slint's boxes aren't cut to the
+    list), so its middle can be under the bottom bar: tapping it there opened Archive in place of Settings' Recycle
+    bin (Price Tracker, 17 Dec 2026). Such a row waits until a scroll brings it up."""
+    b = bounds(n)
+    if not b:
+        return False
+    x, y = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+    parent = {c: p for p in root.iter("node") for c in p}
+    mine = set(n.iter("node"))
+    up = parent.get(n)
+    while up is not None:
+        mine.add(up)
+        up = parent.get(up)
+    later = False
+    for m in nodes(root):
+        if m is n:
+            later = True
+            continue
+        if not later or m in mine:
+            continue
+        if m.get("clickable") != "true" and (m.get("class") or "") not in TAPPABLE:
+            continue
+        o = bounds(m)
+        if o and o[0] <= x < o[2] and o[1] <= y < o[3]:
+            return True
+    return False
+
+
 def signature(root):
     # words, and whether each switch is on: turning one on is a change
     return [label(n) + ("✓" if n.get("checked") == "true" else "") for n in nodes(root) if label(n)]
@@ -225,7 +255,7 @@ def explore(mode, path, depth, done):
     scrolls = 0
     while scrolls < 10:
         root = dump()
-        todo = [(name, n) for name, n in tappables(root) if (page, name) not in done]
+        todo = [(name, n) for name, n in tappables(root) if (page, name) not in done and not covered(root, n)]
         if not todo:
             before = signature(root)
             scroll()
