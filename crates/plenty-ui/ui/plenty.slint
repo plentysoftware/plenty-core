@@ -5521,6 +5521,8 @@ export component PinMap inherits Rectangle {
         accessible-action-default => { root.locate(); }
         Image { source: @image-url("icons/my-location.svg"); colorize: PlentyTheme.text; width: 24px; height: 24px; accessible-role: none; }
         TouchArea { clicked => { root.locate(); } }
+    }
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Plenty Bookmarks' pieces (branch bookmarks-core, handover §12.1 #2–#5): tag chips that wrap, the tag picker, a row
