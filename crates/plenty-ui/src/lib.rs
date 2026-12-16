@@ -14,6 +14,7 @@ pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub mod actions;
 pub mod arrange;
 pub mod bin;
+pub mod calendar;
 pub mod chart;
 pub mod colour;
 pub mod days;

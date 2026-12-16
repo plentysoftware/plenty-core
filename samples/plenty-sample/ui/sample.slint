@@ -2,6 +2,8 @@
 // and a message. Made only of plenty-ui pieces.
 import { PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, Waveform, PlayerCard, RoundButton, LineChart } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
+// Plenty Calendar's pieces (branch calendar-core), compiled here so a mistake in them shows in Check
+import { MonthGrid, TimeGrid, YearGrid, EventCard, ActionBar, CalDay, CalChip, CalHead, CalBlock, CalAllDay, CalMonth, CalEvent } from "@plenty/calendar.slint";
 export { PlentyTheme, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile, ReceiptTileData, MdBlock, GroupedItem }
 
 export struct Thing { name: string, line: string }
@@ -1454,5 +1456,14 @@ export component SampleWindow inherits PlentyWindow {
         ];
         picked(i) => { root.menu-picked(i); }
         closed => { root.menu-open = false; }
+    }
+    // Plenty Calendar's pieces, never shown: only so Check compiles them
+    in property <bool> calendar-pieces;
+    if root.calendar-pieces: VerticalLayout {
+        MonthGrid { weekdays: ["M", "T", "W", "T", "F", "S", "S"]; days: [{ day: "1", spoken: "Monday 1 December", chips: [{ title: "Footy", colour: #FF6B5B, ink: #000000 }] }]; }
+        TimeGrid { heads: [{ name: "Mon", number: "14", today: true }]; blocks: [{ column: 0, top: 540, length: 60, lane: 0, lanes: 1, title: "Dentist" }]; hours: ["12 am"]; }
+        YearGrid { months: [{ title: "January", days: [{ day: "1" }] }]; weekdays: ["M"]; }
+        EventCard { event: { title: "Footy", when: "4:00 pm" }; }
+        ActionBar { items: [{ label: "Calendars" }, { label: "Month" }, { label: "Add" }]; pill: 1; plus: 2; }
     }
 }

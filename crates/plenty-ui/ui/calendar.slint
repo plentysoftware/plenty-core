@@ -1,0 +1,463 @@
+// Calendar pieces (Plenty Calendar design handover 1.0.0 §12 items 1 and 2; branch calendar-core): the month grid
+// (with event chips, or dots for the smaller month), the week and day time grid (an all-day row, events as coloured
+// blocks side by side when they overlap, a line at the time now), the year's twelve small months, an event card for
+// lists, and the bottom bar of actions with a raised + in the centre and one item carrying the pill. Apps import this
+// file beside plenty.slint ("@plenty/calendar.slint"); plenty_ui::calendar works out what goes in each.
+import { PlentyTheme, Tab } from "plenty.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export { Tab }
+
+// One event's chip in a month day: its title in its colour, with the text colour that reads on it.
+export struct CalChip { title: string, colour: color, ink: color, done: bool }
+
+// One day in a month grid. `chips`: up to three; `more`: "+2"; `dot`: has events (the smaller month); `mark`: a
+// shift's name filled in its colour (Add shifts), `mark-muted`: one already in the calendar.
+export struct CalDay {
+    day: string,
+    spoken: string,
+    muted: bool,
+    today: bool,
+    weekend: bool,
+    chosen: bool,
+    chips: [CalChip],
+    more: string,
+    dot: bool,
+    mark: string,
+    mark-colour: color,
+    mark-ink: color,
+    has-mark: bool,
+    mark-muted: bool,
+}
+
+// A day's heading in the week grid.
+export struct CalHead { name: string, number: string, today: bool, spoken: string }
+
+// An event block in the week grid: its column (day), minutes from midnight, how long, and its lane among overlapping
+// ones (lane of lanes).
+export struct CalBlock { column: int, top: float, length: float, lane: float, lanes: float, title: string, line: string, colour: color, ink: color, dim: bool, spoken: string, index: int }
+
+// An all-day (or overnight) event across the top of the week grid: first column, how many columns, which row.
+export struct CalAllDay { column: int, span: int, row: int, title: string, colour: color, ink: color, spoken: string, index: int }
+
+// One small month in the year.
+export struct CalMonth { title: string, spoken: string, current: bool, days: [CalDay] }
+
+// An event in a list (Month with the day, Agenda, search): colour stripe, time or "All day", title, place or calendar.
+export struct CalEvent { title: string, when: string, line: string, colour: color, dim: bool, task: bool, done: bool, spoken: string, index: int }
+
+// A day's group in a list.
+export struct CalGroup { label: string, events: [CalEvent] }
+
+// A month: the weekday letters, then 5 or 6 rows of days. Tap a day; hold one to start something there. Swipe left
+// or right for the next or last month (the ‹ › buttons the app shows do the same).
+export component MonthGrid inherits Rectangle {
+    in property <[string]> weekdays;
+    in property <int> today-column: -1;
+    in property <[CalDay]> days;
+    in property <[string]> week-numbers;
+    in property <bool> show-week-numbers;
+    in property <bool> grid-lines;
+    in property <color> weekend-tint: transparent;
+    // the smaller month: dots under days with events instead of chips
+    in property <bool> small;
+    in property <float> text-scale: 1;
+    callback tapped(int);
+    callback held(int);
+    callback swiped(int);
+    property <int> rows: floor(root.days.length / 7);
+    property <length> number-width: root.show-week-numbers ? 24px : 0px;
+    VerticalLayout {
+        HorizontalLayout {
+            height: 28px;
+            if root.show-week-numbers: Rectangle { width: root.number-width; }
+            for name[i] in root.weekdays: Text {
+                horizontal-stretch: 1;
+                text: name;
+                color: i == root.today-column ? PlentyTheme.text-accent : PlentyTheme.quiet;
+                font-size: 0.857rem;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+        for r in root.rows: HorizontalLayout {
+            vertical-stretch: 1;
+            min-height: root.small ? 40px : 64px;
+            if root.show-week-numbers: Text {
+                width: root.number-width;
+                text: root.week-numbers[r];
+                color: PlentyTheme.quiet;
+                font-size: 0.714rem;
+                horizontal-alignment: center;
+                vertical-alignment: top;
+                accessible-role: none;
+            }
+            for c in 7: cell := Rectangle {
+                property <CalDay> d: root.days[r * 7 + c];
+                property <bool> was-held;
+                horizontal-stretch: 1;
+                min-width: 0px;
+                background: d.has-mark ? d.mark-colour.with-alpha(d.mark-muted ? 0.35 : 1.0) : (d.weekend ? root.weekend-tint : transparent);
+                border-width: root.grid-lines ? 0.5px : 0px;
+                border-color: PlentyTheme.quiet.with-alpha(0.3);
+                accessible-role: button;
+                accessible-label: d.spoken;
+                accessible-action-default => { root.tapped(r * 7 + c); }
+                VerticalLayout {
+                    padding: 2px;
+                    spacing: 2px;
+                    HorizontalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 26px;
+                            height: 26px;
+                            border-radius: 13px;
+                            background: d.today ? PlentyTheme.accent : (d.chosen ? PlentyTheme.text.with-alpha(0.18) : transparent);
+                            Text {
+                                text: d.day;
+                                color: d.today ? PlentyTheme.on-accent : (d.has-mark && !d.mark-muted ? d.mark-ink : (d.muted ? PlentyTheme.quiet.with-alpha(0.6) : PlentyTheme.text));
+                                font-size: 0.929rem * root.text-scale;
+                                font-weight: d.today ? 700 : 400;
+                                accessible-role: none;
+                            }
+                        }
+                    }
+                    if root.small && d.dot: HorizontalLayout {
+                        alignment: center;
+                        Rectangle { width: 5px; height: 5px; border-radius: 2.5px; background: d.today ? PlentyTheme.text : PlentyTheme.text-accent; }
+                    }
+                    if d.has-mark && !root.small: Text {
+                        text: d.mark;
+                        color: d.mark-muted ? PlentyTheme.quiet : d.mark-ink;
+                        font-size: 0.643rem * root.text-scale;
+                        horizontal-alignment: center;
+                        overflow: elide;
+                        accessible-role: none;
+                    }
+                    if !root.small: VerticalLayout {
+                        spacing: 2px;
+                        for chip in d.chips: Rectangle {
+                            height: 15px * root.text-scale;
+                            border-radius: 3px;
+                            background: chip.colour.with-alpha(chip.done ? 0.5 : 1.0);
+                            Text {
+                                x: 2px;
+                                width: parent.width - 4px;
+                                text: chip.title;
+                                color: chip.ink;
+                                font-size: 0.643rem * root.text-scale;
+                                overflow: elide;
+                                vertical-alignment: center;
+                                accessible-role: none;
+                            }
+                        }
+                    }
+                    if !root.small && d.more != "": Text {
+                        text: d.more;
+                        color: PlentyTheme.quiet;
+                        font-size: 0.643rem * root.text-scale;
+                        horizontal-alignment: center;
+                        accessible-role: none;
+                    }
+                    Rectangle { vertical-stretch: 1; }
+                }
+                ta := TouchArea {
+                    clicked => {
+                        if (!cell.was-held) { root.tapped(r * 7 + c); }
+                        cell.was-held = false;
+                    }
+                    pointer-event(ev) => {
+                        if (ev.kind == PointerEventKind.up) {
+                            if (self.mouse-x - self.pressed-x > 60px) { cell.was-held = true; root.swiped(-1); }
+                            else if (self.pressed-x - self.mouse-x > 60px) { cell.was-held = true; root.swiped(1); }
+                        }
+                    }
+                }
+                Timer {
+                    interval: 550ms;
+                    running: ta.pressed && !cell.was-held && abs(ta.mouse-x - ta.pressed-x) < 20px;
+                    triggered => { cell.was-held = true; root.held(r * 7 + c); }
+                }
+            }
+        }
+    }
+}
+
+// The week or day: day headings, an all-day row, then the hours from midnight (scrolled to start-hour), events as
+// blocks, and a line at the time now. Tap a block to open it; hold an empty time to start an event there.
+export component TimeGrid inherits Rectangle {
+    in property <[CalHead]> heads;
+    in property <[CalAllDay]> all-day;
+    in property <int> all-day-rows;
+    in property <[CalBlock]> blocks;
+    in property <[string]> hours;
+    in property <int> start-hour: 7;
+    in property <int> now-column: -1;
+    in property <float> now-minute;
+    in property <length> hour-height: 56px;
+    in property <float> text-scale: 1;
+    callback block-tapped(int);
+    callback all-day-tapped(int);
+    callback slot-held(int, int);
+    callback head-tapped(int);
+    callback swiped(int);
+    property <int> columns: max(1, root.heads.length);
+    property <length> hour-width: 48px;
+    property <length> col-width: (root.width - root.hour-width) / root.columns;
+    VerticalLayout {
+        // the days across the top
+        HorizontalLayout {
+            height: 52px;
+            Rectangle { width: root.hour-width; }
+            for h[i] in root.heads: Rectangle {
+                horizontal-stretch: 1;
+                accessible-role: button;
+                accessible-label: h.spoken;
+                accessible-action-default => { root.head-tapped(i); }
+                TouchArea { clicked => { root.head-tapped(i); } }
+                VerticalLayout {
+                    alignment: center;
+                    Text { text: h.name; color: h.today ? PlentyTheme.text-accent : PlentyTheme.quiet; font-size: 0.786rem; horizontal-alignment: center; accessible-role: none; }
+                    HorizontalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 28px;
+                            height: 28px;
+                            border-radius: 14px;
+                            background: h.today ? PlentyTheme.accent : transparent;
+                            Text { text: h.number; color: h.today ? PlentyTheme.on-accent : PlentyTheme.text; font-size: 1rem; font-weight: h.today ? 700 : 400; accessible-role: none; }
+                        }
+                    }
+                }
+            }
+        }
+        // all day, and events that go past midnight when that setting is on
+        if root.all-day-rows > 0: Rectangle {
+            height: root.all-day-rows * 22px + 4px;
+            for a in root.all-day: Rectangle {
+                x: root.hour-width + a.column * root.col-width + 1px;
+                y: 2px + a.row * 22px;
+                width: a.span * root.col-width - 2px;
+                height: 20px;
+                border-radius: 4px;
+                background: a.colour;
+                accessible-role: button;
+                accessible-label: a.spoken;
+                accessible-action-default => { root.all-day-tapped(a.index); }
+                Text { x: 4px; width: parent.width - 8px; text: a.title; color: a.ink; font-size: 0.714rem * root.text-scale; overflow: elide; vertical-alignment: center; accessible-role: none; }
+                TouchArea { clicked => { root.all-day-tapped(a.index); } }
+            }
+        }
+        Rectangle { height: 1px; background: PlentyTheme.quiet.with-alpha(0.3); }
+        sv := ScrollView {
+            vertical-stretch: 1;
+            viewport-height: 24 * root.hour-height;
+            viewport-y: -root.start-hour * root.hour-height;
+            Rectangle {
+                width: root.width;
+                height: 24 * root.hour-height;
+                for label[i] in root.hours: Rectangle {
+                    y: i * root.hour-height;
+                    height: root.hour-height;
+                    Rectangle { x: root.hour-width; y: 0px; width: parent.width - root.hour-width; height: 0.5px; background: PlentyTheme.quiet.with-alpha(0.25); }
+                    Text { x: 0px; y: 2px; width: root.hour-width - 6px; text: label; color: PlentyTheme.quiet; font-size: 0.714rem; horizontal-alignment: right; accessible-role: none; }
+                }
+                slots := TouchArea {
+                    x: root.hour-width;
+                    width: parent.width - root.hour-width;
+                    property <bool> was-held;
+                    clicked => { self.was-held = false; }
+                    pointer-event(ev) => {
+                        if (ev.kind == PointerEventKind.up) {
+                            if (self.mouse-x - self.pressed-x > 60px) { root.swiped(-1); }
+                            else if (self.pressed-x - self.mouse-x > 60px) { root.swiped(1); }
+                        }
+                    }
+                }
+                Timer {
+                    interval: 550ms;
+                    running: slots.pressed && !slots.was-held && abs(slots.mouse-x - slots.pressed-x) < 20px;
+                    triggered => {
+                        slots.was-held = true;
+                        root.slot-held(floor(slots.pressed-x / root.col-width), floor(slots.pressed-y / root.hour-height * 60 / 30) * 30);
+                    }
+                }
+                for b in root.blocks: Rectangle {
+                    x: root.hour-width + b.column * root.col-width + b.lane / max(1, b.lanes) * root.col-width + 1px;
+                    y: b.top / 60 * root.hour-height + 1px;
+                    width: root.col-width / max(1, b.lanes) - 2px;
+                    height: max(20px, b.length / 60 * root.hour-height - 2px);
+                    border-radius: 6px;
+                    background: b.colour.with-alpha(b.dim ? 0.5 : 1.0);
+                    clip: true;
+                    accessible-role: button;
+                    accessible-label: b.spoken;
+                    accessible-action-default => { root.block-tapped(b.index); }
+                    VerticalLayout {
+                        padding: 3px;
+                        alignment: start;
+                        Text { text: b.title; color: b.ink; font-size: 0.786rem * root.text-scale; font-weight: 600; wrap: word-wrap; overflow: elide; accessible-role: none; }
+                        if b.line != "": Text { text: b.line; color: b.ink; font-size: 0.714rem * root.text-scale; overflow: elide; accessible-role: none; }
+                    }
+                    TouchArea { clicked => { root.block-tapped(b.index); } }
+                }
+                if root.now-column >= 0: Rectangle {
+                    x: root.hour-width + root.now-column * root.col-width;
+                    y: root.now-minute / 60 * root.hour-height - 1px;
+                    width: root.col-width;
+                    height: 2px;
+                    background: PlentyTheme.accent;
+                    Rectangle { x: -4px; y: -3px; width: 8px; height: 8px; border-radius: 4px; background: PlentyTheme.accent; }
+                }
+            }
+        }
+    }
+}
+
+// The year: twelve small months, three across. Tap a month to open it.
+export component YearGrid inherits Rectangle {
+    in property <[CalMonth]> months;
+    in property <[string]> weekdays;
+    callback tapped(int);
+    callback swiped(int);
+    ScrollView {
+        VerticalLayout {
+            padding: 8px;
+            spacing: 12px;
+            for r in 4: HorizontalLayout {
+                spacing: 8px;
+                for c in 3: m := Rectangle {
+                    property <CalMonth> month: root.months[r * 3 + c];
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    accessible-role: button;
+                    accessible-label: month.spoken;
+                    accessible-action-default => { root.tapped(r * 3 + c); }
+                    VerticalLayout {
+                        spacing: 2px;
+                        Text { text: month.title; color: month.current ? PlentyTheme.text-accent : PlentyTheme.text; font-size: 0.929rem; font-weight: 700; accessible-role: none; }
+                        HorizontalLayout {
+                            for name in root.weekdays: Text { horizontal-stretch: 1; text: name; color: PlentyTheme.quiet; font-size: 0.571rem; horizontal-alignment: center; accessible-role: none; }
+                        }
+                        for wk in floor(month.days.length / 7): HorizontalLayout {
+                            for dc in 7: Rectangle {
+                                property <CalDay> d: month.days[wk * 7 + dc];
+                                horizontal-stretch: 1;
+                                height: 14px;
+                                border-radius: 7px;
+                                background: d.today ? PlentyTheme.accent : transparent;
+                                Text { text: d.muted ? "" : d.day; color: d.today ? PlentyTheme.on-accent : PlentyTheme.text; font-size: 0.571rem; accessible-role: none; }
+                            }
+                        }
+                    }
+                    TouchArea {
+                        clicked => { root.tapped(r * 3 + c); }
+                        pointer-event(ev) => {
+                            if (ev.kind == PointerEventKind.up) {
+                                if (self.mouse-x - self.pressed-x > 60px) { root.swiped(-1); }
+                                else if (self.pressed-x - self.mouse-x > 60px) { root.swiped(1); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// An event in a list: the colour stripe, its time, title and a line (place or calendar). Tasks show a tick box.
+export component EventCard inherits Rectangle {
+    in property <CalEvent> event;
+    in property <string> tick-label: "Mark as done";
+    callback tapped();
+    callback ticked();
+    min-height: PlentyTheme.touch + 8px;
+    border-radius: PlentyTheme.card-corner * 0.6;
+    background: PlentyTheme.card;
+    accessible-role: button;
+    accessible-label: root.event.spoken;
+    accessible-action-default => { root.tapped(); }
+    TouchArea { clicked => { root.tapped(); } }
+    HorizontalLayout {
+        padding: 10px;
+        spacing: 10px;
+        Rectangle { width: 4px; border-radius: 2px; background: root.event.colour.with-alpha(root.event.dim ? 0.5 : 1.0); }
+        if root.event.task: Rectangle {
+            width: PlentyTheme.touch;
+            accessible-role: checkbox;
+            accessible-label: root.tick-label;
+            accessible-checkable: true;
+            accessible-checked: root.event.done;
+            accessible-action-default => { root.ticked(); }
+            Rectangle {
+                width: 22px;
+                height: 22px;
+                border-radius: 5px;
+                border-width: 2px;
+                border-color: root.event.colour;
+                background: root.event.done ? root.event.colour : transparent;
+                if root.event.done: Rectangle { width: 10px; height: 10px; border-radius: 2px; background: PlentyTheme.card; }
+            }
+            TouchArea { clicked => { root.ticked(); } }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            Text { text: root.event.when; color: PlentyTheme.quiet; font-size: 0.857rem; accessible-role: none; }
+            Text { text: root.event.title; color: root.event.dim ? PlentyTheme.quiet : PlentyTheme.text; font-size: 1.071rem; font-weight: 600; wrap: word-wrap; accessible-role: none; }
+            if root.event.line != "": Text { text: root.event.line; color: PlentyTheme.quiet; font-size: 0.857rem; wrap: word-wrap; accessible-role: none; }
+        }
+    }
+}
+
+// The bottom bar of actions (Calendar's): every item is a button, the + raised in the centre in the accent, and one
+// item (the view you're on) carries the pill so the bar reads without colour. Labels wrap, never cut off.
+export component ActionBar inherits Rectangle {
+    in property <[Tab]> items;
+    in property <int> pill: -1;
+    in property <int> plus: 2;
+    callback chosen(int);
+    vertical-stretch: 0;
+    background: PlentyTheme.bar;
+    border-top-left-radius: PlentyTheme.bar-corner;
+    border-top-right-radius: PlentyTheme.bar-corner;
+    HorizontalLayout {
+        padding-top: 8px;
+        padding-bottom: 8px + PlentyTheme.inset-bottom;
+        for t[i] in root.items: Rectangle {
+            horizontal-stretch: 1;
+            min-height: PlentyTheme.touch;
+            accessible-role: button;
+            accessible-label: t.label;
+            accessible-action-default => { root.chosen(i); }
+            TouchArea { clicked => { root.chosen(i); } }
+            if i == root.plus: Rectangle {
+                width: 56px;
+                height: 56px;
+                y: -14px;
+                border-radius: 28px;
+                background: PlentyTheme.accent;
+                drop-shadow-blur: 6px;
+                drop-shadow-color: #00000060;
+                Image { source: t.icon; width: 28px; height: 28px; colorize: PlentyTheme.on-accent; accessible-role: none; }
+            }
+            if i != root.plus: VerticalLayout {
+                alignment: center;
+                spacing: 4px;
+                HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 56px;
+                        height: 30px;
+                        border-radius: 15px;
+                        background: i == root.pill ? PlentyTheme.on-bar.with-alpha(0.24) : transparent;
+                        Image { source: t.icon; width: 22px; height: 22px; colorize: PlentyTheme.on-bar; accessible-role: none; }
+                    }
+                }
+                Text { text: t.label; color: PlentyTheme.on-bar; font-size: 0.857rem; font-weight: i == root.pill ? 700 : 400; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }
+            }
+        }
+    }
+}

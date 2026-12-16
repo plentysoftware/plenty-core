@@ -44,6 +44,12 @@ pub mod sound;
 /// Reading the phone's calendars.
 pub mod calendar;
 
+/// Android's calendar store both ways: phone accounts' calendars and an app's own read-only account (Calendar).
+pub mod calstore;
+
+/// Contacts' birthdays and anniversaries, read only (Calendar).
+pub mod contacts;
+
 /// The screen: kept on, its brightness, over the lock screen; the screen saver.
 pub mod screen;
 
