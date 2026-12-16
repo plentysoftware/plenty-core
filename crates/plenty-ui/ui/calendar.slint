@@ -335,6 +335,7 @@ export component YearGrid inherits Rectangle {
                     property <CalMonth> month: root.months[r * 3 + c];
                     horizontal-stretch: 1;
                     min-width: 0px;
+                    preferred-width: 0px;
                     accessible-role: button;
                     accessible-label: month.spoken;
                     accessible-action-default => { root.tapped(r * 3 + c); }
