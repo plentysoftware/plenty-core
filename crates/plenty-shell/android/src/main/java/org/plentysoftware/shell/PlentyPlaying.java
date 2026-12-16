@@ -28,12 +28,18 @@ import android.media.session.PlaybackState;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore;
 import android.service.media.MediaBrowserService;
+import android.view.KeyEvent;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -44,6 +50,10 @@ import java.util.List;
  * Android's media library for songs on this phone. No logic: every button and every browse goes to the app's Rust
  * (PlentyPlaying.event), and the app hands back what to show (update). An app can subclass it under an older name, so
  * Android Auto and Bluetooth keep finding the same service.
+ *
+ * After Android has closed the app, a headphone or car button starts this service again (the session's media-button
+ * receiver): it goes into the foreground at once with the paused queue's notification (kept from the last update, as
+ * Android requires within seconds), then hands the button to the app, which plays.
  */
 public class PlentyPlaying extends MediaBrowserService {
     private static native String event(Context context, String kind, String arg, long n);
@@ -52,6 +62,12 @@ public class PlentyPlaying extends MediaBrowserService {
     public static final String CHANNEL = "default_channel_id";
     private static final int NOTE = 1001;
     private static final String ACTION = "org.plentysoftware.shell.MEDIA";
+    /** The last thing shown, kept for a button after Android closed the app (no-backup files: this phone only). */
+    private static final String KEPT = "plenty-playing.json";
+    private static final String KEPT_COVER = "plenty-playing-cover";
+    /** How long a button's start stays in the foreground if nothing plays (the app had nothing to play). */
+    private static final long HOLD_MS = 30_000;
+    private static String keptId = null;
 
     private static PlentyPlaying running;
     private static JSONObject state = new JSONObject();
@@ -61,6 +77,15 @@ public class PlentyPlaying extends MediaBrowserService {
     private AudioManager audio;
     private AudioFocusRequest focus;
     private boolean noisyOn;
+    /** Started for a button while nothing played: in the foreground until something plays (or HOLD_MS). */
+    private boolean holding;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Runnable release = () -> {
+        if (holding) {
+            holding = false;
+            apply();
+        }
+    };
     private final BroadcastReceiver noisy = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { send(c, "noisy", "", 0); }
     };
@@ -87,6 +112,7 @@ public class PlentyPlaying extends MediaBrowserService {
         }
         if (cover != null) art = BitmapFactory.decodeByteArray(cover, 0, cover.length);
         else if (state.optBoolean("noArt")) art = null;
+        keep(c, cover);
         PlentyPlaying s = running;
         if (s != null) {
             s.apply();
@@ -106,6 +132,40 @@ public class PlentyPlaying extends MediaBrowserService {
     public static void stop(Context c) {
         PlentyPlaying s = running;
         if (s != null) s.stopSelf();
+    }
+
+    /** Keeps what's shown for a button after Android closed the app: when it's paused (with its place) or another
+     *  song starts, not on every tick while it plays. */
+    private static void keep(Context c, byte[] cover) {
+        try {
+            File dir = c.getNoBackupFilesDir();
+            String id = state.optString("id");
+            if (!state.optBoolean("playing") || !id.equals(keptId)) {
+                Files.write(new File(dir, KEPT).toPath(), state.toString().getBytes(StandardCharsets.UTF_8));
+                keptId = id;
+            }
+            if (cover != null) Files.write(new File(dir, KEPT_COVER).toPath(), cover);
+            else if (state.optBoolean("noArt")) new File(dir, KEPT_COVER).delete();
+        } catch (Exception ignored) {
+            // not kept: a button after Android closes the app shows a plain notification
+        }
+    }
+
+    /** What was last shown, paused (the app was closed). */
+    private void restore() {
+        try {
+            File dir = getNoBackupFilesDir();
+            File f = new File(dir, KEPT);
+            if (f.exists()) {
+                JSONObject kept = new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+                kept.put("playing", false);
+                state = kept;
+            }
+            File cf = new File(dir, KEPT_COVER);
+            if (art == null && cf.exists()) art = BitmapFactory.decodeFile(cf.getPath());
+        } catch (Exception ignored) {
+            // nothing kept: the notification is plain until the app says what plays
+        }
     }
 
     /** This app's own media service (PlentyPlaying or its subclass, found by its MediaBrowserService filter). */
@@ -210,6 +270,9 @@ public class PlentyPlaying extends MediaBrowserService {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         }
         setSessionToken(session.getSessionToken());
+        // after Android closes the app, a headphone or car button starts this service again (onStartCommand)
+        Intent button = new Intent(Intent.ACTION_MEDIA_BUTTON).setClass(this, getClass());
+        mediaButtons(PendingIntent.getForegroundService(this, 5, button, PendingIntent.FLAG_IMMUTABLE));
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null && Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
             NotificationChannel ch = new NotificationChannel(CHANNEL, "What's playing", NotificationManager.IMPORTANCE_LOW);
@@ -219,14 +282,45 @@ public class PlentyPlaying extends MediaBrowserService {
         send(this, "service", "started", 0);
     }
 
+    /** The session's media-button receiver (deprecated in Android 14 for a broadcast receiver's name, which the shell
+     *  doesn't declare: a service's PendingIntent still works there). */
+    @SuppressWarnings("deprecation")
+    private void mediaButtons(PendingIntent p) {
+        session.setMediaButtonReceiver(p);
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && Intent.ACTION_MEDIA_BUTTON.equals(intent.getAction())) {
+            button(intent);
+            return START_NOT_STICKY;
+        }
         // the foreground notification at once (Android allows five seconds)
         apply();
         if (intent != null && ACTION.equals(intent.getAction())) {
             send(this, intent.getStringExtra("kind"), "", 0);
         }
         return START_NOT_STICKY;
+    }
+
+    /** A headphone or car button that started this service (Android closed the app, or the service had stopped):
+     *  into the foreground at once with the paused queue's notification, then the button to the app through the
+     *  session (play, pause, next, previous), which plays. */
+    @SuppressWarnings("deprecation")
+    private void button(Intent intent) {
+        if (state.length() == 0) restore();
+        holding = !state.optBoolean("playing");
+        apply();
+        KeyEvent key = intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT);
+        if (key != null && session != null) session.getController().dispatchMediaButtonEvent(key);
+        if (holding) {
+            int code = key == null ? 0 : key.getKeyCode();
+            if (code == KeyEvent.KEYCODE_MEDIA_PAUSE || code == KeyEvent.KEYCODE_MEDIA_STOP) release.run();
+            else {
+                main.removeCallbacks(release);
+                main.postDelayed(release, HOLD_MS);
+            }
+        }
     }
 
     @Override
@@ -237,6 +331,7 @@ public class PlentyPlaying extends MediaBrowserService {
     @Override
     public void onDestroy() {
         running = null;
+        main.removeCallbacks(release);
         dropFocus();
         noisy(false);
         if (session != null) session.release();
@@ -284,7 +379,8 @@ public class PlentyPlaying extends MediaBrowserService {
             noisy(false);
         }
         Notification n = notification(playing);
-        if (playing) {
+        if (playing) holding = false;
+        if (playing || holding) {
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTE, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
             else startForeground(NOTE, n);
         } else {
