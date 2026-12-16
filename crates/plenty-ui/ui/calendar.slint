@@ -253,8 +253,8 @@ export component TimeGrid inherits Rectangle {
         Rectangle { height: 1px; background: PlentyTheme.quiet.with-alpha(0.3); }
         sv := ScrollView {
             vertical-stretch: 1;
-            viewport-height: 24 * root.hour-height;
-            viewport-y: -root.start-hour * root.hour-height;
+            content-height: 24 * root.hour-height;
+            content-y: -root.start-hour * root.hour-height;
             Rectangle {
                 width: root.width;
                 height: 24 * root.hour-height;
