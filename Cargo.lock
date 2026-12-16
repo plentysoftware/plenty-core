@@ -1787,6 +1787,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "plenty-nutrition"
+version = "0.28.0"
+dependencies = [
+ "plenty-sync",
+ "rusqlite",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "plenty-ocr"
 version = "0.28.0"
 dependencies = [

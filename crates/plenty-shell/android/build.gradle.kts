@@ -23,4 +23,7 @@ dependencies {
     // scanning QR codes with the camera: the same library and versions the Kotlin apps use
     implementation("com.google.zxing:core:3.5.3")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0") { isTransitive = false }
+    // Health Connect on Android 9 to 13 (and 14+, where it uses Android's own): Google's Jetpack client, Apache-2.0,
+    // the only way to reach the Health Connect app before Android 14 (Declan's yes, 16 December 2026, answer A1)
+    implementation("androidx.health.connect:connect-client:1.1.0")
 }
