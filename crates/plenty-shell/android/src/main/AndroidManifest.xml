@@ -75,6 +75,11 @@
     </queries>
     <application>
         <!-- Android's pickers answer only an activity: this one hands the answer to Rust (docs/SHELL.md) -->
+        <!-- a web page on screen with the app's one button (plenty_shell::webpage::show); it keeps its page when the
+             phone turns -->
+        <activity android:name="org.plentysoftware.shell.PlentyWebScreen" android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
+            android:windowSoftInputMode="adjustResize" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
         <activity android:name="org.plentysoftware.shell.PlentyPick" android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <!-- the camera for QR codes turns with the phone, as in the Kotlin apps -->
