@@ -346,3 +346,51 @@ export component CallBar inherits Rectangle {
         BarButton { icon: @image-url("icons/end-call.svg"); label: root.end-label; end: true; clicked => { root.end(); } }
     }
 }
+
+// One dialpad key: the digit large, its letters small under it.
+component DialKey inherits Rectangle {
+    in property <string> digit;
+    in property <string> letters;
+    in property <string> spoken;
+    callback pressed(string);
+    callback held(string);
+    property <bool> was-held;
+    height: 64px;
+    border-radius: self.height / 2;
+    background: ta.pressed ? PlentyTheme.card.mix(PlentyTheme.text, 0.85) : transparent;
+    accessible-role: button;
+    accessible-label: root.spoken != "" ? root.spoken : root.digit;
+    accessible-action-default => { root.pressed(root.digit); }
+    accessible-action-expand => { root.held(root.digit); }
+    VerticalLayout {
+        alignment: center;
+        Text { text: root.digit; color: PlentyTheme.text; font-size: 1.857rem; horizontal-alignment: center; accessible-role: none; }
+        Text { text: root.letters; color: PlentyTheme.quiet; font-size: 0.714rem; horizontal-alignment: center; accessible-role: none; }
+    }
+    ta := TouchArea {
+        clicked => {
+            if (!root.was-held) { root.pressed(root.digit); }
+            root.was-held = false;
+        }
+    }
+    Timer {
+        interval: 550ms;
+        running: ta.pressed && !root.was-held;
+        triggered => { root.was-held = true; root.held(root.digit); }
+    }
+}
+
+// The phone's dialpad: 4 x 3 keys with their letters (hold 1 for voicemail, hold 0 for +, hold 2 to 9 for speed
+// dial: the app decides). `voicemail-spoken` names 1's hold for screen readers.
+export component DialKeys inherits VerticalLayout {
+    in property <string> voicemail-spoken;
+    callback pressed(string);
+    callback held(string);
+    spacing: 6px;
+    for row in [["1", "", "2", "ABC", "3", "DEF"], ["4", "GHI", "5", "JKL", "6", "MNO"], ["7", "PQRS", "8", "TUV", "9", "WXYZ"], ["*", "", "0", "+", "#", ""]]: HorizontalLayout {
+        spacing: 6px;
+        DialKey { horizontal-stretch: 1; digit: row[0]; letters: row[1]; spoken: row[0] == "1" ? root.voicemail-spoken : ""; pressed(d) => { root.pressed(d); } held(d) => { root.held(d); } }
+        DialKey { horizontal-stretch: 1; digit: row[2]; letters: row[3]; pressed(d) => { root.pressed(d); } held(d) => { root.held(d); } }
+        DialKey { horizontal-stretch: 1; digit: row[4]; letters: row[5]; pressed(d) => { root.pressed(d); } held(d) => { root.held(d); } }
+    }
+}

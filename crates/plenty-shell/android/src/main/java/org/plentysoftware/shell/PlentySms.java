@@ -43,7 +43,7 @@ public final class PlentySms {
     }
 
     private static PendingIntent report(Context c, String action, String id, int part) {
-        Intent i = new Intent(c, PlentySmsIn.class).setAction(action).putExtra("id", id).putExtra("part", part);
+        Intent i = new Intent(c, PlentySmsReport.class).setAction(action).putExtra("id", id).putExtra("part", part);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
         return PendingIntent.getBroadcast(c, (action + id + ":" + part).hashCode(), i, flags);
     }

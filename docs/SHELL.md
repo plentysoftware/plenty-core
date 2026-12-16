@@ -588,7 +588,7 @@ Rust. Apps without calls or texts leave the hook out (it answers nothing).
 | Rust | Java | What |
 |---|---|---|
 | `telecom` | `PlentyTelecom` (static), `PlentyInCall` (InCallService), `PlentyInCall$Button` (notification buttons), `PlentyScreening` (CallScreeningService), `PlentyRoles` (activity) | The roles (`holds`, `role_available`, `ask_role`, `open_default_apps`); calls (`calls`, `act`, `mute`, `route`, `place_call`); SIMs, voicemail's number, the carrier; the call log; Android's blocked numbers |
-| `texting` | `PlentySms` (static), `PlentySmsIn` (receiver: SMS_DELIVER, WAP_PUSH_DELIVER and the sent, delivered, MMS sent and downloaded answers), `PlentyRespond` (service: respond via message) | Sending texts (`send`), picture messages as the app's own MMS bytes (`send_mms`, `download_mms`, through files in the cache's `plenty` folder and `PlentyFiles`), a conversation's thread (`thread`) |
+| `texting` | `PlentySms` (static), `PlentySmsIn` (receiver: SMS_DELIVER), `PlentyMmsIn` (WAP_PUSH_DELIVER), `PlentySmsReport` (unexported: the sent, delivered, MMS sent and downloaded answers), `PlentyRespond` (service: respond via message) | Sending texts (`send`), picture messages as the app's own MMS bytes (`send_mms`, `download_mms`, through files in the cache's `plenty` folder and `PlentyFiles`), a conversation's thread (`thread`) |
 | `rows` | `PlentyRows` (static) | Android's content stores row by row (`query`, `insert`, `update`, `delete`, `batch`, `read`, `write`): contacts, the call log, SMS and MMS. The shapes are the app's |
 | `contacts` (Calendar's) | `PlentyContacts` | Calendar's birthdays as before; `WRITE`, `may_write`, `ask_both` for Talk |
 | (through `telecom`, kind `home`) | `PlentyTalkHome` (provider) | The Talk family's private contacts and bin at the Kotlin apps' address (`<package>.family`, signature permission `org.plentysoftware.permission.FAMILY`), so a family member still on 0.20.4 keeps reaching them |
@@ -596,12 +596,12 @@ Rust. Apps without calls or texts leave the hook out (it answers nothing).
 **What an app adds to its manifest** (only the flavours that hold the role): the in-call service
 (`android.permission.BIND_INCALL_SERVICE`, `android.telecom.InCallService`, meta-data `android.telecom.IN_CALL_SERVICE_UI`
 true and `IN_CALL_SERVICE_RINGING` true), the screening service (`BIND_SCREENING_SERVICE`), `PlentyRoles`, and for
-texting `PlentySmsIn` (`BROADCAST_SMS` for SMS_DELIVER, `BROADCAST_WAP_PUSH` for WAP_PUSH_DELIVER with
-`application/vnd.wap.mms-message`; the sent and delivered actions unexported) and `PlentyRespond`
+texting `PlentySmsIn` (`BROADCAST_SMS`, SMS_DELIVER), `PlentyMmsIn` (`BROADCAST_WAP_PUSH`, WAP_PUSH_DELIVER with
+`application/vnd.wap.mms-message`) and `PlentySmsReport` (unexported) and `PlentyRespond`
 (`SEND_RESPOND_VIA_MESSAGE`, `android.intent.action.RESPOND_VIA_MESSAGE` with sms, smsto, mms, mmsto); the dial,
 call, `tel:`, `sms:`, `smsto:`, `mms:`, `mmsto:`, SEND and contacts intents on `PlentyActivity`. The call screen is
 the app's own screen in `PlentyActivity` (opened with `plenty_open` = `call`), so the app stays usable during a call.
 
 `plenty-ui` gains `ui/people.slint` (`Person`, `GroupChips`, `PinnedPeople`, `LetterStrip`, `RoundCallButton`,
-`CallGrid`, `CallCard`, `CallBar`), `plenty_ui::people` (initials, the strip's letters, ink on a colour), and twelve
+`CallGrid`, `CallCard`, `CallBar`, `DialKeys`), `plenty_ui::people` (initials, the strip's letters, ink on a colour), and twelve
 icons (README).

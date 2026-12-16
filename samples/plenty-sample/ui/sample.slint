@@ -5,7 +5,7 @@ import { ScrollView } from "std-widgets.slint";
 // Plenty Calendar's pieces (branch calendar-core), compiled here so a mistake in them shows in Check
 import { MonthGrid, TimeGrid, YearGrid, EventCard, ActionBar, CalDay, CalChip, CalHead, CalBlock, CalAllDay, CalMonth, CalEvent } from "@plenty/calendar.slint";
 // Plenty Talk's people and call pieces (branch talk-core), compiled here for the same reason
-import { Person, GroupChips, PinnedPeople, PinnedPerson, LetterStrip, RoundCallButton, CallGrid, CallKey, CallCard, CallBar } from "@plenty/people.slint";
+import { Person, GroupChips, PinnedPeople, PinnedPerson, LetterStrip, RoundCallButton, CallGrid, CallKey, CallCard, CallBar, DialKeys } from "@plenty/people.slint";
 export { PlentyTheme, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile, ReceiptTileData, MdBlock, GroupedItem, QuickRowData }
 
 export struct Thing { name: string, line: string }
@@ -1588,5 +1588,6 @@ export component SampleWindow inherits PlentyWindow {
         CallGrid { keys: [{ label: "Mute", on: true, enabled: true }, { label: "Keypad", enabled: true }]; }
         CallCard { top-line: "Incoming call"; name: "Jess"; number-line: "Mobile · 0412 345 678"; initial: "J"; }
         CallBar { title: "Jess"; time: "4:07"; mute-label: "Mute"; speaker-label: "Speaker"; end-label: "End call"; }
+        DialKeys { voicemail-spoken: "1, hold for voicemail"; }
     }
 }
