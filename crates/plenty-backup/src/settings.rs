@@ -132,6 +132,10 @@ fn underscored(l: &str, word: &str) -> bool {
 }
 
 const PHONE_STATE_KEYS: &[&str] = &[
+    // the privacy round (17 December 2026): offline mode and the proxy are about this phone and its network, and a
+    // file setting a proxy could send the app's requests somewhere else
+    "plenty_offline",
+    "plenty_proxy",
     "app_run_count",
     "support_prompt_first_launch_timestamp",
     "had_thank_you_installed",
@@ -445,7 +449,8 @@ pub fn accept(
         let Some(taken) = take(rules, k, now, v) else {
             continue;
         };
-        if let Some(safe) = rules.guarded.get(k) {
+        let privacy = privacy_guard(k);
+        if let Some(safe) = rules.guarded.get(k).or(privacy.as_ref()) {
             // only ever to the safe value, and only when it's a change
             let Some(safe) = safe else { continue };
             if !same(&taken, safe) || current.get(k).is_some_and(|c| same(c, safe)) {
@@ -456,6 +461,25 @@ pub fn accept(
         out.push((k.clone(), taken));
     }
     out
+}
+
+/// The privacy round's switches a file may only turn on, never off (`plenty_privacy::switches::guarded`), for every
+/// app without it asking: a crafted file can't quietly stop Share privately and the rest.
+///
+/// ```
+/// use plenty_backup::settings::{privacy_guard, Setting};
+/// assert_eq!(privacy_guard("plenty_share_privately"), Some(Some(Setting::Bool(true))));
+/// assert_eq!(privacy_guard("font_size"), None);
+/// ```
+pub fn privacy_guard(key: &str) -> Option<Option<Setting>> {
+    const ON_ONLY: [&str; 5] = [
+        "plenty_share_privately",
+        "plenty_plain_names",
+        "plenty_rough_location",
+        "plenty_private_notifications",
+        "plenty_lock_exports",
+    ];
+    ON_ONLY.contains(&key).then_some(Some(Setting::Bool(true)))
 }
 
 /// The kind of every shared setting people can change in the shared Settings pages, as its default.
@@ -496,6 +520,14 @@ pub fn shared_kinds() -> BTreeMap<String, Setting> {
         ("sunday_first", Bool(false)),
         ("first_day_of_week", Int(1)),
         ("plenty_secure_screen", Bool(false)),
+        // the privacy round (docs/PRIVACY-ROUND.md; starting values from Declan's answer P4)
+        ("plenty_share_privately", Bool(true)),
+        ("plenty_plain_names", Bool(true)),
+        ("plenty_rough_location", Bool(true)),
+        ("plenty_clipboard_clear_ms", Long(60_000)),
+        ("plenty_private_notifications", Bool(false)),
+        ("plenty_lock_exports", Bool(false)),
+        ("plenty_keep_for_days", Int(0)),
         ("unlock_timeout_duration_ms", Long(30_000)),
         ("keep_last_modified", Bool(true)),
         ("use_english", Bool(false)),
@@ -1009,6 +1041,29 @@ mod tests {
     }
 
     #[test]
+    fn a_file_cant_turn_privacy_off_or_set_a_proxy() {
+        let on = BTreeMap::from([("plenty_share_privately".to_string(), S::Bool(true))]);
+        let rules = with_defaults(shared_kinds());
+        let out = accept(
+            &on,
+            &inc(&[
+                ("plenty_share_privately", V::Bool(false)),
+                ("plenty_proxy", V::Text("socks5://203.0.113.9:1080".into())),
+                ("plenty_offline", V::Bool(true)),
+            ]),
+            &rules,
+        );
+        assert!(out.is_empty(), "{out:?}");
+        let off = BTreeMap::from([("plenty_lock_exports".to_string(), S::Bool(false))]);
+        let out = accept(
+            &off,
+            &inc(&[("plenty_lock_exports", V::Bool(true))]),
+            &rules,
+        );
+        assert_eq!(get(&out, "plenty_lock_exports"), Some(&S::Bool(true)));
+    }
+
+    #[test]
     fn every_shared_setting_comes_to_a_fresh_phone() {
         let shared = shared_kinds();
         let rules = with_defaults(shared.clone());
@@ -1016,7 +1071,8 @@ mod tests {
             assert!(!is_secret(k), "{k} counts as secret");
             assert!(!is_this_phone_only(k), "{k} counts as this phone only");
             let incoming = match v {
-                S::Bool(b) => V::Bool(!b),
+                // the privacy switches come only the safe way (on)
+                S::Bool(b) => V::Bool(privacy_guard(k).is_some() || !b),
                 S::Int(_) => V::Whole(if k == "first_day_of_week" { 2 } else { 1 }),
                 S::Long(_) => V::Whole(60_000),
                 _ => V::Text(if k == "date_format" {
