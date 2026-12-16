@@ -5278,6 +5278,7 @@ export component TagPicker inherits VerticalLayout {
     callback add();
     callback remove(int);
     spacing: 8px;
+    alignment: start;
     if root.chosen.length > 0: Text { text: root.chosen-label; color: PlentyTheme.quiet; font-size: 0.929rem; font-weight: 600; accessible-role: AccessibleRole.text; }
     TagChips { rows: root.chosen; removable: true; tapped(i) => { root.remove(i); } }
     TextBox {
@@ -5364,9 +5365,11 @@ export component ReaderView inherits Rectangle {
     scroller := Flickable {
         width: root.width;
         height: root.height;
+        content-width: self.width;
         content-height: body.preferred-height;
         body := VerticalLayout {
             width: scroller.width;
+            alignment: start;
             padding-left: 20px;
             padding-right: 20px;
             padding-top: 16px;
