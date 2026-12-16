@@ -204,11 +204,15 @@ export component Row inherits Rectangle {
             background: PlentyTheme.accent;
             Text { text: root.initial; color: PlentyTheme.on-accent; font-size: 1.071rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
         }
+        // overflow elide on a word-wrapped text drops Slint's "never narrower than the longest word" rule, so a long
+        // word with no spaces (a file name such as IMG_20261214_103005_BURST001_COVER.jpg) breaks where it must instead
+        // of making the whole page wider than the phone (Plenty Camera's Pixel check, 15 Dec 2026); the text is as tall
+        // as its lines, so nothing is ever elided
         VerticalLayout {
             alignment: center;
             horizontal-stretch: 1;
-            Text { text: root.label; color: root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; accessible-role: none; }
-            if root.line != "": Text { text: root.line; color: root.line-danger ? PlentyTheme.danger : PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; accessible-role: none; }
+            Text { text: root.label; color: root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; overflow: elide; accessible-role: none; }
+            if root.line != "": Text { text: root.line; color: root.line-danger ? PlentyTheme.danger : PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; overflow: elide; accessible-role: none; }
         }
         // a long value (a backup's problem) wraps within 12rem, never pushing the page wider than the screen; values
         // line up in one quiet colour (layout sheet page 5, Standard 3.1.0 §8.2)
