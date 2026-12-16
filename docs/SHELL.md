@@ -525,4 +525,28 @@ TalkBack, the labels and report PDFs through the share sheet.
 
 An app subclasses `PlentyPlaying` under its old service name (Music: `org.plentysoftware.music.player.PlaybackService`) and declares it with the `android.media.browse.MediaBrowserService` filter; `update` finds it by that filter. The player itself is the new crate `plenty-player` (plain Rust: gapless, crossfade, levelling, the equaliser, fades); decoding and the speaker come from `plenty-audio` and the shell's AAudio once Voice Recorder's pieces are released (Core 0.21.0).
 
-**Checked on the computer only (16 December 2026):** `plenty-player`'s tests (gapless joins with no gap, trimming as it streams, LAME/iTunSMPB/edit-list reading, crossfade never inside an album, the sleep fade, a 6 dB band boost measured), `media`'s events and JSON. The Java and the Android half of `media` are compiled by Plenty Music's build. Not yet on the Pixel 9a.
+**Checked on the computer only (16 December 2026):** `plenty-player`'s tests (gapless joins with no gap, trimming as it streams, LAME/iTunSMPB/edit-list reading, crossfade never inside an album, the sleep fade, a 6 dB band boost measured), `playing`'s events and JSON. The Java and the Android half of `playing` are compiled by Plenty Music's build. Not yet on the Pixel 9a.
+
+
+## Plenty Gallery's pieces (branch `gallery-core`, 16 December 2026)
+
+| Call | What it reaches | Why it isn't plain Rust |
+|---|---|---|
+| `media::list` | Every photo and video in Android's media index (`MediaStore.Files`, images and videos) as JSON; read and checked by plain Rust (`media::read_list`, tested) | The media index is Android's |
+| `media::thumbnail` | A small JPEG Android makes and keeps (`ContentResolver.loadThumbnail`, Android 10+; the old thumbnails before) | Android's thumbnail cache |
+| `media::picture` | A picture decoded by the phone (`ImageDecoder`, Android 9+; `BitmapFactory` before) to a size, upright; the pixels checked by plain Rust (`media::picture_from`, tested) | The phone's own decoders read HEIC, AVIF and the rest |
+| `media::save`, `media::scan` | A copy into Pictures or Movies through the media index (a name already there gets " (2)"); telling the index files changed | The media index is Android's |
+| `media::wallpaper` | `WallpaperManager` (home, lock or both) | Android's wallpaper service |
+| `media::free_space`, `media::unmetered` | Free room on the storage (`StatFs`); whether the connection is metered (`ConnectivityManager`) | Android's storage and network services |
+| `media::video_info`, `media::frame`, `media::trim` | A video's length, sound, turn and size, and one moment of it as a picture (`MediaMetadataRetriever`); a new MP4 from part of one, without its sound or turned (`MediaExtractor` and `MediaMuxer`: the samples copied, never encoded again, so the start moves back to the nearest key frame) | Android's media framework (the second pass, 16 December) |
+| `widget::WidgetView::photo` | A photo file on a widget, made small (`PlentyMedia.small`, `setImageViewBitmap`): Gallery's folder widget | Widgets are drawn only by Android |
+| `media::play`, `media::last_position` | A video full screen in `PlentyVideo` (Android's `VideoView` with its own controls; speed, looping, no sound, where to start) and where it stopped (-1: it couldn't be played). The app declares `org.plentysoftware.shell.PlentyVideo` in its manifest | Android's media player (family answer 48) |
+| `storage::all_files_allowed`, `storage::ask_all_files` | Whether All files access is allowed (`Environment.isExternalStorageManager`, Android 11+; the storage permission before) and Android's page to allow it | Only Java reaches Android's settings and permission checks |
+| `storage::places` | The storage places mounted now (`StorageManager.getStorageVolumes`, `StatFs`, `StorageStatsManager`) as JSON; which is an SD card or a USB drive is plain Rust (`storage::read_places`, `is_usb`, tested) | Android's storage service is Java only |
+| `storage::scan` | Tells Android's media index files changed or went (`MediaScannerConnection`) | Java only |
+| `reply::asked`, `reply::give`, `reply::cancel` | Answering another app that asked for files (`GET_CONTENT`, `PICK`, `OPEN_DOCUMENT`, `CREATE_DOCUMENT`, the ringtone picker; branch `files-core`, for Files and Gallery): the question as JSON (`PlentyReply.asked`, read by `reply::read_asked`, which types it takes is plain Rust, tested), one or more files handed back through the `PlentyFiles` provider (read, or write for a file it asked to make; the ringtone picker's extra too) with `setResult` and `finish`, or nothing. The app's manifest has the `<intent-filter>`s on its activity | `setResult` and the provider's grants are Android's |
+| `storage::open_page` | Android's storage settings (Eject safely), default apps, and "Clear temporary app files" (`StorageManager.ACTION_CLEAR_APP_CACHE`, Android 11+, needs All files access) | Android's own pages |
+| `storage::open`, `storage::install`, `storage::share` | Any file on the phone opened (VIEW or EDIT, with or without the chooser), installed (an APK) or shared, through `PlentyFiles` with the app's own `plenty_file_paths.xml` covering the phone's storage | Intents and content addresses are Java |
+
+**Checked on the computer only (16 December 2026):** `read_list` and `picture_from` (tests), the shell's Rust with
+Clippy. `PlentyMedia` and `PlentyVideo` are compiled by Check's `shell-java` job. Not yet on the Pixel 9a.
