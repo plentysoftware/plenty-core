@@ -102,4 +102,4 @@ jobs:
           gradle-version: "9.8.2"
       - name: The shell's Java and resources (lint off; the sample's own app isn't needed)
         working-directory: samples/android-sample
-        run: gradle -q -p . :shell:assembleRelease
+        run: gradle -q -p . :shell:assembleRelease :shell-camera:assembleRelease
