@@ -574,6 +574,103 @@ pub fn fetch_hop(
     read_limited(response, limits).map(|body| Hop::Page { body, content_type })
 }
 
+/// One answer of a feed check (Plenty Core, branch `news-core`, for Plenty News' polite checks, handover §8.1):
+/// the status with the headers a conditional request needs. Problem statuses are answers here, not errors, so the
+/// app can honour `Retry-After` and back off; only a failed connection is an error.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Answer {
+    /// The status (200, 304, 301, 429…).
+    pub status: u16,
+    /// `Location`, exactly as given, for a redirect (never followed here).
+    pub location: Option<String>,
+    /// The body, for a 2xx answer only.
+    pub body: Vec<u8>,
+    /// `Content-Type` ("" when not named).
+    pub content_type: String,
+    /// `ETag`, to send back as `If-None-Match`.
+    pub etag: Option<String>,
+    /// `Last-Modified`, to send back as `If-Modified-Since`.
+    pub last_modified: Option<String>,
+    /// `Retry-After` in seconds, when given as seconds.
+    pub retry_after: Option<i64>,
+}
+
+impl Answer {
+    /// A permanent move (301 or 308).
+    pub fn permanent(&self) -> bool {
+        matches!(self.status, 301 | 308)
+    }
+
+    /// 304: nothing new since the `ETag` or `Last-Modified` sent.
+    pub fn not_modified(&self) -> bool {
+        self.status == 304
+    }
+}
+
+/// `Retry-After` in seconds (`"120"`); None for the date form or anything else, so the caller waits its own time.
+///
+/// ```
+/// use plenty_sync::http::retry_after_secs;
+/// assert_eq!(retry_after_secs(" 120 "), Some(120));
+/// assert_eq!(retry_after_secs("Wed, 21 Oct 2026 07:28:00 GMT"), None);
+/// ```
+pub fn retry_after_secs(value: &str) -> Option<i64> {
+    let v = value.trim();
+    (!v.is_empty() && v.chars().all(|c| c.is_ascii_digit()))
+        .then(|| v.parse().ok())
+        .flatten()
+}
+
+/// One hop of a feed check: https, or plain http only to `plain_http_host` (Plenty News passes the feed's own host
+/// while "Feeds without a locked connection" is on, answer N1, or the home address typed by hand). Send
+/// `If-None-Match` and `If-Modified-Since` in `headers`; a 304 comes back as an answer. The same limits, racing and
+/// TLS as [`fetch_hop`].
+#[cfg(feature = "http")]
+pub fn fetch_answer(
+    url: &str,
+    limits: FetchLimits,
+    headers: &[(&str, &str)],
+    plain_http_host: Option<&str>,
+) -> Result<Answer, FetchError> {
+    let plain = url
+        .trim()
+        .get(..7)
+        .is_some_and(|s| s.eq_ignore_ascii_case("http://"));
+    let allowed = plain_http_host
+        .map(|h| {
+            h.trim()
+                .trim_start_matches('[')
+                .trim_end_matches(']')
+                .to_lowercase()
+        })
+        .filter(|h| !h.is_empty());
+    if plain && allowed.as_deref() != Some(host_of(url).as_str()) {
+        return Err(FetchError::NotHttps);
+    }
+    let response = limited_call(url.trim(), limits, headers, 0, plain)?;
+    let header = |name: &str| {
+        response
+            .headers()
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+    };
+    let mut answer = Answer {
+        status: response.status().as_u16(),
+        location: header("location"),
+        body: Vec::new(),
+        content_type: header("content-type").unwrap_or_default(),
+        etag: header("etag"),
+        last_modified: header("last-modified"),
+        retry_after: header("retry-after").and_then(|v| retry_after_secs(&v)),
+    };
+    if response.status().is_success() {
+        answer.body = read_limited(response, limits)?;
+    }
+    Ok(answer)
+}
+
 /// A redirect's `Location` made whole against the address it came from; None when it doesn't lead to https.
 ///
 /// ```

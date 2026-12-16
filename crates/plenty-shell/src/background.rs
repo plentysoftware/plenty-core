@@ -55,10 +55,48 @@ pub fn cancel(phone: &Phone, job: &str) -> Result<(), String> {
     })
 }
 
+/// What a job waits for before it runs (branch `news-core`, Plenty News handover §8.4 and §12.1 #5).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Needs {
+    /// Any network.
+    pub network: bool,
+    /// "Only on Wi-Fi": a network that isn't metered (WorkManager's `UNMETERED`).
+    pub wifi: bool,
+    /// "Only while charging".
+    pub charging: bool,
+}
+
+impl Needs {
+    /// The network type WorkManager is asked for: `UNMETERED`, `CONNECTED` or none.
+    pub fn network_type(self) -> Option<&'static str> {
+        if self.wifi {
+            Some("UNMETERED")
+        } else if self.network {
+            Some("CONNECTED")
+        } else {
+            None
+        }
+    }
+}
+
 /// Schedules `job` (replacing one of the same name). Needs a network when `network` is true.
 pub fn schedule(phone: &Phone, job: &str, when: When, network: bool) -> Result<(), String> {
+    schedule_needing(
+        phone,
+        job,
+        when,
+        Needs {
+            network,
+            ..Needs::default()
+        },
+    )
+}
+
+/// Schedules `job` (replacing one of the same name), waiting for what `needs` says: Plenty News' checks with
+/// "Only on Wi-Fi" and "Only while charging".
+pub fn schedule_needing(phone: &Phone, job: &str, when: When, needs: Needs) -> Result<(), String> {
     phone.with("background work couldn't be scheduled", |env, c| {
-        enqueue(env, c, job, when, network)
+        enqueue(env, c, job, when, needs)
     })
 }
 
@@ -67,7 +105,7 @@ fn enqueue(
     context: &JObject<'_>,
     job: &str,
     when: When,
-    network: bool,
+    needs: Needs,
 ) -> jni::errors::Result<()> {
     let c_constraints_builder = class(env, context, "androidx.work.Constraints$Builder")?;
     let c_data_builder = class(env, context, "androidx.work.Data$Builder")?;
@@ -93,17 +131,25 @@ fn enqueue(
     let data = env
         .call_method(&builder, "build", "()Landroidx/work/Data;", &[])?
         .l()?;
-    // on a network, when asked
+    // on a network (or Wi-Fi only), and charging, when asked
     let cb = env.new_object(&c_constraints_builder, "()V", &[])?;
-    if network {
-        let connected = env
-            .get_static_field(&c_network_type, "CONNECTED", "Landroidx/work/NetworkType;")?
+    if let Some(kind) = needs.network_type() {
+        let network = env
+            .get_static_field(&c_network_type, kind, "Landroidx/work/NetworkType;")?
             .l()?;
         env.call_method(
             &cb,
             "setRequiredNetworkType",
             "(Landroidx/work/NetworkType;)Landroidx/work/Constraints$Builder;",
-            &[JValue::Object(&connected)],
+            &[JValue::Object(&network)],
+        )?;
+    }
+    if needs.charging {
+        env.call_method(
+            &cb,
+            "setRequiresCharging",
+            "(Z)Landroidx/work/Constraints$Builder;",
+            &[JValue::Bool(JNI_TRUE)],
         )?;
     }
     let constraints = env
@@ -239,5 +285,19 @@ pub extern "system" fn Java_org_plentysoftware_shell_PlentyWorker_run<'a>(
         JNI_TRUE
     } else {
         JNI_FALSE
+    }
+}
+
+#[cfg(test)]
+mod needs_tests {
+    use super::Needs;
+
+    #[test]
+    fn wifi_wins_over_any_network() {
+        assert_eq!(Needs::default().network_type(), None);
+        let any = Needs { network: true, ..Needs::default() };
+        assert_eq!(any.network_type(), Some("CONNECTED"));
+        let wifi = Needs { network: true, wifi: true, charging: true };
+        assert_eq!(wifi.network_type(), Some("UNMETERED"));
     }
 }

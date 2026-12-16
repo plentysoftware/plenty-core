@@ -3,7 +3,7 @@
 //! percent-encoding, the path, the fragment and the case of the host.
 
 /// Query keys that only track people, matched without regard to case. Keys starting `utm_` go too ([`is_tracking`]).
-pub const TRACKING: [&str; 19] = [
+pub const TRACKING: [&str; 20] = [
     "fbclid",
     "gclid",
     "dclid",
@@ -23,6 +23,8 @@ pub const TRACKING: [&str; 19] = [
     "oly_enc_id",
     "vero_id",
     "wickedid",
+    // Twitter's and X's "where this link was shared from" (Plenty News handover §8.2, branch news-core)
+    "ref_src",
 ];
 
 /// Websites where `si` is a sharing tracker (elsewhere it can mean anything, so it stays).

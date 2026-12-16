@@ -4355,6 +4355,126 @@ export component SwatchPicker inherits Rectangle {
     }
 }
 
+// ThingLook's picker (branch news-core, Plenty News handover 5.24 and §8.10; plenty_ui::things holds the rules and
+// words): the preview card, 13 round colour swatches, then the 48 thing icons in 6 columns, the chosen one filled in
+// the thing's colour with its icon colour. The app hands in the colours (things::COLOURS, in order), each one's icon
+// colour (things::icon_colour) and the spoken words (things::colour_spoken, things::icon_spoken).
+export component ThingLookPicker inherits VerticalLayout {
+    in property <string> name;
+    in property <string> preview-line;
+    in property <string> colour-label: "Colour";
+    in property <string> icon-label: "Icon";
+    in property <[color]> colours;
+    in property <[color]> icon-colours;
+    in property <[string]> colour-spoken;
+    in property <[string]> icon-spoken;
+    in-out property <int> colour;
+    in-out property <int> icon;
+    callback changed();
+    out property <[image]> icons: [
+        @image-url("icons/thing-folder.svg"),
+        @image-url("icons/thing-newspaper.svg"),
+        @image-url("icons/thing-globe.svg"),
+        @image-url("icons/thing-flag.svg"),
+        @image-url("icons/thing-landmark.svg"),
+        @image-url("icons/thing-pin.svg"),
+        @image-url("icons/thing-storm.svg"),
+        @image-url("icons/thing-sun.svg"),
+        @image-url("icons/thing-flame.svg"),
+        @image-url("icons/thing-shield.svg"),
+        @image-url("icons/thing-lock.svg"),
+        @image-url("icons/thing-code.svg"),
+        @image-url("icons/thing-terminal.svg"),
+        @image-url("icons/thing-server.svg"),
+        @image-url("icons/thing-chip.svg"),
+        @image-url("icons/thing-phone.svg"),
+        @image-url("icons/thing-home.svg"),
+        @image-url("icons/thing-bolt.svg"),
+        @image-url("icons/thing-rocket.svg"),
+        @image-url("icons/thing-flask.svg"),
+        @image-url("icons/thing-bulb.svg"),
+        @image-url("icons/thing-cap.svg"),
+        @image-url("icons/thing-book.svg"),
+        @image-url("icons/thing-briefcase.svg"),
+        @image-url("icons/thing-chart.svg"),
+        @image-url("icons/thing-coin.svg"),
+        @image-url("icons/thing-bag.svg"),
+        @image-url("icons/thing-car.svg"),
+        @image-url("icons/thing-send.svg"),
+        @image-url("icons/thing-mountain.svg"),
+        @image-url("icons/thing-leaf.svg"),
+        @image-url("icons/thing-paw.svg"),
+        @image-url("icons/thing-pram.svg"),
+        @image-url("icons/thing-pulse.svg"),
+        @image-url("icons/thing-utensils.svg"),
+        @image-url("icons/thing-coffee.svg"),
+        @image-url("icons/thing-trophy.svg"),
+        @image-url("icons/thing-game.svg"),
+        @image-url("icons/thing-music.svg"),
+        @image-url("icons/thing-mic.svg"),
+        @image-url("icons/thing-video.svg"),
+        @image-url("icons/thing-tv.svg"),
+        @image-url("icons/thing-camera.svg"),
+        @image-url("icons/thing-palette.svg"),
+        @image-url("icons/thing-people.svg"),
+        @image-url("icons/thing-heart.svg"),
+        @image-url("icons/thing-star.svg"),
+        @image-url("icons/thing-feed.svg")
+    ];
+    spacing: PlentyTheme.gap;
+    Rectangle {
+        background: PlentyTheme.card;
+        border-radius: PlentyTheme.card-corner;
+        height: 72px;
+        accessible-role: AccessibleRole.text;
+        accessible-label: root.name + ", " + root.preview-line;
+        HorizontalLayout {
+            padding: 12px;
+            spacing: 12px;
+            Rectangle {
+                width: 48px;
+                height: 48px;
+                border-radius: 12px * PlentyTheme.corner;
+                background: root.colours[root.colour];
+                Image { source: root.icons[root.icon]; colorize: root.icon-colours[root.colour]; width: 26px; height: 26px; }
+            }
+            VerticalLayout {
+                alignment: center;
+                Text { text: root.name; color: PlentyTheme.text; font-size: 1.143rem; font-weight: 600; overflow: elide; }
+                Text { text: root.preview-line; color: PlentyTheme.quiet; overflow: elide; }
+            }
+        }
+    }
+    Text { text: root.colour-label; color: PlentyTheme.quiet; font-size: 0.929rem; accessible-role: AccessibleRole.text; }
+    SwatchPicker {
+        colours: root.colours;
+        spoken: root.colour-spoken;
+        chosen <=> root.colour;
+        picked(i) => { root.changed(); }
+    }
+    Text { text: root.icon-label; color: PlentyTheme.quiet; font-size: 0.929rem; accessible-role: AccessibleRole.text; }
+    grid := Rectangle {
+        property <length> cell: max(PlentyTheme.touch, (self.width - 5 * 8px) / 6);
+        property <int> across: max(1, floor((self.width + 8px) / (self.cell + 8px)));
+        height: ceil(root.icons.length / self.across) * (self.cell + 8px);
+        for ic[i] in root.icons: Rectangle {
+            x: mod(i, grid.across) * (grid.cell + 8px);
+            y: floor(i / grid.across) * (grid.cell + 8px);
+            width: grid.cell;
+            height: grid.cell;
+            border-radius: 12px * PlentyTheme.corner;
+            background: root.icon == i ? root.colours[root.colour] : PlentyTheme.card;
+            accessible-role: AccessibleRole.radio-button;
+            accessible-label: root.icon-spoken[i];
+            accessible-checkable: true;
+            accessible-checked: root.icon == i;
+            accessible-action-default => { root.icon = i; root.changed(); }
+            Image { source: ic; colorize: root.icon == i ? root.icon-colours[root.colour] : PlentyTheme.text; width: 24px; height: 24px; }
+            TouchArea { clicked => { root.icon = i; root.changed(); } }
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // The Markdown editor's pieces (branch notes-core, Plenty Notes handover 1.1.0 §5.5 and §11; Recipes and Plants
 // use the same). The rules are plain Rust in plenty_ui::markdown; these only draw.

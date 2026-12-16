@@ -22,6 +22,7 @@ pub mod days;
 pub mod feedback;
 pub mod first_open;
 pub mod folders;
+pub mod things;
 pub mod form;
 pub mod frames;
 pub mod glue;
