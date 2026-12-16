@@ -36,6 +36,19 @@ export global PlentyTheme {
     out property <int> weight: bold ? 700 : 400;
 }
 
+// The search box that has the keyboard up (window coordinates), so a tap anywhere else closes the keyboard and still
+// does what it was for, and the keyboard's Search key closes it (Plenty Refuel's Pixel check, 17 Dec 2026: an open
+// search keyboard swallowed taps until it was dismissed). SearchBar sets it; PlentyWindow acts on it.
+global PlentySearchFocus {
+    in-out property <bool> on;
+    in-out property <length> x;
+    in-out property <length> y;
+    in-out property <length> width;
+    in-out property <length> height;
+    // raised by one to close the keyboard (the keyboard's Search key)
+    in-out property <int> closes;
+}
+
 // A round icon button: the touch size, with a spoken label.
 export component IconButton inherits Rectangle {
     in property <image> icon;
@@ -78,6 +91,16 @@ export component SearchBar inherits Rectangle {
             accessible-label: root.hint;
             accessible-placeholder-text: root.hint;
             edited => { root.edited(self.text); }
+            accepted => { PlentySearchFocus.closes += 1; }
+            changed has-focus => {
+                if (self.has-focus) {
+                    PlentySearchFocus.x = root.absolute-position.x;
+                    PlentySearchFocus.y = root.absolute-position.y;
+                    PlentySearchFocus.width = root.width;
+                    PlentySearchFocus.height = root.height;
+                }
+                PlentySearchFocus.on = self.has-focus;
+            }
         }
     }
     if root.text == "": Text { x: 44px; text: root.hint; color: #ffffffcc; font-size: 1.214rem; vertical-alignment: center; height: parent.height; accessible-role: none; }
@@ -1056,7 +1079,10 @@ export component PlentyWindow inherits Window {
     }
     // the app calls this when it changes screen with Back's depth unchanged (a form saved back to its list): the text
     // box that had the focus is gone, and Back would close the app (Budget's Pixel check, 15 Dec 2026)
-    public function take-back-focus() { keys.focus(); }
+    public function take-back-focus() { keys.focus(); PlentySearchFocus.on = false; }
+    // the keyboard's Search key closes the keyboard; the window keeps the focus so Back still arrives
+    property <int> search-closes: PlentySearchFocus.closes;
+    changed search-closes => { keys.focus(); }
     keys := FocusScope {
         key-pressed(event) => {
             if ((event.text == Key.Back || event.text == Key.Escape) && root.depth > 0) {
@@ -1067,7 +1093,26 @@ export component PlentyWindow inherits Window {
         }
         Rectangle {
             background: root.see-through ? transparent : PlentyTheme.page;
-            @children
+            // while a search box has the keyboard up, a tap anywhere else first closes the keyboard (the window takes
+            // the focus back), then goes on to what was tapped (a tab, a result, the map). It watches presses before
+            // the pieces under it and never keeps one; it's off (passing everything straight on) the rest of the time
+            SwipeGestureHandler {
+                width: 100%;
+                height: 100%;
+                enabled: PlentySearchFocus.on;
+                changed pressed-position => {
+                    if (PlentySearchFocus.on
+                        && (self.pressed-position.x < PlentySearchFocus.x
+                            || self.pressed-position.x > PlentySearchFocus.x + PlentySearchFocus.width
+                            || self.pressed-position.y < PlentySearchFocus.y
+                            || self.pressed-position.y > PlentySearchFocus.y + PlentySearchFocus.height)) {
+                        keys.focus();
+                        // also when the search box went away with the focus (a screen changed under it)
+                        PlentySearchFocus.on = false;
+                    }
+                }
+                @children
+            }
         }
     }
 }

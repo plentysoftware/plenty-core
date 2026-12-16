@@ -134,6 +134,7 @@ pub fn test_app() -> App {
         home_assistant: false,
         widgets: vec![],
         bottom_bar: false,
+        export: Default::default(),
     }
 }
 

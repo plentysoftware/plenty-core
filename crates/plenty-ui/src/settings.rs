@@ -284,6 +284,28 @@ pub struct App {
     pub widgets: Vec<Row>,
     /// The app has a bottom bar (Names under the tabs shows only then).
     pub bottom_bar: bool,
+    /// What the app's export file offers, so Your data and Transfer between devices mention a password or Plenty
+    /// Connect details only when it has them. By default both (every app before Plenty Refuel).
+    pub export: Export,
+}
+
+/// What an app's export (Choose what to export, Transfer between devices) offers, for the words about it.
+/// Plenty Refuel's file has neither a password nor Plenty Connect details (its Pixel check, 17 Dec 2026).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Export {
+    /// A password can be put on the file.
+    pub password: bool,
+    /// The file carries the Plenty Connect details (only said when the app has Plenty Connect too).
+    pub connect: bool,
+}
+
+impl Default for Export {
+    fn default() -> Self {
+        Export {
+            password: true,
+            connect: true,
+        }
+    }
 }
 
 fn w(k: &str) -> String {
@@ -1169,6 +1191,17 @@ pub fn about(app: &App, licence: &str, credits: &[&str]) -> Page {
 
 /// The top of every Your data page, and its end (On this phone).
 pub fn your_data(own: Vec<Section>) -> Page {
+    your_data_offering(own, Export::default())
+}
+
+/// Your data, saying of Choose what to export only what the app's file offers.
+pub fn your_data_offering(own: Vec<Section>, export: Export) -> Page {
+    let choose_info = match (export.password, export.connect) {
+        (true, true) => "plenty_data_choose_export_info",
+        (false, true) => "plenty_core_choose_export_info_no_password",
+        (true, false) => "plenty_core_choose_export_info_no_connect",
+        (false, false) => "plenty_core_choose_export_info_plain",
+    };
     let mut sections = vec![
         section(
             None,
@@ -1181,7 +1214,7 @@ pub fn your_data(own: Vec<Section>) -> Page {
             vec![
                 Row::Action {
                     title: w("plenty_data_choose_export"),
-                    info: Some(w("plenty_data_choose_export_info")),
+                    info: Some(w(choose_info)),
                     id: "choose_export",
                     value: None,
                     danger: false,
@@ -1650,6 +1683,18 @@ impl Row {
 /// app has Plenty Connect; without it the warning doesn't mention Plenty Connect details, and a bring-in takes none
 /// (`plenty_backup::everything::offered` and `connect_after`).
 pub fn move_page(app: &str, internet: bool, connect: bool) -> Page {
+    move_page_offering(app, internet, connect, Export::default())
+}
+
+/// Transfer between devices, its warning mentioning a password or Plenty Connect details only when the app's file
+/// offers them ([`Export`]).
+pub fn move_page_offering(app: &str, internet: bool, connect: bool, export: Export) -> Page {
+    let warning = match (export.password, connect && export.connect) {
+        (true, true) => "plenty_move_warning",
+        (true, false) => "plenty_core_move_warning_no_connect",
+        (false, true) => "plenty_core_move_warning_no_password",
+        (false, false) => "plenty_core_move_warning_plain",
+    };
     let mut out = vec![
         Row::Action {
             title: w("plenty_move_save"),
@@ -1708,14 +1753,7 @@ pub fn move_page(app: &str, internet: bool, connect: bool) -> Page {
                 label: None,
                 rows: vec![
                     Row::Note {
-                        text: fill(
-                            if connect {
-                                "plenty_move_warning"
-                            } else {
-                                "plenty_core_move_warning_no_connect"
-                            },
-                            &[app],
-                        ),
+                        text: fill(warning, &[app]),
                     },
                     Row::Note {
                         text: w("plenty_move_same_version"),
@@ -2617,6 +2655,7 @@ mod tests {
             home_assistant: false,
             widgets: Vec::new(),
             bottom_bar: true,
+            export: Default::default(),
         }
     }
 
@@ -3114,6 +3153,47 @@ mod tests {
         };
         assert!(said(move_page("x", true, true)));
         assert!(!said(move_page("x", false, false)));
+        let password = |p: Page| {
+            p.sections
+                .iter()
+                .flat_map(|s| &s.rows)
+                .any(|r| matches!(r, Row::Note { text } if text.contains("password")))
+        };
+        assert!(password(move_page("x", true, true)));
+        let none = Export {
+            password: false,
+            connect: false,
+        };
+        assert!(!said(move_page_offering("x", true, true, none)));
+        assert!(!password(move_page_offering("x", true, true, none)));
+        let connect_only = Export {
+            password: false,
+            connect: true,
+        };
+        assert!(said(move_page_offering("x", true, true, connect_only)));
+        assert!(!password(move_page_offering("x", true, true, connect_only)));
+        let choose = |p: Page| {
+            p.sections
+                .iter()
+                .flat_map(|s| &s.rows)
+                .find_map(|r| match r {
+                    Row::Action {
+                        id: "choose_export",
+                        info,
+                        ..
+                    } => info.clone(),
+                    _ => None,
+                })
+                .unwrap_or_default()
+        };
+        assert_eq!(
+            choose(your_data(vec![])),
+            word("plenty_data_choose_export_info")
+        );
+        let plain = choose(your_data_offering(vec![], none));
+        assert!(!plain.contains("password") && !plain.contains("Plenty Connect"));
+        assert!(!plain.contains("plenty_"));
+        assert!(choose(your_data_offering(vec![], connect_only)).contains("Plenty Connect"));
         assert!(!move_page("x", false, false)
             .sections
             .iter()
