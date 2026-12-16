@@ -229,6 +229,12 @@ fn colours(dark: bool, black: bool) -> [&'static str; 9] {
     }
 }
 
+fn set(v: &mut Value, k: &str, x: Value) {
+    if let Some(o) = v.as_object_mut() {
+        o.insert(k.into(), x);
+    }
+}
+
 /// Our own map style on Protomaps' layers (earth, water, landuse, roads, buildings, boundaries, places), as JSON for
 /// MapLibre. `dark` follows Map style; `black` is true black.
 pub fn style(files: &Files, dark: bool, black: bool) -> String {
@@ -245,8 +251,8 @@ pub fn style(files: &Files, dark: bool, black: bool) -> String {
         );
         let l = |name: &str, kind: &str, layer: &str, paint: Value, filter: Option<Value>| {
             let mut v = json!({"id": format!("{id}-{name}"), "type": kind, "source": id, "source-layer": layer, "paint": paint});
-            if let Some(f) = filter {
-                v["filter"] = f;
+            if let (Some(f), Some(o)) = (filter, v.as_object_mut()) {
+                o.insert("filter".into(), f);
             }
             v
         };
@@ -320,8 +326,12 @@ pub fn style(files: &Files, dark: bool, black: bool) -> String {
             json!({"text-color": label, "text-halo-color": halo, "text-halo-width": 1.5}),
             None,
         );
-        roads["minzoom"] = json!(14);
-        roads["layout"] = json!({"symbol-placement": "line", "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 12});
+        set(&mut roads, "minzoom", json!(14));
+        set(
+            &mut roads,
+            "layout",
+            json!({"symbol-placement": "line", "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 12}),
+        );
         layers.push(roads);
         let mut places = l(
             "places",
@@ -330,7 +340,11 @@ pub fn style(files: &Files, dark: bool, black: bool) -> String {
             json!({"text-color": label, "text-halo-color": halo, "text-halo-width": 1.5}),
             None,
         );
-        places["layout"] = json!({"text-field": ["get", "name"], "text-font": ["Noto Sans Medium"], "text-size": ["interpolate", ["linear"], ["zoom"], 4, 11, 14, 16]});
+        set(
+            &mut places,
+            "layout",
+            json!({"text-field": ["get", "name"], "text-font": ["Noto Sans Medium"], "text-size": ["interpolate", ["linear"], ["zoom"], 4, 11, 14, 16]}),
+        );
         layers.push(places);
     }
     json!({"version": 8, "name": "Plenty", "glyphs": files.glyphs, "sources": sources, "layers": layers}).to_string()
