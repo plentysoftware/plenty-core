@@ -19,6 +19,8 @@ pub mod http;
 pub mod identity;
 pub mod link;
 pub mod live;
+/// The household's maps from Plenty Connect: countries, the map token, the source order and our style (Plenty Find).
+pub mod maptiles;
 pub mod net;
 pub mod parcels;
 pub mod phone;

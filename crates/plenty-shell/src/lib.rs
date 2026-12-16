@@ -92,6 +92,11 @@ pub mod nfc;
 /// What's playing: Android's own media session, notification, Android Auto's browsing, audio focus, Bluetooth
 /// devices and the media library (Plenty Core branch `music-core`).
 pub mod playing;
+/// The screen signals: unlocked, on and off, heard only while asked (Plenty Core branch `find-core`, Plenty Find).
+pub mod presence;
+/// Location all the time: the location foreground service, fixes at a rate, significant motion, the accelerometer
+/// and proximity alerts (Plenty Core branch `find-core`, Plenty Find).
+pub mod tracking;
 
 /// The phone's storage for a file manager: All files access, the storage places, the media index, opening and
 /// sharing any file (Plenty Files).
