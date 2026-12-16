@@ -108,9 +108,11 @@ mod tests {
             id: "t1".into(),
             delivery: false,
         };
+        // key order depends on serde_json's features across the workspace: compare as JSON
+        let v: serde_json::Value = serde_json::from_str(&o.to_json()).unwrap_or_default();
         assert_eq!(
-            o.to_json(),
-            r#"{"address":"0400","body":"hi","delivery":false,"id":"t1","sub":-1}"#
+            v,
+            serde_json::json!({"address": "0400", "body": "hi", "delivery": false, "id": "t1", "sub": -1})
         );
     }
 }
