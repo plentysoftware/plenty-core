@@ -5354,17 +5354,17 @@ export component ReaderView inherits Rectangle {
     in property <bool> serif;
     in property <int> start-at;
     in property <int> go-to;
-    out property <int> progress: scroller.viewport-height > scroller.height + 1px ? round(clamp(-scroller.viewport-y / (scroller.viewport-height - scroller.height), 0, 1) * 100) : 100;
+    out property <int> progress: scroller.content-height > scroller.height + 1px ? round(clamp(-scroller.content-y / (scroller.content-height - scroller.height), 0, 1) * 100) : 100;
     callback moved(int);
     callback link(string);
     callback picture(int);
     background: root.page;
     changed progress => { root.moved(root.progress); }
-    changed go-to => { scroller.viewport-y = -max(0px, scroller.viewport-height - scroller.height) * clamp(root.start-at, 0, 100) / 100; }
+    changed go-to => { scroller.content-y = -max(0px, scroller.content-height - scroller.height) * clamp(root.start-at, 0, 100) / 100; }
     scroller := Flickable {
         width: root.width;
         height: root.height;
-        viewport-height: body.preferred-height;
+        content-height: body.preferred-height;
         body := VerticalLayout {
             width: scroller.width;
             padding-left: 20px;
