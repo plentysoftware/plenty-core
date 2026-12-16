@@ -34,6 +34,7 @@ pub mod markdown;
 pub mod pick;
 pub mod picker;
 pub mod picture;
+pub mod privacy;
 pub mod protect;
 pub mod qr;
 pub mod quick;
