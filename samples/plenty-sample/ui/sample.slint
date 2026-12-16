@@ -1,6 +1,6 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import {  PlentyTheme, PlentyWindow, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, Waveform, PlayerCard, RoundButton, LineChart , LineChart, QuickPanel, QuickRowData, ActionCard  } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyWindow, MiniPlayer, SeekBar, PlayerControls, Pill, SliderRow, ArrangeRow, TilePalette, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, Waveform, PlayerCard, RoundButton, LineChart, QuickPanel, QuickRowData, ActionCard } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
 export { PlentyTheme, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile, ReceiptTileData, MdBlock, GroupedItem, QuickRowData }
 
@@ -9,7 +9,7 @@ export struct Thing { name: string, line: string }
 export component SampleWindow inherits PlentyWindow {
     title: "Plenty sample";
     // Back: a dialog first, then the page (Settings goes back a page at a time)
-    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 25 || root.screen == 26 || root.screen == 27 || root.screen == 28 ? 1 : 0) + (root.screen == 28 && root.cm-panel ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
+    depth: (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 25 || root.screen == 26 || root.screen == 27 || root.screen == 28 || root.screen == 29 ? 1 : 0) + (root.screen == 28 && root.cm-panel ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
     go-back => {
         if (root.menu-open) { root.menu-open = false; }
         else if (root.dialog == 8) { root.dialog = 0; root.check-answer(false); }
@@ -500,6 +500,66 @@ export component SampleWindow inherits PlentyWindow {
                     padding: 14px;
                     alignment: start;
                     ReceiptGrid { tiles: root.wr-tiles; across: root.wr-across; tapped(i) => { root.wr-tile(i); } held(i) => { root.wr-tile(i); } }
+                }
+            }
+        }
+    }
+    // Music pieces (branch `music-core`): the mini player, a full-screen player's seek bar, controls and pills, the
+    // equaliser's slider rows, Home's arrange rows and the tile palette, with made-up music
+    in-out property <bool> mu-playing;
+    in-out property <bool> mu-shuffle;
+    in-out property <int> mu-repeat;
+    in-out property <float> mu-seek: 0.35;
+    in-out property <float> mu-band: 3;
+    in-out property <bool> mu-sleep;
+    in-out property <bool> mu-pinned-on: true;
+    if root.screen == 29: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar { title: "Music pieces"; back: true; go-back => { root.screen = 1; } }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    padding: 16px;
+                    spacing: 12px;
+                    Text { text: "Plenty Music's Plenty Core pieces with made-up music. Nothing plays: the buttons only change what's drawn."; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; }
+                    MiniPlayer { title: "Golden Hour"; line: "Mira Vale · Jellyfin"; playing: root.mu-playing; progress: root.mu-seek; play-label: "Play"; pause-label: "Pause"; next-label: "Next"; open-label: "Now playing"; toggled => { root.mu-playing = !root.mu-playing; } }
+                    SeekBar { value <=> root.mu-seek; left: "1:15"; right: "3:35"; middle: "Jellyfin · FLAC · Direct play"; label: "Where in the song"; }
+                    PlayerControls {
+                        playing: root.mu-playing; shuffle: root.mu-shuffle; repeat: root.mu-repeat;
+                        play-label: "Play"; pause-label: "Pause"; next-label: "Next"; previous-label: "Previous";
+                        shuffle-label: root.mu-shuffle ? "Shuffle: on" : "Shuffle: off";
+                        repeat-label: root.mu-repeat == 0 ? "Repeat: off" : root.mu-repeat == 1 ? "Repeat: all" : "Repeat: this song";
+                        toggled => { root.mu-playing = !root.mu-playing; }
+                        shuffled => { root.mu-shuffle = !root.mu-shuffle; }
+                        repeated => { root.mu-repeat = mod(root.mu-repeat + 1, 3); }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: center;
+                        Pill { label: "Pixel Buds"; icon: @image-url("../../../crates/plenty-ui/ui/icons/speaker.svg"); has-icon: true; }
+                        Pill { label: "Lyrics"; icon: @image-url("../../../crates/plenty-ui/ui/icons/lyrics.svg"); has-icon: true; }
+                        Pill { label: "Up next"; icon: @image-url("../../../crates/plenty-ui/ui/icons/queue.svg"); has-icon: true; }
+                        Pill { spoken: "Sleep timer"; on: root.mu-sleep; icon: @image-url("../../../crates/plenty-ui/ui/icons/timer.svg"); has-icon: true; clicked => { root.mu-sleep = !root.mu-sleep; } }
+                    }
+                    Card {
+                        VerticalLayout {
+                            padding-top: 8px;
+                            padding-bottom: 8px;
+                            SliderRow { label: "1 kHz"; value-text: (root.mu-band >= 0 ? "+" : "") + round(root.mu-band) + " dB"; spoken: "1 kilohertz, " + (root.mu-band >= 0 ? "plus " : "minus ") + abs(round(root.mu-band)) + " decibels"; minimum: -12; maximum: 12; step: 1; value <=> root.mu-band; }
+                        }
+                    }
+                    Card {
+                        VerticalLayout {
+                            ArrangeRow { title: "Pinned"; line: "Albums, artists and playlists you pinned"; can-up: false; has-switch: true; on <=> root.mu-pinned-on; up-label: "Move up"; down-label: "Move down"; }
+                            ArrangeRow { title: "Low Tide Lights"; line: "Album"; has-remove: true; up-label: "Move up"; down-label: "Move down"; remove-label: "Unpin"; }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        for c[i] in TilePalette.colours: Rectangle { height: 40px; border-radius: 8px; background: c; Text { text: "Mix"; color: #FFFFFF; font-size: 0.857rem; } }
+                    }
                 }
             }
         }
