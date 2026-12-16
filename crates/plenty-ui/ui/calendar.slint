@@ -73,6 +73,8 @@ export component MonthGrid inherits Rectangle {
             if root.show-week-numbers: Rectangle { width: root.number-width; }
             for name[i] in root.weekdays: Text {
                 horizontal-stretch: 1;
+                min-width: 0px;
+                preferred-width: 0px;
                 text: name;
                 color: i == root.today-column ? PlentyTheme.text-accent : PlentyTheme.quiet;
                 font-size: 0.857rem;
@@ -99,6 +101,7 @@ export component MonthGrid inherits Rectangle {
                 property <bool> was-held;
                 horizontal-stretch: 1;
                 min-width: 0px;
+                preferred-width: 0px;
                 background: d.has-mark ? d.mark-colour.with-alpha(d.mark-muted ? 0.35 : 1.0) : (d.weekend ? root.weekend-tint : transparent);
                 border-width: root.grid-lines ? 0.5px : 0px;
                 border-color: PlentyTheme.quiet.with-alpha(0.3);
@@ -336,6 +339,7 @@ export component YearGrid inherits Rectangle {
                     accessible-label: month.spoken;
                     accessible-action-default => { root.tapped(r * 3 + c); }
                     VerticalLayout {
+                        alignment: start;
                         spacing: 2px;
                         Text { text: month.title; color: month.current ? PlentyTheme.text-accent : PlentyTheme.text; font-size: 0.929rem; font-weight: 700; accessible-role: none; }
                         HorizontalLayout {
