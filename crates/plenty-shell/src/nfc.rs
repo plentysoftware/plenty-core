@@ -55,7 +55,8 @@ pub enum Written {
 }
 
 impl Written {
-    fn from_code(c: i32) -> Written {
+    /// From the shell's number for it (0 waiting, 1 done, 2 failed).
+    pub fn from_code(c: i32) -> Written {
         match c {
             1 => Written::Done,
             2 => Written::Failed,
