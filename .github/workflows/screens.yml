@@ -59,6 +59,10 @@ jobs:
 
       - name: Build the sample (the emulator's x86_64)
         working-directory: samples/plenty-sample
+        env:
+          # whisper.cpp's plain build, as Plenty Talk's Screens: its native one asks the CPU what it has (__cpu_model),
+          # which can't be linked into the sample's shared library
+          GGML_NATIVE: "OFF"
         run: |
           export ANDROID_JAR="$ANDROID_HOME/platforms/android-36/android.jar"
           ls "$ANDROID_JAR"
