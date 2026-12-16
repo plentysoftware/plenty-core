@@ -12,7 +12,9 @@
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::AtomicBool;
+use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use plenty_sync::phone::core::{Records, Store};
 use plenty_sync::phone::folder::{DirFolder, Folder};
@@ -39,21 +41,103 @@ impl Sealer for Seal {
     }
 }
 
-/// This computer as the Wi-Fi: no service discovery, so phones find each other by the address that worked.
-struct Here;
+/// The Wi-Fi of this computer: who is advertised where (Android's network service discovery).
+type Wifi = Arc<Mutex<Vec<(String, u16)>>>;
+
+/// This computer as the Wi-Fi. Phones advertise the port they listen on and find each other by name, as on real
+/// phones, so it doesn't matter which port each got: both phones share this computer's address, and the app's
+/// port may be taken (it lies in the range Linux hands out for connections, and an earlier test's closed
+/// connection can hold it for a minute). `looked` tells the test when this phone has looked for the others: from
+/// then on it is listening and only waits to be found.
+#[derive(Default)]
+struct Here {
+    wifi: Wifi,
+    looked: Option<Sender<()>>,
+}
+
+/// An advertisement, gone when the round drops it.
+struct Advert {
+    wifi: Wifi,
+    names: Vec<String>,
+}
+impl Drop for Advert {
+    fn drop(&mut self) {
+        if let Ok(mut w) = self.wifi.lock() {
+            w.retain(|(n, _)| !self.names.contains(n));
+        }
+    }
+}
+
 impl Nearby for Here {
     fn local_address(&self) -> Option<Ipv4Addr> {
         Some(Ipv4Addr::LOCALHOST)
     }
-    fn advertise(&self, _names: &[String], _port: u16) -> Box<dyn Send> {
-        Box::new(())
+    fn advertise(&self, names: &[String], port: u16) -> Box<dyn Send> {
+        self.wifi
+            .lock()
+            .unwrap()
+            .extend(names.iter().map(|n| (n.clone(), port)));
+        Box::new(Advert {
+            wifi: self.wifi.clone(),
+            names: names.to_vec(),
+        })
     }
-    fn look(&self, _names: &[String], _wait_ms: i64) -> Vec<(String, SocketAddr)> {
-        Vec::new()
+    fn look(&self, names: &[String], _wait_ms: i64) -> Vec<(String, SocketAddr)> {
+        let found = self
+            .wifi
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(n, _)| names.contains(n))
+            .map(|(n, port)| {
+                (
+                    n.clone(),
+                    SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), *port),
+                )
+            })
+            .collect();
+        if let Some(tx) = &self.looked {
+            let _ = tx.send(());
+        }
+        found
     }
     fn allows(&self, ip: IpAddr) -> bool {
         ip.is_loopback()
     }
+}
+
+/// How long the test waits for something that should happen at once: generous, as GitHub's computers can be slow.
+const GENEROUS: Duration = Duration::from_secs(60);
+
+/// A round's time to find the other phone: generous, as the round ends as soon as they have synced.
+const ROUND_MS: i64 = 30_000;
+
+/// Both phones run a round at the same time. A starts first; B starts once A is listening and has looked for it
+/// (an event, not a wait), so B is the one that connects: to where A advertised, or to the address pairing noted.
+fn round_together<'k>(
+    ka: &Keep,
+    a: &App<'k>,
+    kb: &Keep,
+    b: &App<'k>,
+    manual: bool,
+) -> (runner::Ran, runner::Ran) {
+    let wifi = Wifi::default();
+    let (looked_tx, looked_rx) = std::sync::mpsc::channel::<()>();
+    let here_a = Here {
+        wifi: wifi.clone(),
+        looked: Some(looked_tx),
+    };
+    let here_b = Here { wifi, looked: None };
+    std::thread::scope(|s| {
+        let ta =
+            s.spawn(|| runner::run(ka, a, &here_a, &no_folder, &|| None, ROUND_MS, manual, &now));
+        looked_rx
+            .recv_timeout(GENEROUS)
+            .expect("A's round started listening");
+        let tb =
+            s.spawn(|| runner::run(kb, b, &here_b, &no_folder, &|| None, ROUND_MS, manual, &now));
+        (ta.join().unwrap(), tb.join().unwrap())
+    })
 }
 
 #[derive(Default)]
@@ -150,7 +234,7 @@ fn two_phones_pair_sync_and_unpair() {
             &ka2,
             key,
             "Alice's phone",
-            &Here,
+            &Here::default(),
             &|l| link_tx.send(l.to_string()).unwrap(),
             &|_, code| {
                 codes2.lock().unwrap().push(code.to_string());
@@ -160,16 +244,24 @@ fn two_phones_pair_sync_and_unpair() {
             &now,
         )
     });
-    let link = link_rx.recv().unwrap();
+    let link = link_rx.recv_timeout(GENEROUS).expect("A showed the code");
     assert!(matches!(
-        runner::pair_scan(&kb, "notes", "Bob", &Here, &link, &|_, _| true, &now),
+        runner::pair_scan(
+            &kb,
+            "notes",
+            "Bob",
+            &Here::default(),
+            &link,
+            &|_, _| true,
+            &now
+        ),
         Err(PairProblem::OtherApp(_))
     ));
     let got = runner::pair_scan(
         &kb,
         key,
         "Bob's phone",
-        &Here,
+        &Here::default(),
         &link,
         &|_, code| {
             codes.lock().unwrap().push(code.to_string());
@@ -206,36 +298,17 @@ fn two_phones_pair_sync_and_unpair() {
         obj(json!({"kind": "alarm", "time": "07:00", "changed": 11})),
     );
 
-    // both run a round at the same time (B listens on another port; A finds it at the address pairing noted)
-    std::thread::scope(|s| {
-        let ta = s.spawn(|| {
-            runner::run(
-                &ka,
-                &app(key, "Alice's phone", &a),
-                &Here,
-                &no_folder,
-                &|| None,
-                8_000,
-                true,
-                &now,
-            )
-        });
-        let tb = s.spawn(|| {
-            runner::run(
-                &kb,
-                &app(key, "Bob's phone", &b),
-                &Here,
-                &no_folder,
-                &|| None,
-                8_000,
-                true,
-                &now,
-            )
-        });
-        let (ra, rb) = (ta.join().unwrap(), tb.join().unwrap());
-        assert_eq!(ra.problem, None);
-        assert_eq!(rb.problem, None);
-    });
+    // both run a round at the same time (each listens where it can; B finds A where it advertised, or at the
+    // address pairing noted)
+    let (ra, rb) = round_together(
+        &ka,
+        &app(key, "Alice's phone", &a),
+        &kb,
+        &app(key, "Bob's phone", &b),
+        true,
+    );
+    assert_eq!(ra.problem, None);
+    assert_eq!(rb.problem, None);
     assert!(has(&a, "07:00"));
     assert!(has(&b, "06:30"));
     assert!(
@@ -248,34 +321,9 @@ fn two_phones_pair_sync_and_unpair() {
     // A unpairs; at the next contact B hears and forgets the pair too
     ka.remove_pair(&pa[0].id, true, now());
     assert!(ka.pairs(now()).is_empty());
-    std::thread::scope(|s| {
-        let ta = s.spawn(|| {
-            runner::run(
-                &ka,
-                &app(key, "A", &a),
-                &Here,
-                &no_folder,
-                &|| None,
-                6_000,
-                false,
-                &now,
-            )
-        });
-        let tb = s.spawn(|| {
-            runner::run(
-                &kb,
-                &app(key, "B", &b),
-                &Here,
-                &no_folder,
-                &|| None,
-                6_000,
-                false,
-                &now,
-            )
-        });
-        ta.join().unwrap();
-        tb.join().unwrap();
-    });
+    let (ra, rb) = round_together(&ka, &app(key, "A", &a), &kb, &app(key, "B", &b), false);
+    assert_eq!(ra.problem, None);
+    assert_eq!(rb.problem, None);
     assert!(kb.pairs(now()).is_empty(), "the other phone was told");
     assert!(
         ka.unpaired(now()).is_empty(),
@@ -305,7 +353,7 @@ fn two_phones_sync_through_a_locked_folder() {
     let r = runner::run(
         &ka,
         &app("clock", "A", &a),
-        &Here,
+        &Here::default(),
         &open,
         &|| None,
         1_000,
@@ -316,7 +364,7 @@ fn two_phones_sync_through_a_locked_folder() {
     let r = runner::run(
         &kb,
         &app("clock", "B", &b),
-        &Here,
+        &Here::default(),
         &open,
         &|| None,
         1_000,
@@ -341,7 +389,7 @@ fn two_phones_sync_through_a_locked_folder() {
     let r = runner::run(
         &kc,
         &app("clock", "C", &c),
-        &Here,
+        &Here::default(),
         &open,
         &|| None,
         1_000,
@@ -354,7 +402,7 @@ fn two_phones_sync_through_a_locked_folder() {
     let r = runner::run(
         &kc,
         &app("clock", "C", &c),
-        &Here,
+        &Here::default(),
         &open,
         &|| None,
         1_000,

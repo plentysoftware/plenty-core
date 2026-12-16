@@ -420,6 +420,12 @@ impl Nav {
                 self.open("move");
                 Tapped::Opened
             }
+            // Help's Plenty Software row opens plentysoftware.org itself, so no app needs a case for it (each app's
+            // own `"plenty_software"` case, where it has one, is simply never reached; the audit of 17 Dec 2026 found
+            // most apps had none, so the row did nothing)
+            Row::Action { id, .. } if *id == crate::actions::PLENTY_SOFTWARE => {
+                Tapped::Open(crate::actions::WEBSITE.to_string())
+            }
             Row::Action { id, .. } => Tapped::Action(id.to_string()),
             _ => match row.shown_row().kind {
                 Kind::Colour => Tapped::Colour,
@@ -454,6 +460,9 @@ pub enum Tapped {
     Set(String, Value),
     /// The app's (or a shared) action: do it.
     Action(String),
+    /// Open this address in the browser (the phone's `open_link`): a link row Plenty Core answers itself, such as
+    /// Help's Plenty Software row (housekeeping-core, 17 Dec 2026). Apps answer it with `Tapped::Open(url) => phone.open_link(&url)`.
+    Open(String),
     /// A colour row: show the colour picker.
     Colour,
     /// Nothing.
@@ -581,6 +590,35 @@ mod tests {
         };
         assert_eq!(nav.tap(&row), Tapped::Action("help".into()));
         assert!(nav.stack.is_empty(), "no page opened");
+    }
+
+    #[test]
+    fn the_plenty_software_row_opens_the_website_itself() {
+        let mut nav = Nav::default();
+        let main = settings::main(&crate::actions::test_app());
+        let row = main
+            .sections
+            .iter()
+            .flat_map(|s| s.rows.iter())
+            .find(|r| matches!(r.base(), Row::Action { id, .. } if *id == crate::actions::PLENTY_SOFTWARE))
+            .cloned()
+            .unwrap();
+        assert_eq!(
+            nav.tap(&row),
+            Tapped::Open("https://plentysoftware.org".into())
+        );
+        assert!(nav.stack.is_empty(), "no page opened");
+        // an app that still asks the shared rules by its id gets the same answer
+        assert_eq!(
+            crate::actions::action(
+                crate::actions::PLENTY_SOFTWARE,
+                &crate::actions::test_app(),
+                "16"
+            ),
+            Some(crate::actions::Do::Open(
+                "https://plentysoftware.org".into()
+            ))
+        );
     }
 
     #[test]
