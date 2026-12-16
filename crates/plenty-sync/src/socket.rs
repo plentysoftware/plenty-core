@@ -222,6 +222,10 @@ impl Socket {
         limits: Limits,
         deadline: Instant,
     ) -> Result<Socket, SocketError> {
+        // offline mode stops this too (crate::outside); else noted for What this app sent
+        if !crate::outside::may_go(host) {
+            return Err(SocketError::Unreachable);
+        }
         let left = deadline.saturating_duration_since(Instant::now());
         let connect = limits.connect.min(left);
         let start = Instant::now();
