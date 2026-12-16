@@ -183,6 +183,221 @@ pub fn copy(address: &str, html: &str) -> Option<Copy> {
     })
 }
 
+type Node<'a> = ego_tree::NodeRef<'a, scraper::Node>;
+
+fn md_escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        if matches!(c, '\\' | '*' | '_' | '`' | '[' | ']' | '~' | '|') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
+fn md_url(u: &str) -> String {
+    u.replace(')', "%29").replace(' ', "%20")
+}
+
+/// One node as inline Markdown.
+fn inline_node(n: Node<'_>, out: &mut String) {
+    match n.value() {
+        scraper::Node::Text(t) => {
+            let squeezed: String = t.split_whitespace().collect::<Vec<_>>().join(" ");
+            if t.starts_with(char::is_whitespace) && !out.is_empty() && !out.ends_with(' ') {
+                out.push(' ');
+            }
+            out.push_str(&md_escape(&squeezed));
+            if t.ends_with(char::is_whitespace) && !squeezed.is_empty() {
+                out.push(' ');
+            }
+        }
+        scraper::Node::Element(e) => {
+            let mut inner = String::new();
+            inline(n, &mut inner);
+            let t = inner.trim();
+            match e.name() {
+                "strong" | "b" if !t.is_empty() => out.push_str(&format!("**{t}**")),
+                "em" | "i" if !t.is_empty() => out.push_str(&format!("*{t}*")),
+                "code" if !t.is_empty() => out.push_str(&format!("`{}`", t.replace('`', "'"))),
+                "a" => match e.attr("href") {
+                    Some(h) if !t.is_empty() => out.push_str(&format!("[{t}]({})", md_url(h))),
+                    _ => out.push_str(t),
+                },
+                "br" => out.push_str("  \n"),
+                "img" => {
+                    if let Some(src) = e.attr("src") {
+                        out.push_str(&format!(
+                            "![{}]({})",
+                            md_escape(e.attr("alt").unwrap_or("")),
+                            md_url(src)
+                        ));
+                    }
+                }
+                _ => out.push_str(&inner),
+            }
+        }
+        _ => {}
+    }
+}
+
+/// A node's children as inline Markdown.
+fn inline(n: Node<'_>, out: &mut String) {
+    for c in n.children() {
+        inline_node(c, out);
+    }
+}
+
+fn is_el(n: Node<'_>, names: &[&str]) -> bool {
+    matches!(n.value(), scraper::Node::Element(e) if names.contains(&e.name()))
+}
+
+fn list_items(n: Node<'_>, ordered: bool, depth: usize, out: &mut Vec<String>) {
+    let mut number = 0u64;
+    for li in n.children().filter(|c| is_el(*c, &["li"])) {
+        let mut words = String::new();
+        let mut nested = Vec::new();
+        for c in li.children() {
+            if let scraper::Node::Element(x) = c.value() {
+                if matches!(x.name(), "ul" | "ol") {
+                    list_items(c, x.name() == "ol", depth + 1, &mut nested);
+                    continue;
+                }
+            }
+            inline_node(c, &mut words);
+        }
+        number += 1;
+        let marker = if ordered {
+            format!("{number}.")
+        } else {
+            "-".to_string()
+        };
+        out.push(format!("{}{marker} {}", "  ".repeat(depth), words.trim()));
+        out.extend(nested);
+    }
+}
+
+fn blocks(n: Node<'_>, out: &mut Vec<String>) {
+    for c in n.children() {
+        match c.value() {
+            scraper::Node::Text(t) => {
+                let t = t.split_whitespace().collect::<Vec<_>>().join(" ");
+                if !t.is_empty() {
+                    out.push(md_escape(&t));
+                }
+            }
+            scraper::Node::Element(e) => match e.name() {
+                h @ ("h1" | "h2" | "h3" | "h4" | "h5" | "h6") => {
+                    let mut s = String::new();
+                    inline(c, &mut s);
+                    let level = h
+                        .get(1..)
+                        .and_then(|x| x.parse::<usize>().ok())
+                        .unwrap_or(2);
+                    if !s.trim().is_empty() {
+                        out.push(format!("{} {}", "#".repeat(level), s.trim()));
+                    }
+                }
+                "p" | "figcaption" => {
+                    let mut s = String::new();
+                    inline(c, &mut s);
+                    if !s.trim().is_empty() {
+                        out.push(s.trim().to_string());
+                    }
+                }
+                "img" => {
+                    let mut s = String::new();
+                    inline_node(c, &mut s);
+                    if !s.is_empty() {
+                        out.push(s);
+                    }
+                }
+                "hr" => out.push("---".into()),
+                "pre" => {
+                    let text: String = scraper::ElementRef::wrap(c)
+                        .map(|r| r.text().collect())
+                        .unwrap_or_default();
+                    let fence = "`".repeat(3);
+                    out.push(format!(
+                        "{fence}\n{}\n{fence}",
+                        text.trim_end().replace(&fence, "'''")
+                    ));
+                }
+                "blockquote" => {
+                    let mut inner = Vec::new();
+                    blocks(c, &mut inner);
+                    for b in inner {
+                        out.push(
+                            b.lines()
+                                .map(|l| format!("> {l}"))
+                                .collect::<Vec<_>>()
+                                .join("\n"),
+                        );
+                    }
+                }
+                "ul" | "ol" => {
+                    let mut items = Vec::new();
+                    list_items(c, e.name() == "ol", 0, &mut items);
+                    if !items.is_empty() {
+                        out.push(items.join("\n"));
+                    }
+                }
+                "table" => {
+                    let mut rows: Vec<Vec<String>> = Vec::new();
+                    if let (Ok(tr), Some(t)) = (Selector::parse("tr"), scraper::ElementRef::wrap(c))
+                    {
+                        for r in t.select(&tr) {
+                            let cells: Vec<String> = r
+                                .children()
+                                .filter(|x| is_el(*x, &["td", "th"]))
+                                .map(|x| {
+                                    let mut s = String::new();
+                                    inline(x, &mut s);
+                                    s.trim().replace('\n', " ")
+                                })
+                                .collect();
+                            if !cells.is_empty() {
+                                rows.push(cells);
+                            }
+                        }
+                    }
+                    if let Some(first) = rows.first() {
+                        let mut t = vec![
+                            format!("| {} |", first.join(" | ")),
+                            format!("|{}", " --- |".repeat(first.len())),
+                        ];
+                        for r in rows.iter().skip(1) {
+                            t.push(format!("| {} |", r.join(" | ")));
+                        }
+                        out.push(t.join("\n"));
+                    }
+                }
+                _ => blocks(c, out),
+            },
+            _ => {}
+        }
+    }
+}
+
+/// A readable copy's cleaned HTML ([`clean_html`]) as Markdown, for Plenty Core's reader view (headings,
+/// paragraphs, lists, quotes, code, tables, links and pictures; pictures keep their addresses for the app to swap
+/// for the copies it kept).
+///
+/// ```
+/// let md = plenty_links::readable::markdown("<h2>Hi</h2><p>A <strong>bold</strong> <a href=\"https://e.com/\">link</a>.</p><ul><li>one</li><li>two</li></ul>");
+/// assert_eq!(md, "## Hi\n\nA **bold** [link](https://e.com/).\n\n- one\n- two");
+/// ```
+pub fn markdown(html: &str) -> String {
+    let doc = Html::parse_fragment(html);
+    let mut out = Vec::new();
+    blocks(*doc.root_element(), &mut out);
+    out.into_iter()
+        .filter(|b| !b.trim().is_empty())
+        .collect::<Vec<_>>()
+        .join("\n\n")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -253,6 +468,30 @@ mod tests {
                 .find("data:")
                 .is_none()
         );
+    }
+
+    #[test]
+    fn as_markdown() {
+        let md = markdown(concat!(
+            "<h1>Title</h1><p>Use a <em>short</em> lead_cable.<br>Next line</p>",
+            "<figure><img src=\"https://e.com/a.jpg\" alt=\"Stick\"><figcaption>The stick</figcaption></figure>",
+            "<blockquote><p>Quoted</p></blockquote>",
+            "<ol><li>First <code>x</code></li><li>Second<ul><li>inner</li></ul></li></ol>",
+            "<pre><code>let a = 1;\nlet b = 2;</code></pre>",
+            "<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table><hr>"
+        ));
+        assert!(
+            md.starts_with("# Title\n\nUse a *short* lead\\_cable.  \nNext line"),
+            "{md}"
+        );
+        assert!(md.contains("![Stick](https://e.com/a.jpg)"), "{md}");
+        assert!(md.contains("The stick"));
+        assert!(md.contains("> Quoted"));
+        assert!(md.contains("1. First `x`\n2. Second\n  - inner"), "{md}");
+        assert!(md.contains("```\nlet a = 1;\nlet b = 2;\n```"), "{md}");
+        assert!(md.contains("| A | B |\n| --- | --- |\n| 1 | 2 |"), "{md}");
+        assert!(md.ends_with("---"));
+        assert_eq!(markdown(""), "");
     }
 
     #[test]

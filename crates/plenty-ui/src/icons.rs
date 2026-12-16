@@ -172,6 +172,33 @@ const ICONS: &[(&str, &[u8])] = &[
     ("mic", include_bytes!("../ui/icons/mic.svg")),
     ("star", include_bytes!("../ui/icons/star.svg")),
     ("star-filled", include_bytes!("../ui/icons/star-filled.svg")),
+    // Plenty Bookmarks (handover §12.1 items 7 and 8, branch bookmarks-core): its own icons and the folder icons
+    ("inbox", include_bytes!("../ui/icons/inbox.svg")),
+    ("layers", include_bytes!("../ui/icons/layers.svg")),
+    ("rss", include_bytes!("../ui/icons/rss.svg")),
+    ("rules", include_bytes!("../ui/icons/rules.svg")),
+    ("tabs", include_bytes!("../ui/icons/tabs.svg")),
+    ("tidy", include_bytes!("../ui/icons/tidy.svg")),
+    ("type", include_bytes!("../ui/icons/type.svg")),
+    ("folder", include_bytes!("../ui/icons/folder.svg")),
+    ("tag", include_bytes!("../ui/icons/tag.svg")),
+    ("people", include_bytes!("../ui/icons/people.svg")),
+    ("page", include_bytes!("../ui/icons/page.svg")),
+    (
+        "check-circle",
+        include_bytes!("../ui/icons/check-circle.svg"),
+    ),
+    ("food", include_bytes!("../ui/icons/food.svg")),
+    ("baby", include_bytes!("../ui/icons/baby.svg")),
+    ("car", include_bytes!("../ui/icons/car.svg")),
+    ("money", include_bytes!("../ui/icons/money.svg")),
+    ("work", include_bytes!("../ui/icons/work.svg")),
+    ("travel", include_bytes!("../ui/icons/travel.svg")),
+    ("game", include_bytes!("../ui/icons/game.svg")),
+    ("music", include_bytes!("../ui/icons/music.svg")),
+    ("film", include_bytes!("../ui/icons/film.svg")),
+    ("shopping", include_bytes!("../ui/icons/shopping.svg")),
+    ("tools", include_bytes!("../ui/icons/tools.svg")),
 ];
 
 /// Icons drawn in their own colours on a Settings row, not tinted in the accent: the Plenty Software logo (0.11.1).
