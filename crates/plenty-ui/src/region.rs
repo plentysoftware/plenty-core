@@ -3,7 +3,7 @@
 //! 24-hour time and the first day of the week, and each can be changed on its own.
 //!
 //! The defaults for every region are the table the Kotlin code writes (`vectors/region/kotlin.json`), carried as
-//! it is.
+//! it is, but for the family's own fixes in `FIXED_FIRST_DAY` (Australia's week starts on Monday).
 //!
 //! ```
 //! use plenty_ui::region::{Region, Choices};
@@ -11,6 +11,7 @@
 //! assert!(r.metric());
 //! assert_eq!(r.currency(), "AUD");
 //! assert_eq!(r.date_format(), "dd/MM/yyyy");
+//! assert_eq!(r.first_day(), 2); // Monday
 //! ```
 
 use std::sync::OnceLock;
@@ -57,6 +58,11 @@ fn ok_country(c: &str) -> bool {
     c.len() == 2 && c.bytes().all(|b| b.is_ascii_uppercase())
 }
 
+/// First days of the week the family sets in place of the table's (1 = Sunday .. 7 = Saturday). The table was made
+/// on a computer whose locale data starts Australia's week on Sunday; Australia's week starts on Monday (Declan,
+/// 17 Dec 2026), so every app shows Monday first unless the phone or the person says otherwise.
+pub const FIXED_FIRST_DAY: &[(&str, i32)] = &[("AU", 2)];
+
 /// The defaults for a country (anything that isn't a country code is Australia).
 pub fn defaults_for(country: &str) -> Defaults {
     let cc = country.to_ascii_uppercase();
@@ -80,9 +86,15 @@ pub fn defaults_for(country: &str) -> Defaults {
         currency: at(row, "currency").as_str().unwrap_or("").to_string(),
         date_format: at(row, "date").as_str().unwrap_or("dd/MM/yyyy").to_string(),
         use_24_hour: at(row, "h24").as_bool().unwrap_or(cc != "US"),
-        first_day: at(row, "first_day")
-            .as_i64()
-            .and_then(|d| i32::try_from(d).ok())
+        first_day: FIXED_FIRST_DAY
+            .iter()
+            .find(|(c, _)| *c == cc)
+            .map(|(_, d)| *d)
+            .or_else(|| {
+                at(row, "first_day")
+                    .as_i64()
+                    .and_then(|d| i32::try_from(d).ok())
+            })
             .unwrap_or(2),
         decimal: ch("decimal", '.'),
         thousands: ch("thousands", ','),
@@ -445,9 +457,10 @@ mod tests {
             assert_eq!(d.metric, row["metric"].as_bool().unwrap(), "{cc}");
             assert_eq!(d.currency, row["currency"].as_str().unwrap(), "{cc}");
             assert_eq!(d.date_format, row["date"].as_str().unwrap(), "{cc}");
+            let fixed = FIXED_FIRST_DAY.iter().find(|(c, _)| c == cc);
             assert_eq!(
                 d.first_day as i64,
-                row["first_day"].as_i64().unwrap(),
+                fixed.map_or(row["first_day"].as_i64().unwrap(), |(_, d)| *d as i64),
                 "{cc}"
             );
         }
@@ -482,9 +495,29 @@ mod tests {
     }
 
     #[test]
-    fn the_phones_own_first_day_wins_over_the_table() {
-        // the Pixel's calendar starts an Australian week on Monday; the table (made on a computer) says Sunday
+    fn australias_week_starts_on_monday() {
+        // the table (made on a computer) says Sunday; the family says Monday, with or without the phone's word
         let r = Region::new(Choices::default(), "AU", None, None);
+        assert_eq!(r.first_day(), 2);
+        assert_eq!(r.defaults().first_day, 2);
+        assert_eq!(defaults_for("au").first_day, 2);
+        assert_eq!(defaults_for("zz!").first_day, 2, "no country is Australia");
+        // every other country is the table's
+        assert_eq!(defaults_for("US").first_day, 1);
+        assert_eq!(defaults_for("NZ").first_day, 2);
+        // a day chosen in Format still wins
+        let chosen = Choices {
+            week: "1".into(),
+            ..Choices::default()
+        };
+        assert_eq!(Region::new(chosen, "AU", None, None).first_day(), 1);
+    }
+
+    #[test]
+    fn the_phones_own_first_day_wins_over_the_table() {
+        let r = Region::new(Choices::default(), "AU", None, None);
+        assert_eq!(r.first_day(), 2);
+        let r = r.with_phone_first_day(Some(1));
         assert_eq!(r.first_day(), 1);
         let r = r.with_phone_first_day(Some(2));
         assert_eq!(r.first_day(), 2);
@@ -507,7 +540,7 @@ mod tests {
             7
         );
         assert_eq!(
-            Region::new(Choices::default(), "AU", None, None)
+            Region::new(Choices::default(), "US", None, None)
                 .with_phone_first_day(Some(9))
                 .first_day(),
             1
