@@ -18,7 +18,7 @@ The privacy round's shared pieces, four fixes found since 0.29.0, and two fixes 
 - **A search box's keyboard** closes when you tap anywhere else, and the tap still does what it was for (a tab, a result, the map). The keyboard's Search key closes it too.
 - **Your data and Transfer between devices** mention a password or Plenty Connect details only when the app's file offers them (`settings::App.export`). By default both, so every app reads as before.
 - **The screens check** (`tools/screens.py`) scrolls a row out from under the bottom bar before tapping it, so the tap reaches the row, not the tab over it.
-- **Checks:** the two-phones sync test no longer fails at random (the test's fault, not the sync's). The sample app's Screens build now builds as the apps do (Android 8 and up, with the C++ library whisper.cpp needs), so it gets past the link step.
+- **Checks:** the two-phones sync test no longer fails at random (the test's fault, not the sync's). The sample app's Screens build now builds as the apps do (Android 8 and up, whisper.cpp's plain build, and the C++ library it needs), so it gets past the link step.
 
 ## What each app changes when it updates to 0.30.0
 
