@@ -8,6 +8,7 @@
 //! assert!(JoinLink::parse("https://example.com").is_none());
 //! ```
 
+pub mod budget;
 pub mod calendar_bridge;
 pub mod client;
 pub mod engine;
