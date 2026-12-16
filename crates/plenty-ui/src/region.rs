@@ -58,6 +58,11 @@ fn ok_country(c: &str) -> bool {
 }
 
 /// The defaults for a country (anything that isn't a country code is Australia).
+/// Whether `country`'s food labels show kilojoules (Australia and New Zealand).
+pub fn energy_kj_in(country: &str) -> bool {
+    matches!(country.to_ascii_uppercase().as_str(), "AU" | "NZ")
+}
+
 pub fn defaults_for(country: &str) -> Defaults {
     let cc = country.to_ascii_uppercase();
     let cc = if ok_country(&cc) {
@@ -144,6 +149,8 @@ pub struct Choices {
     pub temperature: String,
     /// `plenty_format_thousands`: "" (marks between the thousands, the default) or "off" (Plenty Core 0.11.0).
     pub thousands: String,
+    /// `plenty_format_energy`: "" (as the region), "kj" or "cal" (branch `health-core`, Plenty Health).
+    pub energy: String,
 }
 
 /// The region in use.
@@ -261,6 +268,16 @@ impl Region {
             "f" => true,
             "c" => false,
             _ => self.defaults.fahrenheit,
+        }
+    }
+
+    /// Food and workout energy in kilojoules (else Calories): as chosen in Format, else as the region (kJ in
+    /// Australia and New Zealand, where labels show kJ; Cal elsewhere).
+    pub fn kilojoules(&self) -> bool {
+        match self.choices.energy.as_str() {
+            "kj" => true,
+            "cal" => false,
+            _ => energy_kj_in(self.country()),
         }
     }
 
@@ -479,6 +496,14 @@ mod tests {
         assert!(phone.use_24_hour());
         assert_eq!(defaults_for("zz!").country, "AU");
         assert_eq!(country_name("NZ"), "New Zealand");
+        // energy: kJ in Australia and New Zealand, Cal elsewhere, unless chosen
+        assert!(Region::new(Choices::default(), "AU", None, None).kilojoules());
+        assert!(!Region::new(Choices::default(), "US", None, None).kilojoules());
+        let cal = Choices {
+            energy: "cal".into(),
+            ..Choices::default()
+        };
+        assert!(!Region::new(cal, "NZ", None, None).kilojoules());
     }
 
     #[test]
