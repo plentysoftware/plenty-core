@@ -560,7 +560,8 @@ All paths are under `plenty-apps/commons/src/main/kotlin/org/plentysoftware/`.
 | `connect/ConnectProblem.kt` | `plenty-protocol::Problem` | nothing (`plenty-ui` shows it) |
 | `connect/ConnectFamily.kt`, `family/PlentyFamily.kt` | `plenty-shell` (the door's logic in Rust) | the content provider itself |
 | `connect/ConnectJoinActivity.kt`, `ConnectAutoJoinActivity.kt`, `ConnectWelcomeBack.kt` | `plenty-ui` | nothing |
-| `connect/PlentyCalendarBridge.kt`, `FamilyContacts.kt` | `plenty-shell` | the content providers |
+| `connect/PlentyCalendarBridge.kt` | `plenty-shell` | the content providers |
+| `connect/FamilyContacts.kt` | `plenty-sync::shared_contacts` | the app's private contacts (`ContactBook`) |
 | `sync/SyncCore.kt`, `SyncLedger.kt`, `PhoneSync.kt`, `FolderSync.kt`, `SyncFolderFile.kt`, `SyncCrypto.kt`, `FileRef.kt` | `plenty-sync::local` | finding the other phone (Wi-Fi, the camera) |
 | `sync/PlentySyncSource.kt`, `SettingsSource.kt` | the `SyncSource` trait, done by `plenty-store` | nothing |
 | `share/PlentyBackups.kt` | `plenty-backup` (what to keep, the file) | WorkManager, the folder picker |
