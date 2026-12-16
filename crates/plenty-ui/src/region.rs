@@ -57,12 +57,12 @@ fn ok_country(c: &str) -> bool {
     c.len() == 2 && c.bytes().all(|b| b.is_ascii_uppercase())
 }
 
-/// The defaults for a country (anything that isn't a country code is Australia).
 /// Whether `country`'s food labels show kilojoules (Australia and New Zealand).
 pub fn energy_kj_in(country: &str) -> bool {
     matches!(country.to_ascii_uppercase().as_str(), "AU" | "NZ")
 }
 
+/// The defaults for a country (anything that isn't a country code is Australia).
 pub fn defaults_for(country: &str) -> Defaults {
     let cc = country.to_ascii_uppercase();
     let cc = if ok_country(&cc) {
