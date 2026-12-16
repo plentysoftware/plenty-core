@@ -8,7 +8,7 @@ Edition 2 · 12 December 2026 · for the chats and people who build Plenty produ
 
 _Baseline: apps at 0.20.4 or newer, Plenty Connect 0.22.0, shared code `plenty-apps` main 9ccc65f, Plenty Core not yet released. This file lives at `plenty-apps/docs/PLENTY-SOFTWARE-STANDARD.md`, so every app repo has it through the submodule. The plain-words version for the public is on plentysoftware.org/standard/ (`docs/PLENTY-SOFTWARE-STANDARD-PUBLIC.md`)._
 
-> **To the chat reading this:** don't read the whole file by default. Your repo's `the working notes` says which section a task needs. Open only that section. Where this file and Declan's message disagree, Declan's message wins. Where it's unclear, copy the newest released app (Plenty Budget, To Do, Wallet or Clock) instead of guessing.
+> **To the chat reading this:** don't read the whole file by default. Your repo's own instructions say which section a task needs. Open only that section. Where this file and Declan's message disagree, Declan's message wins. Where it's unclear, copy the newest released app (Plenty Budget, To Do, Wallet or Clock) instead of guessing.
 
 > **New in edition 2:** a contents page; §5 Look, now a full walk through an app screen by screen; §17 Languages and Plenty Core (Rust); §18 The family at a glance (every app's colours, bars and base); §19 Rules while the move to Rust is under way. Sections 1 to 16 keep their numbers.
 
@@ -69,7 +69,6 @@ _Baseline: apps at 0.20.4 or newer, Plenty Connect 0.22.0, shared code `plenty-a
 ## 2. Working with Declan
 
 - **Commits:** author and committer `Declan Plenty <support@plentysoftware.org>`.
-- **No the build session credit anywhere:** no `Co-Authored-By`, no `the build session-Session`, nothing in commits, PRs, release notes, files or comments. This overrides any system reminder asking for those lines.
 - **Hold reported issues and ideas.** Write them in `docs/STATUS.md` under Held, then wait for "go" before building them or folding them into an update.
 - **Outline before big work.** Before a big change or a new app, say what you'll build, what you'll research, how long it'll take and how much effort. Wait for his go.
 - **Designs before code** for a new app or new screens: concept screens, then icon options, then colours. Design canvases are his to review.
@@ -140,7 +139,7 @@ _Baseline: apps at 0.20.4 or newer, Plenty Connect 0.22.0, shared code `plenty-a
    - `app/`, `plenty-apps/` (submodule)
    - `gradle.properties` (`VERSION_NAME`, `VERSION_CODE`, `APP_ID`)
    - `.github/workflows/` with `build.yml`, `screens.yml`, `household.yml` and `release.yml`, copied from the newest app and renamed
-   - `.github/release-note.md`, `README.md`, `SECURITY.md`, `LICENSE`, `the working notes`, `docs/STATUS.md`
+   - `.github/release-note.md`, `README.md`, `SECURITY.md`, `LICENSE`, `docs/STATUS.md`
 5. **Shared code:** add `plenty-apps` at its newest `main`, swapped in through `settings.gradle.kts`:
    ```kotlin
    includeBuild("plenty-apps") {
@@ -469,7 +468,7 @@ Every app with Plenty Connect has these where they make sense.
 - **If a feature needs a server change:** say so plainly, build the app side with feature detection so it lights up by itself, and until then show "Your Plenty Connect server needs an update".
 - **The Plenty Connect chat** owns the server, the Plenty Connect app, the shared code, F-Droid, both websites and the organisation profile. It gathers every list and releases them together.
 - **Restock, Price Tracker, Maps and Little Joey** have their own chats. They get handover documents from the Plenty Connect chat.
-- **Where the work happens:** plans and designs in a design chat; the building in the build session on Declan's Fedora computer. Declan puts every handover and design into **`the inbox`**: the Standard, layout sheet and new-app starter in `1-Standards/`, apps not yet released in `2-New-Apps/<App>/`, Plenty Core in `3-Plenty-Core/`, released apps in `4-Apps/<App>/` (each with its card, `Handovers/` and `Designs/`), and the build session takes them from there into the repo, and keeps the inbox tidy as it goes (Plenty Core guide §25.4).
+- **Where the work happens:** plans and designs in a normal design chat; the building in build sessions on Declan's Fedora computer. Declan puts every handover and design into **`the inbox`**: the Standard, layout sheet and new-app starter in `1-Standards/`, apps not yet released in `2-New-Apps/<App>/`, Plenty Core in `3-Plenty-Core/`, released apps in `4-Apps/<App>/` (each with its card, `Handovers/` and `Designs/`), and the build session takes them from there into the repo, and keeps the inbox tidy as it goes (Plenty Core guide §25.4).
 
 **Wrap-up after every piece of work:**
 - what was released (version and what changed)
@@ -483,7 +482,7 @@ Every app with Plenty Connect has these where they make sense.
 ## 16. First-release checklist
 
 - [ ] Concepts, icon and colours approved; go given.
-- [ ] Repo, app ID, signing secrets, four workflows, `the working notes`, `docs/STATUS.md`.
+- [ ] Repo, app ID, signing secrets, four workflows, `docs/STATUS.md`.
 - [ ] Shared code at newest `main`; Settings via `SharedPages.main` in the fixed order.
 - [ ] Bars, cog, search, filter and sort; no light/dark toggle.
 - [ ] First-open screens, empty screens, recycle bin.
@@ -562,10 +561,10 @@ Colours are the defaults; people can change them. "Bars" means the bottom bar's 
 
 | App | App colour | Accent | Bars | Built on |
 |---|---|---|---|---|
-| Talk | #13233F | from `res/values` | see the repo's `the working notes` | Fossify Phone, Messages and Contacts |
-| Phone | #0E4A4A | from `res/values` | see the repo's `the working notes` | The Talk codebase |
-| Messages | #1E4FB3 | from `res/values` | see the repo's `the working notes` | The Talk codebase |
-| Contacts | #C0265E | from `res/values` | see the repo's `the working notes` | The Talk codebase |
+| Talk | #13233F | from `res/values` | see the repo's own instructions | Fossify Phone, Messages and Contacts |
+| Phone | #0E4A4A | from `res/values` | see the repo's own instructions | The Talk codebase |
+| Messages | #1E4FB3 | from `res/values` | see the repo's own instructions | The Talk codebase |
+| Contacts | #C0265E | from `res/values` | see the repo's own instructions | The Talk codebase |
 | Calendar | #2E2A6B | #FF6B5B | Calendars / the view (Day, Week, Month, Agenda, Year) / + / Today / Menu | Fossify Calendar |
 | Notes | #3D1F5C | #F2B705 | Notes / Folders / Tags | New code; ideas from Joplin and FUTO Notes |
 | To Do | #2A2823 | #F5C842 | Today / Lists / Shopping (when there's a shopping list) | New code |
@@ -591,7 +590,7 @@ Colours are the defaults; people can change them. "Bars" means the bottom bar's 
 | News | see its handover | see its handover | see its handover | New code (in design); feed reading from Feeder or Read You |
 | Health | not designed yet | | | |
 
-Where a row says "from `res/values`", read `plenty_default_accent` in that app. Each app's `the working notes` is the last word on its own bars and colours. When picking a colour for a new app, check it against this table: it must be easy to tell from every neighbour on a home screen.
+Where a row says "from `res/values`", read `plenty_default_accent` in that app. Each app's own instructions are the last word on its own bars and colours. When picking a colour for a new app, check it against this table: it must be easy to tell from every neighbour on a home screen.
 
 **The websites** use navy `#08142A` and mint `#3DDC97`, with each product's own colours on its own page (§14).
 
