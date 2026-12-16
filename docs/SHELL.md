@@ -621,3 +621,36 @@ pages, `print`, `job` for long copies with progress, `files::Pick` for pickers, 
 Plenty Core's other new pieces for Little Joey: `plenty_sync::live` (the long poll on `/api/v1/live`), `plenty_model::share::{log_people, with_log}` (log only), `plenty_ui::theme::Overlay` (night look over the person's theme) and `settings::make_it_yours_with` (the app's own colour presets). The running timer's notification is the existing `notify::Notice` (`ongoing`, a `clock` counting up, three buttons).
 
 **Checked on the computer (16 December 2026):** nothing locally (the laptop builds no Core); GitHub's Check runs the Rust, clippy for Android and the Java. Not yet on the Pixel 9a.
+
+## The privacy round's pieces (branch `privacy-core`, 17 December 2026)
+
+The shared pieces of Declan's answers P1 to P4 (docs/PRIVACY-ROUND.md). Each app turns on only what fits it.
+
+| Call | Why it can't be Rust | Android |
+|---|---|---|
+| `lockscreen::set` / `shown` | Plain Rust: `notify` asks it before showing anything, so a private notification says only the app's words ("New message") and is marked `VISIBILITY_PRIVATE`. Notifications the shell's Java shows itself (reminders, beeps, Talk's messages) get the app's words from Rust: the app passes `lockscreen::shown`'s answer. | all |
+| `shield::sensitive(phone, on)` | Android's `addScreenRecordingCallback` (`PlentyShield`): while a sensitive screen is open and the screen is recorded or cast, `FLAG_SECURE` (combined in `PlentyScreen` with Hide from screenshots and `secure_while`, so none undoes another). `DETECT_SCREEN_RECORDING` is in the shell's manifest (normal, no question). | 15+ (nothing before) |
+| `shield::guard_taps(phone, on)` | `Window.setHideOverlayWindows`: other apps' overlays are hidden while an important step is on screen. A Rust screen is one surface fed from the input queue, so a view's `filterTouchesWhenObscured` never sees its taps; hiding overlays is the one way. `HIDE_OVERLAY_WINDOWS` is in the shell's manifest (normal). | 12+ |
+| `shield::private_keyboard(phone, on)` | A system property the patched Slint text box reads in `onCreateInputConnection` (`IME_FLAG_NO_PERSONALIZED_LEARNING`), then `restartInput`. Apps apply `vendor/slint-private-keyboard.patch` with `tools/slint-private-keyboard.sh "$RUNNER_TEMP/slint"` after downloading Slint (Core's Check does). | 8+ |
+| `signer::digests(phone)` | `PackageManager`'s signing certificates (`PlentySigner`, SHA-256 in Java); `plenty_privacy::genuine::verdict` decides. | all |
+| `files::copy_sensitive`, `files::clear_copied` | `ClipboardManager` (`PlentyClip`): the copy is marked `EXTRA_IS_SENSITIVE`; clearing happens only while the clipboard still holds the app's own copy (its label and time), and says `Later` when Android won't let a background app look. | all |
+| `hotspot::start` / `state` / `stop` | `WifiManager.startLocalOnlyHotspot` (`PlentyHotspot`): a link with no internet. Needs `hotspot::needed(sdk)` asked once: Nearby devices (13+) or precise location (8 to 12). | 8+ |
+| `wifi_join::join` / `state` / `leave` | `WifiNetworkSpecifier` with `requestNetwork` (`PlentyWifiJoin`); Android asks the person itself. While joined the process is bound to the link (`bindProcessToNetwork`), so the send reaches the other phone. | 10+ |
+| `bluetooth::listen` / `connect` / `state` / `stop`, `bluetooth::Stream` | Bluetooth LE: an L2CAP channel announced with the QR code's token (`PlentyBluetooth`), as Android no longer tells an app its own Bluetooth address. `Stream` is `Read + Write` over JNI. Needs `bluetooth::needed(sdk)` asked once. | 10+ |
+
+**What an app adds to its own manifest** (only an app that sends to a device nearby without shared Wi-Fi):
+
+```xml
+<uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+<uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+<uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+<uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation" />
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="32" />
+<uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+<uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+<uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+<uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+```
+
+**Checked (17 December 2026):** the pure parts' tests and the Java compile in GitHub's Check. Not yet on the Pixel 9a: the hotspot, joining, Bluetooth (and its real speed, which may move the 500 MB limit), recording, and the private keyboard with Gboard.

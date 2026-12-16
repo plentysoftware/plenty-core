@@ -4,8 +4,8 @@
 //! code), then Bluetooth, up to 500 MB, with a warning every time. The same encryption and 6-digit check whichever
 //! way. The shell makes the links (`hotspot`, `wifi_join`, `bluetooth`); these are the rules and the codes.
 //!
-//! - The pairing code gains two optional parts (`w=1`: this phone can make a private Wi-Fi link; `b=`: its
-//!   Bluetooth address). Older Plenty apps ignore parts they don't know, so they still read new codes and stay on
+//! - The pairing code gains two optional parts (`w=1`: this phone can make a private Wi-Fi link; `b=`: the token
+//!   its Bluetooth announcement carries, 12 hex digits, as Android no longer tells an app its own Bluetooth address). Older Plenty apps ignore parts they don't know, so they still read new codes and stay on
 //!   Wi-Fi only.
 //! - A private Wi-Fi link's own code ([`HotspotCode`]) carries the link's name and password, for the other phone to
 //!   join without typing.
@@ -58,22 +58,46 @@ pub fn bluetooth_minutes(bytes: u64) -> (u64, u64) {
 pub struct Extras {
     /// It can make a private Wi-Fi link (Android 8 or newer, Wi-Fi on).
     pub private_wifi: bool,
-    /// Its Bluetooth address ("AA:BB:CC:DD:EE:FF"), when Bluetooth is on.
+    /// The token its Bluetooth announcement carries (12 hex digits, 6 bytes; the shell's `bluetooth::listen`), when
+    /// Bluetooth is on.
     pub bluetooth: Option<String>,
 }
 
 fn bt_ok(a: &str) -> bool {
-    a.len() == 17
-        && a.split(':').count() == 6
-        && a.split(':')
-            .all(|p| p.len() == 2 && p.bytes().all(|b| b.is_ascii_hexdigit()))
+    a.len() == 12 && a.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// A Bluetooth token as its 6 bytes (None when it isn't 12 hex digits).
+///
+/// ```
+/// assert_eq!(plenty_sync::ways::token_bytes("a0b1c2d3e4f5"), Some([0xa0, 0xb1, 0xc2, 0xd3, 0xe4, 0xf5]));
+/// assert_eq!(plenty_sync::ways::token_bytes("xyz"), None);
+/// ```
+pub fn token_bytes(token: &str) -> Option<[u8; 6]> {
+    if !bt_ok(token) {
+        return None;
+    }
+    let mut out = [0u8; 6];
+    for (i, o) in out.iter_mut().enumerate() {
+        *o = u8::from_str_radix(token.get(i * 2..i * 2 + 2)?, 16).ok()?;
+    }
+    Some(out)
+}
+
+/// A token from 6 random bytes, as 12 hex digits.
+///
+/// ```
+/// assert_eq!(plenty_sync::ways::token_of([0xa0, 0xb1, 0xc2, 0xd3, 0xe4, 0xf5]), "a0b1c2d3e4f5");
+/// ```
+pub fn token_of(bytes: [u8; 6]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// A pairing code's text with `extras` added (the code itself is `phone::wire::PairOffer::link`).
 ///
 /// ```
 /// use plenty_sync::ways::{with_extras, extras_of, Extras};
-/// let e = Extras { private_wifi: true, bluetooth: Some("A0:B1:C2:D3:E4:F5".into()) };
+/// let e = Extras { private_wifi: true, bluetooth: Some("a0b1c2d3e4f5".into()) };
 /// let link = with_extras("plentypair://v1?h=192.168.1.5:4000&s=x", &e);
 /// assert_eq!(extras_of(&link), e);
 /// assert_eq!(extras_of("plentypair://v1?h=192.168.1.5:4000&s=x"), Extras::default());
@@ -85,7 +109,7 @@ pub fn with_extras(link: &str, extras: &Extras) -> String {
     }
     if let Some(b) = extras.bluetooth.as_deref().filter(|b| bt_ok(b)) {
         out.push_str("&b=");
-        out.push_str(&b.replace(':', "%3A"));
+        out.push_str(&b.to_ascii_lowercase());
     }
     out
 }
@@ -98,10 +122,7 @@ pub fn extras_of(link: &str) -> Extras {
         match part.split_once('=') {
             Some(("w", "1")) => e.private_wifi = true,
             Some(("b", v)) => {
-                let v = v
-                    .replace("%3A", ":")
-                    .replace("%3a", ":")
-                    .to_ascii_uppercase();
+                let v = v.to_ascii_lowercase();
                 if bt_ok(&v) {
                     e.bluetooth = Some(v);
                 }
