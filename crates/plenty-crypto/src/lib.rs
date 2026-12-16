@@ -11,6 +11,7 @@
 pub mod applock;
 pub mod atrest;
 pub mod boxv1;
+pub mod container;
 pub mod encoding;
 mod error;
 pub mod folder;
