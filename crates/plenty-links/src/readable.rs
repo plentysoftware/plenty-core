@@ -197,7 +197,9 @@ fn md_escape(s: &str) -> String {
 }
 
 fn md_url(u: &str) -> String {
-    u.replace('(', "%28").replace(')', "%29").replace(' ', "%20")
+    u.replace('(', "%28")
+        .replace(')', "%29")
+        .replace(' ', "%20")
 }
 
 /// One node as inline Markdown.
