@@ -64,7 +64,6 @@ import androidx.camera.core.Preview;
 import androidx.camera.core.ResolutionInfo;
 import androidx.camera.core.SurfaceOrientedMeteringPointFactory;
 import androidx.camera.core.SurfaceRequest;
-import androidx.camera.core.SessionConfig;
 import androidx.camera.core.DisplayOrientedMeteringPointFactory;
 import androidx.camera.core.UseCase;
 import androidx.camera.core.resolutionselector.AspectRatioStrategy;
@@ -137,8 +136,6 @@ public final class PlentyCamera {
     private static Activity viewOf;
     /** Timings (tag PlentyCamTime, milliseconds only): the shutter, the camera binding, for measuring speed. */
     private static final String TIME = "PlentyCamTime";
-    /** What's bound now: the camera (facing and extension), so a new tab or mode on the same camera only swaps the use cases. */
-    private static String boundKey;
     /** The tag the live picture's measurements are logged under (sizes only, nothing personal). */
     private static final String LAYOUT = "PlentyCamLayout";
     // what CameraX said of the picture: the buffer's size and how far it's turned for the screen
@@ -433,16 +430,15 @@ public final class PlentyCamera {
                 wantFrames = false;
                 frame = null;
             }
-            String key = (front ? "front" : "back") + mode;
             try {
-                camera = bindAll(selector, key, use);
+                camera = bindAll(selector, use);
             } catch (Throwable tooMany) {
                 // some phones can't run the frames beside a photo or a video: the picture matters more
                 if (analysis == null || "lapse".equals(what)) throw tooMany;
                 use.remove(analysis);
                 analysis = null;
                 wantFrames = false;
-                camera = bindAll(selector, key, use);
+                camera = bindAll(selector, use);
                 tell("frames-off");
             }
             opened();
@@ -452,23 +448,13 @@ public final class PlentyCamera {
     }
 
     /**
-     * Binds the use cases. On the same camera as before (a new tab or mode) they're swapped in one step, as a
-     * SessionConfig, so the camera itself stays open (measured: closing and opening it again took about 150 ms of
-     * every tab change); a different camera, or a phone where that can't be done, unbinds everything first.
+     * Binds the use cases, the view staying where it is (a new tab or mode keeps showing the last picture until the
+     * new one comes, instead of going black). Swapping them as one SessionConfig was tried and measured: CameraX
+     * still closed and opened the camera, so it gained nothing (0.43 to 0.49 s a tab either way) and it's not used.
      */
-    private static Camera bindAll(CameraSelector selector, String key, List<UseCase> use) {
-        if (!key.equals(boundKey)) {
-            provider.unbindAll();
-        }
-        boundKey = null;
-        Camera c;
-        try {
-            c = provider.bindToLifecycle(owner, selector, new SessionConfig(use));
-        } catch (Throwable notThisWay) {
-            provider.unbindAll();
-            c = provider.bindToLifecycle(owner, selector, use.toArray(new UseCase[0]));
-        }
-        boundKey = key;
+    private static Camera bindAll(CameraSelector selector, List<UseCase> use) {
+        provider.unbindAll();
+        Camera c = provider.bindToLifecycle(owner, selector, use.toArray(new UseCase[0]));
         Log.i(TIME, "bound " + using + " in " + (SystemClock.uptimeMillis() - bindStarted) + " ms");
         return c;
     }
@@ -515,7 +501,6 @@ public final class PlentyCamera {
             }
             HighSpeedVideoSessionConfig session = new HighSpeedVideoSessionConfig(video, preview, pick, true);
             provider.unbindAll();
-            boundKey = null;
             camera = provider.bindToLifecycle(owner, selector, session);
             opened();
         } catch (Throwable t) {
@@ -729,6 +714,17 @@ public final class PlentyCamera {
         }
     }
 
+    /** The photo's flash, as soon as it's chosen ("auto", "on", "off", "torch"), so the next photo needn't wait. */
+    public static void flash(String f) {
+        try {
+            ImageCapture c = capture;
+            int fm = flashMode(f);
+            if (c != null && c.getFlashMode() != fm) c.setFlashMode(fm);
+        } catch (Throwable ignored) {
+            // set again at the photo
+        }
+    }
+
     /** Moves the picture (the shape changed, or the screen turned). */
     public static void place(Activity a, int x, int y, int w, int h) {
         a.runOnUiThread(() -> placeNow(x, y, w, h));
@@ -743,8 +739,7 @@ public final class PlentyCamera {
                 if (lapseOn) stopLapse();
                 torch(false);
                 if (provider != null) provider.unbindAll();
-                boundKey = null;
-                camera = null;
+                    camera = null;
                 capture = null;
                 video = null;
                 analysis = null;

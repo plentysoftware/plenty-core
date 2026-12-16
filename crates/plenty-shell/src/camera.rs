@@ -605,6 +605,22 @@ mod android {
         )
     }
 
+    /// The photo's flash (`auto`, `on`, `off`, `torch`), given to the camera as soon as it's chosen, so the shutter
+    /// doesn't wait for it (Plenty Camera 0.21.1: 0.3 s on the first photo after a change).
+    pub fn flash(phone: &Phone, mode: &str) -> Result<(), String> {
+        phone.with("the flash couldn't change", |env, c| {
+            let cls = class(env, c, CAMERA)?;
+            let m = env.new_string(mode)?;
+            env.call_static_method(
+                &cls,
+                "flash",
+                "(Ljava/lang/String;)V",
+                &[JValue::Object(&m)],
+            )?;
+            Ok(())
+        })
+    }
+
     /// The zoom ratio.
     pub fn zoom(phone: &Phone, ratio: f32) -> Result<(), String> {
         plain_call(
