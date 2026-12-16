@@ -59,6 +59,9 @@ pub mod screen;
 /// The light sensor while a screen asks for it (Plants' light meter).
 pub mod sensor;
 
+/// The phone's own step counter (Health on Android 8 to 13): the count since the phone started, read from any thread.
+pub mod steps;
+
 /// Rough location, once, while the app is open (the choosing is plain Rust; the asking is Android's).
 pub mod location;
 
