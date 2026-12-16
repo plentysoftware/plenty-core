@@ -836,6 +836,60 @@ pub fn copy_text(phone: &Phone, label: &str, text: &str) -> Result<(), String> {
     })
 }
 
+/// Copies something sensitive (a code, a password, a card number): marked so Android's own preview and keyboards
+/// don't show it (the privacy round). Start a `plenty_privacy::clipboard::ClipTimer` after, and call
+/// [`clear_copied`] when it's due.
+pub fn copy_sensitive(phone: &Phone, label: &str, text: &str) -> Result<(), String> {
+    let ok = phone.with("it couldn't be copied", |env, c| {
+        let cls = crate::phone::class(env, c, "org.plentysoftware.shell.PlentyClip")?;
+        let (l, t) = (env.new_string(label)?, env.new_string(text)?);
+        env.call_static_method(
+            &cls,
+            "copySensitive",
+            "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Z",
+            &[JValue::Object(c), JValue::Object(&l), JValue::Object(&t)],
+        )?
+        .z()
+    })?;
+    if ok {
+        Ok(())
+    } else {
+        Err("it couldn't be copied".into())
+    }
+}
+
+/// What [`clear_copied`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cleared {
+    /// The app's copy was cleared.
+    Yes,
+    /// Something else is on the clipboard now: left alone (the timer can stop).
+    NotOurs,
+    /// Android didn't let the app look (it's in the background): try again when it's in front.
+    Later,
+}
+
+/// Clears the clipboard if it still holds what [`copy_sensitive`] put there.
+pub fn clear_copied(phone: &Phone) -> Cleared {
+    let n = phone
+        .with("the clipboard couldn't be cleared", |env, c| {
+            let cls = crate::phone::class(env, c, "org.plentysoftware.shell.PlentyClip")?;
+            env.call_static_method(
+                &cls,
+                "clearCopied",
+                "(Landroid/content/Context;)I",
+                &[JValue::Object(c)],
+            )?
+            .i()
+        })
+        .unwrap_or(-1);
+    match n {
+        1 => Cleared::Yes,
+        0 => Cleared::NotOurs,
+        _ => Cleared::Later,
+    }
+}
+
 /// What's on the clipboard, as text (Paste), or None. Android 12 and later show their own "pasted from" note.
 pub fn paste_text(phone: &Phone) -> Option<String> {
     phone

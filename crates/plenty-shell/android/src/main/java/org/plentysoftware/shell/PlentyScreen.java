@@ -68,11 +68,27 @@ public final class PlentyScreen {
         return screenOffs;
     }
 
+    /** What Rust last asked for (Hide from screenshots, or a screen held out of them). */
+    private static volatile boolean asked;
+    /** A sensitive screen is open while the screen is shared or recorded (PlentyShield). */
+    private static volatile boolean shielded;
+
     public static void secure(final Activity a, final boolean on) {
+        asked = on;
+        apply(a);
+    }
+
+    /** PlentyShield's half: kept apart from Rust's own ask, so neither undoes the other. */
+    static void shield(final Activity a, final boolean on) {
+        shielded = on;
+        apply(a);
+    }
+
+    private static void apply(final Activity a) {
         a.runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                if (on) a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                if (asked || shielded) a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
                 else a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
             }
         });
