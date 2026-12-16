@@ -31,6 +31,7 @@ pub mod list_pick;
 pub mod lock;
 pub mod map;
 pub mod markdown;
+pub mod people;
 pub mod pick;
 pub mod picker;
 pub mod picture;
