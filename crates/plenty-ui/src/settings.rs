@@ -513,6 +513,21 @@ fn choice(
     }
 }
 
+/// Whether an app's Widgets rows offer a home-screen widget: any action row that isn't about the Quick Settings tile
+/// (an id with `tile` in it). A tile's row and the shortcuts note alone have no widget, so no Widget style.
+///
+/// ```
+/// use plenty_ui::settings::{has_home_widget, make};
+/// let tile = make::action("Add the Quick Settings tile", None, "add_tile", None, false);
+/// let note = make::note("Hold the Camera icon for Record video and Scan");
+/// assert!(!has_home_widget(&[tile.clone(), note]));
+/// assert!(has_home_widget(&[make::action("Add the widget", None, "add_widget", None, false), tile]));
+/// ```
+pub fn has_home_widget(rows: &[Row]) -> bool {
+    rows.iter()
+        .any(|r| matches!(r.base(), Row::Action { id, .. } if !id.contains("tile")))
+}
+
 /// Make it yours (the Standard 2.4.0 and the layout sheet): the preview; Widgets (the app's own rows and Widget style)
 /// when it has any; Theme (Light, Dark, True black; Follow phone only while it's the choice carried over); App colour,
 /// Accent and Same colours in every Plenty app; then Style, Corners and Spacing (kept: a rewrite loses nothing), and
@@ -522,17 +537,21 @@ pub fn make_it_yours(c: &Choices, app: &App, bar: u32, accent: u32) -> Page {
     let mut sections = vec![section(None, vec![Row::Preview])];
     if !app.widgets.is_empty() {
         let mut rows = app.widgets.clone();
-        rows.push(Row::Choice {
-            title: w("plenty_core_widget_style"),
-            info: Some(w("plenty_core_widget_style_info")),
-            key: "plenty_widget_style",
-            options: vec![
-                (Value::Int(0), w("plenty_core_widget_match")),
-                (Value::Int(1), w("plenty_theme_light")),
-                (Value::Int(2), w("plenty_theme_dark")),
-            ],
-            chosen: Value::Int(i64::from(c.widget_style)),
-        });
+        // Widget style only for a home-screen widget: a Quick Settings tile and shortcuts alone (Plenty Camera)
+        // show the Widgets section without it (Camera handover §12 #4)
+        if has_home_widget(&app.widgets) {
+            rows.push(Row::Choice {
+                title: w("plenty_core_widget_style"),
+                info: Some(w("plenty_core_widget_style_info")),
+                key: "plenty_widget_style",
+                options: vec![
+                    (Value::Int(0), w("plenty_core_widget_match")),
+                    (Value::Int(1), w("plenty_theme_light")),
+                    (Value::Int(2), w("plenty_theme_dark")),
+                ],
+                chosen: Value::Int(i64::from(c.widget_style)),
+            });
+        }
         sections.push(Section {
             label: Some(w("plenty_core_widgets")),
             rows,

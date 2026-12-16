@@ -21,6 +21,7 @@ plenty-model = { path = "../../crates/plenty-model" }
 plenty-backup = { path = "../../crates/plenty-backup" }
 plenty-pdf = { path = "../../crates/plenty-pdf" }
 plenty-web = { path = "../../crates/plenty-web" }
+plenty-codes = { path = "../../crates/plenty-codes" }
 plenty-audio = { path = "../../crates/plenty-audio", features = ["mp3"] }
 plenty-transcribe = { path = "../../crates/plenty-transcribe", features = ["whisper"] }
 serde_json = "1"
