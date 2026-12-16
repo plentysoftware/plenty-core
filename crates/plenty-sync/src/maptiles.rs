@@ -2,7 +2,7 @@
 //! Plenty Refuel waits for it too; Declan's Q59: never OpenStreetMap's own tiles). A server with `maps-tiles` keeps
 //! one Protomaps file per country (`<code>.pmtiles`), added when anyone in the household is there and kept up to date
 //! by the server. The phone asks for the list with a signed call, which also gives a day-long map token: MapLibre
-//! can't sign each tile request, so the files, fonts and style are served under `/maps/t/<token>/`, which only works
+//! can't sign each tile request, so the files, fonts and style are served under `/api/v1/maps/t/<token>/`, which only works
 //! for a joined phone's token and ends by itself.
 //!
 //! The map's sources, in order: a country copy on this phone, the server's, then OpenFreeMap when the person allows
@@ -57,7 +57,7 @@ pub struct Country {
 pub struct Maps {
     /// Every country the server has or is getting.
     pub countries: Vec<Country>,
-    /// The map token (for `/maps/t/<token>/`).
+    /// The map token (for `/api/v1/maps/t/<token>/`).
     pub token: String,
     /// When the token ends (ms).
     pub expires: i64,
@@ -188,16 +188,16 @@ pub fn choose(phone_copy: bool, server_ready: bool, openfreemap_allowed: bool) -
 /// Where the map files are: `pmtiles://` addresses, one per country.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Files {
-    /// `pmtiles://file:///…/AU.pmtiles` or `pmtiles://https://server/maps/t/<token>/AU.pmtiles`.
+    /// `pmtiles://file:///…/AU.pmtiles` or `pmtiles://https://server/api/v1/maps/t/<token>/AU.pmtiles`.
     pub tiles: Vec<String>,
-    /// Fonts: `https://server/maps/t/<token>/fonts/{fontstack}/{range}.pbf`.
+    /// Fonts: `https://server/api/v1/maps/t/<token>/fonts/{fontstack}/{range}.pbf`.
     pub glyphs: String,
 }
 
 /// The server's files for the ready countries (`base` is the server's address, `https://home.example:8443`).
 pub fn server_files(base: &str, maps: &Maps) -> Files {
     let base = base.trim_end_matches('/');
-    let root = format!("{base}/maps/t/{}", maps.token);
+    let root = format!("{base}/api/v1/maps/t/{}", maps.token);
     Files {
         tiles: maps
             .countries
@@ -400,16 +400,16 @@ mod tests {
         let f = server_files("https://home.example:8443/", &m);
         assert_eq!(
             f.tiles,
-            vec!["pmtiles://https://home.example:8443/maps/t/t1/AU.pmtiles".to_string()]
+            vec!["pmtiles://https://home.example:8443/api/v1/maps/t/t1/AU.pmtiles".to_string()]
         );
         assert!(f
             .glyphs
-            .ends_with("/maps/t/t1/fonts/{fontstack}/{range}.pbf"));
+            .ends_with("/api/v1/maps/t/t1/fonts/{fontstack}/{range}.pbf"));
         let s: Value = serde_json::from_str(&style(&f, true, false)).unwrap();
         assert_eq!(s["version"], 8);
         assert_eq!(
             s["sources"]["c0"]["url"],
-            "pmtiles://https://home.example:8443/maps/t/t1/AU.pmtiles"
+            "pmtiles://https://home.example:8443/api/v1/maps/t/t1/AU.pmtiles"
         );
         assert!(s["layers"].as_array().unwrap().len() > 8);
         assert!(!style(&f, false, false).contains("tile.openstreetmap.org"));
