@@ -41,6 +41,10 @@ pub const COLLECTIONS: &[(&str, &str)] = &[
         "pricetracker",
         "Prices being watched, price history and Price Tracker settings",
     ),
+    (
+        "bookmarks",
+        "Links, folders, the reading list, page copies and Rules",
+    ),
 ];
 
 /// Collections that can only ever be their owner's.
