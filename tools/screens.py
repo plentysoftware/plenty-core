@@ -204,8 +204,6 @@ DIALOG_BUTTONS = {"Cancel", "OK", "Done", "Close", "Not now", "It doesn't", "No,
 FIRST_OPEN = ("Let's start", "I agree, carry on", "Start fresh", "Not now", "Sticky note", "Got it", "Done", "OK", "Next")
 # a first open's last button named for the app ("Start using Little Joey")
 FIRST_OPEN_LAST = re.compile(r"^Start using ")
-# a first open's last step that's a form ("Step 2 of 2", Refuel's Your car): its Save finishes it
-LAST_STEP = re.compile(r"^Step (\d+) of \1$")
 
 
 def first_open(mode):
@@ -222,7 +220,9 @@ def first_open(mode):
         go = next((here[c] for c in FIRST_OPEN if c in here), None)
         if go is None:
             go = next((v for k, v in here.items() if FIRST_OPEN_LAST.match(k)), None)
-        if go is None and "Save" in here and any(LAST_STEP.match(label(n)) for n in nodes(root)):
+        # a first open whose last step is a form (Refuel's Your car, Step 2 of 2): once into first open, its Save
+        # finishes it
+        if go is None and i > 0 and "Save" in here:
             go = here["Save"]
         if go is None:
             return
