@@ -43,6 +43,10 @@ const ICONS: &[(&str, &[u8])] = &[
     ("feedback", include_bytes!("../ui/icons/feedback.svg")),
     ("file", include_bytes!("../ui/icons/file.svg")),
     ("filter", include_bytes!("../ui/icons/filter.svg")),
+    ("flash-always", include_bytes!("../ui/icons/flash-always.svg")),
+    ("flash-auto", include_bytes!("../ui/icons/flash-auto.svg")),
+    ("flash-off", include_bytes!("../ui/icons/flash-off.svg")),
+    ("flash-photo", include_bytes!("../ui/icons/flash-photo.svg")),
     ("format", include_bytes!("../ui/icons/format.svg")),
     (
         "format-attach",

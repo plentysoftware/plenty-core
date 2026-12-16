@@ -885,6 +885,18 @@ pub fn paste_text(phone: &Phone) -> Option<String> {
 
 /// A small tap you can feel (a key pressed), as Android's own keyboard does. Needs `android.permission.VIBRATE`.
 pub fn tick(phone: &Phone) {
+    feel(phone, 2);
+}
+
+/// A short, firm click you can feel (a photo taken: Plenty Camera's shutter), stronger than [`tick`]. Needs
+/// `android.permission.VIBRATE`.
+pub fn click(phone: &Phone) {
+    feel(phone, 0);
+}
+
+/// One of Android's own short vibrations (`VibrationEffect` 2 = tick, 0 = click) from Android 10; before it, a short
+/// buzz (20 ms at the phone's own strength).
+fn feel(phone: &Phone, predefined: i32) {
     let modern = crate::phone::sdk(phone) >= 29;
     let _ = phone.with("the tap couldn't be felt", |env, c| {
         let name = env.new_string("vibrator")?;
@@ -899,13 +911,12 @@ pub fn tick(phone: &Phone) {
         if v.is_null() {
             return Ok(());
         }
-        // VibrationEffect.EFFECT_TICK from Android 10; before it, a short buzz (20 ms at the phone's own strength)
         let effect = if modern {
             env.call_static_method(
                 "android/os/VibrationEffect",
                 "createPredefined",
                 "(I)Landroid/os/VibrationEffect;",
-                &[JValue::Int(2)],
+                &[JValue::Int(predefined)],
             )?
             .l()?
         } else {
