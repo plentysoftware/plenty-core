@@ -342,6 +342,14 @@ impl State {
                             icon: None,
                         },
                         settings::Row::Action {
+                            title: "Voice Recorder pieces".into(),
+                            info: None,
+                            id: "sample_recorder",
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
+                        settings::Row::Action {
                             title: "Notes pieces".into(),
                             info: None,
                             id: "sample_notes",

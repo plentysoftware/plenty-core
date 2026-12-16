@@ -1,0 +1,22 @@
+[package]
+name = "plenty-audio"
+description = "Sound for every Plenty app, on the computer and the phone alike: WAV (written as it goes, repaired after a crash), our own FLAC encoder, MP3 with LAME (feature `mp3`), reading WAV, FLAC, MP3, AAC and MP4 with symphonia, 16 kHz mono for transcription, cutting speech at pauses, waveform bars, skipping silence, our own time-stretch with the pitch kept, and trimming or cutting a part out as the sound streams."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[features]
+default = []
+# MP3 with LAME (LGPL-3.0, C, built from source): Plenty Voice Recorder
+mp3 = ["dep:mp3lame-encoder"]
+
+[dependencies]
+thiserror = "2"
+md-5 = "0.10"
+symphonia = { version = "0.6", default-features = false, features = ["wav", "pcm", "flac", "mp3", "aac", "isomp4"] }
+mp3lame-encoder = { version = "0.3", optional = true }
+
+[lints]
+workspace = true

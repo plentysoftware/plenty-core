@@ -1,11 +1,11 @@
-# Plenty Core 0.20.0 (beta)
+# Plenty Core 0.22.0 (beta)
 
-Plenty Plants' pieces, shared by the family.
+Plenty Gallery's pieces, shared by the family.
 
-- **Recognising things in pictures on the phone** (plenty-ml, a new crate): an image classifier on the rten runtime, with the model pinned by SHA-256 and photos shrunk exactly as the model was trained. First used by Plants to identify plants.
-- **Readings over time** (`chart::over_time`, LineChart): fitted to the width, and read aloud reading by reading.
-- **Switch to with homes:** ModePicker tiles take a second line, with a row under the grid.
-- **Pages laid out by hand** (`plenty_pdf::sheet`): text, photos, lines, boxes, QR squares and a label grid, for pot labels and reports.
-- **The light sensor** (sensor, PlentySensor), for a light meter.
+- **Photos** (plenty-photo, a new crate): the photo and video kinds, a photo's details from its EXIF, taking out where it was taken in place (nothing else in the photo moves), turning a JPEG by its orientation entry alone, and an edited copy that keeps the original's EXIF upright.
+- **Parcels** (`plenty_sync::parcels`): the sealed-parcel calls Gallery and Files share, for sending photos and files to family through the inbox.
+- **Photos and videos on the phone** (the shell's media, PlentyMedia and PlentyVideo): Android's media index, thumbnails, pictures decoded by the phone, saving into a folder (Pictures › Shared with me holds videos too), free space, the wallpaper, and Android's video player; a video's details, a frame from it, and trimming it by copying its samples (no encoding).
+- **Answering another app** (the shell's reply, PlentyReply, shared with Files): when an app asks to choose one or more files, make one, or pick a ringtone, the files go back to it, or nothing.
+- **A widget's photo:** a widget can show a picture, such as a folder's newest photo.
 
-Everything in 0.19.1 still holds.
+Everything in 0.21.0 still holds.

@@ -96,6 +96,11 @@ macro_rules! instructions {
                 self.add("image", view, &clean(drawable))
             }
 
+            /// An image view's picture from a photo file on the phone, made small (Plenty Gallery's folder widget).
+            pub fn photo(self, view: &str, path: &str) -> $t {
+                self.add("photo", view, path)
+            }
+
             /// The time zone a `TextClock` shows (an IANA name: a world clock).
             pub fn zone(self, view: &str, zone: &str) -> $t {
                 self.add("zone", view, zone)
@@ -110,6 +115,18 @@ macro_rules! instructions {
             /// A `ProgressBar`'s fill, 0 to 1000 (Budget's bar under Left to spend; branch `budget-core`).
             pub fn progress(self, view: &str, permille: i32) -> $t {
                 self.add("progress", view, &permille.clamp(0, 1000).to_string())
+            }
+
+            /// A `Chronometer` that counts up by itself from `since_ms` (ms since 1970: when the recording started,
+            /// less any time paused), so a widget's time moves every second without the app waking (Voice Recorder's
+            /// Record and Quick record widgets while recording; Android limits a widget's own updates). Not
+            /// `running`: it stands still at the time it shows (paused).
+            pub fn live_clock(self, view: &str, since_ms: i64, running: bool) -> $t {
+                self.add(
+                    "chrono",
+                    view,
+                    &format!("{since_ms},{}", if running { 1 } else { 0 }),
+                )
             }
 
             /// Shows or hides a view (hidden takes no room).
@@ -710,6 +727,16 @@ mod tests {
         assert_eq!(e[5], "open\u{1f}display\u{1f}");
         assert_eq!(e.len(), 7);
         assert_eq!(none(1, None, &()), None);
+    }
+
+    #[test]
+    fn a_live_clock_as_the_java_reads_it() {
+        let e = WidgetView::new("rec")
+            .live_clock("time", 1_765_000_000_000, true)
+            .live_clock("still", 5, false)
+            .encode();
+        assert_eq!(e[1], "chrono\u{1f}time\u{1f}1765000000000,1");
+        assert_eq!(e[2], "chrono\u{1f}still\u{1f}5,0");
     }
 
     #[test]

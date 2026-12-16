@@ -48,6 +48,7 @@ pub mod tabs;
 pub mod theme;
 pub mod tools;
 pub mod warning;
+pub mod waveform;
 pub mod when;
 pub mod words;
 
