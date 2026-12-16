@@ -339,12 +339,14 @@ export component YearGrid inherits Rectangle {
                         spacing: 2px;
                         Text { text: month.title; color: month.current ? PlentyTheme.text-accent : PlentyTheme.text; font-size: 0.929rem; font-weight: 700; accessible-role: none; }
                         HorizontalLayout {
-                            for name in root.weekdays: Text { horizontal-stretch: 1; text: name; color: PlentyTheme.quiet; font-size: 0.571rem; horizontal-alignment: center; accessible-role: none; }
+                            for name in root.weekdays: Text { horizontal-stretch: 1; min-width: 0px; preferred-width: 0px; text: name; color: PlentyTheme.quiet; font-size: 0.571rem; horizontal-alignment: center; accessible-role: none; }
                         }
                         for wk in floor(month.days.length / 7): HorizontalLayout {
                             for dc in 7: Rectangle {
                                 property <CalDay> d: month.days[wk * 7 + dc];
                                 horizontal-stretch: 1;
+                                min-width: 0px;
+                                preferred-width: 0px;
                                 height: 14px;
                                 border-radius: 7px;
                                 background: d.today ? PlentyTheme.accent : transparent;
@@ -373,7 +375,8 @@ export component EventCard inherits Rectangle {
     in property <string> tick-label: "Mark as done";
     callback tapped();
     callback ticked();
-    min-height: PlentyTheme.touch + 8px;
+    // as tall as its words (a Rectangle doesn't take its layout's height), never shorter than a finger
+    min-height: max(PlentyTheme.touch + 8px, lines.preferred-height + 20px);
     border-radius: PlentyTheme.card-corner * 0.6;
     background: PlentyTheme.card;
     accessible-role: button;
@@ -398,11 +401,11 @@ export component EventCard inherits Rectangle {
                 border-width: 2px;
                 border-color: root.event.colour;
                 background: root.event.done ? root.event.colour : transparent;
-                if root.event.done: Rectangle { width: 10px; height: 10px; border-radius: 2px; background: PlentyTheme.card; }
+                if root.event.done: Image { source: @image-url("icons/check.svg"); width: 16px; height: 16px; colorize: PlentyTheme.card; accessible-role: none; }
             }
             TouchArea { clicked => { root.ticked(); } }
         }
-        VerticalLayout {
+        lines := VerticalLayout {
             alignment: center;
             spacing: 2px;
             Text { text: root.event.when; color: PlentyTheme.quiet; font-size: 0.857rem; accessible-role: none; }
