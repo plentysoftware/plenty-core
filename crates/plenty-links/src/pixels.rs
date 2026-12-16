@@ -48,7 +48,11 @@ pub fn is_pixel(src: &str, width: Option<&str>, height: Option<&str>, style: Opt
     if host_tracks(src) {
         return true;
     }
-    let sizes: Vec<bool> = [width, height].into_iter().flatten().filter_map(tiny).collect();
+    let sizes: Vec<bool> = [width, height]
+        .into_iter()
+        .flatten()
+        .filter_map(tiny)
+        .collect();
     if !sizes.is_empty() && sizes.iter().all(|t| *t) {
         return true;
     }
@@ -118,7 +122,14 @@ pub fn drop_pixels(html: &str) -> String {
         let is_img = next.is_ascii_whitespace() || next == b'/' || next == b'>';
         let a = attrs(tag);
         let get = |k: &str| a.iter().find(|(n, _)| n == k).map(|(_, v)| v.as_str());
-        if !(is_img && is_pixel(get("src").unwrap_or(""), get("width"), get("height"), get("style"))) {
+        if !(is_img
+            && is_pixel(
+                get("src").unwrap_or(""),
+                get("width"),
+                get("height"),
+                get("style"),
+            ))
+        {
             out.push_str(tag);
         }
         at = end;
@@ -156,14 +167,32 @@ mod tests {
         assert_eq!(drop_pixels("<img src=x width=1 height=1"), "");
         assert_eq!(drop_pixels("<img"), "<img");
         assert_eq!(drop_pixels(""), "");
-        assert_eq!(drop_pixels("<img src=\"https://e.com/a.jpg\">tail"), "<img src=\"https://e.com/a.jpg\">tail");
+        assert_eq!(
+            drop_pixels("<img src=\"https://e.com/a.jpg\">tail"),
+            "<img src=\"https://e.com/a.jpg\">tail"
+        );
     }
 
     #[test]
     fn known_hosts_and_subdomains() {
         assert!(is_pixel("https://ad.doubleclick.net/x", None, None, None));
-        assert!(is_pixel("https://www.facebook.com/tr?id=1", None, None, None));
-        assert!(!is_pixel("https://www.facebook.com/photo.jpg", None, None, None));
-        assert!(!is_pixel("https://notdoubleclick.net/x.jpg", None, None, None));
+        assert!(is_pixel(
+            "https://www.facebook.com/tr?id=1",
+            None,
+            None,
+            None
+        ));
+        assert!(!is_pixel(
+            "https://www.facebook.com/photo.jpg",
+            None,
+            None,
+            None
+        ));
+        assert!(!is_pixel(
+            "https://notdoubleclick.net/x.jpg",
+            None,
+            None,
+            None
+        ));
     }
 }

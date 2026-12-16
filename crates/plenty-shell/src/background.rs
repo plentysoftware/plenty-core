@@ -295,9 +295,16 @@ mod needs_tests {
     #[test]
     fn wifi_wins_over_any_network() {
         assert_eq!(Needs::default().network_type(), None);
-        let any = Needs { network: true, ..Needs::default() };
+        let any = Needs {
+            network: true,
+            ..Needs::default()
+        };
         assert_eq!(any.network_type(), Some("CONNECTED"));
-        let wifi = Needs { network: true, wifi: true, charging: true };
+        let wifi = Needs {
+            network: true,
+            wifi: true,
+            charging: true,
+        };
         assert_eq!(wifi.network_type(), Some("UNMETERED"));
     }
 }

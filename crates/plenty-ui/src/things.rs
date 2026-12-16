@@ -25,10 +25,54 @@ pub const COLOURS: [(&str, u32, bool); 13] = [
 
 /// The thing icons, in the picker's order (names `thing-<key>` in `plenty_ui::icons`).
 pub const ICONS: [&str; 48] = [
-    "folder", "newspaper", "globe", "flag", "landmark", "pin", "storm", "sun", "flame", "shield", "lock", "code",
-    "terminal", "server", "chip", "phone", "home", "bolt", "rocket", "flask", "bulb", "cap", "book", "briefcase",
-    "chart", "coin", "bag", "car", "send", "mountain", "leaf", "paw", "pram", "pulse", "utensils", "coffee", "trophy",
-    "game", "music", "mic", "video", "tv", "camera", "palette", "people", "heart", "star", "feed",
+    "folder",
+    "newspaper",
+    "globe",
+    "flag",
+    "landmark",
+    "pin",
+    "storm",
+    "sun",
+    "flame",
+    "shield",
+    "lock",
+    "code",
+    "terminal",
+    "server",
+    "chip",
+    "phone",
+    "home",
+    "bolt",
+    "rocket",
+    "flask",
+    "bulb",
+    "cap",
+    "book",
+    "briefcase",
+    "chart",
+    "coin",
+    "bag",
+    "car",
+    "send",
+    "mountain",
+    "leaf",
+    "paw",
+    "pram",
+    "pulse",
+    "utensils",
+    "coffee",
+    "trophy",
+    "game",
+    "music",
+    "mic",
+    "video",
+    "tv",
+    "camera",
+    "palette",
+    "people",
+    "heart",
+    "star",
+    "feed",
 ];
 
 /// The dark icon colour on a light tile (Amber).
@@ -132,7 +176,10 @@ mod tests {
     fn every_icon_is_in_the_set_and_has_a_name() {
         for k in ICONS {
             assert!(crate::icons::svg(&format!("thing-{k}")).is_some(), "{k}");
-            assert!(crate::words::has(&format!("plenty_core_thing_icon_{k}")), "{k}");
+            assert!(
+                crate::words::has(&format!("plenty_core_thing_icon_{k}")),
+                "{k}"
+            );
         }
         assert_eq!(icon_name("newspaper"), "News");
         assert_eq!(icon_spoken("storm", true), "Icon: Weather, chosen");
@@ -143,7 +190,10 @@ mod tests {
         for (i, (k, c, _)) in COLOURS.iter().enumerate() {
             assert!(contrast(*c, 0) >= 3.0, "{k} on black");
             assert!(contrast(*c, icon_colour(i)) >= 3.0, "{k}'s icon");
-            assert!(crate::words::has(&format!("plenty_core_thing_colour_{k}")), "{k}");
+            assert!(
+                crate::words::has(&format!("plenty_core_thing_colour_{k}")),
+                "{k}"
+            );
         }
         assert_eq!(colour_index("Amber"), Some(9));
         assert_eq!(colour_index("#2e8b57"), Some(0));
