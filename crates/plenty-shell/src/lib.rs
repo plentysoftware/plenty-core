@@ -78,6 +78,8 @@ pub mod print;
 /// Launcher shortcuts with their own icons, and pinning one to the home screen.
 pub mod shortcut;
 
+/// Handing a code's details to another app's screen: Wi-Fi, a contact, an event (Plenty Code Scanner).
+pub mod handoff;
 /// A long job with a progress notification and Stop (a foreground service), the work in the app's Rust.
 pub mod job;
 /// Listening in the background: a quiet foreground service that keeps the app alive while it holds Plenty Connect's
@@ -85,8 +87,6 @@ pub mod job;
 pub mod listen;
 /// NFC stickers: reading the app's own sticker links, and writing one (Plenty Core branch `joey-core`).
 pub mod nfc;
-/// Handing a code's details to another app's screen: Wi-Fi, a contact, an event (Plenty Code Scanner).
-pub mod handoff;
 /// What's playing: Android's own media session, notification, Android Auto's browsing, audio focus, Bluetooth
 /// devices and the media library (Plenty Core branch `music-core`).
 pub mod playing;
