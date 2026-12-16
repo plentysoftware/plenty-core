@@ -1,11 +1,12 @@
-# Plenty Core 0.22.0 (beta)
+# Plenty Core 0.23.0 (beta)
 
-Plenty Gallery's pieces, shared by the family.
+Plenty Music's pieces, shared by the family.
 
-- **Photos** (plenty-photo, a new crate): the photo and video kinds, a photo's details from its EXIF, taking out where it was taken in place (nothing else in the photo moves), turning a JPEG by its orientation entry alone, and an edited copy that keeps the original's EXIF upright.
-- **Parcels** (`plenty_sync::parcels`): the sealed-parcel calls Gallery and Files share, for sending photos and files to family through the inbox.
-- **Photos and videos on the phone** (the shell's media, PlentyMedia and PlentyVideo): Android's media index, thumbnails, pictures decoded by the phone, saving into a folder (Pictures › Shared with me holds videos too), free space, the wallpaper, and Android's video player; a video's details, a frame from it, and trimming it by copying its samples (no encoding).
-- **Answering another app** (the shell's reply, PlentyReply, shared with Files): when an app asks to choose one or more files, make one, or pick a ringtone, the files go back to it, or nothing.
-- **A widget's photo:** a widget can show a picture, such as a folder's newest photo.
+- **Playing music** (plenty-player, a new crate): a queue played on its own thread through the phone's speaker (AAudio), gapless from each song's own delay and padding (LAME, iTunSMPB, MP4 edit lists), crossfade that never cuts inside an album, an equaliser, levelling, the sleep timer's fade, and wake-up music that fades in.
+- **More formats and streaming** (plenty-audio's `music` feature): Ogg Vorbis, ALAC, Matroska and WebM, AIFF and ID3v2, and songs read while they download, so a streamed song starts at once and a skipped one stops downloading.
+- **What's playing, for the phone** (the shell's `playing`, PlentyPlaying): Android's own media session and media browser in one foreground service, with the notification, the lock screen, Bluetooth and car buttons, Android Auto's browsing, audio focus, what's playing out of (phone, headphones, USB or a Bluetooth device), the phone's own songs, and Plenty Clock's wake-up hooks.
+- **A notice with a progress bar** (`notify::show_progress`), for downloads.
+- **Fixed:** a speaker write that took frames is a success (ndk 0.9 reports AAudio's frame count as an error, so the speaker was reopened again and again and no sound came out).
+- The shell's what's-playing piece is named `playing` so it sits beside Gallery's `media` (photos and videos).
 
-Everything in 0.21.0 still holds.
+Everything in 0.22.0 still holds.

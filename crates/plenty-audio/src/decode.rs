@@ -14,6 +14,33 @@ use symphonia::core::units::Time;
 
 use crate::AudioError;
 
+/// Anything that can be read and moved about in, as symphonia wants it.
+struct Source<R> {
+    inner: R,
+    len: Option<u64>,
+}
+
+impl<R: std::io::Read> std::io::Read for Source<R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.inner.read(buf)
+    }
+}
+
+impl<R: std::io::Seek> std::io::Seek for Source<R> {
+    fn seek(&mut self, to: std::io::SeekFrom) -> std::io::Result<u64> {
+        self.inner.seek(to)
+    }
+}
+
+impl<R: std::io::Read + std::io::Seek + Send + Sync> MediaSource for Source<R> {
+    fn is_seekable(&self) -> bool {
+        true
+    }
+    fn byte_len(&self) -> Option<u64> {
+        self.len
+    }
+}
+
 /// A sound file being read.
 pub struct Decoder {
     format: Box<dyn FormatReader>,
@@ -39,6 +66,17 @@ impl Decoder {
             .and_then(|e| e.to_str())
             .map(str::to_lowercase);
         Decoder::from_source(Box::new(f), ext.as_deref())
+    }
+
+    /// Reads from an open file (a song Android's media library handed over), or anything else that can be read and
+    /// moved about in, such as a song still coming in over the network ([`crate::growing`]). `len`: its whole size, when
+    /// known.
+    pub fn from_reader(
+        src: impl std::io::Read + std::io::Seek + Send + Sync + 'static,
+        len: Option<u64>,
+        ext: Option<&str>,
+    ) -> Result<Decoder, AudioError> {
+        Decoder::from_source(Box::new(Source { inner: src, len }), ext)
     }
 
     /// Reads sound held in memory (tests, small pieces).

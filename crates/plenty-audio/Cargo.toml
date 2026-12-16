@@ -11,6 +11,8 @@ authors.workspace = true
 default = []
 # MP3 with LAME (LGPL-3.0, C, built from source): Plenty Voice Recorder
 mp3 = ["dep:mp3lame-encoder"]
+# Plenty Music's other formats: Ogg Vorbis, ALAC, Matroska/WebM, AIFF, and ID3v2 tags ahead of an MP3's sound
+music = ["symphonia/vorbis", "symphonia/ogg", "symphonia/alac", "symphonia/mkv", "symphonia/aiff", "symphonia/id3v2"]
 
 [dependencies]
 thiserror = "2"

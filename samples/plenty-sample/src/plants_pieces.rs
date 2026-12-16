@@ -99,7 +99,10 @@ fn share_pdf(name: &str, pages: &[Sheet]) -> String {
         Err(e) => return e.words().into(),
     };
     let Some(phone) = crate::system::phone() else {
-        return format!("A {} KB PDF made (the phone's system isn't reachable here to share it)", bytes.len() / 1024);
+        return format!(
+            "A {} KB PDF made (the phone's system isn't reachable here to share it)",
+            bytes.len() / 1024
+        );
     };
     match plenty_shell::files::shared_file(phone, name) {
         Some(path) => match std::fs::write(&path, &bytes) {
@@ -115,48 +118,149 @@ fn share_pdf(name: &str, pages: &[Sheet]) -> String {
 fn labels() -> Vec<Sheet> {
     let names = ["Monstera", "Basil", "Peace lily", "Fiddle-leaf fig", "Aloe"];
     let mut marks = Vec::new();
-    for (i, (x, y, w, h)) in sheet::grid(plenty_pdf::A4, 3, 5, 24.0, 8.0).into_iter().enumerate() {
+    for (i, (x, y, w, h)) in sheet::grid(plenty_pdf::A4, 3, 5, 24.0, 8.0)
+        .into_iter()
+        .enumerate()
+    {
         let name = names.get(i % names.len()).copied().unwrap_or("Plant");
         marks.push(Mark::Line {
             points: vec![(x, y), (x + w, y), (x + w, y + h), (x, y + h), (x, y)],
             width: 0.5,
             grey: 0.75,
         });
-        if let Some((size, dark)) = plenty_ui::qr::squares(&format!("plentyplants:plant?id=sample-{i}")) {
+        if let Some((size, dark)) =
+            plenty_ui::qr::squares(&format!("plentyplants:plant?id=sample-{i}"))
+        {
             let cell = (h - 24.0) / size as f32;
-            marks.push(Mark::Squares { x: x + 8.0, y: y + 12.0, cell, size, dark });
+            marks.push(Mark::Squares {
+                x: x + 8.0,
+                y: y + 12.0,
+                cell,
+                size,
+                dark,
+            });
         }
-        marks.push(Mark::Text { x: x + h - 8.0, y: y + 40.0, size: 13.0, bold: true, grey: 0.0, text: name.into() });
-        marks.push(Mark::Text { x: x + h - 8.0, y: y + 56.0, size: 8.0, bold: false, grey: 0.35, text: "Scan to open in Plenty Plants".into() });
+        marks.push(Mark::Text {
+            x: x + h - 8.0,
+            y: y + 40.0,
+            size: 13.0,
+            bold: true,
+            grey: 0.0,
+            text: name.into(),
+        });
+        marks.push(Mark::Text {
+            x: x + h - 8.0,
+            y: y + 56.0,
+            size: 8.0,
+            bold: false,
+            grey: 0.35,
+            text: "Scan to open in Plenty Plants".into(),
+        });
     }
-    vec![Sheet { size: plenty_pdf::A4, marks }]
+    vec![Sheet {
+        size: plenty_pdf::A4,
+        marks,
+    }]
 }
 
 fn report_page() -> Vec<Sheet> {
     let mut m = vec![
-        Mark::Text { x: 40.0, y: 60.0, size: 22.0, bold: true, grey: 0.0, text: "Monstera".into() },
-        Mark::Text { x: 40.0, y: 78.0, size: 10.0, bold: false, grey: 0.35, text: "Monstera deliciosa · Home › Lounge".into() },
-        Mark::Text { x: 40.0, y: 100.0, size: 14.0, bold: true, grey: 0.0, text: "Progress report · 1 June to 14 December 2026".into() },
-        Mark::Fill { x: 40.0, y: 115.0, w: 250.0, h: 190.0, grey: 0.9 },
-        Mark::Fill { x: 305.0, y: 115.0, w: 250.0, h: 190.0, grey: 0.9 },
-        Mark::Text { x: 40.0, y: 340.0, size: 13.0, bold: true, grey: 0.0, text: "Growth".into() },
+        Mark::Text {
+            x: 40.0,
+            y: 60.0,
+            size: 22.0,
+            bold: true,
+            grey: 0.0,
+            text: "Monstera".into(),
+        },
+        Mark::Text {
+            x: 40.0,
+            y: 78.0,
+            size: 10.0,
+            bold: false,
+            grey: 0.35,
+            text: "Monstera deliciosa · Home › Lounge".into(),
+        },
+        Mark::Text {
+            x: 40.0,
+            y: 100.0,
+            size: 14.0,
+            bold: true,
+            grey: 0.0,
+            text: "Progress report · 1 June to 14 December 2026".into(),
+        },
+        Mark::Fill {
+            x: 40.0,
+            y: 115.0,
+            w: 250.0,
+            h: 190.0,
+            grey: 0.9,
+        },
+        Mark::Fill {
+            x: 305.0,
+            y: 115.0,
+            w: 250.0,
+            h: 190.0,
+            grey: 0.9,
+        },
+        Mark::Text {
+            x: 40.0,
+            y: 340.0,
+            size: 13.0,
+            bold: true,
+            grey: 0.0,
+            text: "Growth".into(),
+        },
     ];
-    let rows = [("Height", "58 cm", "82 cm", "+24 cm"), ("Leaves", "9", "14", "+5")];
+    let rows = [
+        ("Height", "58 cm", "82 cm", "+24 cm"),
+        ("Leaves", "9", "14", "+5"),
+    ];
     for (i, (a, b, c, d)) in rows.iter().enumerate() {
         let y = 362.0 + i as f32 * 18.0;
         for (j, t) in [a, b, c, d].iter().enumerate() {
-            m.push(Mark::Text { x: 40.0 + j as f32 * 55.0, y, size: 10.0, bold: j == 0, grey: 0.0, text: (*t).to_string() });
+            m.push(Mark::Text {
+                x: 40.0 + j as f32 * 55.0,
+                y,
+                size: 10.0,
+                bold: j == 0,
+                grey: 0.0,
+                text: (*t).to_string(),
+            });
         }
     }
     let (cx, cy, cw, ch) = (300.0, 330.0, 255.0, 100.0);
     let pts: Vec<(f32, f32)> = HEIGHTS
         .iter()
-        .map(|(at, v, _)| (cx + (*at as f32 / 184.0) * cw, cy + ch - ((*v as f32 - 58.0) / 24.0) * ch))
+        .map(|(at, v, _)| {
+            (
+                cx + (*at as f32 / 184.0) * cw,
+                cy + ch - ((*v as f32 - 58.0) / 24.0) * ch,
+            )
+        })
         .collect();
-    m.push(Mark::Line { points: vec![(cx, cy + ch), (cx + cw, cy + ch)], width: 0.5, grey: 0.6 });
-    m.push(Mark::Line { points: pts, width: 1.5, grey: 0.0 });
-    m.push(Mark::Text { x: 40.0, y: 800.0, size: 8.0, bold: false, grey: 0.4, text: "Made with Plenty Plants on 14 December 2026 · 1 of 1".into() });
-    vec![Sheet { size: plenty_pdf::A4, marks: m }]
+    m.push(Mark::Line {
+        points: vec![(cx, cy + ch), (cx + cw, cy + ch)],
+        width: 0.5,
+        grey: 0.6,
+    });
+    m.push(Mark::Line {
+        points: pts,
+        width: 1.5,
+        grey: 0.0,
+    });
+    m.push(Mark::Text {
+        x: 40.0,
+        y: 800.0,
+        size: 8.0,
+        bold: false,
+        grey: 0.4,
+        text: "Made with Plenty Plants on 14 December 2026 · 1 of 1".into(),
+    });
+    vec![Sheet {
+        size: plenty_pdf::A4,
+        marks: m,
+    }]
 }
 
 /// Opens the Plants pieces screen.
@@ -211,7 +315,9 @@ pub fn open(w: &SampleWindow) {
         }
         #[cfg(target_os = "android")]
         {
-            let Some(phone) = crate::system::phone() else { return };
+            let Some(phone) = crate::system::phone() else {
+                return;
+            };
             if !plenty_shell::sensor::start_light(phone) {
                 w.set_pp_lux("This phone has no light sensor".into());
                 return;
@@ -220,17 +326,27 @@ pub fn open(w: &SampleWindow) {
             let started = std::time::Instant::now();
             let t = slint::Timer::default();
             let weak = w.as_weak();
-            t.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(500), move || {
-                let now = started.elapsed().as_millis() as i64;
-                if let Some((lux, _)) = plenty_shell::sensor::light(phone) {
-                    readings.borrow_mut().add(now, lux);
-                }
-                let r = readings.borrow();
-                let avg = r.average_since(now - 20_000).unwrap_or(0.0);
-                if let Some(w) = weak.upgrade() {
-                    w.set_pp_lux(format!("{} readings · average over 20 seconds {avg:.0} lux", r.all().len()).into());
-                }
-            });
+            t.start(
+                slint::TimerMode::Repeated,
+                std::time::Duration::from_millis(500),
+                move || {
+                    let now = started.elapsed().as_millis() as i64;
+                    if let Some((lux, _)) = plenty_shell::sensor::light(phone) {
+                        readings.borrow_mut().add(now, lux);
+                    }
+                    let r = readings.borrow();
+                    let avg = r.average_since(now - 20_000).unwrap_or(0.0);
+                    if let Some(w) = weak.upgrade() {
+                        w.set_pp_lux(
+                            format!(
+                                "{} readings · average over 20 seconds {avg:.0} lux",
+                                r.all().len()
+                            )
+                            .into(),
+                        );
+                    }
+                },
+            );
             *timer.borrow_mut() = Some(t);
         }
         #[cfg(not(target_os = "android"))]
