@@ -121,6 +121,91 @@ pub fn geojson(pins: &[Pin], chosen: Option<&str>) -> String {
     json!({ "type": "FeatureCollection", "features": features }).to_string()
 }
 
+/// A person on the map (Plenty Find): a round pin with initials on their colour, and a small label under it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Face {
+    /// The app's id (handed back as `pin <id>` when tapped).
+    pub id: String,
+    /// Latitude.
+    pub lat: f64,
+    /// Longitude.
+    pub lon: f64,
+    /// Up to two letters.
+    pub initials: String,
+    /// Their colour, 0xRRGGBB.
+    pub colour: u32,
+    /// Under the pin: "62 km/h", "Work", or "".
+    pub label: String,
+    /// Dimmed (offline).
+    pub dim: bool,
+}
+
+fn real(lat: f64, lon: f64) -> bool {
+    lat.is_finite() && lon.is_finite() && lat.abs() <= 90.0 && lon.abs() <= 180.0
+}
+
+/// People as the GeoJSON the map's people layer takes.
+pub fn people_geojson(faces: &[Face]) -> String {
+    let features: Vec<Value> = faces
+        .iter()
+        .filter(|f| real(f.lat, f.lon))
+        .map(|f| {
+            json!({
+                "type": "Feature",
+                "geometry": { "type": "Point", "coordinates": [f.lon, f.lat] },
+                "properties": {
+                    "id": f.id,
+                    "initials": f.initials.chars().take(2).collect::<String>(),
+                    "colour": format!("#{:06X}", f.colour & 0xFF_FFFF),
+                    "label": f.label,
+                    "dim": f.dim,
+                }
+            })
+        })
+        .collect();
+    json!({ "type": "FeatureCollection", "features": features }).to_string()
+}
+
+/// A circle on the map (a place, or Show only my area).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Circle {
+    /// Centre latitude.
+    pub lat: f64,
+    /// Centre longitude.
+    pub lon: f64,
+    /// Radius in metres.
+    pub radius_m: f64,
+    /// Colour, 0xRRGGBB.
+    pub colour: u32,
+}
+
+/// Circles as GeoJSON polygons (48 sides, near enough round at any zoom people use).
+pub fn circles_geojson(circles: &[Circle]) -> String {
+    const EARTH_M: f64 = 6_371_008.8;
+    let features: Vec<Value> = circles
+        .iter()
+        .filter(|c| real(c.lat, c.lon) && c.radius_m.is_finite() && c.radius_m > 0.0)
+        .map(|c| {
+            let ring: Vec<Value> = (0..=48)
+                .map(|i| {
+                    let a = f64::from(i) / 48.0 * std::f64::consts::TAU;
+                    let dlat = (c.radius_m * a.cos() / EARTH_M).to_degrees();
+                    let dlon = (c.radius_m * a.sin()
+                        / (EARTH_M * c.lat.to_radians().cos().max(1e-6)))
+                    .to_degrees();
+                    json!([c.lon + dlon, c.lat + dlat])
+                })
+                .collect();
+            json!({
+                "type": "Feature",
+                "geometry": { "type": "Polygon", "coordinates": [ring] },
+                "properties": { "colour": format!("#{:06X}", c.colour & 0xFF_FFFF) }
+            })
+        })
+        .collect();
+    json!({ "type": "FeatureCollection", "features": features }).to_string()
+}
+
 /// The map's colours for its pins: (pill, pill words, best pill, best words, ring), as 0xRRGGBB.
 pub fn colours(accent: u32, on_accent: u32) -> (u32, u32, u32, u32, u32) {
     (0x1C1C1E, 0xFFFFFF, accent, on_accent, 0xFFFFFF)
@@ -249,5 +334,28 @@ mod tests {
             Some(MapEvent::Failed("No internet".into()))
         );
         assert_eq!(MapEvent::from_line("what"), None);
+    }
+
+    #[test]
+    fn faces_and_circles() {
+        let f = Face {
+            id: "mum".into(),
+            lat: -19.25,
+            lon: 146.8,
+            initials: "MUM".into(),
+            colour: 0xC2452D,
+            label: "62 km/h".into(),
+            dim: false,
+        };
+        let j = people_geojson(&[f.clone(), Face { lat: f64::NAN, ..f }]);
+        assert!(j.contains("\"initials\":\"MU\"") && j.contains("#C2452D"));
+        assert_eq!(j.matches("Feature\"").count(), 1, "the bad one is left out");
+        let c = circles_geojson(&[Circle {
+            lat: -19.25,
+            lon: 146.8,
+            radius_m: 150.0,
+            colour: 0x5CC8FF,
+        }]);
+        assert!(c.contains("Polygon") && c.contains("#5CC8FF"));
     }
 }
