@@ -1212,9 +1212,7 @@ pub fn about(app: &App, licence: &str, credits: &[&str]) -> Page {
 /// Going online's first line: what the rows are, and "Switch off any you don't want" only when one of them has a
 /// switch (Wallet's, Warranty's and Budget's are notes only: the alignment findings, 17 Dec 2026).
 pub fn going_online_intro(rows: &[Row]) -> Row {
-    let switchable = rows
-        .iter()
-        .any(|r| matches!(r.base(), Row::Toggle { .. }));
+    let switchable = rows.iter().any(|r| matches!(r.base(), Row::Toggle { .. }));
     Row::Note {
         text: w(if switchable {
             "plenty_core_going_online_info"

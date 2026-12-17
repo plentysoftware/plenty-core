@@ -518,8 +518,7 @@ impl Nav {
                 Tapped::Opened
             }
             Row::Action {
-                id: "open_folder",
-                ..
+                id: "open_folder", ..
             } => {
                 self.query.clear();
                 self.open(settings::FOLDER);
@@ -593,9 +592,9 @@ fn with_privacy(mut page: Page, extra: Vec<Section>) -> Page {
                     crate::words::word("plenty_core_going_online_info").to_string(),
                     crate::words::word("plenty_core_going_online_info_fixed").to_string(),
                 ];
-                own.rows.retain(|r| {
-                    !matches!(r, Row::Note { text } if *text == none || intro.contains(text))
-                });
+                own.rows.retain(
+                    |r| !matches!(r, Row::Note { text } if *text == none || intro.contains(text)),
+                );
                 own.rows.extend(sec.rows);
                 // the first line again, for all the rows now there (a switch may have come with the privacy round's)
                 let first = settings::going_online_intro(&own.rows);
@@ -734,16 +733,10 @@ mod tests {
             icon: None,
         };
         assert_eq!(nav.tap(&row("open_phone")), Tapped::Opened);
-        assert_eq!(
-            nav.stack.last().map(String::as_str),
-            Some(settings::PHONE)
-        );
+        assert_eq!(nav.stack.last().map(String::as_str), Some(settings::PHONE));
         nav.back();
         assert_eq!(nav.tap(&row("open_folder")), Tapped::Opened);
-        assert_eq!(
-            nav.stack.last().map(String::as_str),
-            Some(settings::FOLDER)
-        );
+        assert_eq!(nav.stack.last().map(String::as_str), Some(settings::FOLDER));
         // and the rows exactly as other_sync makes them (a row with a value and an ⓘ)
         let mut nav = Nav::default();
         let page = settings::other_sync(&settings::OtherSync {
