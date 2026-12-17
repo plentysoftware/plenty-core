@@ -17,7 +17,7 @@ the app (pickers, sharing, permissions, crashes on purpose). Variants join with 
 small phone at text 1.5 times as big (where Wallet's Looks check found rows drawn over each other, 17 Dec 2026).
 
 PLENTY_SCREENS_ALSO: Settings rows the walk may not reach (it stops after ten scrolls), comma separated: each is opened
-from Settings after the walk, pictured at its top and again scrolled to its end, so the end of the page shows above
+from Settings before the walk, pictured at its top and again scrolled to its end, so the end of the page shows above
 the gesture bar (the sample's "Wallet pieces", Plenty Core's chooser screen).
 """
 import os
@@ -384,6 +384,12 @@ def run(mode):
     launch()
     join_first(mode)
     first_open(mode)
+    # the extra pages first, while the app is as first open left it: after the walk the sample's own checks (a mode
+    # chosen in its Mode picker) left the tablet's main screen with no Settings button to start from
+    if ALSO:
+        for name in ALSO:
+            also(mode, name)
+        launch()
     shot(f"{mode}: main screen")
     root = dump()
     settings = [n for name, n in tappables(root) if name == "Settings"]
@@ -393,8 +399,6 @@ def run(mode):
     tap(settings[0])
     shot(f"{mode}: Settings")
     explore(mode, ["Settings"], 1, set())
-    for name in ALSO:
-        also(mode, name)
 
 
 ALSO = [a.strip() for a in os.environ.get("PLENTY_SCREENS_ALSO", "").split(",") if a.strip()]
