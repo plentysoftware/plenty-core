@@ -45,6 +45,10 @@ pub const COLLECTIONS: &[(&str, &str)] = &[
         "bookmarks",
         "Links, folders, the reading list, page copies and Rules",
     ),
+    (
+        "news",
+        "Feeds and folders, what you've read, liked and saved stories, how Today looks",
+    ),
 ];
 
 /// Collections that can only ever be their owner's.
