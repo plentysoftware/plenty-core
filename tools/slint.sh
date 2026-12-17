@@ -2,16 +2,21 @@
 # Slint for Plenty Core and every Plenty app, from one pinned source (Plenty Core 0.32.0): fidderr/slint at a7e3398
 # (slint-ui/slint pull request #14976, Slint 1.20.0 in development, with Android's screen-reader changes), checked by
 # its SHA-256, with the privacy round's private keyboard (vendor/slint-private-keyboard.patch). It goes into `slint/`
-# beside this script's Plenty Core (ignored by git), and every Cargo.toml names it by a relative path:
-#   Plenty Core's sample:  path = "../../slint/api/rs/slint"
-#   an app (Core in plenty-core/, the app in crates/app):  path = "../../plenty-core/slint/api/rs/slint"
-# Before 0.32.0 each workflow downloaded it itself and rewrote a path on Declan's computer with sed.
+# beside the repository (beside the app's repository when Plenty Core is its submodule), outside any Cargo workspace:
+# inside one, Cargo took that workspace for Slint's own and couldn't read Slint's shared settings. Every Cargo.toml
+# names it by the same relative path, three folders up:
+#   Plenty Core's sample (samples/plenty-sample):  path = "../../../slint/api/rs/slint"
+#   an app (crates/app):                           path = "../../../slint/api/rs/slint"
+# On GitHub that's beside the checkout; on Declan's computer ~/plenty/slint. Before 0.32.0 each workflow downloaded
+# it itself and rewrote a path on Declan's computer with sed.
 # Usage: tools/slint.sh [folder]   (safe to run again: a folder that already has this Slint is left as it is)
 set -euo pipefail
 REV=a7e339888d0b4067f283789df3dc60b3f446e124
 SHA=db4cfb48af49db3b717be18ac5c778db4ca66bc21262413992828c5fe4abf79b
 here="$(cd "$(dirname "$0")/.." && pwd)"
-dest="${1:-$here/slint}"
+top="$(git -C "$here" rev-parse --show-superproject-working-tree 2>/dev/null || true)"
+[ -n "$top" ] || top="$(git -C "$here" rev-parse --show-toplevel 2>/dev/null || echo "$here")"
+dest="${1:-$(dirname "$top")/slint}"
 if [ -f "$dest/.plenty-slint" ] && [ "$(cat "$dest/.plenty-slint")" = "$REV" ]; then
   echo "Slint $REV is already in $dest."
   exit 0
