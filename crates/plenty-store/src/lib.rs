@@ -14,6 +14,7 @@
 //! ```
 
 pub mod binfile;
+pub mod rekey;
 pub mod takeover;
 pub mod tree;
 
@@ -655,6 +656,18 @@ pub struct StoreRestore<'a> {
     pub prefix: String,
     /// The collections, parents first.
     pub collections: Vec<String>,
+}
+
+impl<'a> StoreRestore<'a> {
+    /// The restore for `store`: `prefix` is this install's (the client's `prefix()`), `collections` the app's own,
+    /// parents first. Hand it to `plenty_sync::Engine::sync_restoring` (Plenty Core 0.32.0).
+    pub fn new(store: &'a Store, prefix: &str, collections: &[&str]) -> StoreRestore<'a> {
+        StoreRestore {
+            store,
+            prefix: prefix.to_string(),
+            collections: collections.iter().map(|c| (*c).to_string()).collect(),
+        }
+    }
 }
 
 impl RestoreApp for StoreRestore<'_> {
