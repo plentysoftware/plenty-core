@@ -291,10 +291,9 @@ def first_open(mode):
         if tappables(dump()):
             break
         time.sleep(2)
-    for i in range(8):
-        root = dump()
+    def choice(i):
+        here = dict(tappables(dump()))
         # the plain choice each time, as the Kotlin check makes
-        here = dict(tappables(root))
         go = next((here[c] for c in FIRST_OPEN if c in here), None)
         if go is None:
             go = next((v for k, v in here.items() if FIRST_OPEN_LAST.match(k)), None)
@@ -302,10 +301,32 @@ def first_open(mode):
         # finishes it
         if go is None and i > 0 and "Save" in here:
             go = here["Save"]
+        return go
+
+    for i in range(10):
+        go = choice(i)
+        pictured = False
+        if go is None and (i > 0 or "Settings" not in dict(tappables(dump()))):
+            # at large text the buttons scroll with the words (Plenty Core 0.32.0): picture the top, then look below
+            shot(f"{mode}: first open {i + 1}")
+            pictured = True
+            for _ in range(6):
+                before = signature(dump())
+                scroll()
+                go = choice(i)
+                if go is not None or signature(dump()) == before:
+                    break
         if go is None:
             return
-        shot(f"{mode}: first open {i + 1}")
+        if not pictured:
+            shot(f"{mode}: first open {i + 1}")
+        before = signature(dump())
         tap(go)
+        if signature(dump()) == before:
+            # a slow page (or a tap the scrolling page took for the start of a drag): wait, then once more
+            time.sleep(1.5)
+            if signature(dump()) == before:
+                tap(go)
 
 
 def screen():
@@ -402,12 +423,15 @@ def put_back(root, after, name):
             tap(again)
 
 
-def explore(mode, path, depth, done, opener=None):
+def explore(mode, path, depth, done, opener=None, above=()):
     """Every button on this page, then the ones below the fold, each opened, pictured and closed again. Each is found
     afresh by its words right before it's tapped (the page may have moved since). `opener` is (the page this one was
     opened from, the words of what opened it): when a tap rightly closes this page and goes back there (a form's
     Save), the page is opened again and the walk carries on where it was (Refuel's Your cars, Find's Keep history
-    for and Health's About you lost their place there, 17 Dec 2026)."""
+    for and Health's About you lost their place there, 17 Dec 2026).
+    `above` are the titles of the pages this one was opened from: when Back lands on one of them (a dialog's Back went
+    two pages up), this walk ends there and that page's walk carries on, rather than pressing Back again and leaving it
+    (the sample's Pick a date ended the whole walk that way, found once 0.32.0 checked walks reach Settings' end)."""
     page = title(dump())
     scrolls = 0
     deferred = 0
@@ -488,11 +512,14 @@ def explore(mode, path, depth, done, opener=None):
             shot(f"{mode}: {' › '.join(path + [name])}")
             note(f"{name}: opened {now}")
             if depth < 3:
-                explore(mode, path + [name], depth + 1, done, (page, name))
+                explore(mode, path + [name], depth + 1, done, (page, name), above + (page,))
             # back to this page, unless the page opened already came back here itself (its Save closed it and it
-            # couldn't be opened again)
-            if title(dump()) != page:
+            # couldn't be opened again), or went further up, to a page this one was opened from
+            if title(dump()) not in (page,) + above:
                 back()
+            if title(dump()) in above:
+                note(f"(came back to {title(dump())}, not {page})")
+                return
             # the page may be scrolled differently now: start again from its top (what's done stays done)
             scroll_to_top()
         else:
@@ -691,13 +718,12 @@ def variant(mode):
         time.sleep(3)
         size = picture_size(picture())
         if size and size[0] < size[1]:
-            shell("cmd window user-rotation lock 0; settings put system user_rotation 0")
-            physical = re.search(r"Physical size: (\d+)x(\d+)", shell("wm size") or "")
-            w, h = (int(physical.group(1)), int(physical.group(2))) if physical else (1080, 2400)
-            shell(f"wm size {max(w, h)}x{min(w, h)}")
+            # a phone held sideways (the Pixel 9a's shape and density), as plenty-apps' check does
+            shell("cmd window user-rotation lock 0; settings put system user_rotation 0; wm size 2400x1080; "
+                  "wm density 420")
             time.sleep(3)
             size = picture_size(picture())
-            report.append(f"\n(sideways: Android didn't turn the screen; it's made {max(w, h)} × {min(w, h)} instead)")
+            report.append("\n(sideways: Android didn't turn the screen; it's made 2400 × 1080 instead)")
         if size and size[0] < size[1]:
             problems.append(f"sideways: the screen couldn't be turned ({size[0]} × {size[1]})")
     elif mode == "dark":
