@@ -19,6 +19,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 // Hide from screenshots as the person set it, and whether a screen open now asks for it anyway
 static SETTING: AtomicBool = AtomicBool::new(false);
 static HELD: AtomicBool = AtomicBool::new(false);
+// a screen open now where screenshots are allowed whatever Hide from screenshots says (Code Scanner's full-screen code)
+static ALLOWED: AtomicBool = AtomicBool::new(false);
+
+fn now_wanted() -> bool {
+    secure_wanted(
+        SETTING.load(Ordering::SeqCst) && !ALLOWED.load(Ordering::SeqCst),
+        HELD.load(Ordering::SeqCst),
+    )
+}
 
 /// Whether the window is kept out of screenshots: when the person's Hide from screenshots is on, or while a screen
 /// that must never be captured (an ID card) is open, whatever the setting says.
@@ -29,13 +38,21 @@ pub fn secure_wanted(setting: bool, held: bool) -> bool {
 /// Notes Hide from screenshots as set (`files::secure_screen` calls this), giving what the window should be now.
 pub fn note_setting(on: bool) -> bool {
     SETTING.store(on, Ordering::SeqCst);
-    secure_wanted(on, HELD.load(Ordering::SeqCst))
+    now_wanted()
 }
 
 /// Notes a screen asking to be kept out of screenshots (or no longer), giving what the window should be now.
 pub fn note_held(on: bool) -> bool {
     HELD.store(on, Ordering::SeqCst);
-    secure_wanted(SETTING.load(Ordering::SeqCst), on)
+    now_wanted()
+}
+
+/// Notes a screen where screenshots are allowed even with Hide from screenshots on (Plenty Code Scanner's Show full
+/// screen and My card, Declan's answer C1 of 16 December 2026), or no longer, giving what the window should be now. A
+/// screen that must never be captured ([`note_held`]) still wins.
+pub fn note_allowed(on: bool) -> bool {
+    ALLOWED.store(on, Ordering::SeqCst);
+    now_wanted()
 }
 
 /// A volume key a screen asked for (Plenty Recipes' Cooking: volume down is next, up is back), from
@@ -138,6 +155,19 @@ mod android {
         )
     }
 
+    /// Lets screenshots be taken while one screen is open, whatever Hide from screenshots says (Plenty Code Scanner's
+    /// Show full screen and My card, answer C1); `false` when it closes puts the window back to the person's setting.
+    pub fn allow_while(phone: &Phone, on: bool) -> Result<(), String> {
+        let wanted = super::note_allowed(on);
+        call(
+            phone,
+            "screenshots couldn't be allowed",
+            "secure",
+            "(Landroid/app/Activity;Z)V",
+            JValue::Bool(u8::from(wanted)),
+        )
+    }
+
     /// Shows the app over the lock screen and turns the screen on (`setShowWhenLocked`, `setTurnScreenOn`), or
     /// stops. For the nightstand and a ringing screen only: turn it off again when they close.
     pub fn over_lock(phone: &Phone, on: bool) -> Result<(), String> {
@@ -201,8 +231,8 @@ mod android {
 
 #[cfg(target_os = "android")]
 pub use android::{
-    bars, brightness, keep_on, listen_off, off_count, over_lock, secure_while, take_volume_key,
-    volume_keys,
+    allow_while, bars, brightness, keep_on, listen_off, off_count, over_lock, secure_while,
+    take_volume_key, volume_keys,
 };
 
 /// Whether the screen turned off since a count was taken from [`off_count`] (Plenty Notes: open locked notes close

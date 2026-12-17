@@ -201,7 +201,12 @@ macro_rules! colour_glue {
             )));
             w.set_colour_brightness(v.max(0.05));
             w.set_colour_wheel(plenty_wheel(v.max(0.05)));
-            w.set_colour_swatch(word("plenty_colour_swatch").into());
+            // the picker adds each swatch's number itself ("Colour 3"), so the word goes in without its place for one
+            w.set_colour_swatch(
+                $crate::words::fill("plenty_colour_swatch", &[""])
+                    .trim()
+                    .into(),
+            );
             w.set_colour_brightness_label(word("plenty_brightness").into());
             w.set_colour_code_label(word("plenty_hex_colour").into());
             w.set_colour_hint(word("plenty_colour_wheel_hint").into());
