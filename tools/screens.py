@@ -331,10 +331,11 @@ def first_open(mode):
             # at large text the buttons scroll with the words, and Android is told of a button still below the
             # page's end (Slint's boxes aren't cut to the page), so the tap landed under it: scroll to the end, then
             # tap it there (the sample's large-text first open never got past its second page)
-            for _ in range(8):
+            # (the words alone may not change on the last swipes, so three are always made)
+            for k in range(8):
                 still = signature(dump())
                 scroll()
-                if signature(dump()) == still:
+                if k >= 2 and signature(dump()) == still:
                     break
             go = choice(i)
             if go is not None:
