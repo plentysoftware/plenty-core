@@ -33,7 +33,10 @@ pub const CONNECT: &str = "connect";
 pub const PART: &str = "data:";
 /// The manifest's name in the zip.
 pub const MANIFEST: &str = "manifest.json";
-/// The most a small part (settings, connect, manifest) may be when read back.
+/// The recycle bin's entry (Declan, 17 December 2026: every app's backup carries the bin): made by
+/// `plenty_store::binfile::write`, put back by `plenty_store::binfile::restore`, written with [`bin_part`].
+pub const BIN_FILE: &str = "bin.json";
+/// The most a small part (settings, connect, manifest, the bin) may be when read back.
 const SMALL_MAX: u64 = 16 * 1024 * 1024;
 
 /// What a part writes into its entry.
@@ -83,6 +86,26 @@ impl<'a> Part<'a> {
             make: Box::new(make),
         }
     }
+}
+
+/// The bin's part: `make` gives `plenty_store::binfile::write`'s bytes. It adds nothing to the manifest's parts, so
+/// Choose what to bring back offers the same ticks as before and the bin comes back with the app's data; a file
+/// without it (an older app's) simply has no bin to bring back.
+///
+/// ```
+/// use plenty_backup::everything::{bin_part, open, write, Info, BIN_FILE};
+/// let info = Info { app: "org.plentysoftware.notes".into(), app_name: "Plenty Notes".into(), version: None, made: 1 };
+/// let mut zip = std::io::Cursor::new(Vec::new());
+/// write(&mut zip, vec![bin_part(|| Ok(br#"{"version":1,"bin":[]}"#.to_vec()))], &info).unwrap();
+/// let opened = open(std::io::Cursor::new(zip.into_inner()), &mut std::io::sink()).unwrap().unwrap();
+/// assert!(opened.parts().is_empty());
+/// assert_eq!(opened.bin(), Some(&br#"{"version":1,"bin":[]}"#[..]));
+/// assert!(opened.files.contains_key(BIN_FILE));
+/// ```
+pub fn bin_part<'a>(make: impl FnOnce() -> Result<Vec<u8>, String> + 'a) -> Part<'a> {
+    Part::new("bin", &[], move || {
+        make().map(|bytes| Entry::bytes(BIN_FILE, bytes))
+    })
 }
 
 /// A part that was left out, and why.
@@ -181,7 +204,7 @@ pub fn write<W: Write + Seek>(
 pub struct Opened {
     /// The manifest.
     pub manifest: Value,
-    /// `manifest.json`, `settings.json`, `connect.json`.
+    /// `manifest.json`, `settings.json`, `connect.json`, `bin.json`.
     pub files: BTreeMap<String, Vec<u8>>,
     /// The app's data entry's name (`data/notes.json`), if it had one.
     pub data_name: Option<String>,
@@ -200,6 +223,11 @@ impl Opened {
                     .collect()
             })
             .unwrap_or_default()
+    }
+
+    /// The recycle bin's entry ([`BIN_FILE`]), for `plenty_store::binfile::restore`; None in a file without one.
+    pub fn bin(&self) -> Option<&[u8]> {
+        self.files.get(BIN_FILE).map(Vec::as_slice)
     }
 
     /// Whether the other phone left a part out.
@@ -309,13 +337,21 @@ pub fn open<R: Read + Seek>(
             }
             std::io::copy(&mut e, data_out).map_err(|_| BackupError::Write)?;
             data_name = Some(name);
-        } else if name == MANIFEST || name == "settings.json" || name == "connect.json" {
+        } else if name == MANIFEST
+            || name == "settings.json"
+            || name == "connect.json"
+            || name == BIN_FILE
+        {
             has_manifest |= name == MANIFEST;
             let mut buf = Vec::new();
             let Ok(n) = (&mut e).take(SMALL_MAX + 1).read_to_end(&mut buf) else {
                 return Ok(None);
             };
             if n as u64 > SMALL_MAX {
+                // a bin too big to read back is left out; the rest of the file still comes in
+                if name == BIN_FILE {
+                    continue;
+                }
                 return Ok(None);
             }
             files.insert(name, buf);
