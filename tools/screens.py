@@ -13,7 +13,12 @@ PLENTY_SCREEN_VARIANTS: which screens to check, comma separated, of normal, larg
 small-phone (720 x 1280), tablet (1600 x 2560), sideways and dark: the six of plenty-apps' screens check (its
 dim-dark is the phone's dark mode here, which the Rust apps follow only when set to). Anything but "normal" changes the device's display settings, so it runs only on an emulator (CI); on a real
 phone the check refuses, and runs "normal" only with PLENTY_SCREENS_ON_PHONE=1, never tapping anything that leaves
-the app (pickers, sharing, permissions, crashes on purpose).
+the app (pickers, sharing, permissions, crashes on purpose). Variants join with "+": small-phone+large-text is the
+small phone at text 1.5 times as big (where Wallet's Looks check found rows drawn over each other, 17 Dec 2026).
+
+PLENTY_SCREENS_ALSO: Settings rows the walk may not reach (it stops after ten scrolls), comma separated: each is opened
+from Settings after the walk, pictured at its top and again scrolled to its end, so the end of the page shows above
+the gesture bar (the sample's "Wallet pieces", Plenty Core's chooser screen).
 """
 import os
 import re
@@ -372,9 +377,51 @@ def run(mode):
     tap(settings[0])
     shot(f"{mode}: Settings")
     explore(mode, ["Settings"], 1, set())
+    for name in ALSO:
+        also(mode, name)
+
+
+ALSO = [a.strip() for a in os.environ.get("PLENTY_SCREENS_ALSO", "").split(",") if a.strip()]
+
+
+def also(mode, name):
+    """One Settings row the walk may not have reached: opened from Settings' top, pictured, then scrolled to its end
+    and pictured again."""
+    launch()
+    first_open(mode)
+    settings = [n for label_, n in tappables(dump()) if label_ == "Settings"]
+    if not settings:
+        problems.append(f"{mode}: no Settings button on the main screen")
+        return
+    tap(settings[0])
+    row = None
+    for _ in range(20):
+        root = dump()
+        row = next((n for label_, n in tappables(root) if label_ == name and not covered(root, n)), None)
+        if row is not None:
+            break
+        before = signature(root)
+        scroll()
+        if signature(dump()) == before:
+            break
+    if row is None:
+        problems.append(f"{mode}: Settings › {name} wasn't found")
+        return
+    tap(row)
+    shot(f"{mode}: Settings › {name}")
+    for _ in range(10):
+        before = signature(dump())
+        scroll()
+        if signature(dump()) == before:
+            break
+    shot(f"{mode}: Settings › {name} (scrolled to its end)")
 
 
 def variant(mode):
+    if "+" in mode:
+        for part in mode.split("+"):
+            variant(part)
+        return
     if mode == "large-text":
         shell("settings put system font_scale 1.5")
     elif mode == "small-phone":

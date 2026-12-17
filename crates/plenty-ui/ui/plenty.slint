@@ -996,6 +996,9 @@ export component SettingsPage inherits Rectangle {
     changed title => { page-scroll.content-y = 0; }
     changed header => { page-scroll.content-y = 0; }
     VerticalLayout {
+        // the gesture bar's room, taken once here, outside the scroll: the list stops above the bar, so nothing sits
+        // under it (Wallet's Looks check on the small phone at large text, 17 Dec 2026)
+        padding-bottom: PlentyTheme.inset-bottom;
         TopBar {
             title: root.title;
             back: true;
@@ -1010,7 +1013,7 @@ export component SettingsPage inherits Rectangle {
             VerticalLayout {
                 alignment: start;
                 padding: PlentyTheme.gap;
-                padding-bottom: PlentyTheme.gap + PlentyTheme.inset-bottom;
+                padding-bottom: PlentyTheme.gap;
                 spacing: PlentyTheme.gap;
                 if root.header != "": Card {
                     VerticalLayout {
@@ -1223,11 +1226,12 @@ export component SettingsList inherits VerticalLayout {
                 // a value that can't be changed here ("Always on"): read as words with its ⓘ; tapping ⓘ calls
                 // tapped(section, row) for the app to show the ⓘ words
                 if r.kind == 9: Rectangle {
-                    min-height: max(56px, 3.4rem);
+                    // as tall as its words need (large text on the small phone: a wrapped line overlapped the next row)
+                    min-height: max(56px, 3.4rem, info-lay.min-height);
                     accessible-role: AccessibleRole.text;
                     accessible-label: r.title + ", " + r.value + (r.line == "" ? "" : ". " + r.line);
                     accessible-description: r.info;
-                    HorizontalLayout {
+                    info-lay := HorizontalLayout {
                         padding-left: 16px;
                         padding-right: r.info != "" ? 4px : 16px;
                         padding-top: 8px * PlentyTheme.space;
@@ -1244,13 +1248,16 @@ export component SettingsList inherits VerticalLayout {
                     }
                 }
                 if r.kind == 4: Rectangle {
-                    min-height: max(56px, 3.4rem);
+                    // as tall as its words need (large text on the small phone: a wrapped line overlapped the next row)
+                    min-height: max(56px, 3.4rem, colour-lay.min-height);
                     accessible-role: button;
                     accessible-label: r.title;
                     accessible-action-default => { root.tapped(si, ri); }
-                    HorizontalLayout {
+                    colour-lay := HorizontalLayout {
                         padding-left: 16px;
                         padding-right: 16px;
+                        padding-top: 8px * PlentyTheme.space;
+                        padding-bottom: 8px * PlentyTheme.space;
                         spacing: 12px;
                         Text { text: r.title; color: PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: none; }
                         Rectangle { width: 32px; height: 32px; y: (parent.height - self.height) / 2; border-radius: 16px; background: r.colour; border-width: 1px; border-color: PlentyTheme.quiet; }
@@ -1290,6 +1297,9 @@ export component ChooserScreen inherits Rectangle {
     callback tapped(int, int);
     background: PlentyTheme.page;
     VerticalLayout {
+        // the gesture bar's room, taken once here, outside the scroll: the list stops above the bar, so nothing sits
+        // under it (Wallet's Looks check on the small phone at large text, 17 Dec 2026)
+        padding-bottom: PlentyTheme.inset-bottom;
         TopBar {
             title: root.title;
             back: true;
@@ -1299,7 +1309,7 @@ export component ChooserScreen inherits Rectangle {
             VerticalLayout {
                 alignment: start;
                 padding: PlentyTheme.gap;
-                padding-bottom: PlentyTheme.gap + PlentyTheme.inset-bottom;
+                padding-bottom: PlentyTheme.gap;
                 spacing: PlentyTheme.gap;
                 SettingsList {
                     sections: root.sections;
@@ -1485,12 +1495,13 @@ export component NeedsYou inherits VerticalLayout {
             for r[i] in root.rows: VerticalLayout {
                 // no button: the whole row opens it, spoken as a button
                 if r.button == "": Rectangle {
-                    min-height: max(56px, PlentyTheme.touch);
+                    // as tall as its words need (large text on the small phone: a wrapped line overlapped the next row)
+                    min-height: max(56px, PlentyTheme.touch, need-lay.min-height);
                     accessible-role: button;
                     accessible-label: r.text;
                     accessible-action-default => { root.acted(i); }
                     TouchArea { clicked => { root.acted(i); } }
-                    HorizontalLayout {
+                    need-lay := HorizontalLayout {
                         padding-left: 16px;
                         padding-right: 12px;
                         padding-top: 8px;
@@ -1578,6 +1589,9 @@ export component RecycleBin inherits Rectangle {
     callback restored(int);
     background: PlentyTheme.page;
     VerticalLayout {
+        // the gesture bar's room, taken once here, outside the scroll: the list stops above the bar, so nothing sits
+        // under it (Wallet's Looks check on the small phone at large text, 17 Dec 2026)
+        padding-bottom: PlentyTheme.inset-bottom;
         TopBar {
             title: root.title;
             back: true;
@@ -1588,7 +1602,7 @@ export component RecycleBin inherits Rectangle {
             VerticalLayout {
                 alignment: start;
                 padding: PlentyTheme.gap;
-                padding-bottom: PlentyTheme.gap + PlentyTheme.inset-bottom;
+                padding-bottom: PlentyTheme.gap;
                 spacing: PlentyTheme.gap;
                 Card {
                     VerticalLayout {
@@ -1673,6 +1687,9 @@ export component JoinScreen inherits Rectangle {
     callback pressed();
     background: PlentyTheme.page;
     VerticalLayout {
+        // the gesture bar's room, taken once here, outside the scroll: the list stops above the bar, so nothing sits
+        // under it (Wallet's Looks check on the small phone at large text, 17 Dec 2026)
+        padding-bottom: PlentyTheme.inset-bottom;
         TopBar { title: root.bar-title; back: true; go-back => { root.go-back(); } }
         ScrollView {
             vertical-stretch: 1;
@@ -2041,6 +2058,9 @@ export component ModePicker inherits Rectangle {
     callback footer();
     background: PlentyTheme.page;
     VerticalLayout {
+        // the gesture bar's room, taken once here, outside the scroll: the list stops above the bar, so nothing sits
+        // under it (Wallet's Looks check on the small phone at large text, 17 Dec 2026)
+        padding-bottom: PlentyTheme.inset-bottom;
         TopBar {
             title: root.title;
             back: true;
@@ -2055,7 +2075,7 @@ export component ModePicker inherits Rectangle {
             VerticalLayout {
                 alignment: start;
                 padding: PlentyTheme.gap;
-                padding-bottom: PlentyTheme.gap + PlentyTheme.inset-bottom;
+                padding-bottom: PlentyTheme.gap;
                 spacing: PlentyTheme.gap;
                 if root.recent.length > 0: Text { text: root.recent-label; color: PlentyTheme.quiet; font-size: 1.0rem; font-weight: 700; }
                 if root.recent.length > 0: HorizontalLayout {
@@ -3212,6 +3232,9 @@ export component ListPicker inherits Rectangle {
     callback link-tapped();
     background: PlentyTheme.page;
     VerticalLayout {
+        // the gesture bar's room, taken once here, outside the scroll: the list stops above the bar, so nothing sits
+        // under it (Wallet's Looks check on the small phone at large text, 17 Dec 2026)
+        padding-bottom: PlentyTheme.inset-bottom;
         TopBar {
             title: root.title;
             back: true;
@@ -3226,7 +3249,7 @@ export component ListPicker inherits Rectangle {
             VerticalLayout {
                 alignment: start;
                 padding: PlentyTheme.gap;
-                padding-bottom: PlentyTheme.gap + PlentyTheme.inset-bottom;
+                padding-bottom: PlentyTheme.gap;
                 spacing: PlentyTheme.gap;
                 if root.search != "" && (root.results.length > 0 || root.status != ""): SectionTitle { text: root.results-label; color: PlentyTheme.text-accent; font-weight: 700; }
                 if root.search != "" && root.status != "": Text { text: root.status; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-live-region: polite; }
@@ -3880,6 +3903,9 @@ export component ReceiptViewer inherits Rectangle {
     callback card-action();
     background: PlentyTheme.page;
     VerticalLayout {
+        // the gesture bar's room, taken once here, outside the scroll: the list stops above the bar, so nothing sits
+        // under it (Wallet's Looks check on the small phone at large text, 17 Dec 2026)
+        padding-bottom: PlentyTheme.inset-bottom;
         TopBar {
             title: root.title;
             subtitle: root.subtitle;
@@ -4171,14 +4197,17 @@ export component TickList inherits Rectangle {
                 padding-right: 8px;
                 Rectangle {
                     horizontal-stretch: 1;
-                    min-height: max(PlentyTheme.touch + 12px, 3.6rem);
+                    // as tall as its words need (large text on the small phone: a wrapped line overlapped the next row)
+                    min-height: max(PlentyTheme.touch + 12px, 3.6rem, tick-lay.min-height);
                     accessible-role: AccessibleRole.checkbox;
                     accessible-label: r.line == "" ? r.title : r.title + ". " + r.line;
                     accessible-checkable: true;
                     accessible-checked: r.ticked;
                     accessible-action-default => { root.toggled(i); }
-                    HorizontalLayout {
+                    tick-lay := HorizontalLayout {
                         padding-left: 16px;
+                        padding-top: 6px;
+                        padding-bottom: 6px;
                         spacing: 16px;
                         Rectangle {
                             width: 28px;
