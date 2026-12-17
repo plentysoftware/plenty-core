@@ -446,8 +446,11 @@ def explore(mode, path, depth, done, opener=None, above=()):
     two pages up), this walk ends there and that page's walk carries on, rather than pressing Back again and leaving it
     (the sample's Pick a date ended the whole walk that way, found once 0.32.0 checked walks reach Settings' end)."""
     page = title(dump())
+    # scrolls down without finding a new row (15 in a row ends the page); rows tapped since the page was last
+    # swept from its top
     scrolls = 0
     deferred = 0
+    tapped = 0
     while scrolls < 15:
         root = dump()
         todo = [(name, n) for name, n in tappables(root) if (page, name) not in done and not covered(root, n)]
@@ -467,7 +470,12 @@ def explore(mode, path, depth, done, opener=None, above=()):
             scroll()
             scrolls += 1
             if signature(dump()) == before:
-                break
+                # the page's end: a row above may have been passed while the page came back scrolled differently
+                # from a page it opened, so once more from the top whenever this sweep tapped something
+                if not tapped:
+                    break
+                scroll_to_top()
+                scrolls = deferred = tapped = 0
             continue
         name, n = todo[0]
         done.add((page, name))
@@ -476,6 +484,8 @@ def explore(mode, path, depth, done, opener=None, above=()):
         before = signature(root)
         switch = n.get("checkable") == "true"
         tap(n)
+        tapped += 1
+        scrolls = deferred = 0
         if not alive():
             problems.append(f"{mode}: {' › '.join(path + [name])}: the app closed")
             note(f"{name}: the app closed")
@@ -520,8 +530,6 @@ def explore(mode, path, depth, done, opener=None, above=()):
             # the row's words may have changed with the save: it's still the one walked here, not a new one
             done.add((opener[0], words))
             note(f"(opened {page} again to carry on)")
-            # opened again at its top: the scrolls down to the next row are counted afresh
-            scrolls = deferred = 0
             continue
         elif now != page:
             shot(f"{mode}: {' › '.join(path + [name])}")
@@ -535,11 +543,10 @@ def explore(mode, path, depth, done, opener=None, above=()):
             if title(dump()) in above:
                 note(f"(came back to {title(dump())}, not {page})")
                 return
-            # the page may be scrolled differently now: start again from its top (what's done stays done), and count
-            # the scrolls down to the next row afresh (counted over the whole page, a long Settings stopped after
-            # its fifteenth scroll in all: the sample's walk ended at Pick a date, earlier on shorter screens)
-            scroll_to_top()
-            scrolls = deferred = 0
+            # carry on from where the page is now (what's done stays done); a row passed because the page came back
+            # scrolled differently is found by the sweep from the top at the page's end. Going back to the top after
+            # every page, then down again, took the long Settings past the hour (and counting those scrolls over
+            # the whole page stopped the sample's walk at Pick a date)
         else:
             shot(f"{mode}: {' › '.join(path + [name])} (over the page)")
             if (set(dict(tappables(after))) - set(dict(tappables(root)))) & DIALOG_BUTTONS:
