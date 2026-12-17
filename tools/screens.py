@@ -209,7 +209,16 @@ def tap(n):
 LEAVE_WITHOUT_SAVING = ("Don't save", "Throw away", "Discard", "Discard changes")
 
 
+def keyboard_up():
+    return "mInputShown=true" in shell("dumpsys input_method | grep -m1 mInputShown")
+
+
 def back():
+    # an open keyboard takes the first Back for itself: closed first, so Back leaves the page (Notes' Find in note
+    # left the keyboard up, and every Back after it fell one page behind until the walk left the app)
+    if keyboard_up():
+        shell("input keyevent KEYCODE_BACK")
+        time.sleep(0.8)
     root = dump()
     had, was = set(dict(tappables(root))), title(root)
     shell("input keyevent KEYCODE_BACK")
@@ -355,7 +364,9 @@ def swipe(up):
 
 
 def scroll_to_top():
-    for _ in range(8):
+    # as far up as the page goes (a swipe that changes nothing ends it): 8 swipes were short of the top of the
+    # sample's long Settings at large text
+    for _ in range(40):
         before = signature(dump())
         swipe(False)
         time.sleep(0.6)
@@ -374,7 +385,9 @@ def reopen(parent, name, page):
     now "Plug-in hybrid" where it was "Petrol") is found by its first words, the thing's name, when only one row has
     them. Gives the words of the row it opened, or None when it can't be found or opens something else."""
     scroll_to_top()
-    for _ in range(12):
+    # as far down as the page goes (a scroll that changes nothing ends it): 12 swipes didn't reach the sample's
+    # Mode picker on its long Settings at large text
+    for _ in range(40):
         root = dump()
         if title(root) != parent:
             return None
@@ -628,7 +641,7 @@ def settings_rows():
     """Every row and button on the Settings page now on screen, from its top to its end."""
     scroll_to_top()
     names = []
-    for _ in range(20):
+    for _ in range(40):
         root = dump()
         for name, _ in tappables(root):
             if name not in names:
