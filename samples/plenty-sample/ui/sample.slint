@@ -4,6 +4,8 @@ import { PlentyTheme, PlentyWindow, MiniPlayer, SeekBar, PlayerControls, Pill, S
 import { ScrollView } from "std-widgets.slint";
 // Plenty Calendar's pieces (branch calendar-core), compiled here so a mistake in them shows in Check
 import { MonthGrid, TimeGrid, YearGrid, EventCard, ActionBar, CalDay, CalChip, CalHead, CalBlock, CalAllDay, CalMonth, CalEvent } from "@plenty/calendar.slint";
+// Plenty Talk's people and call pieces (branch talk-core), compiled here for the same reason
+import { Person, GroupChips, PinnedPeople, PinnedPerson, LetterStrip, RoundCallButton, CallGrid, CallKey, CallCard, CallBar, DialKeys } from "@plenty/people.slint";
 export { PlentyTheme, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile, ReceiptTileData, MdBlock, GroupedItem, QuickRowData }
 
 export struct Thing { name: string, line: string }
@@ -1574,5 +1576,18 @@ export component SampleWindow inherits PlentyWindow {
         YearGrid { months: [{ title: "January", days: [{ day: "1" }] }]; weekdays: ["M"]; }
         EventCard { event: { title: "Footy", when: "4:00 pm" }; }
         ActionBar { items: [{ label: "Calendars" }, { label: "Month" }, { label: "Add" }]; pill: 1; plus: 2; }
+    }
+    // Plenty Talk's pieces, never shown: only so Check compiles them
+    in property <bool> people-pieces;
+    if root.people-pieces: VerticalLayout {
+        Person { initial: "J"; colour: #E8735A; }
+        GroupChips { names: ["All", "Family"]; chosen: 0; }
+        PinnedPeople { people: [{ name: "Jess", initial: "J", colour: #E8735A, ink: #000000 }]; can-add: true; add-label: "Pin"; }
+        LetterStrip { letters: ["A", "B"]; height: 100px; }
+        RoundCallButton { label: "Answer"; icon: @image-url("../../../crates/plenty-ui/ui/icons/call.svg"); }
+        CallGrid { keys: [{ label: "Mute", on: true, enabled: true }, { label: "Keypad", enabled: true }]; }
+        CallCard { top-line: "Incoming call"; name: "Jess"; number-line: "Mobile · 0412 345 678"; initial: "J"; }
+        CallBar { title: "Jess"; time: "4:07"; mute-label: "Mute"; speaker-label: "Speaker"; end-label: "End call"; }
+        DialKeys { voicemail-spoken: "1, hold for voicemail"; }
     }
 }

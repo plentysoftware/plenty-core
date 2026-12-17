@@ -476,6 +476,17 @@ impl Channel {
 
 /// Makes (or renames) a channel with all its settings.
 pub fn make_channel(phone: &Phone, ch: &Channel) -> Result<(), String> {
+    make_channel_sounding(phone, ch, None)
+}
+
+/// Makes a channel that plays its own sound (Talk's sound for a person or a contact group, as 0.20.4 made one channel
+/// per sound): `sound` is the sound's address, "" for a silent channel. Android keeps a channel's sound as first
+/// made, so a new sound needs a new channel id.
+pub fn make_channel_with_sound(phone: &Phone, ch: &Channel, sound: &str) -> Result<(), String> {
+    make_channel_sounding(phone, ch, Some(sound))
+}
+
+fn make_channel_sounding(phone: &Phone, ch: &Channel, own: Option<&str>) -> Result<(), String> {
     phone.with("the notification channel couldn't be made", |env, c| {
         let nm = manager(env, c)?;
         let (i, n) = (env.new_string(&ch.id)?, env.new_string(&ch.name)?);
@@ -488,7 +499,44 @@ pub fn make_channel(phone: &Phone, ch: &Channel) -> Result<(), String> {
                 JValue::Int(ch.importance.android()),
             ],
         )?;
-        if !ch.sound {
+        if let Some(address) = own.filter(|a| !a.is_empty() && ch.sound) {
+            let u = env.new_string(address)?;
+            let uri = env
+                .call_static_method(
+                    "android/net/Uri",
+                    "parse",
+                    "(Ljava/lang/String;)Landroid/net/Uri;",
+                    &[JValue::Object(&u)],
+                )?
+                .l()?;
+            let b = env.new_object("android/media/AudioAttributes$Builder", "()V", &[])?;
+            // AudioAttributes.USAGE_NOTIFICATION and CONTENT_TYPE_SONIFICATION
+            let b = env
+                .call_method(
+                    &b,
+                    "setUsage",
+                    "(I)Landroid/media/AudioAttributes$Builder;",
+                    &[JValue::Int(5)],
+                )?
+                .l()?;
+            let b = env
+                .call_method(
+                    &b,
+                    "setContentType",
+                    "(I)Landroid/media/AudioAttributes$Builder;",
+                    &[JValue::Int(4)],
+                )?
+                .l()?;
+            let attrs = env
+                .call_method(&b, "build", "()Landroid/media/AudioAttributes;", &[])?
+                .l()?;
+            env.call_method(
+                &nc,
+                "setSound",
+                "(Landroid/net/Uri;Landroid/media/AudioAttributes;)V",
+                &[JValue::Object(&uri), JValue::Object(&attrs)],
+            )?;
+        } else if !ch.sound || own == Some("") {
             env.call_method(
                 &nc,
                 "setSound",
