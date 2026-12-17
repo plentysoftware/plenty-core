@@ -13,6 +13,7 @@
 //! assert_eq!(s.get("notes", "n1").unwrap().unwrap().data["title"], "Shopping");
 //! ```
 
+pub mod binfile;
 pub mod takeover;
 pub mod tree;
 
