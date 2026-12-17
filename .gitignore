@@ -4,3 +4,4 @@ target/
 __pycache__/
 tools/make-vectors/*/.gradle/
 tools/make-vectors/*/build/
+/slint/

@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Slint for Plenty Core and every Plenty app, from one pinned source (Plenty Core 0.32.0): fidderr/slint at a7e3398
+# (slint-ui/slint pull request #14976, Slint 1.20.0 in development, with Android's screen-reader changes), checked by
+# its SHA-256, with the privacy round's private keyboard (vendor/slint-private-keyboard.patch). It goes into `slint/`
+# beside this script's Plenty Core (ignored by git), and every Cargo.toml names it by a relative path:
+#   Plenty Core's sample:  path = "../../slint/api/rs/slint"
+#   an app (Core in plenty-core/, the app in crates/app):  path = "../../plenty-core/slint/api/rs/slint"
+# Before 0.32.0 each workflow downloaded it itself and rewrote a path on Declan's computer with sed.
+# Usage: tools/slint.sh [folder]   (safe to run again: a folder that already has this Slint is left as it is)
+set -euo pipefail
+REV=a7e339888d0b4067f283789df3dc60b3f446e124
+SHA=db4cfb48af49db3b717be18ac5c778db4ca66bc21262413992828c5fe4abf79b
+here="$(cd "$(dirname "$0")/.." && pwd)"
+dest="${1:-$here/slint}"
+if [ -f "$dest/.plenty-slint" ] && [ "$(cat "$dest/.plenty-slint")" = "$REV" ]; then
+  echo "Slint $REV is already in $dest."
+  exit 0
+fi
+# unpacked and patched outside any git repository (git apply inside one would read the patch's paths from the
+# repository's top), then moved into place
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+curl -fsSL --retry 3 -o "$tmp/slint.tgz" "https://codeload.github.com/fidderr/slint/tar.gz/$REV"
+echo "$SHA  $tmp/slint.tgz" | sha256sum -c -
+mkdir -p "$tmp/slint"
+tar -xzf "$tmp/slint.tgz" -C "$tmp/slint" --strip-components=1
+"$here/tools/slint-private-keyboard.sh" "$tmp/slint"
+echo "$REV" > "$tmp/slint/.plenty-slint"
+rm -rf "$dest"
+mkdir -p "$(dirname "$dest")"
+mv "$tmp/slint" "$dest"
+echo "Slint $REV with the private keyboard is in $dest."
