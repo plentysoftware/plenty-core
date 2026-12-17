@@ -390,6 +390,7 @@ def reopen(parent, name, page):
     for _ in range(40):
         root = dump()
         if title(root) != parent:
+            note(f"(finding {name} again: the page became {title(root)}, not {parent})")
             return None
         here = [(label_, n) for label_, n in tappables(root) if not covered(root, n)]
         found = [(label_, n) for label_, n in here if label_ == name]
@@ -415,13 +416,21 @@ def reopen(parent, name, page):
             if title(dump()) == page:
                 scroll_to_top()
                 return words
+            note(f"(finding {name} again: a tap on it opened {title(dump()) or 'nothing'}, not {page})")
             if title(dump()) != parent:
                 back()
             return None
         before = signature(root)
         scroll()
         if signature(dump()) == before:
-            return None
+            # a swipe the page didn't take (still settling, or a message at the bottom took it): once more before
+            # this is the page's end
+            time.sleep(1.5)
+            scroll()
+            if signature(dump()) == before:
+                note(f"(finding {name} again: not on {parent} from its top to its end)")
+                return None
+    note(f"(finding {name} again: not found in 40 swipes)")
     return None
 
 
@@ -545,6 +554,10 @@ def explore(mode, path, depth, done, opener=None, above=()):
             shot(f"{mode}: {' › '.join(path + [name])} (back to {now})")
             note(f"{name}: closed {page}, back to {now}")
             words = reopen(opener[0], opener[1], page)
+            if words is None:
+                # once more, after a moment: a message from the Save may sit over the bottom of the page
+                time.sleep(3)
+                words = reopen(opener[0], opener[1], page)
             if words is None:
                 problems.append(f"{mode}: {' › '.join(path + [name])}: closed {page}, and it couldn't be opened again "
                                 f"from {now} to walk the rest of it")
