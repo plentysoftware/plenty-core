@@ -66,6 +66,21 @@ export component IconButton inherits Rectangle {
     area := TouchArea { clicked => { root.clicked(); } }
 }
 
+// Around every text box (Plenty Core 0.31.1): the box takes the focus, and the keyboard comes up, only on a real tap.
+// On Android, Slint's text box takes the focus when the finger lifts, so a drag or scroll that started on a box opened
+// the keyboard as if it had been tapped (found in Little Joey's Add a child, where nothing scrolled). A finger that
+// moves more than a few points, any way, is now only a drag: the box doesn't hear it lift. A tap still puts the cursor
+// where it lands. A page that scrolls still scrolls (its ScrollView sees the drag first). Off while the box has the
+// focus, so dragging inside it moves the cursor and selects as before.
+component TapToType inherits SwipeGestureHandler {
+    in property <bool> typing;
+    enabled: !root.typing;
+    handle-swipe-left: true;
+    handle-swipe-right: true;
+    handle-swipe-up: true;
+    handle-swipe-down: true;
+}
+
 // The search bar that sits in the top bar.
 export component SearchBar inherits Rectangle {
     in property <string> hint;
@@ -82,24 +97,27 @@ export component SearchBar inherits Rectangle {
         padding-right: 16px;
         spacing: 8px;
         Image { source: @image-url("icons/search.svg"); colorize: #ffffffcc; width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
-        input := TextInput {
-            text <=> root.text;
-            color: PlentyTheme.on-bar;
-            font-size: 1.214rem;
-            vertical-alignment: center;
-            single-line: true;
-            accessible-label: root.hint;
-            accessible-placeholder-text: root.hint;
-            edited => { root.edited(self.text); }
-            accepted => { PlentySearchFocus.closes += 1; }
-            changed has-focus => {
-                if (self.has-focus) {
-                    PlentySearchFocus.x = root.absolute-position.x;
-                    PlentySearchFocus.y = root.absolute-position.y;
-                    PlentySearchFocus.width = root.width;
-                    PlentySearchFocus.height = root.height;
+        TapToType {
+            typing: input.has-focus;
+            input := TextInput {
+                text <=> root.text;
+                color: PlentyTheme.on-bar;
+                font-size: 1.214rem;
+                vertical-alignment: center;
+                single-line: true;
+                accessible-label: root.hint;
+                accessible-placeholder-text: root.hint;
+                edited => { root.edited(self.text); }
+                accepted => { PlentySearchFocus.closes += 1; }
+                changed has-focus => {
+                    if (self.has-focus) {
+                        PlentySearchFocus.x = root.absolute-position.x;
+                        PlentySearchFocus.y = root.absolute-position.y;
+                        PlentySearchFocus.width = root.width;
+                        PlentySearchFocus.height = root.height;
+                    }
+                    PlentySearchFocus.on = self.has-focus;
                 }
-                PlentySearchFocus.on = self.has-focus;
             }
         }
     }
@@ -582,67 +600,70 @@ export component TextBox inherits VerticalLayout {
     property <bool> focused;
     spacing: 6px;
     if root.label != "": Text { text: root.label; color: PlentyTheme.quiet; font-size: 1.0rem; accessible-role: none; }
-    Rectangle {
-        min-height: root.long ? PlentyTheme.touch * 3 : PlentyTheme.touch;
-        border-radius: 12px * PlentyTheme.corner;
-        border-width: 1.5px;
-        border-color: root.problem != "" ? PlentyTheme.danger : root.focused ? PlentyTheme.text-accent : PlentyTheme.quiet;
-        if root.long: HorizontalLayout {
-            padding-left: 14px;
-            padding-right: 14px;
-            padding-top: 10px;
-            padding-bottom: 10px;
-            TextInput {
-                text <=> root.text;
-                input-type: root.input-type;
-                color: PlentyTheme.text;
-                font-size: 1.214rem;
-                vertical-alignment: TextVerticalAlignment.top;
-                single-line: false;
-                wrap: TextWrap.word-wrap;
-                accessible-label: root.label != "" ? root.label : root.hint;
-                accessible-placeholder-text: root.hint;
-                changed has-focus => { root.focused = self.has-focus; }
-                edited => { root.edited(self.text); }
-            }
-        }
-        // one line: words as long as a web address never make the box (and the form round it) wider than the
-        // screen; they're cut at its edges and slide to keep the cursor in view, as Slint's own LineEdit does
-        // (the Pixel check, 15 Dec 2026: a pasted shop link pushed Add a warranty sideways)
-        if !root.long: HorizontalLayout {
-            padding-left: 14px;
-            padding-right: 14px;
-            Rectangle {
-                clip: true;
-                min-width: 0px;
-                horizontal-stretch: 1;
+    TapToType {
+        typing: root.focused;
+        Rectangle {
+            min-height: root.long ? PlentyTheme.touch * 3 : PlentyTheme.touch;
+            border-radius: 12px * PlentyTheme.corner;
+            border-width: 1.5px;
+            border-color: root.problem != "" ? PlentyTheme.danger : root.focused ? PlentyTheme.text-accent : PlentyTheme.quiet;
+            if root.long: HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                padding-top: 10px;
+                padding-bottom: 10px;
                 TextInput {
-                    property <length> shift;
-                    x: min(0px, max(parent.width - self.width - self.text-cursor-width, self.shift));
-                    width: max(parent.width - self.text-cursor-width, self.preferred-width);
-                    height: parent.height;
                     text <=> root.text;
                     input-type: root.input-type;
                     color: PlentyTheme.text;
                     font-size: 1.214rem;
-                    vertical-alignment: TextVerticalAlignment.center;
-                    single-line: true;
-                    wrap: TextWrap.no-wrap;
+                    vertical-alignment: TextVerticalAlignment.top;
+                    single-line: false;
+                    wrap: TextWrap.word-wrap;
                     accessible-label: root.label != "" ? root.label : root.hint;
                     accessible-placeholder-text: root.hint;
-                    cursor-position-changed(at) => {
-                        if at.x + self.shift < 0px {
-                            self.shift = -at.x;
-                        } else if at.x + self.shift > parent.width - self.text-cursor-width {
-                            self.shift = parent.width - self.text-cursor-width - at.x;
-                        }
-                    }
                     changed has-focus => { root.focused = self.has-focus; }
                     edited => { root.edited(self.text); }
                 }
             }
+            // one line: words as long as a web address never make the box (and the form round it) wider than the
+            // screen; they're cut at its edges and slide to keep the cursor in view, as Slint's own LineEdit does
+            // (the Pixel check, 15 Dec 2026: a pasted shop link pushed Add a warranty sideways)
+            if !root.long: HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                Rectangle {
+                    clip: true;
+                    min-width: 0px;
+                    horizontal-stretch: 1;
+                    TextInput {
+                        property <length> shift;
+                        x: min(0px, max(parent.width - self.width - self.text-cursor-width, self.shift));
+                        width: max(parent.width - self.text-cursor-width, self.preferred-width);
+                        height: parent.height;
+                        text <=> root.text;
+                        input-type: root.input-type;
+                        color: PlentyTheme.text;
+                        font-size: 1.214rem;
+                        vertical-alignment: TextVerticalAlignment.center;
+                        single-line: true;
+                        wrap: TextWrap.no-wrap;
+                        accessible-label: root.label != "" ? root.label : root.hint;
+                        accessible-placeholder-text: root.hint;
+                        cursor-position-changed(at) => {
+                            if at.x + self.shift < 0px {
+                                self.shift = -at.x;
+                            } else if at.x + self.shift > parent.width - self.text-cursor-width {
+                                self.shift = parent.width - self.text-cursor-width - at.x;
+                            }
+                        }
+                        changed has-focus => { root.focused = self.has-focus; }
+                        edited => { root.edited(self.text); }
+                    }
+                }
+            }
+            if root.text == "": Text { x: 14px; text: root.hint; color: PlentyTheme.quiet; font-size: 1.214rem; vertical-alignment: center; height: parent.height; accessible-role: none; }
         }
-        if root.text == "": Text { x: 14px; text: root.hint; color: PlentyTheme.quiet; font-size: 1.214rem; vertical-alignment: center; height: parent.height; accessible-role: none; }
     }
     if root.problem != "": Text { text: root.problem; color: PlentyTheme.danger; font-size: 1.0rem; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: assertive; }
 }
@@ -4261,19 +4282,22 @@ export component WriteYourOwn inherits VerticalLayout {
             border-width: 1.5px;
             border-color: root.problem != "" ? PlentyTheme.danger : root.focused ? PlentyTheme.text-accent : transparent;
             clip: true;
-            input := TextInput {
-                x: 16px;
-                width: parent.width - 32px;
-                height: parent.height;
-                text <=> root.text;
-                color: PlentyTheme.text;
-                font-size: 1.214rem;
-                vertical-alignment: TextVerticalAlignment.center;
-                single-line: true;
-                accessible-label: root.label;
-                accessible-placeholder-text: root.hint;
-                changed has-focus => { root.focused = self.has-focus; }
-                accepted => { root.added(self.text); }
+            TapToType {
+                typing: root.focused;
+                input := TextInput {
+                    x: 16px;
+                    width: parent.width - 32px;
+                    height: parent.height;
+                    text <=> root.text;
+                    color: PlentyTheme.text;
+                    font-size: 1.214rem;
+                    vertical-alignment: TextVerticalAlignment.center;
+                    single-line: true;
+                    accessible-label: root.label;
+                    accessible-placeholder-text: root.hint;
+                    changed has-focus => { root.focused = self.has-focus; }
+                    accepted => { root.added(self.text); }
+                }
             }
             if root.text == "": Text { x: 16px; height: parent.height; text: root.hint; color: PlentyTheme.quiet; font-size: 1.214rem; vertical-alignment: center; accessible-role: none; }
         }
@@ -4754,14 +4778,17 @@ export component FindBar inherits Rectangle {
                 HorizontalLayout {
                     padding-left: 12px;
                     padding-right: 12px;
-                    box := TextInput {
-                        text <=> root.query;
-                        color: PlentyTheme.on-bar;
-                        font-size: 1.143rem;
-                        vertical-alignment: center;
-                        single-line: true;
-                        accessible-label: root.hint;
-                        edited => { root.edited(self.text); }
+                    TapToType {
+                        typing: box.has-focus;
+                        box := TextInput {
+                            text <=> root.query;
+                            color: PlentyTheme.on-bar;
+                            font-size: 1.143rem;
+                            vertical-alignment: center;
+                            single-line: true;
+                            accessible-label: root.hint;
+                            edited => { root.edited(self.text); }
+                        }
                     }
                 }
                 if root.query == "": Text { x: 12px; text: root.hint; color: PlentyTheme.on-bar; opacity: 0.7; font-size: 1.143rem; vertical-alignment: center; accessible-role: none; }
@@ -4862,18 +4889,22 @@ export component MarkdownEditor inherits Rectangle {
     vertical-stretch: 1;
     flick := Flickable {
         content-height: max(self.height, input.preferred-height + 32px);
-        input := TextInput {
+        TapToType {
+            typing: input.has-focus;
             x: 16px;
             y: 16px;
             width: parent.width - 32px;
-            text <=> root.text;
-            read-only: root.read-only;
-            color: PlentyTheme.text;
-            font-size: 1.143rem;
-            wrap: word-wrap;
-            single-line: false;
-            accessible-label: root.hint;
-            edited => { root.edited(self.text); }
+            height: parent.height;
+            input := TextInput {
+                text <=> root.text;
+                read-only: root.read-only;
+                color: PlentyTheme.text;
+                font-size: 1.143rem;
+                wrap: word-wrap;
+                single-line: false;
+                accessible-label: root.hint;
+                edited => { root.edited(self.text); }
+            }
         }
         if root.text == "": Text {
             x: 16px;
