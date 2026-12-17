@@ -201,8 +201,15 @@ def launch():
     time.sleep(4)
 
 
+# The check's emulator has no camera (-camera-back none): the shell's QR scanner only says "the Android camera
+# encountered a problem" and the walk loses its place (Refuel's Plenty Connect › Scan the QR code). Pictured on the
+# phone instead.
+SKIP_ON_EMULATOR = re.compile(r"^scan the qr code$", re.I)
+
+
 def skipped(name):
-    return bool(SKIP.search(name) or (PHONE and SKIP_ON_PHONE.search(name)))
+    return bool(SKIP.search(name) or (PHONE and SKIP_ON_PHONE.search(name))
+                or (not PHONE and SKIP_ON_EMULATOR.search(name)))
 
 
 DIALOG_BUTTONS = {"Cancel", "OK", "Done", "Close", "Not now", "It doesn't", "No, leave separate"}
