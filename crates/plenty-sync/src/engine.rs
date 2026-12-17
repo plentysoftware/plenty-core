@@ -61,6 +61,38 @@ impl<'a> Engine<'a> {
         Ok(report)
     }
 
+    /// A sync that first takes your own things back after a reinstall or on a new phone (`Client::restore`, the
+    /// Kotlin `ConnectRestore`), then sends and fetches. Every app that syncs its own things syncs this way (Plenty
+    /// Core 0.32.0: no app called the restore, so a reinstall left your things on the old install's name; Recipes'
+    /// Household check). The restore does nothing unless there's something to take back. An app whose records are
+    /// in `plenty-store` passes `plenty_store::StoreRestore::new(&store, &prefix, &collections)`.
+    pub fn sync_restoring(
+        &self,
+        app: &dyn plenty_model::source::RestoreApp,
+    ) -> Result<(Report, crate::restore::Restored), SyncError> {
+        let restored = self.client.restore(app)?;
+        let report = self.sync()?;
+        Ok((report, restored))
+    }
+
+    /// Before the first push to a server, when `due` (records made before joining still have this phone's old ids,
+    /// `plenty_store::rekey::due`): what's there comes down first (a paired phone's records, already sent under its
+    /// prefix), then `rekey` gives them their ids (`plenty_store::rekey::on_join`). Nothing is sent until that's done;
+    /// call it before [`Engine::sync`] (Plenty Core 0.32.0, from the seven apps' own `ready`). Its words come back as
+    /// the problem when `rekey` fails.
+    pub fn ready_to_push(
+        &self,
+        due: bool,
+        rekey: impl FnOnce() -> Result<(), String>,
+    ) -> Result<(), SyncError> {
+        if !due {
+            return Ok(());
+        }
+        let mut report = Report::default();
+        self.pull(&mut report)?;
+        rekey().map_err(|e| SyncError::new("rekey", e))
+    }
+
     /// Sends everything waiting, in every collection.
     pub fn push(&self, report: &mut Report) -> Result<(), SyncError> {
         let prefix = self.client.prefix().ok_or_else(SyncError::not_joined)?;
