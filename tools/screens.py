@@ -327,6 +327,18 @@ def first_open(mode):
             time.sleep(1.5)
             if signature(dump()) == before:
                 tap(go)
+        if signature(dump()) == before:
+            # at large text the buttons scroll with the words, and Android is told of a button still below the
+            # page's end (Slint's boxes aren't cut to the page), so the tap landed under it: scroll to the end, then
+            # tap it there (the sample's large-text first open never got past its second page)
+            for _ in range(8):
+                still = signature(dump())
+                scroll()
+                if signature(dump()) == still:
+                    break
+            go = choice(i)
+            if go is not None:
+                tap(go)
 
 
 def screen():
@@ -507,6 +519,8 @@ def explore(mode, path, depth, done, opener=None, above=()):
             # the row's words may have changed with the save: it's still the one walked here, not a new one
             done.add((opener[0], words))
             note(f"(opened {page} again to carry on)")
+            # opened again at its top: the scrolls down to the next row are counted afresh
+            scrolls = deferred = 0
             continue
         elif now != page:
             shot(f"{mode}: {' › '.join(path + [name])}")
@@ -520,8 +534,11 @@ def explore(mode, path, depth, done, opener=None, above=()):
             if title(dump()) in above:
                 note(f"(came back to {title(dump())}, not {page})")
                 return
-            # the page may be scrolled differently now: start again from its top (what's done stays done)
+            # the page may be scrolled differently now: start again from its top (what's done stays done), and count
+            # the scrolls down to the next row afresh (counted over the whole page, a long Settings stopped after
+            # its fifteenth scroll in all: the sample's walk ended at Pick a date, earlier on shorter screens)
             scroll_to_top()
+            scrolls = deferred = 0
         else:
             shot(f"{mode}: {' › '.join(path + [name])} (over the page)")
             if (set(dict(tappables(after))) - set(dict(tappables(root)))) & DIALOG_BUTTONS:
