@@ -1,15 +1,16 @@
-# Plenty Core 0.31.1 (beta)
+# Plenty Core 0.31.2 (beta)
 
-A fix for every app's forms: a text box now opens the keyboard only when it's tapped.
+Three fixes to the screens check (`tools/screens.py`), the walk every app's Screens check takes through its own screens. Nothing in the apps themselves changes.
 
 ## What's fixed
 
-- **Scrolling or dragging over a text box no longer brings up the keyboard.** On Android, a text box took the focus when the finger lifted, so a swipe that started on a box (or a drag on a page with nothing to scroll) opened the keyboard as if the box had been tapped. Back then only closed the keyboard, so it looked as if Back didn't work (found in Little Joey's Add a child). Now a finger that moves is only a drag: the box stays as it was, and the page scrolls when there's something to scroll. A tap still opens the box, with the cursor where the finger landed. Once a box is open, dragging inside it moves the cursor and selects words as before.
-- **The same for every box in Plenty Core:** the form's text box (names, dates, numbers, notes, web addresses), the password boxes, the search bar, Write your own, Find in note and the note's text box.
+- **A choice of one is put back as it was.** The walk taps every switch and choice and then puts it back. A second tap on a choice of one (Petrol · Diesel · Electric · Plug-in hybrid, Female · Male, a list's All · Dropped · On sale) doesn't undo it, so the walk's last choice stayed, and a form's Save then kept it: Refuel's Hatchback became a plug-in hybrid and the walk couldn't find it again. Now the choice that was on before is tapped again.
+- **A row whose words change with a Save is still found.** After a form's Save the walk opens the form again from its list to walk the rest. A row whose words changed (the car's fuel in "Hatchback, Main car. Petrol · U91 · 50 L") is now found by its name, its words up to the first comma or full stop, when only one row has it.
+- **Never "Stop watching".** Like Delete and Remove, buttons that send a thing out of its list (Stop watching, Stop sharing, Stop following, Unsubscribe and the like) are never tapped: Price Tracker's walk stopped watching the coffee machine and then couldn't open it again.
+- **"Save your changes?" is answered.** Back from a form the walk changed asks before leaving; the walk now chooses Don't save (or an older app's Throw away) and carries on. Health's walk stopped at About you there.
 
 ## What each app changes
 
-- **Nothing in its code.** Each app picks the fix up at its next Plenty Core update (the `plenty-core` submodule at `v0.31.1`).
-- **Little Joey** can then drop its own workaround on Add a child's step 1 (the SwipeGestureHandler around that page's ScrollView, rust 6a3251c).
+- **Nothing in its code.** Each app's Screens check picks the fixes up at its next Plenty Core update (the `plenty-core` submodule at `v0.31.2`).
 
-Everything in 0.31.0 still holds.
+Everything in 0.31.1 still holds.

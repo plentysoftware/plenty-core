@@ -34,8 +34,10 @@ os.makedirs(SHOTS, exist_ok=True)
 report, problems = [], []
 shot_no = [0]
 
-# Never tapped: they would wipe, leave, or send something somewhere.
+# Never tapped: they would wipe, leave, or send something somewhere (or send the thing out of the list it's in: Price
+# Tracker's Stop watching moved the coffee machine out of Watching, so the walk couldn't open it again, 17 Dec 2026).
 SKIP = re.compile(r"delete|clear|erase|reset|remove|forget|leave|disconnect|sign out|empty|send feedback|"
+                  r"stop watching|stop following|stop sharing|stop tracking|unfollow|unsubscribe|unwatch|"
                   r"\bcall\b|github|website|source code|privacy policy|licen[cs]e|donate|\brate\b|crash", re.I)
 # On a real phone, nothing that opens another app or Android's own screens either.
 SKIP_ON_PHONE = re.compile(r"choose|export|import|share|send|pair|scan|join|permission|notification|camera|allow|"
@@ -148,6 +150,17 @@ def covered(root, n):
     return False
 
 
+def checked(root):
+    """The words of every switch, tick and choice that's on."""
+    return {label(n) for n in nodes(root) if n.get("checked") == "true" and label(n)}
+
+
+def first_words(name):
+    """A row's words up to its first comma or full stop: the thing's name ("Hatchback" of "Hatchback, Main car.
+    Petrol · U91 · 50 L")."""
+    return re.split(r"[,.·]", name, maxsplit=1)[0].strip()
+
+
 def signature(root):
     # words, and whether each switch is on: turning one on is a change
     return [label(n) + ("✓" if n.get("checked") == "true" else "") for n in nodes(root) if label(n)]
@@ -175,9 +188,26 @@ def tap(n):
     time.sleep(1.2)
 
 
+# Back from a form the walk changed asks before leaving (the Standard's "Save your changes?": Save · Don't save, or
+# older apps' "Throw away your changes?": Throw away · Keep editing). The walk never saves there: it leaves without
+# saving and carries on (Health's About you stopped the walk at that question, 17 Dec 2026).
+LEAVE_WITHOUT_SAVING = ("Don't save", "Throw away", "Discard", "Discard changes")
+
+
 def back():
+    root = dump()
+    had, was = set(dict(tappables(root))), title(root)
     shell("input keyevent KEYCODE_BACK")
     time.sleep(1)
+    root = dump()
+    here = dict(tappables(root))
+    # only a question that came up over the same page, never a button of the page Back went to
+    go = None
+    if title(root) == was:
+        go = next((here[w] for w in LEAVE_WITHOUT_SAVING if w in here and w not in had), None)
+    if go is not None:
+        report.append("  - (asked whether to save the changes: left without saving)")
+        tap(go)
 
 
 def shot(name):
@@ -272,31 +302,69 @@ def scroll():
 def reopen(parent, name, page):
     """Back on `parent` after a tap rightly closed `page` (a form's Save or Cancel): finds `name`, the row or button
     that opened `page`, from the parent's top and opens `page` again. A row whose words changed with the save (a car
-    now "Main car") is found by its first words. False when it can't be found or opens something else."""
+    now "Plug-in hybrid" where it was "Petrol") is found by its first words, the thing's name, when only one row has
+    them. Gives the words of the row it opened, or None when it can't be found or opens something else."""
     scroll_to_top()
     for _ in range(12):
         root = dump()
         if title(root) != parent:
-            return False
+            return None
         here = [(label_, n) for label_, n in tappables(root) if not covered(root, n)]
-        row = next((n for label_, n in here if label_ == name), None)
-        if row is None:
-            row = next((n for label_, n in here if label_.startswith(name)), None)
-        if row is not None:
+        found = [(label_, n) for label_, n in here if label_ == name]
+        if not found:
+            found = [(label_, n) for label_, n in here if label_.startswith(name)]
+        if not found and first_words(name):
+            same = [(label_, n) for label_, n in here if first_words(label_) == first_words(name)]
+            found = same if len(same) == 1 else []
+        if found:
+            words, row = found[0]
             tap(row)
             if title(dump()) != page:
                 time.sleep(1.5)
             if title(dump()) == page:
                 scroll_to_top()
-                return True
+                return words
             if title(dump()) != parent:
                 back()
-            return False
+            return None
         before = signature(root)
         scroll()
         if signature(dump()) == before:
-            return False
-    return False
+            return None
+    return None
+
+
+def put_back(root, after, name):
+    """A switch, tick or choice the walk tapped, put back as it was. A choice of one (Refuel's Petrol · Diesel · LPG ·
+    Electric · Plug-in hybrid, Health's Female · Male) doesn't go back with a second tap on it: the one that was on
+    before is tapped instead. Otherwise a form's Save kept the walk's last choice and changed the thing's own words
+    (the car became a plug-in hybrid, 17 Dec 2026)."""
+    was, now = checked(root), checked(after)
+    if was == now:
+        if signature(after) != signature(root):
+            again = dict(tappables(after)).get(name)
+            if again is not None:
+                tap(again)
+        return
+    lost = was - now
+    if not lost:
+        # a switch or tick that turned on: one more tap turns it off
+        again = dict(tappables(after)).get(name)
+        if again is not None:
+            tap(again)
+        return
+    for _ in range(len(lost)):
+        root_ = dump()
+        here = dict(tappables(root_))
+        go = next((here[w] for w in lost if w in here and w not in checked(root_)), None)
+        if go is None:
+            break
+        tap(go)
+    # a switch that only turned off (its words gone from the ones on, nothing else changed) goes on again the same way
+    if name in was and name not in checked(dump()):
+        again = dict(tappables(dump())).get(name)
+        if again is not None:
+            tap(again)
 
 
 def explore(mode, path, depth, done, opener=None):
@@ -358,10 +426,7 @@ def explore(mode, path, depth, done, opener=None):
         if switch and now == page:
             shot(f"{mode}: {' › '.join(path + [name])} (switched)")
             note(f"{name}: switched {'on' if signature(after) != before else '(no change shown)'}, then back")
-            # put it back as it was
-            again = dict(tappables(after)).get(name)
-            if again is not None:
-                tap(again)
+            put_back(root, after, name)
             continue
         if signature(after) == before:
             note(f"{name}: did nothing on screen")
@@ -375,10 +440,13 @@ def explore(mode, path, depth, done, opener=None):
             # there, then this page is opened again and the rest of it walked (what's done stays done)
             shot(f"{mode}: {' › '.join(path + [name])} (back to {now})")
             note(f"{name}: closed {page}, back to {now}")
-            if not reopen(opener[0], opener[1], page):
+            words = reopen(opener[0], opener[1], page)
+            if words is None:
                 problems.append(f"{mode}: {' › '.join(path + [name])}: closed {page}, and it couldn't be opened again "
                                 f"from {now} to walk the rest of it")
                 return
+            # the row's words may have changed with the save: it's still the one walked here, not a new one
+            done.add((opener[0], words))
             note(f"(opened {page} again to carry on)")
             continue
         elif now != page:
