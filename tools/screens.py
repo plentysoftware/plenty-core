@@ -389,7 +389,9 @@ def run(mode):
     if ALSO:
         for name in ALSO:
             also(mode, name)
+        # an app that starts with first open again each time (the sample) goes through it again
         launch()
+        first_open(mode)
     shot(f"{mode}: main screen")
     root = dump()
     settings = [n for name, n in tappables(root) if name == "Settings"]
