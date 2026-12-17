@@ -24,8 +24,8 @@ jobs:
         variant: [normal, large-text, small-phone, small-phone+large-text, tablet, sideways, dark]
     runs-on: ubuntu-latest
     # the whole of the sample's long Settings is walked now (0.32.0: walks that stopped early are problems), which
-    # took the walk past 75 minutes
-    timeout-minutes: 120
+    # takes the walk to about two hours (the normal screen took 118 minutes, 17 Dec 2026)
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2

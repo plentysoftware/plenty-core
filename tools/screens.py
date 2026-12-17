@@ -403,6 +403,15 @@ def reopen(parent, name, page):
             tap(row)
             if title(dump()) != page:
                 time.sleep(1.5)
+            if title(dump()) == parent:
+                # a tap the page took for stopping its scroll (it was still moving from the swipe): once more, the
+                # row found afresh where it came to rest (the sample's Mode picker at small-phone+large-text)
+                rest = dump()
+                again = dict((label_, n) for label_, n in tappables(rest) if not covered(rest, n)).get(words)
+                if again is not None:
+                    tap(again)
+                    if title(dump()) != page:
+                        time.sleep(1.5)
             if title(dump()) == page:
                 scroll_to_top()
                 return words
