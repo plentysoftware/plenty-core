@@ -1024,6 +1024,24 @@ pub fn format(r: &Region, choices: &region::Choices, today: (i32, u32, u32)) -> 
                             String::new()
                         }),
                     ),
+                    choice(
+                        "plenty_core_energy",
+                        "plenty_core_energy_info",
+                        "plenty_format_energy",
+                        vec![
+                            (
+                                Value::Text(String::new()),
+                                region_default(&w(if region::energy_kj_in(r.country()) {
+                                    "plenty_core_energy_kj"
+                                } else {
+                                    "plenty_core_energy_cal"
+                                })),
+                            ),
+                            (Value::Text("kj".into()), w("plenty_core_energy_kj")),
+                            (Value::Text("cal".into()), w("plenty_core_energy_cal")),
+                        ],
+                        Value::Text(choices.energy.clone()),
+                    ),
                 ],
             ),
             section(
@@ -3311,6 +3329,21 @@ mod tests {
             units.shown().unwrap().contains(word("plenty_imperial")),
             "{:?}",
             units.shown()
+        );
+        // Energy: Calories as the United States' own, kilojoules once chosen
+        let energy = &p.sections[0].rows[4];
+        assert!(energy
+            .shown()
+            .unwrap()
+            .contains(word("plenty_core_energy_cal")));
+        let kj = region::Choices {
+            energy: "kj".into(),
+            ..region::Choices::default()
+        };
+        let p = format(&r, &kj, (2026, 12, 13));
+        assert_eq!(
+            p.sections[0].rows[4].shown().unwrap(),
+            word("plenty_core_energy_kj")
         );
         assert_eq!(show_date("d MMMM yyyy", (2026, 12, 13)), "13 December 2026");
     }

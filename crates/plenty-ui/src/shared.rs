@@ -156,6 +156,7 @@ impl Shared {
             "plenty_region_hours" => self.region.hours = text(v),
             "plenty_region_week" => self.region.week = text(v),
             "plenty_format_thousands" => self.region.thousands = text(v),
+            "plenty_format_energy" => self.region.energy = text(v),
             _ => return false,
         }
         true
@@ -260,6 +261,7 @@ impl Shared {
             ("plenty_region_hours", &r.hours),
             ("plenty_region_week", &r.week),
             ("plenty_format_thousands", &r.thousands),
+            ("plenty_format_energy", &r.energy),
         ] {
             if !v.is_empty() {
                 put(k, Json::String(v.clone()));
