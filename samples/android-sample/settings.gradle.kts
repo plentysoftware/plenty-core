@@ -21,3 +21,5 @@ project(":shell").projectDir = file("../../crates/plenty-shell/android")
 // plenty-shell's camera (CameraX), compiled by Check; the sample's app doesn't carry it
 include(":shell-camera")
 project(":shell-camera").projectDir = file("../../crates/plenty-shell/android-camera")
+include(":shell-map")
+project(":shell-map").projectDir = file("../../crates/plenty-shell/android-map")
