@@ -209,8 +209,9 @@ def skipped(name):
 
 DIALOG_BUTTONS = {"Cancel", "OK", "Done", "Close", "Not now", "It doesn't", "No, leave separate"}
 FIRST_OPEN = ("Let's start", "I agree, carry on", "Start fresh", "Not now", "Sticky note", "Got it", "Done", "OK", "Next")
-# a first open's last button named for the app ("Start using Little Joey")
-FIRST_OPEN_LAST = re.compile(r"^Start using ")
+# a first open's last button named for the app ("Start using Little Joey"), or the plain choice of an app made for a
+# server ("Use Find on this phone only")
+FIRST_OPEN_LAST = re.compile(r"^Start using |^Use .+ on this phone only$")
 
 
 def first_open(mode):
