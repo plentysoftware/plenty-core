@@ -20,7 +20,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [normal, large-text, small-phone, tablet, sideways, dark]
+        # small-phone+large-text: both at once, where Wallet's Looks check found rows drawn over each other (17 Dec 2026)
+        variant: [normal, large-text, small-phone, small-phone+large-text, tablet, sideways, dark]
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -89,7 +90,7 @@ jobs:
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
             adb install -r samples/android-sample/app/build/outputs/apk/release/app-release.apk
-            PLENTY_SCREEN_VARIANTS=${{ matrix.variant }} python3 tools/screens.py org.plentysoftware.sample screens-out
+            PLENTY_SCREEN_VARIANTS=${{ matrix.variant }} PLENTY_SCREENS_ALSO="Wallet pieces" python3 tools/screens.py org.plentysoftware.sample screens-out
 
       - uses: actions/upload-artifact@v4
         if: always()
