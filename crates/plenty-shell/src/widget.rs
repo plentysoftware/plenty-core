@@ -288,6 +288,11 @@ pub fn setting_up(place: &str) -> Option<i32> {
     place.strip_prefix("widget_setup:")?.parse().ok()
 }
 
+/// The widget number the hook gets for a tap on a Quick Settings tile that acts (the manifest's
+/// `org.plentysoftware.tile_tap` meta-data, branch `health-core`): the hook does the job and sets the tile's line; the
+/// view it returns is ignored.
+pub const TILE: i32 = -1;
+
 /// For an app with no widget ([`crate::app_hooks!`] uses this when `widget:` is left out).
 pub fn none<T>(_widget: i32, _tap: Option<&str>, _phone: &T) -> Option<WidgetView> {
     None

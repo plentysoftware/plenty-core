@@ -77,6 +77,9 @@ pub mod bluetooth;
 /// The light sensor while a screen asks for it (Plants' light meter).
 pub mod sensor;
 
+/// The phone's own step counter (Health on Android 8 to 13): the count since the phone started, read from any thread.
+pub mod steps;
+
 /// Rough location, once, while the app is open (the choosing is plain Rust; the asking is Android's).
 pub mod location;
 
@@ -96,6 +99,8 @@ pub mod print;
 /// Launcher shortcuts with their own icons, and pinning one to the home screen.
 pub mod shortcut;
 
+/// Health Connect: reading and writing health records on Android 9 and newer (Plenty Core branch `health-core`).
+pub mod hconnect;
 /// A long job with a progress notification and Stop (a foreground service), the work in the app's Rust.
 pub mod job;
 /// Listening in the background: a quiet foreground service that keeps the app alive while it holds Plenty Connect's
