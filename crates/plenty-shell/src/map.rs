@@ -102,6 +102,30 @@ mod android {
         })
     }
 
+    fn json_call(phone: &Phone, method: &str, geojson: &str, why: &str) -> Result<(), String> {
+        phone.with_screen(why, |env, a| {
+            let cls = class(env, a, MAP)?;
+            let g = env.new_string(geojson)?;
+            env.call_static_method(
+                &cls,
+                method,
+                "(Landroid/app/Activity;Ljava/lang/String;)V",
+                &[JValue::Object(a), JValue::Object(&g)],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// People's round pins (Plenty Find): `plenty_ui::pins::people_geojson`. Never clustered; a tap gives `pin <id>`.
+    pub fn people(phone: &Phone, geojson: &str) -> Result<(), String> {
+        json_call(phone, "people", geojson, "the people couldn't show")
+    }
+
+    /// Circles for places and areas: `plenty_ui::pins::circles_geojson`.
+    pub fn circles(phone: &Phone, geojson: &str) -> Result<(), String> {
+        json_call(phone, "circles", geojson, "the circles couldn't show")
+    }
+
     /// The person's dot (none: hidden).
     pub fn me(phone: &Phone, at: Option<(f64, f64)>) -> Result<(), String> {
         let (lat, lon, on) = at.map_or((0.0, 0.0, false), |(a, b)| (a, b, true));
