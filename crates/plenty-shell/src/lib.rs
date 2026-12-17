@@ -90,6 +90,10 @@ pub mod scan;
 /// zoom, focus, Pro, frames for Rust, and what the phone can do (the shell's `android-camera` library).
 pub mod camera;
 
+/// The shared map (Plenty Refuel, Plenty Find): MapLibre Native under the screen, labelled pins, the person's dot
+/// and the gestures handed on (the shell's `android-map` library).
+pub mod map;
+
 /// PDF pages as pictures, through Android's own `PdfRenderer`.
 pub mod pdf;
 

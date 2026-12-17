@@ -48,3 +48,4 @@ the Plenty icon set (STATUS, Open questions).
 | `folder`, `tag`, `people`, `page`, `check-circle` | Folders (the Folders tab), a tag chip, a shared folder, Page copies, Link checks | Plenty Core's own, in the same line style (the same) |
 | `food`, `baby`, `car`, `money`, `work`, `travel`, `game`, `music`, `film`, `shopping`, `tools` | Folder icons (with `folder`, `home`, `book`, `heart`, `star`): `plenty_ui::tags::FOLDER_ICONS` | The handover's set of folder icons (§12.1 #7), for any app with folders |
 | `code-scan.svg` | Scanning a code: Plenty Code Scanner's Scan tab and tile, Camera's Scan | Plenty Code Scanner handover §12.1 item 9 (branch `codes-core`): scanner corners with the scan line |
+| `bolt.svg`, `my-location.svg` | Charging (a chip's bolt, `ChipsWithMore`), Go to my location (the shared map) | Plenty Refuel (handover §5.1, §5.2), branch `refuel-core`; Find uses the map's too |
