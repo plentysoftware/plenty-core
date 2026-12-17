@@ -35,6 +35,7 @@ pub mod lock;
 pub mod locked;
 pub mod map;
 pub mod markdown;
+pub mod people;
 pub mod pick;
 pub mod picker;
 pub mod picture;

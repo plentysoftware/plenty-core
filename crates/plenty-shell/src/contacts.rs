@@ -40,6 +40,19 @@ mod android {
     /// Reading contacts.
     pub const PERMISSION: &str = "android.permission.READ_CONTACTS";
 
+    /// Changing contacts (Talk; through `rows`).
+    pub const WRITE: &str = "android.permission.WRITE_CONTACTS";
+
+    /// Whether the app may change contacts.
+    pub fn may_write(phone: &Phone) -> bool {
+        crate::permission::has(phone, WRITE)
+    }
+
+    /// Asks to read and change contacts (Android's own question, once for both). Needs the app open.
+    pub fn ask_both(phone: &Phone) -> Result<(), String> {
+        crate::permission::ask(phone, &[PERMISSION, WRITE])
+    }
+
     /// Whether the app may read contacts.
     pub fn allowed(phone: &Phone) -> bool {
         crate::permission::has(phone, PERMISSION)
@@ -78,7 +91,7 @@ mod android {
 }
 
 #[cfg(target_os = "android")]
-pub use android::{allowed, ask, dates, PERMISSION};
+pub use android::{allowed, ask, ask_both, dates, may_write, PERMISSION, WRITE};
 
 #[cfg(test)]
 #[allow(clippy::indexing_slicing)]

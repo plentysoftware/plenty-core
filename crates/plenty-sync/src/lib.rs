@@ -27,6 +27,7 @@ pub mod parcels;
 pub mod phone;
 pub mod restore;
 pub mod settings_copy;
+pub mod shared_contacts;
 pub mod socket;
 #[cfg(feature = "http")]
 pub mod tiles;
