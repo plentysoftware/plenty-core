@@ -278,17 +278,20 @@ export component Switch inherits Rectangle {
     TouchArea { clicked => { root.on = !root.on; root.toggled(root.on); } }
 }
 
-// A row with a switch at its end: the whole row toggles it.
+// A row with a switch at its end: the whole row toggles it. `spoken`, when given, is what a screen reader says for it
+// instead of its label and line (Price Tracker's "Check this shop, JB Hi-Fi" for a row that shows only the shop's name;
+// the Pixel check, 16 Dec 2026).
 export component SwitchRow inherits Rectangle {
     in property <string> label;
     in property <string> line;
+    in property <string> spoken;
     in-out property <bool> on;
     callback toggled(bool);
     // as tall as its words need, with room above and below (a line under the label that wraps sat on the row's edges;
     // the Pixel check, 15 Dec 2026)
     min-height: max(56px, 3.4rem, lay.min-height);
     accessible-role: switch;
-    accessible-label: line == "" ? label : label + ". " + line;
+    accessible-label: spoken != "" ? spoken : line == "" ? label : label + ". " + line;
     accessible-checkable: true;
     accessible-checked: on;
     accessible-action-default => { on = !on; toggled(on); }
@@ -304,7 +307,7 @@ export component SwitchRow inherits Rectangle {
             Text { text: root.label; color: PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; accessible-role: none; }
             if root.line != "": Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; accessible-role: none; }
         }
-        Switch { on <=> root.on; label: root.label; accessible-role: none; toggled(v) => { root.toggled(v); } }
+        Switch { on <=> root.on; label: root.spoken != "" ? root.spoken : root.label; accessible-role: none; toggled(v) => { root.toggled(v); } }
     }
     TouchArea { clicked => { root.on = !root.on; root.toggled(root.on); } }
 }
@@ -1138,7 +1141,8 @@ export component SettingsList inherits VerticalLayout {
         if s.label != "": SectionTitle { text: s.label; }
         Card {
             for r[ri] in s.rows: VerticalLayout {
-                if r.kind == 1: SwitchRow { label: r.title; line: r.line; on: r.on; toggled(v) => { root.toggled(si, ri, v); } }
+                // a switch row has no value of its own to show: an app may set one as what the row is spoken as
+                if r.kind == 1: SwitchRow { label: r.title; line: r.line; spoken: r.value; on: r.on; toggled(v) => { root.toggled(si, ri, v); } }
                 if r.kind == 5: HorizontalLayout {
                     padding: 16px;
                     Text { text: r.title; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
