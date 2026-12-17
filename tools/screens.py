@@ -269,9 +269,42 @@ def scroll():
     time.sleep(0.8)
 
 
-def explore(mode, path, depth, done):
+def reopen(parent, name, page):
+    """Back on `parent` after a tap rightly closed `page` (a form's Save or Cancel): finds `name`, the row or button
+    that opened `page`, from the parent's top and opens `page` again. A row whose words changed with the save (a car
+    now "Main car") is found by its first words. False when it can't be found or opens something else."""
+    scroll_to_top()
+    for _ in range(12):
+        root = dump()
+        if title(root) != parent:
+            return False
+        here = [(label_, n) for label_, n in tappables(root) if not covered(root, n)]
+        row = next((n for label_, n in here if label_ == name), None)
+        if row is None:
+            row = next((n for label_, n in here if label_.startswith(name)), None)
+        if row is not None:
+            tap(row)
+            if title(dump()) != page:
+                time.sleep(1.5)
+            if title(dump()) == page:
+                scroll_to_top()
+                return True
+            if title(dump()) != parent:
+                back()
+            return False
+        before = signature(root)
+        scroll()
+        if signature(dump()) == before:
+            return False
+    return False
+
+
+def explore(mode, path, depth, done, opener=None):
     """Every button on this page, then the ones below the fold, each opened, pictured and closed again. Each is found
-    afresh by its words right before it's tapped (the page may have moved since)."""
+    afresh by its words right before it's tapped (the page may have moved since). `opener` is (the page this one was
+    opened from, the words of what opened it): when a tap rightly closes this page and goes back there (a form's
+    Save), the page is opened again and the walk carries on where it was (Refuel's Your cars, Find's Keep history
+    for and Health's About you lost their place there, 17 Dec 2026)."""
     page = title(dump())
     scrolls = 0
     deferred = 0
@@ -337,12 +370,26 @@ def explore(mode, path, depth, done):
             shot(f"{mode}: {' › '.join(path + [name])} (a list of {len(fresh)})")
             note(f"{name}: opened a list of {len(fresh)} choices")
             back()
+        elif opener is not None and now == opener[0]:
+            # the tap closed this page and went back to the one it came from (a form's Save, as it should): pictured
+            # there, then this page is opened again and the rest of it walked (what's done stays done)
+            shot(f"{mode}: {' › '.join(path + [name])} (back to {now})")
+            note(f"{name}: closed {page}, back to {now}")
+            if not reopen(opener[0], opener[1], page):
+                problems.append(f"{mode}: {' › '.join(path + [name])}: closed {page}, and it couldn't be opened again "
+                                f"from {now} to walk the rest of it")
+                return
+            note(f"(opened {page} again to carry on)")
+            continue
         elif now != page:
             shot(f"{mode}: {' › '.join(path + [name])}")
             note(f"{name}: opened {now}")
             if depth < 3:
-                explore(mode, path + [name], depth + 1, done)
-            back()
+                explore(mode, path + [name], depth + 1, done, (page, name))
+            # back to this page, unless the page opened already came back here itself (its Save closed it and it
+            # couldn't be opened again)
+            if title(dump()) != page:
+                back()
             # the page may be scrolled differently now: start again from its top (what's done stays done)
             scroll_to_top()
         else:
