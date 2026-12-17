@@ -10,6 +10,25 @@
 //! assert!(plenty_codes::find_argb(&[0], 2, 2).is_empty());
 //! ```
 
+#![cfg_attr(
+    test,
+    allow(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing
+    )
+)]
+
+pub mod content;
+pub mod draw;
+pub mod gs1;
+pub mod labels;
+pub mod link;
+pub mod make;
+pub mod ndef;
+pub mod reader;
+
 use std::collections::HashSet;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 

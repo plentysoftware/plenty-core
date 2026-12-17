@@ -99,6 +99,8 @@ pub mod print;
 /// Launcher shortcuts with their own icons, and pinning one to the home screen.
 pub mod shortcut;
 
+/// Handing a code's details to another app's screen: Wi-Fi, a contact, an event (Plenty Code Scanner).
+pub mod handoff;
 /// Health Connect: reading and writing health records on Android 9 and newer (Plenty Core branch `health-core`).
 pub mod hconnect;
 /// A long job with a progress notification and Stop (a foreground service), the work in the app's Rust.

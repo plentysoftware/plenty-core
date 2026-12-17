@@ -1,15 +1,29 @@
 [package]
 name = "plenty-codes"
-description = "Reading QR codes and barcodes in pictures and in the camera's live frames (Plenty Camera's Scan; Wallet, Warranty and Plants later): rxing, a pure-Rust port of ZXing, every format the Kotlin apps read."
+description = "Reading QR codes and barcodes (rxing, pure Rust) in pictures and live camera frames, and for Plenty Code Scanner: what a code holds, GS1 numbers, making and drawing designed codes, link checks, NFC tags' NDEF and label sheets."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
 
+[features]
+default = ["pixels"]
+# Pixels from the drawn SVG, and the scan-back check (Plenty Code Scanner): resvg, which every app already has
+# through Slint, at Slint's version
+pixels = ["dep:resvg"]
+
 [dependencies]
-# rxing (Apache-2.0, pure Rust): the same crate and features Plenty Wallet uses, readers only
-rxing = { version = "0.9.4", default-features = false, features = ["aztec", "qrcode", "datamatrix", "oned", "pdf417", "decoders", "multi_barcode_readers", "encoding_rs"] }
+# rxing (Apache-2.0, pure Rust): readers and, for Plenty Code Scanner, the writers; MaxiCode read only
+rxing = { version = "0.9.4", default-features = false, features = ["aztec", "qrcode", "datamatrix", "oned", "pdf417", "maxicode", "encoders", "decoders", "multi_barcode_readers", "encoding_rs"] }
+# Designs as records keep them (handover §9), unknown fields kept
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+# Link checks: addresses (url, with idna) and the real site name from the public suffix list (psl), all MIT/Apache-2.0
+url = "2"
+idna = "1"
+psl = "2"
+resvg = { version = "0.50", default-features = false, features = ["text", "raster-images", "system-fonts"], optional = true }
 
 [dev-dependencies]
 rxing = { version = "0.9.4", default-features = false, features = ["aztec", "qrcode", "datamatrix", "oned", "pdf417", "encoders", "decoders", "multi_barcode_readers", "encoding_rs"] }

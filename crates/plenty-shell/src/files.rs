@@ -947,6 +947,35 @@ pub fn tick(phone: &Phone) {
     feel(phone, 2);
 }
 
+/// A short beep, as a shop's scanner gives when it reads a code (Plenty Code Scanner), on the notification sound's
+/// volume, so a phone on silent or vibrate stays quiet. One tone maker (`ToneGenerator`) is kept for the app's life:
+/// making one each time is slow, and Android allows only a few at once.
+pub fn beep(phone: &Phone) {
+    static TONE: Mutex<Option<jni::objects::GlobalRef>> = Mutex::new(None);
+    let _ = phone.with("the beep couldn't play", |env, _| {
+        let mut kept = TONE.lock().unwrap_or_else(|e| e.into_inner());
+        if kept.is_none() {
+            // AudioManager.STREAM_NOTIFICATION (5), at 80 of 100
+            let t = env.new_object(
+                "android/media/ToneGenerator",
+                "(II)V",
+                &[JValue::Int(5), JValue::Int(80)],
+            )?;
+            *kept = Some(env.new_global_ref(&t)?);
+        }
+        if let Some(t) = kept.as_ref() {
+            // ToneGenerator.TONE_PROP_BEEP (24), 150 ms
+            env.call_method(
+                t.as_obj(),
+                "startTone",
+                "(II)Z",
+                &[JValue::Int(24), JValue::Int(150)],
+            )?;
+        }
+        Ok(())
+    });
+}
+
 /// A short, firm click you can feel (a photo taken: Plenty Camera's shutter), stronger than [`tick`]. Needs
 /// `android.permission.VIBRATE`.
 pub fn click(phone: &Phone) {
@@ -1001,7 +1030,7 @@ fn feel(phone: &Phone, predefined: i32) {
 /// its notification channels), "exact_alarms" ("Alarms and reminders", Android 12 and newer), "full_screen" (alarms
 /// over the lock screen, Android 14 and newer), "battery" (Android's question to let the app run unrestricted, when
 /// the app declares `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`; else the battery list), "dream" (the screen saver), "sound" (the phone's sound and volume settings: an alarm volume of 0), "tts" (text-to-speech: more voices), or
-/// "app" (this app's details, where its permissions are). A page this Android hasn't got opens the app's details.
+/// "nfc" (NFC on or off), "wifi" (the Wi-Fi list), or "app" (this app's details, where its permissions are). A page this Android hasn't got opens the app's details.
 pub fn open_system(phone: &Phone, page: &str) -> Result<(), String> {
     let page = page.to_string();
     let sdk = crate::phone::sdk(phone);
@@ -1106,6 +1135,9 @@ fn settings_page(page: &str, sdk: i32) -> (&'static str, bool, Option<String>) {
             None,
         ),
         "dream" => ("android.settings.DREAM_SETTINGS", false, None),
+        // Plenty Code Scanner: NFC switched off; Wi-Fi on phones older than Android 11
+        "nfc" => ("android.settings.NFC_SETTINGS", false, None),
+        "wifi" => ("android.settings.WIFI_SETTINGS", false, None),
         "sound" => ("android.settings.SOUND_SETTINGS", false, None),
         // which apps may sound through Do Not Disturb (branch weather-core)
         "notification_policy" => (

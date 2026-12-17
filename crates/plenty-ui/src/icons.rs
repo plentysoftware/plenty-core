@@ -28,6 +28,8 @@ const ICONS: &[(&str, &[u8])] = &[
     ("calendar", include_bytes!("../ui/icons/calendar.svg")),
     ("call", include_bytes!("../ui/icons/call.svg")),
     ("camera", include_bytes!("../ui/icons/camera.svg")),
+    // Plenty Code Scanner's scan icon, shared with Camera's Scan (branch codes-core)
+    ("code-scan", include_bytes!("../ui/icons/code-scan.svg")),
     ("change", include_bytes!("../ui/icons/change.svg")),
     ("check", include_bytes!("../ui/icons/check.svg")),
     ("checklist", include_bytes!("../ui/icons/checklist.svg")),
