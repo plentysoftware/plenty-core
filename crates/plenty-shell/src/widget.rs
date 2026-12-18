@@ -578,6 +578,52 @@ mod android {
         shared_extra(phone, "android.intent.extra.TEXT", 4000)
     }
 
+    /// The address of a file another app shared to this one (Android's "Share" with a picture or a file,
+    /// `ACTION_SEND` with `EXTRA_STREAM`: a photo to send as a picture message), with its type, when the app was
+    /// opened that way; None otherwise. Android lets the app read it for as long as its screen is open: read it with
+    /// `rows::read` straight away. The app declares the share target (its `mimeType`s) in its manifest (branch
+    /// `talk-core`).
+    pub fn opened_stream(phone: &Phone) -> Option<(String, String)> {
+        phone
+            .with_screen("what was shared couldn't be read", |env, a| {
+                let intent = env
+                    .call_method(a, "getIntent", "()Landroid/content/Intent;", &[])?
+                    .l()?;
+                if intent.is_null() {
+                    return Ok(None);
+                }
+                let action = env
+                    .call_method(&intent, "getAction", "()Ljava/lang/String;", &[])?
+                    .l()?;
+                if string(env, &action).as_deref() != Some("android.intent.action.SEND") {
+                    return Ok(None);
+                }
+                let k = env.new_string("android.intent.extra.STREAM")?;
+                let v = env
+                    .call_method(
+                        &intent,
+                        "getParcelableExtra",
+                        "(Ljava/lang/String;)Landroid/os/Parcelable;",
+                        &[(&k).into()],
+                    )?
+                    .l()?;
+                if v.is_null() {
+                    return Ok(None);
+                }
+                let uri = env
+                    .call_method(&v, "toString", "()Ljava/lang/String;", &[])?
+                    .l()?;
+                let kind = env
+                    .call_method(&intent, "getType", "()Ljava/lang/String;", &[])?
+                    .l()?;
+                let kind = string(env, &kind).unwrap_or_default();
+                Ok(string(env, &uri).map(|u| (u, kind)))
+            })
+            .ok()
+            .flatten()
+            .filter(|(u, _)| u.starts_with("content://"))
+    }
+
     /// The subject another app gave with what it shared (`ACTION_SEND` with `EXTRA_SUBJECT`: an email's subject, a
     /// page's title), when the app was opened that way; None otherwise. Plenty Notes titles a shared note with it,
     /// as 0.20.4 did. At most 200 characters, on one line.
@@ -802,8 +848,8 @@ mod android {
 #[cfg(target_os = "android")]
 pub use android::{
     can_pin, done_setting_up, opened_action, opened_at, opened_component, opened_link,
-    opened_subject, opened_text, provider_of, refresh, refresh_all, request_pin, request_tile,
-    set_shortcuts, set_tile, took_new_intent,
+    opened_stream, opened_subject, opened_text, provider_of, refresh, refresh_all, request_pin,
+    request_tile, set_shortcuts, set_tile, took_new_intent,
 };
 
 #[cfg(test)]
