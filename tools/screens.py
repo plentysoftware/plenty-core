@@ -16,9 +16,24 @@ phone the check refuses, and runs "normal" only with PLENTY_SCREENS_ON_PHONE=1, 
 the app (pickers, sharing, permissions, crashes on purpose). Variants join with "+": small-phone+large-text is the
 small phone at text 1.5 times as big (where Wallet's Looks check found rows drawn over each other, 17 Dec 2026).
 
-PLENTY_SCREENS_ALSO: Settings rows the walk may not reach (it stops after ten scrolls), comma separated: each is opened
-from Settings before the walk, pictured at its top and again scrolled to its end, so the end of the page shows above
-the gesture bar (the sample's "Wallet pieces", Plenty Core's chooser screen).
+PLENTY_SCREENS_ALSO: Settings rows the walk may not reach (it stops after fifteen scrolls), comma separated: each is
+opened from Settings before the walk, pictured at its top and again scrolled to its end, so the end of the page shows
+above the gesture bar (the sample's "Wallet pieces", Plenty Core's chooser screen).
+
+Since Plenty Core 0.32.0 (the alignment findings, 17 Dec 2026):
+- A walk that ends before Settings' last row is a problem (it said "Problems: None" for walks that stopped early), and
+  so is a Settings with Privacy and security or About that the walk never opened.
+- Every bottom-bar tab is opened and pictured before Settings (a tab is a checkable button low on the screen).
+- Sideways really turns: the turn is checked from the picture's own size; if Android won't turn, the screen is made
+  wider than tall instead; if neither works, that's a problem.
+- The app runs in Australian English: PLENTY_SCREENS_LOCALE (default en-AU; "" leaves the emulator's own) is set as
+  the app's own language (Android 13 and later), so dates, units and the week's first day are Australia's.
+- Made-up content, so lists, a thing's screen, editors and players are pictured, not only empty screens:
+  PLENTY_SCREENS_BEFORE, a script run once after the app is installed and before the walks (it gets the package as
+  $1 and in PLENTY_PKG, and ADB): the app's tools/screens-before.sh writes its made-up records there (as Warranty
+  and Plants do). PLENTY_SCREENS_FILES, a folder of test files pushed to the emulator before the walks: pictures to
+  Pictures, sound to Music, video to Movies, PDFs and text to Documents, anything else to Download, then the
+  phone's media list is refreshed. Both only on an emulator.
 """
 import os
 import re
@@ -194,7 +209,16 @@ def tap(n):
 LEAVE_WITHOUT_SAVING = ("Don't save", "Throw away", "Discard", "Discard changes")
 
 
+def keyboard_up():
+    return "mInputShown=true" in shell("dumpsys input_method | grep -m1 mInputShown")
+
+
 def back():
+    # an open keyboard takes the first Back for itself: closed first, so Back leaves the page (Notes' Find in note
+    # left the keyboard up, and every Back after it fell one page behind until the walk left the app)
+    if keyboard_up():
+        shell("input keyevent KEYCODE_BACK")
+        time.sleep(0.8)
     root = dump()
     had, was = set(dict(tappables(root))), title(root)
     shell("input keyevent KEYCODE_BACK")
@@ -210,15 +234,35 @@ def back():
         tap(go)
 
 
+def picture():
+    """The screen as a PNG."""
+    return subprocess.run([ADB, "exec-out", "screencap", "-p"], capture_output=True).stdout
+
+
+def picture_size(png):
+    """A PNG's width and height, from its header (None if it isn't one)."""
+    if len(png) < 24 or png[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    return int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")
+
+
+# the variant being pictured, so a sideways picture that came out upright is a problem
+current = [""]
+
+
 def shot(name):
     if not in_front():
         # never a picture of anything but the app (another app, or the phone's own screens)
         return
     shot_no[0] += 1
     f = f"{shot_no[0]:03d}.png"
+    png = picture()
     with open(os.path.join(SHOTS, f), "wb") as fh:
-        fh.write(subprocess.run([ADB, "exec-out", "screencap", "-p"], capture_output=True).stdout)
+        fh.write(png)
     report.append(f"- `{f}` {name}")
+    size = picture_size(png)
+    if "sideways" in current[0].split("+") and size and size[0] < size[1]:
+        problems.append(f"{current[0]}: pictures are upright ({size[0]} × {size[1]}), not sideways")
 
 
 def note(line):
@@ -256,10 +300,9 @@ def first_open(mode):
         if tappables(dump()):
             break
         time.sleep(2)
-    for i in range(8):
-        root = dump()
+    def choice(i):
+        here = dict(tappables(dump()))
         # the plain choice each time, as the Kotlin check makes
-        here = dict(tappables(root))
         go = next((here[c] for c in FIRST_OPEN if c in here), None)
         if go is None:
             go = next((v for k, v in here.items() if FIRST_OPEN_LAST.match(k)), None)
@@ -267,10 +310,45 @@ def first_open(mode):
         # finishes it
         if go is None and i > 0 and "Save" in here:
             go = here["Save"]
+        return go
+
+    for i in range(10):
+        go = choice(i)
+        pictured = False
+        if go is None and (i > 0 or "Settings" not in dict(tappables(dump()))):
+            # at large text the buttons scroll with the words (Plenty Core 0.32.0): picture the top, then look below
+            shot(f"{mode}: first open {i + 1}")
+            pictured = True
+            for _ in range(6):
+                before = signature(dump())
+                scroll()
+                go = choice(i)
+                if go is not None or signature(dump()) == before:
+                    break
         if go is None:
             return
-        shot(f"{mode}: first open {i + 1}")
+        if not pictured:
+            shot(f"{mode}: first open {i + 1}")
+        before = signature(dump())
         tap(go)
+        if signature(dump()) == before:
+            # a slow page (or a tap the scrolling page took for the start of a drag): wait, then once more
+            time.sleep(1.5)
+            if signature(dump()) == before:
+                tap(go)
+        if signature(dump()) == before:
+            # at large text the buttons scroll with the words, and Android is told of a button still below the
+            # page's end (Slint's boxes aren't cut to the page), so the tap landed under it: scroll to the end, then
+            # tap it there (the sample's large-text first open never got past its second page)
+            # (the words alone may not change on the last swipes, so three are always made)
+            for k in range(8):
+                still = signature(dump())
+                scroll()
+                if k >= 2 and signature(dump()) == still:
+                    break
+            go = choice(i)
+            if go is not None:
+                tap(go)
 
 
 def screen():
@@ -286,7 +364,9 @@ def swipe(up):
 
 
 def scroll_to_top():
-    for _ in range(8):
+    # as far up as the page goes (a swipe that changes nothing ends it): 8 swipes were short of the top of the
+    # sample's long Settings at large text
+    for _ in range(40):
         before = signature(dump())
         swipe(False)
         time.sleep(0.6)
@@ -305,9 +385,13 @@ def reopen(parent, name, page):
     now "Plug-in hybrid" where it was "Petrol") is found by its first words, the thing's name, when only one row has
     them. Gives the words of the row it opened, or None when it can't be found or opens something else."""
     scroll_to_top()
-    for _ in range(12):
+    # as far down as the page goes (a scroll that changes nothing ends it): 12 swipes didn't reach the sample's
+    # Mode picker on its long Settings at large text
+    missed = 0
+    for _ in range(40):
         root = dump()
         if title(root) != parent:
+            note(f"(finding {name} again: the page became {title(root)}, not {parent})")
             return None
         here = [(label_, n) for label_, n in tappables(root) if not covered(root, n)]
         found = [(label_, n) for label_, n in here if label_ == name]
@@ -321,16 +405,40 @@ def reopen(parent, name, page):
             tap(row)
             if title(dump()) != page:
                 time.sleep(1.5)
+            if title(dump()) == parent:
+                # a tap the page took for stopping its scroll (it was still moving from the swipe): once more, the
+                # row found afresh where it came to rest (the sample's Mode picker at small-phone+large-text)
+                rest = dump()
+                again = dict((label_, n) for label_, n in tappables(rest) if not covered(rest, n)).get(words)
+                if again is not None:
+                    tap(again)
+                    if title(dump()) != page:
+                        time.sleep(1.5)
             if title(dump()) == page:
                 scroll_to_top()
                 return words
+            if title(dump()) == parent and missed < 3:
+                # the taps landed on something over the row (the Save's message at the bottom of a small screen at
+                # large text: the sample's Mode picker): a moment for the message to go, the row moved up, again
+                missed += 1
+                time.sleep(2)
+                scroll()
+                continue
+            note(f"(finding {name} again: a tap on it opened {title(dump()) or 'nothing'}, not {page})")
             if title(dump()) != parent:
                 back()
             return None
         before = signature(root)
         scroll()
         if signature(dump()) == before:
-            return None
+            # a swipe the page didn't take (still settling, or a message at the bottom took it): once more before
+            # this is the page's end
+            time.sleep(1.5)
+            scroll()
+            if signature(dump()) == before:
+                note(f"(finding {name} again: not on {parent} from its top to its end)")
+                return None
+    note(f"(finding {name} again: not found in 40 swipes)")
     return None
 
 
@@ -367,16 +475,22 @@ def put_back(root, after, name):
             tap(again)
 
 
-def explore(mode, path, depth, done, opener=None):
+def explore(mode, path, depth, done, opener=None, above=()):
     """Every button on this page, then the ones below the fold, each opened, pictured and closed again. Each is found
     afresh by its words right before it's tapped (the page may have moved since). `opener` is (the page this one was
     opened from, the words of what opened it): when a tap rightly closes this page and goes back there (a form's
     Save), the page is opened again and the walk carries on where it was (Refuel's Your cars, Find's Keep history
-    for and Health's About you lost their place there, 17 Dec 2026)."""
+    for and Health's About you lost their place there, 17 Dec 2026).
+    `above` are the titles of the pages this one was opened from: when Back lands on one of them (a dialog's Back went
+    two pages up), this walk ends there and that page's walk carries on, rather than pressing Back again and leaving it
+    (the sample's Pick a date ended the whole walk that way, found once 0.32.0 checked walks reach Settings' end)."""
     page = title(dump())
+    # scrolls down without finding a new row (15 in a row ends the page); rows tapped since the page was last
+    # swept from its top
     scrolls = 0
     deferred = 0
-    while scrolls < 10:
+    tapped = 0
+    while scrolls < 15:
         root = dump()
         todo = [(name, n) for name, n in tappables(root) if (page, name) not in done and not covered(root, n)]
         # a row waiting under the bottom bar comes before the bar's own tabs: scroll it up first (Settings › Recycle
@@ -395,7 +509,12 @@ def explore(mode, path, depth, done, opener=None):
             scroll()
             scrolls += 1
             if signature(dump()) == before:
-                break
+                # the page's end: a row above may have been passed while the page came back scrolled differently
+                # from a page it opened, so once more from the top whenever this sweep tapped something
+                if not tapped:
+                    break
+                scroll_to_top()
+                scrolls = deferred = tapped = 0
             continue
         name, n = todo[0]
         done.add((page, name))
@@ -404,6 +523,8 @@ def explore(mode, path, depth, done, opener=None):
         before = signature(root)
         switch = n.get("checkable") == "true"
         tap(n)
+        tapped += 1
+        scrolls = deferred = 0
         if not alive():
             problems.append(f"{mode}: {' › '.join(path + [name])}: the app closed")
             note(f"{name}: the app closed")
@@ -442,6 +563,10 @@ def explore(mode, path, depth, done, opener=None):
             note(f"{name}: closed {page}, back to {now}")
             words = reopen(opener[0], opener[1], page)
             if words is None:
+                # once more, after a moment: a message from the Save may sit over the bottom of the page
+                time.sleep(3)
+                words = reopen(opener[0], opener[1], page)
+            if words is None:
                 problems.append(f"{mode}: {' › '.join(path + [name])}: closed {page}, and it couldn't be opened again "
                                 f"from {now} to walk the rest of it")
                 return
@@ -453,13 +578,18 @@ def explore(mode, path, depth, done, opener=None):
             shot(f"{mode}: {' › '.join(path + [name])}")
             note(f"{name}: opened {now}")
             if depth < 3:
-                explore(mode, path + [name], depth + 1, done, (page, name))
+                explore(mode, path + [name], depth + 1, done, (page, name), above + (page,))
             # back to this page, unless the page opened already came back here itself (its Save closed it and it
-            # couldn't be opened again)
-            if title(dump()) != page:
+            # couldn't be opened again), or went further up, to a page this one was opened from
+            if title(dump()) not in (page,) + above:
                 back()
-            # the page may be scrolled differently now: start again from its top (what's done stays done)
-            scroll_to_top()
+            if title(dump()) in above:
+                note(f"(came back to {title(dump())}, not {page})")
+                return
+            # carry on from where the page is now (what's done stays done); a row passed because the page came back
+            # scrolled differently is found by the sweep from the top at the page's end. Going back to the top after
+            # every page, then down again, took the long Settings past the hour (and counting those scrolls over
+            # the whole page stopped the sample's walk at Pick a date)
         else:
             shot(f"{mode}: {' › '.join(path + [name])} (over the page)")
             if (set(dict(tappables(after))) - set(dict(tappables(root)))) & DIALOG_BUTTONS:
@@ -494,8 +624,87 @@ def join_first(mode):
     problems.append(f"{mode}: the join link didn't show a Join button")
 
 
+def tabs(root):
+    """The bottom bar's tabs: checkable buttons side by side, level with each other, in the lowest quarter of the
+    screen (three to six of them). An action tab (Voice Recorder's Record) isn't checkable, so it's never tapped."""
+    _, h = screen()
+    low = [(name, n) for name, n in tappables(root)
+           if n.get("checkable") == "true" and bounds(n) and bounds(n)[1] >= h * 0.75]
+    rows = {}
+    for name, n in low:
+        rows.setdefault(bounds(n)[3] // 12, []).append((name, n))
+    best = max(rows.values(), key=len, default=[])
+    if not 3 <= len(best) <= 6:
+        return []
+    return sorted(best, key=lambda t: bounds(t[1])[0])
+
+
+def walk_tabs(mode):
+    """Every bottom-bar tab opened and pictured (the walk only ever pictured the first: the alignment findings), then
+    back to the tab the app started on."""
+    root = dump()
+    bar = tabs(root)
+    if not bar:
+        return
+    was = next((name for name, n in bar if n.get("checked") == "true"), bar[0][0])
+    for name, _ in bar:
+        if name == was or skipped(name):
+            continue
+        go = dict(tabs(dump())).get(name)
+        if go is None:
+            problems.append(f"{mode}: the {name} tab wasn't found again on the bottom bar")
+            continue
+        tap(go)
+        if not alive():
+            problems.append(f"{mode}: the {name} tab: the app closed")
+            launch()
+            first_open(mode)
+            return
+        shot(f"{mode}: the {name} tab")
+        note(f"{name} tab: pictured")
+    home = dict(tabs(dump())).get(was)
+    if home is not None:
+        tap(home)
+
+
+def settings_rows():
+    """Every row and button on the Settings page now on screen, from its top to its end."""
+    scroll_to_top()
+    names = []
+    for _ in range(40):
+        root = dump()
+        for name, _ in tappables(root):
+            if name not in names:
+                names.append(name)
+        before = signature(root)
+        scroll()
+        if signature(dump()) == before:
+            break
+    return [n for n in names if n not in ("Back", "Search settings") and not skipped(n)]
+
+
+def walked_to_the_end(mode, page, done):
+    """After the walk: back on Settings, every row there was opened, Privacy and security and About among them. A
+    walk that stopped early is a problem, never "None" (the alignment findings, 17 Dec 2026)."""
+    for _ in range(4):
+        if title(dump()) == page or not in_front():
+            break
+        back()
+    if not in_front() or title(dump()) != page:
+        problems.append(f"{mode}: the walk didn't come back to {page} (it ended on {title(dump()) or 'another app'})")
+        return
+    missed = [n for n in settings_rows() if (page, n) not in done]
+    for must in ("Privacy and security", "About"):
+        if must in missed:
+            problems.append(f"{mode}: {page} › {must} was never opened")
+    if missed:
+        shown = ", ".join(missed[:5]) + (f" and {len(missed) - 5} more" if len(missed) > 5 else "")
+        problems.append(f"{mode}: the walk ended before {page}' last row: never reached {shown}")
+
+
 def run(mode):
     report.append(f"\n## {mode}\n")
+    current[0] = mode
     launch()
     join_first(mode)
     first_open(mode)
@@ -508,6 +717,7 @@ def run(mode):
         launch()
         first_open(mode)
     shot(f"{mode}: main screen")
+    walk_tabs(mode)
     root = dump()
     settings = [n for name, n in tappables(root) if name == "Settings"]
     if not settings:
@@ -515,7 +725,10 @@ def run(mode):
         return
     tap(settings[0])
     shot(f"{mode}: Settings")
-    explore(mode, ["Settings"], 1, set())
+    page, done = title(dump()), set()
+    explore(mode, ["Settings"], 1, done)
+    if alive():
+        walked_to_the_end(mode, page, done)
 
 
 ALSO = [a.strip() for a in os.environ.get("PLENTY_SCREENS_ALSO", "").split(",") if a.strip()]
@@ -566,12 +779,23 @@ def variant(mode):
     elif mode == "tablet":
         shell("wm size 1600x2560; wm density 320")
     elif mode == "sideways":
-        # as plenty-apps: turn the screen; if the emulator won't, a wider-than-tall screen instead
-        shell("settings put system accelerometer_rotation 0; cmd window user-rotation lock 1")
-        time.sleep(2)
-        size = re.search(r"(\d+)x(\d+)", shell("wm size") or "")
-        if size and int(size.group(2)) > int(size.group(1)) and "1" not in (shell("settings get system user_rotation") or ""):
-            shell("cmd window user-rotation lock 0; wm size 2400x1080; wm density 420")
+        # turn the screen, and check it turned from a picture's own size (Android said it had while every picture
+        # stayed upright: the alignment findings); if it won't, a wider-than-tall screen instead
+        shell("settings put system accelerometer_rotation 0; settings put system user_rotation 1; "
+              "cmd window user-rotation lock 1")
+        time.sleep(3)
+        # judged from the app itself: the home screen once turned while the app then opened upright in every picture
+        launch()
+        size = picture_size(picture())
+        if size and size[0] < size[1]:
+            # a phone held sideways (the Pixel 9a's shape and density), as plenty-apps' check does
+            shell("cmd window user-rotation lock 0; settings put system user_rotation 0; wm size 2400x1080; "
+                  "wm density 420")
+            time.sleep(3)
+            size = picture_size(picture())
+            report.append("\n(sideways: Android didn't turn the screen; it's made 2400 × 1080 instead)")
+        if size and size[0] < size[1]:
+            problems.append(f"sideways: the screen couldn't be turned ({size[0]} × {size[1]})")
     elif mode == "dark":
         shell("cmd uimode night yes")
     elif mode != "normal":
@@ -584,8 +808,44 @@ def variant(mode):
 
 def restore():
     shell("settings put system font_scale 1.0")
-    shell("wm size reset; wm density reset; cmd window user-rotation lock 0")
+    shell("wm size reset; wm density reset; cmd window user-rotation lock 0; settings put system user_rotation 0")
     shell("cmd uimode night no")
+
+
+LOCALE = os.environ.get("PLENTY_SCREENS_LOCALE", "en-AU").strip()
+BEFORE = os.environ.get("PLENTY_SCREENS_BEFORE", "").strip()
+FILES = os.environ.get("PLENTY_SCREENS_FILES", "").strip()
+WHERE = [(re.compile(r"\.(png|jpe?g|webp|gif|heic|dng)$", re.I), "/sdcard/Pictures"),
+         (re.compile(r"\.(mp3|m4a|ogg|opus|flac|wav|aac)$", re.I), "/sdcard/Music"),
+         (re.compile(r"\.(mp4|webm|mkv|3gp)$", re.I), "/sdcard/Movies"),
+         (re.compile(r"\.(pdf|txt|md|csv|json|odt|docx)$", re.I), "/sdcard/Documents")]
+
+
+def made_up_content():
+    """Before the walks, on an emulator: the app's language, its made-up records and the test files (see the top)."""
+    if LOCALE:
+        shell(f"cmd locale set-app-locales {PKG} --user 0 --locales {LOCALE}")
+        report.append(f"\nThe app's language: {LOCALE}.")
+    if FILES and os.path.isdir(FILES):
+        pushed = 0
+        for name in sorted(os.listdir(FILES)):
+            path = os.path.join(FILES, name)
+            if not os.path.isfile(path):
+                continue
+            to = next((d for pattern, d in WHERE if pattern.search(name)), "/sdcard/Download")
+            shell(f"mkdir -p {to}")
+            sh(ADB, "push", path, f"{to}/{name}", timeout=300)
+            pushed += 1
+        shell("content call --method scan_volume --uri content://media --arg external_primary")
+        report.append(f"Test files pushed to the emulator: {pushed}.")
+    elif FILES:
+        problems.append(f"PLENTY_SCREENS_FILES: {FILES} isn't a folder")
+    if BEFORE:
+        env = dict(os.environ, PLENTY_PKG=PKG, ADB=ADB)
+        done = subprocess.run(["bash", BEFORE, PKG], env=env, capture_output=True, text=True, timeout=900)
+        report.append(f"Made-up content: {BEFORE} ({'done' if done.returncode == 0 else 'failed'}).")
+        if done.returncode != 0:
+            problems.append(f"PLENTY_SCREENS_BEFORE: {BEFORE} failed: {(done.stderr or done.stdout).strip()[-300:]}")
 
 
 modes = [m.strip() for m in os.environ.get("PLENTY_SCREEN_VARIANTS", "normal").split(",") if m.strip()]
@@ -593,6 +853,8 @@ if PHONE:
     if os.environ.get("PLENTY_SCREENS_ON_PHONE") != "1" or modes != ["normal"]:
         print("This is a real phone: only PLENTY_SCREEN_VARIANTS=normal with PLENTY_SCREENS_ON_PHONE=1 (no settings are changed).")
         sys.exit(2)
+if not PHONE:
+    made_up_content()
 try:
     for m in modes:
         if not PHONE:

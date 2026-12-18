@@ -121,7 +121,9 @@ export component SearchBar inherits Rectangle {
             }
         }
     }
-    if root.text == "": Text { x: 44px; text: root.hint; color: #ffffffcc; font-size: 1.214rem; vertical-alignment: center; height: parent.height; accessible-role: none; }
+    // at large text a long hint ("Search recipes and ingredients") is cut with … inside the bar, never past its edge
+    // (Plenty Core 0.32.0; the alignment findings: Warranty, Notes)
+    if root.text == "": Text { x: 44px; width: max(0px, parent.width - 60px); text: root.hint; color: #ffffffcc; font-size: 1.214rem; vertical-alignment: center; height: parent.height; overflow: elide; wrap: no-wrap; accessible-role: none; }
 }
 
 // `action`: a tab that does something (Voice Recorder's Record) rather than a place: its pill is filled in the
@@ -150,6 +152,10 @@ export component BottomBar inherits Rectangle {
     HorizontalLayout {
         padding-top: 8px;
         padding-bottom: 8px + PlentyTheme.inset-bottom;
+        // a gap between labels, even with five tabs at large text (Budget's, Weather's ran together)
+        padding-left: 4px;
+        padding-right: 4px;
+        spacing: 4px;
         for t[i] in root.tabs: cell := Rectangle {
             property <bool> was-held;
             property <bool> words: t.action && root.action-text != "";
@@ -175,7 +181,11 @@ export component BottomBar inherits Rectangle {
                         tw := Text { visible: cell.words; text: root.action-text; color: PlentyTheme.on-accent; font-size: 1.071rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
                     }
                 }
-                if root.labels-always || root.current == i || t.action: Text { text: cell.words && root.action-line != "" ? root.action-line : t.label; color: PlentyTheme.on-bar; font-size: 0.929rem; font-weight: root.current == i && !t.action ? 700 : 400; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }
+                // at large text a label grows only as far as a tab on the narrowest phone (340px of bar shared by the
+                // tabs) has room, never below its normal size, so it's whole ("Calendar", not "Calend"; Plenty Core
+                // 0.32.0): about 0.56 of a letter's size per letter. From the tab count, not the tab's own width, so
+                // the size never depends on the layout it makes
+                if root.labels-always || root.current == i || t.action: Text { text: cell.words && root.action-line != "" ? root.action-line : t.label; color: PlentyTheme.on-bar; font-size: max(13px, min(0.929rem, (340px / max(3, root.tabs.length) - 8px) / (max(4, t.label.character-count) * 0.56))); font-weight: root.current == i && !t.action ? 700 : 400; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }
             }
             ta := TouchArea {
                 clicked => {
@@ -597,6 +607,8 @@ export component TextBox inherits VerticalLayout {
     // several lines (a note's text, contact notes): taller, and Enter starts a new line
     in property <bool> long;
     callback edited(string);
+    // Enter on a one-line box (News' Add a feed: Enter adds it), Plenty Core 0.32.0
+    callback accepted(string);
     property <bool> focused;
     spacing: 6px;
     if root.label != "": Text { text: root.label; color: PlentyTheme.quiet; font-size: 1.0rem; accessible-role: none; }
@@ -659,6 +671,7 @@ export component TextBox inherits VerticalLayout {
                         }
                         changed has-focus => { root.focused = self.has-focus; }
                         edited => { root.edited(self.text); }
+                        accepted => { root.accepted(self.text); }
                     }
                 }
             }
@@ -1362,6 +1375,62 @@ export struct Point { title: string, body: string }
 // First open: one step at a time (plenty_ui::first_open gives the words). The app's icon on the first step, the
 // heading, the words, the promises, then the main button (filled) and the other choice (outlined), and dots saying
 // which step this is.
+// First open's buttons, link, footer and step dots: pinned under the words, or (at large text)
+// scrolling with them (Plenty Core 0.32.0).
+component FirstOpenButtons inherits VerticalLayout {
+    in property <string> main;
+    in property <string> second;
+    in property <string> third;
+    in property <string> link;
+    in property <string> footer;
+    in property <string> footer-link;
+    in property <string> step-label;
+    in property <int> step;
+    in property <int> steps;
+    callback main-pressed();
+    callback second-pressed();
+    callback third-pressed();
+    callback link-pressed();
+    callback footer-pressed();
+    spacing: 16px;
+    Button { label: root.main; main: true; clicked => { root.main-pressed(); } }
+    if root.second != "": Button { label: root.second; clicked => { root.second-pressed(); } }
+    if root.third != "": Button { label: root.third; icon: @image-url("icons/plenty-connect.svg"); has-icon: true; clicked => { root.third-pressed(); } }
+    if root.link != "": Rectangle {
+        min-height: PlentyTheme.touch;
+        accessible-role: AccessibleRole.button;
+        accessible-label: root.link;
+        accessible-action-default => { root.link-pressed(); }
+        Text { text: root.link; color: PlentyTheme.text-accent; font-size: 1.071rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+        TouchArea { clicked => { root.link-pressed(); } }
+    }
+    if root.footer != "": VerticalLayout {
+        spacing: 2px;
+        Text { text: root.footer; color: PlentyTheme.quiet; font-size: 0.929rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+        if root.footer-link != "": Rectangle {
+            min-height: PlentyTheme.touch;
+            accessible-role: button;
+            accessible-label: root.footer-link;
+            accessible-action-default => { root.footer-pressed(); }
+            Text { text: root.footer-link; color: PlentyTheme.text-accent; font-size: 0.929rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+            TouchArea { clicked => { root.footer-pressed(); } }
+        }
+    }
+    if root.steps > 1: HorizontalLayout {
+        alignment: center;
+        spacing: 8px;
+        accessible-role: AccessibleRole.text;
+        accessible-label: root.step-label;
+        for i in root.steps: Rectangle {
+            width: i == root.step ? 22px : 8px;
+            height: 8px;
+            border-radius: 4px;
+            background: i == root.step ? PlentyTheme.accent : PlentyTheme.quiet;
+            accessible-role: none;
+        }
+    }
+}
+
 export component FirstOpen inherits Rectangle {
     in property <image> icon;
     in property <bool> show-icon;
@@ -1393,6 +1462,9 @@ export component FirstOpen inherits Rectangle {
     in property <string> footer;
     in property <string> footer-link;
     callback footer-pressed();
+    // at large text the buttons scroll with the words, so the promise is never cut off behind
+    // them (Bookmarks, News, Code Scanner, Health, Find and Refuel at large text: the alignment findings, 17 Dec 2026)
+    property <bool> together: 1rem > 17px;
     background: PlentyTheme.page;
     VerticalLayout {
         padding-top: PlentyTheme.inset-top + 24px;
@@ -1438,43 +1510,25 @@ export component FirstOpen inherits Rectangle {
                         Text { text: p.body; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
                     }
                 }
+                if root.together: FirstOpenButtons {
+                    main: root.main; second: root.second; third: root.third; link: root.link; footer: root.footer;
+                    footer-link: root.footer-link; step-label: root.step-label; step: root.step; steps: root.steps;
+                    main-pressed => { root.main-pressed(); }
+                    second-pressed => { root.second-pressed(); }
+                    third-pressed => { root.third-pressed(); }
+                    link-pressed => { root.link-pressed(); }
+                    footer-pressed => { root.footer-pressed(); }
+                }
             }
         }
-        Button { label: root.main; main: true; clicked => { root.main-pressed(); } }
-        if root.second != "": Button { label: root.second; clicked => { root.second-pressed(); } }
-        if root.third != "": Button { label: root.third; icon: @image-url("icons/plenty-connect.svg"); has-icon: true; clicked => { root.third-pressed(); } }
-        if root.link != "": Rectangle {
-            min-height: PlentyTheme.touch;
-            accessible-role: AccessibleRole.button;
-            accessible-label: root.link;
-            accessible-action-default => { root.link-pressed(); }
-            Text { text: root.link; color: PlentyTheme.text-accent; font-size: 1.071rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
-            TouchArea { clicked => { root.link-pressed(); } }
-        }
-        if root.footer != "": VerticalLayout {
-            spacing: 2px;
-            Text { text: root.footer; color: PlentyTheme.quiet; font-size: 0.929rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; }
-            if root.footer-link != "": Rectangle {
-                min-height: PlentyTheme.touch;
-                accessible-role: button;
-                accessible-label: root.footer-link;
-                accessible-action-default => { root.footer-pressed(); }
-                Text { text: root.footer-link; color: PlentyTheme.text-accent; font-size: 0.929rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
-                TouchArea { clicked => { root.footer-pressed(); } }
-            }
-        }
-        if root.steps > 1: HorizontalLayout {
-            alignment: center;
-            spacing: 8px;
-            accessible-role: AccessibleRole.text;
-            accessible-label: root.step-label;
-            for i in root.steps: Rectangle {
-                width: i == root.step ? 22px : 8px;
-                height: 8px;
-                border-radius: 4px;
-                background: i == root.step ? PlentyTheme.accent : PlentyTheme.quiet;
-                accessible-role: none;
-            }
+        if !root.together: FirstOpenButtons {
+            main: root.main; second: root.second; third: root.third; link: root.link; footer: root.footer;
+            footer-link: root.footer-link; step-label: root.step-label; step: root.step; steps: root.steps;
+            main-pressed => { root.main-pressed(); }
+            second-pressed => { root.second-pressed(); }
+            third-pressed => { root.third-pressed(); }
+            link-pressed => { root.link-pressed(); }
+            footer-pressed => { root.footer-pressed(); }
         }
     }
 }
@@ -1910,7 +1964,7 @@ export component ShareSheet inherits Dialog {
         border-radius: 16px * PlentyTheme.corner;
         background: p.on ? PlentyTheme.card.mix(PlentyTheme.accent, 0.75) : PlentyTheme.card;
         border-width: p.on ? 2px : 0px;
-        border-color: PlentyTheme.accent;
+        border-color: PlentyTheme.text-accent;
         accessible-role: button;
         accessible-label: p.title;
         accessible-description: p.info;
@@ -2039,7 +2093,7 @@ component PickerTileView inherits Rectangle {
     border-radius: 16px * PlentyTheme.corner;
     background: PlentyTheme.card;
     border-width: root.tile.on ? 2px : 0px;
-    border-color: PlentyTheme.accent;
+    border-color: PlentyTheme.text-accent;
     accessible-role: button;
     accessible-label: root.tile.detail == "" ? root.tile.name : root.tile.name + ", " + root.tile.detail;
     accessible-checkable: true;
@@ -2994,7 +3048,7 @@ export component ArrangeGrid inherits Rectangle {
                             height: parent.height;
                             border-radius: 16px * PlentyTheme.corner + 6px;
                             border-width: 4px;
-                            border-color: PlentyTheme.accent;
+                            border-color: PlentyTheme.text-accent;
                         }
                         view := GridCardView {
                             x: 6px;
@@ -3209,7 +3263,7 @@ component ListPickRow inherits Rectangle {
     border-radius: PlentyTheme.card-corner;
     background: area.pressed ? PlentyTheme.card.mix(PlentyTheme.text, 0.9) : PlentyTheme.card;
     border-width: root.item.chosen ? 2px : 0px;
-    border-color: PlentyTheme.accent;
+    border-color: PlentyTheme.text-accent;
     accessible-role: button;
     accessible-label: root.item.spoken != "" ? root.item.spoken : root.item.name;
     accessible-checkable: true;
@@ -3823,7 +3877,7 @@ export component ReceiptTile inherits Rectangle {
     background: PlentyTheme.card;
     border-radius: PlentyTheme.card-corner;
     border-width: root.tile.selected ? 3px : 0px;
-    border-color: PlentyTheme.accent;
+    border-color: PlentyTheme.text-accent;
     accessible-role: button;
     accessible-label: root.tile.spoken;
     accessible-checked: root.tile.selected;
@@ -4172,7 +4226,7 @@ export component RadioCard inherits Rectangle {
     background: PlentyTheme.card;
     border-radius: 24px * PlentyTheme.corner;
     border-width: root.chosen ? 3px : 0px;
-    border-color: PlentyTheme.accent;
+    border-color: PlentyTheme.text-accent;
     min-height: PlentyTheme.touch + 24px;
     accessible-role: AccessibleRole.radio-button;
     accessible-label: root.line == "" ? root.title : root.title + ". " + root.line;
