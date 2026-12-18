@@ -539,6 +539,12 @@ def explore(mode, path, depth, done, opener=None, above=()):
             back()
             time.sleep(1)
             if not in_front():
+                # Android's own dialogs (Pin a shortcut's "Add to home screen") are sometimes slow to take Back:
+                # once more after a moment, before the app is opened afresh and this walk ends
+                time.sleep(2)
+                back()
+                time.sleep(2)
+            if not in_front():
                 launch()
                 return
             continue
