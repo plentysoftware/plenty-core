@@ -582,6 +582,18 @@ def explore(mode, path, depth, done, opener=None, above=()):
                                 f"and the app couldn't be brought back")
                 launch()
                 return
+            # back in the app, maybe still on the app's own screen that was opened (the barcode scanner is the app's
+            # own activity, still closing): a moment, then Back once more while the walk's page isn't showing
+            for _ in range(2):
+                if title(dump()) == page or title(dump()) in above:
+                    break
+                time.sleep(1.5)
+                if title(dump()) not in (page,) + above and in_front():
+                    back()
+            if not in_front() and not bring_back():
+                problems.append(f"{mode}: {' › '.join(path + [name])}: the app couldn't be brought back")
+                launch()
+                return
             if title(dump()) != page:
                 # back in the app, but on another page: the page this one came from carries on from there
                 note(f"(came back to {title(dump())}, not {page})")
