@@ -387,6 +387,7 @@ def reopen(parent, name, page):
     scroll_to_top()
     # as far down as the page goes (a scroll that changes nothing ends it): 12 swipes didn't reach the sample's
     # Mode picker on its long Settings at large text
+    missed = 0
     for _ in range(40):
         root = dump()
         if title(root) != parent:
@@ -416,6 +417,13 @@ def reopen(parent, name, page):
             if title(dump()) == page:
                 scroll_to_top()
                 return words
+            if title(dump()) == parent and missed < 3:
+                # the taps landed on something over the row (the Save's message at the bottom of a small screen at
+                # large text: the sample's Mode picker): a moment for the message to go, the row moved up, again
+                missed += 1
+                time.sleep(2)
+                scroll()
+                continue
             note(f"(finding {name} again: a tap on it opened {title(dump()) or 'nothing'}, not {page})")
             if title(dump()) != parent:
                 back()
