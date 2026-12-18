@@ -1809,6 +1809,110 @@ export component JoinScreen inherits Rectangle {
     }
 }
 
+// Join Plenty Connect, the one way every app joins (Plenty Core 0.33.0; plenty_ui::join_start gives the rules and
+// words, plenty_ui::join_glue! fills this global). The app exports PlentyJoin from its main .slint and puts
+// `if PlentyJoin.open: JoinStart {}` over its screens.
+export global PlentyJoin {
+    in-out property <bool> open;
+    // 0 Use Plenty Connect?, 1 Scan and Paste, 2 the camera's why (over 1)
+    in-out property <int> page;
+    in property <string> bar;
+    in property <string> use-title;
+    in property <string> use-body;
+    in property <string> use-as;
+    in property <string> use-card;
+    in property <[string]> use-lines;
+    in property <string> use-yes;
+    in property <string> use-no;
+    in property <string> title;
+    in property <string> body;
+    in property <string> where-from;
+    // "" when the device has no camera: the button goes, Paste stays
+    in property <string> scan;
+    in property <string> scan-info;
+    // why the camera can't be used (refused, none), or ""
+    in property <string> camera-line;
+    in property <string> paste-label;
+    in property <string> paste-hint;
+    in property <string> paste;
+    in property <string> join;
+    in-out property <string> text;
+    in property <string> problem;
+    in property <bool> busy;
+    in property <string> camera-title;
+    in property <string> camera-body;
+    in property <string> camera-go;
+    in property <string> camera-not-now;
+    // use_yes, use_no, scan, camera_go, camera_not_now, paste, join, back
+    callback tapped(string);
+    callback edited(string);
+}
+
+// The page itself: "Use Plenty Connect?" (what's on the phone first), or Scan the QR code and Paste a join link
+// together, with the camera's why before Android asks for it. Over the app's screens; taps don't reach them.
+export component JoinStart inherits Rectangle {
+    background: PlentyTheme.page;
+    TouchArea { }
+    if PlentyJoin.page == 0: FirstOpen {
+        show-icon: false;
+        title: PlentyJoin.use-title;
+        body: PlentyJoin.use-body;
+        tagline: PlentyJoin.use-as;
+        card-title: PlentyJoin.use-card;
+        card-lines: PlentyJoin.use-lines;
+        main: PlentyJoin.busy ? "…" : PlentyJoin.use-yes;
+        second: PlentyJoin.use-no;
+        main-pressed => { PlentyJoin.tapped("use_yes"); }
+        second-pressed => { PlentyJoin.tapped("use_no"); }
+    }
+    if PlentyJoin.page != 0: VerticalLayout {
+        padding-bottom: PlentyTheme.inset-bottom;
+        TopBar { title: PlentyJoin.bar; back: true; go-back => { PlentyJoin.tapped("back"); } }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                padding: PlentyTheme.gap;
+                spacing: PlentyTheme.gap;
+                Card {
+                    VerticalLayout {
+                        padding: 20px;
+                        spacing: 10px;
+                        Text { text: PlentyJoin.title; color: PlentyTheme.text; font-size: 1.571rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                        Text { text: PlentyJoin.body; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                        if PlentyJoin.scan != "": Button { label: PlentyJoin.scan; main: true; icon: @image-url("icons/scan.svg"); has-icon: true; clicked => { PlentyJoin.tapped("scan"); } }
+                        if PlentyJoin.scan != "": Text { text: PlentyJoin.scan-info; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                        if PlentyJoin.camera-line != "": Text { text: PlentyJoin.camera-line; color: PlentyTheme.text; font-size: 1.071rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: assertive; }
+                    }
+                }
+                Card {
+                    VerticalLayout {
+                        padding: 20px;
+                        spacing: 10px;
+                        Text { text: PlentyJoin.paste-label; color: PlentyTheme.text; font-size: 1.214rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            TextBox { hint: PlentyJoin.paste-hint; text <=> PlentyJoin.text; horizontal-stretch: 1; edited(t) => { PlentyJoin.edited(t); } accepted(t) => { PlentyJoin.tapped("join"); } }
+                            Button { label: PlentyJoin.paste; tonal: true; clicked => { PlentyJoin.tapped("paste"); } }
+                        }
+                        if PlentyJoin.problem != "": Text { text: PlentyJoin.problem; color: PlentyTheme.danger; font-size: 1.0rem; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: assertive; }
+                        Button { label: PlentyJoin.join; main: true; clicked => { PlentyJoin.tapped("join"); } }
+                    }
+                }
+                Text { text: PlentyJoin.where-from; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            }
+        }
+    }
+    if PlentyJoin.page == 2: Dialog {
+        title: PlentyJoin.camera-title;
+        main-label: PlentyJoin.camera-go;
+        cancel-label: PlentyJoin.camera-not-now;
+        Text { text: PlentyJoin.camera-body; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+        main => { PlentyJoin.tapped("camera_go"); }
+        cancel => { PlentyJoin.tapped("camera_not_now"); }
+    }
+}
+
 // A QR code to scan (the app gives the picture, made by plenty_ui::qr): dark on light with its border, whatever the
 // theme, as big as fits, and a spoken label saying what it's for.
 export component QrCode inherits HorizontalLayout {

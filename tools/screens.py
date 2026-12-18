@@ -520,6 +520,15 @@ def explore(mode, path, depth, done, opener=None, above=()):
         done.add((page, name))
         if skipped(name) or name in ("Back", "Search settings"):
             continue
+        if name.startswith(JOIN_ROW):
+            # the one join flow opens over the page (Plenty Core 0.33.0): pictured, then closed; join_check walks
+            # it on its own (the page under it stays in Android's list, so the walk here would tap through it)
+            tap(n)
+            tapped += 1
+            shot(f"{mode}: {' › '.join(path + [name])}")
+            note(f"{name}: opened Join Plenty Connect (walked on its own above), then back")
+            back()
+            continue
         before = signature(root)
         switch = n.get("checkable") == "true"
         tap(n)
@@ -624,6 +633,133 @@ def join_first(mode):
     problems.append(f"{mode}: the join link didn't show a Join button")
 
 
+# Join Plenty Connect (Plenty Core 0.33.0, the one join flow): once per run, Settings › Plenty Connect › Join Plenty
+# Connect must show Scan the QR code and Paste a join link together (with Join), and Back must leave it. On the
+# emulator, Scan must say why the camera first (Not now goes back), and with the camera refused (or none) the page must
+# stay, Paste still there, saying so, and Android's scanner error ("Barcode Scanner … the Android camera encountered
+# a problem") must never show. The family-signed "Use Plenty Connect?" can't show here (another key): if it does,
+# "No, set it up another way" goes on. An app that doesn't sync (no Plenty Connect row) or is joined is passed by.
+JOIN_ROW = "Join Plenty Connect"
+join_checked = [False]
+
+
+def find_row(start, tries=20):
+    """A row whose words start with `start`, scrolling down for it; None at the page's end."""
+    for _ in range(tries):
+        root = dump()
+        row = next((n for name, n in tappables(root) if name.startswith(start) and not covered(root, n)), None)
+        if row is not None:
+            return row
+        before = signature(root)
+        scroll()
+        if signature(dump()) == before:
+            return None
+    return None
+
+
+def scanner_error(root):
+    words = " ".join(label(n) for n in root.iter("node"))
+    return re.search(r"encountered a problem|Barcode Scanner|restart the device", words)
+
+
+def join_camera(mode, where):
+    """Scan the QR code on the emulator: the camera's why first, then the camera refused (or none) said plainly."""
+    tap(where["Scan the QR code"])
+    here = dict(tappables(dump()))
+    if "Continue" not in here or "Not now" not in here:
+        problems.append(f"{mode}: Join Plenty Connect › Scan the QR code didn't say why the camera first (Continue, Not now)")
+        return
+    shot(f"{mode}: Join Plenty Connect › why the camera")
+    tap(here["Not now"])
+    here = dict(tappables(dump()))
+    if "Scan the QR code" not in here or "Paste" not in here:
+        problems.append(f"{mode}: Join Plenty Connect › Not now didn't go back to Scan and Paste")
+        return
+    tap(here["Scan the QR code"])
+    here = dict(tappables(dump()))
+    if "Continue" not in here:
+        problems.append(f"{mode}: Join Plenty Connect › Scan the QR code didn't ask again")
+        return
+    tap(here["Continue"])
+    said = False
+    for _ in range(8):
+        time.sleep(1.5)
+        root = dump()
+        if scanner_error(root):
+            shot(f"{mode}: Join Plenty Connect, the scanner's error")
+            problems.append(f"{mode}: Join Plenty Connect › Scan the QR code showed Android's scanner error")
+            shell("input keyevent KEYCODE_BACK")
+            return
+        # Android's own question: refused, as a person who says no
+        deny = next((n for n in root.iter("node") if re.match(r"^(Don.t allow|Deny)$", label(n), re.I)), None)
+        if deny is not None:
+            note("(Android asked for the camera: Don't allow)")
+            tap(deny)
+            continue
+        if any("zxing" in (n.get("resource-id") or "") for n in nodes(root)):
+            # this emulator has a camera and it was allowed: the scanner itself opened; back out of it
+            note("(the scanner opened: this emulator has a camera)")
+            shell("input keyevent KEYCODE_BACK")
+            time.sleep(1.5)
+            return
+        texts = [label(n) for n in nodes(root)]
+        if any(re.search(r"camera wasn.t allowed|no camera", t, re.I) for t in texts):
+            said = True
+            break
+    root = dump()
+    here = dict(tappables(root))
+    shot(f"{mode}: Join Plenty Connect, the camera refused or none")
+    if not said:
+        problems.append(f"{mode}: Join Plenty Connect › Scan the QR code with the camera refused (or none) didn't say so")
+    if "Paste" not in here or "Join" not in here:
+        problems.append(f"{mode}: Join Plenty Connect › with the camera refused (or none), Paste and Join weren't there")
+
+
+def join_check(mode):
+    if JOIN or join_checked[0]:
+        return
+    join_checked[0] = True
+    launch()
+    first_open(mode)
+    settings = [n for name, n in tappables(dump()) if name == "Settings"]
+    if not settings:
+        return
+    tap(settings[0])
+    connect = find_row("Plenty Connect")
+    if connect is None:
+        note("(no Plenty Connect in Settings: Join Plenty Connect not checked)")
+        return
+    tap(connect)
+    row = find_row(JOIN_ROW)
+    if row is None:
+        if "Sync now" in dict(tappables(dump())):
+            note("(joined already: Join Plenty Connect not checked)")
+        else:
+            problems.append(f"{mode}: Settings › Plenty Connect has no {JOIN_ROW} (Plenty Core 0.33.0's one join flow)")
+        return
+    tap(row)
+    here = dict(tappables(dump()))
+    if "No, set it up another way" in here:
+        shot(f"{mode}: Join Plenty Connect › Use Plenty Connect?")
+        tap(here["No, set it up another way"])
+        here = dict(tappables(dump()))
+    shot(f"{mode}: Join Plenty Connect")
+    missing = [w for w in ("Scan the QR code", "Paste", "Join") if w not in here]
+    if missing:
+        problems.append(f"{mode}: Join Plenty Connect hasn't {', '.join(missing)} (Scan and Paste go together)")
+    elif not PHONE:
+        join_camera(mode, here)
+    # Back leaves it, to Settings › Plenty Connect
+    back()
+    root = dump()
+    if "Paste" in dict(tappables(root)) or not alive():
+        problems.append(f"{mode}: Back didn't leave Join Plenty Connect")
+    elif scanner_error(root):
+        problems.append(f"{mode}: Android's scanner error showed after Join Plenty Connect")
+    else:
+        report.append(f"  - Join Plenty Connect: Scan and Paste together; backed out to {title(root)}")
+
+
 def tabs(root):
     """The bottom bar's tabs: checkable buttons side by side, level with each other, in the lowest quarter of the
     screen (three to six of them). An action tab (Voice Recorder's Record) isn't checkable, so it's never tapped."""
@@ -705,6 +841,7 @@ def walked_to_the_end(mode, page, done):
 def run(mode):
     report.append(f"\n## {mode}\n")
     current[0] = mode
+    join_check(mode)
     launch()
     join_first(mode)
     first_open(mode)

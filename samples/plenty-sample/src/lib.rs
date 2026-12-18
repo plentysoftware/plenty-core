@@ -60,6 +60,8 @@ pub(crate) fn show_settings(w: &SampleWindow, st: &settings::State) {
 slint::include_modules!();
 plenty_ui::slint_glue!(SampleWindow);
 plenty_ui::colour_glue!(SampleWindow, 7);
+// Join Plenty Connect, the one join flow (Plenty Core 0.33.0): `join_open`, `join_back`, `join_close`
+plenty_ui::join_glue!(SampleWindow);
 
 pub(crate) fn apply(w: &SampleWindow, c: &Choices) {
     apply_theme(w, c, true, 0x0B4F6C, 0xF2994A);
@@ -172,8 +174,19 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
     w.on_fo_other({
         let step = step.clone();
         let link = link.clone();
+        let all = all.clone();
+        let w = w.as_weak();
         move || {
             let at = *step.borrow();
+            // Join your household server?'s Join: first open ends, and the one join flow opens over the app
+            if all.get(at) == Some(&plenty_ui::first_open::Step::Join) {
+                *step.borrow_mut() = all.len();
+                show_step();
+                if let Some(w) = w.upgrade() {
+                    connect::open_join(&w);
+                }
+                return;
+            }
             match link(at) {
                 Some(url) => system::open_link(&url),
                 None => {
@@ -232,6 +245,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                 Some(Row::Action { id: "paste", .. }) => {
                     w.set_link_text(SharedString::new());
                     w.set_dialog(5);
+                }
+                // Plenty Connect's Join Plenty Connect: the one join flow
+                Some(Row::Action { id, .. }) if id == plenty_ui::join_start::JOIN_ID => {
+                    connect::open_join(&w)
                 }
                 Some(Row::Action { id: "sync_now", .. }) => connect::sync_now(&w, &st),
                 Some(Row::Action { id: "move", .. }) => {

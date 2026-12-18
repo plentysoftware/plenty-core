@@ -524,6 +524,9 @@ impl Nav {
                 self.open(settings::FOLDER);
                 Tapped::Opened
             }
+            // Join Plenty Connect (Plenty Core 0.33.0): one tap kind the compiler asks every app to answer, with
+            // `join_open` (crate::join_start), so no app keeps a join of its own (paste only, scan only, or none)
+            Row::Action { id, .. } if *id == crate::join_start::JOIN_ID => Tapped::Join,
             // Transfer between devices' buttons and What's stored come as one kind of tap the compiler asks every app
             // to answer (Plenty Core 0.32.0), never as loose words an app can miss
             Row::Action { id, .. } => match crate::transfer::Move::from_id(id) {
@@ -570,6 +573,9 @@ pub enum Tapped {
     /// Open this address in the browser (the phone's `open_link`): a link row Plenty Core answers itself, such as
     /// Help's Plenty Software row (housekeeping-core, 17 Dec 2026). Apps answer it with `Tapped::Open(url) => phone.open_link(&url)`.
     Open(String),
+    /// Settings › Plenty Connect's Join Plenty Connect (Plenty Core 0.33.0): open the one join flow,
+    /// `join_open(&window, host)` from [`crate::join_glue!`] ([`crate::join_start`]).
+    Join,
     /// A colour row: show the colour picker.
     Colour,
     /// Nothing.

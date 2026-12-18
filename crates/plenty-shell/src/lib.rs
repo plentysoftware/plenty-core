@@ -184,6 +184,11 @@ pub mod files;
 #[cfg(target_os = "android")]
 pub mod family;
 
+/// Join Plenty Connect on Android (Plenty Core 0.33.0): the one join flow's phone side, what's joined here, the
+/// camera, the scanner, the clipboard.
+#[cfg(target_os = "android")]
+pub mod join;
+
 /// The phone's time zone.
 #[cfg(target_os = "android")]
 pub mod zone;
