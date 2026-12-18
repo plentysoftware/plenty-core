@@ -3506,8 +3506,10 @@ export component DetailPane inherits Rectangle {
     visible: root.shown;
     background: PlentyTheme.page;
     if root.wide: Rectangle { x: 0px; width: 1px; height: parent.height; background: PlentyTheme.quiet.with-alpha(0.3); }
-    if root.showing: VerticalLayout {
+    // the chosen thing (Slint's @children can't sit in an `if`: it's hidden instead while nothing is chosen)
+    VerticalLayout {
         padding-left: root.wide ? 1px : 0px;
+        visible: root.showing;
         @children
     }
     if !root.showing && root.empty != "": Text {
