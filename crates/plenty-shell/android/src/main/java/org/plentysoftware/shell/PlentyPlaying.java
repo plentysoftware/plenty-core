@@ -471,6 +471,13 @@ public class PlentyPlaying extends MediaBrowserService {
         result.sendResult(items(send(this, "browse", parentId, 0)));
     }
 
+    /** Android Auto's typed search (the root says SEARCH_SUPPORTED): what was typed goes to Rust (event "find"), which
+     *  answers with items as for browsing. No logic here. */
+    @Override
+    public void onSearch(String query, Bundle extras, Result<List<MediaBrowser.MediaItem>> result) {
+        result.sendResult(items(send(this, "find", query == null ? "" : query, 0)));
+    }
+
     /** JSON from Rust ([{id, title, sub, art, playable, browsable, grid}]) as Android's items. */
     private static List<MediaBrowser.MediaItem> items(String json) {
         List<MediaBrowser.MediaItem> out = new ArrayList<>();
