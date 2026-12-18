@@ -311,9 +311,10 @@ def launch():
 
 
 # The check's emulator has no camera (-camera-back none): the shell's QR scanner only says "the Android camera
-# encountered a problem" and the walk loses its place (Refuel's Plenty Connect › Scan the QR code). Pictured on the
-# phone instead.
-SKIP_ON_EMULATOR = re.compile(r"^scan the qr code$", re.I)
+# encountered a problem" and the walk loses its place (Refuel's Plenty Connect › Scan the QR code; Transfer between
+# devices' Scan another device's code, whose scanner stayed in front after two Backs in Talk's Household walk,
+# 18 Dec 2026). Pictured on the phone instead.
+SKIP_ON_EMULATOR = re.compile(r"^scan (the qr code|another device's code)$", re.I)
 
 
 def skipped(name):
