@@ -270,6 +270,25 @@ fn show_with(
             // Notification.VISIBILITY_PRIVATE, so the lock screen follows the person's own setting too
             env.call_method(&b, "setVisibility", format!("(I){ret}"), &[JValue::Int(0)])?;
         }
+        // the lock screen (crate::lockscreen::LockScreen): the app's plain words when it's locked, or nothing
+        match crate::lockscreen::lock_screen() {
+            crate::lockscreen::LockScreen::Words(lt, lx) if !private => {
+                let pb = env.new_object("android/app/Notification$Builder", "(Landroid/content/Context;Ljava/lang/String;)V", &[JValue::Object(c), JValue::Object(&ch)])?;
+                env.call_method(&pb, "setSmallIcon", format!("(I){ret}"), &[JValue::Int(small)])?;
+                let (lt, lx) = (env.new_string(&lt)?, env.new_string(&lx)?);
+                env.call_method(&pb, "setContentTitle", format!("(Ljava/lang/CharSequence;){ret}"), &[JValue::Object(&lt)])?;
+                env.call_method(&pb, "setContentText", format!("(Ljava/lang/CharSequence;){ret}"), &[JValue::Object(&lx)])?;
+                let public = env.call_method(&pb, "build", "()Landroid/app/Notification;", &[])?.l()?;
+                // Notification.VISIBILITY_PRIVATE, with these words shown instead when locked
+                env.call_method(&b, "setVisibility", format!("(I){ret}"), &[JValue::Int(0)])?;
+                env.call_method(&b, "setPublicVersion", format!("(Landroid/app/Notification;){ret}"), &[JValue::Object(&public)])?;
+            }
+            // Notification.VISIBILITY_SECRET: not on the lock screen at all
+            crate::lockscreen::LockScreen::Nothing => {
+                env.call_method(&b, "setVisibility", format!("(I){ret}"), &[JValue::Int(-1)])?;
+            }
+            _ => {}
+        }
         env.call_method(&b, "setContentTitle", format!("(Ljava/lang/CharSequence;){ret}"), &[JValue::Object(&title)])?;
         env.call_method(&b, "setContentText", format!("(Ljava/lang/CharSequence;){ret}"), &[JValue::Object(&text)])?;
         let style = env.new_object("android/app/Notification$BigTextStyle", "()V", &[])?;
