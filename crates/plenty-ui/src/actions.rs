@@ -77,8 +77,9 @@ pub fn repo(app: &App) -> Option<String> {
 }
 
 /// What the shared row `id` does, or None when it isn't one of these (the app's own, or one the app handles itself:
-/// the data pages, App lock). `android` is the phone's Android version, for feedback's details.
-pub fn action(id: &str, app: &App, android: &str) -> Option<Do> {
+/// the data pages, App lock). `_android`, the phone's Android version, is kept for the apps that pass it (Send
+/// feedback's details are `feedback::details` in its form since 0.33.0).
+pub fn action(id: &str, app: &App, _android: &str) -> Option<Do> {
     let w = |k: &str| word(k).to_string();
     Some(match id {
         "help" => Do::Help,
