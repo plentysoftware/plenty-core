@@ -578,6 +578,16 @@ pub fn share_file(
     mime: &str,
     title: &str,
 ) -> Result<(), String> {
+    // Share privately and plain file names, as the app's switches say (Plenty Core 0.33.0, crate::privacy_round)
+    let one = [(path.to_path_buf(), mime.to_string())];
+    match crate::privacy_round::prepared(&one).first() {
+        Some((p, m)) => share_one(phone, p, m, title),
+        None => share_one(phone, path, mime, title),
+    }
+}
+
+/// [`share_file`] once Share privately and plain names are done.
+fn share_one(phone: &Phone, path: &std::path::Path, mime: &str, title: &str) -> Result<(), String> {
     let path = path.to_string_lossy().into_owned();
     phone.with_screen("the share sheet couldn't be opened", |env, a| {
         let fp = class(env, a, "androidx.core.content.FileProvider")?;
@@ -703,8 +713,10 @@ pub fn share_files(
     files: &[(std::path::PathBuf, String)],
     title: &str,
 ) -> Result<(), String> {
+    // Share privately and plain file names, as the app's switches say (Plenty Core 0.33.0, crate::privacy_round)
+    let files = &crate::privacy_round::prepared(files)[..];
     if let [(path, mime)] = files {
-        return share_file(phone, path, mime, title);
+        return share_one(phone, path, mime, title);
     }
     let all: Vec<(String, String)> = files
         .iter()
