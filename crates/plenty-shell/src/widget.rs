@@ -288,6 +288,46 @@ pub fn setting_up(place: &str) -> Option<i32> {
     place.strip_prefix("widget_setup:")?.parse().ok()
 }
 
+/// Android's answer to `request_tile` (Plenty Core 0.33.0).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TileAnswer {
+    /// The tile was added.
+    Added,
+    /// It was there already.
+    AlreadyAdded,
+    /// The person said no.
+    NotAdded,
+    /// Android 12 or older (or no status bar to ask): the person adds it by editing Quick Settings; say how.
+    Unsupported,
+    /// Android couldn't ask (another question was showing, or the app wasn't in front).
+    Failed,
+}
+
+impl TileAnswer {
+    /// From the shell's word.
+    ///
+    /// ```
+    /// use plenty_shell::widget::TileAnswer;
+    /// assert_eq!(TileAnswer::from_word(Some("added")), TileAnswer::Added);
+    /// assert_eq!(TileAnswer::from_word(Some("unsupported")), TileAnswer::Unsupported);
+    /// assert_eq!(TileAnswer::from_word(None), TileAnswer::Failed);
+    /// ```
+    pub fn from_word(word: Option<&str>) -> TileAnswer {
+        match word {
+            Some("added") => TileAnswer::Added,
+            Some("already") => TileAnswer::AlreadyAdded,
+            Some("no") => TileAnswer::NotAdded,
+            Some("unsupported") => TileAnswer::Unsupported,
+            _ => TileAnswer::Failed,
+        }
+    }
+
+    /// The tile is in Quick Settings now.
+    pub fn there(self) -> bool {
+        matches!(self, TileAnswer::Added | TileAnswer::AlreadyAdded)
+    }
+}
+
 /// The widget number the hook gets for a tap on a Quick Settings tile that acts (the manifest's
 /// `org.plentysoftware.tile_tap` meta-data, branch `health-core`): the hook does the job and sets the tile's line; the
 /// view it returns is ignored.
@@ -538,6 +578,52 @@ mod android {
         shared_extra(phone, "android.intent.extra.TEXT", 4000)
     }
 
+    /// The address of a file another app shared to this one (Android's "Share" with a picture or a file,
+    /// `ACTION_SEND` with `EXTRA_STREAM`: a photo to send as a picture message), with its type, when the app was
+    /// opened that way; None otherwise. Android lets the app read it for as long as its screen is open: read it with
+    /// `rows::read` straight away. The app declares the share target (its `mimeType`s) in its manifest (branch
+    /// `talk-core`).
+    pub fn opened_stream(phone: &Phone) -> Option<(String, String)> {
+        phone
+            .with_screen("what was shared couldn't be read", |env, a| {
+                let intent = env
+                    .call_method(a, "getIntent", "()Landroid/content/Intent;", &[])?
+                    .l()?;
+                if intent.is_null() {
+                    return Ok(None);
+                }
+                let action = env
+                    .call_method(&intent, "getAction", "()Ljava/lang/String;", &[])?
+                    .l()?;
+                if string(env, &action).as_deref() != Some("android.intent.action.SEND") {
+                    return Ok(None);
+                }
+                let k = env.new_string("android.intent.extra.STREAM")?;
+                let v = env
+                    .call_method(
+                        &intent,
+                        "getParcelableExtra",
+                        "(Ljava/lang/String;)Landroid/os/Parcelable;",
+                        &[(&k).into()],
+                    )?
+                    .l()?;
+                if v.is_null() {
+                    return Ok(None);
+                }
+                let uri = env
+                    .call_method(&v, "toString", "()Ljava/lang/String;", &[])?
+                    .l()?;
+                let kind = env
+                    .call_method(&intent, "getType", "()Ljava/lang/String;", &[])?
+                    .l()?;
+                let kind = string(env, &kind).unwrap_or_default();
+                Ok(string(env, &uri).map(|u| (u, kind)))
+            })
+            .ok()
+            .flatten()
+            .filter(|(u, _)| u.starts_with("content://"))
+    }
+
     /// The subject another app gave with what it shared (`ACTION_SEND` with `EXTRA_SUBJECT`: an email's subject, a
     /// page's title), when the app was opened that way; None otherwise. Plenty Notes titles a shared note with it,
     /// as 0.20.4 did. At most 200 characters, on one line.
@@ -661,6 +747,34 @@ mod android {
         });
     }
 
+    /// Asks Android to add the app's Quick Settings tile (Plenty Core 0.33.0: Wallet's, Warranty's and Weather's Add
+    /// the tile; `StatusBarManager.requestAddTileService`, Android 13 and newer). Android shows its own small
+    /// question; `then` gets the answer, on Android's main thread. `label` names the tile ("" for the manifest's).
+    /// Needs the app open.
+    pub fn request_tile(
+        phone: &Phone,
+        label: &str,
+        then: impl FnOnce(super::TileAnswer) + Send + 'static,
+    ) -> Result<(), String> {
+        let request =
+            crate::files::waiting(move |a| then(super::TileAnswer::from_word(a.as_deref())));
+        let out = phone.with_screen("the tile couldn't be offered", |env, a| {
+            let t = crate::phone::class(env, a, "org.plentysoftware.shell.PlentyTile")?;
+            let l = env.new_string(label)?;
+            env.call_static_method(
+                &t,
+                "requestAdd",
+                "(Landroid/app/Activity;Ljava/lang/String;I)V",
+                &[a.into(), (&l).into(), request.into()],
+            )?;
+            Ok(())
+        });
+        if out.is_err() {
+            crate::files::forget(request);
+        }
+        out
+    }
+
     /// The Quick Settings tile's line under its name (Clock: the next alarm; empty for none). Kept, so the tile
     /// shows it whenever it's pulled down.
     pub fn set_tile(phone: &Phone, line: &str) -> Result<(), String> {
@@ -734,8 +848,8 @@ mod android {
 #[cfg(target_os = "android")]
 pub use android::{
     can_pin, done_setting_up, opened_action, opened_at, opened_component, opened_link,
-    opened_subject, opened_text, provider_of, refresh, refresh_all, request_pin, set_shortcuts,
-    set_tile, took_new_intent,
+    opened_stream, opened_subject, opened_text, provider_of, refresh, refresh_all, request_pin,
+    request_tile, set_shortcuts, set_tile, took_new_intent,
 };
 
 #[cfg(test)]

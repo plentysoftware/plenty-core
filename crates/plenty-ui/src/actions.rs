@@ -57,6 +57,12 @@ pub enum Do {
     },
     /// Put the shared settings back as they started (the app keeps its data).
     ResetSettings,
+    /// Show the app's own Help page (Plenty Core 0.33.0: the Slint `HelpScreen` with [`crate::help::items`]; its
+    /// More help on the web opens [`crate::help::web_page`], never the GitHub README).
+    Help,
+    /// Show Send feedback's form (Plenty Core 0.33.0: the Slint `FeedbackScreen` with [`crate::feedback::Form`]),
+    /// not the email chooser straight away.
+    Feedback,
 }
 
 /// The repo, from the app's help page (`…/plenty-calculator#help`).
@@ -71,11 +77,14 @@ pub fn repo(app: &App) -> Option<String> {
 }
 
 /// What the shared row `id` does, or None when it isn't one of these (the app's own, or one the app handles itself:
-/// the data pages, App lock). `android` is the phone's Android version, for feedback's details.
-pub fn action(id: &str, app: &App, android: &str) -> Option<Do> {
+/// the data pages, App lock). `_android`, the phone's Android version, is kept for the apps that pass it (Send
+/// feedback's details are `feedback::details` in its form since 0.33.0).
+pub fn action(id: &str, app: &App, _android: &str) -> Option<Do> {
     let w = |k: &str| word(k).to_string();
     Some(match id {
-        "help" => Do::Open(app.help_page.clone().unwrap_or_else(|| WEBSITE.into())),
+        "help" => Do::Help,
+        // the app's page on plentysoftware.org (HelpScreen's More help on the web)
+        "help_web" => Do::Open(crate::help::web_page(app)),
         "source" => Do::Open(repo(app).unwrap_or_else(|| WEBSITE.into())),
         "whats_new" => Do::Open(
             repo(app)
@@ -87,20 +96,7 @@ pub fn action(id: &str, app: &App, android: &str) -> Option<Do> {
         "made_by" | "plenty_software" => Do::Open(WEBSITE.into()),
         "version" => Do::Copy(app.version.clone()),
         "core_version" => Do::Copy(crate::CORE_VERSION.into()),
-        "feedback" => {
-            let subject = crate::feedback::subject(&app.name, Some(&app.version));
-            let details = format!(
-                "{} {}\nPlenty Core {}\nAndroid {android}",
-                app.name,
-                app.version,
-                crate::CORE_VERSION
-            );
-            Do::Open(crate::feedback::mailto(
-                FEEDBACK,
-                &subject,
-                &crate::feedback::body(Some(&details)),
-            ))
-        }
+        "feedback" => Do::Feedback,
         "phone_accessibility" => Do::System(System::Accessibility),
         "android_notifications" => Do::System(System::Notifications),
         "android_permissions" => Do::System(System::AppDetails),
@@ -155,20 +151,18 @@ mod tests {
                 "https://github.com/plentysoftware/plenty-calculator/releases".into()
             ))
         );
+        assert_eq!(action("help", &app, "16"), Some(Do::Help));
         assert_eq!(
-            action("help", &app, "16"),
+            action("help_web", &app, "16"),
             Some(Do::Open(
-                "https://github.com/plentysoftware/plenty-calculator#help".into()
+                "https://plentysoftware.org/apps/calculator/#help".into()
             ))
         );
         assert_eq!(
             action("version", &app, "16"),
             Some(Do::Copy("0.21.0".into()))
         );
-        let Some(Do::Open(mail)) = action("feedback", &app, "16") else {
-            panic!("feedback")
-        };
-        assert!(mail.starts_with("mailto:support@plentysoftware.org?subject="));
+        assert_eq!(action("feedback", &app, "16"), Some(Do::Feedback));
         assert!(matches!(
             action("reset_settings", &app, "16"),
             Some(Do::Confirm { danger: true, .. })

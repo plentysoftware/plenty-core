@@ -76,6 +76,10 @@ pub mod lockscreen;
 /// Hiding sensitive screens while the screen is shared or recorded, tap protection, the private keyboard.
 pub mod shield;
 
+/// The privacy round in one call (Plenty Core 0.33.0): offline mode, a proxy or Tor, What this app sent, Is this app
+/// genuine?, Share privately and plain file names, the same in every app.
+pub mod privacy_round;
+
 /// Is this app genuine?: the app's signing certificates' digests.
 pub mod signer;
 
@@ -108,6 +112,10 @@ pub mod camera;
 /// and the gestures handed on (the shell's `android-map` library).
 pub mod map;
 
+/// One SMB client for the family (Plenty Core 0.33.0: Plenty Files' and Plenty Music's network folders), SMB 2 and 3
+/// through the shell's `android-smb` library.
+pub mod smb;
+
 /// PDF pages as pictures, through Android's own `PdfRenderer`.
 pub mod pdf;
 
@@ -116,6 +124,10 @@ pub mod print;
 
 /// Launcher shortcuts with their own icons, and pinning one to the home screen.
 pub mod shortcut;
+
+/// Other apps (Plenty Core 0.33.0): opening one by its package, with its F-Droid page when it isn't installed (Plenty
+/// Weather's Open Plenty Maps), and another Plenty app's answer to a pick-for-result (Plenty Clock and Plenty Music).
+pub mod apps;
 
 /// Handing a code's details to another app's screen: Wi-Fi, a contact, an event (Plenty Code Scanner).
 pub mod handoff;
@@ -183,6 +195,11 @@ pub mod files;
 /// The family door: answering and asking the other Plenty apps.
 #[cfg(target_os = "android")]
 pub mod family;
+
+/// Join Plenty Connect on Android (Plenty Core 0.33.0): the one join flow's phone side, what's joined here, the
+/// camera, the scanner, the clipboard.
+#[cfg(target_os = "android")]
+pub mod join;
 
 /// The phone's time zone.
 #[cfg(target_os = "android")]

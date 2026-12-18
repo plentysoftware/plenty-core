@@ -27,6 +27,43 @@ public class PlentyTile extends TileService {
         }
     }
 
+    /**
+     * Asks Android to add the app's tile to Quick Settings (Android 13 and newer show their own small question; Plenty
+     * Core 0.33.0, Wallet's, Warranty's and Weather's Add the tile). The tile's name is "label" (the manifest's when
+     * empty) and its icon the manifest's. The answer goes to Rust as a pick's: "added", "already", "no", "unsupported"
+     * (older Android: the person adds it by editing Quick Settings) or "failed". No logic here.
+     */
+    public static void requestAdd(android.app.Activity a, String label, int request) {
+        if (Build.VERSION.SDK_INT < 33) {
+            PlentyPick.deliver(request, "unsupported");
+            return;
+        }
+        try {
+            android.content.ComponentName cn = PlentyParts.find(a, PlentyTile.class, PlentyParts.SERVICE);
+            android.content.pm.PackageManager pm = a.getPackageManager();
+            android.content.pm.ServiceInfo si = pm.getServiceInfo(cn, 0);
+            CharSequence name = label != null && !label.isEmpty() ? label : si.loadLabel(pm);
+            int res = si.getIconResource();
+            android.graphics.drawable.Icon icon = android.graphics.drawable.Icon.createWithResource(a,
+                res != 0 ? res : a.getApplicationInfo().icon);
+            android.app.StatusBarManager sbm = a.getSystemService(android.app.StatusBarManager.class);
+            if (sbm == null) {
+                PlentyPick.deliver(request, "unsupported");
+                return;
+            }
+            sbm.requestAddTileService(cn, name, icon, a.getMainExecutor(), result -> {
+                String w;
+                if (result == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED) w = "added";
+                else if (result == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) w = "already";
+                else if (result == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED) w = "no";
+                else w = "failed";
+                PlentyPick.deliver(request, w);
+            });
+        } catch (Throwable t) {
+            PlentyPick.deliver(request, "failed");
+        }
+    }
+
     @Override
     public void onStartListening() {
         android.service.quicksettings.Tile t = getQsTile();

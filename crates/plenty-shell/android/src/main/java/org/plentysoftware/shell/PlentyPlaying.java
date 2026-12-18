@@ -22,7 +22,6 @@ import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaDescription;
 import android.media.MediaMetadata;
-import android.media.browse.MediaBrowser;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.net.Uri;
@@ -31,7 +30,9 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
-import android.service.media.MediaBrowserService;
+import android.support.v4.media.MediaBrowserCompat;
+import android.support.v4.media.MediaDescriptionCompat;
+import android.support.v4.media.session.MediaSessionCompat;
 import android.view.KeyEvent;
 
 import org.json.JSONArray;
@@ -42,6 +43,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+
+import androidx.media.MediaBrowserServiceCompat;
 
 /**
  * What's playing, for the phone: Android's own MediaSession (the lock screen, the notification, Bluetooth and
@@ -55,7 +58,7 @@ import java.util.List;
  * receiver): it goes into the foreground at once with the paused queue's notification (kept from the last update, as
  * Android requires within seconds), then hands the button to the app, which plays.
  */
-public class PlentyPlaying extends MediaBrowserService {
+public class PlentyPlaying extends MediaBrowserServiceCompat {
     private static native String event(Context context, String kind, String arg, long n);
 
     /** Media3's channel id, so a person's choice for the old app's notification carries over. */
@@ -269,7 +272,9 @@ public class PlentyPlaying extends MediaBrowserService {
             session.setSessionActivity(PendingIntent.getActivity(this, 0, open,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         }
-        setSessionToken(session.getSessionToken());
+        // androidx's browser service (Plenty Core 0.33.0, for Android Auto's typed search) carries Android's own
+        // session: the same session, under androidx's token
+        setSessionToken(MediaSessionCompat.Token.fromToken(session.getSessionToken()));
         // after Android closes the app, a headphone or car button starts this service again (onStartCommand)
         Intent button = new Intent(Intent.ACTION_MEDIA_BUTTON).setClass(this, getClass());
         mediaButtons(PendingIntent.getForegroundService(this, 5, button, PendingIntent.FLAG_IMMUTABLE));
@@ -467,19 +472,30 @@ public class PlentyPlaying extends MediaBrowserService {
     }
 
     @Override
-    public void onLoadChildren(String parentId, Result<List<MediaBrowser.MediaItem>> result) {
+    public void onLoadChildren(String parentId, Result<List<MediaBrowserCompat.MediaItem>> result) {
         result.sendResult(items(send(this, "browse", parentId, 0)));
     }
 
+    /** Android Auto's typed search (the root says SEARCH_SUPPORTED; androidx's browser service, Plenty Core 0.33.0):
+     *  what was typed goes to Rust (event "find"), which answers with items as for browsing. Off the main thread, as
+     *  Rust may look things up. No logic here. */
+    @Override
+    public void onSearch(String query, Bundle extras, Result<List<MediaBrowserCompat.MediaItem>> result) {
+        result.detach();
+        final String q = query == null ? "" : query;
+        final Context app = getApplicationContext();
+        new Thread(() -> result.sendResult(items(send(app, "find", q, 0))), "plenty-auto-search").start();
+    }
+
     /** JSON from Rust ([{id, title, sub, art, playable, browsable, grid}]) as Android's items. */
-    private static List<MediaBrowser.MediaItem> items(String json) {
-        List<MediaBrowser.MediaItem> out = new ArrayList<>();
+    static List<MediaBrowserCompat.MediaItem> items(String json) {
+        List<MediaBrowserCompat.MediaItem> out = new ArrayList<>();
         if (json == null) return out;
         try {
             JSONArray a = new JSONArray(json);
             for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.getJSONObject(i);
-                MediaDescription.Builder d = new MediaDescription.Builder()
+                MediaDescriptionCompat.Builder d = new MediaDescriptionCompat.Builder()
                     .setMediaId(o.optString("id")).setTitle(o.optString("title"));
                 if (!o.optString("sub").isEmpty()) d.setSubtitle(o.optString("sub"));
                 if (!o.optString("art").isEmpty()) d.setIconUri(Uri.parse(o.optString("art")));
@@ -488,9 +504,9 @@ public class PlentyPlaying extends MediaBrowserService {
                     e.putInt("android.media.browse.CONTENT_STYLE_SINGLE_ITEM_HINT", 2);
                     d.setExtras(e);
                 }
-                int flags = (o.optBoolean("playable") ? MediaBrowser.MediaItem.FLAG_PLAYABLE : 0)
-                    | (o.optBoolean("browsable") ? MediaBrowser.MediaItem.FLAG_BROWSABLE : 0);
-                out.add(new MediaBrowser.MediaItem(d.build(), flags));
+                int flags = (o.optBoolean("playable") ? MediaBrowserCompat.MediaItem.FLAG_PLAYABLE : 0)
+                    | (o.optBoolean("browsable") ? MediaBrowserCompat.MediaItem.FLAG_BROWSABLE : 0);
+                out.add(new MediaBrowserCompat.MediaItem(d.build(), flags));
             }
         } catch (Exception ignored) {
             // nothing to show

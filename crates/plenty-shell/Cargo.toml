@@ -12,17 +12,26 @@ authors.workspace = true
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# The privacy round in one call (privacy_round, Plenty Core 0.33.0): the settings (plenty-ui), offline mode and the
+# proxy (plenty-sync), What this app sent, Share privately and plain names (plenty-privacy); tested on the computer
+plenty-sync = { path = "../plenty-sync" }
+plenty-ui = { path = "../plenty-ui" }
+plenty-privacy = { path = "../plenty-privacy" }
 
 [target.'cfg(target_os = "android")'.dependencies]
 plenty-crypto = { path = "../plenty-crypto" }
-plenty-sync = { path = "../plenty-sync" }
 plenty-store = { path = "../plenty-store" }
+# Send once's Wi-Fi offer for words too long for a QR code (nearby::send_text, Plenty Core 0.33.0)
+plenty-backup = { path = "../plenty-backup" }
 jni = "0.21"
 android-activity = { version = "0.6", features = ["native-activity"] }
 # AAudio for playing and the NDK's codecs (recorder-core); API 26, the family's oldest Android
 ndk = { version = "0.9", default-features = false, features = ["audio", "media"] }
 ndk-sys = { version = "0.6", features = ["media"] }
 plenty-audio = { path = "../plenty-audio" }
+
+[dev-dependencies]
+tempfile = "3"
 
 # The workspace's lints, except that unsafe code is denied (not forbidden) so this crate's reviewed system calls can be
 # allowed one by one, each with why (docs/SHELL.md). Every other crate forbids it.

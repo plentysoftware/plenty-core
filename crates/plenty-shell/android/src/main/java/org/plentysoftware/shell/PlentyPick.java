@@ -38,16 +38,43 @@ public final class PlentyPick extends Activity {
         if (saved != null) return; // the picker is already open (the screen turned)
         String mime = in.getStringExtra("mime");
         Intent i;
-        if ("code".equals(kind)) {
-            // as the Kotlin apps scan: QR codes only, the app's prompt, no beep, any way up
-            ScanOptions o = new ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                .setPrompt(in.getStringExtra("prompt")).setBeepEnabled(false).setOrientationLocked(false);
-            i = o.createScanIntent(this);
-        } else if ("barcode".equals(kind)) {
-            // any barcode (Plenty Wallet): every format the scanner reads, as Wallet 0.20.4 scanned
-            ScanOptions o = new ScanOptions().setPrompt(in.getStringExtra("prompt")).setBeepEnabled(false)
-                .setOrientationLocked(false);
-            i = o.createScanIntent(this);
+        if (scanning()) {
+            // the camera is checked here, before the scanner opens, so its own "Barcode Scanner: Sorry, the Android
+            // camera encountered a problem" never shows (the phone click-through, 18 Dec 2026): no camera, or the
+            // camera refused, is answered straight back, and the app's page says so with Paste still there
+            if (!getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)) {
+                answer("qr".equals(kind) ? "nocamera" : null);
+                return;
+            }
+            if (checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                // Android's own question; the answer comes to onRequestPermissionsResult
+                requestPermissions(new String[] {android.Manifest.permission.CAMERA}, 2);
+                return;
+            }
+            i = scanIntent();
+        } else if ("handover".equals(kind)) {
+            // the ringing ring's sound handed to another Plenty app (Plenty Music's wake-up music), over the lock
+            // screen; its answer goes to the ringing service, not to Rust
+            if (android.os.Build.VERSION.SDK_INT >= 27) {
+                setShowWhenLocked(true);
+                setTurnScreenOn(true);
+            }
+            if (!PlentyRing.claimHandOver(in.getStringExtra("ring"))) {
+                finish();
+                return;
+            }
+            i = new Intent(in.getStringExtra("action")).setPackage(in.getStringExtra("package"))
+                .putExtra("play", in.getStringExtra("play"))
+                .putExtra("fade_seconds", in.getIntExtra("fade", 30));
+        } else if ("family".equals(kind)) {
+            // another Plenty app's screen that answers (Plenty Music's "wake up to" picker for Plenty Clock): its
+            // package, action and string extras; the answer is its extras as JSON (plenty_shell::files::family_answer)
+            i = new Intent(in.getStringExtra("action")).setPackage(in.getStringExtra("package"));
+            String[] keys = in.getStringArrayExtra("keys");
+            String[] values = in.getStringArrayExtra("values");
+            if (keys != null && values != null) {
+                for (int n = 0; n < Math.min(keys.length, values.length); n++) i.putExtra(keys[n], values[n]);
+            }
         } else if ("unlock".equals(kind)) {
             // unlocking one thing on Android 8 and 9: the phone's own confirm-your-PIN screen
             android.app.KeyguardManager km = getSystemService(android.app.KeyguardManager.class);
@@ -97,6 +124,22 @@ public final class PlentyPick extends Activity {
             } else {
                 i = new Intent(Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
             }
+        } else if ("images".equals(kind)) {
+            // several photos at once through Android's photo picker (Plenty Notes' pictures, Plenty Plants' Your
+            // photos), up to "most" and never more than the picker allows; older phones get the gallery's own pick,
+            // asked for several (a gallery that can't gives one)
+            boolean picker = android.os.Build.VERSION.SDK_INT >= 33
+                || (android.os.Build.VERSION.SDK_INT >= 30
+                    && android.os.ext.SdkExtensions.getExtensionVersion(android.os.Build.VERSION_CODES.R) >= 2);
+            if (picker) {
+                int most = Math.max(2, Math.min(in.getIntExtra("most", 20),
+                    android.provider.MediaStore.getPickImagesMaxLimit()));
+                i = new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).setType("image/*")
+                    .putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX, most);
+            } else {
+                i = new Intent(Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            }
         } else if ("openmany".equals(kind)) {
             // one or several files at once (Plenty Warranty's Choose a file)
             i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -117,13 +160,87 @@ public final class PlentyPick extends Activity {
         try {
             startActivityForResult(i, 1);
         } catch (Throwable t) {
+            if ("handover".equals(kind)) {
+                // the other app isn't here: the ring's own sound now
+                PlentyRing.handedOver(false);
+                finish();
+                return;
+            }
             answer(null);
+        }
+    }
+
+    /** Whether this pick is the camera's scanner (a QR code, any barcode, or Join Plenty Connect's QR code). */
+    private boolean scanning() {
+        return "code".equals(kind) || "barcode".equals(kind) || "qr".equals(kind);
+    }
+
+    /** The scanner, as the Kotlin apps scan: the app's prompt over the camera, no beep, any way up. */
+    private Intent scanIntent() {
+        ScanOptions o = new ScanOptions().setPrompt(getIntent().getStringExtra("prompt")).setBeepEnabled(false)
+            .setOrientationLocked(false);
+        // QR codes only, except "barcode" (Plenty Wallet): every format the scanner reads, as Wallet 0.20.4 scanned
+        if (!"barcode".equals(kind)) o.setDesiredBarcodeFormats(ScanOptions.QR_CODE);
+        return o.createScanIntent(this);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code != 2 || !scanning()) return;
+        boolean allowed = results != null && results.length > 0
+            && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        if (!allowed) {
+            // refused (or Android didn't ask, after "Don't allow" twice): said plainly by the app, never as a
+            // camera problem
+            answer("qr".equals(kind) ? "refused" : null);
+            return;
+        }
+        try {
+            startActivityForResult(scanIntent(), 1);
+        } catch (Throwable t) {
+            answer("qr".equals(kind) ? "nocamera" : null);
         }
     }
 
     @Override
     protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
+        if ("handover".equals(kind)) {
+            PlentyRing.handedOver(result == RESULT_OK);
+            finish();
+            return;
+        }
+        if ("family".equals(kind)) {
+            // every extra the other app answered, as text, in one JSON object; nothing when it said no
+            if (result != RESULT_OK) {
+                answer(null);
+                return;
+            }
+            org.json.JSONObject o = new org.json.JSONObject();
+            Bundle b = data == null ? null : data.getExtras();
+            if (b != null) {
+                for (String k : b.keySet()) {
+                    Object v = b.get(k);
+                    if (v instanceof String || v instanceof Number || v instanceof Boolean) {
+                        try {
+                            o.put(k, String.valueOf(v));
+                        } catch (Exception ignored) {
+                            // a key Android can't hold: left out
+                        }
+                    }
+                }
+            }
+            answer(o.toString());
+            return;
+        }
+        if ("qr".equals(kind)) {
+            // read, a new line, then the code's text; cancel when the person backed out
+            // (plenty_shell::scan::Qr::from_answer)
+            String text = ScanIntentResult.parseActivityResult(result, data).getContents();
+            answer(text == null || text.isEmpty() ? "cancel" : "read\n" + text);
+            return;
+        }
         if ("code".equals(kind)) {
             answer(ScanIntentResult.parseActivityResult(result, data).getContents());
             return;
@@ -170,7 +287,7 @@ public final class PlentyPick extends Activity {
             answer(picked == null ? null : picked + "\n" + soundTitle(picked));
             return;
         }
-        if ("openmany".equals(kind)) {
+        if ("openmany".equals(kind) || "images".equals(kind)) {
             // each address on its own line; one file picked comes as data.getData(), several as the clip
             StringBuilder all = new StringBuilder();
             if (result == RESULT_OK && data != null) {
@@ -216,6 +333,16 @@ public final class PlentyPick extends Activity {
             return t == null ? "" : t.replace('\n', ' ');
         } catch (Throwable t) {
             return "";
+        }
+    }
+
+    /** An answer that came another way (the Quick Settings tile's question, PlentyTile.requestAdd) to the Rust that
+     *  waits for it, as a pick's. */
+    static void deliver(int request, String answer) {
+        try {
+            picked(request, answer);
+        } catch (Throwable t) {
+            Log.w("PlentyPick", "the answer couldn't reach Rust", t);
         }
     }
 

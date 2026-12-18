@@ -229,7 +229,7 @@ public class PlentyInCall extends InCallService {
 
     // ---------------------------------------------------------------- what Rust (and the notification) asks for
 
-    /** Does something to a call: answer, decline, end, hold, unhold, merge, swap, split, keydown (with a key), keyup. */
+    /** Does something to a call: answer, decline, reply (a text, as `key`), end, hold, unhold, merge, swap, split, keydown (with a key), keyup, silence (the ringing). */
     public static boolean act(String id, String what, String key) {
         Call c = byId(id);
         PlentyInCall s = live;
@@ -257,6 +257,16 @@ public class PlentyInCall extends InCallService {
             case "split": c.splitFromConference(); return true;
             case "keydown": if (key != null && !key.isEmpty()) c.playDtmfTone(key.charAt(0)); return true;
             case "keyup": c.stopDtmfTone(); return true;
+            case "silence": {
+                // the ring stops and the call keeps ringing quietly (the default phone app may silence it)
+                try {
+                    android.telecom.TelecomManager tm = s.getSystemService(android.telecom.TelecomManager.class);
+                    if (tm != null) tm.silenceRinger();
+                    return true;
+                } catch (SecurityException e) {
+                    return false;
+                }
+            }
             default: return false;
         }
     }

@@ -232,18 +232,46 @@ pub fn show_at(
 ) -> Result<(), String> {
     let mut notice = Notice::from(note);
     notice.open = tap.unwrap_or_default().to_string();
-    show_with(phone, &notice, opens, true, None)
+    show_with(phone, &notice, opens, true, None, None)
 }
 
 /// Shows a [`Notice`].
 pub fn show_notice(phone: &Phone, note: &Notice) -> Result<(), String> {
-    show_with(phone, note, &[], false, None)
+    show_with(phone, note, &[], false, None, None)
+}
+
+/// A Reply button on a notification: the words typed (or a choice tapped) right in the notification, without
+/// opening the app (Android's `RemoteInput`), as Plenty Talk 0.20.4's texts had.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Reply {
+    /// The button's id: what's typed comes back to the app's `plenty_notification_action` as `<id>\n<the words>`.
+    pub id: String,
+    /// The button's words, and the hint in the box ("Reply").
+    pub label: String,
+    /// Ready answers offered as one tap each (a person's quick replies); Android shows up to five.
+    pub choices: Vec<String>,
+}
+
+/// The key the typed words are kept under in the button's intent (read by the shell's `PlentyNotice`).
+pub const REPLY_KEY: &str = "plenty_reply";
+
+/// Shows a [`Notice`] whose first button is a [`Reply`] (up to two of `note.actions` after it). After the reply
+/// comes back, the app shows the notification again or takes it away (Android shows a spinner until then).
+pub fn show_with_reply(phone: &Phone, note: &Notice, reply: &Reply) -> Result<(), String> {
+    show_with(phone, note, &[], false, None, Some(reply))
 }
 
 /// Shows a [`Notice`] with a progress bar, `done` of `total` (Plenty Music's downloads: "Downloading 12 of 40").
 /// `total` 0 shows a bar that only moves (how much is left isn't known).
 pub fn show_progress(phone: &Phone, note: &Notice, done: i32, total: i32) -> Result<(), String> {
-    show_with(phone, note, &[], false, Some((done.max(0), total.max(0))))
+    show_with(
+        phone,
+        note,
+        &[],
+        false,
+        Some((done.max(0), total.max(0))),
+        None,
+    )
 }
 
 /// Shows a [`Notice`] with `opens` buttons (see [`show_at`]); with `fresh`, a tap at a place opens the app afresh
@@ -254,6 +282,7 @@ fn show_with(
     opens: &[(&str, &str)],
     fresh: bool,
     progress: Option<(i32, i32)>,
+    reply: Option<&Reply>,
 ) -> Result<(), String> {
     let sdk = crate::phone::sdk(phone);
     phone.with("the notification couldn't be shown", |env, c| {
@@ -269,6 +298,25 @@ fn show_with(
         if private {
             // Notification.VISIBILITY_PRIVATE, so the lock screen follows the person's own setting too
             env.call_method(&b, "setVisibility", format!("(I){ret}"), &[JValue::Int(0)])?;
+        }
+        // the lock screen (crate::lockscreen::LockScreen): the app's plain words when it's locked, or nothing
+        match crate::lockscreen::lock_screen() {
+            crate::lockscreen::LockScreen::Words(lt, lx) if !private => {
+                let pb = env.new_object("android/app/Notification$Builder", "(Landroid/content/Context;Ljava/lang/String;)V", &[JValue::Object(c), JValue::Object(&ch)])?;
+                env.call_method(&pb, "setSmallIcon", format!("(I){ret}"), &[JValue::Int(small)])?;
+                let (lt, lx) = (env.new_string(&lt)?, env.new_string(&lx)?);
+                env.call_method(&pb, "setContentTitle", format!("(Ljava/lang/CharSequence;){ret}"), &[JValue::Object(&lt)])?;
+                env.call_method(&pb, "setContentText", format!("(Ljava/lang/CharSequence;){ret}"), &[JValue::Object(&lx)])?;
+                let public = env.call_method(&pb, "build", "()Landroid/app/Notification;", &[])?.l()?;
+                // Notification.VISIBILITY_PRIVATE, with these words shown instead when locked
+                env.call_method(&b, "setVisibility", format!("(I){ret}"), &[JValue::Int(0)])?;
+                env.call_method(&b, "setPublicVersion", format!("(Landroid/app/Notification;){ret}"), &[JValue::Object(&public)])?;
+            }
+            // Notification.VISIBILITY_SECRET: not on the lock screen at all
+            crate::lockscreen::LockScreen::Nothing => {
+                env.call_method(&b, "setVisibility", format!("(I){ret}"), &[JValue::Int(-1)])?;
+            }
+            _ => {}
         }
         env.call_method(&b, "setContentTitle", format!("(Ljava/lang/CharSequence;){ret}"), &[JValue::Object(&title)])?;
         env.call_method(&b, "setContentText", format!("(Ljava/lang/CharSequence;){ret}"), &[JValue::Object(&text)])?;
@@ -329,8 +377,46 @@ fn show_with(
             }
         }
 
+        // a Reply button first: the words typed come back through the shell's PlentyNotice with the button's id
+        if let Some(r) = reply {
+            let receiver = class(env, c, "org.plentysoftware.shell.PlentyNotice")?;
+            let intent = env.new_object("android/content/Intent", "(Landroid/content/Context;Ljava/lang/Class;)V", &[JValue::Object(c), JValue::Object(&receiver)])?;
+            let tag = env.new_string(format!("org.plentysoftware.shell.NOTICE.{}.{}", note.id, r.id))?;
+            env.call_method(&intent, "setAction", "(Ljava/lang/String;)Landroid/content/Intent;", &[JValue::Object(&tag)])?;
+            let (k, v) = (env.new_string("action")?, env.new_string(&r.id)?);
+            env.call_method(&intent, "putExtra", "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;", &[JValue::Object(&k), JValue::Object(&v)])?;
+            let k = env.new_string("note")?;
+            env.call_method(&intent, "putExtra", "(Ljava/lang/String;I)Landroid/content/Intent;", &[JValue::Object(&k), JValue::Int(note.id)])?;
+            // the typed words go into the intent, so it must stay changeable: PendingIntent.FLAG_MUTABLE (Android 12
+            // and later) | FLAG_UPDATE_CURRENT
+            let flags = if sdk >= 31 { 0x0200_0000 | 0x0800_0000 } else { 0x0800_0000 };
+            let request = note.id.wrapping_mul(8).wrapping_add(7);
+            let pi = env
+                .call_static_method("android/app/PendingIntent", "getBroadcast", "(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;", &[JValue::Object(c), JValue::Int(request), JValue::Object(&intent), JValue::Int(flags)])?
+                .l()?;
+            let key = env.new_string(REPLY_KEY)?;
+            let rb = env.new_object("android/app/RemoteInput$Builder", "(Ljava/lang/String;)V", &[JValue::Object(&key)])?;
+            let label = env.new_string(&r.label)?;
+            env.call_method(&rb, "setLabel", "(Ljava/lang/CharSequence;)Landroid/app/RemoteInput$Builder;", &[JValue::Object(&label)])?;
+            let choices: Vec<&String> = r.choices.iter().filter(|x| !x.trim().is_empty()).take(5).collect();
+            if !choices.is_empty() {
+                let arr = env.new_object_array(choices.len() as i32, "java/lang/CharSequence", JObject::null())?;
+                for (n, words) in (0..).zip(choices) {
+                    let s = env.new_string(words)?;
+                    env.set_object_array_element(&arr, n, &s)?;
+                }
+                env.call_method(&rb, "setChoices", "([Ljava/lang/CharSequence;)Landroid/app/RemoteInput$Builder;", &[JValue::Object(&arr)])?;
+            }
+            let input = env.call_method(&rb, "build", "()Landroid/app/RemoteInput;", &[])?.l()?;
+            let icon = env.call_static_method("android/graphics/drawable/Icon", "createWithResource", "(Landroid/content/Context;I)Landroid/graphics/drawable/Icon;", &[JValue::Object(c), JValue::Int(small)])?.l()?;
+            let ab = env.new_object("android/app/Notification$Action$Builder", "(Landroid/graphics/drawable/Icon;Ljava/lang/CharSequence;Landroid/app/PendingIntent;)V", &[JValue::Object(&icon), JValue::Object(&label), JValue::Object(&pi)])?;
+            env.call_method(&ab, "addRemoteInput", "(Landroid/app/RemoteInput;)Landroid/app/Notification$Action$Builder;", &[JValue::Object(&input)])?;
+            let action = env.call_method(&ab, "build", "()Landroid/app/Notification$Action;", &[])?.l()?;
+            env.call_method(&b, "addAction", format!("(Landroid/app/Notification$Action;){ret}"), &[JValue::Object(&action)])?;
+        }
         // the buttons: each a broadcast to the shell's PlentyNotice, told apart by its action string
-        for (i, (id, words)) in (0..).zip(note.actions.iter().take(3)) {
+        let buttons = 3 - usize::from(reply.is_some());
+        for (i, (id, words)) in (0..).zip(note.actions.iter().take(buttons)) {
             let receiver = class(env, c, "org.plentysoftware.shell.PlentyNotice")?;
             let intent = env.new_object("android/content/Intent", "(Landroid/content/Context;Ljava/lang/Class;)V", &[JValue::Object(c), JValue::Object(&receiver)])?;
             let tag = env.new_string(format!("org.plentysoftware.shell.NOTICE.{}.{id}", note.id))?;
@@ -352,7 +438,7 @@ fn show_with(
             env.call_method(&b, "addAction", format!("(Landroid/app/Notification$Action;){ret}"), &[JValue::Object(&action)])?;
         }
         // the buttons that open the app at a place
-        let room = 3usize.saturating_sub(note.actions.len().min(3));
+        let room = buttons.saturating_sub(note.actions.len().min(buttons));
         for (i, (words, place)) in (3..).zip(opens.iter().take(room)) {
             let intent = open_intent(env, c, Some(place), &format!("{}/{i}", note.id))?;
             if intent.is_null() {

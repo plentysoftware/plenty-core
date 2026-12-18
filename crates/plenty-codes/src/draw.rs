@@ -536,6 +536,60 @@ pub fn pixels(svg_text: &str) -> Option<(Vec<u8>, u32, u32)> {
     Some((rgba, size.width(), size.height()))
 }
 
+/// A barcode picture with its words printed under it (Plenty Core 0.33.0: Plenty Wallet's shared barcode picture
+/// with the card's number under it, as 0.20.4's had). `argb` is the picture, row by row (`0xAARRGGBB`), `width`
+/// wide; the words are black on white in a band under it, as wide as the picture, in the phone's own sans-serif
+/// (Android's `/system/fonts`). Gives the new picture and its width and height; the picture alone when there are no
+/// words; None when the pixels don't make a `width`-wide picture.
+///
+/// ```
+/// use plenty_codes::draw::words_under;
+/// let bar = vec![0xFF00_0000u32; 300 * 100];
+/// let (px, w, h) = words_under(&bar, 300, "1234 5678", 32).unwrap();
+/// assert_eq!(w, 300);
+/// assert!(h > 100);
+/// assert_eq!(px.len(), w * h);
+/// assert_eq!(px[0], 0xFF00_0000, "the picture is kept at the top");
+/// assert_eq!(words_under(&bar, 300, " ", 32).unwrap().2, 100, "no words: the picture alone");
+/// ```
+#[cfg(feature = "pixels")]
+pub fn words_under(
+    argb: &[u32],
+    width: usize,
+    words: &str,
+    size: u32,
+) -> Option<(Vec<u32>, usize, usize)> {
+    if width == 0 || !argb.len().is_multiple_of(width) {
+        return None;
+    }
+    let height = argb.len() / width;
+    let words = words.trim();
+    if words.is_empty() {
+        return Some((argb.to_vec(), width, height));
+    }
+    let size = size.clamp(8, 400) as usize;
+    let band = size * 2;
+    let svg_text = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}\" height=\"{band}\"><rect width=\"100%\" height=\"100%\" fill=\"#FFFFFF\"/><text x=\"{}\" y=\"{}\" font-family=\"sans-serif\" font-size=\"{size}\" text-anchor=\"middle\" fill=\"#000000\" textLength=\"{}\" lengthAdjust=\"spacingAndGlyphs\">{}</text></svg>",
+        width / 2,
+        size * 13 / 10,
+        // never wider than the picture: a long number is squeezed to fit
+        width.saturating_sub(size).max(1).min(words.chars().count() * size * 6 / 10),
+        esc(words)
+    );
+    let (rgba, bw, bh) = pixels(&svg_text)?;
+    let mut out = Vec::with_capacity(argb.len() + width * band);
+    out.extend_from_slice(argb);
+    if bw as usize != width || bh as usize != band {
+        out.extend(std::iter::repeat_n(0xFFFF_FFFF, width * band));
+    } else {
+        out.extend(rgba.as_chunks::<4>().0.iter().map(|[r, g, b, _]| {
+            0xFF00_0000 | (u32::from(*r) << 16) | (u32::from(*g) << 8) | u32::from(*b)
+        }));
+    }
+    Some((out, width, height + band))
+}
+
 /// The scan-back check: the design drawn at 512 px (on white when see-through) and read again; true only when it
 /// reads the same text, and the colours have 3:1 contrast or more.
 #[cfg(feature = "pixels")]

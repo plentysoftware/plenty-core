@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The scanner's own words (zxing-android-embedded), in the family's plain words (Plenty Core 0.33.0). The shell checks
+     the camera before the scanner opens, so these show only if the camera fails while it's open (another app holding
+     it): never "Barcode Scanner" or "You may need to restart the device". -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="zxing_app_name" tools:override="true">Camera</string>
+    <string name="zxing_msg_camera_framework_bug" tools:override="true">The camera couldn\'t be opened. Close any other app using it and try again.</string>
+</resources>
