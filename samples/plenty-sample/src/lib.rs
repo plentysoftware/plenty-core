@@ -8,6 +8,7 @@ mod budget_pieces;
 mod camera_pieces;
 mod clock_pieces;
 mod connect;
+mod core033;
 mod moving;
 mod notes_pieces;
 mod pairing;
@@ -353,6 +354,9 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                 Some(Row::Action {
                     id: "sample_music", ..
                 }) => w.set_screen(29),
+                Some(Row::Action {
+                    id: "sample_033", ..
+                }) => core033::open(&w),
                 Some(Row::Action {
                     id: "sample_share_sheet",
                     ..
