@@ -1073,9 +1073,37 @@ export component SettingsPage inherits Rectangle {
     // nowhere; its own pages still have one
     in property <bool> tab;
     background: PlentyTheme.page;
-    // another page opens at its top, not where the last one was scrolled to (the Pixel check, 15 Dec 2026)
-    changed title => { page-scroll.content-y = 0; }
-    changed header => { page-scroll.content-y = 0; }
+    // another page opens at its top, not where the last one was scrolled to (the Pixel check, 15 Dec 2026); Back
+    // returns to a page where it was left (Plenty Core 0.33.0): the pages above are remembered, four deep
+    property <string> shown-title;
+    init => { root.shown-title = root.title; }
+    property <string> t1; property <length> y1;
+    property <string> t2; property <length> y2;
+    property <string> t3; property <length> y3;
+    property <string> t4; property <length> y4;
+    changed title => { root.page-changed(); }
+    function page-changed() {
+        if (root.title == root.shown-title) {
+            return;
+        }
+        if (root.t4 != "" && root.title == root.t4) {
+            page-scroll.content-y = root.y4; root.t4 = "";
+        } else if (root.t3 != "" && root.title == root.t3) {
+            page-scroll.content-y = root.y3; root.t3 = ""; root.t4 = "";
+        } else if (root.t2 != "" && root.title == root.t2) {
+            page-scroll.content-y = root.y2; root.t2 = ""; root.t3 = ""; root.t4 = "";
+        } else if (root.t1 != "" && root.title == root.t1) {
+            page-scroll.content-y = root.y1; root.t1 = ""; root.t2 = ""; root.t3 = ""; root.t4 = "";
+        } else {
+            // a page opened from this one: remember where this one was
+            if (root.t1 == "") { root.t1 = root.shown-title; root.y1 = page-scroll.content-y; }
+            else if (root.t2 == "") { root.t2 = root.shown-title; root.y2 = page-scroll.content-y; }
+            else if (root.t3 == "") { root.t3 = root.shown-title; root.y3 = page-scroll.content-y; }
+            else { root.t4 = root.shown-title; root.y4 = page-scroll.content-y; }
+            page-scroll.content-y = 0;
+        }
+        root.shown-title = root.title;
+    }
     VerticalLayout {
         // the gesture bar's room, taken once here, outside the scroll: the list stops above the bar, so nothing sits
         // under it (Wallet's Looks check on the small phone at large text, 17 Dec 2026)
