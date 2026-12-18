@@ -507,7 +507,29 @@ impl Nav {
             Row::Action { id, .. } if *id == crate::actions::PLENTY_SOFTWARE => {
                 Tapped::Open(crate::actions::WEBSITE.to_string())
             }
-            Row::Action { id, .. } => Tapped::Action(id.to_string()),
+            // Other ways to sync's two rows open their pages here, as Transfer does, so no app can leave them doing
+            // nothing (seven apps did: the alignment findings, 17 Dec 2026); the pages are still the app's own
+            // (`own(settings::PHONE)`, `own(settings::FOLDER)`), since only the app knows its pairs and folder
+            Row::Action {
+                id: "open_phone", ..
+            } => {
+                self.query.clear();
+                self.open(settings::PHONE);
+                Tapped::Opened
+            }
+            Row::Action {
+                id: "open_folder", ..
+            } => {
+                self.query.clear();
+                self.open(settings::FOLDER);
+                Tapped::Opened
+            }
+            // Transfer between devices' buttons and What's stored come as one kind of tap the compiler asks every app
+            // to answer (Plenty Core 0.32.0), never as loose words an app can miss
+            Row::Action { id, .. } => match crate::transfer::Move::from_id(id) {
+                Some(m) => Tapped::Move(m),
+                None => Tapped::Action(id.to_string()),
+            },
             _ => match row.shown_row().kind {
                 Kind::Colour => Tapped::Colour,
                 _ => Tapped::Nothing,
@@ -541,6 +563,10 @@ pub enum Tapped {
     Set(String, Value),
     /// The app's (or a shared) action: do it.
     Action(String),
+    /// Transfer between devices' buttons and Your data's What's stored (Plenty Core 0.32.0): do it (see
+    /// [`crate::transfer`]). An app that already answers these as actions can pass them on:
+    /// `Tapped::Move(m) => settings_action(…, m.id())`.
+    Move(crate::transfer::Move),
     /// Open this address in the browser (the phone's `open_link`): a link row Plenty Core answers itself, such as
     /// Help's Plenty Software row (housekeeping-core, 17 Dec 2026). Apps answer it with `Tapped::Open(url) => phone.open_link(&url)`.
     Open(String),
@@ -562,9 +588,17 @@ fn with_privacy(mut page: Page, extra: Vec<Section>) -> Page {
                 .iter_mut()
                 .find(|s| s.label.as_deref() == Some(online.as_str()))
             {
-                own.rows
-                    .retain(|r| !matches!(r, Row::Note { text } if *text == none));
+                let intro = [
+                    crate::words::word("plenty_core_going_online_info").to_string(),
+                    crate::words::word("plenty_core_going_online_info_fixed").to_string(),
+                ];
+                own.rows.retain(
+                    |r| !matches!(r, Row::Note { text } if *text == none || intro.contains(text)),
+                );
                 own.rows.extend(sec.rows);
+                // the first line again, for all the rows now there (a switch may have come with the privacy round's)
+                let first = settings::going_online_intro(&own.rows);
+                own.rows.insert(0, first);
                 continue;
             }
         }
@@ -684,6 +718,76 @@ mod tests {
         };
         assert!(matches!(nav.tap(&row), Tapped::Opened));
         assert_eq!(nav.stack.last().map(String::as_str), Some("move"));
+    }
+
+    #[test]
+    fn other_ways_to_sync_open_their_pages() {
+        let mut nav = Nav::default();
+        nav.open(ids::OTHER_SYNC);
+        let row = |id: &'static str| Row::Action {
+            title: "Sync with another device".into(),
+            info: None,
+            id,
+            value: Some("Off".into()),
+            danger: false,
+            icon: None,
+        };
+        assert_eq!(nav.tap(&row("open_phone")), Tapped::Opened);
+        assert_eq!(nav.stack.last().map(String::as_str), Some(settings::PHONE));
+        nav.back();
+        assert_eq!(nav.tap(&row("open_folder")), Tapped::Opened);
+        assert_eq!(nav.stack.last().map(String::as_str), Some(settings::FOLDER));
+        // and the rows exactly as other_sync makes them (a row with a value and an ⓘ)
+        let mut nav = Nav::default();
+        let page = settings::other_sync(&settings::OtherSync {
+            app: "Plenty Notes".into(),
+            phone: true,
+            folder: true,
+            paired: vec![],
+            running: false,
+            folder_name: None,
+            lock: "backup".into(),
+            folder_last: 0,
+            folder_problem: None,
+            every: 60,
+            now: 0,
+        });
+        for r in &page.sections[0].rows {
+            assert_eq!(nav.tap(r), Tapped::Opened);
+        }
+    }
+
+    #[test]
+    fn transfers_buttons_and_whats_stored_come_as_moves() {
+        use crate::transfer::Move;
+        let mut nav = Nav::default();
+        let page = settings::move_page("Plenty Notes", true, true);
+        let mut got = Vec::new();
+        for r in page.sections.iter().flat_map(|s| &s.rows) {
+            if let Tapped::Move(m) = nav.tap(r) {
+                got.push(m);
+            }
+        }
+        assert_eq!(
+            got,
+            vec![
+                Move::Save,
+                Move::Share,
+                Move::Nearby,
+                Move::FromFile,
+                Move::Scan
+            ]
+        );
+        let stored = Row::Action {
+            title: "What's stored".into(),
+            info: None,
+            id: "whats_stored",
+            value: None,
+            danger: false,
+            icon: None,
+        };
+        assert_eq!(nav.tap(&stored), Tapped::Move(Move::WhatsStored));
+        assert_eq!(Move::WhatsStored.id(), "whats_stored");
     }
 
     #[test]

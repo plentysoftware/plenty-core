@@ -1,6 +1,6 @@
 # The Slint trial (the same code: ../slint/src/lib.rs and ../slint/ui) built against Slint's in-progress Android
 # screen-reader changes: slint-ui/slint pull request #14976, fidderr/slint@a7e339888d0b4067f283789df3dc60b3f446e124,
-# downloaded as one tarball to ~/plenty/trial-deps (Slint 1.20.0, in development). Trial only.
+# fetched into slint/ beside the repository by tools/slint.sh (Slint 1.20.0, in development). Trial only.
 [package]
 name = "plenty-trial-slint"
 version = "0.1.0"
@@ -13,7 +13,7 @@ path = "../slint/src/lib.rs"
 crate-type = ["cdylib"]
 
 [dependencies]
-slint = { path = "/home/dev/plenty/trial-deps/slint-a11y-a7e339888/api/rs/slint", features = ["backend-android-activity-06", "accessibility"] }
+slint = { path = "../../../slint/api/rs/slint", features = ["backend-android-activity-06", "accessibility"] }
 plenty-trial-calc-core = { path = "../calc-core" }
 
 [profile.release]

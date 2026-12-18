@@ -1126,9 +1126,7 @@ pub fn privacy(lock_on: bool, lock_after_ms: i64, hide_screens: bool, online: &[
                         text: w("plenty_core_going_online_none"),
                     }]
                 } else {
-                    let mut r = vec![Row::Note {
-                        text: w("plenty_core_going_online_info"),
-                    }];
+                    let mut r = vec![going_online_intro(online)];
                     r.extend(online.iter().cloned());
                     r
                 },
@@ -1183,14 +1181,6 @@ pub fn about(app: &App, licence: &str, credits: &[&str]) -> Page {
                         icon: None,
                     },
                     Row::Action {
-                        title: w("plenty_about_privacy"),
-                        info: Some(w("plenty_privacy_promise")),
-                        id: "privacy_link",
-                        value: None,
-                        danger: false,
-                        icon: None,
-                    },
-                    Row::Action {
                         title: w("plenty_about_licence"),
                         info: Some(w("plenty_about_licence_info")),
                         id: "licence",
@@ -1203,7 +1193,32 @@ pub fn about(app: &App, licence: &str, credits: &[&str]) -> Page {
                 ],
             ),
             section(Some("plenty_about_credits"), credit_rows),
+            // Privacy, last (Standard §8.13; it was the fourth row until Plenty Core 0.32.0)
+            section(
+                None,
+                vec![Row::Action {
+                    title: w("plenty_about_privacy"),
+                    info: Some(w("plenty_privacy_promise")),
+                    id: "privacy_link",
+                    value: None,
+                    danger: false,
+                    icon: None,
+                }],
+            ),
         ],
+    }
+}
+
+/// Going online's first line: what the rows are, and "Switch off any you don't want" only when one of them has a
+/// switch (Wallet's, Warranty's and Budget's are notes only: the alignment findings, 17 Dec 2026).
+pub fn going_online_intro(rows: &[Row]) -> Row {
+    let switchable = rows.iter().any(|r| matches!(r.base(), Row::Toggle { .. }));
+    Row::Note {
+        text: w(if switchable {
+            "plenty_core_going_online_info"
+        } else {
+            "plenty_core_going_online_info_fixed"
+        }),
     }
 }
 
