@@ -316,7 +316,14 @@ def skipped(name):
                 or (not PHONE and SKIP_ON_EMULATOR.search(name)))
 
 
-DIALOG_BUTTONS = {"Cancel", "OK", "Done", "Close", "Not now", "It doesn't", "No, leave separate"}
+# the buttons of Plenty Core's own dialogs (words/en.json and core.json) and the apps' common ones: a panel with one
+# of them is a dialog, closed without choosing (Transfer › Share's "Protect this file with a password?" wasn't known,
+# so the walk pressed Protect it with empty boxes and lost count of its Backs: Clock 0.22.0)
+DIALOG_BUTTONS = {"Cancel", "OK", "Done", "Close", "Not now", "It doesn't", "No, leave separate", "No password",
+                  "Protect it", "Keep editing", "Keep them off", "Allow screenshots", "Later", "Move later", "Not yet",
+                  "No thanks", "Don't allow", "Don't save", "Throw away", "Discard", "Got it"}
+# in a dialog that asks for a password, the walk goes on without one (never submits empty boxes)
+WITHOUT_PASSWORD = ("No password",)
 FIRST_OPEN = ("Let's start", "I agree, carry on", "Start fresh", "Not now", "Sticky note", "Got it", "Done", "OK", "Next")
 # a first open's last button named for the app ("Start using Little Joey"), or the plain choice of an app made for a
 # server ("Use Find on this phone only")
@@ -630,9 +637,29 @@ def explore(mode, path, depth, done, opener=None, above=()):
             # the whole page stopped the sample's walk at Pick a date)
         else:
             shot(f"{mode}: {' › '.join(path + [name])} (over the page)")
-            if (set(dict(tappables(after))) - set(dict(tappables(root)))) & DIALOG_BUTTONS:
-                note(f"{name}: opened a dialog")
-                back()
+            new = set(dict(tappables(after))) - set(dict(tappables(root)))
+            # a panel over the page: one of the dialog words, or two or more new buttons with rows that were free to
+            # tap now under them (a message with Undo over one row is not a dialog)
+            over = [nm for nm, m in tappables(after) if nm in dict(tappables(root)) and not covered(root, m)
+                    and covered(after, m)]
+            if new & DIALOG_BUTTONS or (len(new) >= 2 and len(over) >= 2):
+                skip = next((w for w in WITHOUT_PASSWORD if w in new), None)
+                if skip is not None:
+                    note(f"{name}: opened a dialog asking for a password: {skip}")
+                    tap(dict(tappables(after))[skip])
+                    time.sleep(1.5)
+                    if not in_front():
+                        note(f"{skip}: opened another app or Android's own screen")
+                        if not bring_back():
+                            problems.append(f"{mode}: {' › '.join(path + [name, skip])}: opened another app or "
+                                            f"Android's own screen, and the app couldn't be brought back")
+                            launch()
+                            return
+                    if set(dict(tappables(dump()))) & new:
+                        back()
+                else:
+                    note(f"{name}: opened a dialog")
+                    back()
             else:
                 note(f"{name}: changed the page")
         if title(dump()) != page:
@@ -869,6 +896,9 @@ WHERE = [(re.compile(r"\.(png|jpe?g|webp|gif|heic|dng)$", re.I), "/sdcard/Pictur
 
 def made_up_content():
     """Before the walks, on an emulator: the app's language, its made-up records and the test files (see the top)."""
+    # Android's one-time "Viewing full screen" notice, shown the first time an app hides the system bars (Clock's
+    # Nightstand), took the walk's Back and ended the tablet and sideways walks: marked as seen
+    shell("settings put secure immersive_mode_confirmations confirmed")
     if LOCALE:
         shell(f"cmd locale set-app-locales {PKG} --user 0 --locales {LOCALE}")
         report.append(f"\nThe app's language: {LOCALE}.")
