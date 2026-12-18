@@ -559,7 +559,7 @@ pub fn words_under(
     words: &str,
     size: u32,
 ) -> Option<(Vec<u32>, usize, usize)> {
-    if width == 0 || argb.len() % width != 0 {
+    if width == 0 || !argb.len().is_multiple_of(width) {
         return None;
     }
     let height = argb.len() / width;
@@ -583,11 +583,8 @@ pub fn words_under(
     if bw as usize != width || bh as usize != band {
         out.extend(std::iter::repeat_n(0xFFFF_FFFF, width * band));
     } else {
-        out.extend(rgba.chunks_exact(4).map(|p| match p {
-            [r, g, b, _] => {
-                0xFF00_0000 | (u32::from(*r) << 16) | (u32::from(*g) << 8) | u32::from(*b)
-            }
-            _ => 0xFFFF_FFFF,
+        out.extend(rgba.as_chunks::<4>().0.iter().map(|[r, g, b, _]| {
+            0xFF00_0000 | (u32::from(*r) << 16) | (u32::from(*g) << 8) | u32::from(*b)
         }));
     }
     Some((out, width, height + band))
