@@ -21,10 +21,10 @@ pub const PAGE: &str = "help_page";
 
 /// The family's shared questions (the same as every app's page on plentysoftware.org), after the app's own.
 const SHARED: [(&str, &str); 4] = [
-    ("plenty_help_q_free", "plenty_help_a_free"),
-    ("plenty_help_q_server", "plenty_help_a_server"),
-    ("plenty_help_q_backup", "plenty_help_a_backup"),
-    ("plenty_help_q_updates", "plenty_help_a_updates"),
+    ("plenty_core_help_q_free", "plenty_core_help_a_free"),
+    ("plenty_core_help_q_server", "plenty_core_help_a_server"),
+    ("plenty_core_help_q_backup", "plenty_core_help_a_backup"),
+    ("plenty_core_help_q_updates", "plenty_core_help_a_updates"),
 ];
 
 /// This app's questions and answers, then the family's shared ones.
@@ -57,7 +57,7 @@ pub fn web_page(app: &App) -> String {
 
 /// The More help on the web row's words.
 pub fn web_label() -> String {
-    word("plenty_help_web").to_string()
+    word("plenty_core_help_web").to_string()
 }
 
 #[cfg(test)]

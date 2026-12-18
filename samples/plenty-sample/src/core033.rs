@@ -81,7 +81,7 @@ pub fn open(w: &SampleWindow) {
         match (link, crate::system::phone()) {
             (None, _) => say(
                 &weak,
-                plenty_ui::words::word("plenty_feedback_empty").to_string(),
+                plenty_ui::words::word("plenty_core_feedback_empty").to_string(),
             ),
             (Some(l), Some(p)) => {
                 let _ = plenty_shell::files::open_link(p, &l);
