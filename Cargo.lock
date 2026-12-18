@@ -2908,9 +2908,11 @@ dependencies = [
  "ndk",
  "ndk-sys",
  "plenty-audio",
+ "plenty-backup",
  "plenty-crypto",
  "plenty-store",
  "plenty-sync",
+ "plenty-ui",
  "serde",
  "serde_json",
 ]
