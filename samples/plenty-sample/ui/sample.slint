@@ -14,7 +14,7 @@ export component SampleWindow inherits PlentyWindow {
     title: "Plenty sample";
     // Back: a dialog first, then the page (Settings goes back a page at a time)
     // Join Plenty Connect (Plenty Core 0.33.0) is over everything while it's open
-    depth: (PlentyJoin.open ? 1 : 0) + (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 25 || root.screen == 26 || root.screen == 27 || root.screen == 28 || root.screen == 29 || root.screen == 30 || root.screen == 31 || root.screen == 32 || root.screen == 33 ? 1 : 0) + (root.screen == 33 && root.c3-open && !root.c3-wide ? 1 : 0) + (root.screen == 28 && root.cm-panel ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
+    depth: (PlentyJoin.open ? 1 : 0) + (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 25 || root.screen == 26 || root.screen == 27 || root.screen == 28 || root.screen == 29 || root.screen == 30 || root.screen == 31 || root.screen == 32 || root.screen == 33 ? 1 : 0) + (root.screen == 33 && root.c3-open && !root.c3-wide-now ? 1 : 0) + (root.screen == 28 && root.cm-panel ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
     go-back => {
         if (PlentyJoin.open) { PlentyJoin.tapped("back"); }
         else if (root.menu-open) { root.menu-open = false; }
@@ -36,7 +36,7 @@ export component SampleWindow inherits PlentyWindow {
         else if (root.screen == 23 && root.nt-menu) { root.nt-menu = false; }
         else if (root.screen == 23 && root.nt-finding) { root.nt-finding = false; root.nt-find(""); }
         else if (root.screen == 23 && root.nt-formatted) { root.nt-show(false); }
-        else if (root.screen == 33 && root.c3-open && !root.c3-wide) { root.c3-open = false; }
+        else if (root.screen == 33 && root.c3-open && !root.c3-wide-now) { root.c3-open = false; }
         else if (root.screen == 31 || root.screen == 32 || root.screen == 33) { root.screen = 30; }
         else if (root.screen == 26) { root.screen = 25; }
         else if (root.screen == 25) { root.pp-light(false); root.screen = 1; }
@@ -583,7 +583,9 @@ export component SampleWindow inherits PlentyWindow {
     in-out property <bool> c3-open;
     in-out property <int> c3-chosen;
     in-out property <int> c3-picked: -1;
-    property <bool> c3-wide;
+    // the two columns show side by side (as ListDetail's own `wide`, from the window: Back closes the chosen list only
+    // when it fills the screen)
+    property <bool> c3-wide-now: root.width >= 840px || (root.width >= 600px && root.width > root.height);
     callback c3-tapped(string);
     callback c3-feedback(bool, string, bool);
     if root.screen == 30: Rectangle {
@@ -635,12 +637,10 @@ export component SampleWindow inherits PlentyWindow {
     if root.screen == 33: Rectangle {
         background: PlentyTheme.page;
         VerticalLayout {
-            TopBar { title: "Two columns"; back: true; go-back => { if (root.c3-open && !ld.wide) { root.c3-open = false; } else { root.screen = 30; } } }
+            TopBar { title: root.c3-open && !root.c3-wide-now ? ["Shopping", "Bins", "Holiday"][root.c3-chosen] : "Two columns"; back: true; go-back => { if (root.c3-open && !root.c3-wide-now) { root.c3-open = false; } else { root.screen = 30; } } }
             ld := ListDetail {
                 vertical-stretch: 1;
                 showing: root.c3-open;
-                changed wide => { root.c3-wide = self.wide; }
-                init => { root.c3-wide = self.wide; }
                 ListPane {
                     wide: ld.wide;
                     showing: root.c3-open;
