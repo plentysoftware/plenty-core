@@ -1955,7 +1955,6 @@ export component JoinStart inherits Rectangle {
                         Text { text: PlentyJoin.body; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
                         if PlentyJoin.scan != "": Button { label: PlentyJoin.scan; main: true; icon: @image-url("icons/scan.svg"); has-icon: true; clicked => { PlentyJoin.tapped("scan"); } }
                         if PlentyJoin.scan != "": Text { text: PlentyJoin.scan-info; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
-                        if PlentyJoin.camera-line != "": Text { text: PlentyJoin.camera-line; color: PlentyTheme.text; font-size: 1.071rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: assertive; }
                     }
                 }
                 Text { text: PlentyJoin.where-from; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
@@ -1973,6 +1972,9 @@ export component JoinStart inherits Rectangle {
                 padding-left: 20px;
                 padding-right: 20px;
                 spacing: 8px;
+                // why the camera can't be used, in the pinned part so it's on screen at large text and sideways too
+                // (Talk's screens check, 18 Dec 2026: under the Scan button it was scrolled out of view)
+                if PlentyJoin.camera-line != "": Text { text: PlentyJoin.camera-line; color: PlentyTheme.text; font-size: 1.071rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: assertive; }
                 Text { text: PlentyJoin.paste-label; color: PlentyTheme.text; font-size: 1.071rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; }
                 HorizontalLayout {
                     spacing: 10px;
