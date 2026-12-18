@@ -1,0 +1,289 @@
+# Plenty Core: changes
+
+Every Plenty Core release, newest first, with what changed and the code changes an app makes when it moves past that release; an app on an older Core reads every section above its own version.
+
+## 0.32.0 (18 December 2026)
+
+The alignment Core: what the alignment round found broken or rough in more than one app. Every app moves to it from whichever Core it's on and is released as 0.22.0. Scope: the inbox's `20261218 Plenty Core 0.32.0 scope 1.1.0`.
+
+- Other ways to sync: Sync with another device and Sync through a folder open their pages in Core itself (`Nav::tap`, `Tapped::Opened`); in seven apps they did nothing.
+- Transfer between devices' buttons and What's stored come as one tap kind, `Tapped::Move(Move)` (Save, Share, Nearby, FromFile, Scan, WhatsStored), which the compiler asks every app to answer; `plenty_ui::transfer` says what each does and writes What's stored's words.
+- `plenty_sync::Engine::sync_restoring` runs Plenty Connect's restore before every sync (your own things back after a reinstall); `plenty_store::StoreRestore::new(store, prefix, collections)` builds it for an app whose things are in `plenty-store`.
+- `plenty_store::rekey` (records made before joining, the seven new apps' `rekey.rs` with its tests) and `Engine::ready_to_push`, which pulls first when the rekey is due, so nothing is sent before.
+- `bin.json` keeps a thing's household share and puts it back (older files still read); `binfile::restore_items(&[Binned])` brings back an app's own bin list by the same rules.
+- About ends with Privacy, after Credits. At large text: first open's buttons scroll with the words; bottom-bar labels keep a gap and fit their tab; a search box's hint stays inside the box.
+- Going online says "Switch off any you don't want" only when a row has a switch; outlined pieces use `text-accent` (readable in dark); "N settings brought back." (no restart); `TextBox` has `accepted`.
+- The screens check walks and pictures every bottom-bar tab, reports a walk that ends before Settings' last row or never opens Privacy and security or About, really turns sideways (checked from the pictures, falling back to a wide screen), runs in en-AU (`PLENTY_SCREENS_LOCALE`), and takes made-up content (`PLENTY_SCREENS_BEFORE`, opt-in; `PLENTY_SCREENS_FILES`); it closes an open keyboard before Back, carries on down a page after each page it opens (one more sweep from the top at the end), scrolls to a first open's button below the page's end before tapping it, and taps a row again when the first tap only stopped the page's scroll. Core's own Screens job has 180 minutes for the sample's whole walk (about two hours).
+- `tools/slint.sh` fetches the pinned Slint (checked by SHA-256), adds the private keyboard and puts it in `slint/` beside the repository; Cargo files name it by a relative path.
+- This file, `CHANGES.md`.
+- **Apps change:** point the submodule at `v0.32.0`.
+- **Apps change:** add `Tapped::Move(m)` to the Settings tap's `match` and make each of the six do something (Price Tracker's `crates/app/src/more.rs` does all six); the app's own `"open_phone"` and `"open_folder"` cases can go; an app with folder sync gives its page from `own(settings::FOLDER)`.
+- **Apps change:** sync with `.sync_restoring(&plenty_store::StoreRestore::new(&store, &prefix, &COLLECTIONS))` in place of `.sync()`, and send `group` and `install` (`plenty_shell::phone`) in the app's info, so leaving and joining again keeps the same device.
+- **Apps change:** Little Joey, Bookmarks, News, Code Scanner, Health, Find and Refuel delete `crates/logic/src/rekey.rs` and use `plenty_store::rekey` with `engine.ready_to_push(..)`.
+- **Apps change:** Find drops the code that set a restored thing's share again.
+- **Apps change:** in Build, Release and Screens, the Slint step becomes `bash plenty-core/tools/slint.sh`; `crates/app/Cargo.toml` names `path = "../../../slint/api/rs/slint"` and `slint-build = { path = "../../../slint/api/rs/build" }`; no `sed` on `Cargo.toml`.
+- **Apps change:** the workspace's `license = "GPL-3.0-only"`.
+- **Apps change:** the Screens check may report new problems (a walk that stops early, sideways pictures upright); fix them in the app, never by narrowing the check; give the job the time a whole walk needs. The emulator needs API 33 or later for the app's language.
+- **Apps change:** photos only through `files::Pick::Image` (Budget, Camera, Notes, Plants, Recipes, Wallet, Files).
+
+## 0.31.2 (17 December 2026)
+
+Three fixes to the screens check (`tools/screens.py`).
+
+- A choice of one (Petrol · Diesel · Electric) is put back as it was after the walk taps it, so a form's Save no longer keeps the walk's last choice (Refuel's Hatchback became a plug-in hybrid).
+- After a Save changes a row's words, the walk finds the row again by its name (its words up to the first comma or full stop).
+- Buttons that send a thing out of its list (Stop watching, Stop sharing, Stop following, Unsubscribe) are never tapped, like Delete and Remove (Price Tracker).
+- "Save your changes?" is answered with Don't save (or an older app's Throw away), so the walk carries on (Health's About you).
+- **Apps change:** nothing in their code; point the `plenty-core` submodule at `v0.31.2`.
+
+## 0.31.1 (17 December 2026)
+
+- A text box takes the focus and brings up the keyboard only on a real tap, never after a drag or scroll that started on it (`TapToType` around `TextBox`, the password boxes, `SearchBar`, `WriteYourOwn`, `FindBar`, `MarkdownEditor`). Found in Little Joey's Add a child.
+- **Apps change:** nothing in their code; point the submodule at `v0.31.1`. Little Joey can drop its own workaround on Add a child's step 1 (the `SwipeGestureHandler` around that page's `ScrollView`, rust 6a3251c).
+
+## 0.31.0 (17 December 2026)
+
+The new apps' own Core branches come home, so every app builds on a released Core.
+
+- Plenty Health's pieces: Health Connect (`hconnect`, Jetpack client, Android 9+), the phone's step counter (`steps`, `PlentySteps`), a tile that acts without opening the app, `plenty-nutrition` (the Australian food list, Open Food Facts), Format's Energy row (kJ or Cal).
+- Plenty Code Scanner's pieces (`plenty-codes`: content, GS1, designed codes, label sheets, link checks, NDEF), `handoff` (Wi-Fi, contact, event screens), `files::beep`, NFC and Wi-Fi settings pages, the `code-scan` icon. Plenty Refuel's: the shared map (MapLibre, `PinMap`), `ChipsWithMore`, `NumbersUnitsRow`, `BandChart`, `plenty_sync::budget` (a call budget). Plenty Find's: `tracking`, `presence`, `maptiles` from Plenty Connect, `tel:`/`sms:` links that open the dial and messages screens only.
+- Plenty News' pieces (`plenty_ui::things`, `fetch_answer`, `background::schedule_needing`, `plenty_links::pixels`, `ref_src`). Plenty Talk's: calls, screening and texts through the telecom service, the dialpad, picture messages, `PlentyMissed`, `remind::QUIET`, channels with their own sound, `emergency_info`, `plenty_sync::shared_contacts`. Plenty Price Tracker's: the shell's `webpage` (a page read out of sight or shown with one button, the connection), and `SwitchRow`'s spoken label.
+- The recycle bin in backups, one shared way: `plenty_store::binfile` writes `bin.json` and restores into the bin with each thing's deletion day (never live; 30 days or older left out); `plenty_backup::everything` reads it (`BIN_FILE`, `bin_part`, `Opened::bin`).
+- The screens check opens a form again after its Save closes it and walks the rest; if it can't, that's a problem in the report.
+- **Apps change:** point the submodule at `v0.31.0`; a Screens workflow that fetches `tools/screens.py` from a fixed commit (`CORE_SCREENS`) points at `v0.31.0` too, or uses the submodule's copy.
+- **Apps change:** apps on 0.29.0 or older, or on their own branch from it, also make 0.30.0's changes (below).
+- **Apps change:** an app that kept the bin inside its own data file writes it with `plenty_backup::everything::bin_part(|| plenty_store::binfile::write(&store, COLLECTIONS, now).map_err(|e| e.to_string()))` and restores with `plenty_store::binfile::restore(&store, bytes, COLLECTIONS, now)` when `opened.bin()` has one; it keeps reading its own data file's bin for older backups.
+- **Apps change:** Code Scanner uses Core's `plenty_crypto::container` instead of its own copy of the format. An app that builds `plenty_ui::region::Choices` field by field adds `energy` (or ends with `..Default::default()`); none does today.
+
+## 0.30.1 (17 December 2026)
+
+Two fixes for small phones at large text, found by Plenty Wallet's Looks check.
+
+- The shared scrolling screens (Settings pages, `ChooserScreen`, the recycle bin, `ModePicker`, `ListPicker`) take the gesture bar's inset once, outside the `ScrollView`; the join screen and `ReceiptViewer` now leave room for it.
+- Rows with a colour or an ⓘ in Settings, `NeedsYou`'s rows and `TickList`'s rows grow with their words instead of overlapping the next row.
+- The screens check finishes the new apps' first opens (a last step named for the app, a form with Save, "Use … on this phone only"), never presses "Scan the QR code" on the emulator, joins variants with "+" (`small-phone+large-text`) and opens extra pages from `PLENTY_SCREENS_ALSO`.
+- **Apps change:** nothing required. An app that draws its own scrolling screen takes the inset the same way: `padding-bottom: PlentyTheme.inset-bottom` on the screen's own layout, outside the `ScrollView`, never inside the scrolled content.
+
+## 0.30.0 (17 December 2026)
+
+The privacy round's shared pieces, the housekeeping fixes, and two fixes from Plenty Refuel's phone check.
+
+- New crate `plenty-privacy`: Share privately (JPEG, PNG, WebP, PDF and office files cleaned before they leave), plain names, rough location, the age file lock, the clipboard timer, Keep for, What this app sent, Is this app genuine?. Plan: `docs/PRIVACY-ROUND.md`. Not yet checked on a phone.
+- `plenty_sync::outside` (offline mode, a proxy or Tor for outside fetches, the sent recorder) and `plenty_sync::ways`; `privacy_guard` so a settings file can only turn privacy on. The shell: private notifications, hiding while recorded, tap protection, the private keyboard (`vendor/slint-private-keyboard.patch`), the app's signature, sensitive copies, the private Wi-Fi link and Bluetooth sending.
+- Help's Plenty Software row now works in every app: Settings answers it with `Tapped::Open("https://plentysoftware.org")`.
+- Music: a headphone or car button after Android has closed the app plays. The shell carries the R8 rule for zxing's ScanContract.
+- A search box's keyboard closes on a tap elsewhere (the tap still acts); Your data and Transfer between devices mention a password or Plenty Connect details only when the app's file offers them (`settings::App.export`). The two-phones sync test no longer fails at random; the sample's Screens build builds as the apps do.
+- **Apps change:** in the Settings tap match add `Tapped::Open(url) => phone.open_link(&url)` (the compiler asks); an app's own `"plenty_software"` case can go.
+- **Apps change:** add `privacy: Default::default()` (or the app's privacy pieces) to each `plenty_ui::shared::Ctx { … }`; add `export: Default::default()` to any `settings::App { … }` built without `..Default::default()` (an app whose file has no password or no Plenty Connect details sets `export: Export { password, connect }`).
+- **Apps change:** in each build workflow (Build, Release, Screens), after Slint is downloaded, run `plenty-core/tools/slint-private-keyboard.sh "$RUNNER_TEMP/slint"`.
+- **Apps change:** only apps that turn on offline mode, a proxy or What this app sent call `plenty_sync::outside::set` and `set_recorder` at start. Optional: remove the app's own R8 `-dontwarn` for ScanContract.
+
+## 0.29.0 (17 December 2026)
+
+Plenty Bookmarks 0.1.0's pieces.
+
+- New crate `plenty-links`: tracking keys taken out of addresses, match keys, page details, readable copies (`libreadability` with `ammonia`) and their Markdown, link checks with every hop checked, browser bookmarks (Netscape HTML and XBEL) both ways.
+- Tags (`plenty_ui::tags`, `TagChips`, `TagPicker`), the reader (`ReaderView`, `ReaderPanel`), `ProgressRow`, folder icons and colours (`plenty_ui::folders`), `widget::opened_component`.
+- Locked containers (`plenty_crypto::container`, `plenty_ui::locked`): folders sealed end to end with a password typed once per phone, then fingerprint, face or PIN.
+- `bookmarks` in Core's collections; Plenty Bookmarks among the family's packages.
+- Region: Australia's week starts on Monday in every app (a first day chosen in Format, or the phone's own, still wins).
+
+## 0.28.0 (16 December 2026)
+
+Little Joey 0.1.0's pieces.
+
+- Log only sharing (`plenty_model::share::log_people`, `with_log`, `<person>=log`), without a new `Right`, so apps matching on `Right` are unchanged; the share sheet shows a Log only chip when the app gives it words.
+- The family live channel (`plenty_sync::live`, a long poll on `/api/v1/live` with backoff; needs a server listing `live`).
+- The shell's `listen` (`PlentyListen`, a quiet foreground service restarted after a reboot) and `nfc` (`PlentyNfc`, the app's own `plenty-<app>:` sticker links).
+- `plenty_ui::theme::Overlay` and `apply_theme_over` (an app's look over the person's theme, 4.5:1 kept), `settings::make_it_yours_with`, `screen::dark_since`, `files::Pick::Image` (Android's photo picker).
+
+## 0.27.0 (16 December 2026)
+
+Plenty Camera 0.21.1's pieces.
+
+- The live camera picture sits in a `SurfaceView` of its own, sized to the camera's real shape (fixes 0.24.0's squashed picture); sizes logged as `PlentyCamLayout`.
+- Faster photos: the flash mode is set only when it changes (`camera::flash`), about 0.3 s a photo; Photo and Scan hold 24 to 30 frames a second in dim light; timings logged as `PlentyCamTime`.
+- Four flash icons, and `files::click` for a photo just taken.
+- Working notes taken out of the public repo; docs in neutral words.
+
+## 0.26.0 (16 December 2026)
+
+Plenty Calendar's pieces.
+
+- plenty-ui's `calendar`: the month grid, week and day time grid with the line for now, the year of small months, the event card, the action bar with a raised +.
+- The shell's `calstore` (Android's calendar store both ways, and an app's own read-only account), `contacts` (birthdays and anniversaries, read only), `calnotify` (each calendar's reminders on the chosen stream, Keep ringing, old channels tidied).
+- Fixed: the time grid scrolls with `content-height` and `content-y` (the `viewport-*` names are deprecated). Print starts on A4 (Letter in the US and Canada).
+
+## 0.25.0 (16 December 2026)
+
+Plenty Files' pieces.
+
+- The shell's `storage` (`PlentyStorage`): All files access, the storage places, telling the media index, Android's storage, default-app and clear-cache pages, opening, installing or sharing any file.
+- plenty-pdf's `pages` feature (on lopdf): arrange, turn, extract and merge pages, each page's words, find, page ranges.
+- WebDAV: plenty-sync lets ureq send PROPFIND, MKCOL, MOVE and COPY (Nextcloud, ownCloud).
+- The shell's `reply` (`PlentyReply`), shared with Gallery (also in 0.22.0).
+
+## 0.24.0 (16 December 2026)
+
+Plenty Camera's pieces.
+
+- The shell's own camera library (`android-camera`, CameraX 1.5.1): the live picture under a see-through Rust screen (`PlentyWindow.see-through`), photos and video, torch, zoom, focus, manual controls, Night and Portrait, faces, grey frames for codes. Known problem: the live picture was squashed on the Pixel 9a (fixed in 0.27.0).
+- Flash always on, slow motion, time-lapse, RAW (DNG) beside the JPEG, HEIC from Android 9, a word when a video has no sound.
+- New crate `plenty-codes` (rxing): QR codes and barcodes in a frame or picture, in pure Rust.
+- The quick panel and the action card; `media::save` into Documents/ and Download/; Widget style shows only for apps with a home-screen widget; a long word in a `Row` breaks instead of widening the page.
+- **Apps change:** only apps that use the camera add `include(":shell-camera")` (with its `projectDir` under `plenty-core/crates/plenty-shell/android-camera`) to `settings.gradle.kts`, `implementation(project(":shell-camera"))`, and `RECORD_AUDIO` if they film with sound (docs/SHELL.md).
+
+## 0.23.0 (16 December 2026)
+
+Plenty Music's pieces.
+
+- New crate `plenty-player`: a queue on its own thread through AAudio, gapless (LAME, iTunSMPB, MP4 edit lists), crossfade never inside an album, equaliser, levelling, the sleep timer's fade, wake-up music.
+- plenty-audio's `music` feature: Ogg Vorbis, ALAC, Matroska and WebM, AIFF, ID3v2, and songs read while they download (`growing`).
+- The shell's `playing` (`PlentyPlaying`): Android's own media session and browser in one foreground service, Android Auto, audio focus, outputs, Plenty Clock's wake-up hooks. Named `playing` so it sits beside Gallery's `media`.
+- `notify::show_progress`; plenty-ui's `MiniPlayer`, `SeekBar`, `PlayerControls`, `Pill`, `SliderRow`, `ArrangeRow`, `TilePalette`.
+- Fixed: a speaker write that took frames is a success (ndk 0.9 reported it as an error and the speaker reopened again and again).
+
+## 0.22.0 (16 December 2026)
+
+Plenty Gallery's pieces.
+
+- New crate `plenty-photo`: photo and video kinds, EXIF details, taking out where a JPEG was taken in place, turning by the orientation entry, an edited copy keeping the original's EXIF.
+- `plenty_sync::parcels`: the sealed-parcel calls Gallery and Files share.
+- The shell's `media` (`PlentyMedia`, `PlentyVideo`): the media index, thumbnails, decoding, saving (Pictures › Shared with me), free space, the wallpaper, Android's player, `video_info`, `frame`, `trim`.
+- The shell's `reply` (`PlentyReply`): answering another app's request to choose, make or pick files. A widget can show a photo.
+
+## 0.21.0 (16 December 2026)
+
+Plenty Voice Recorder's pieces.
+
+- New crate `plenty-audio`: WAV written as it goes and repaired after a crash, our own FLAC, MP3 (LAME), M4A and 3GP through the phone, trim and cut, 0.75× to 2× with the pitch kept, skip silence.
+- New crate `plenty-transcribe`: whisper.cpp with FUTO's English models pinned by SHA-256, a queue on disk; builds for 64-bit and 32-bit ARM (`tools/android-bindgen.sh`).
+- The shell's `audio` (`PlentyRecorder`, the recording service with Pause, Mark, Save) and `codec` (the phone's AAC and AMR-WB).
+- plenty-ui's `Waveform`, `PlayerCard`, `RoundButton`, the bottom bar's action tab with a hold; a message button takes its own word; the shell's `open_write`.
+- **Apps change:** an app that records adds the service `org.plentysoftware.shell.PlentyRecorder` (`foregroundServiceType="microphone"`) and its permissions to its manifest (docs/SHELL.md).
+
+## 0.20.0 (15 December 2026)
+
+Plenty Plants' pieces.
+
+- New crate `plenty-ml`: picture models on the phone with rten, the model pinned by SHA-256, Pillow's resampling matched byte for byte.
+- `chart::over_time` with `LineChart`; `plenty_pdf::sheet` (pages laid out by hand, a label grid); the shell's `sensor` (`PlentySensor`, the light sensor).
+- `ModePicker` tiles take a second line (`PickerTile.detail`) and a row under the grid.
+- **Apps change:** an app that builds `PickerTile` adds `detail: "".into()` (Calculator, when it moves up).
+
+## 0.19.1 (15 December 2026)
+
+- About shows App version and, under it, Core version (tap either to copy); Send feedback's details include the Core version.
+- **Apps change:** nothing; picked up at the next update.
+
+## 0.19.0 (15 December 2026)
+
+Plenty Recipes' pieces.
+
+- New crate `plenty-web`: web pages read safely (JSON-LD, meta tags, microdata, words, the character set), every redirect checked so nothing reaches the person's own network.
+- The shell's `job` (`PlentyJob`): a long job with a progress notification and Stop, as a foreground service; finishing straight after the last progress no longer makes Android close the app.
+- `screen::volume_keys` and `take_volume_key`; `PlentyMenu` `at-action` (the + with a menu above it); eleven icons.
+- **Apps change:** an app that runs a long job adds `PlentyJob` (special use, with its reason) to its manifest (docs/SHELL.md).
+
+## 0.18.0 (15 December 2026)
+
+Plenty Notes' pieces.
+
+- `plenty_ui::markdown`: the editor with 13 formatting tools, the formatted view (tap a box to tick it: `markdown::tick`), Find; `FormatRow`, `MarkdownEditor`, `MarkdownView`, `FindBar`, `GroupedMenu`.
+- `plenty_crypto::notelock`: locked notes exactly as Notes 0.20.4 wrote them.
+- `plenty_store::tree` and the shell's `DocTree` (a picked folder, `can_write`); the shell's `print` (`PlentyPrint`); `plenty_pdf::document` (a note on A4).
+- `screen::listen_off`, `off_count`, `widget::opened_subject`, `widget::done_setting_up`, `search-focus`.
+- Fixed for every app with a `help_page`: Help opens the app's help page (it opened a page that doesn't exist).
+
+## 0.17.0 (15 December 2026)
+
+Plenty Budget's pieces.
+
+- New crate `plenty-ocr`: text in pictures with ocrs, models fetched by `tools/ocr-models.sh` and pinned by SHA-256 (CC BY-SA 4.0, credited as their author asks).
+- First open's setup steps (`StepScreen`, `RadioCard`, `TickList`, `WriteYourOwn`); `FirstOpen`'s `whole-icon` for a full-colour icon.
+- `PeriodSwitcher`, `DonutChart`, `BarRows`, `ProgressBar` (also in widgets), the chart palette at 3:1, `SwatchPicker`, `settings::make::time`; icons account, goal, export.
+- `plenty_backup::csv` (the formula guard, Standard §4.4), the shell's `files::asset`, `PlentyWindow::take-back-focus()`; a settings row with a wrapped line no longer overlaps the next.
+
+## 0.16.1 (15 December 2026)
+
+- Fix: two shared words were missing, "Back" (for screen readers) and "Allow notifications"; apps showed the word's name instead.
+
+## 0.16.0 (15 December 2026)
+
+Plenty Warranty's pieces, and the receipt pieces Plenty Budget shares.
+
+- plenty-ui's `scan` (edges found, corners dragged, turned, straightened, cleaned), `receipts`, `ReceiptTile`, `ReceiptGrid`, `ReceiptViewer`, `ScanScreen`; GIF pictures; twelve icons.
+- New crate `plenty-pdf` (scans as one PDF, lists on A4); plenty-store's `keep_file`, `thumb`, `tidy_files`.
+- The shell's `Pick::Photo`, `Pick::OpenMany`, `share_files`, `open_file`; plenty-sync's `fetch_hop` and `host_of`.
+- `FormScreen`'s `ask-saves` ("Save your changes?"). Fixes: rows with a line under them respond to a tap again, a settings page opens at its top, a one-line `TextBox` never widens a form.
+- `PlentyActivity` keeps a new intent handed to the open screen and notes it for Rust (`widget::took_new_intent`), so something shared to an open app isn't lost.
+- **Apps change:** to get that, an app names `PlentyActivity` in its manifest in place of `android.app.NativeActivity` (an `activity-alias` keeps the old name) and reads `widget::took_new_intent` (docs/SHELL.md).
+
+## 0.15.0 (15 December 2026)
+
+Plenty Wallet's pieces.
+
+- The shell: any barcode with its format (`Pick::Barcode`, `scan`), PDF pages as pictures (`pdf`, `PlentyPdf`), `biometric::unlock`, `screen::secure_while`, `remind::Button::opens`, `shortcut` (badges, pinning), `calendar::add_with_chooser`, `inbound::handed`.
+- plenty-ui's `picture` (PNG, JPEG, WebP with the image crate, upright, made smaller), `ChooserScreen`, `Selection::spoken`; plenty-sync's `files::sha256_file`.
+- **Apps change:** an app using biometric unlock declares `USE_BIOMETRIC` (as the sample does; docs/SHELL.md lists the manifest lines).
+
+## 0.14.0 (15 December 2026)
+
+Plenty Weather's pieces.
+
+- Charts with spoken summaries (`LineBarChart`, `RangeBar`, `Meter`, `ColumnBars`), `ZoomPicture` and `Timeline`, `MapPicker` on OpenStreetMap tiles, `ListPicker`, `TopBar`'s own lines and dots, `warning::Level`.
+- The shell: rough location (`location`), `notify::show_at`, Do Not Disturb access (`policy_access`, `through_dnd`), `widget::request_pin`, `Backdrop`, `opened_text`, `secret::keep`/`get`, `background::cancel`.
+- plenty-sync: `socket` (IPv6 and IPv4 raced), `fetch_limited`, `fetch_step`, `tiles`.
+- **Apps change:** `table::Cell` gains `Null`; an app matching every `Cell` adds an arm (none does).
+
+## 0.13.0 (15 December 2026)
+
+Plenty To Do's pieces.
+
+- plenty-ui's `ArrangeGrid`, `ChoiceCard`/`ChoiceScreen`, `FormScreen` (Save pinned, "Throw away your changes?"), `tabs` (a bottom-bar tab that comes and goes).
+- The shell's `remind` (`PlentyReminder`), list widgets (`WidgetRow`, `PlentyWidgetRows`, `PlentyWidgetTap`, `PlentyWidgetSetup`), `table` (`PlentyTable`, the today door); `app_hooks!` gains optional `reminder` and `table`.
+- `PlentyOpen`, `widget::opened_action` and `SETTINGS_ACTION`: an entry Android starts by name opens the app afresh at its place.
+- **Apps change:** an app with Android's app-settings entry or a join link declares a one-line stub under the old name with `Theme.NoDisplay` and the meta-data `org.plentysoftware.open_place` (docs/SHELL.md).
+
+## 0.12.0 (14 December 2026)
+
+Plenty Clock's pieces.
+
+- The shell's `alarm`, `ring`, `device`, `speech`, `sound`, `calendar`, `screen`, more of `notify` (quiet notices, `Notice`, beeps), `widget::refresh`, `provider_of`. Alarms re-set after a restart before the first unlock, ring through Do Not Disturb, never silent.
+- plenty-ui's top-bar group chips, pinned lines, group label, warning card, two-way choice, day circles, slider, keypad, tonal buttons, time and date pickers, Always on, Permissions reasons.
+- Other ways to sync for any app (`plenty_sync::phone::runner` and `keep`, `PlentyNsd`), compatible with the Kotlin apps; `phone::first_day` (Monday in Australia); `PlentyActivity` (volume keys while ringing go to the app).
+- Fixed: quiet notices no longer call `setSilent` (it failed on Android 16); a takeover keeps "Follow phone" for an app that never chose a theme.
+- **Apps change:** call `Phone::kept(&app)` at the top of `android_main`, every time it runs, instead of keeping the phone in the app's own `OnceLock` (Calculator and Plenty Connect at their next update).
+- **Apps change:** an app opts in to alarms, ringing, speech, calendar and the screen saver by declaring them in its own manifest (docs/SHELL.md).
+
+## 0.11.1 (14 December 2026)
+
+- A Plenty Software row at the bottom of Help and About in every app's Settings, opening plentysoftware.org, with the logo in its own colours (`icons::OWN_COLOURS`).
+
+## 0.11.0 (14 December 2026)
+
+The family look and shared Settings of the Plenty Software Standard 3.1.0 and the layout sheet 2.1.0.
+
+- The look: the lighter tab pill and action tabs, white chips on the bar, grey section labels, an icon on every header card, accent text at 4.5:1.
+- Settings: backups keep 7 a day or 4 a week (or the person's choice), no size limit on servers with `backup-any-size`; screenshots off with the one-time question; Going online; the bin's switch and Export; money's thousands marks; Stays on this phone; the household note; "device" in pairing.
+- First open as one screen with Join Plenty Connect; Use Plenty Connect? lists what the app syncs.
+- Pieces for Plenty Connect's redesign (off by default): `TopBar` subtitle, `NumbersRow`, `NeedsYou`, `BigChoices`, `Row::Page`'s summary, `Row`'s initial and own-colour icon, the shell's `family::open_app`, `app_label`, `app_icon`, `opened_link`, `plenty_sync::identity`, `client::take_over`.
+- AccessKit's clickable fix for Voice Access and Switch Access (`vendor/accesskit_android-0.9.1`).
+- **Apps change:** add the `[patch.crates-io]` line for `vendor/accesskit_android-0.9.1`.
+
+## 0.1.0 to 0.10.3 (13 December 2026): the first builds
+
+There is no 0.9.0 tag: 0.9.0 was folded into 0.10.0.
+
+- **0.1.0:** `plenty-model` (collections, ids, shares, limits), `plenty-crypto` (the encrypted link, signing, sealed formats), `plenty-protocol` (problems in plain words), test vectors from the Node server and Kotlin code.
+- **0.2.0:** the engine: `plenty-store` (records, the 30-day bin, files by hash), `plenty-sync` (joining, signed and encrypted sync, files in pieces, restore, phone to phone, folder sync), `plenty-backup` (Export everything, scheduled backups), and the `plenty-check` test program.
+- **0.3.0:** `plenty-ui` on Slint (the theme, region formats, the shared words, the basic pieces), the phone's key in Android's Keystore (`plenty-shell`), Move over Wi-Fi.
+- **0.4.0:** the shared Settings pages and search, first open, the recycle bin, with today's words.
+- **0.5.0:** the join screen, the Move page with QR codes, the colour picker and preview, Permissions, Other ways to sync.
+- **0.6.0:** pairing, background work (`PlentyWorker`), notifications, permissions, file and folder pickers, QR scanning, the family door.
+- **0.7.0:** Back, notification buttons, sharing files, Send once, the share sheet, Add to calendar, join and pair once for the whole phone, safer imports, contact cards, `app_hooks!`.
+- **0.8.0:** the ⋮ menu, date and time pickers, the crash note, Send feedback, the screens check (`tools/screens.py`), protocol vectors.
+- **0.10.0 (with 0.9.0):** Make it yours as the Standard says, row icons, clearer words, the bin as a Settings page, Switch to, tool screens, widgets, the tile and shortcuts, the takeover reader, the shared Settings controller (`shared::Shared`, `shared::Nav`, `slint_glue!`), the six-screen check.
+- **0.10.1:** long lists in a dialog scroll, currency signs and names, an app's own https fetch (`http::fetch`), an app's own row icons.
+- **0.10.2:** Android 8.0 and newer, the shared Settings actions, Hide from screenshots, `colour_glue!`.
+- **0.10.3:** App lock (PIN, pattern, fingerprint; `lock_glue!`), backups with the backup password, passwords typed twice, locked files, `SelectBar`, dialogs above the keyboard, the phone's region for Format. Plenty Calculator 0.21.0 was built on it.
