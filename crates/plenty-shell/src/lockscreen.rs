@@ -47,3 +47,58 @@ pub fn shown(channel: &str, title: &str, text: &str) -> (String, String, bool) {
         _ => (title.to_string(), text.to_string(), false),
     }
 }
+
+/// What notifications show on the lock screen (Plenty Core 0.33.0, Settings › Notifications › On the lock screen),
+/// beside [`Private`] (which changes the words everywhere). Android shows a notification's [`LockScreen::Words`]
+/// on a locked phone whose "sensitive content" is hidden (the phone's own setting), instead of its plain "Contents
+/// hidden"; [`LockScreen::Nothing`] keeps the app's notifications off the lock screen altogether.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum LockScreen {
+    /// Everything, as Android's own setting allows.
+    #[default]
+    Everything,
+    /// The app's plain words when locked (title, words: "Plenty Calendar", "You have a reminder").
+    Words(String, String),
+    /// Nothing on the lock screen.
+    Nothing,
+}
+
+static LOCK: RwLock<Option<LockScreen>> = RwLock::new(None);
+
+/// Sets what the lock screen shows: at start, and whenever the setting changes.
+pub fn set_lock_screen(l: LockScreen) {
+    if let Ok(mut g) = LOCK.write() {
+        *g = Some(l);
+    }
+}
+
+/// What the lock screen shows of a notification now (`notify` asks before showing). Words with no title are
+/// [`LockScreen::Everything`].
+///
+/// ```
+/// use plenty_shell::lockscreen::{lock_screen, set_lock_screen, LockScreen};
+/// set_lock_screen(LockScreen::Words("Plenty Calendar".into(), "You have a reminder".into()));
+/// assert_eq!(lock_screen(), LockScreen::Words("Plenty Calendar".into(), "You have a reminder".into()));
+/// set_lock_screen(LockScreen::Words(" ".into(), "x".into()));
+/// assert_eq!(lock_screen(), LockScreen::Everything);
+/// set_lock_screen(LockScreen::Nothing);
+/// assert_eq!(lock_screen(), LockScreen::Nothing);
+/// set_lock_screen(LockScreen::Everything);
+/// ```
+pub fn lock_screen() -> LockScreen {
+    match LOCK.read().ok().and_then(|g| g.clone()) {
+        Some(LockScreen::Words(t, _)) if t.trim().is_empty() => LockScreen::Everything,
+        Some(l) => l,
+        None => LockScreen::Everything,
+    }
+}
+
+/// The setting's ids (`everything`, `words`, `nothing`) as a [`LockScreen`], with the app's plain words for
+/// `words`.
+pub fn from_setting(id: &str, title: &str, words: &str) -> LockScreen {
+    match id {
+        "words" => LockScreen::Words(title.into(), words.into()),
+        "nothing" => LockScreen::Nothing,
+        _ => LockScreen::Everything,
+    }
+}
