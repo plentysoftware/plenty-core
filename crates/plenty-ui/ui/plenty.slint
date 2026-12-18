@@ -3467,14 +3467,15 @@ export component FormScreen inherits Rectangle {
 
 // Two columns on a tablet or sideways (Plenty Core 0.33.0; plenty_ui::list_detail): the list on the left and the
 // thing chosen on the right; one at a time on a phone held upright (the list, or the chosen thing, whose Back goes
-// back to the list). Put a ListPane and a DetailPane in it, each given `wide`, `showing` and `list-width` from it.
-export component ListDetail inherits HorizontalLayout {
+// back to the list). Put a ListPane and a DetailPane in it, each given `wide`, `showing` and `list-width` from it;
+// give ListDetail its size from where it sits (vertical-stretch in a layout).
+export component ListDetail inherits Rectangle {
     // a thing is open (upright on a phone: it fills the screen)
     in property <bool> showing;
-    // room for both: 600px across held sideways, or 840px across (plenty_ui::list_detail::wide)
+    // room for both: 600px across held sideways, or 840px across (plenty_ui::list_detail::wide). The panes place
+    // themselves (x and width), so this size never comes from what's in them
     out property <bool> wide: root.width >= 840px || (root.width >= 600px && root.width > root.height);
     out property <length> list-width: clamp(root.width * 0.38, 300px, 420px);
-    spacing: 0px;
     @children
 }
 
@@ -3484,9 +3485,10 @@ export component ListPane inherits Rectangle {
     in property <bool> showing;
     in property <length> list-width: 360px;
     out property <bool> shown: root.wide || !root.showing;
-    min-width: root.wide ? root.list-width : 0px;
-    max-width: root.wide ? root.list-width : (root.shown ? 100000px : 0px);
-    horizontal-stretch: root.wide ? 0 : 1;
+    x: 0px;
+    y: 0px;
+    width: root.wide ? root.list-width : (root.showing ? 0px : parent.width);
+    height: parent.height;
     clip: true;
     visible: root.shown;
     @children
@@ -3497,21 +3499,25 @@ export component ListPane inherits Rectangle {
 export component DetailPane inherits Rectangle {
     in property <bool> wide;
     in property <bool> showing;
+    in property <length> list-width: 360px;
     in property <string> empty;
     out property <bool> shown: root.wide || root.showing;
-    min-width: 0px;
-    max-width: root.shown ? 100000px : 0px;
-    horizontal-stretch: 1;
+    x: root.wide ? root.list-width : 0px;
+    y: 0px;
+    width: root.shown ? parent.width - self.x : 0px;
+    height: parent.height;
     clip: true;
     visible: root.shown;
     background: PlentyTheme.page;
-    if root.wide: Rectangle { x: 0px; width: 1px; height: parent.height; background: PlentyTheme.quiet.with-alpha(0.3); }
     // the chosen thing (Slint's @children can't sit in an `if`: it's hidden instead while nothing is chosen)
     VerticalLayout {
-        padding-left: root.wide ? 1px : 0px;
+        x: root.wide ? 1px : 0px;
+        width: parent.width - self.x;
+        height: parent.height;
         visible: root.showing;
         @children
     }
+    if root.wide: Rectangle { x: 0px; width: 1px; height: parent.height; background: PlentyTheme.quiet.with-alpha(0.3); }
     if !root.showing && root.empty != "": Text {
         text: root.empty;
         color: PlentyTheme.quiet;
@@ -3521,6 +3527,7 @@ export component DetailPane inherits Rectangle {
         wrap: word-wrap;
         width: parent.width - 48px;
         x: 24px;
+        height: parent.height;
         accessible-role: AccessibleRole.text;
     }
 }
