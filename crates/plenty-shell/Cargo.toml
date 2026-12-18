@@ -19,6 +19,8 @@ plenty-sync = { path = "../plenty-sync" }
 plenty-store = { path = "../plenty-store" }
 # Join Plenty Connect's rules and words (`join::ShellJoin` is its `Host` on Android)
 plenty-ui = { path = "../plenty-ui" }
+# Send once's Wi-Fi offer for words too long for a QR code (nearby::send_text, Plenty Core 0.33.0)
+plenty-backup = { path = "../plenty-backup" }
 jni = "0.21"
 android-activity = { version = "0.6", features = ["native-activity"] }
 # AAudio for playing and the NDK's codecs (recorder-core); API 26, the family's oldest Android
