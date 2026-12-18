@@ -145,6 +145,8 @@ public class PlentyRingScreen extends Activity {
     protected void onResume() {
         super.onResume();
         if (PlentyRing.ringingId() == null) finish();
+        // a ring handed to another app (Plenty Music's wake-up music): asked from here, which Android always allows
+        else PlentyRing.handOverNow(this);
     }
 
     @Override

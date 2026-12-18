@@ -117,6 +117,10 @@ pub mod print;
 /// Launcher shortcuts with their own icons, and pinning one to the home screen.
 pub mod shortcut;
 
+/// Other apps (Plenty Core 0.33.0): opening one by its package, with its F-Droid page when it isn't installed (Plenty
+/// Weather's Open Plenty Maps), and another Plenty app's answer to a pick-for-result (Plenty Clock and Plenty Music).
+pub mod apps;
+
 /// Handing a code's details to another app's screen: Wi-Fi, a contact, an event (Plenty Code Scanner).
 pub mod handoff;
 /// Health Connect: reading and writing health records on Android 9 and newer (Plenty Core branch `health-core`).

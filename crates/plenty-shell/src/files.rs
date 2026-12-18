@@ -61,6 +61,18 @@ pub enum Pick {
     /// never the file picker. The answer is their addresses, one to a line: read it with [`many`]. Older phones
     /// without the photo picker get the gallery's own pick, which may give only one.
     Images(u32),
+    /// Another Plenty app's screen that answers (Plenty Core 0.33.0, pick-for-result between Plenty apps: Plenty
+    /// Clock's "Wake up to Plenty Music" opens Plenty Music's picker, [`crate::alarm::MUSIC_PICK`]): its package, its
+    /// action, and the words handed to it. The answer is every extra it handed back, as JSON: read it with
+    /// [`crate::apps::answer`]. None when it said no, or isn't installed (check first with [`crate::apps::can_answer`]).
+    Family {
+        /// The other app's package.
+        package: String,
+        /// Its screen's action.
+        action: String,
+        /// Words handed to it (extras, as text).
+        extras: Vec<(String, String)>,
+    },
     /// Several files to open at once, of this kind (branch `warranty-core`: Warranty's Choose a file, one or
     /// several). The answer is their addresses, one to a line: read it with [`many`].
     OpenMany(String),
@@ -182,6 +194,41 @@ pub fn pick(
             Pick::OpenMany(mime) => {
                 put_s(env, "kind", "openmany")?;
                 put_s(env, "mime", mime)?;
+            }
+            Pick::Family {
+                package,
+                action,
+                extras,
+            } => {
+                put_s(env, "kind", "family")?;
+                put_s(env, "package", package)?;
+                put_s(env, "action", action)?;
+                let empty = env.new_string("")?;
+                let keys = env.new_object_array(
+                    i32::try_from(extras.len()).unwrap_or(0),
+                    "java/lang/String",
+                    &empty,
+                )?;
+                let values = env.new_object_array(
+                    i32::try_from(extras.len()).unwrap_or(0),
+                    "java/lang/String",
+                    &empty,
+                )?;
+                for (n, (k, v)) in extras.iter().enumerate() {
+                    let n = i32::try_from(n).unwrap_or(0);
+                    let (k, v) = (env.new_string(k)?, env.new_string(v)?);
+                    env.set_object_array_element(&keys, n, &k)?;
+                    env.set_object_array_element(&values, n, &v)?;
+                }
+                for (name, arr) in [("keys", &keys), ("values", &values)] {
+                    let k = env.new_string(name)?;
+                    env.call_method(
+                        &i,
+                        "putExtra",
+                        "(Ljava/lang/String;[Ljava/lang/String;)Landroid/content/Intent;",
+                        &[JValue::Object(&k), JValue::Object(arr)],
+                    )?;
+                }
             }
             Pick::JoinOnce(package, link, device) => {
                 put_s(env, "kind", "joinonce")?;
