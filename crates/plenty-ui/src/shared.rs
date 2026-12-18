@@ -583,8 +583,10 @@ pub enum Tapped {
 }
 
 /// Privacy and security with the privacy round's sections: Going online's rows join the page's own Going online
-/// (taking the place of "This app doesn't go online"), the rest go before Our promise.
-fn with_privacy(mut page: Page, extra: Vec<Section>) -> Page {
+/// (taking the place of "This app doesn't go online"), the rest go before Our promise. Public (Plenty Core 0.33.0)
+/// for apps that build their own Privacy and security page (Recipes, Budget):
+/// `with_privacy(settings::privacy(…), privacy::sections(&privacy, &shared))`.
+pub fn with_privacy(mut page: Page, extra: Vec<Section>) -> Page {
     let online = crate::words::word("plenty_core_going_online").to_string();
     let none = crate::words::word("plenty_core_going_online_none").to_string();
     for sec in extra {

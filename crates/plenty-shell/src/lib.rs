@@ -76,6 +76,10 @@ pub mod lockscreen;
 /// Hiding sensitive screens while the screen is shared or recorded, tap protection, the private keyboard.
 pub mod shield;
 
+/// The privacy round in one call (Plenty Core 0.33.0): offline mode, a proxy or Tor, What this app sent, Is this app
+/// genuine?, Share privately and plain file names, the same in every app.
+pub mod privacy_round;
+
 /// Is this app genuine?: the app's signing certificates' digests.
 pub mod signer;
 

@@ -2910,11 +2910,13 @@ dependencies = [
  "plenty-audio",
  "plenty-backup",
  "plenty-crypto",
+ "plenty-privacy",
  "plenty-store",
  "plenty-sync",
  "plenty-ui",
  "serde",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
