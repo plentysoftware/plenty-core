@@ -20,6 +20,11 @@ PLENTY_SCREENS_ALSO: Settings rows the walk may not reach (it stops after fiftee
 opened from Settings before the walk, pictured at its top and again scrolled to its end, so the end of the page shows
 above the gesture bar (the sample's "Wallet pieces", Plenty Core's chooser screen).
 
+Since Plenty Core 0.33.0 (one Join Plenty Connect for every app, 18 Dec 2026): once per run, Settings › Plenty Connect
+› Join Plenty Connect is opened and must show Scan the QR code, Paste and Join together; on the emulator Scan must say
+why the camera first, and with the camera refused (or none) the page must say so with Paste still there, never
+Android's scanner error; then Back must leave it. In the walk, Join Plenty Connect is pictured and closed.
+
 Since Plenty Core 0.32.0 (the alignment findings, 17 Dec 2026):
 - A walk that ends before Settings' last row is a problem (it said "Problems: None" for walks that stopped early), and
   so is a Settings with Privacy and security or About that the walk never opened.
