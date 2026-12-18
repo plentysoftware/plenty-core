@@ -27,6 +27,8 @@ static DIR: OnceLock<PathBuf> = OnceLock::new();
 static PIECES: Mutex<Option<Pieces>> = Mutex::new(None);
 /// (Share privately, plain file names), as last applied: off until the app turns them on and applies its settings.
 static SWITCHES: Mutex<(bool, bool)> = Mutex::new((false, false));
+/// Lock exports and backups, as last applied (in an app that shows it).
+static LOCK_EXPORTS: Mutex<bool> = Mutex::new(false);
 
 /// The app's files folder (`phone.files()`, where What this app sent's list is kept) and the pieces it turns on
 /// (the same as its Settings' `Ctx` shows: [`online_pieces`] and its own).
@@ -57,6 +59,9 @@ pub fn apply(shared: &Shared) -> Option<String> {
             pieces.plain_names && shared.plain_names,
         );
     }
+    if let Ok(mut l) = LOCK_EXPORTS.lock() {
+        *l = pieces.lock_exports && shared.lock_exports;
+    }
     let problem = plenty_sync::outside::set(shared.offline, &shared.proxy)
         .err()
         .map(|e| e.to_string());
@@ -72,6 +77,43 @@ pub fn apply(shared: &Shared) -> Option<String> {
 /// (Share privately, plain file names), as last applied (both off in an app that doesn't show them).
 pub fn share_switches() -> (bool, bool) {
     SWITCHES.lock().map(|s| *s).unwrap_or((false, false))
+}
+
+/// Whether exports and backups are locked now (Lock exports and backups is on, in an app that shows it): ask for a
+/// password, then [`lock_file`].
+pub fn lock_exports() -> bool {
+    LOCK_EXPORTS.lock().map(|l| *l).unwrap_or(false)
+}
+
+/// Locks an export (Your data's Choose what to export, Export everything, a backup) with a password in the open age
+/// format, streamed: `file.zip` becomes `file.zip.age` beside it, and the unlocked one is removed. Gives the locked
+/// file; the problem in plain words when it couldn't (the unlocked one is then kept).
+pub fn lock_file(path: &Path, password: &str) -> Result<PathBuf, String> {
+    if password.is_empty() {
+        return Err(plenty_privacy::PrivacyError::NoPassword.to_string());
+    }
+    let name = plenty_privacy::lock::locked_name(&file_name(path));
+    let to = path.with_file_name(name);
+    let done = (|| -> Result<(), plenty_privacy::PrivacyError> {
+        let input = std::fs::File::open(path)?;
+        let output = std::fs::File::create(&to)?;
+        plenty_privacy::lock::lock(
+            password,
+            std::io::BufReader::new(input),
+            std::io::BufWriter::new(output),
+        )?;
+        Ok(())
+    })();
+    match done {
+        Ok(()) => {
+            let _ = std::fs::remove_file(path);
+            Ok(to)
+        }
+        Err(e) => {
+            let _ = std::fs::remove_file(&to);
+            Err(e.to_string())
+        }
+    }
 }
 
 /// What this app sent's Clear this list.
@@ -232,6 +274,24 @@ mod tests {
         assert_eq!(private.len(), 2);
         assert!(private.iter().all(|(p, _)| p.exists()));
         assert!(a.exists() && b.exists(), "the originals stay");
+    }
+
+    #[test]
+    fn an_export_locks_in_the_age_format() {
+        let dir = tempfile::tempdir().unwrap();
+        let f = dir.path().join("Plenty Notes.zip");
+        std::fs::write(&f, b"our things").unwrap();
+        assert!(lock_file(&f, "").is_err(), "no password");
+        assert!(f.exists());
+        let locked = lock_file(&f, "kettle reef harbour").unwrap();
+        assert_eq!(file_name(&locked), "Plenty Notes.zip.age");
+        assert!(!f.exists(), "the unlocked copy goes");
+        let bytes = std::fs::read(&locked).unwrap();
+        assert!(plenty_privacy::lock::is_locked(&bytes));
+        assert!(
+            !lock_exports(),
+            "off until an app that shows it turns it on"
+        );
     }
 
     #[test]

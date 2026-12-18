@@ -444,7 +444,11 @@ impl Nav {
                 }
                 about
             }
-            ids::YOUR_DATA => settings::your_data_offering(cx.your_data.clone(), cx.app.export),
+            ids::YOUR_DATA => crate::privacy::with_export_lock(
+                settings::your_data_offering(cx.your_data.clone(), cx.app.export),
+                &cx.privacy,
+                s.lock_exports,
+            ),
             "move" => {
                 settings::move_page_offering(name, cx.internet, cx.app.connect, cx.app.export)
             }
@@ -471,7 +475,10 @@ impl Nav {
             // Help with an app's own help page is a row with › whose page is a web address: it opens in the
             // browser (it opened a page that isn't there: the main page's rows under Help's icon; the Notes Pixel
             // check, 15 Dec 2026)
-            Row::Page { page, .. } if page.contains("://") => Tapped::Action("help".to_string()),
+            // and the app's own Help page (Plenty Core 0.33.0, crate::help::PAGE): the app shows HelpScreen
+            Row::Page { page, .. } if page.contains("://") || page == crate::help::PAGE => {
+                Tapped::Action("help".to_string())
+            }
             Row::Page { page, .. } => {
                 self.query.clear();
                 self.open(page);

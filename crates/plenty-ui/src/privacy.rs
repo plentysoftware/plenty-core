@@ -335,6 +335,39 @@ pub fn genuine_row(p: &Privacy) -> Option<Row> {
     })
 }
 
+/// Your data with the export lock (Plenty Core 0.33.0): in an app that turns on Lock exports and backups
+/// ([`Pieces::lock_exports`]), the same switch shows under Choose what to export too, where it's needed. When it's on,
+/// the app asks for a password (Plenty Core's `PasswordFields`) and locks the export in the open age format
+/// (`plenty_shell::privacy_round::lock_file`), which the free age tools open on any computer.
+///
+/// ```
+/// use plenty_ui::privacy::{with_export_lock, Pieces, Privacy};
+/// let page = plenty_ui::settings::your_data(vec![]);
+/// let before = page.sections[1].rows.len();
+/// let p = Privacy { pieces: Pieces { lock_exports: true, ..Pieces::default() }, ..Privacy::default() };
+/// assert_eq!(with_export_lock(page.clone(), &p, true).sections[1].rows.len(), before + 1);
+/// assert_eq!(with_export_lock(page, &Privacy::default(), true).sections[1].rows.len(), before);
+/// ```
+pub fn with_export_lock(mut page: Page, p: &Privacy, on: bool) -> Page {
+    if !p.pieces.lock_exports {
+        return page;
+    }
+    let export = w("plenty_data_export_label");
+    if let Some(sec) = page
+        .sections
+        .iter_mut()
+        .find(|s| s.label.as_deref() == Some(export.as_str()))
+    {
+        sec.rows.push(toggle(
+            "plenty_core_priv_lock_exports",
+            "plenty_core_priv_lock_exports_info",
+            "plenty_lock_exports",
+            on,
+        ));
+    }
+    page
+}
+
 #[cfg(test)]
 #[allow(clippy::indexing_slicing, clippy::unwrap_used, clippy::panic)]
 mod tests {
