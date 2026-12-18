@@ -2253,6 +2253,19 @@ pub fn interval_name(minutes: i64) -> String {
 /// The choices for how often to sync.
 pub const INTERVALS: &[i64] = &[15, 30, 60, 360, 720, 1440];
 
+/// Join Plenty Connect, opening the one join flow ([`crate::join_start`]; tapped, it's
+/// [`crate::shared::Tapped::Join`]).
+fn join_row() -> Row {
+    Row::Action {
+        title: w("plenty_core_join_connect"),
+        info: Some(w("plenty_core_join_where")),
+        id: crate::join_start::JOIN_ID,
+        value: None,
+        danger: false,
+        icon: Some("sync"),
+    }
+}
+
 /// The Plenty Connect page, the same in every app (the Kotlin `ConnectPage`).
 pub fn connect(c: &Connect) -> Page {
     let mut sections = Vec::new();
@@ -2287,21 +2300,18 @@ pub fn connect(c: &Connect) -> Page {
             ));
             sections.push(Section { label: None, rows });
         }
+        // one row, the one join flow (Plenty Core 0.33.0): it offers what's on the phone first, then Scan the QR
+        // code and Paste a join link together, so the words never promise a button that isn't there
         sections.push(Section {
-            label: c.welcome_back.as_ref().map(|_| w("plenty_connect_or_scan")),
+            label: c
+                .welcome_back
+                .as_ref()
+                .map(|_| w("plenty_core_join_another")),
             rows: vec![
                 Row::Note {
-                    text: w("plenty_connect_how"),
+                    text: w("plenty_core_join_settings_how"),
                 },
-                Row::Action {
-                    title: w("plenty_connect_scan"),
-                    info: Some(w("plenty_connect_scan_info")),
-                    id: "scan",
-                    value: None,
-                    danger: false,
-                    icon: None,
-                },
-                action("plenty_connect_paste", "paste", None),
+                join_row(),
             ],
         });
     } else {
@@ -2359,14 +2369,7 @@ pub fn connect(c: &Connect) -> Page {
                             &[c.server.as_deref().unwrap_or(word("plenty_connect"))],
                         ),
                     },
-                    Row::Action {
-                        title: w("plenty_connect_scan"),
-                        info: Some(w("plenty_connect_scan_info")),
-                        id: "scan",
-                        value: None,
-                        danger: false,
-                        icon: None,
-                    },
+                    join_row(),
                 ],
             });
         }
@@ -3102,11 +3105,46 @@ mod tests {
             welcome_back: Some(("Alice".into(), "Home".into())),
             ..connect_state(false)
         });
-        assert!(out
+        // not joined: one Join Plenty Connect, opening the one join flow, and no words about a button that isn't
+        // there (Plenty Core 0.33.0; the phone click-through found "with the button below" and no button)
+        for page in [&out, &connect(&connect_state(false))] {
+            let rows: Vec<&Row> = page.sections.iter().flat_map(|s| &s.rows).collect();
+            assert!(rows.iter().any(|r| matches!(
+                r,
+                Row::Action { id, title, .. }
+                    if *id == crate::join_start::JOIN_ID && title == word("plenty_core_join_connect")
+            )));
+            assert!(!rows.iter().any(|r| matches!(
+                r,
+                Row::Action {
+                    id: "scan" | "paste",
+                    ..
+                }
+            )));
+            for r in &rows {
+                if let Row::Note { text } = r {
+                    assert!(!text.contains("button below"), "{text}");
+                }
+            }
+            assert_eq!(
+                crate::shared::Nav::default().tap(
+                    rows.iter()
+                        .find(|r| matches!(r, Row::Action { id, .. } if *id == crate::join_start::JOIN_ID))
+                        .unwrap()
+                ),
+                crate::shared::Tapped::Join
+            );
+        }
+        // joined, but it must join again: the same row
+        let again = connect(&Connect {
+            needs_rejoin: true,
+            ..connect_state(true)
+        });
+        assert!(again
             .sections
             .iter()
             .flat_map(|s| &s.rows)
-            .any(|r| r.title() == word("plenty_connect_scan")));
+            .any(|r| matches!(r, Row::Action { id, .. } if *id == crate::join_start::JOIN_ID)));
         for page in [p, failed, out] {
             for r in page.sections.iter().flat_map(|s| &s.rows) {
                 let s = r.shown_row();

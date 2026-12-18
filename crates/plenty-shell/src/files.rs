@@ -30,6 +30,11 @@ pub enum Pick {
     /// A QR code, through the camera (joining Plenty Connect, pairing, Move): the words shown over the camera. The
     /// answer is the code's text.
     Code(String),
+    /// A QR code for Join Plenty Connect (Plenty Core 0.33.0): as [`Pick::Code`], but the shell checks the camera
+    /// first, so Android's scanner error never shows: no camera answers `nocamera`, the camera refused `refused`,
+    /// backed out `cancel`, and a code `read`, a new line, then its text. Read it with [`crate::scan::Qr::from_answer`].
+    /// (`Code` and `Barcode` also check now, and answer nothing when the camera can't be used.)
+    Qr(String),
     /// Any barcode, through the camera (Plenty Wallet's Scan the barcode): every format the scanner reads, with the
     /// words shown over the camera. The answer is the format, a new line, and the text: read it with
     /// [`crate::scan::Scanned::from_answer`].
@@ -131,6 +136,10 @@ pub fn pick(
             }
             Pick::Barcode(prompt) => {
                 put_s(env, "kind", "barcode")?;
+                put_s(env, "prompt", prompt)?;
+            }
+            Pick::Qr(prompt) => {
+                put_s(env, "kind", "qr")?;
                 put_s(env, "prompt", prompt)?;
             }
             Pick::Unlock(title, subtitle) => {

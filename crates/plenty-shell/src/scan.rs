@@ -50,10 +50,60 @@ impl Scanned {
     }
 }
 
+/// What the join scanner ([`crate::files::Pick::Qr`]) answered (Plenty Core 0.33.0).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Qr {
+    /// The code's text, exactly as read.
+    Read(String),
+    /// The person backed out.
+    Cancelled,
+    /// The camera wasn't allowed (now, or for good).
+    Refused,
+    /// This device has no camera.
+    NoCamera,
+}
+
+impl Qr {
+    /// Reads the shell's answer: `read`, a new line and the text; `cancel`; `refused`; `nocamera`. Nothing, or
+    /// anything else, is a back-out.
+    ///
+    /// ```
+    /// use plenty_shell::scan::Qr;
+    /// assert_eq!(Qr::from_answer(Some("read\nplentyconnect://join?x")), Qr::Read("plentyconnect://join?x".into()));
+    /// assert_eq!(Qr::from_answer(Some("refused")), Qr::Refused);
+    /// assert_eq!(Qr::from_answer(None), Qr::Cancelled);
+    /// ```
+    pub fn from_answer(answer: Option<&str>) -> Qr {
+        match answer {
+            Some("refused") => Qr::Refused,
+            Some("nocamera") => Qr::NoCamera,
+            Some(a) => match a.split_once('\n') {
+                Some(("read", text)) if !text.is_empty() => Qr::Read(text.to_string()),
+                _ => Qr::Cancelled,
+            },
+            None => Qr::Cancelled,
+        }
+    }
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_join_scanner_answers_as_the_java_writes_them() {
+        assert_eq!(
+            Qr::from_answer(Some("read\nplentyconnect://join?s=a\nmore")),
+            Qr::Read("plentyconnect://join?s=a\nmore".into())
+        );
+        assert_eq!(Qr::from_answer(Some("cancel")), Qr::Cancelled);
+        assert_eq!(Qr::from_answer(Some("refused")), Qr::Refused);
+        assert_eq!(Qr::from_answer(Some("nocamera")), Qr::NoCamera);
+        assert_eq!(Qr::from_answer(Some("read\n")), Qr::Cancelled);
+        assert_eq!(Qr::from_answer(Some("something else")), Qr::Cancelled);
+        assert_eq!(Qr::from_answer(None), Qr::Cancelled);
+    }
 
     #[test]
     fn answers_read_as_the_java_writes_them() {

@@ -125,6 +125,36 @@ impl JoinLink {
             fingerprint,
         })
     }
+
+    /// Reads a join link however it came (Plenty Core 0.33.0, the one Join Plenty Connect flow): a QR code's text
+    /// exactly as scanned, or a paste, which may carry more round it ("Join my server: plentyconnect://join?…",
+    /// the link in quotes or angle brackets, spaces or a new line at either end). Both give the same join, or `None`
+    /// when there's no join link in it.
+    ///
+    /// ```
+    /// use plenty_sync::link::JoinLink;
+    /// let scanned = "plentyconnect://join?s=srv_AAAAAAAAAAAAAAAA&c=ABCDEFGHIJKLMNOP&h=http%3A%2F%2F192.168.1.20%3A8787";
+    /// let pasted = format!("Join our server:\n<{scanned}>.\n");
+    /// assert_eq!(JoinLink::read(scanned), JoinLink::read(&pasted));
+    /// assert!(JoinLink::read(scanned).is_some());
+    /// assert!(JoinLink::read("https://example.com").is_none());
+    /// ```
+    pub fn read(text: &str) -> Option<JoinLink> {
+        if let Some(l) = JoinLink::parse(text) {
+            return Some(l);
+        }
+        // the first word that starts as a join link does, cut from whatever is round it
+        let lower = text.to_ascii_lowercase();
+        let at = lower.find("plentyconnect://")?;
+        let rest = text.get(at..)?;
+        let end = rest
+            .find(|c: char| c.is_whitespace() || c.is_control() || "\"'<>`".contains(c))
+            .unwrap_or(rest.len());
+        let word = rest.get(..end)?;
+        // a sentence's full stop or comma after the link isn't part of it
+        let word = word.trim_end_matches(['.', ',', ';', ')', ']', '!', '?']);
+        JoinLink::parse(word)
+    }
 }
 
 /// Phones only use http:// at home; away from home is always https://.
@@ -207,5 +237,40 @@ mod tests {
         ))
         .unwrap();
         assert!(bad_k.fingerprint.is_none());
+    }
+
+    #[test]
+    fn a_scanned_code_and_a_pasted_link_join_the_same() {
+        let scanned = format!(
+            "plentyconnect://join?s={S}&c=ABCDEFGHIJKLMNOP&k={}&h=http%3A%2F%2F192.168.1.20%3A8787&a=https%3A%2F%2Fx.example",
+            "A".repeat(43)
+        );
+        let from_scan = JoinLink::read(&scanned).unwrap();
+        for pasted in [
+            scanned.clone(),
+            format!("  {scanned}\n"),
+            format!("\"{scanned}\""),
+            format!("<{scanned}>"),
+            format!("Join our Plenty Connect: {scanned}. See you there!"),
+            format!("Here it is,\n{scanned}\nthanks"),
+            scanned.replacen("plentyconnect://", "PlentyConnect://", 1),
+        ] {
+            assert_eq!(
+                JoinLink::read(&pasted).as_ref(),
+                Some(&from_scan),
+                "{pasted}"
+            );
+        }
+        // nothing that isn't a join link, even when it starts like one
+        for bad in [
+            "",
+            "   ",
+            "https://x.example/join?s=srv_AAAAAAAAAAAAAAAA&c=ABCDEFGHIJKLMNOP",
+            "plentyconnect://join?s=srv_AAAAAAAAAAAAAAAA",
+            "plentyconnect://",
+            "see plentyconnect:// later",
+        ] {
+            assert!(JoinLink::read(bad).is_none(), "{bad}");
+        }
     }
 }

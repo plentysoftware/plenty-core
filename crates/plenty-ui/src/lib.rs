@@ -29,6 +29,7 @@ pub mod frames;
 pub mod glue;
 pub mod icons;
 pub mod join;
+pub mod join_start;
 pub mod keypad;
 pub mod list_pick;
 pub mod lock;

@@ -234,7 +234,8 @@ pub fn screen(all: &[Step], i: usize, app: &str, here: Option<&JoinedHere>) -> S
             title: w("plenty_welcome_join_title"),
             body: w("plenty_welcome_join_body"),
             main: w("plenty_welcome_join_no"),
-            second: w("plenty_welcome_join_yes"),
+            // the one join flow opens (Scan the QR code and Paste a join link together; Plenty Core 0.33.0)
+            second: w("plenty_core_join_connect"),
             ..base
         },
     }

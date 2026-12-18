@@ -17,6 +17,8 @@ serde_json = "1"
 plenty-crypto = { path = "../plenty-crypto" }
 plenty-sync = { path = "../plenty-sync" }
 plenty-store = { path = "../plenty-store" }
+# Join Plenty Connect's rules and words (`join::ShellJoin` is its `Host` on Android)
+plenty-ui = { path = "../plenty-ui" }
 jni = "0.21"
 android-activity = { version = "0.6", features = ["native-activity"] }
 # AAudio for playing and the NDK's codecs (recorder-core); API 26, the family's oldest Android

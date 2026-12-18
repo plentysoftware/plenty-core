@@ -38,16 +38,20 @@ public final class PlentyPick extends Activity {
         if (saved != null) return; // the picker is already open (the screen turned)
         String mime = in.getStringExtra("mime");
         Intent i;
-        if ("code".equals(kind)) {
-            // as the Kotlin apps scan: QR codes only, the app's prompt, no beep, any way up
-            ScanOptions o = new ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                .setPrompt(in.getStringExtra("prompt")).setBeepEnabled(false).setOrientationLocked(false);
-            i = o.createScanIntent(this);
-        } else if ("barcode".equals(kind)) {
-            // any barcode (Plenty Wallet): every format the scanner reads, as Wallet 0.20.4 scanned
-            ScanOptions o = new ScanOptions().setPrompt(in.getStringExtra("prompt")).setBeepEnabled(false)
-                .setOrientationLocked(false);
-            i = o.createScanIntent(this);
+        if (scanning()) {
+            // the camera is checked here, before the scanner opens, so its own "Barcode Scanner: Sorry, the Android
+            // camera encountered a problem" never shows (the phone click-through, 18 Dec 2026): no camera, or the
+            // camera refused, is answered straight back, and the app's page says so with Paste still there
+            if (!getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)) {
+                answer("qr".equals(kind) ? "nocamera" : null);
+                return;
+            }
+            if (checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                // Android's own question; the answer comes to onRequestPermissionsResult
+                requestPermissions(new String[] {android.Manifest.permission.CAMERA}, 2);
+                return;
+            }
+            i = scanIntent();
         } else if ("unlock".equals(kind)) {
             // unlocking one thing on Android 8 and 9: the phone's own confirm-your-PIN screen
             android.app.KeyguardManager km = getSystemService(android.app.KeyguardManager.class);
@@ -121,9 +125,49 @@ public final class PlentyPick extends Activity {
         }
     }
 
+    /** Whether this pick is the camera's scanner (a QR code, any barcode, or Join Plenty Connect's QR code). */
+    private boolean scanning() {
+        return "code".equals(kind) || "barcode".equals(kind) || "qr".equals(kind);
+    }
+
+    /** The scanner, as the Kotlin apps scan: the app's prompt over the camera, no beep, any way up. */
+    private Intent scanIntent() {
+        ScanOptions o = new ScanOptions().setPrompt(getIntent().getStringExtra("prompt")).setBeepEnabled(false)
+            .setOrientationLocked(false);
+        // QR codes only, except "barcode" (Plenty Wallet): every format the scanner reads, as Wallet 0.20.4 scanned
+        if (!"barcode".equals(kind)) o.setDesiredBarcodeFormats(ScanOptions.QR_CODE);
+        return o.createScanIntent(this);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code != 2 || !scanning()) return;
+        boolean allowed = results != null && results.length > 0
+            && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        if (!allowed) {
+            // refused (or Android didn't ask, after "Don't allow" twice): said plainly by the app, never as a
+            // camera problem
+            answer("qr".equals(kind) ? "refused" : null);
+            return;
+        }
+        try {
+            startActivityForResult(scanIntent(), 1);
+        } catch (Throwable t) {
+            answer("qr".equals(kind) ? "nocamera" : null);
+        }
+    }
+
     @Override
     protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
+        if ("qr".equals(kind)) {
+            // read, a new line, then the code's text; cancel when the person backed out
+            // (plenty_shell::scan::Qr::from_answer)
+            String text = ScanIntentResult.parseActivityResult(result, data).getContents();
+            answer(text == null || text.isEmpty() ? "cancel" : "read\n" + text);
+            return;
+        }
         if ("code".equals(kind)) {
             answer(ScanIntentResult.parseActivityResult(result, data).getContents());
             return;
