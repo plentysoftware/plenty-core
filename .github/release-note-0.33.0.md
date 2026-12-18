@@ -63,6 +63,7 @@
 18. **Talk**: the phone and texting roles come from RoleManager (PR #16), with `talk-core`'s `notify::show_with_reply`, `telecom::act("silence")`, `telecom::fetch_voicemail` and `widget::opened_stream`.
 19. **Settings keeps its place**: nothing to do. Back returns to a Settings page where it was scrolled to.
 20. **Back to the app's own colours**: nothing to do. Core answers it as a `Tapped::Set`, which every app already saves and applies. Talk's went unanswered before.
+21. **Android Auto's typed search** (Music): the shell's media service (`PlentyPlaying`) is androidx's `MediaBrowserServiceCompat` now (`androidx.media:media:1.7.0`, as the Kotlin Plenty Music), so the car's keyboard search reaches the app as `playing::Event::Find(query)`: answer it with items, as for `Browse`. The session stays Android's own, under androidx's token. Browsing, playing, the buttons and "Hey Google, play …" (`Event::Search`) are unchanged. Nothing to do but answer `Find`; Music's subclass and manifest stay as they are.
 
 **By app** (what's there today, from each app's `crates/app/src/`):
 
