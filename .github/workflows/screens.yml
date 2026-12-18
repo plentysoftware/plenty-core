@@ -5,6 +5,15 @@ name: Screens
 # screenshots are kept as the run's "screens" download.
 on:
   workflow_dispatch:
+    inputs:
+      selftest:
+        # the check's own self-test (Plenty Core 0.33.0, every problem in one run): the sample built with its
+        # `selftest` rows (never in a release), which leave the app on purpose, and screens.py run with
+        # PLENTY_SCREENS_SELFTEST=1, on the normal screen only: green only when the walk lists each planted problem
+        # as PROBLEM, comes back after each and walks every later row
+        description: The screens check's self-test (planted problems; normal screen only)
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -21,7 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         # small-phone+large-text: both at once, where Wallet's Looks check found rows drawn over each other (17 Dec 2026)
-        variant: [normal, large-text, small-phone, small-phone+large-text, tablet, sideways, dark]
+        variant: ${{ fromJSON(inputs.selftest && '["normal"]' || '["normal", "large-text", "small-phone", "small-phone+large-text", "tablet", "sideways", "dark"]') }}
     runs-on: ubuntu-latest
     # the whole of the sample's long Settings is walked now (0.32.0: walks that stopped early are problems), which
     # takes the walk to about two hours (the normal screen took 118 minutes, 17 Dec 2026)
@@ -66,7 +75,8 @@ jobs:
           # Android 8 (26) as the apps: ndk-sys links AAudio, which the NDK has only from 26 (cargo-ndk's own lower
           # default stopped the link at -laaudio). whisper.cpp is C++, so libc++_shared.so goes in the APK too, as in
           # Plenty Voice Recorder and Plenty Talk (without it Talk crashed on start)
-          cargo ndk --platform 26 -t x86_64 --link-libcxx-shared -o jniLibs build --release
+          # the self-test's rows only in the self-test run (the `selftest` feature: never in a release)
+          cargo ndk --platform 26 -t x86_64 --link-libcxx-shared -o jniLibs build --release ${{ inputs.selftest && '--features selftest' || '' }}
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -87,10 +97,10 @@ jobs:
           script: |
             adb install -r samples/android-sample/app/build/outputs/apk/release/app-release.apk
             adb shell settings put secure immersive_mode_confirmations confirmed
-            PLENTY_SCREEN_VARIANTS=${{ matrix.variant }} PLENTY_SCREENS_ALSO="Wallet pieces" python3 tools/screens.py org.plentysoftware.sample screens-out
+            PLENTY_SCREENS_SELFTEST=${{ inputs.selftest && '1' || '0' }} PLENTY_SCREEN_VARIANTS=${{ matrix.variant }} PLENTY_SCREENS_ALSO="Wallet pieces" python3 -u tools/screens.py org.plentysoftware.sample screens-out
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screens-${{ matrix.variant }}
+          name: screens-${{ inputs.selftest && 'selftest-' || '' }}${{ matrix.variant }}
           path: screens-out

@@ -222,6 +222,8 @@ impl State {
                 true,
                 false,
             ),
+            #[cfg(feature = "selftest")]
+            SELFTEST_PAGE => selftest_page(),
             _ => {
                 // the sample's own checks (a test bench only: no app has this)
                 let mut p = settings::main(&app);
@@ -400,6 +402,9 @@ impl State {
                         },
                     ],
                 });
+                if let Some(checks) = p.sections.last_mut() {
+                    selftest_rows(&mut checks.rows);
+                }
                 p
             }
         }
@@ -456,5 +461,66 @@ impl State {
 
     pub fn kind_of(&self, s: usize, r: usize) -> Option<Kind> {
         self.row(s, r).map(|x| x.shown_row().kind)
+    }
+}
+
+/// The screens check's self-test (`selftest` feature only: Screens' self-test run builds it, never a release): Settings
+/// › Sample checks starts with a row that opens Android's settings and closes the sample, so the walk loses its place
+/// on Settings itself, and Recovery self-test, a page with a button with no words, a second such row, and a row after
+/// them. tools/screens.py with PLENTY_SCREENS_SELFTEST=1 passes only when it lists the three planted problems, comes
+/// back after both rows and walks the rest (Plenty Core 0.33.0: every problem in one run).
+#[cfg(feature = "selftest")]
+pub const SELFTEST_PAGE: &str = "selftest";
+
+#[cfg(feature = "selftest")]
+fn selftest_rows(rows: &mut Vec<Row>) {
+    rows.insert(
+        0,
+        Row::Action {
+            title: "Self-test: open Android's settings and stay away".into(),
+            info: None,
+            id: "selftest_away",
+            value: None,
+            danger: false,
+            icon: None,
+        },
+    );
+    rows.insert(
+        1,
+        Row::Page {
+            title: "Recovery self-test".into(),
+            icon: "help",
+            page: SELFTEST_PAGE.into(),
+            summary: None,
+        },
+    );
+}
+
+#[cfg(not(feature = "selftest"))]
+fn selftest_rows(_rows: &mut Vec<Row>) {}
+
+#[cfg(feature = "selftest")]
+fn selftest_page() -> Page {
+    let action = |title: &str, id: &'static str| Row::Action {
+        title: title.into(),
+        info: None,
+        id,
+        value: None,
+        danger: false,
+        icon: None,
+    };
+    Page {
+        id: SELFTEST_PAGE.into(),
+        title: "Recovery self-test".into(),
+        description: "Rows the screens check must get past".into(),
+        sections: vec![settings::Section {
+            label: None,
+            rows: vec![
+                // no words: a screen reader can't name it (a planted problem)
+                action("", "selftest_nameless"),
+                action("Self-test: stay away from this page too", "selftest_away"),
+                action("Self-test: the row after", "selftest_after"),
+            ],
+        }],
     }
 }
