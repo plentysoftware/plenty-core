@@ -281,6 +281,7 @@ pub fn open_answer(json: &str) -> Result<i32, Problem> {
 }
 
 /// The shell's answer to a change (copy, make, delete, rename): done, or the problem.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 fn done(word: &str) -> Result<(), Problem> {
     if word.is_empty() {
         Ok(())
