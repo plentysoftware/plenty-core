@@ -295,7 +295,8 @@ mod android {
         jcall::run(phone, TELECOM, "openDefaultApps", true, &[])
     }
 
-    /// Places a call on a SIM (its account id, or "" for the phone's choice). False when it couldn't.
+    /// Places a call on a SIM (its account id, or "" for the phone's choice). False when it couldn't. `number`
+    /// "voicemail:" calls the phone's own voicemail, its number found by Android (the carrier may not tell apps).
     pub fn place_call(phone: &Phone, number: &str, sim: &str) -> bool {
         jcall::yes(
             phone,
