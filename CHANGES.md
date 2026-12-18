@@ -2,7 +2,34 @@
 
 Every Plenty Core release, newest first, with what changed and the code changes an app makes when it moves past that release; an app on an older Core reads every section above its own version.
 
-## 0.33.0 (not released yet)
+## 0.33.0 (18 December 2026)
+
+One release for 0.32.0's alignment Core, Join Plenty Connect, and every piece the apps need for their 0.22.0 features (0.32.0 was never released on its own; its section below still says what it brought). Release note: `.github/release-note.md` (and `.github/release-note-0.33.0.md`, the apps' list).
+
+The pieces for 0.22.0 (Declan, 18 Dec: "you want to add all features straight away"); each app's part is in the release note's "What each app must do":
+
+- `plenty_shell::files::Pick::Images(most)`: several photos at once through Android's photo picker.
+- Pick-for-result between Plenty apps (`Pick::Family`, `apps::answer`, `apps::can_answer`); a ring's sound handed to another app (`alarm::Ring::hand_over`, `HandOver::plenty_music`, `from_sound`, `ring::hand_over`), the alarm sound after 15 seconds if it hasn't started, a snooze pausing it: Plenty Clock waking you to Plenty Music.
+- `camera::Mic`, `Mic::offered`, `camera::record_with`, `Event::VideoMicMissing`: the camera's microphone.
+- `plenty_shell::smb` (and the shell's new `android-smb` library, smbj 0.13.0): one SMB 2 and 3 client for Files and Music.
+- `widget::request_tile`, `TileAnswer`: asking Android to add the Quick Settings tile.
+- `plenty_codes::draw::words_under`: a barcode picture's number printed under it.
+- `apps::open`: another app by its package, its F-Droid or plentysoftware.org page when it isn't installed; every Plenty app and F-Droid in the shell's `<queries>`.
+- `FormScreen` keeps the field being typed in and Save above the keyboard (`PlentyFieldFocus`).
+- `ListDetail`, `ListPane`, `DetailPane` and `plenty_ui::list_detail`: two columns on a tablet or sideways.
+- `plenty_sync::download`: a download that carries on where it stopped (country maps).
+- `plenty_sync::people_photos`: the household's people photos from Plenty Connect.
+- `nearby::send_text`, `nearby::receive_text`: words to a phone nearby, no server.
+- `plenty_shell::privacy_round`: the privacy round in one call; `files::share_files` and `share_file` do Share privately and plain names themselves; `plenty_ui::shared::with_privacy` public.
+- Your data's export lock in the age format (`privacy::with_export_lock`, `privacy_round::lock_exports`, `lock_file`).
+- Dialogs: `SendOnceDialog` with one button, `TextBox` `takes-focus`, `ChoiceDialog` (one tap), `TagPicker`'s Enter, `SettingsPage` `tab`, the switcher's "<mode>. Change".
+- `HelpScreen`, `plenty_ui::help`, `FeedbackScreen`, `feedback::Form`, `Do::Help`, `Do::Feedback`: the app's own Help page and Send feedback's form.
+- `lockscreen::LockScreen`, `set_lock_screen`: lock-screen words for notifications.
+- Talk's `talk-core`: the phone and texting roles from RoleManager, `notify::show_with_reply`, `telecom::act("silence")`, `telecom::fetch_voicemail`, `widget::opened_stream`.
+- `SettingsPage` keeps each page's scroll place for Back; Back to the app's own colours answered by Core (`Tapped::Set(RESET_COLOURS)`).
+- `PlentyPlaying` is androidx's `MediaBrowserServiceCompat`: Android Auto's typed search reaches the app (`Event::Find`).
+- The sample's Settings › Sample checks › Core 0.33.0 pieces tries each one.
+- **Apps change:** the compiler asks for `Do::Help` and `Do::Feedback` where an app matches `actions::Do`.
 
 Join Plenty Connect, one way for every app (Declan, 18 December 2026; the phone click-through found paste only, scan only with Android's false camera error, or no Join at all). Release note: `.github/release-note-0.33.0.md`.
 
@@ -17,7 +44,7 @@ Join Plenty Connect, one way for every app (Declan, 18 December 2026; the phone 
 - **Apps change:** delete the app's own join: paste dialogs (`open_link_dialog`, `link_done`), `"paste"`, `"scan"` and `"connect_scan"` for joining, `Pick::Code` for joining, the own "Use Plenty Connect?" (`use_connect`, `uc-yes`, `uc-no`), and `.retain(… id: "scan" …)`. By app: the release note.
 - **Apps change:** Little Joey's first-run "Plenty Connect" radio opens `open_join`; Talk's first open opens `open_join`, not Settings › Plenty Connect. Calculator and Camera: nothing (they don't sync).
 
-## 0.32.0 (18 December 2026)
+## 0.32.0 (18 December 2026; never released on its own: it came out in 0.33.0)
 
 The alignment Core: what the alignment round found broken or rough in more than one app. Every app moves to it from whichever Core it's on and is released as 0.22.0. Scope: the inbox's `20261218 Plenty Core 0.32.0 scope 1.1.0`.
 
