@@ -595,7 +595,7 @@ macro_rules! join_glue {
                     let weak = w.as_weak();
                     host.scan(
                         $crate::words::word("plenty_scan_join_prompt").to_string(),
-                        Box::new(move |s| {
+                        Box::new(move |s: $crate::join_start::Scanned| {
                             let _ = slint::invoke_from_event_loop(move || {
                                 if let Some(w) = weak.upgrade() {
                                     if let Some(next) = plenty_join_with(|f| f.scanned(s)) {
