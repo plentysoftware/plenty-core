@@ -1866,7 +1866,8 @@ export component JoinStart inherits Rectangle {
         second-pressed => { PlentyJoin.tapped("use_no"); }
     }
     if PlentyJoin.page != 0: VerticalLayout {
-        padding-bottom: PlentyTheme.inset-bottom;
+        // above the on-screen keyboard while the link is typed, so the box and Join stay in view
+        padding-bottom: max(PlentyTheme.inset-bottom, PlentyTheme.keyboard);
         TopBar { title: PlentyJoin.bar; back: true; go-back => { PlentyJoin.tapped("back"); } }
         ScrollView {
             vertical-stretch: 1;
@@ -1885,21 +1886,29 @@ export component JoinStart inherits Rectangle {
                         if PlentyJoin.camera-line != "": Text { text: PlentyJoin.camera-line; color: PlentyTheme.text; font-size: 1.071rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: assertive; }
                     }
                 }
-                Card {
-                    VerticalLayout {
-                        padding: 20px;
-                        spacing: 10px;
-                        Text { text: PlentyJoin.paste-label; color: PlentyTheme.text; font-size: 1.214rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; }
-                        HorizontalLayout {
-                            spacing: 10px;
-                            TextBox { hint: PlentyJoin.paste-hint; text <=> PlentyJoin.text; horizontal-stretch: 1; edited(t) => { PlentyJoin.edited(t); } accepted(t) => { PlentyJoin.tapped("join"); } }
-                            Button { label: PlentyJoin.paste; tonal: true; clicked => { PlentyJoin.tapped("paste"); } }
-                        }
-                        if PlentyJoin.problem != "": Text { text: PlentyJoin.problem; color: PlentyTheme.danger; font-size: 1.0rem; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: assertive; }
-                        Button { label: PlentyJoin.join; main: true; clicked => { PlentyJoin.tapped("join"); } }
-                    }
-                }
                 Text { text: PlentyJoin.where-from; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            }
+        }
+        // Paste a join link and Join, pinned under the page so they're always on screen, at large text and
+        // sideways too (the screens check, 18 Dec 2026: below the fold, they weren't reachable)
+        Rectangle {
+            vertical-stretch: 0;
+            background: PlentyTheme.card;
+            border-top-left-radius: PlentyTheme.card-corner;
+            border-top-right-radius: PlentyTheme.card-corner;
+            VerticalLayout {
+                padding: PlentyTheme.gap;
+                padding-left: 20px;
+                padding-right: 20px;
+                spacing: 8px;
+                Text { text: PlentyJoin.paste-label; color: PlentyTheme.text; font-size: 1.071rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                HorizontalLayout {
+                    spacing: 10px;
+                    TextBox { hint: PlentyJoin.paste-hint; text <=> PlentyJoin.text; horizontal-stretch: 1; edited(t) => { PlentyJoin.edited(t); } accepted(t) => { PlentyJoin.tapped("join"); } }
+                    Button { label: PlentyJoin.paste; tonal: true; clicked => { PlentyJoin.tapped("paste"); } }
+                }
+                if PlentyJoin.problem != "": Text { text: PlentyJoin.problem; color: PlentyTheme.danger; font-size: 1.0rem; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: assertive; }
+                Button { label: PlentyJoin.join; main: true; clicked => { PlentyJoin.tapped("join"); } }
             }
         }
     }
