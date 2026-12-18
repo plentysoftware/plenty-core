@@ -3484,11 +3484,14 @@ export component ListPane inherits Rectangle {
     in property <bool> wide;
     in property <bool> showing;
     in property <length> list-width: 360px;
+    // the ListDetail's own size (a component can't read its parent's): `ld.width`, `ld.height`
+    in property <length> full-width;
+    in property <length> full-height;
     out property <bool> shown: root.wide || !root.showing;
     x: 0px;
     y: 0px;
-    width: root.wide ? root.list-width : (root.showing ? 0px : parent.width);
-    height: parent.height;
+    width: root.wide ? root.list-width : (root.showing ? 0px : root.full-width);
+    height: root.full-height;
     clip: true;
     visible: root.shown;
     @children
@@ -3501,11 +3504,14 @@ export component DetailPane inherits Rectangle {
     in property <bool> showing;
     in property <length> list-width: 360px;
     in property <string> empty;
+    // the ListDetail's own size: `ld.width`, `ld.height`
+    in property <length> full-width;
+    in property <length> full-height;
     out property <bool> shown: root.wide || root.showing;
     x: root.wide ? root.list-width : 0px;
     y: 0px;
-    width: root.shown ? parent.width - self.x : 0px;
-    height: parent.height;
+    width: root.shown ? root.full-width - self.x : 0px;
+    height: root.full-height;
     clip: true;
     visible: root.shown;
     background: PlentyTheme.page;
