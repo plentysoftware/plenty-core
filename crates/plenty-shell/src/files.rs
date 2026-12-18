@@ -99,6 +99,25 @@ type Answer = Box<dyn FnOnce(Option<String>) + Send>;
 static WAITING: Mutex<Vec<(i32, Answer)>> = Mutex::new(Vec::new());
 static NEXT: AtomicI32 = AtomicI32::new(1);
 
+/// Waits for an answer that comes back through `PlentyPick`'s answer without a picker (the Quick Settings tile's
+/// question): the request's number for the Java, and `then` for its answer.
+pub(crate) fn waiting(then: impl FnOnce(Option<String>) + Send + 'static) -> i32 {
+    let request = NEXT.fetch_add(1, Ordering::Relaxed);
+    WAITING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push((request, Box::new(then)));
+    request
+}
+
+/// Stops waiting for `request` (the Java couldn't be asked).
+pub(crate) fn forget(request: i32) {
+    WAITING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|(r, _)| *r != request);
+}
+
 /// Opens Android's picker (or the camera); `then` gets the address picked (a `content://` address) or the code's
 /// text, or `None` when the person backed out. Needs the app open. `then` runs on Android's main thread: hand anything
 /// for the screen to the screen's own.

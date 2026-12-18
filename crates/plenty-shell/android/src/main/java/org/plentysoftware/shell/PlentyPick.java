@@ -336,6 +336,16 @@ public final class PlentyPick extends Activity {
         }
     }
 
+    /** An answer that came another way (the Quick Settings tile's question, PlentyTile.requestAdd) to the Rust that
+     *  waits for it, as a pick's. */
+    static void deliver(int request, String answer) {
+        try {
+            picked(request, answer);
+        } catch (Throwable t) {
+            Log.w("PlentyPick", "the answer couldn't reach Rust", t);
+        }
+    }
+
     private void answer(String uri) {
         try {
             picked(request, uri);
