@@ -101,6 +101,22 @@ public final class PlentyPick extends Activity {
             } else {
                 i = new Intent(Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
             }
+        } else if ("images".equals(kind)) {
+            // several photos at once through Android's photo picker (Plenty Notes' pictures, Plenty Plants' Your
+            // photos), up to "most" and never more than the picker allows; older phones get the gallery's own pick,
+            // asked for several (a gallery that can't gives one)
+            boolean picker = android.os.Build.VERSION.SDK_INT >= 33
+                || (android.os.Build.VERSION.SDK_INT >= 30
+                    && android.os.ext.SdkExtensions.getExtensionVersion(android.os.Build.VERSION_CODES.R) >= 2);
+            if (picker) {
+                int most = Math.max(2, Math.min(in.getIntExtra("most", 20),
+                    android.provider.MediaStore.getPickImagesMaxLimit()));
+                i = new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).setType("image/*")
+                    .putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX, most);
+            } else {
+                i = new Intent(Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            }
         } else if ("openmany".equals(kind)) {
             // one or several files at once (Plenty Warranty's Choose a file)
             i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -214,7 +230,7 @@ public final class PlentyPick extends Activity {
             answer(picked == null ? null : picked + "\n" + soundTitle(picked));
             return;
         }
-        if ("openmany".equals(kind)) {
+        if ("openmany".equals(kind) || "images".equals(kind)) {
             // each address on its own line; one file picked comes as data.getData(), several as the clip
             StringBuilder all = new StringBuilder();
             if (result == RESULT_OK && data != null) {

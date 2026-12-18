@@ -56,6 +56,11 @@ pub enum Pick {
     /// the answer is that file's path (read it, then let it go). The app asks for the camera permission first:
     /// Android refuses the camera app to an app that declares the permission without having it.
     Photo,
+    /// Several photos at once through Android's photo picker (Plenty Core 0.33.0: Plenty Notes' pictures, Plenty
+    /// Plants' Your photos), at most this many (the picker's own limit is the ceiling; at least two). Images only,
+    /// never the file picker. The answer is their addresses, one to a line: read it with [`many`]. Older phones
+    /// without the photo picker get the gallery's own pick, which may give only one.
+    Images(u32),
     /// Several files to open at once, of this kind (branch `warranty-core`: Warranty's Choose a file, one or
     /// several). The answer is their addresses, one to a line: read it with [`many`].
     OpenMany(String),
@@ -161,6 +166,19 @@ pub fn pick(
             Pick::SoundFile => put_s(env, "kind", "soundfile")?,
             Pick::Photo => put_s(env, "kind", "photo")?,
             Pick::Image => put_s(env, "kind", "image")?,
+            Pick::Images(most) => {
+                put_s(env, "kind", "images")?;
+                let k = env.new_string("most")?;
+                env.call_method(
+                    &i,
+                    "putExtra",
+                    "(Ljava/lang/String;I)Landroid/content/Intent;",
+                    &[
+                        JValue::Object(&k),
+                        JValue::Int(i32::try_from(*most).unwrap_or(i32::MAX)),
+                    ],
+                )?;
+            }
             Pick::OpenMany(mime) => {
                 put_s(env, "kind", "openmany")?;
                 put_s(env, "mime", mime)?;
