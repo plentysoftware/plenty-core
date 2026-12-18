@@ -839,14 +839,100 @@ public final class PlentyCamera {
      * sound and tells "video-no-sound"; if the microphone fails while filming, "video-sound-failed". Opened for
      * time-lapse, it makes the time-lapse instead (never with sound); opened for slow motion, slow motion.
      */
-    @SuppressLint("MissingPermission")
     public static void record(Activity a, String name, String path, boolean sound) {
+        record(a, name, path, sound, "auto");
+    }
+
+    /** A Bluetooth headset made the call device for filming (let go when the video is done). */
+    private static boolean micRouted;
+
+    /**
+     * Filming with the sound from a chosen microphone (plenty_shell::camera::Mic): "auto", "builtin", "wired" and
+     * "usb" are Android's own routing (a plugged-in headset or USB microphone is used by itself); "bluetooth" makes a
+     * Bluetooth headset the call device first, and starts a second later, once it's connected. Not connected: the
+     * phone's own records, and Rust is told ("video-mic-missing"). No logic here.
+     */
+    public static void record(final Activity a, final String name, final String path, final boolean sound, String mic) {
+        boolean slow = "slow".equals(using) || "lapse".equals(using);
+        if (sound && !slow && !"auto".equals(mic) && mic != null) {
+            String kind = micKind(a, mic);
+            if (kind == null) {
+                tell("video-mic-missing");
+            } else if ("bluetooth".equals(kind) && routeBluetooth(a, true)) {
+                micRouted = true;
+                new android.os.Handler(android.os.Looper.getMainLooper())
+                    .postDelayed(() -> recordNow(a, name, path, sound), 1000);
+                return;
+            }
+        }
+        recordNow(a, name, path, sound);
+    }
+
+    /** The chosen kind of microphone when one is connected, else null. */
+    private static String micKind(Context c, String mic) {
+        android.media.AudioManager am = c.getSystemService(android.media.AudioManager.class);
+        if (am == null) return null;
+        for (android.media.AudioDeviceInfo d : am.getDevices(android.media.AudioManager.GET_DEVICES_INPUTS)) {
+            String kind;
+            switch (d.getType()) {
+                case android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC: kind = "builtin"; break;
+                case android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET: kind = "wired"; break;
+                case android.media.AudioDeviceInfo.TYPE_USB_DEVICE:
+                case android.media.AudioDeviceInfo.TYPE_USB_HEADSET:
+                case android.media.AudioDeviceInfo.TYPE_USB_ACCESSORY: kind = "usb"; break;
+                case android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO: kind = "bluetooth"; break;
+                default: continue;
+            }
+            if (kind.equals(mic)) return kind;
+        }
+        return null;
+    }
+
+    /** Makes a Bluetooth headset the call device (on) or lets it go (off), as PlentyRecorder.bluetooth. */
+    @SuppressWarnings("deprecation")
+    private static boolean routeBluetooth(Context c, boolean on) {
+        android.media.AudioManager am = c.getSystemService(android.media.AudioManager.class);
+        if (am == null) return false;
+        try {
+            if (Build.VERSION.SDK_INT >= 31) {
+                if (!on) {
+                    am.clearCommunicationDevice();
+                    return true;
+                }
+                for (android.media.AudioDeviceInfo d : am.getAvailableCommunicationDevices()) {
+                    if (d.getType() == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO) return am.setCommunicationDevice(d);
+                }
+                return false;
+            }
+            if (on) {
+                am.startBluetoothSco();
+                am.setBluetoothScoOn(true);
+            } else {
+                am.setBluetoothScoOn(false);
+                am.stopBluetoothSco();
+            }
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** The headset let go once filming is done. */
+    private static void unrouteMic(Context c) {
+        if (!micRouted) return;
+        micRouted = false;
+        routeBluetooth(c, false);
+    }
+
+    @SuppressLint("MissingPermission")
+    private static void recordNow(Activity a, String name, String path, boolean sound) {
         if ("lapse".equals(using)) {
             startLapse(a, name, path);
             return;
         }
         VideoCapture<Recorder> v = video;
         if (v == null || recording != null) {
+            if (recording == null) unrouteMic(a.getApplicationContext());
             tell("video-failed");
             return;
         }
@@ -886,6 +972,7 @@ public final class PlentyCamera {
                 } else if (e instanceof VideoRecordEvent.Finalize) {
                     VideoRecordEvent.Finalize fin = (VideoRecordEvent.Finalize) e;
                     recording = null;
+                    unrouteMic(a.getApplicationContext());
                     Uri u = fin.getOutputResults().getOutputUri();
                     boolean bad = fin.hasError() && fin.getError() != VideoRecordEvent.Finalize.ERROR_SOURCE_INACTIVE;
                     tell(bad || u == null || Uri.EMPTY.equals(u) ? "video-failed" : "video-saved " + u);
@@ -893,6 +980,7 @@ public final class PlentyCamera {
             });
         } catch (Throwable t) {
             recording = null;
+            unrouteMic(a.getApplicationContext());
             tell("video-failed");
         }
     }
