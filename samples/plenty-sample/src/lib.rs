@@ -303,6 +303,12 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                 Some(Row::Action {
                     id: "sample_date", ..
                 }) => system::pick_date(&w),
+                // the screens check's self-test (the `selftest` feature only, never in a release)
+                #[cfg(feature = "selftest")]
+                Some(Row::Action {
+                    id: "selftest_away",
+                    ..
+                }) => system::stay_away(),
                 Some(Row::Action {
                     id: "sample_picker",
                     ..

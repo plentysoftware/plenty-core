@@ -80,6 +80,8 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null
           export ANDROID_JAR="$ANDROID_HOME/platforms/android-36/android.jar" ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           cargo ndk -t arm64-v8a --platform 26 check
+          # with the screens check's self-test rows too (Screens' self-test run builds them; never a release)
+          cargo ndk -t arm64-v8a --platform 26 check --features selftest
   # plenty-shell's Java (the pickers, the camera, the widgets…) compiled on every push, through the sample's Android
   # project: no Rust library or emulator needed, so a mistake in the Java shows here, not first in an app's build
   shell-java:
