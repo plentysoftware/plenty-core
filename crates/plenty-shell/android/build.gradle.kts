@@ -26,4 +26,7 @@ dependencies {
     // Health Connect on Android 9 to 13 (and 14+, where it uses Android's own): Google's Jetpack client, Apache-2.0,
     // the only way to reach the Health Connect app before Android 14 (Declan's yes, 16 December 2026, answer A1)
     implementation("androidx.health.connect:connect-client:1.1.0")
+    // the media browser service Android Auto searches through (onSearch is androidx's only, Plenty Core 0.33.0); the
+    // session stays Android's own, carried under androidx's token. As the Kotlin Plenty Music
+    implementation("androidx.media:media:1.7.0")
 }
