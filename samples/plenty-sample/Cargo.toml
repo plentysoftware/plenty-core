@@ -27,6 +27,11 @@ plenty-transcribe = { path = "../../crates/plenty-transcribe", features = ["whis
 serde_json = "1"
 slint = { path = "../../../slint/api/rs/slint", default-features = false, features = ["std", "compat-1-2", "backend-android-activity-06", "accessibility", "renderer-femtovg"] }
 
+[features]
+# The screens check's self-test rows (tools/screens.py, PLENTY_SCREENS_SELFTEST=1): only Screens' self-test run builds
+# it; never a release
+selftest = []
+
 [build-dependencies]
 slint-build = { path = "../../../slint/api/rs/build" }
 plenty-ui = { path = "../../crates/plenty-ui" }

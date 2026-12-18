@@ -854,3 +854,17 @@ pub fn open_link(url: &str) {
     #[cfg(not(target_os = "android"))]
     let _ = url;
 }
+
+/// The screens check's self-test (the `selftest` feature only, never in a release): opens Android's accessibility
+/// settings, then closes the sample half a second later, so Back from there can't find the page the walk was on.
+#[cfg(feature = "selftest")]
+pub fn stay_away() {
+    #[cfg(target_os = "android")]
+    if let Some(p) = PHONE.get() {
+        let _ = plenty_shell::files::open_system(p, "accessibility");
+    }
+    std::thread::spawn(|| {
+        std::thread::sleep(Duration::from_millis(500));
+        std::process::exit(0);
+    });
+}
