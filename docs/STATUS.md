@@ -13,6 +13,7 @@ _Kept under about 40 lines. Release history and older decisions: the inbox's pro
 - Computer: Fedora 44, Rust 1.100.1, Java 17, Android SDK 36, NDK r30; phone Pixel 9a. Nothing is compiled on the laptop: Check and Screens run on GitHub.
 
 ## Decisions made for Declan
+- 19 Dec, Declan ("do what you need to do"): GitHub clean-up: 19 merged Core branches deleted (and 113 in Connect and the app repos), 11 old unmerged branches kept as `archive/<branch>` tags, Talk's and Connect's releases cut to the newest and one fallback (tags kept). Branches with a commit after 15 Dec (incl. `core-docs`) were left. List: inbox `3-Plenty-Core/20261219 Old branches and releases removed 1.0.0.md`.
 - 17 Dec (0.31.1): the fix is a SwipeGestureHandler round each box, off while the box has the focus, rather than a TouchArea that focuses the box: Slint's own tap still places the cursor where the finger lands, and a page that scrolls still sees the drag first. Not proved by the Screens walk: a tap opening a box (the walk doesn't tap boxes); the first app on 0.31.1 checks it on the Pixel.
 - 17 Dec (0.31.0): `pricetracker-core` is merged whole, webpage piece included, because Price Tracker 0.21.0 (released) pins 826a594, which carries it. `screens-tool` itself isn't merged: its screens.py fixes are already on main.
 - 17 Dec (0.31.0): `find-core` held an older copy of Refuel's ChipsWithMore; `refuel-core`'s newer one (8ef99b2: chips take their own width) is kept. Conflicts elsewhere kept both sides.
