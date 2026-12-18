@@ -108,6 +108,10 @@ pub mod camera;
 /// and the gestures handed on (the shell's `android-map` library).
 pub mod map;
 
+/// One SMB client for the family (Plenty Core 0.33.0: Plenty Files' and Plenty Music's network folders), SMB 2 and 3
+/// through the shell's `android-smb` library.
+pub mod smb;
+
 /// PDF pages as pictures, through Android's own `PdfRenderer`.
 pub mod pdf;
 
