@@ -26,6 +26,8 @@ pub mod maptiles;
 pub mod net;
 pub mod outside;
 pub mod parcels;
+/// The household's people photos from Plenty Connect (`people-photos`; Plenty Find's own photo).
+pub mod people_photos;
 pub mod phone;
 pub mod restore;
 pub mod settings_copy;
