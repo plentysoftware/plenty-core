@@ -317,6 +317,12 @@ mod android {
         jcall::text(phone, TELECOM, "voicemailNumber", true, &[]).unwrap_or_default()
     }
 
+    /// Asks the carrier's voicemail app to fetch a voicemail's recording that isn't on the phone yet (`uri`: the
+    /// voicemail's address); it comes into Android's store, and the app reads it again. False when it couldn't ask.
+    pub fn fetch_voicemail(phone: &Phone, uri: &str) -> bool {
+        jcall::yes(phone, TELECOM, "fetchVoicemail", true, &[Arg::S(uri)])
+    }
+
     /// The carrier's name.
     pub fn carrier(phone: &Phone) -> String {
         jcall::text(phone, TELECOM, "carrier", true, &[]).unwrap_or_default()
@@ -391,7 +397,8 @@ mod android {
     }
 
     /// Does something to a call (`id` "" for the main one): `answer`, `decline`, `reply` (with `key` the words),
-    /// `end`, `hold`, `unhold`, `merge`, `swap`, `split`, `keydown` (with `key` the digit), `keyup`.
+    /// `end`, `hold`, `unhold`, `merge`, `swap`, `split`, `keydown` (with `key` the digit), `keyup`, `silence` (the
+    /// ringing stops; the call stays).
     pub fn act(phone: &Phone, id: &str, what: &str, key: &str) -> bool {
         jcall::yes(
             phone,
@@ -449,9 +456,9 @@ mod android {
 
 #[cfg(target_os = "android")]
 pub use android::{
-    act, add_call, ask_role, block, blocked, call_log, calls, carrier, delete_calls, holds,
-    is_blocked, missed_seen, mute, open_default_apps, place_call, role_available, route,
-    sim_country, sims, voicemail_number,
+    act, add_call, ask_role, block, blocked, call_log, calls, carrier, delete_calls,
+    fetch_voicemail, holds, is_blocked, missed_seen, mute, open_default_apps, place_call,
+    role_available, route, sim_country, sims, voicemail_number,
 };
 
 #[cfg(test)]
