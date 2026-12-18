@@ -269,6 +269,36 @@ def note(line):
     report.append(f"  - {line}")
 
 
+def launcher_activity():
+    """The app's own launcher activity (package/class), as the home screen opens it."""
+    out = shell(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {PKG}")
+    lines = [ln.strip() for ln in out.splitlines() if "/" in ln]
+    return lines[-1] if lines else None
+
+
+def bring_back():
+    """After a tap opened another app or Android's own screen: Back, and Back again after a moment (Android's own
+    dialogs, like the home screen's Pin a shortcut, are sometimes slow to take it), then, if the app still isn't in
+    front, the app brought to the front from its launcher activity, the way a person would open it again: the app
+    keeps running, so it comes back on the page the walk was on (a walk that ended on the home screen's pin dialog
+    failed the release branch's large-text check, 18 Dec 2026). False only when the app can't be brought back."""
+    for wait in (1, 2):
+        back()
+        time.sleep(wait)
+        if in_front():
+            return True
+    activity = launcher_activity()
+    if activity:
+        shell(f"am start -n {activity} >/dev/null 2>&1")
+    else:
+        shell(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
+    for _ in range(5):
+        time.sleep(1)
+        if in_front():
+            return True
+    return False
+
+
 def launch():
     shell(f"am force-stop {PKG}")
     shell(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
@@ -536,16 +566,14 @@ def explore(mode, path, depth, done, opener=None, above=()):
             after = dump()
         if not in_front():
             note(f"{name}: opened another app or Android's own screen")
-            back()
-            time.sleep(1)
-            if not in_front():
-                # Android's own dialogs (Pin a shortcut's "Add to home screen") are sometimes slow to take Back:
-                # once more after a moment, before the app is opened afresh and this walk ends
-                time.sleep(2)
-                back()
-                time.sleep(2)
-            if not in_front():
+            if not bring_back():
+                problems.append(f"{mode}: {' › '.join(path + [name])}: opened another app or Android's own screen, "
+                                f"and the app couldn't be brought back")
                 launch()
+                return
+            if title(dump()) != page:
+                # back in the app, but on another page: the page this one came from carries on from there
+                note(f"(came back to {title(dump())}, not {page})")
                 return
             continue
         now = title(after)
