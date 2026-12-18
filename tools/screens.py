@@ -784,6 +784,8 @@ def variant(mode):
         shell("settings put system accelerometer_rotation 0; settings put system user_rotation 1; "
               "cmd window user-rotation lock 1")
         time.sleep(3)
+        # judged from the app itself: the home screen once turned while the app then opened upright in every picture
+        launch()
         size = picture_size(picture())
         if size and size[0] < size[1]:
             # a phone held sideways (the Pixel 9a's shape and density), as plenty-apps' check does
