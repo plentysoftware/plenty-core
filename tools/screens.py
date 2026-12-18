@@ -274,6 +274,36 @@ def note(line):
     report.append(f"  - {line}")
 
 
+def launcher_activity():
+    """The app's own launcher activity (package/class), as the home screen opens it."""
+    out = shell(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {PKG}")
+    lines = [ln.strip() for ln in out.splitlines() if "/" in ln]
+    return lines[-1] if lines else None
+
+
+def bring_back():
+    """After a tap opened another app or Android's own screen: Back, and Back again after a moment (Android's own
+    dialogs, like the home screen's Pin a shortcut, are sometimes slow to take it), then, if the app still isn't in
+    front, the app brought to the front from its launcher activity, the way a person would open it again: the app
+    keeps running, so it comes back on the page the walk was on (a walk that ended on the home screen's pin dialog
+    failed the release branch's large-text check, 18 Dec 2026). False only when the app can't be brought back."""
+    for wait in (1, 2):
+        back()
+        time.sleep(wait)
+        if in_front():
+            return True
+    activity = launcher_activity()
+    if activity:
+        shell(f"am start -n {activity} >/dev/null 2>&1")
+    else:
+        shell(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
+    for _ in range(5):
+        time.sleep(1)
+        if in_front():
+            return True
+    return False
+
+
 def launch():
     shell(f"am force-stop {PKG}")
     shell(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
@@ -291,7 +321,14 @@ def skipped(name):
                 or (not PHONE and SKIP_ON_EMULATOR.search(name)))
 
 
-DIALOG_BUTTONS = {"Cancel", "OK", "Done", "Close", "Not now", "It doesn't", "No, leave separate"}
+# the buttons of Plenty Core's own dialogs (words/en.json and core.json) and the apps' common ones: a panel with one
+# of them is a dialog, closed without choosing (Transfer › Share's "Protect this file with a password?" wasn't known,
+# so the walk pressed Protect it with empty boxes and lost count of its Backs: Clock 0.22.0)
+DIALOG_BUTTONS = {"Cancel", "OK", "Done", "Close", "Not now", "It doesn't", "No, leave separate", "No password",
+                  "Protect it", "Keep editing", "Keep them off", "Allow screenshots", "Later", "Move later", "Not yet",
+                  "No thanks", "Don't allow", "Don't save", "Throw away", "Discard", "Got it"}
+# in a dialog that asks for a password, the walk goes on without one (never submits empty boxes)
+WITHOUT_PASSWORD = ("No password",)
 FIRST_OPEN = ("Let's start", "I agree, carry on", "Start fresh", "Not now", "Sticky note", "Got it", "Done", "OK", "Next")
 # a first open's last button named for the app ("Start using Little Joey"), or the plain choice of an app made for a
 # server ("Use Find on this phone only")
@@ -497,10 +534,14 @@ def explore(mode, path, depth, done, opener=None, above=()):
     tapped = 0
     while scrolls < 15:
         root = dump()
-        todo = [(name, n) for name, n in tappables(root) if (page, name) not in done and not covered(root, n)]
+        # the bottom bar's tabs aren't rows of this page (an app whose Settings is a tab: Price Tracker's walk took
+        # Watching and Archive for Settings rows and left the app); walk_tabs pictures each tab
+        bar = {name for name, _ in tabs(root)} & BAR
+        todo = [(name, n) for name, n in tappables(root)
+                if (page, name) not in done and name not in bar and not covered(root, n)]
         # a row waiting under the bottom bar comes before the bar's own tabs: scroll it up first (Settings › Recycle
         # bin was never reached, the walk went to the Watching tab instead)
-        waiting = [n for name, n in tappables(root) if (page, name) not in done and covered(root, n)]
+        waiting = [n for name, n in tappables(root) if (page, name) not in done and name not in bar and covered(root, n)]
         if todo and waiting and deferred < 20:
             mid = lambda m: (bounds(m)[1] + bounds(m)[3]) // 2
             if mid(todo[0][1]) >= min(mid(m) for m in waiting):
@@ -550,10 +591,14 @@ def explore(mode, path, depth, done, opener=None, above=()):
             after = dump()
         if not in_front():
             note(f"{name}: opened another app or Android's own screen")
-            back()
-            time.sleep(1)
-            if not in_front():
+            if not bring_back():
+                problems.append(f"{mode}: {' › '.join(path + [name])}: opened another app or Android's own screen, "
+                                f"and the app couldn't be brought back")
                 launch()
+                return
+            if title(dump()) != page:
+                # back in the app, but on another page: the page this one came from carries on from there
+                note(f"(came back to {title(dump())}, not {page})")
                 return
             continue
         now = title(after)
@@ -606,9 +651,29 @@ def explore(mode, path, depth, done, opener=None, above=()):
             # the whole page stopped the sample's walk at Pick a date)
         else:
             shot(f"{mode}: {' › '.join(path + [name])} (over the page)")
-            if (set(dict(tappables(after))) - set(dict(tappables(root)))) & DIALOG_BUTTONS:
-                note(f"{name}: opened a dialog")
-                back()
+            new = set(dict(tappables(after))) - set(dict(tappables(root)))
+            # a panel over the page: one of the dialog words, or two or more new buttons with rows that were free to
+            # tap now under them (a message with Undo over one row is not a dialog)
+            over = [nm for nm, m in tappables(after) if nm in dict(tappables(root)) and not covered(root, m)
+                    and covered(after, m)]
+            if new & DIALOG_BUTTONS or (len(new) >= 2 and len(over) >= 2):
+                skip = next((w for w in WITHOUT_PASSWORD if w in new), None)
+                if skip is not None:
+                    note(f"{name}: opened a dialog asking for a password: {skip}")
+                    tap(dict(tappables(after))[skip])
+                    time.sleep(1.5)
+                    if not in_front():
+                        note(f"{skip}: opened another app or Android's own screen")
+                        if not bring_back():
+                            problems.append(f"{mode}: {' › '.join(path + [name, skip])}: opened another app or "
+                                            f"Android's own screen, and the app couldn't be brought back")
+                            launch()
+                            return
+                    if set(dict(tappables(dump()))) & new:
+                        back()
+                else:
+                    note(f"{name}: opened a dialog")
+                    back()
             else:
                 note(f"{name}: changed the page")
         if title(dump()) != page:
@@ -780,11 +845,17 @@ def tabs(root):
     return sorted(best, key=lambda t: bounds(t[1])[0])
 
 
+# the main screen's bottom-bar tabs (walk_tabs): only these are left out of a page's rows, so a page's own row of
+# choices near its bottom is still walked
+BAR = set()
+
+
 def walk_tabs(mode):
     """Every bottom-bar tab opened and pictured (the walk only ever pictured the first: the alignment findings), then
     back to the tab the app started on."""
     root = dump()
     bar = tabs(root)
+    BAR.update(name for name, _ in bar)
     if not bar:
         return
     was = next((name for name, n in bar if n.get("checked") == "true"), bar[0][0])
@@ -812,8 +883,10 @@ def settings_rows():
     """Every row and button on the Settings page now on screen, from its top to its end."""
     scroll_to_top()
     names = []
+    bar = set()
     for _ in range(40):
         root = dump()
+        bar |= {name for name, _ in tabs(root)} & BAR
         for name, _ in tappables(root):
             if name not in names:
                 names.append(name)
@@ -821,7 +894,7 @@ def settings_rows():
         scroll()
         if signature(dump()) == before:
             break
-    return [n for n in names if n not in ("Back", "Search settings") and not skipped(n)]
+    return [n for n in names if n not in ("Back", "Search settings") and n not in bar and not skipped(n)]
 
 
 def walked_to_the_end(mode, page, done):
@@ -965,6 +1038,9 @@ WHERE = [(re.compile(r"\.(png|jpe?g|webp|gif|heic|dng)$", re.I), "/sdcard/Pictur
 
 def made_up_content():
     """Before the walks, on an emulator: the app's language, its made-up records and the test files (see the top)."""
+    # Android's one-time "Viewing full screen" notice, shown the first time an app hides the system bars (Clock's
+    # Nightstand), took the walk's Back and ended the tablet and sideways walks: marked as seen
+    shell("settings put secure immersive_mode_confirmations confirmed")
     if LOCALE:
         shell(f"cmd locale set-app-locales {PKG} --user 0 --locales {LOCALE}")
         report.append(f"\nThe app's language: {LOCALE}.")
