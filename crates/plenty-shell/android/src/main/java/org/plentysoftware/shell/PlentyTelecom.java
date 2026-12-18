@@ -174,6 +174,19 @@ public final class PlentyTelecom {
         }
     }
 
+    /**
+     * Asks the carrier's voicemail app to fetch a voicemail's recording that isn't on the phone yet
+     * (VoicemailContract.ACTION_FETCH_VOICEMAIL, as 0.20.4's Talk did). False when it couldn't be asked.
+     */
+    public static boolean fetchVoicemail(Context c, String uri) {
+        try {
+            c.sendBroadcast(new Intent(android.provider.VoicemailContract.ACTION_FETCH_VOICEMAIL, Uri.parse(uri)));
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     /** The carrier's name, or "". */
     public static String carrier(Context c) {
         TelephonyManager t = c.getSystemService(TelephonyManager.class);
