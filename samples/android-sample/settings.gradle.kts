@@ -23,3 +23,6 @@ include(":shell-camera")
 project(":shell-camera").projectDir = file("../../crates/plenty-shell/android-camera")
 include(":shell-map")
 project(":shell-map").projectDir = file("../../crates/plenty-shell/android-map")
+// plenty-shell's SMB client (smbj), compiled by Check; the sample's app doesn't carry it
+include(":shell-smb")
+project(":shell-smb").projectDir = file("../../crates/plenty-shell/android-smb")

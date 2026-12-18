@@ -1,6 +1,7 @@
 //! Finding your other phone on the Wi-Fi for Other ways to sync (docs/SHELL.md "Nearby"): this phone's Wi-Fi address
 //! ([`crate::net::local_address`]) and Android's network service discovery (`PlentyNsd`, with the Wi-Fi's multicast
-//! lock while a round listens), as `plenty_sync::phone::runner`'s [`Nearby`].
+//! lock while a round listens), as `plenty_sync::phone::runner`'s [`Nearby`]. And words sent to a phone nearby
+//! without a server ([`send_text`], Plenty Core 0.33.0: Plenty Bookmarks' Send to a device nearby).
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
@@ -138,4 +139,58 @@ impl Nearby for Wifi {
             })
             .collect()
     }
+}
+
+/// Words on their way to a phone nearby ([`send_text`]): what the Send once dialog shows, and the Wi-Fi sender when
+/// the words were too long for the QR code itself.
+pub struct SentText {
+    /// The Send once dialog: its title, the QR code's text, the line under it, and its two buttons ("Bluetooth or
+    /// another app" is Android's share sheet, where the phone's own Quick Share shows when it has one).
+    pub plan: plenty_ui::send_once::SendOnce,
+    sender: Option<std::thread::JoinHandle<bool>>,
+}
+
+impl SentText {
+    /// Whether the words go over the Wi-Fi (keep the dialog open until the other phone has them).
+    pub fn over_wifi(&self) -> bool {
+        self.sender.is_some()
+    }
+
+    /// Waits for the Wi-Fi sender (off the screen's thread): true once the other phone had the words; false when
+    /// nobody fetched them in ten minutes, or they went in the QR code itself.
+    pub fn fetched(self) -> bool {
+        self.sender.and_then(|s| s.join().ok()).unwrap_or(false)
+    }
+}
+
+/// Sends words (a link, a short note) to a phone nearby, with no server (Plenty Core 0.33.0: Plenty Bookmarks' Send
+/// to a device nearby): the words go in a QR code any phone's camera reads (a link opens straight in its browser);
+/// too long for that, the code holds a one-time Wi-Fi link and key that another Plenty app fetches from this phone,
+/// encrypted ([`receive_text`]). Show `plan` in Plenty Core's Send once dialog; its "Bluetooth or another app" is
+/// [`crate::files::share_text`] with the same words. `app` is the app's package.
+pub fn send_text(phone: &Phone, app: &str, title: &str, text: &str) -> SentText {
+    let mut sender = None;
+    let plan = plenty_ui::send_once::plan(title, text, || {
+        let host = crate::net::local_address(phone)?.to_string();
+        let (offer, s) =
+            plenty_backup::lan::send(&host, app, title, text.as_bytes().to_vec()).ok()?;
+        sender = Some(s);
+        Some(offer.link())
+    });
+    SentText { plan, sender }
+}
+
+/// The words another phone offered with [`send_text`] over the Wi-Fi, from its QR code's link (fetched and opened
+/// here; run off the screen's thread). None when the code isn't such a link; the problem in plain words when it
+/// couldn't be fetched.
+pub fn receive_text(link: &str) -> Option<Result<String, String>> {
+    let offer = plenty_backup::lan::Offer::parse(link)?;
+    let mut got = Vec::new();
+    Some(
+        plenty_backup::lan::receive(&offer, &mut got)
+            .map_err(|e| e.to_string())
+            .and_then(|()| {
+                String::from_utf8(got).map_err(|_| "What arrived wasn't words.".to_string())
+            }),
+    )
 }

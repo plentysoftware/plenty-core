@@ -72,6 +72,19 @@
         <package android:name="org.plentysoftware.pricetracker.debug" />
         <package android:name="org.plentysoftware.connect" />
         <package android:name="org.plentysoftware.connect.debug" />
+        <package android:name="org.plentysoftware.calculator" />
+        <package android:name="org.plentysoftware.calculator.debug" />
+        <package android:name="org.plentysoftware.camera" />
+        <package android:name="org.plentysoftware.camera.debug" />
+        <package android:name="org.plentysoftware.codescanner" />
+        <package android:name="org.plentysoftware.codescanner.debug" />
+        <package android:name="org.plentysoftware.find" />
+        <package android:name="org.plentysoftware.find.debug" />
+        <package android:name="org.plentysoftware.health" />
+        <package android:name="org.plentysoftware.health.debug" />
+        <!-- F-Droid, for a Plenty app that isn't installed yet (plenty_shell::apps::open) -->
+        <package android:name="org.fdroid.fdroid" />
+        <package android:name="org.fdroid.basic" />
         <!-- Send feedback's email, and web pages (About, Help) -->
         <intent>
             <action android:name="android.intent.action.SENDTO" />

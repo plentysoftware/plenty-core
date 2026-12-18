@@ -38,6 +38,76 @@ pub enum Event {
     VideoSoundFailed,
     /// Slow motion couldn't start on this camera.
     SlowFailed,
+    /// The microphone chosen for filming ([`Mic`]) isn't connected: the phone's own records the sound.
+    VideoMicMissing,
+}
+
+/// Which microphone films the sound (Plenty Core 0.33.0, Plenty Camera's Settings › Video › Microphone). Android
+/// picks a plugged-in headset or USB microphone by itself, so those need nothing; a Bluetooth headset has to be
+/// asked for. Choose from [`crate::audio`]'s `mics` (the kinds connected now).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Mic {
+    /// The phone chooses: a plugged-in headset or USB microphone when there is one, else its own.
+    #[default]
+    Auto,
+    /// The phone's own. (A plugged-in headset or USB microphone still wins: Android's camera library can't be told
+    /// otherwise.)
+    Phone,
+    /// A wired headset's.
+    Wired,
+    /// A USB microphone's.
+    Usb,
+    /// A Bluetooth headset's (call quality: 16 kHz, one channel).
+    Bluetooth,
+}
+
+impl Mic {
+    /// The choice's id in settings, and what the shell's Java is told.
+    pub fn id(self) -> &'static str {
+        match self {
+            Mic::Auto => "auto",
+            Mic::Phone => "builtin",
+            Mic::Wired => "wired",
+            Mic::Usb => "usb",
+            Mic::Bluetooth => "bluetooth",
+        }
+    }
+
+    /// From a setting's id; anything else is [`Mic::Auto`].
+    ///
+    /// ```
+    /// use plenty_shell::camera::Mic;
+    /// assert_eq!(Mic::from_id("bluetooth"), Mic::Bluetooth);
+    /// assert_eq!(Mic::from_id("builtin"), Mic::Phone);
+    /// assert_eq!(Mic::from_id("nonsense"), Mic::Auto);
+    /// ```
+    pub fn from_id(id: &str) -> Mic {
+        match id {
+            "builtin" => Mic::Phone,
+            "wired" => Mic::Wired,
+            "usb" => Mic::Usb,
+            "bluetooth" => Mic::Bluetooth,
+            _ => Mic::Auto,
+        }
+    }
+
+    /// The choices to offer, from the kinds of microphone connected now (`builtin`, `wired`, `usb`, `bluetooth`, as
+    /// `audio::mics` gives them): Automatic and the phone's own always, the others only when connected.
+    ///
+    /// ```
+    /// use plenty_shell::camera::Mic;
+    /// assert_eq!(Mic::offered(&["builtin", "bluetooth"]), vec![Mic::Auto, Mic::Phone, Mic::Bluetooth]);
+    /// assert_eq!(Mic::offered(&[]), vec![Mic::Auto, Mic::Phone]);
+    /// ```
+    pub fn offered(connected: &[&str]) -> Vec<Mic> {
+        let mut out = vec![Mic::Auto, Mic::Phone];
+        for m in [Mic::Wired, Mic::Usb, Mic::Bluetooth] {
+            if connected.contains(&m.id()) {
+                out.push(m);
+            }
+        }
+        out
+    }
 }
 
 impl Event {
@@ -66,6 +136,7 @@ impl Event {
             "video-no-sound" => Event::VideoNoSound,
             "video-sound-failed" => Event::VideoSoundFailed,
             "slow-failed" => Event::SlowFailed,
+            "video-mic-missing" => Event::VideoMicMissing,
             "turned" => Event::Turned(
                 rest.parse()
                     .ok()
@@ -573,6 +644,37 @@ mod android {
                     JValue::Object(&n),
                     JValue::Object(&p),
                     JValue::Bool(u8::from(sound)),
+                ],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// Starts filming as [`record`], with the sound from this microphone (Plenty Core 0.33.0). A Bluetooth headset
+    /// is made the phone's call device for the filming (and let go after); one that isn't connected sends
+    /// [`super::Event::VideoMicMissing`] and the phone's own records.
+    pub fn record_with(
+        phone: &Phone,
+        name: &str,
+        path: &str,
+        sound: bool,
+        mic: super::Mic,
+    ) -> Result<(), String> {
+        phone.with_screen("filming couldn't start", |env, a| {
+            let cls = class(env, a, CAMERA)?;
+            let n = env.new_string(name)?;
+            let p = env.new_string(path)?;
+            let m = env.new_string(mic.id())?;
+            env.call_static_method(
+                &cls,
+                "record",
+                "(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;)V",
+                &[
+                    JValue::Object(a),
+                    JValue::Object(&n),
+                    JValue::Object(&p),
+                    JValue::Bool(u8::from(sound)),
+                    JValue::Object(&m),
                 ],
             )?;
             Ok(())

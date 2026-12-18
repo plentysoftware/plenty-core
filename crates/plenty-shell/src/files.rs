@@ -30,6 +30,11 @@ pub enum Pick {
     /// A QR code, through the camera (joining Plenty Connect, pairing, Move): the words shown over the camera. The
     /// answer is the code's text.
     Code(String),
+    /// A QR code for Join Plenty Connect (Plenty Core 0.33.0): as [`Pick::Code`], but the shell checks the camera
+    /// first, so Android's scanner error never shows: no camera answers `nocamera`, the camera refused `refused`,
+    /// backed out `cancel`, and a code `read`, a new line, then its text. Read it with [`crate::scan::Qr::from_answer`].
+    /// (`Code` and `Barcode` also check now, and answer nothing when the camera can't be used.)
+    Qr(String),
     /// Any barcode, through the camera (Plenty Wallet's Scan the barcode): every format the scanner reads, with the
     /// words shown over the camera. The answer is the format, a new line, and the text: read it with
     /// [`crate::scan::Scanned::from_answer`].
@@ -51,6 +56,23 @@ pub enum Pick {
     /// the answer is that file's path (read it, then let it go). The app asks for the camera permission first:
     /// Android refuses the camera app to an app that declares the permission without having it.
     Photo,
+    /// Several photos at once through Android's photo picker (Plenty Core 0.33.0: Plenty Notes' pictures, Plenty
+    /// Plants' Your photos), at most this many (the picker's own limit is the ceiling; at least two). Images only,
+    /// never the file picker. The answer is their addresses, one to a line: read it with [`many`]. Older phones
+    /// without the photo picker get the gallery's own pick, which may give only one.
+    Images(u32),
+    /// Another Plenty app's screen that answers (Plenty Core 0.33.0, pick-for-result between Plenty apps: Plenty
+    /// Clock's "Wake up to Plenty Music" opens Plenty Music's picker, [`crate::alarm::MUSIC_PICK`]): its package, its
+    /// action, and the words handed to it. The answer is every extra it handed back, as JSON: read it with
+    /// [`crate::apps::answer`]. None when it said no, or isn't installed (check first with [`crate::apps::can_answer`]).
+    Family {
+        /// The other app's package.
+        package: String,
+        /// Its screen's action.
+        action: String,
+        /// Words handed to it (extras, as text).
+        extras: Vec<(String, String)>,
+    },
     /// Several files to open at once, of this kind (branch `warranty-core`: Warranty's Choose a file, one or
     /// several). The answer is their addresses, one to a line: read it with [`many`].
     OpenMany(String),
@@ -76,6 +98,25 @@ pub fn many(answer: Option<&str>) -> Vec<String> {
 type Answer = Box<dyn FnOnce(Option<String>) + Send>;
 static WAITING: Mutex<Vec<(i32, Answer)>> = Mutex::new(Vec::new());
 static NEXT: AtomicI32 = AtomicI32::new(1);
+
+/// Waits for an answer that comes back through `PlentyPick`'s answer without a picker (the Quick Settings tile's
+/// question): the request's number for the Java, and `then` for its answer.
+pub(crate) fn waiting(then: impl FnOnce(Option<String>) + Send + 'static) -> i32 {
+    let request = NEXT.fetch_add(1, Ordering::Relaxed);
+    WAITING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push((request, Box::new(then)));
+    request
+}
+
+/// Stops waiting for `request` (the Java couldn't be asked).
+pub(crate) fn forget(request: i32) {
+    WAITING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|(r, _)| *r != request);
+}
 
 /// Opens Android's picker (or the camera); `then` gets the address picked (a `content://` address) or the code's
 /// text, or `None` when the person backed out. Needs the app open. `then` runs on Android's main thread: hand anything
@@ -133,6 +174,10 @@ pub fn pick(
                 put_s(env, "kind", "barcode")?;
                 put_s(env, "prompt", prompt)?;
             }
+            Pick::Qr(prompt) => {
+                put_s(env, "kind", "qr")?;
+                put_s(env, "prompt", prompt)?;
+            }
             Pick::Unlock(title, subtitle) => {
                 put_s(env, "kind", "unlock")?;
                 put_s(env, "title", title)?;
@@ -152,9 +197,57 @@ pub fn pick(
             Pick::SoundFile => put_s(env, "kind", "soundfile")?,
             Pick::Photo => put_s(env, "kind", "photo")?,
             Pick::Image => put_s(env, "kind", "image")?,
+            Pick::Images(most) => {
+                put_s(env, "kind", "images")?;
+                let k = env.new_string("most")?;
+                env.call_method(
+                    &i,
+                    "putExtra",
+                    "(Ljava/lang/String;I)Landroid/content/Intent;",
+                    &[
+                        JValue::Object(&k),
+                        JValue::Int(i32::try_from(*most).unwrap_or(i32::MAX)),
+                    ],
+                )?;
+            }
             Pick::OpenMany(mime) => {
                 put_s(env, "kind", "openmany")?;
                 put_s(env, "mime", mime)?;
+            }
+            Pick::Family {
+                package,
+                action,
+                extras,
+            } => {
+                put_s(env, "kind", "family")?;
+                put_s(env, "package", package)?;
+                put_s(env, "action", action)?;
+                let empty = env.new_string("")?;
+                let keys = env.new_object_array(
+                    i32::try_from(extras.len()).unwrap_or(0),
+                    "java/lang/String",
+                    &empty,
+                )?;
+                let values = env.new_object_array(
+                    i32::try_from(extras.len()).unwrap_or(0),
+                    "java/lang/String",
+                    &empty,
+                )?;
+                for (n, (k, v)) in extras.iter().enumerate() {
+                    let n = i32::try_from(n).unwrap_or(0);
+                    let (k, v) = (env.new_string(k)?, env.new_string(v)?);
+                    env.set_object_array_element(&keys, n, &k)?;
+                    env.set_object_array_element(&values, n, &v)?;
+                }
+                for (name, arr) in [("keys", &keys), ("values", &values)] {
+                    let k = env.new_string(name)?;
+                    env.call_method(
+                        &i,
+                        "putExtra",
+                        "(Ljava/lang/String;[Ljava/lang/String;)Landroid/content/Intent;",
+                        &[JValue::Object(&k), JValue::Object(arr)],
+                    )?;
+                }
             }
             Pick::JoinOnce(package, link, device) => {
                 put_s(env, "kind", "joinonce")?;
@@ -485,6 +578,16 @@ pub fn share_file(
     mime: &str,
     title: &str,
 ) -> Result<(), String> {
+    // Share privately and plain file names, as the app's switches say (Plenty Core 0.33.0, crate::privacy_round)
+    let one = [(path.to_path_buf(), mime.to_string())];
+    match crate::privacy_round::prepared(&one).first() {
+        Some((p, m)) => share_one(phone, p, m, title),
+        None => share_one(phone, path, mime, title),
+    }
+}
+
+/// [`share_file`] once Share privately and plain names are done.
+fn share_one(phone: &Phone, path: &std::path::Path, mime: &str, title: &str) -> Result<(), String> {
     let path = path.to_string_lossy().into_owned();
     phone.with_screen("the share sheet couldn't be opened", |env, a| {
         let fp = class(env, a, "androidx.core.content.FileProvider")?;
@@ -610,8 +713,10 @@ pub fn share_files(
     files: &[(std::path::PathBuf, String)],
     title: &str,
 ) -> Result<(), String> {
+    // Share privately and plain file names, as the app's switches say (Plenty Core 0.33.0, crate::privacy_round)
+    let files = &crate::privacy_round::prepared(files)[..];
     if let [(path, mime)] = files {
-        return share_file(phone, path, mime, title);
+        return share_one(phone, path, mime, title);
     }
     let all: Vec<(String, String)> = files
         .iter()

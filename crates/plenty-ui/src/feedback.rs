@@ -110,6 +110,80 @@ pub fn mailto(address: &str, subject: &str, body: &str) -> String {
     )
 }
 
+/// Send feedback's form (Plenty Core 0.33.0, the Slint `FeedbackScreen`): Settings › Send feedback opened the email
+/// chooser straight away; now the app shows a form first. What it sends, and where.
+///
+/// ```
+/// use plenty_ui::feedback::Form;
+/// let app = plenty_ui::settings::App { help_page: Some("https://github.com/plentysoftware/plenty-notes#help".into()), ..plenty_ui::actions::test_app() };
+/// let f = Form::new(&app, "App: Plenty Calculator 0.21.0\nAndroid: 16 (API 36)\nPhone: Pixel 9a");
+/// let mail = f.email("The keypad is too small", true).unwrap();
+/// assert!(mail.starts_with("mailto:support@plentysoftware.org?subject=Plenty%20Calculator%200.21.0%20feedback&body=The%20keypad"));
+/// assert!(mail.contains("Pixel%209a"));
+/// assert!(!f.email("The keypad is too small", false).unwrap().contains("Pixel"));
+/// let issue = f.github("The keypad is too small", false).unwrap();
+/// assert!(issue.starts_with("https://github.com/plentysoftware/plenty-notes/issues/new?title=The%20keypad"));
+/// assert!(f.email("  ", true).is_none(), "nothing written: Write something first");
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Form {
+    /// The email's subject ("Plenty Notes 0.21.0 feedback").
+    pub subject: String,
+    /// What the tick adds, shown exactly as it's sent (from [`details`]).
+    pub details: String,
+    /// The app's GitHub repo, for Report on GitHub (none: that button isn't shown).
+    pub repo: Option<String>,
+}
+
+impl Form {
+    /// The form for `app`, with the `details` its tick adds.
+    pub fn new(app: &crate::settings::App, details: &str) -> Form {
+        Form {
+            subject: subject(&app.name, Some(&app.version)),
+            details: details.to_string(),
+            repo: crate::actions::repo(app),
+        }
+    }
+
+    fn text(&self, message: &str, add: bool) -> Option<String> {
+        let m = message.trim();
+        if m.is_empty() {
+            return None;
+        }
+        Some(if add && !self.details.trim().is_empty() {
+            format!("{m}\n\n--\n{}", self.details.trim())
+        } else {
+            m.to_string()
+        })
+    }
+
+    /// Email it: the person's own email app, with everything filled in. None when nothing's written yet.
+    pub fn email(&self, message: &str, add_details: bool) -> Option<String> {
+        let body = self.text(message, add_details)?;
+        Some(mailto(SUPPORT_EMAIL, &self.subject, &body))
+    }
+
+    /// Report on GitHub: a new issue on the app's repo, its title the first line (cut to 80 letters), filled in. None
+    /// when nothing's written, or the app has no repo.
+    pub fn github(&self, message: &str, add_details: bool) -> Option<String> {
+        let body = self.text(message, add_details)?;
+        let repo = self.repo.as_ref()?;
+        let title: String = message
+            .trim()
+            .lines()
+            .next()
+            .unwrap_or("")
+            .chars()
+            .take(80)
+            .collect();
+        Some(format!(
+            "{repo}/issues/new?title={}&body={}",
+            encode(&title),
+            encode(&body)
+        ))
+    }
+}
+
 #[cfg(test)]
 #[allow(
     clippy::unwrap_used,

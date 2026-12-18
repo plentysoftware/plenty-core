@@ -147,6 +147,59 @@ fn show_join(
     w.set_j_status(v.status.into());
 }
 
+/// A join link (scanned, pasted, or from the app joined here): the join screen, with the household's name fetched
+/// away from the screen.
+fn start_join(win: &SampleWindow, link: JoinLink) {
+    *LINK.lock().unwrap_or_else(|e| e.into_inner()) = Some(link.clone());
+    show_join(win, &link, None, &plenty_ui::join::State::Checking);
+    win.set_screen(5);
+    let Some(p) = phone() else { return };
+    let weak = win.as_weak();
+    std::thread::spawn(move || {
+        let preview = p.client.preview(&link).ok().flatten();
+        let _ = slint::invoke_from_event_loop(move || {
+            if let Some(win) = weak.upgrade() {
+                let person = preview.as_ref().and_then(|v| v.person.clone());
+                show_join(
+                    &win,
+                    &link,
+                    person.as_deref(),
+                    &plenty_ui::join::State::Ready {
+                        house: preview.map(|v| v.house),
+                    },
+                );
+            }
+        });
+    });
+}
+
+/// Join Plenty Connect, the one join flow (Plenty Core 0.33.0): "Use Plenty Connect?" when another Plenty app here
+/// is joined (never in the sample, which is signed with another key), else Scan the QR code and Paste a join link.
+/// The app's whole part: the shell's host, with the app's own join.
+pub fn open_join(w: &SampleWindow) {
+    #[cfg(target_os = "android")]
+    {
+        let Some(shell) = crate::system::phone() else {
+            return;
+        };
+        let weak = w.as_weak();
+        let host = plenty_shell::join::ShellJoin::new(
+            shell,
+            "Plenty sample",
+            || phone().is_some_and(|p| p.client.is_joined() && !p.client.needs_rejoin()),
+            move |link, _now| {
+                let win = weak.upgrade().ok_or_else(String::new)?;
+                start_join(&win, link);
+                Ok(())
+            },
+        )
+        .with_syncs(vec!["Things".into()]);
+        crate::join_open(w, Rc::new(host));
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = w;
+}
+
 /// The paste dialog and the join screen.
 pub fn wire(w: &SampleWindow, st: &Rc<RefCell<State>>) {
     if let Some(p) = phone() {
@@ -156,33 +209,13 @@ pub fn wire(w: &SampleWindow, st: &Rc<RefCell<State>>) {
         let w = w.as_weak();
         move |text| {
             let Some(win) = w.upgrade() else { return };
-            let Some(link) = JoinLink::parse(&text) else {
+            let Some(link) = JoinLink::read(&text) else {
                 win.set_link_problem(plenty_ui::words::word("plenty_connect_bad_link").into());
                 return;
             };
             win.set_link_problem(SharedString::new());
             win.set_dialog(0);
-            *LINK.lock().unwrap_or_else(|e| e.into_inner()) = Some(link.clone());
-            show_join(&win, &link, None, &plenty_ui::join::State::Checking);
-            win.set_screen(5);
-            let Some(p) = phone() else { return };
-            let weak = w.clone();
-            std::thread::spawn(move || {
-                let preview = p.client.preview(&link).ok().flatten();
-                let _ = slint::invoke_from_event_loop(move || {
-                    if let Some(win) = weak.upgrade() {
-                        let person = preview.as_ref().and_then(|v| v.person.clone());
-                        show_join(
-                            &win,
-                            &link,
-                            person.as_deref(),
-                            &plenty_ui::join::State::Ready {
-                                house: preview.map(|v| v.house),
-                            },
-                        );
-                    }
-                });
-            });
+            start_join(&win, link);
         }
     });
     w.on_j_pressed({

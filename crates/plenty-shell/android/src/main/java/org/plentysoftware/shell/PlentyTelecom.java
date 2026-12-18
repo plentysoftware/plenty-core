@@ -64,13 +64,27 @@ public final class PlentyTelecom {
 
     /** Whether this app is the phone's default phone app. */
     public static boolean isDialer(Context c) {
+        if (Build.VERSION.SDK_INT >= 29 && held(c, RoleManager.ROLE_DIALER)) return true;
         TelecomManager tm = c.getSystemService(TelecomManager.class);
         return tm != null && c.getPackageName().equals(tm.getDefaultDialerPackage());
     }
 
     /** Whether this app is the phone's default texting app. */
     public static boolean isSms(Context c) {
+        // Android 10 and newer keep the default texting app as a role: Telephony's getDefaultSmsPackage can say
+        // nobody while the role is held (Plenty Talk's banner stayed after the role was given, Pixel, 18 Dec 2026)
+        if (Build.VERSION.SDK_INT >= 29 && held(c, RoleManager.ROLE_SMS)) return true;
         return c.getPackageName().equals(Telephony.Sms.getDefaultSmsPackage(c));
+    }
+
+    /** Whether this app holds a role (Android 10 and newer). */
+    private static boolean held(Context c, String role) {
+        try {
+            RoleManager rm = c.getSystemService(RoleManager.class);
+            return rm != null && rm.isRoleAvailable(role) && rm.isRoleHeld(role);
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /** Whether Android has the role at all on this phone (a tablet without a phone may not). */
@@ -157,6 +171,19 @@ public final class PlentyTelecom {
             return n == null ? "" : n;
         } catch (Exception e) {
             return "";
+        }
+    }
+
+    /**
+     * Asks the carrier's voicemail app to fetch a voicemail's recording that isn't on the phone yet
+     * (VoicemailContract.ACTION_FETCH_VOICEMAIL, as 0.20.4's Talk did). False when it couldn't be asked.
+     */
+    public static boolean fetchVoicemail(Context c, String uri) {
+        try {
+            c.sendBroadcast(new Intent(android.provider.VoicemailContract.ACTION_FETCH_VOICEMAIL, Uri.parse(uri)));
+            return true;
+        } catch (Exception e) {
+            return false;
         }
     }
 

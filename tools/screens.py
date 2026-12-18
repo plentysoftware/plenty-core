@@ -20,6 +20,11 @@ PLENTY_SCREENS_ALSO: Settings rows the walk may not reach (it stops after fiftee
 opened from Settings before the walk, pictured at its top and again scrolled to its end, so the end of the page shows
 above the gesture bar (the sample's "Wallet pieces", Plenty Core's chooser screen).
 
+Since Plenty Core 0.33.0 (one Join Plenty Connect for every app, 18 Dec 2026): once per run, Settings › Plenty Connect
+› Join Plenty Connect is opened and must show Scan the QR code, Paste and Join together; on the emulator Scan must say
+why the camera first, and with the camera refused (or none) the page must say so with Paste still there, never
+Android's scanner error; then Back must leave it. In the walk, Join Plenty Connect is pictured and closed.
+
 Since Plenty Core 0.32.0 (the alignment findings, 17 Dec 2026):
 - A walk that ends before Settings' last row is a problem (it said "Problems: None" for walks that stopped early), and
   so is a Settings with Privacy and security or About that the walk never opened.
@@ -34,6 +39,22 @@ Since Plenty Core 0.32.0 (the alignment findings, 17 Dec 2026):
   and Plants do). PLENTY_SCREENS_FILES, a folder of test files pushed to the emulator before the walks: pictures to
   Pictures, sound to Music, video to Movies, PDFs and text to Documents, anything else to Download, then the
   phone's media list is refreshed. Both only on an emulator.
+
+Since Plenty Core 0.33.0 (every problem in one run; Declan, 18 Dec 2026: each two-hour run found one fault and the
+walk ended there, so the next run found the next):
+- The walk carries on after every problem. Each is printed to the log as it's found ("PROBLEM: …", with its page,
+  its row and its picture's number), kept in report.md's Problems in the order found (report.md is written again
+  after each one, so a run cut short still has its list), and the check fails at the end if there was any.
+- When the walk loses its place (the app closed, went away, or couldn't be found on the page being walked), the app
+  is brought back (Back, then its launcher activity, then stopped and opened again), the page being walked is
+  opened again the way the walk reached it (Settings, then each row), the row that lost it is skipped, and the walk
+  carries on from the next row ("RECOVERED: …" in the log). Only an app that can't be brought back at all ends the
+  walk, with that problem. Each row the walk opens is printed ("walk: …"), so the log shows how far it got.
+- PLENTY_SCREENS_SELFTEST=1 (with the sample built with its `selftest` feature, never in a release): the sample's
+  Settings › Sample checks has rows that close the sample after opening Android's settings, one on Settings itself
+  and one on its Recovery self-test page (with a button with no words); the check passes only when those three
+  planted problems are each listed as PROBLEM, the walk came back twice, Recovery self-test's last row and the rest
+  of Settings were walked, and there was no other problem.
 """
 import os
 import re
@@ -48,6 +69,14 @@ SHOTS = os.path.join(OUT, "shots")
 os.makedirs(SHOTS, exist_ok=True)
 report, problems = [], []
 shot_no = [0]
+# each problem once, in the order found; every row the walk opened ("normal: Settings › About"); times the walk was
+# brought back after losing its place
+seen_problems = set()
+walked = []
+recovered = [0]
+# a walk that keeps losing its place stops trying after this many (each time skips a row, so it always moves on)
+MAX_RECOVERIES = 40
+SELFTEST = os.environ.get("PLENTY_SCREENS_SELFTEST") == "1"
 
 # Never tapped: they would wipe, leave, or send something somewhere (or send the thing out of the list it's in: Price
 # Tracker's Stop watching moved the coffee machine out of Watching, so the walk couldn't open it again, 17 Dec 2026).
@@ -127,7 +156,8 @@ def tappables(root):
         if not b or b[3] - b[1] < 20:
             continue
         if not name:
-            problems.append(f"A button with no words at {b} (a screen reader can't name it)")
+            problem(f"{current[0]}: {title(root) or 'a page with no title'}: a button with no words at {b} "
+                    f"(a screen reader can't name it)")
             continue
         if name not in seen:
             seen.add(name)
@@ -262,11 +292,82 @@ def shot(name):
     report.append(f"- `{f}` {name}")
     size = picture_size(png)
     if "sideways" in current[0].split("+") and size and size[0] < size[1]:
-        problems.append(f"{current[0]}: pictures are upright ({size[0]} × {size[1]}), not sideways")
+        problem(f"{current[0]}: pictures are upright ({size[0]} × {size[1]}), not sideways")
+
+
+def problem_picture():
+    """The screen as it was when a problem was found, as the next picture; on a real phone only while the app is in
+    front (never a picture of the phone's other apps). Its file name, or None."""
+    if PHONE and not in_front():
+        return None
+    png = picture()
+    if not png:
+        return None
+    shot_no[0] += 1
+    f = f"{shot_no[0]:03d}.png"
+    with open(os.path.join(SHOTS, f), "wb") as fh:
+        fh.write(png)
+    return f
+
+
+def write_report():
+    """report.md as it stands: written after every problem too, so a run that's cut short still has its list."""
+    with open(os.path.join(OUT, "report.md"), "w") as fh:
+        fh.write(f"# Screens check: {PKG}\n\n")
+        fh.write("## Problems\n\n" + ("\n".join(f"- {p}" for p in problems) or "None.") + "\n")
+        fh.write("\n".join(report) + "\n")
+
+
+def problem(text):
+    """A problem: pictured, printed to the log as "PROBLEM: …" straight away, and kept for the report. The walk
+    carries on; the check fails at the end if there was any. The same problem seen again (a button with no words, on
+    every look at its page) is kept once."""
+    if text in seen_problems:
+        return
+    seen_problems.add(text)
+    f = problem_picture()
+    line = f"{text} (picture {f})" if f else f"{text} (no picture: another app was in front)"
+    problems.append(line)
+    report.append(f"  - PROBLEM: {line}")
+    print(f"PROBLEM: {line}", flush=True)
+    try:
+        write_report()
+    except OSError:
+        pass
 
 
 def note(line):
     report.append(f"  - {line}")
+
+
+def launcher_activity():
+    """The app's own launcher activity (package/class), as the home screen opens it."""
+    out = shell(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {PKG}")
+    lines = [ln.strip() for ln in out.splitlines() if "/" in ln]
+    return lines[-1] if lines else None
+
+
+def bring_back():
+    """After a tap opened another app or Android's own screen: Back, and Back again after a moment (Android's own
+    dialogs, like the home screen's Pin a shortcut, are sometimes slow to take it), then, if the app still isn't in
+    front, the app brought to the front from its launcher activity, the way a person would open it again: the app
+    keeps running, so it comes back on the page the walk was on (a walk that ended on the home screen's pin dialog
+    failed the release branch's large-text check, 18 Dec 2026). False only when the app can't be brought back."""
+    for wait in (1, 2):
+        back()
+        time.sleep(wait)
+        if in_front():
+            return True
+    activity = launcher_activity()
+    if activity:
+        shell(f"am start -n {activity} >/dev/null 2>&1")
+    else:
+        shell(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
+    for _ in range(5):
+        time.sleep(1)
+        if in_front():
+            return True
+    return False
 
 
 def launch():
@@ -275,10 +376,47 @@ def launch():
     time.sleep(4)
 
 
+def open_settings(mode):
+    """The app stopped and opened again, through first open, then its Settings button: twice before giving up (a
+    slow start). False when there's no Settings button to tap."""
+    for _ in range(2):
+        launch()
+        first_open(mode)
+        settings = [n for name, n in tappables(dump()) if name == "Settings"]
+        if settings:
+            tap(settings[0])
+            return True
+    return False
+
+
+def recover(mode, route, page):
+    """Back on `page` after the walk lost its place there: Back, then the app's launcher activity (bring_back); if
+    the app is in front but not on `page`, one Back (a page it opened over this one); then the app stopped and
+    opened again, Settings, and each row of `route` ((page, the row that opened the next page) from Settings down)
+    found and opened again, as the walk first went. True when back on `page`."""
+    if not in_front():
+        bring_back()
+    if in_front() and title(dump()) == page:
+        return True
+    if in_front():
+        back()
+        time.sleep(1)
+        if in_front() and title(dump()) == page:
+            return True
+    if not open_settings(mode):
+        return False
+    for i, (parent, row) in enumerate(route):
+        then = route[i + 1][0] if i + 1 < len(route) else page
+        if reopen(parent, row, then) is None:
+            return False
+    return in_front() and title(dump()) == page
+
+
 # The check's emulator has no camera (-camera-back none): the shell's QR scanner only says "the Android camera
-# encountered a problem" and the walk loses its place (Refuel's Plenty Connect › Scan the QR code). Pictured on the
-# phone instead.
-SKIP_ON_EMULATOR = re.compile(r"^scan the qr code$", re.I)
+# encountered a problem" and the walk loses its place (Refuel's Plenty Connect › Scan the QR code; Transfer between
+# devices' Scan another device's code, whose scanner stayed in front after two Backs in Talk's Household walk,
+# 18 Dec 2026). Pictured on the phone instead.
+SKIP_ON_EMULATOR = re.compile(r"^scan (the qr code|another device's code)$", re.I)
 
 
 def skipped(name):
@@ -286,7 +424,14 @@ def skipped(name):
                 or (not PHONE and SKIP_ON_EMULATOR.search(name)))
 
 
-DIALOG_BUTTONS = {"Cancel", "OK", "Done", "Close", "Not now", "It doesn't", "No, leave separate"}
+# the buttons of Plenty Core's own dialogs (words/en.json and core.json) and the apps' common ones: a panel with one
+# of them is a dialog, closed without choosing (Transfer › Share's "Protect this file with a password?" wasn't known,
+# so the walk pressed Protect it with empty boxes and lost count of its Backs: Clock 0.22.0)
+DIALOG_BUTTONS = {"Cancel", "OK", "Done", "Close", "Not now", "It doesn't", "No, leave separate", "No password",
+                  "Protect it", "Keep editing", "Keep them off", "Allow screenshots", "Later", "Move later", "Not yet",
+                  "No thanks", "Don't allow", "Don't save", "Throw away", "Discard", "Got it"}
+# in a dialog that asks for a password, the walk goes on without one (never submits empty boxes)
+WITHOUT_PASSWORD = ("No password",)
 FIRST_OPEN = ("Let's start", "I agree, carry on", "Start fresh", "Not now", "Sticky note", "Got it", "Done", "OK", "Next")
 # a first open's last button named for the app ("Start using Little Joey"), or the plain choice of an app made for a
 # server ("Use Find on this phone only")
@@ -475,7 +620,7 @@ def put_back(root, after, name):
             tap(again)
 
 
-def explore(mode, path, depth, done, opener=None, above=()):
+def explore(mode, path, depth, done, opener=None, above=(), route=()):
     """Every button on this page, then the ones below the fold, each opened, pictured and closed again. Each is found
     afresh by its words right before it's tapped (the page may have moved since). `opener` is (the page this one was
     opened from, the words of what opened it): when a tap rightly closes this page and goes back there (a form's
@@ -483,19 +628,53 @@ def explore(mode, path, depth, done, opener=None, above=()):
     for and Health's About you lost their place there, 17 Dec 2026).
     `above` are the titles of the pages this one was opened from: when Back lands on one of them (a dialog's Back went
     two pages up), this walk ends there and that page's walk carries on, rather than pressing Back again and leaving it
-    (the sample's Pick a date ended the whole walk that way, found once 0.32.0 checked walks reach Settings' end)."""
+    (the sample's Pick a date ended the whole walk that way, found once 0.32.0 checked walks reach Settings' end).
+    `route` is the way here from Settings: (page, the row that opened the next page) for each page above this one.
+    When the walk loses its place on this page (the app closed or went away), it's a problem, and the app is brought
+    back to this page by that way (recover), the row that lost it skipped, and the walk carries on from the next row
+    (Plenty Core 0.33.0: each lost place ended the walk, so a run found one fault at a time)."""
     page = title(dump())
+    last = ["(the page itself)"]
+
+    def lost(what):
+        """A problem with the row last tapped here (`what` happened), then back on this page to carry on. False when
+        the app can't be brought back here (also a problem): this page's walk ends."""
+        where = " › ".join(path + [last[0]])
+        problem(f"{mode}: {where}: {what}")
+        if recovered[0] >= MAX_RECOVERIES:
+            problem(f"{mode}: {where}: the walk lost its place {MAX_RECOVERIES} times: not brought back again")
+            return False
+        recovered[0] += 1
+        if recover(mode, route, page):
+            note(f"(brought the app back to {page}, {last[0]} skipped: carrying on)")
+            print(f"RECOVERED: {mode}: back on {' › '.join(path)}, {last[0]} skipped, carrying on", flush=True)
+            return True
+        problem(f"{mode}: {where}: the app couldn't be brought back to {' › '.join(path)} to carry on")
+        return False
+
     # scrolls down without finding a new row (15 in a row ends the page); rows tapped since the page was last
     # swept from its top
     scrolls = 0
     deferred = 0
     tapped = 0
     while scrolls < 15:
+        if not in_front():
+            # the app went away since the last look (it closed a moment after a tap, or Back left it)
+            time.sleep(1.5)
+            if not in_front():
+                if not lost("the app went away (closed, or another app came in front)"):
+                    return
+                scrolls = deferred = 0
+                continue
         root = dump()
-        todo = [(name, n) for name, n in tappables(root) if (page, name) not in done and not covered(root, n)]
+        # the bottom bar's tabs aren't rows of this page (an app whose Settings is a tab: Price Tracker's walk took
+        # Watching and Archive for Settings rows and left the app); walk_tabs pictures each tab
+        bar = {name for name, _ in tabs(root)} & BAR
+        todo = [(name, n) for name, n in tappables(root)
+                if (page, name) not in done and name not in bar and not covered(root, n)]
         # a row waiting under the bottom bar comes before the bar's own tabs: scroll it up first (Settings › Recycle
         # bin was never reached, the walk went to the Watching tab instead)
-        waiting = [n for name, n in tappables(root) if (page, name) not in done and covered(root, n)]
+        waiting = [n for name, n in tappables(root) if (page, name) not in done and name not in bar and covered(root, n)]
         if todo and waiting and deferred < 20:
             mid = lambda m: (bounds(m)[1] + bounds(m)[3]) // 2
             if mid(todo[0][1]) >= min(mid(m) for m in waiting):
@@ -520,15 +699,29 @@ def explore(mode, path, depth, done, opener=None, above=()):
         done.add((page, name))
         if skipped(name) or name in ("Back", "Search settings"):
             continue
+        last[0] = name
+        walked.append(f"{mode}: {' › '.join(path + [name])}")
+        print(f"walk: {walked[-1]}", flush=True)
+        if name.startswith(JOIN_ROW):
+            # the one join flow opens over the page (Plenty Core 0.33.0): pictured, then closed; join_check walks
+            # it on its own (the page under it stays in Android's list, so the walk here would tap through it)
+            tap(n)
+            tapped += 1
+            shot(f"{mode}: {' › '.join(path + [name])}")
+            note(f"{name}: opened Join Plenty Connect (walked on its own above), then back")
+            back()
+            continue
         before = signature(root)
         switch = n.get("checkable") == "true"
         tap(n)
         tapped += 1
         scrolls = deferred = 0
         if not alive():
-            problems.append(f"{mode}: {' › '.join(path + [name])}: the app closed")
             note(f"{name}: the app closed")
-            return
+            if not lost("the app closed"):
+                return
+            scrolls = deferred = 0
+            continue
         after = dump()
         if signature(after) == before or not in_front():
             # Android's own screens and slow pages take a moment longer
@@ -536,11 +729,36 @@ def explore(mode, path, depth, done, opener=None, above=()):
             after = dump()
         if not in_front():
             note(f"{name}: opened another app or Android's own screen")
-            back()
-            time.sleep(1)
-            if not in_front():
-                launch()
-                return
+            if not bring_back():
+                if not lost("opened another app or Android's own screen, and the app couldn't be brought back"):
+                    return
+                scrolls = deferred = 0
+                continue
+            # back in the app, maybe still on the app's own screen that was opened (the barcode scanner is the app's
+            # own activity, still closing): a moment, then Back once more while the walk's page isn't showing
+            for _ in range(2):
+                if title(dump()) == page or title(dump()) in above:
+                    break
+                time.sleep(1.5)
+                if title(dump()) not in (page,) + above and in_front():
+                    back()
+            if not in_front() and not bring_back():
+                if not lost("the app couldn't be brought back"):
+                    return
+                scrolls = deferred = 0
+                continue
+            if title(dump()) != page:
+                # back in the app, but on another page: the page this one came from carries on from there
+                note(f"(came back to {title(dump())}, not {page})")
+                if title(dump()) in above:
+                    return
+                # back from the other app on a page that isn't on the walk's way here (the app's start): the walk
+                # lost its place (below Settings itself, Back is tried first, as at the walk's end)
+                if not (settle(mode, page, above, lost) if not above else
+                        lost(f"opened another app or Android's own screen, and the app came back on "
+                             f"{title(dump()) or 'nothing'}, not {page}")):
+                    return
+                scrolls = deferred = 0
             continue
         now = title(after)
         fresh = set(dict(tappables(after))) - set(dict(tappables(root)))
@@ -567,8 +785,8 @@ def explore(mode, path, depth, done, opener=None, above=()):
                 time.sleep(3)
                 words = reopen(opener[0], opener[1], page)
             if words is None:
-                problems.append(f"{mode}: {' › '.join(path + [name])}: closed {page}, and it couldn't be opened again "
-                                f"from {now} to walk the rest of it")
+                problem(f"{mode}: {' › '.join(path + [name])}: closed {page}, and it couldn't be opened again "
+                        f"from {now} to walk the rest of it")
                 return
             # the row's words may have changed with the save: it's still the one walked here, not a new one
             done.add((opener[0], words))
@@ -578,7 +796,7 @@ def explore(mode, path, depth, done, opener=None, above=()):
             shot(f"{mode}: {' › '.join(path + [name])}")
             note(f"{name}: opened {now}")
             if depth < 3:
-                explore(mode, path + [name], depth + 1, done, (page, name), above + (page,))
+                explore(mode, path + [name], depth + 1, done, (page, name), above + (page,), route + ((page, name),))
             # back to this page, unless the page opened already came back here itself (its Save closed it and it
             # couldn't be opened again), or went further up, to a page this one was opened from
             if title(dump()) not in (page,) + above:
@@ -592,14 +810,58 @@ def explore(mode, path, depth, done, opener=None, above=()):
             # the whole page stopped the sample's walk at Pick a date)
         else:
             shot(f"{mode}: {' › '.join(path + [name])} (over the page)")
-            if (set(dict(tappables(after))) - set(dict(tappables(root)))) & DIALOG_BUTTONS:
-                note(f"{name}: opened a dialog")
-                back()
+            new = set(dict(tappables(after))) - set(dict(tappables(root)))
+            # a panel over the page: one of the dialog words, or two or more new buttons with rows that were free to
+            # tap now under them (a message with Undo over one row is not a dialog)
+            over = [nm for nm, m in tappables(after) if nm in dict(tappables(root)) and not covered(root, m)
+                    and covered(after, m)]
+            if new & DIALOG_BUTTONS or (len(new) >= 2 and len(over) >= 2):
+                skip = next((w for w in WITHOUT_PASSWORD if w in new), None)
+                if skip is not None:
+                    note(f"{name}: opened a dialog asking for a password: {skip}")
+                    tap(dict(tappables(after))[skip])
+                    time.sleep(1.5)
+                    if not in_front():
+                        note(f"{skip}: opened another app or Android's own screen")
+                        if not bring_back():
+                            if not lost(f"{skip}: opened another app or Android's own screen, and the app couldn't "
+                                        f"be brought back"):
+                                return
+                            scrolls = deferred = 0
+                            continue
+                    if set(dict(tappables(dump()))) & new:
+                        back()
+                else:
+                    note(f"{name}: opened a dialog")
+                    back()
             else:
                 note(f"{name}: changed the page")
-        if title(dump()) != page:
-            note(f"(came back to {title(dump())}, not {page})")
-            return
+        if not in_front() or title(dump()) != page:
+            note(f"(came back to {title(dump()) if in_front() else 'another app'}, not {page})")
+            if not settle(mode, page, above, lost):
+                return
+            scrolls = deferred = 0
+
+
+def settle(mode, page, above, lost):
+    """After a row, the walk isn't on `page`, the page it's walking. True to carry on walking it, False to end its walk
+    here. The app gone from the front: the walk lost its place (lost: a problem, and the app brought back to `page`).
+    On a page this one was opened from, or on another page below Settings: as before, this page's walk ends and the
+    page it came from carries on from there. Below Settings itself (nothing above it to carry on): Back, up to four
+    times, as the end of the walk does; on Settings again the walk carries on there; otherwise the walk lost its place
+    (each of these ended the whole walk before Plenty Core 0.33.0)."""
+    if not in_front():
+        return lost("the walk lost its place: the app went away (closed, or another app came in front)")
+    if above:
+        return False
+    for _ in range(4):
+        if not in_front() or title(dump()) == page:
+            break
+        back()
+    if in_front() and title(dump()) == page:
+        note(f"(Back brought the walk to {page} again: carrying on)")
+        return True
+    return lost(f"the walk lost its place: it was on {title(dump()) if in_front() else 'another app'}, not {page}")
 
 
 # An app whose first open only joins (Plenty Connect: Join your household, nothing to skip to) is joined first, with a
@@ -621,7 +883,134 @@ def join_first(mode):
             time.sleep(4)
             return
         time.sleep(2)
-    problems.append(f"{mode}: the join link didn't show a Join button")
+    problem(f"{mode}: the join link didn't show a Join button")
+
+
+# Join Plenty Connect (Plenty Core 0.33.0, the one join flow): once per run, Settings › Plenty Connect › Join Plenty
+# Connect must show Scan the QR code and Paste a join link together (with Join), and Back must leave it. On the
+# emulator, Scan must say why the camera first (Not now goes back), and with the camera refused (or none) the page must
+# stay, Paste still there, saying so, and Android's scanner error ("Barcode Scanner … the Android camera encountered
+# a problem") must never show. The family-signed "Use Plenty Connect?" can't show here (another key): if it does,
+# "No, set it up another way" goes on. An app that doesn't sync (no Plenty Connect row) or is joined is passed by.
+JOIN_ROW = "Join Plenty Connect"
+join_checked = [False]
+
+
+def find_row(start, tries=20):
+    """A row whose words start with `start`, scrolling down for it; None at the page's end."""
+    for _ in range(tries):
+        root = dump()
+        row = next((n for name, n in tappables(root) if name.startswith(start) and not covered(root, n)), None)
+        if row is not None:
+            return row
+        before = signature(root)
+        scroll()
+        if signature(dump()) == before:
+            return None
+    return None
+
+
+def scanner_error(root):
+    words = " ".join(label(n) for n in root.iter("node"))
+    return re.search(r"encountered a problem|Barcode Scanner|restart the device", words)
+
+
+def join_camera(mode, where):
+    """Scan the QR code on the emulator: the camera's why first, then the camera refused (or none) said plainly."""
+    tap(where["Scan the QR code"])
+    here = dict(tappables(dump()))
+    if "Continue" not in here or "Not now" not in here:
+        problem(f"{mode}: Join Plenty Connect › Scan the QR code didn't say why the camera first (Continue, Not now)")
+        return
+    shot(f"{mode}: Join Plenty Connect › why the camera")
+    tap(here["Not now"])
+    here = dict(tappables(dump()))
+    if "Scan the QR code" not in here or "Paste" not in here:
+        problem(f"{mode}: Join Plenty Connect › Not now didn't go back to Scan and Paste")
+        return
+    tap(here["Scan the QR code"])
+    here = dict(tappables(dump()))
+    if "Continue" not in here:
+        problem(f"{mode}: Join Plenty Connect › Scan the QR code didn't ask again")
+        return
+    tap(here["Continue"])
+    said = False
+    for _ in range(8):
+        time.sleep(1.5)
+        root = dump()
+        if scanner_error(root):
+            shot(f"{mode}: Join Plenty Connect, the scanner's error")
+            problem(f"{mode}: Join Plenty Connect › Scan the QR code showed Android's scanner error")
+            shell("input keyevent KEYCODE_BACK")
+            return
+        # Android's own question: refused, as a person who says no
+        deny = next((n for n in root.iter("node") if re.match(r"^(Don.t allow|Deny)$", label(n), re.I)), None)
+        if deny is not None:
+            note("(Android asked for the camera: Don't allow)")
+            tap(deny)
+            continue
+        if any("zxing" in (n.get("resource-id") or "") for n in nodes(root)):
+            # this emulator has a camera and it was allowed: the scanner itself opened; back out of it
+            note("(the scanner opened: this emulator has a camera)")
+            shell("input keyevent KEYCODE_BACK")
+            time.sleep(1.5)
+            return
+        texts = [label(n) for n in nodes(root)]
+        if any(re.search(r"camera wasn.t allowed|no camera", t, re.I) for t in texts):
+            said = True
+            break
+    root = dump()
+    here = dict(tappables(root))
+    shot(f"{mode}: Join Plenty Connect, the camera refused or none")
+    if not said:
+        problem(f"{mode}: Join Plenty Connect › Scan the QR code with the camera refused (or none) didn't say so")
+    if "Paste" not in here or "Join" not in here:
+        problem(f"{mode}: Join Plenty Connect › with the camera refused (or none), Paste and Join weren't there")
+
+
+def join_check(mode):
+    if JOIN or join_checked[0]:
+        return
+    join_checked[0] = True
+    launch()
+    first_open(mode)
+    settings = [n for name, n in tappables(dump()) if name == "Settings"]
+    if not settings:
+        return
+    tap(settings[0])
+    connect = find_row("Plenty Connect")
+    if connect is None:
+        note("(no Plenty Connect in Settings: Join Plenty Connect not checked)")
+        return
+    tap(connect)
+    row = find_row(JOIN_ROW)
+    if row is None:
+        if "Sync now" in dict(tappables(dump())):
+            note("(joined already: Join Plenty Connect not checked)")
+        else:
+            problem(f"{mode}: Settings › Plenty Connect has no {JOIN_ROW} (Plenty Core 0.33.0's one join flow)")
+        return
+    tap(row)
+    here = dict(tappables(dump()))
+    if "No, set it up another way" in here:
+        shot(f"{mode}: Join Plenty Connect › Use Plenty Connect?")
+        tap(here["No, set it up another way"])
+        here = dict(tappables(dump()))
+    shot(f"{mode}: Join Plenty Connect")
+    missing = [w for w in ("Scan the QR code", "Paste", "Join") if w not in here]
+    if missing:
+        problem(f"{mode}: Join Plenty Connect hasn't {', '.join(missing)} (Scan and Paste go together)")
+    elif not PHONE:
+        join_camera(mode, here)
+    # Back leaves it, to Settings › Plenty Connect
+    back()
+    root = dump()
+    if "Paste" in dict(tappables(root)) or not alive():
+        problem(f"{mode}: Back didn't leave Join Plenty Connect")
+    elif scanner_error(root):
+        problem(f"{mode}: Android's scanner error showed after Join Plenty Connect")
+    else:
+        report.append(f"  - Join Plenty Connect: Scan and Paste together; backed out to {title(root)}")
 
 
 def tabs(root):
@@ -639,11 +1028,17 @@ def tabs(root):
     return sorted(best, key=lambda t: bounds(t[1])[0])
 
 
+# the main screen's bottom-bar tabs (walk_tabs): only these are left out of a page's rows, so a page's own row of
+# choices near its bottom is still walked
+BAR = set()
+
+
 def walk_tabs(mode):
     """Every bottom-bar tab opened and pictured (the walk only ever pictured the first: the alignment findings), then
     back to the tab the app started on."""
     root = dump()
     bar = tabs(root)
+    BAR.update(name for name, _ in bar)
     if not bar:
         return
     was = next((name for name, n in bar if n.get("checked") == "true"), bar[0][0])
@@ -652,14 +1047,23 @@ def walk_tabs(mode):
             continue
         go = dict(tabs(dump())).get(name)
         if go is None:
-            problems.append(f"{mode}: the {name} tab wasn't found again on the bottom bar")
+            problem(f"{mode}: the {name} tab wasn't found again on the bottom bar")
             continue
         tap(go)
         if not alive():
-            problems.append(f"{mode}: the {name} tab: the app closed")
+            # the next tab still gets its turn (Plenty Core 0.33.0: this ended the walk)
+            problem(f"{mode}: the {name} tab: the app closed")
             launch()
             first_open(mode)
-            return
+            continue
+        if not in_front():
+            time.sleep(1.5)
+        if not in_front():
+            problem(f"{mode}: the {name} tab: opened another app or Android's own screen")
+            if not bring_back():
+                launch()
+                first_open(mode)
+            continue
         shot(f"{mode}: the {name} tab")
         note(f"{name} tab: pictured")
     home = dict(tabs(dump())).get(was)
@@ -671,8 +1075,10 @@ def settings_rows():
     """Every row and button on the Settings page now on screen, from its top to its end."""
     scroll_to_top()
     names = []
+    bar = set()
     for _ in range(40):
         root = dump()
+        bar |= {name for name, _ in tabs(root)} & BAR
         for name, _ in tappables(root):
             if name not in names:
                 names.append(name)
@@ -680,7 +1086,7 @@ def settings_rows():
         scroll()
         if signature(dump()) == before:
             break
-    return [n for n in names if n not in ("Back", "Search settings") and not skipped(n)]
+    return [n for n in names if n not in ("Back", "Search settings") and n not in bar and not skipped(n)]
 
 
 def walked_to_the_end(mode, page, done):
@@ -691,20 +1097,23 @@ def walked_to_the_end(mode, page, done):
             break
         back()
     if not in_front() or title(dump()) != page:
-        problems.append(f"{mode}: the walk didn't come back to {page} (it ended on {title(dump()) or 'another app'})")
-        return
+        problem(f"{mode}: the walk didn't come back to {page} (it ended on {title(dump()) or 'another app'})")
+        # brought back to Settings, so the rows never reached are still listed
+        if not recover(mode, (), page):
+            return
     missed = [n for n in settings_rows() if (page, n) not in done]
     for must in ("Privacy and security", "About"):
         if must in missed:
-            problems.append(f"{mode}: {page} › {must} was never opened")
+            problem(f"{mode}: {page} › {must} was never opened")
     if missed:
         shown = ", ".join(missed[:5]) + (f" and {len(missed) - 5} more" if len(missed) > 5 else "")
-        problems.append(f"{mode}: the walk ended before {page}' last row: never reached {shown}")
+        problem(f"{mode}: the walk ended before {page}' last row: never reached {shown}")
 
 
 def run(mode):
     report.append(f"\n## {mode}\n")
     current[0] = mode
+    join_check(mode)
     launch()
     join_first(mode)
     first_open(mode)
@@ -720,13 +1129,27 @@ def run(mode):
     walk_tabs(mode)
     root = dump()
     settings = [n for name, n in tappables(root) if name == "Settings"]
-    if not settings:
-        problems.append(f"{mode}: no Settings button on the main screen")
-        return
-    tap(settings[0])
+    if settings:
+        tap(settings[0])
+    else:
+        problem(f"{mode}: no Settings button on the main screen")
+        # the app opened again (first open, then its Settings button) before the walk is given up
+        if not open_settings(mode):
+            print(f"{mode}: no Settings to walk: this screen's walk ends here", flush=True)
+            return
     shot(f"{mode}: Settings")
     page, done = title(dump()), set()
-    explore(mode, ["Settings"], 1, done)
+    for attempt in range(4):
+        try:
+            explore(mode, ["Settings"], 1, done)
+            break
+        except Exception as e:
+            # the check itself stopped on something it didn't expect: a problem, and the walk carries on from
+            # Settings (the row it was on stays done, so it's skipped)
+            problem(f"{mode}: {walked[-1] if walked else 'Settings'}: the check itself stopped there "
+                    f"({type(e).__name__}: {e})")
+            if attempt == 3 or not recover(mode, (), page):
+                break
     if alive():
         walked_to_the_end(mode, page, done)
 
@@ -741,7 +1164,7 @@ def also(mode, name):
     first_open(mode)
     settings = [n for label_, n in tappables(dump()) if label_ == "Settings"]
     if not settings:
-        problems.append(f"{mode}: no Settings button on the main screen")
+        problem(f"{mode}: no Settings button on the main screen")
         return
     tap(settings[0])
     row = None
@@ -755,7 +1178,7 @@ def also(mode, name):
         if signature(dump()) == before:
             break
     if row is None:
-        problems.append(f"{mode}: Settings › {name} wasn't found")
+        problem(f"{mode}: Settings › {name} wasn't found")
         return
     tap(row)
     shot(f"{mode}: Settings › {name}")
@@ -795,11 +1218,11 @@ def variant(mode):
             size = picture_size(picture())
             report.append("\n(sideways: Android didn't turn the screen; it's made 2400 × 1080 instead)")
         if size and size[0] < size[1]:
-            problems.append(f"sideways: the screen couldn't be turned ({size[0]} × {size[1]})")
+            problem(f"sideways: the screen couldn't be turned ({size[0]} × {size[1]})")
     elif mode == "dark":
         shell("cmd uimode night yes")
     elif mode != "normal":
-        problems.append(f"{mode}: not a screen this check knows")
+        problem(f"{mode}: not a screen this check knows")
     time.sleep(3)
     # the launcher hangs a while after the screen changes
     shell("input keyevent KEYCODE_HOME")
@@ -823,6 +1246,9 @@ WHERE = [(re.compile(r"\.(png|jpe?g|webp|gif|heic|dng)$", re.I), "/sdcard/Pictur
 
 def made_up_content():
     """Before the walks, on an emulator: the app's language, its made-up records and the test files (see the top)."""
+    # Android's one-time "Viewing full screen" notice, shown the first time an app hides the system bars (Clock's
+    # Nightstand), took the walk's Back and ended the tablet and sideways walks: marked as seen
+    shell("settings put secure immersive_mode_confirmations confirmed")
     if LOCALE:
         shell(f"cmd locale set-app-locales {PKG} --user 0 --locales {LOCALE}")
         report.append(f"\nThe app's language: {LOCALE}.")
@@ -839,13 +1265,13 @@ def made_up_content():
         shell("content call --method scan_volume --uri content://media --arg external_primary")
         report.append(f"Test files pushed to the emulator: {pushed}.")
     elif FILES:
-        problems.append(f"PLENTY_SCREENS_FILES: {FILES} isn't a folder")
+        problem(f"PLENTY_SCREENS_FILES: {FILES} isn't a folder")
     if BEFORE:
         env = dict(os.environ, PLENTY_PKG=PKG, ADB=ADB)
         done = subprocess.run(["bash", BEFORE, PKG], env=env, capture_output=True, text=True, timeout=900)
         report.append(f"Made-up content: {BEFORE} ({'done' if done.returncode == 0 else 'failed'}).")
         if done.returncode != 0:
-            problems.append(f"PLENTY_SCREENS_BEFORE: {BEFORE} failed: {(done.stderr or done.stdout).strip()[-300:]}")
+            problem(f"PLENTY_SCREENS_BEFORE: {BEFORE} failed: {(done.stderr or done.stdout).strip()[-300:]}")
 
 
 modes = [m.strip() for m in os.environ.get("PLENTY_SCREEN_VARIANTS", "normal").split(",") if m.strip()]
@@ -859,15 +1285,51 @@ try:
     for m in modes:
         if not PHONE:
             variant(m)
-        run(m)
+        try:
+            run(m)
+        except Exception as e:
+            # a problem with the check itself: listed, and the next screen still walked
+            import traceback
+            traceback.print_exc()
+            problem(f"{m}: the check itself stopped ({type(e).__name__}: {e})")
         if not PHONE:
             restore()
 finally:
     if not PHONE:
         restore()
-with open(os.path.join(OUT, "report.md"), "w") as fh:
-    fh.write(f"# Screens check: {PKG}\n\n")
-    fh.write("## Problems\n\n" + ("\n".join(f"- {p}" for p in sorted(set(problems))) or "None.") + "\n")
-    fh.write("\n".join(report) + "\n")
-print(f"{shot_no[0]} screenshots, {len(set(problems))} problems: {os.path.join(OUT, 'report.md')}")
+
+
+def selftest_passed():
+    """PLENTY_SCREENS_SELFTEST=1: the sample's planted problems each listed, the walk brought back after each lost
+    place, Recovery self-test's last row and the rest of Settings walked, and no other problem."""
+    planted = ("Self-test: open Android's settings and stay away", "Self-test: stay away from this page too",
+               "Recovery self-test: a button with no words")
+    ok = True
+    for p in planted:
+        if not any(p in x for x in problems):
+            print(f"SELFTEST: the planted problem \"{p}\" wasn't listed", flush=True)
+            ok = False
+    others = [x for x in problems if not any(p in x for p in planted)]
+    for x in others:
+        print(f"SELFTEST: a problem that wasn't planted: {x}", flush=True)
+    if recovered[0] < 2:
+        print(f"SELFTEST: the walk was brought back {recovered[0]} times, not 2", flush=True)
+        ok = False
+    if not any(w.endswith("Recovery self-test › Self-test: the row after") for w in walked):
+        print("SELFTEST: the walk never reached Recovery self-test's row after the planted one", flush=True)
+        ok = False
+    ok = ok and not others
+    print(f"SELFTEST: {'passed' if ok else 'FAILED'}: {len(problems)} problems listed, brought back "
+          f"{recovered[0]} times, {len(walked)} rows walked", flush=True)
+    return ok
+
+
+write_report()
+print(f"{shot_no[0]} screenshots, {len(problems)} problems: {os.path.join(OUT, 'report.md')}")
+if problems:
+    print(f"Every problem found ({len(problems)}, each printed as PROBLEM when found):")
+    for i, p in enumerate(problems, 1):
+        print(f"  {i}. {p}")
+if SELFTEST:
+    sys.exit(0 if selftest_passed() else 1)
 sys.exit(1 if problems else 0)

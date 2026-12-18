@@ -11,6 +11,8 @@
 pub mod budget;
 pub mod calendar_bridge;
 pub mod client;
+/// A download that carries on where it stopped (country maps: Plenty Find, Plenty Refuel).
+pub mod download;
 pub mod engine;
 pub mod error;
 pub mod family;
@@ -24,6 +26,8 @@ pub mod maptiles;
 pub mod net;
 pub mod outside;
 pub mod parcels;
+/// The household's people photos from Plenty Connect (`people-photos`; Plenty Find's own photo).
+pub mod people_photos;
 pub mod phone;
 pub mod restore;
 pub mod settings_copy;

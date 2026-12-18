@@ -105,6 +105,12 @@ impl Shared {
             "plenty_widget_style" => c.widget_style = int(v).clamp(0, 2),
             "plenty_accent_color" => c.accent = colour(v),
             "plenty_bar_color" => c.bar = colour(v),
+            // Make it yours' Back to the app's own colours (Plenty Core 0.33.0: Nav::tap answers its row as this Set,
+            // so every app's Set does it and none can miss it; Talk's went unanswered)
+            RESET_COLOURS => {
+                c.accent = None;
+                c.bar = None;
+            }
             "plenty_style" => c.style = int(v).clamp(0, 1),
             "plenty_true_black" => c.true_black = on,
             "plenty_band" => c.band = on,
@@ -444,7 +450,11 @@ impl Nav {
                 }
                 about
             }
-            ids::YOUR_DATA => settings::your_data_offering(cx.your_data.clone(), cx.app.export),
+            ids::YOUR_DATA => crate::privacy::with_export_lock(
+                settings::your_data_offering(cx.your_data.clone(), cx.app.export),
+                &cx.privacy,
+                s.lock_exports,
+            ),
             "move" => {
                 settings::move_page_offering(name, cx.internet, cx.app.connect, cx.app.export)
             }
@@ -471,7 +481,10 @@ impl Nav {
             // Help with an app's own help page is a row with › whose page is a web address: it opens in the
             // browser (it opened a page that isn't there: the main page's rows under Help's icon; the Notes Pixel
             // check, 15 Dec 2026)
-            Row::Page { page, .. } if page.contains("://") => Tapped::Action("help".to_string()),
+            // and the app's own Help page (Plenty Core 0.33.0, crate::help::PAGE): the app shows HelpScreen
+            Row::Page { page, .. } if page.contains("://") || page == crate::help::PAGE => {
+                Tapped::Action("help".to_string())
+            }
             Row::Page { page, .. } => {
                 self.query.clear();
                 self.open(page);
@@ -524,6 +537,14 @@ impl Nav {
                 self.open(settings::FOLDER);
                 Tapped::Opened
             }
+            // Join Plenty Connect (Plenty Core 0.33.0): one tap kind the compiler asks every app to answer, with
+            // `join_open` (crate::join_start), so no app keeps a join of its own (paste only, scan only, or none)
+            Row::Action { id, .. } if *id == crate::join_start::JOIN_ID => Tapped::Join,
+            // Back to the app's own colours: a Set every app already answers (shared.set, save, apply the look)
+            Row::Action {
+                id: "reset_colours",
+                ..
+            } => Tapped::Set(RESET_COLOURS.to_string(), Value::Bool(true)),
             // Transfer between devices' buttons and What's stored come as one kind of tap the compiler asks every app
             // to answer (Plenty Core 0.32.0), never as loose words an app can miss
             Row::Action { id, .. } => match crate::transfer::Move::from_id(id) {
@@ -570,6 +591,9 @@ pub enum Tapped {
     /// Open this address in the browser (the phone's `open_link`): a link row Plenty Core answers itself, such as
     /// Help's Plenty Software row (housekeeping-core, 17 Dec 2026). Apps answer it with `Tapped::Open(url) => phone.open_link(&url)`.
     Open(String),
+    /// Settings › Plenty Connect's Join Plenty Connect (Plenty Core 0.33.0): open the one join flow,
+    /// `join_open(&window, host)` from [`crate::join_glue!`] ([`crate::join_start`]).
+    Join,
     /// A colour row: show the colour picker.
     Colour,
     /// Nothing.
@@ -577,8 +601,10 @@ pub enum Tapped {
 }
 
 /// Privacy and security with the privacy round's sections: Going online's rows join the page's own Going online
-/// (taking the place of "This app doesn't go online"), the rest go before Our promise.
-fn with_privacy(mut page: Page, extra: Vec<Section>) -> Page {
+/// (taking the place of "This app doesn't go online"), the rest go before Our promise. Public (Plenty Core 0.33.0)
+/// for apps that build their own Privacy and security page (Recipes, Budget):
+/// `with_privacy(settings::privacy(…), privacy::sections(&privacy, &shared))`.
+pub fn with_privacy(mut page: Page, extra: Vec<Section>) -> Page {
     let online = crate::words::word("plenty_core_going_online").to_string();
     let none = crate::words::word("plenty_core_going_online_none").to_string();
     for sec in extra {
@@ -607,6 +633,10 @@ fn with_privacy(mut page: Page, extra: Vec<Section>) -> Page {
     }
     page
 }
+
+/// The setting Make it yours' Back to the app's own colours comes as ([`Nav::tap`]'s `Tapped::Set`, Plenty Core
+/// 0.33.0): [`Shared::set`] takes the chosen accent and bar colours off. Not kept itself.
+pub const RESET_COLOURS: &str = "plenty_reset_colours";
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
@@ -788,6 +818,28 @@ mod tests {
         };
         assert_eq!(nav.tap(&stored), Tapped::Move(Move::WhatsStored));
         assert_eq!(Move::WhatsStored.id(), "whats_stored");
+    }
+
+    #[test]
+    fn back_to_the_apps_own_colours_is_answered_for_every_app() {
+        let mut nav = Nav::default();
+        let row = Row::Action {
+            title: "Back to the app's own colours".into(),
+            info: None,
+            id: "reset_colours",
+            value: None,
+            danger: false,
+            icon: None,
+        };
+        let Tapped::Set(key, v) = nav.tap(&row) else {
+            panic!("a Set")
+        };
+        let mut s = Shared::default();
+        s.set("plenty_accent_color", &Value::Int(0x123456));
+        s.set("plenty_bar_color", &Value::Int(0x654321));
+        assert!(s.set(&key, &v));
+        assert_eq!((s.choices.accent, s.choices.bar), (None, None));
+        assert!(!s.to_prefs().contains_key(RESET_COLOURS), "not kept itself");
     }
 
     #[test]
