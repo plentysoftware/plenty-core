@@ -39,6 +39,14 @@ export global PlentyTheme {
 // The search box that has the keyboard up (window coordinates), so a tap anywhere else closes the keyboard and still
 // does what it was for, and the keyboard's Search key closes it (Plenty Refuel's Pixel check, 17 Dec 2026: an open
 // search keyboard swallowed taps until it was dismissed). SearchBar sets it; PlentyWindow acts on it.
+// The text box that has the focus (window coordinates of its top and bottom), so a FormScreen keeps it above the
+// keyboard (Plenty Core 0.33.0). TextBox sets it; FormScreen reads it.
+global PlentyFieldFocus {
+    in-out property <length> top;
+    in-out property <length> bottom;
+    in-out property <int> serial;
+}
+
 global PlentySearchFocus {
     in-out property <bool> on;
     in-out property <length> x;
@@ -474,9 +482,11 @@ export component TopBar inherits Rectangle {
     in-out property <string> search;
     // raise by one to put the cursor in the search box
     in property <int> search-focus;
-    // the title opens "Switch to" (a ⏷ after it), as in apps that switch modes from their title
+    // the title opens "Switch to" (a ⏷ after it), as in apps that switch modes from their title; a screen reader
+    // hears the title, then this ("Basic. Change": it said "Basic. Switch to", Plenty Core 0.33.0). Apps may say
+    // more ("Change mode", "Change place")
     in property <bool> switcher;
-    in property <string> switcher-label: "Switch to";
+    in property <string> switcher-label: "Change";
     // a line under the title (Plenty Connect's "Home · you're Alice, an admin"); "" for none, as every other app
     in property <string> subtitle;
     // filter chips under the title and search bar (layout sheet page 2 item 5; Clock's All · Work week · Night
@@ -609,6 +619,9 @@ export component TextBox inherits VerticalLayout {
     callback edited(string);
     // Enter on a one-line box (News' Add a feed: Enter adds it), Plenty Core 0.32.0
     callback accepted(string);
+    // the box takes the focus (and the keyboard comes up) as it appears: a dialog's only text box (Rename, Name it),
+    // Plenty Core 0.33.0
+    in property <bool> takes-focus;
     property <bool> focused;
     spacing: 6px;
     if root.label != "": Text { text: root.label; color: PlentyTheme.quiet; font-size: 1.0rem; accessible-role: none; }
@@ -634,7 +647,15 @@ export component TextBox inherits VerticalLayout {
                     wrap: TextWrap.word-wrap;
                     accessible-label: root.label != "" ? root.label : root.hint;
                     accessible-placeholder-text: root.hint;
-                    changed has-focus => { root.focused = self.has-focus; }
+                    init => { if (root.takes-focus) { self.focus(); } }
+                    changed has-focus => {
+                        root.focused = self.has-focus;
+                        if (self.has-focus) {
+                            PlentyFieldFocus.top = root.absolute-position.y;
+                            PlentyFieldFocus.bottom = root.absolute-position.y + root.height;
+                            PlentyFieldFocus.serial += 1;
+                        }
+                    }
                     edited => { root.edited(self.text); }
                 }
             }
@@ -669,7 +690,15 @@ export component TextBox inherits VerticalLayout {
                                 self.shift = parent.width - self.text-cursor-width - at.x;
                             }
                         }
-                        changed has-focus => { root.focused = self.has-focus; }
+                        init => { if (root.takes-focus) { self.focus(); } }
+                        changed has-focus => {
+                            root.focused = self.has-focus;
+                            if (self.has-focus) {
+                                PlentyFieldFocus.top = root.absolute-position.y;
+                                PlentyFieldFocus.bottom = root.absolute-position.y + root.height;
+                                PlentyFieldFocus.serial += 1;
+                            }
+                        }
                         edited => { root.edited(self.text); }
                         accepted => { root.accepted(self.text); }
                     }
@@ -875,6 +904,8 @@ export component Dialog inherits Rectangle {
     in property <bool> main-danger;
     // a third choice, in red words on the left (Delete for good)
     in property <string> other-label;
+    // the Cancel button filled, as the main one (a dialog whose only button closes it: Send once's Done)
+    in property <bool> cancel-filled;
     // what's hidden at the bottom: the phone's own bar, or the keyboard while it's up
     property <length> bottom: max(PlentyTheme.inset-bottom, PlentyTheme.keyboard);
     callback main();
@@ -912,7 +943,7 @@ export component Dialog inherits Rectangle {
             HorizontalLayout {
                 alignment: end;
                 spacing: 12px;
-                if root.cancel-label != "": Button { label: root.cancel-label; clicked => { root.cancel(); } }
+                if root.cancel-label != "": Button { label: root.cancel-label; main: root.cancel-filled; clicked => { root.cancel(); } }
                 // "" for none: a list of choices that each act (Plenty Connect's "Remove Sam?"), with only Cancel
                 if root.main-label != "": Button { label: root.main-label; main: !root.main-danger; danger: root.main-danger; clicked => { root.main(); } }
             }
@@ -945,6 +976,16 @@ export component Choice inherits Rectangle {
         Text { text: root.label; color: PlentyTheme.text; font-size: 1.214rem; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: none; }
     }
     TouchArea { clicked => { root.clicked(); } }
+}
+
+// A dialog of choices that acts on one tap (Plenty Core 0.33.0; Android's own single-choice lists do the same): a
+// tap on a choice picks it and closes; only Cancel below, no Use. The one chosen now is marked.
+export component ChoiceDialog inherits Dialog {
+    in property <[string]> options;
+    in property <int> chosen: -1;
+    callback picked(int);
+    main-label: "";
+    for name[i] in root.options: Choice { label: name; chosen: root.chosen == i; clicked => { root.picked(i); } }
 }
 
 // The short "done" line at the bottom, with Undo when the thing can be put back.
@@ -1028,6 +1069,9 @@ export component SettingsPage inherits Rectangle {
     // ⋮ in the top bar (a page's own actions: Plenty Connect's Rename and Remove on a person's page); off by default
     in property <bool> has-menu;
     callback menu();
+    // Settings is one of the app's tabs and this is its first page (Plenty Core 0.33.0): no Back arrow, which went
+    // nowhere; its own pages still have one
+    in property <bool> tab;
     background: PlentyTheme.page;
     // another page opens at its top, not where the last one was scrolled to (the Pixel check, 15 Dec 2026)
     changed title => { page-scroll.content-y = 0; }
@@ -1038,7 +1082,7 @@ export component SettingsPage inherits Rectangle {
         padding-bottom: PlentyTheme.inset-bottom;
         TopBar {
             title: root.title;
-            back: true;
+            back: !root.tab;
             searchable: true;
             search-hint: "Search settings";
             search <=> root.search;
@@ -2041,6 +2085,8 @@ export component ColourPicker inherits VerticalLayout {
 
 // Send once (the Kotlin SendOnce): the thing in a QR code (or its one-time Wi-Fi link), the line under it, then
 // "Bluetooth or another app" (Android's share sheet) and "Done". Every word comes from plenty_ui::send_once::plan.
+// One button at the bottom (Plenty Core 0.33.0): Done, filled; "Bluetooth or another app" is a row under the line,
+// still calling main(), so apps' main and cancel stay as they were.
 export component SendOnceDialog inherits Dialog {
     in property <image> code;
     in property <bool> has-code;
@@ -2048,10 +2094,17 @@ export component SendOnceDialog inherits Dialog {
     in property <string> line;
     in property <string> another-way;
     in property <string> done;
-    main-label: root.another-way;
+    main-label: "";
     cancel-label: root.done;
+    cancel-filled: true;
     if root.has-code: QrCode { code: root.code; label: root.code-label; }
     Text { text: root.line; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; }
+    if root.another-way != "": Row {
+        has-icon: true;
+        icon: @image-url("icons/share.svg");
+        label: root.another-way;
+        clicked => { root.main(); }
+    }
 }
 
 // One place in the share sheet, and one person (or Everyone) with their right: 0 off, 1 view, 2 edit.
@@ -3312,6 +3365,27 @@ export component FormScreen inherits Rectangle {
     callback menu();
     callback throw-away();
     background: PlentyTheme.page;
+    // the field with the focus stays in view above the keyboard and Save (Plenty Core 0.33.0, family-wide: Health
+    // did it in-app): when a field takes the focus, and when the keyboard comes up or goes
+    property <length> keyboard-now: PlentyTheme.keyboard;
+    property <int> focus-now: PlentyFieldFocus.serial;
+    changed keyboard-now => { root.reveal(); }
+    changed focus-now => { root.reveal(); }
+    function reveal() {
+        if (PlentyFieldFocus.bottom > PlentyFieldFocus.top) {
+            if (PlentyFieldFocus.bottom > form-scroll.absolute-position.y + form-scroll.visible-height - 8px) {
+                root.shift-by(PlentyFieldFocus.bottom - (form-scroll.absolute-position.y + form-scroll.visible-height - 8px));
+            } else if (PlentyFieldFocus.top < form-scroll.absolute-position.y + 8px) {
+                root.shift-by(PlentyFieldFocus.top - form-scroll.absolute-position.y - 8px);
+            }
+        }
+    }
+    // scrolls the fields up by `d` (down when negative), as far as they go
+    function shift-by(d: length) {
+        form-scroll.content-y = clamp(form-scroll.content-y - d, min(0px, form-scroll.visible-height - form-scroll.content-height), 0px);
+        PlentyFieldFocus.top -= d;
+        PlentyFieldFocus.bottom -= d;
+    }
     VerticalLayout {
         TopBar {
             title: root.title;
@@ -3319,7 +3393,7 @@ export component FormScreen inherits Rectangle {
             go-back => { root.go-back(); }
             if root.has-menu: IconButton { icon: @image-url("icons/more.svg"); label: "More options"; clicked => { root.menu(); } }
         }
-        ScrollView {
+        form-scroll := ScrollView {
             vertical-stretch: 1;
             VerticalLayout {
                 alignment: start;
@@ -3358,6 +3432,172 @@ export component FormScreen inherits Rectangle {
         main => { root.asking = false; root.save(); }
         other => { root.asking = false; root.throw-away(); }
         cancel => { root.asking = false; }
+    }
+}
+
+// ---- Plenty Core 0.33.0's pieces ----
+
+// Two columns on a tablet or sideways (Plenty Core 0.33.0; plenty_ui::list_detail): the list on the left and the
+// thing chosen on the right; one at a time on a phone held upright (the list, or the chosen thing, whose Back goes
+// back to the list). Put a ListPane and a DetailPane in it, each given `wide`, `showing` and `list-width` from it.
+export component ListDetail inherits HorizontalLayout {
+    // a thing is open (upright on a phone: it fills the screen)
+    in property <bool> showing;
+    // room for both: 600px across held sideways, or 840px across (plenty_ui::list_detail::wide)
+    out property <bool> wide: root.width >= 840px || (root.width >= 600px && root.width > root.height);
+    out property <length> list-width: clamp(root.width * 0.38, 300px, 420px);
+    spacing: 0px;
+    @children
+}
+
+// The list's side of a ListDetail.
+export component ListPane inherits Rectangle {
+    in property <bool> wide;
+    in property <bool> showing;
+    in property <length> list-width: 360px;
+    out property <bool> shown: root.wide || !root.showing;
+    min-width: root.wide ? root.list-width : 0px;
+    max-width: root.wide ? root.list-width : (root.shown ? 100000px : 0px);
+    horizontal-stretch: root.wide ? 0 : 1;
+    clip: true;
+    visible: root.shown;
+    @children
+}
+
+// The chosen thing's side of a ListDetail: a thin line on its left beside the list; with nothing chosen yet, the
+// `empty` words ("Choose a note to see it here").
+export component DetailPane inherits Rectangle {
+    in property <bool> wide;
+    in property <bool> showing;
+    in property <string> empty;
+    out property <bool> shown: root.wide || root.showing;
+    min-width: 0px;
+    max-width: root.shown ? 100000px : 0px;
+    horizontal-stretch: 1;
+    clip: true;
+    visible: root.shown;
+    background: PlentyTheme.page;
+    if root.wide: Rectangle { x: 0px; width: 1px; height: parent.height; background: PlentyTheme.quiet.with-alpha(0.3); }
+    if root.showing: VerticalLayout {
+        padding-left: root.wide ? 1px : 0px;
+        @children
+    }
+    if !root.showing && root.empty != "": Text {
+        text: root.empty;
+        color: PlentyTheme.quiet;
+        font-size: 1.214rem;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        wrap: word-wrap;
+        width: parent.width - 48px;
+        x: 24px;
+        accessible-role: AccessibleRole.text;
+    }
+}
+
+// One question and its answer on the app's own Help page (plenty_ui::help): the question in bold, the answer under
+// it, folded until it's tapped.
+export struct HelpItem { question: string, answer: string }
+
+// The app's own Help page (Plenty Core 0.33.0: Help opened the GitHub README in another app): the app's questions
+// and answers, each opening in place, then "More help on the web" (the app's page on plentysoftware.org) and Send
+// feedback. Its words come from plenty_ui::help.
+export component HelpScreen inherits Rectangle {
+    in property <string> title: "Help";
+    in property <[HelpItem]> items;
+    in property <string> web-label: "More help on the web";
+    in property <string> feedback-label: "Send feedback";
+    in-out property <int> open: -1;
+    callback go-back();
+    callback web();
+    callback feedback();
+    background: PlentyTheme.page;
+    VerticalLayout {
+        padding-bottom: PlentyTheme.inset-bottom;
+        TopBar { title: root.title; back: true; go-back => { root.go-back(); } }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                padding: PlentyTheme.gap;
+                spacing: PlentyTheme.gap;
+                Card {
+                    VerticalLayout {
+                        for q[i] in root.items: Rectangle {
+                            min-height: PlentyTheme.touch;
+                            accessible-role: button;
+                            accessible-label: q.question;
+                            accessible-description: root.open == i ? q.answer : "";
+                            accessible-action-default => { root.open = root.open == i ? -1 : i; }
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 8px;
+                                Text { text: q.question; color: PlentyTheme.text; font-size: 1.143rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
+                                if root.open == i: Text { text: q.answer; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
+                            }
+                            TouchArea { clicked => { root.open = root.open == i ? -1 : i; } }
+                        }
+                    }
+                }
+                Card {
+                    VerticalLayout {
+                        Row { has-icon: true; icon: @image-url("icons/help.svg"); label: root.web-label; clicked => { root.web(); } }
+                        Row { has-icon: true; icon: @image-url("icons/feedback.svg"); label: root.feedback-label; clicked => { root.feedback(); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Send feedback's form (Plenty Core 0.33.0: it opened the email chooser straight away): what you'd like to say, an
+// opt-in tick that adds the app's version, Plenty Core's, Android's and the phone's model (shown exactly as it'll be
+// sent), then Email it (filled) and Report on GitHub. Its words and links come from plenty_ui::feedback::Form.
+export component FeedbackScreen inherits Rectangle {
+    in property <string> title: "Send feedback";
+    in property <string> message-label: "What would you like to tell us?";
+    in property <string> message-hint: "A problem, an idea, anything";
+    in-out property <string> message;
+    in property <string> details-label: "Add the app's version and the phone's model";
+    in property <string> details;
+    in-out property <bool> add-details;
+    in property <string> email-label: "Email it";
+    in property <string> github-label: "Report on GitHub";
+    in property <string> line: "It goes from your own email app or GitHub account. Nothing is sent by the app itself.";
+    callback go-back();
+    callback email(string, bool);
+    callback github(string, bool);
+    background: PlentyTheme.page;
+    VerticalLayout {
+        TopBar { title: root.title; back: true; go-back => { root.go-back(); } }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                padding: PlentyTheme.gap + 4px;
+                spacing: PlentyTheme.gap;
+                TextBox { label: root.message-label; hint: root.message-hint; long: true; takes-focus: true; text <=> root.message; }
+                Card {
+                    VerticalLayout {
+                        SwitchRow { label: root.details-label; on <=> root.add-details; }
+                        if root.add-details: HorizontalLayout {
+                            padding-left: 16px;
+                            padding-right: 16px;
+                            padding-bottom: 12px;
+                            Text { text: root.details; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; }
+                        }
+                    }
+                }
+                Text { text: root.line; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; }
+            }
+        }
+        VerticalLayout {
+            padding: 16px;
+            padding-bottom: 16px + max(PlentyTheme.inset-bottom, PlentyTheme.keyboard);
+            spacing: 12px;
+            Button { label: root.email-label; main: true; min-height: 56px; clicked => { root.email(root.message, root.add-details); } }
+            Button { label: root.github-label; clicked => { root.github(root.message, root.add-details); } }
+        }
     }
 }
 
@@ -5682,6 +5922,14 @@ export component TagPicker inherits VerticalLayout {
         hint: root.hint;
         text <=> root.text;
         edited(t) => { root.typed(t); }
+        // Enter adds what's typed, or picks the first suggestion (Plenty Core 0.33.0)
+        accepted(t) => {
+            if (root.add-label != "") {
+                root.add();
+            } else if (root.suggestions.length > 0) {
+                root.pick(0);
+            }
+        }
     }
     if root.add-label != "": Row {
         has-icon: true;
