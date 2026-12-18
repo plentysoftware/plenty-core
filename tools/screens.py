@@ -522,10 +522,14 @@ def explore(mode, path, depth, done, opener=None, above=()):
     tapped = 0
     while scrolls < 15:
         root = dump()
-        todo = [(name, n) for name, n in tappables(root) if (page, name) not in done and not covered(root, n)]
+        # the bottom bar's tabs aren't rows of this page (an app whose Settings is a tab: Price Tracker's walk took
+        # Watching and Archive for Settings rows and left the app); walk_tabs pictures each tab
+        bar = {name for name, _ in tabs(root)} & BAR
+        todo = [(name, n) for name, n in tappables(root)
+                if (page, name) not in done and name not in bar and not covered(root, n)]
         # a row waiting under the bottom bar comes before the bar's own tabs: scroll it up first (Settings › Recycle
         # bin was never reached, the walk went to the Watching tab instead)
-        waiting = [n for name, n in tappables(root) if (page, name) not in done and covered(root, n)]
+        waiting = [n for name, n in tappables(root) if (page, name) not in done and name not in bar and covered(root, n)]
         if todo and waiting and deferred < 20:
             mid = lambda m: (bounds(m)[1] + bounds(m)[3]) // 2
             if mid(todo[0][1]) >= min(mid(m) for m in waiting):
@@ -673,11 +677,17 @@ def tabs(root):
     return sorted(best, key=lambda t: bounds(t[1])[0])
 
 
+# the main screen's bottom-bar tabs (walk_tabs): only these are left out of a page's rows, so a page's own row of
+# choices near its bottom is still walked
+BAR = set()
+
+
 def walk_tabs(mode):
     """Every bottom-bar tab opened and pictured (the walk only ever pictured the first: the alignment findings), then
     back to the tab the app started on."""
     root = dump()
     bar = tabs(root)
+    BAR.update(name for name, _ in bar)
     if not bar:
         return
     was = next((name for name, n in bar if n.get("checked") == "true"), bar[0][0])
@@ -705,8 +715,10 @@ def settings_rows():
     """Every row and button on the Settings page now on screen, from its top to its end."""
     scroll_to_top()
     names = []
+    bar = set()
     for _ in range(40):
         root = dump()
+        bar |= {name for name, _ in tabs(root)} & BAR
         for name, _ in tappables(root):
             if name not in names:
                 names.append(name)
@@ -714,7 +726,7 @@ def settings_rows():
         scroll()
         if signature(dump()) == before:
             break
-    return [n for n in names if n not in ("Back", "Search settings") and not skipped(n)]
+    return [n for n in names if n not in ("Back", "Search settings") and n not in bar and not skipped(n)]
 
 
 def walked_to_the_end(mode, page, done):
