@@ -156,6 +156,89 @@ pub struct Ring {
     /// screen instead of stopping, for an alarm that must be proved awake first (Clock's "Prove you're awake").
     /// Before the first unlock the plain screen shows and Stop always stops.
     pub stop_opens: bool,
+    /// Hand the sound to another Plenty app (Plenty Core 0.33.0: Plenty Clock waking you to Plenty Music). The shell
+    /// asks that app to play, from the ringing screen (or [`crate::ring::hand_over`] from the app's own); the ring
+    /// still vibrates and shows. If the other app hasn't said it's playing within [`HAND_OVER_WAIT_SECS`], or says it
+    /// can't, or the phone hasn't been unlocked since it started (the other app can't run before), the ring's own
+    /// sound plays instead: never silence. A snooze tells the other app to pause.
+    pub hand_over: Option<HandOver>,
+}
+
+/// How long a ring waits for the app it handed its sound to before ringing its own sound.
+pub const HAND_OVER_WAIT_SECS: u32 = 15;
+
+/// Plenty Music's package, and the actions the Kotlin Plenty Clock used (Plenty Music still answers them).
+pub const MUSIC_PACKAGE: &str = "org.plentysoftware.music";
+/// Plenty Music's "what can an alarm wake you up to?" picker: start it with [`crate::files::Pick::Family`]; it
+/// answers `play` (the choice) and `name` (its title).
+pub const MUSIC_PICK: &str = "org.plentysoftware.music.action.PICK_WAKE";
+/// Plenty Music's "play now" screen, which finishes straight away (OK when something will play).
+pub const MUSIC_PLAY: &str = "org.plentysoftware.music.action.WAKE_PLAY";
+/// Plenty Music's "the alarm was snoozed: pause" broadcast.
+pub const MUSIC_PAUSE: &str = "org.plentysoftware.music.action.WAKE_PAUSE";
+/// How the Kotlin Plenty Clock stored a Plenty Music sound: this, then the choice (`liked`, `mix`, `playlist:<key>`).
+pub const MUSIC_PREFIX: &str = "plentymusic:";
+
+/// A ring's sound handed to another Plenty app ([`Ring::hand_over`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct HandOver {
+    /// The other app's package.
+    pub package: String,
+    /// The action of its screen that starts playing (it gets `play` and `fade_seconds`, and answers OK when
+    /// something will play).
+    pub action: String,
+    /// What to play, in that app's own words (Plenty Music: `liked`, `mix`, `playlist:<key>`).
+    pub play: String,
+    /// How many seconds it gets louder over.
+    pub fade_secs: u32,
+    /// The broadcast that tells it the ring was snoozed (empty for none).
+    pub pause_action: String,
+}
+
+impl Default for HandOver {
+    fn default() -> Self {
+        HandOver {
+            package: MUSIC_PACKAGE.into(),
+            action: MUSIC_PLAY.into(),
+            play: String::new(),
+            fade_secs: 30,
+            pause_action: MUSIC_PAUSE.into(),
+        }
+    }
+}
+
+impl HandOver {
+    /// Plenty Music plays `play` (its own choice, as its picker answered), louder over `fade_secs`.
+    pub fn plenty_music(play: &str, fade_secs: u32) -> HandOver {
+        HandOver {
+            play: play.trim().into(),
+            fade_secs: fade_secs.min(FADE_SECS_MAX),
+            ..HandOver::default()
+        }
+    }
+
+    /// A Kotlin Plenty Clock alarm's sound (`plentymusic:<what>`) as a hand-over to Plenty Music; None for any other
+    /// sound (a `content://` address, or empty).
+    ///
+    /// ```
+    /// use plenty_shell::alarm::HandOver;
+    /// assert_eq!(HandOver::from_sound("plentymusic:liked", 60).map(|h| h.play), Some("liked".to_string()));
+    /// assert!(HandOver::from_sound("content://media/1", 60).is_none());
+    /// assert!(HandOver::from_sound("plentymusic:", 60).is_none());
+    /// ```
+    pub fn from_sound(sound: &str, fade_secs: u32) -> Option<HandOver> {
+        let what = sound.trim().strip_prefix(MUSIC_PREFIX)?.trim();
+        if what.is_empty() || what.chars().any(char::is_control) {
+            return None;
+        }
+        Some(HandOver::plenty_music(what, fade_secs))
+    }
+
+    /// The sound as the Kotlin Plenty Clock stored it, for the app's own settings (`plentymusic:<what>`).
+    pub fn to_sound(&self) -> String {
+        format!("{MUSIC_PREFIX}{}", self.play)
+    }
 }
 
 impl Default for Ring {
@@ -180,6 +263,7 @@ impl Default for Ring {
             open: String::new(),
             app_screen: false,
             stop_opens: false,
+            hand_over: None,
         }
     }
 }
@@ -232,6 +316,17 @@ impl Ring {
         r.accent &= 0xFF_FF_FF;
         if r.channel.is_empty() {
             r.channel = "ringing".into();
+        }
+        // a hand-over that can't reach an app rings the ring's own sound
+        if let Some(h) = r.hand_over.as_mut() {
+            h.fade_secs = h.fade_secs.min(FADE_SECS_MAX);
+            h.play = clip(&h.play);
+        }
+        if r.hand_over
+            .as_ref()
+            .is_some_and(|h| h.package.trim().is_empty() || h.action.trim().is_empty())
+        {
+            r.hand_over = None;
         }
         Ok(r)
     }
@@ -792,6 +887,43 @@ mod tests {
             ..Ring::new("a", 5)
         };
         assert_eq!(long.checked().unwrap().text.chars().count(), WORDS_MAX);
+    }
+
+    #[test]
+    fn a_hand_over_to_plenty_music() {
+        let mut r = Ring::new("a", 5);
+        r.hand_over = HandOver::from_sound("plentymusic:playlist:k1", 9_000);
+        let c = r.checked().unwrap();
+        let h = c.hand_over.as_ref().unwrap();
+        assert_eq!(h.package, MUSIC_PACKAGE);
+        assert_eq!(h.action, MUSIC_PLAY);
+        assert_eq!(h.pause_action, MUSIC_PAUSE);
+        assert_eq!(h.play, "playlist:k1");
+        assert_eq!(h.fade_secs, FADE_SECS_MAX, "a fade is at most ten minutes");
+        assert_eq!(h.to_sound(), "plentymusic:playlist:k1");
+        // the names the Java reads
+        let json = c.to_json();
+        for key in [
+            "\"hand_over\"",
+            "\"package\"",
+            "\"action\"",
+            "\"play\"",
+            "\"fade_secs\"",
+            "\"pause_action\"",
+        ] {
+            assert!(json.contains(key), "{key}");
+        }
+        // an older plan (no hand_over) still reads, as no hand-over
+        let old: Ring = serde_json::from_str("{\"id\":\"a\",\"at\":5}").unwrap();
+        assert!(old.hand_over.is_none());
+        // a hand-over that names no app is dropped: the ring's own sound plays
+        r.hand_over = Some(HandOver {
+            package: " ".into(),
+            ..HandOver::plenty_music("liked", 30)
+        });
+        assert!(r.checked().unwrap().hand_over.is_none());
+        assert!(HandOver::from_sound("plentymusic:a\nb", 30).is_none());
+        assert_eq!(HAND_OVER_WAIT_SECS, 15);
     }
 
     #[test]

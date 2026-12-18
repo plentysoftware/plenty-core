@@ -102,9 +102,92 @@ public class PlentyRing extends Service {
     /** Stop or Snooze, from the ringing screen or the notification: the ringing stops first, then Rust decides. */
     static void answer(Context c, String what) {
         String id = ringingId();
+        JSONObject now = ringing;
         PlentyRing r = running;
+        boolean handed = r != null && r.handedOver;
         if (r != null) r.end();
+        // snoozed while another app plays (Plenty Music's wake-up music): it pauses, ready for the next ring
+        JSONObject h = now == null ? null : now.optJSONObject("hand_over");
+        if ("snooze".equals(what) && handed && h != null && !h.optString("pause_action").isEmpty()) {
+            try {
+                c.sendBroadcast(new Intent(h.optString("pause_action")).setPackage(h.optString("package")));
+            } catch (Throwable t) {
+                Log.w(TAG, "the other app couldn't be told to pause", t);
+            }
+        }
         if (id != null) PlentyAlarm.tell(c, what, id, 0);
+    }
+
+    // ---------------------------------------------------------------- handing the sound over (Plenty Music)
+
+    /** How long the ring waits for the other app before its own sound plays (plenty_shell::alarm::HAND_OVER_WAIT_SECS). */
+    static final long HAND_OVER_WAIT_MS = 15_000L;
+    /** The ring whose sound the other app was asked to play (asked once for each ring). */
+    private static volatile String askedFor;
+    /** Waiting for the other app to say it plays. */
+    private boolean handingOver;
+    /** The other app said it plays. */
+    private boolean handedOver;
+    private final Runnable handOverFallback = this::handOverFailed;
+
+    /** Asks the other app to play the ringing ring's sound, once for each ring: from the ringing screen (an activity,
+     *  which Android always lets start another), from Rust's ring::hand_over on the app's own ringing screen, and
+     *  once from the service (allowed while the ringing screen shows). No logic here: plenty_shell::alarm::HandOver. */
+    public static void handOverNow(Context c) {
+        JSONObject r = ringing;
+        PlentyRing s = running;
+        if (r == null || s == null || !s.handingOver) return;
+        JSONObject h = r.optJSONObject("hand_over");
+        if (h == null || r.optString("id").equals(askedFor)) return;
+        Intent i = new Intent().setComponent(new android.content.ComponentName(c, PlentyPick.class))
+            .putExtra("kind", "handover")
+            .putExtra("ring", r.optString("id"))
+            .putExtra("package", h.optString("package"))
+            .putExtra("action", h.optString("action"))
+            .putExtra("play", h.optString("play"))
+            .putExtra("fade", h.optInt("fade_secs", 30));
+        if (!(c instanceof android.app.Activity)) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            c.startActivity(i);
+        } catch (Throwable t) {
+            Log.w(TAG, "the other app couldn't be asked to play", t);
+        }
+    }
+
+    /** PlentyPick, as it asks the other app: true the first time for this ring (it goes ahead), false after. */
+    static synchronized boolean claimHandOver(String id) {
+        JSONObject r = ringing;
+        if (id == null || r == null || !id.equals(r.optString("id")) || id.equals(askedFor)) return false;
+        askedFor = id;
+        return true;
+    }
+
+    /** The other app's answer: playing (the wait ends, the ring keeps vibrating and showing), or not (the ring's own
+     *  sound plays now). */
+    static void handedOver(final boolean playing) {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            PlentyRing s = running;
+            if (s == null || !s.handingOver) return;
+            if (playing) {
+                s.handler.removeCallbacks(s.handOverFallback);
+                s.handingOver = false;
+                s.handedOver = true;
+                Log.i(TAG, "the other app plays");
+            } else {
+                s.handOverFailed();
+            }
+        });
+    }
+
+    /** The other app didn't start in time, or can't play: the ring's own sound, from the start of its fade. */
+    private void handOverFailed() {
+        JSONObject r = ringing;
+        if (r == null || !handingOver) return;
+        handingOver = false;
+        handler.removeCallbacks(handOverFallback);
+        Log.i(TAG, "the other app didn't play: the ring's own sound");
+        started = System.currentTimeMillis();
+        playOwn(r);
     }
 
     // ---------------------------------------------------------------- the service
@@ -254,6 +337,23 @@ public class PlentyRing extends Service {
         .setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
 
     private void play(JSONObject r) {
+        handingOver = false;
+        handedOver = false;
+        JSONObject h = r.optJSONObject("hand_over");
+        UserManager um = getSystemService(UserManager.class);
+        boolean unlocked = um == null || um.isUserUnlocked();
+        if (h != null && !h.optString("package").isEmpty() && unlocked) {
+            // another app plays (Plenty Music's wake-up music); its own sound if it hasn't started in 15 seconds
+            handingOver = true;
+            handler.postDelayed(handOverFallback, HAND_OVER_WAIT_MS);
+            handler.postDelayed(() -> handOverNow(this), 1500);
+            return;
+        }
+        playOwn(r);
+    }
+
+    /** The ring's own sound, on the alarm stream. */
+    private void playOwn(JSONObject r) {
         AudioManager am = getSystemService(AudioManager.class);
         if (am != null) {
             focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(ALARM).build();

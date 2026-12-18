@@ -66,6 +66,23 @@ mod android {
             .flatten()
     }
 
+    /// The app's own ringing screen is showing (Plenty Clock's, [`Ring::app_screen`]): asks the app the ring's sound
+    /// was handed to ([`Ring::hand_over`], Plenty Music's wake-up music) to play now, once for each ring. The
+    /// shell's plain ringing screen asks by itself; with neither, the ring's own sound plays after
+    /// [`crate::alarm::HAND_OVER_WAIT_SECS`].
+    pub fn hand_over(phone: &Phone) -> Result<(), String> {
+        phone.with_screen("the other app couldn't be asked to play", |env, a| {
+            let cls = class(env, a, RING)?;
+            env.call_static_method(
+                &cls,
+                "handOverNow",
+                "(Landroid/content/Context;)V",
+                &[JValue::Object(a)],
+            )?;
+            Ok(())
+        })
+    }
+
     /// Whether Android lets this app fill the screen with a ringing alarm over the lock screen (full-screen
     /// notifications; Android 14 and newer ask, before that always).
     pub fn full_screen_allowed(phone: &Phone) -> bool {
@@ -96,7 +113,7 @@ mod android {
 }
 
 #[cfg(target_os = "android")]
-pub use android::{full_screen_allowed, open_full_screen_page, ringing, start, stop};
+pub use android::{full_screen_allowed, hand_over, open_full_screen_page, ringing, start, stop};
 
 /// The words a ring is started with must be safe for the screen and the notification; [`Ring::checked`] does that.
 /// This is the one place the shell decides how loud a moment of the ring is ([`Ring::volume_at`]), so the Java's

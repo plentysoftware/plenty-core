@@ -52,6 +52,29 @@ public final class PlentyPick extends Activity {
                 return;
             }
             i = scanIntent();
+        } else if ("handover".equals(kind)) {
+            // the ringing ring's sound handed to another Plenty app (Plenty Music's wake-up music), over the lock
+            // screen; its answer goes to the ringing service, not to Rust
+            if (android.os.Build.VERSION.SDK_INT >= 27) {
+                setShowWhenLocked(true);
+                setTurnScreenOn(true);
+            }
+            if (!PlentyRing.claimHandOver(in.getStringExtra("ring"))) {
+                finish();
+                return;
+            }
+            i = new Intent(in.getStringExtra("action")).setPackage(in.getStringExtra("package"))
+                .putExtra("play", in.getStringExtra("play"))
+                .putExtra("fade_seconds", in.getIntExtra("fade", 30));
+        } else if ("family".equals(kind)) {
+            // another Plenty app's screen that answers (Plenty Music's "wake up to" picker for Plenty Clock): its
+            // package, action and string extras; the answer is its extras as JSON (plenty_shell::files::family_answer)
+            i = new Intent(in.getStringExtra("action")).setPackage(in.getStringExtra("package"));
+            String[] keys = in.getStringArrayExtra("keys");
+            String[] values = in.getStringArrayExtra("values");
+            if (keys != null && values != null) {
+                for (int n = 0; n < Math.min(keys.length, values.length); n++) i.putExtra(keys[n], values[n]);
+            }
         } else if ("unlock".equals(kind)) {
             // unlocking one thing on Android 8 and 9: the phone's own confirm-your-PIN screen
             android.app.KeyguardManager km = getSystemService(android.app.KeyguardManager.class);
@@ -137,6 +160,12 @@ public final class PlentyPick extends Activity {
         try {
             startActivityForResult(i, 1);
         } catch (Throwable t) {
+            if ("handover".equals(kind)) {
+                // the other app isn't here: the ring's own sound now
+                PlentyRing.handedOver(false);
+                finish();
+                return;
+            }
             answer(null);
         }
     }
@@ -177,6 +206,34 @@ public final class PlentyPick extends Activity {
     @Override
     protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
+        if ("handover".equals(kind)) {
+            PlentyRing.handedOver(result == RESULT_OK);
+            finish();
+            return;
+        }
+        if ("family".equals(kind)) {
+            // every extra the other app answered, as text, in one JSON object; nothing when it said no
+            if (result != RESULT_OK) {
+                answer(null);
+                return;
+            }
+            org.json.JSONObject o = new org.json.JSONObject();
+            Bundle b = data == null ? null : data.getExtras();
+            if (b != null) {
+                for (String k : b.keySet()) {
+                    Object v = b.get(k);
+                    if (v instanceof String || v instanceof Number || v instanceof Boolean) {
+                        try {
+                            o.put(k, String.valueOf(v));
+                        } catch (Exception ignored) {
+                            // a key Android can't hold: left out
+                        }
+                    }
+                }
+            }
+            answer(o.toString());
+            return;
+        }
         if ("qr".equals(kind)) {
             // read, a new line, then the code's text; cancel when the person backed out
             // (plenty_shell::scan::Qr::from_answer)
