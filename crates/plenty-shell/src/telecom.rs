@@ -391,7 +391,7 @@ mod android {
     }
 
     /// Does something to a call (`id` "" for the main one): `answer`, `decline`, `reply` (with `key` the words),
-    /// `end`, `hold`, `unhold`, `merge`, `swap`, `split`, `keydown` (with `key` the digit), `keyup`.
+    /// `end`, `hold`, `unhold`, `merge`, `swap`, `split`, `keydown` (with `key` the digit), `keyup`, `silence` (the ringing stops; the call stays).
     pub fn act(phone: &Phone, id: &str, what: &str, key: &str) -> bool {
         jcall::yes(
             phone,
