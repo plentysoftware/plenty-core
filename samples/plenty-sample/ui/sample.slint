@@ -645,6 +645,8 @@ export component SampleWindow inherits PlentyWindow {
                     wide: ld.wide;
                     showing: root.c3-open;
                     list-width: ld.list-width;
+                    full-width: ld.width;
+                    full-height: ld.height;
                     VerticalLayout {
                         alignment: start;
                         for n[i] in ["Shopping", "Bins", "Holiday"]: Row { label: n; clicked => { root.c3-chosen = i; root.c3-open = true; } }
@@ -654,6 +656,8 @@ export component SampleWindow inherits PlentyWindow {
                     wide: ld.wide;
                     showing: root.c3-open;
                     list-width: ld.list-width;
+                    full-width: ld.width;
+                    full-height: ld.height;
                     empty: "Choose a list to see it here";
                     VerticalLayout {
                         padding: 16px;
