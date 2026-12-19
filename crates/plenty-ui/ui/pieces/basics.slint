@@ -1,6 +1,6 @@
 // The small pieces every other piece is built from: icon buttons, cards, rows, switches, buttons, chips, section titles and the tap-to-type guard.
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
-import { PlentyTheme, PlentyBusy } from "theme.slint";
+import { PlentyTheme, PlentyBusy, PlentyDrag } from "theme.slint";
 
 // A spinner (Plenty Core 0.34.0, plan 2.5): a three-quarter ring turning once a second, in place of "…" on a busy
 // button, the refresh icon while it checks, and pull-to-refresh. Still (the ring shown, not turning) with Less
@@ -27,6 +27,56 @@ export component Spinner inherits Rectangle {
             fill: transparent;
             accessible-role: none;
         }
+    }
+}
+
+// Where a drag must hold the page still (Plenty Core 0.34.0, plan 2.7): a wheel, a slider, a colour wheel, a map, a
+// waveform's scrub. While a finger is down in it, PlentyDrag.holding is set and Core's scrollers don't move; the app
+// hears started(x, y), moved(x, y) and ended() in its own coordinates. Put what it draws inside it. Use it instead of
+// a TouchArea with pointer-event or moved inside anything that scrolls.
+export component DragArea inherits Rectangle {
+    in property <bool> enabled: true;
+    out property <bool> pressed: ta.pressed;
+    callback started(length, length);
+    callback moved(length, length);
+    callback ended();
+    @children
+    ta := TouchArea {
+        enabled: root.enabled;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                PlentyDrag.holding = true;
+                root.started(self.mouse-x, self.mouse-y);
+            }
+            if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+                PlentyDrag.holding = false;
+                root.ended();
+            }
+        }
+        moved => { if (self.pressed) { root.moved(self.mouse-x, self.mouse-y); } }
+    }
+}
+
+// A scroller that holds still while something in it is dragged (Plenty Core 0.34.0, plan 2.7): Slint's ScrollView
+// can't be told to stop, so Core's forms and lists scroll in this instead. The same names as ScrollView's for what's
+// read and set (visible-height, content-y, content-height); no scroll bar, as on Android.
+export component PlentyScroll inherits Rectangle {
+    out property <length> visible-width: flick.width;
+    out property <length> visible-height: flick.height;
+    in-out property <length> content-y <=> flick.content-y;
+    out property <length> content-height: flick.content-height;
+    callback scrolled();
+    min-height: 50px;
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+    flick := Flickable {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        interactive: !PlentyDrag.holding;
+        flicked => { root.scrolled(); }
+        @children
     }
 }
 

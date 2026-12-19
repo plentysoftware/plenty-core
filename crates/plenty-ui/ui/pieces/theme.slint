@@ -65,6 +65,13 @@ export global PlentyBusy {
     in-out property <string> spoken: "Loading";
 }
 
+// A finger is dragging something that must hold the page still (Plenty Core 0.34.0, plan 2.7; Declan: the alarm wheel
+// "must take the drag gesture first and not scroll the page"): DragArea sets it on the press and clears it on the
+// release, and every Core scroller (PlentyScroll, CardList, FormScreen, ArrangeGrid) stops scrolling while it's set.
+export global PlentyDrag {
+    in-out property <bool> holding;
+}
+
 export global PlentySearchFocus {
     in-out property <bool> on;
     in-out property <length> x;

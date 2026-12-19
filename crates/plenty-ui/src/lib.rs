@@ -68,6 +68,7 @@ pub mod topbar;
 pub mod transfer;
 pub mod warning;
 pub mod waveform;
+pub mod wheel;
 pub mod when;
 pub mod words;
 

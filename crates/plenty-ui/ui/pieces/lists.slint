@@ -1,8 +1,8 @@
 // Lists and grids: list and detail panes, the list picker, the arrange grid and rows, pinned items, group labels, the recycle bin and answer cards.
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
 import { ScrollView } from "std-widgets.slint";
-import { PlentyTheme } from "theme.slint";
-import { IconButton, Card, Row, Switch, SwitchRow, Button, SectionTitle, Icon } from "basics.slint";
+import { PlentyTheme, PlentyDrag } from "theme.slint";
+import { IconButton, Card, Row, Switch, SwitchRow, Button, SectionTitle, Icon, PlentyScroll } from "basics.slint";
 import { TopBar } from "bars.slint";
 
 export struct BinItem { title: string, line: string }
@@ -380,7 +380,7 @@ export component ArrangeGrid inherits Rectangle {
     }
     accessible-role: list;
     flick := Flickable {
-        interactive: !root.dragging;
+        interactive: !root.dragging && !PlentyDrag.holding;
         content-height: body.preferred-height;
         content-width: self.width;
         body := VerticalLayout {
@@ -820,8 +820,8 @@ export component TileGrid inherits Rectangle {
 export component CardList inherits Rectangle {
     in property <bool> has-main-action;
     // scrolled to the top (for PullToRefresh's at-top)
-    out property <bool> at-top: scroll.viewport-y >= 0px;
-    scroll := ScrollView {
+    out property <bool> at-top: scroll.content-y >= 0px;
+    scroll := PlentyScroll {
         x: 0px;
         y: 0px;
         width: root.width;

@@ -1,6 +1,6 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyBusy, LoadingBar, Spinner, Icon, Field, PullToRefresh, Tile, TileGrid, CardList, ListRow, BarKind, TopAction, Menu, MenuPlace, PlentyMenuHost, PlentyBackdrop, PlentyWindow, MiniPlayer, SeekBar, PlayerControls, Pill, SliderRow, ArrangeRow, TilePalette, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, Waveform, PlayerCard, RoundButton, LineChart, QuickPanel, QuickRowData, ActionCard, PlentyJoin, JoinStart, ChoiceDialog, ListDetail, ListPane, DetailPane, HelpScreen, HelpItem, FeedbackScreen } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyBusy, LoadingBar, Spinner, Icon, Field, PullToRefresh, Wheel, PlentyScroll, DragArea, Tile, TileGrid, CardList, ListRow, BarKind, TopAction, Menu, MenuPlace, PlentyMenuHost, PlentyBackdrop, PlentyWindow, MiniPlayer, SeekBar, PlayerControls, Pill, SliderRow, ArrangeRow, TilePalette, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, Waveform, PlayerCard, RoundButton, LineChart, QuickPanel, QuickRowData, ActionCard, PlentyJoin, JoinStart, ChoiceDialog, ListDetail, ListPane, DetailPane, HelpScreen, HelpItem, FeedbackScreen } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
 // Plenty Calendar's pieces (branch calendar-core), compiled here so a mistake in them shows in Check
 import { MonthGrid, TimeGrid, YearGrid, EventCard, ActionBar, CalDay, CalChip, CalHead, CalBlock, CalAllDay, CalMonth, CalEvent } from "@plenty/calendar.slint";
@@ -706,6 +706,7 @@ export component SampleWindow inherits PlentyWindow {
                             Row { label: "Lists"; line: "Even gaps, rows that grow, the + never on a row"; opens: true; clicked => { root.c4-said = "Tap something to try it."; root.screen = 40; } }
                             Row { label: "Search"; line: "The ×, the cursor, and a way back from nothing"; opens: true; clicked => { root.c4-said = "Tap something to try it."; root.screen = 41; } }
                             Row { label: "Pull to refresh"; line: "No white corners, a spinner while it checks"; opens: true; clicked => { root.c4-said = "Pull the list down to check again."; root.screen = 42; } }
+                            Row { label: "Wheel and sliders"; line: "Dragging them holds the page still"; opens: true; clicked => { root.c4-said = "Drag the wheel or a slider: the page stays put."; root.screen = 43; } }
                         }
                     }
                 }
@@ -965,6 +966,59 @@ export component SampleWindow inherits PlentyWindow {
                     ListRow { title: "Today's first made-up story"; line: "Checked 6 min ago"; }
                     ListRow { title: "A story with a very long headline that wraps onto two or three lines on a small phone"; line: "Made-up news"; }
                     ListRow { title: "Story 1234567890123456789"; }
+                }
+            }
+        }
+    }
+    // wheels and sliders (plan 2.7) inside a long scrolling page: dragging them moves them, never the page
+    in-out property <int> c4-bed: 22 * 60 + 30;
+    in-out property <int> c4-wake: 6 * 60 + 30;
+    in-out property <float> c4-slide-a: 0.3;
+    in-out property <float> c4-slide-b: 40;
+    in-out property <string> c4-dragged;
+    if root.screen == 43: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar { title: "Wheel and sliders"; back: true; go-back => { root.screen = 35; root.take-back-focus(); } }
+            PlentyScroll {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    padding: PlentyTheme.page-pad;
+                    spacing: PlentyTheme.gap;
+                    Text { text: root.c4-said; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-live-region: polite; }
+                    Wheel {
+                        start-minutes <=> root.c4-bed;
+                        end-minutes <=> root.c4-wake;
+                        middle: floor(mod(root.c4-wake - root.c4-bed + 1440, 1440) / 60) + " h " + mod(mod(root.c4-wake - root.c4-bed + 1440, 1440), 60) + " min";
+                        middle-line: "Bedtime " + floor(root.c4-bed / 60) + ":" + (mod(root.c4-bed, 60) < 10 ? "0" : "") + mod(root.c4-bed, 60);
+                        spoken: "Sleep from " + floor(root.c4-bed / 60) + ":" + mod(root.c4-bed, 60) + " to " + floor(root.c4-wake / 60) + ":" + mod(root.c4-wake, 60);
+                        start-icon: @image-url("../../../crates/plenty-ui/ui/icons/thing-bulb.svg");
+                        end-icon: @image-url("../../../crates/plenty-ui/ui/icons/bell.svg");
+                        let-go => { root.c4-said = "Wheel let go"; }
+                    }
+                    Card {
+                        VerticalLayout {
+                            padding: PlentyTheme.page-pad;
+                            spacing: PlentyTheme.gap-small;
+                            Text { text: "Brightness"; color: PlentyTheme.text; font-size: 1.143rem; }
+                            PlentySlider { label: "Brightness"; value <=> root.c4-slide-a; released(v) => { root.c4-said = "Brightness let go"; } }
+                            Text { text: "Warmth, with a very long name to see it wrap on a small phone at large text"; color: PlentyTheme.text; font-size: 1.143rem; wrap: word-wrap; }
+                            PlentySlider { label: "Warmth"; minimum: 0; maximum: 100; step: 1; value <=> root.c4-slide-b; value-text: round(root.c4-slide-b) + "%"; }
+                        }
+                    }
+                    SectionTitle { text: "A drag area of the app's own"; }
+                    DragArea {
+                        height: 96px;
+                        border-radius: PlentyTheme.card-corner;
+                        background: PlentyTheme.card;
+                        moved(x, y) => { root.c4-dragged = round(x / 1px) + ", " + round(y / 1px); }
+                        ended => { root.c4-said = "Drag area let go at " + root.c4-dragged; }
+                        Text { text: root.c4-dragged == "" ? "Drag here" : root.c4-dragged; color: PlentyTheme.quiet; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                    for n in 8: Card {
+                        Row { label: "Made-up row " + (n + 1) + " to make the page scroll"; }
+                    }
                 }
             }
         }

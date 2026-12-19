@@ -1,7 +1,7 @@
 // Pictures, maps, receipts, the scanner, players, the waveform, round buttons, Markdown and the reader.
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
 import { ScrollView } from "std-widgets.slint";
-import { PlentyTheme } from "theme.slint";
+import { PlentyTheme, PlentyDrag } from "theme.slint";
 import { IconButton, Card, Button, Chip } from "basics.slint";
 import { TopBar } from "bars.slint";
 import { PlentySlider } from "forms.slint";
@@ -217,7 +217,12 @@ export component MapPicker inherits Rectangle {
                 property <length> last-y;
                 property <length> travel;
                 pointer-event(e) => {
+                    // the page holds still while the map is dragged (Plenty Core 0.34.0, plan 2.7)
+                    if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
+                        PlentyDrag.holding = false;
+                    }
                     if e.kind == PointerEventKind.down {
+                        PlentyDrag.holding = true;
                         self.last-x = self.mouse-x;
                         self.last-y = self.mouse-y;
                         self.travel = 0px;
@@ -970,6 +975,9 @@ export component Waveform inherits Rectangle {
     }
     if !root.live: TouchArea {
         pointer-event(e) => {
+            // the page holds still while the waveform is scrubbed (Plenty Core 0.34.0, plan 2.7)
+            if (e.kind == PointerEventKind.down) { PlentyDrag.holding = true; }
+            if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { PlentyDrag.holding = false; }
             if (e.kind == PointerEventKind.down) {
                 let f = root.at(self.mouse-x);
                 if (root.handles) {
@@ -1342,7 +1350,12 @@ export component PinMap inherits Rectangle {
         property <length> last-y;
         property <length> travel;
         pointer-event(e) => {
+            // the page holds still while the map is dragged (Plenty Core 0.34.0, plan 2.7)
+            if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
+                PlentyDrag.holding = false;
+            }
             if e.kind == PointerEventKind.down {
+                PlentyDrag.holding = true;
                 self.last-x = self.mouse-x;
                 self.last-y = self.mouse-y;
                 self.travel = 0px;
