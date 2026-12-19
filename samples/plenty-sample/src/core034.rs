@@ -3,7 +3,7 @@
 
 use slint::{ComponentHandle, Weak};
 
-use crate::SampleWindow;
+use crate::{GroupedItem, MenuItem, SampleWindow};
 
 fn say(w: &Weak<SampleWindow>, text: &str) {
     if let Some(w) = w.upgrade() {
@@ -33,6 +33,61 @@ fn tapped(weak: &Weak<SampleWindow>, id: &str) {
                 || std::thread::sleep(std::time::Duration::from_secs(3)),
                 move |()| say(&w, "Done waiting"),
             );
+        }
+        "sort" => {
+            let Some(w) = weak.upgrade() else { return };
+            let row = |group: &str, first: bool, title: &str, ticked: bool| GroupedItem {
+                group: group.into(),
+                first,
+                title: title.into(),
+                line: "".into(),
+                ticked,
+                danger: false,
+            };
+            let groups = vec![
+                row("Sort by", true, "Date changed", true),
+                row("Sort by", false, "Date made", false),
+                row(
+                    "Sort by",
+                    false,
+                    "Name, from A to Z, with the pinned ones always kept first",
+                    false,
+                ),
+                row("Show as", true, "List", true),
+                row("Show as", false, "Grid", false),
+            ];
+            let back = weak.clone();
+            crate::open_sort(&w, groups, move |picked| match picked {
+                Some(i) => say(&back, &format!("Sort: row {i}")),
+                None => say(&back, "Sort: cancelled"),
+            });
+        }
+        "add" => {
+            let Some(w) = weak.upgrade() else { return };
+            let item = |title: &str, line: &str| MenuItem {
+                title: title.into(),
+                line: line.into(),
+                ticked: false,
+                danger: false,
+            };
+            let items = vec![
+                item("New folder", ""),
+                item("New file", ""),
+                item(
+                    "Scan a document with a very long name to see the menu wrap it",
+                    "Number 1234567890123456789",
+                ),
+            ];
+            let back = weak.clone();
+            crate::open_centred(&w, "Add", items, move |picked| match picked {
+                Some(i) => say(&back, &format!("Add: row {i}")),
+                None => say(&back, "Add: cancelled"),
+            });
+        }
+        "blur_on" | "blur_off" => {
+            if let Some(w) = weak.upgrade() {
+                crate::set_blur(&w, id == "blur_on");
+            }
         }
         _ => say(weak, id),
     }

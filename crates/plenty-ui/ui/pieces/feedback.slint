@@ -1,7 +1,7 @@
 // Dialogs, messages and cards that tell or ask: dialogs and choices, messages, empty screens, warnings, progress, "Needs you", the action card, screenshots blocked and the app lock.
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
 import { ScrollView } from "std-widgets.slint";
-import { PlentyTheme, PlentyBusy } from "theme.slint";
+import { PlentyTheme, PlentyBusy, PlentyBackdrop } from "theme.slint";
 import { IconButton, Card, Row, Button, MainAction, Chip, SectionTitle, Spinner } from "basics.slint";
 
 // App lock (today's apps: Fossify's lock screen): the whole screen, over everything. A title (red when it's wrong),
@@ -125,8 +125,35 @@ export component LockScreen inherits Rectangle {
     }
 }
 
+// What's behind a centred menu, a dialog or a sheet (Plenty Core 0.34.0, plan 2.1; Declan: "a light blur over
+// what's behind"): Slint's own backdrop blur with a 20% dark tint, or a 40% dim when PlentyBackdrop.blurred is off.
+// Nothing behind can be touched; a tap on it calls tapped() when tap-closes (menus), and does nothing when it's off
+// (forms and "Are you sure?", so a stray tap can't lose typing).
+export component Backdrop inherits Rectangle {
+    in property <bool> tap-closes: true;
+    callback tapped();
+    accessible-role: none;
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        backdrop-blur: PlentyBackdrop.blurred ? 8px : 0px;
+        background: PlentyBackdrop.blurred ? #00000033 : #00000066;
+        accessible-role: none;
+    }
+    TouchArea {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        clicked => { if (root.tap-closes) { root.tapped(); } }
+    }
+}
+
 // A Plenty dialog: a title, what's in it (children), and its buttons at the bottom right: Cancel outlined, the main
-// one filled. The page behind is dimmed and can't be touched.
+// one filled. The page behind is blurred (the Backdrop) and can't be touched; a tap on it does nothing, unless
+// tap-outside (a dialog of choices: ChoiceDialog), when it's Cancel.
 export component Dialog inherits Rectangle {
     in property <string> title;
     in property <string> main-label: "OK";
@@ -136,13 +163,21 @@ export component Dialog inherits Rectangle {
     in property <string> other-label;
     // the Cancel button filled, as the main one (a dialog whose only button closes it: Send once's Done)
     in property <bool> cancel-filled;
+    // a tap outside is Cancel (Plenty Core 0.34.0): off for forms and "Are you sure?", on for choices
+    in property <bool> tap-outside: false;
     // what's hidden at the bottom: the phone's own bar, or the keyboard while it's up
     property <length> bottom: max(PlentyTheme.inset-bottom, PlentyTheme.keyboard);
     callback main();
     callback cancel();
     callback other();
-    background: #00000099;
-    TouchArea { }
+    Backdrop {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        tap-closes: root.tap-outside;
+        tapped => { root.cancel(); }
+    }
     Rectangle {
         x: 24px;
         width: parent.width - 48px;
@@ -151,6 +186,8 @@ export component Dialog inherits Rectangle {
         height: min(box.preferred-height, parent.height - 48px - PlentyTheme.inset-top - root.bottom);
         background: PlentyTheme.card;
         border-radius: 24px * PlentyTheme.corner;
+        // a tap on the card itself isn't a tap outside
+        TouchArea { }
         box := VerticalLayout {
             padding: 20px;
             spacing: 12px;
@@ -215,6 +252,7 @@ export component ChoiceDialog inherits Dialog {
     in property <int> chosen: -1;
     callback picked(int);
     main-label: "";
+    tap-outside: true;
     for name[i] in root.options: Choice { label: name; chosen: root.chosen == i; clicked => { root.picked(i); } }
 }
 

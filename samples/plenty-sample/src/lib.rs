@@ -66,6 +66,8 @@ plenty_ui::colour_glue!(SampleWindow, 7);
 plenty_ui::join_glue!(SampleWindow);
 // the loading bar (Plenty Core 0.34.0): `wire_busy`, `while_busy`
 plenty_ui::busy_glue!(SampleWindow);
+// menus Rust opens (Plenty Core 0.34.0): `open_centred`, `open_sort`, `open_anchored`, `set_blur`
+plenty_ui::menu_glue!(SampleWindow);
 
 pub(crate) fn apply(w: &SampleWindow, c: &Choices) {
     apply_theme(w, c, true, 0x0B4F6C, 0xF2994A);

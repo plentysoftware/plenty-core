@@ -1,12 +1,12 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyBusy, LoadingBar, Spinner, PlentyWindow, MiniPlayer, SeekBar, PlayerControls, Pill, SliderRow, ArrangeRow, TilePalette, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, Waveform, PlayerCard, RoundButton, LineChart, QuickPanel, QuickRowData, ActionCard, PlentyJoin, JoinStart, ChoiceDialog, ListDetail, ListPane, DetailPane, HelpScreen, HelpItem, FeedbackScreen } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyBusy, LoadingBar, Spinner, Menu, MenuPlace, PlentyMenuHost, PlentyBackdrop, PlentyWindow, MiniPlayer, SeekBar, PlayerControls, Pill, SliderRow, ArrangeRow, TilePalette, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, Waveform, PlayerCard, RoundButton, LineChart, QuickPanel, QuickRowData, ActionCard, PlentyJoin, JoinStart, ChoiceDialog, ListDetail, ListPane, DetailPane, HelpScreen, HelpItem, FeedbackScreen } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
 // Plenty Calendar's pieces (branch calendar-core), compiled here so a mistake in them shows in Check
 import { MonthGrid, TimeGrid, YearGrid, EventCard, ActionBar, CalDay, CalChip, CalHead, CalBlock, CalAllDay, CalMonth, CalEvent } from "@plenty/calendar.slint";
 // Plenty Talk's people and call pieces (branch talk-core), compiled here for the same reason
 import { Person, GroupChips, PinnedPeople, PinnedPerson, LetterStrip, RoundCallButton, CallGrid, CallKey, CallCard, CallBar, DialKeys } from "@plenty/people.slint";
-export { PlentyTheme, PlentyBusy, PlentyJoin, HelpItem, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile, ReceiptTileData, MdBlock, GroupedItem, QuickRowData }
+export { PlentyTheme, PlentyBusy, PlentyMenuHost, PlentyBackdrop, MenuItem, MenuPlace, PlentyJoin, HelpItem, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile, ReceiptTileData, MdBlock, GroupedItem, QuickRowData }
 
 export struct Thing { name: string, line: string }
 
@@ -14,10 +14,11 @@ export component SampleWindow inherits PlentyWindow {
     title: "Plenty sample";
     // Back: a dialog first, then the page (Settings goes back a page at a time)
     // Join Plenty Connect (Plenty Core 0.33.0) is over everything while it's open
-    depth: (PlentyJoin.open ? 1 : 0) + (root.menu-open ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 25 || root.screen == 26 || root.screen == 27 || root.screen == 28 || root.screen == 29 || root.screen == 30 || root.screen == 31 || root.screen == 32 || root.screen == 33 || root.screen == 34 || (root.screen >= 35 && root.screen <= 49) ? 1 : 0) + (root.screen == 34 ? 1 : 0) + (root.screen == 28 && root.cm-panel ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
+    depth: (PlentyJoin.open ? 1 : 0) + (root.menu-open ? 1 : 0) + (root.c4-menu != 0 ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 25 || root.screen == 26 || root.screen == 27 || root.screen == 28 || root.screen == 29 || root.screen == 30 || root.screen == 31 || root.screen == 32 || root.screen == 33 || root.screen == 34 || (root.screen >= 35 && root.screen <= 49) ? 1 : 0) + (root.screen == 34 ? 1 : 0) + (root.screen == 28 && root.cm-panel ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);
     go-back => {
         if (PlentyJoin.open) { PlentyJoin.tapped("back"); }
         else if (root.menu-open) { root.menu-open = false; }
+        else if (root.c4-menu != 0) { root.c4-menu = 0; }
         else if (root.dialog == 8) { root.dialog = 0; root.check-answer(false); }
         else if (root.dialog != 0) { root.dialog = 0; }
         else if (root.screen == 1) { root.settings-back(); }
@@ -699,6 +700,7 @@ export component SampleWindow inherits PlentyWindow {
                     Card {
                         VerticalLayout {
                             Row { label: "Busy"; line: "The loading bar and the spinner"; opens: true; clicked => { root.c4-said = "Tap something to try it."; root.screen = 36; } }
+                            Row { label: "Menus"; line: "Centred with the blur, or from the ⋮ tapped"; opens: true; clicked => { root.c4-said = "Tap something to try it."; root.screen = 37; } }
                         }
                     }
                 }
@@ -736,6 +738,52 @@ export component SampleWindow inherits PlentyWindow {
                     }
                     SectionTitle { text: "A loading bar on the page"; }
                     LoadingBar { running: true; colour: PlentyTheme.accent; }
+                }
+            }
+        }
+    }
+    // menus (plan 2.1): centred ones from Rust and from Slint, one from a row's ⋮, a dialog that a tap outside leaves
+    // alone and a choice that a tap outside cancels
+    in-out property <int> c4-menu;
+    in-out property <length> c4-ax;
+    in-out property <length> c4-ay;
+    in-out property <bool> c4-blur: true;
+    if root.screen == 37: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar { title: "Menus"; back: true; go-back => { root.screen = 35; root.take-back-focus(); } }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    padding: 16px;
+                    spacing: 12px;
+                    Text { text: root.c4-said; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-live-region: polite; }
+                    Button { label: "Sort (from Rust)"; clicked => { root.c4-tapped("sort"); } }
+                    Button { label: "Add (from Rust)"; clicked => { root.c4-tapped("add"); } }
+                    Button { label: "Share (in Slint)"; clicked => { root.c4-menu = 1; } }
+                    Card {
+                        HorizontalLayout {
+                            padding-left: 16px;
+                            padding-right: 4px;
+                            Text { text: "A list row with its own ⋮ and a very long name that wraps onto a second line"; color: PlentyTheme.text; font-size: 1.143rem; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; }
+                            more := IconButton {
+                                icon: @image-url("../../../crates/plenty-ui/ui/icons/more.svg");
+                                label: "More options";
+                                tint: PlentyTheme.text;
+                                clicked => {
+                                    root.c4-ax = self.absolute-position.x + self.width / 2;
+                                    root.c4-ay = self.absolute-position.y + self.height / 2;
+                                    root.c4-menu = 2;
+                                }
+                            }
+                        }
+                    }
+                    Button { label: "Choose one (a tap outside cancels)"; clicked => { root.c4-menu = 3; } }
+                    Button { label: "Are you sure? (a tap outside does nothing)"; clicked => { root.c4-menu = 4; } }
+                    Card {
+                        SwitchRow { label: "Blur behind"; line: "Off: a plain dim, for phones where the blur is slow"; on: root.c4-blur; toggled(on) => { root.c4-blur = on; root.c4-tapped(on ? "blur_on" : "blur_off"); } }
+                    }
                 }
             }
         }
@@ -1747,6 +1795,54 @@ export component SampleWindow inherits PlentyWindow {
         ];
         picked(i) => { root.menu-picked(i); }
         closed => { root.menu-open = false; }
+    }
+    // the sample's Core 0.34.0 menus page: its own Slint menus, over everything
+    if root.c4-menu == 1: Menu {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        title: "Share";
+        items: [
+            { title: "Send a copy", line: "", ticked: false, danger: false },
+            { title: "Share with the family on Plenty Connect, everyone in the household sees it", line: "They can view it; you choose who can change it", ticked: false, danger: false },
+            { title: "Copy the link", line: "", ticked: false, danger: false },
+        ];
+        closed => { root.c4-menu = 0; }
+        picked(i) => { root.c4-said = "Share: row " + i; }
+        cancelled => { root.c4-said = "Share: cancelled"; }
+    }
+    if root.c4-menu == 2: Menu {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        place: MenuPlace.anchored;
+        anchor-x: root.c4-ax;
+        anchor-y: root.c4-ay;
+        items: [
+            { title: "Rename", line: "", ticked: false, danger: false },
+            { title: "Move to another list", line: "", ticked: false, danger: false },
+            { title: "Delete", line: "", ticked: false, danger: true },
+        ];
+        closed => { root.c4-menu = 0; }
+        picked(i) => { root.c4-said = "Row's ⋮: row " + i; }
+        cancelled => { root.c4-said = "Row's ⋮: cancelled"; }
+    }
+    if root.c4-menu == 3: ChoiceDialog {
+        title: "Text size";
+        options: ["Small", "Medium", "Large, with a very long explanation of what large means on a small phone"];
+        chosen: 1;
+        picked(i) => { root.c4-menu = 0; root.c4-said = "Chose " + i; }
+        cancel => { root.c4-menu = 0; root.c4-said = "Choice cancelled"; }
+    }
+    if root.c4-menu == 4: Dialog {
+        title: "Delete 1234567890123456789 things?";
+        main-label: "Delete";
+        main-danger: true;
+        Text { text: "They go to the recycle bin for 30 days."; color: PlentyTheme.text; wrap: word-wrap; }
+        main => { root.c4-menu = 0; root.c4-said = "Deleted (not really)"; }
+        cancel => { root.c4-menu = 0; root.c4-said = "Kept"; }
     }
     // Join Plenty Connect, the one join flow (Plenty Core 0.33.0): over everything while it's open
     if PlentyJoin.open: JoinStart { }
