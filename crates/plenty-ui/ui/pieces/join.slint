@@ -1,0 +1,396 @@
+// First open and joining: the first-open screen, joining Plenty Connect (JoinScreen, PlentyJoin, JoinStart), the QR code and Send once.
+// Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
+import { ScrollView } from "std-widgets.slint";
+import { PlentyTheme } from "theme.slint";
+import { Card, Row, Button } from "basics.slint";
+import { TopBar } from "bars.slint";
+import { Dialog } from "feedback.slint";
+import { TextBox } from "forms.slint";
+
+export struct Point { title: string, body: string }
+
+// First open: one step at a time (plenty_ui::first_open gives the words). The app's icon on the first step, the
+// heading, the words, the promises, then the main button (filled) and the other choice (outlined), and dots saying
+// which step this is.
+// First open's buttons, link, footer and step dots: pinned under the words, or (at large text)
+// scrolling with them (Plenty Core 0.32.0).
+component FirstOpenButtons inherits VerticalLayout {
+    in property <string> main;
+    in property <string> second;
+    in property <string> third;
+    in property <string> link;
+    in property <string> footer;
+    in property <string> footer-link;
+    in property <string> step-label;
+    in property <int> step;
+    in property <int> steps;
+    callback main-pressed();
+    callback second-pressed();
+    callback third-pressed();
+    callback link-pressed();
+    callback footer-pressed();
+    spacing: 16px;
+    Button { label: root.main; main: true; clicked => { root.main-pressed(); } }
+    if root.second != "": Button { label: root.second; clicked => { root.second-pressed(); } }
+    if root.third != "": Button { label: root.third; icon: @image-url("../icons/plenty-connect.svg"); has-icon: true; clicked => { root.third-pressed(); } }
+    if root.link != "": Rectangle {
+        min-height: PlentyTheme.touch;
+        accessible-role: AccessibleRole.button;
+        accessible-label: root.link;
+        accessible-action-default => { root.link-pressed(); }
+        Text { text: root.link; color: PlentyTheme.text-accent; font-size: 1.071rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+        TouchArea { clicked => { root.link-pressed(); } }
+    }
+    if root.footer != "": VerticalLayout {
+        spacing: 2px;
+        Text { text: root.footer; color: PlentyTheme.quiet; font-size: 0.929rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+        if root.footer-link != "": Rectangle {
+            min-height: PlentyTheme.touch;
+            accessible-role: button;
+            accessible-label: root.footer-link;
+            accessible-action-default => { root.footer-pressed(); }
+            Text { text: root.footer-link; color: PlentyTheme.text-accent; font-size: 0.929rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+            TouchArea { clicked => { root.footer-pressed(); } }
+        }
+    }
+    if root.steps > 1: HorizontalLayout {
+        alignment: center;
+        spacing: 8px;
+        accessible-role: AccessibleRole.text;
+        accessible-label: root.step-label;
+        for i in root.steps: Rectangle {
+            width: i == root.step ? 22px : 8px;
+            height: 8px;
+            border-radius: 4px;
+            background: i == root.step ? PlentyTheme.accent : PlentyTheme.quiet;
+            accessible-role: none;
+        }
+    }
+}
+
+export component FirstOpen inherits Rectangle {
+    in property <image> icon;
+    in property <bool> show-icon;
+    // the app's own full-colour icon drawn as it is, filling the tile (Budget's money tree, Warranty's, Wallet's);
+    // off, `icon` is a one-colour glyph tinted on the app's colour (the Pixel check, 15 Dec 2026: a full-colour icon
+    // came out as a white square)
+    in property <bool> whole-icon;
+    in property <string> title;
+    in property <string> body;
+    in property <string> tagline;
+    in property <[Point]> points;
+    in property <string> main;
+    in property <string> second;
+    in property <string> step-label;
+    in property <int> step;
+    in property <int> steps;
+    callback main-pressed();
+    callback second-pressed();
+    // a link line under the buttons (the privacy policy), for the one-screen first open
+    in property <string> link;
+    callback link-pressed();
+    // a third, outlined button with the one-colour Plenty Connect logo (Join Plenty Connect, Plenty Core 0.11.0)
+    in property <string> third;
+    callback third-pressed();
+    // a card under the words (Use Plenty Connect?'s "What Clock syncs")
+    in property <string> card-title;
+    in property <[string]> card-lines;
+    // a small line under everything with its own link (Plenty Connect's "No server yet? … How to set one up"); "" for none
+    in property <string> footer;
+    in property <string> footer-link;
+    callback footer-pressed();
+    // at large text the buttons scroll with the words, so the promise is never cut off behind
+    // them (Bookmarks, News, Code Scanner, Health, Find and Refuel at large text: the alignment findings, 17 Dec 2026)
+    property <bool> together: 1rem > 17px;
+    background: PlentyTheme.page;
+    VerticalLayout {
+        padding-top: PlentyTheme.inset-top + 24px;
+        padding-bottom: PlentyTheme.inset-bottom + 16px;
+        padding-left: 20px;
+        padding-right: 20px;
+        spacing: 16px;
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: center;
+                spacing: 14px;
+                if root.show-icon: HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 96px;
+                        height: 96px;
+                        border-radius: 26px;
+                        clip: root.whole-icon;
+                        background: root.whole-icon ? transparent : PlentyTheme.bar;
+                        if !root.whole-icon: Image { source: root.icon; width: 56px; height: 56px; colorize: PlentyTheme.on-bar; accessible-role: none; }
+                        if root.whole-icon: Image { source: root.icon; width: 96px; height: 96px; accessible-role: none; }
+                    }
+                }
+                Text { text: root.title; color: PlentyTheme.text; font-size: 1.857rem; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                Text { text: root.body; color: PlentyTheme.quiet; font-size: 1.143rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                if root.tagline != "": Text { text: root.tagline; color: PlentyTheme.text-accent; font-size: 1.071rem; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                if root.card-title != "": Card {
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 4px;
+                        Text { text: root.card-title; color: PlentyTheme.text; font-size: 1.143rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                        for line in root.card-lines: Text { text: "· " + line; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-label: line; }
+                    }
+                }
+                for p in root.points: Card {
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 4px;
+                        accessible-role: AccessibleRole.text;
+                        accessible-label: p.title + ". " + p.body;
+                        Text { text: p.title; color: PlentyTheme.text; font-size: 1.214rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
+                        Text { text: p.body; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
+                    }
+                }
+                if root.together: FirstOpenButtons {
+                    main: root.main; second: root.second; third: root.third; link: root.link; footer: root.footer;
+                    footer-link: root.footer-link; step-label: root.step-label; step: root.step; steps: root.steps;
+                    main-pressed => { root.main-pressed(); }
+                    second-pressed => { root.second-pressed(); }
+                    third-pressed => { root.third-pressed(); }
+                    link-pressed => { root.link-pressed(); }
+                    footer-pressed => { root.footer-pressed(); }
+                }
+            }
+        }
+        if !root.together: FirstOpenButtons {
+            main: root.main; second: root.second; third: root.third; link: root.link; footer: root.footer;
+            footer-link: root.footer-link; step-label: root.step-label; step: root.step; steps: root.steps;
+            main-pressed => { root.main-pressed(); }
+            second-pressed => { root.second-pressed(); }
+            third-pressed => { root.third-pressed(); }
+            link-pressed => { root.link-pressed(); }
+            footer-pressed => { root.footer-pressed(); }
+        }
+    }
+}
+
+// The join screen (plenty_ui::join gives the words): what the code joins, where this phone would send its things, whether
+// the server's key is checked, your name, then Join and what happened.
+export component JoinScreen inherits Rectangle {
+    in property <string> bar-title;
+    in property <string> title;
+    in property <string> house;
+    in property <string> text;
+    in property <string> home-label;
+    in property <string> home;
+    in property <string> away-label;
+    in property <string> away;
+    in property <string> checked-line;
+    in property <string> name-hint;
+    in property <string> name-note;
+    in property <bool> name-locked;
+    in property <bool> show-name;
+    in-out property <string> name;
+    in property <string> button;
+    in property <bool> enabled: true;
+    in property <bool> busy;
+    in property <string> status;
+    callback go-back();
+    callback pressed();
+    background: PlentyTheme.page;
+    VerticalLayout {
+        // the gesture bar's room, taken once here, outside the scroll: the list stops above the bar, so nothing sits
+        // under it (Wallet's Looks check on the small phone at large text, 17 Dec 2026)
+        padding-bottom: PlentyTheme.inset-bottom;
+        TopBar { title: root.bar-title; back: true; go-back => { root.go-back(); } }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                padding: PlentyTheme.gap;
+                Card {
+                    VerticalLayout {
+                        padding: 20px;
+                        spacing: 8px;
+                        Text { text: root.title; color: PlentyTheme.text; font-size: 1.571rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                        Text { text: root.house; color: PlentyTheme.text-accent; font-size: 1.214rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: polite; }
+                        Text { text: root.text; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                        Rectangle {
+                            background: PlentyTheme.page;
+                            border-radius: 14px * PlentyTheme.corner;
+                            VerticalLayout {
+                                padding: 14px;
+                                spacing: 2px;
+                                accessible-role: AccessibleRole.text;
+                                accessible-label: root.home-label + ": " + root.home + ". " + root.away-label + ": " + root.away;
+                                Text { text: root.home-label; color: PlentyTheme.text; font-size: 1.0rem; font-weight: 700; accessible-role: none; }
+                                Text { text: root.home; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
+                                Text { text: root.away-label; color: PlentyTheme.text; font-size: 1.0rem; font-weight: 700; accessible-role: none; }
+                                Text { text: root.away; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
+                            }
+                        }
+                        Text { text: root.checked-line; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                        if root.show-name && !root.name-locked: TextBox { hint: root.name-hint; text <=> root.name; }
+                        if root.show-name && root.name-locked: Text { text: root.name; color: PlentyTheme.text; font-size: 1.214rem; font-weight: 700; accessible-role: AccessibleRole.text; }
+                        if root.show-name: Text { text: root.name-note; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                        if root.status != "": Text { text: root.status; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: assertive; }
+                        Button { label: root.busy ? "…" : root.button; main: true; clicked => { if (root.enabled) { root.pressed(); } } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Join Plenty Connect, the one way every app joins (Plenty Core 0.33.0; plenty_ui::join_start gives the rules and
+// words, plenty_ui::join_glue! fills this global). The app exports PlentyJoin from its main .slint and puts
+// `if PlentyJoin.open: JoinStart {}` over its screens.
+export global PlentyJoin {
+    in-out property <bool> open;
+    // 0 Use Plenty Connect?, 1 Scan and Paste, 2 the camera's why (over 1)
+    in-out property <int> page;
+    in property <string> bar;
+    in property <string> use-title;
+    in property <string> use-body;
+    in property <string> use-as;
+    in property <string> use-card;
+    in property <[string]> use-lines;
+    in property <string> use-yes;
+    in property <string> use-no;
+    in property <string> title;
+    in property <string> body;
+    in property <string> where-from;
+    // "" when the device has no camera: the button goes, Paste stays
+    in property <string> scan;
+    in property <string> scan-info;
+    // why the camera can't be used (refused, none), or ""
+    in property <string> camera-line;
+    in property <string> paste-label;
+    in property <string> paste-hint;
+    in property <string> paste;
+    in property <string> join;
+    in-out property <string> text;
+    in property <string> problem;
+    in property <bool> busy;
+    in property <string> camera-title;
+    in property <string> camera-body;
+    in property <string> camera-go;
+    in property <string> camera-not-now;
+    // use_yes, use_no, scan, camera_go, camera_not_now, paste, join, back
+    callback tapped(string);
+    callback edited(string);
+}
+
+// The page itself: "Use Plenty Connect?" (what's on the phone first), or Scan the QR code and Paste a join link
+// together, with the camera's why before Android asks for it. Over the app's screens; taps don't reach them.
+export component JoinStart inherits Rectangle {
+    background: PlentyTheme.page;
+    TouchArea { }
+    if PlentyJoin.page == 0: FirstOpen {
+        show-icon: false;
+        title: PlentyJoin.use-title;
+        body: PlentyJoin.use-body;
+        tagline: PlentyJoin.use-as;
+        card-title: PlentyJoin.use-card;
+        card-lines: PlentyJoin.use-lines;
+        main: PlentyJoin.busy ? "…" : PlentyJoin.use-yes;
+        second: PlentyJoin.use-no;
+        main-pressed => { PlentyJoin.tapped("use_yes"); }
+        second-pressed => { PlentyJoin.tapped("use_no"); }
+    }
+    if PlentyJoin.page != 0: VerticalLayout {
+        // above the on-screen keyboard while the link is typed, so the box and Join stay in view
+        padding-bottom: max(PlentyTheme.inset-bottom, PlentyTheme.keyboard);
+        TopBar { title: PlentyJoin.bar; back: true; go-back => { PlentyJoin.tapped("back"); } }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                padding: PlentyTheme.gap;
+                spacing: PlentyTheme.gap;
+                Card {
+                    VerticalLayout {
+                        padding: 20px;
+                        spacing: 10px;
+                        Text { text: PlentyJoin.title; color: PlentyTheme.text; font-size: 1.571rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                        Text { text: PlentyJoin.body; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                        if PlentyJoin.scan != "": Button { label: PlentyJoin.scan; main: true; icon: @image-url("../icons/scan.svg"); has-icon: true; clicked => { PlentyJoin.tapped("scan"); } }
+                        if PlentyJoin.scan != "": Text { text: PlentyJoin.scan-info; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                    }
+                }
+                Text { text: PlentyJoin.where-from; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            }
+        }
+        // Paste a join link and Join, pinned under the page so they're always on screen, at large text and
+        // sideways too (the screens check, 18 Dec 2026: below the fold, they weren't reachable)
+        Rectangle {
+            vertical-stretch: 0;
+            background: PlentyTheme.card;
+            border-top-left-radius: PlentyTheme.card-corner;
+            border-top-right-radius: PlentyTheme.card-corner;
+            VerticalLayout {
+                padding: PlentyTheme.gap;
+                padding-left: 20px;
+                padding-right: 20px;
+                spacing: 8px;
+                // why the camera can't be used, in the pinned part so it's on screen at large text and sideways too
+                // (Talk's screens check, 18 Dec 2026: under the Scan button it was scrolled out of view)
+                if PlentyJoin.camera-line != "": Text { text: PlentyJoin.camera-line; color: PlentyTheme.text; font-size: 1.071rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: assertive; }
+                Text { text: PlentyJoin.paste-label; color: PlentyTheme.text; font-size: 1.071rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                HorizontalLayout {
+                    spacing: 10px;
+                    TextBox { hint: PlentyJoin.paste-hint; text <=> PlentyJoin.text; horizontal-stretch: 1; edited(t) => { PlentyJoin.edited(t); } accepted(t) => { PlentyJoin.tapped("join"); } }
+                    Button { label: PlentyJoin.paste; tonal: true; clicked => { PlentyJoin.tapped("paste"); } }
+                }
+                if PlentyJoin.problem != "": Text { text: PlentyJoin.problem; color: PlentyTheme.danger; font-size: 1.0rem; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: assertive; }
+                Button { label: PlentyJoin.join; main: true; clicked => { PlentyJoin.tapped("join"); } }
+            }
+        }
+    }
+    if PlentyJoin.page == 2: Dialog {
+        title: PlentyJoin.camera-title;
+        main-label: PlentyJoin.camera-go;
+        cancel-label: PlentyJoin.camera-not-now;
+        Text { text: PlentyJoin.camera-body; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+        main => { PlentyJoin.tapped("camera_go"); }
+        cancel => { PlentyJoin.tapped("camera_not_now"); }
+    }
+}
+
+// A QR code to scan (the app gives the picture, made by plenty_ui::qr): dark on light with its border, whatever the
+// theme, as big as fits, and a spoken label saying what it's for.
+export component QrCode inherits HorizontalLayout {
+    in property <image> code;
+    in property <string> label;
+    in property <length> size: 260px;
+    alignment: center;
+    Rectangle {
+        width: root.size;
+        height: root.size;
+        background: white;
+        border-radius: 12px;
+        accessible-role: AccessibleRole.image;
+        accessible-label: root.label;
+        Image { x: 8px; y: 8px; source: root.code; width: root.size - 16px; height: root.size - 16px; image-rendering: pixelated; accessible-role: none; }
+    }
+}
+
+// Send once (the Kotlin SendOnce): the thing in a QR code (or its one-time Wi-Fi link), the line under it, then
+// "Bluetooth or another app" (Android's share sheet) and "Done". Every word comes from plenty_ui::send_once::plan.
+// One button at the bottom (Plenty Core 0.33.0): Done, filled; "Bluetooth or another app" is a row under the line,
+// still calling main(), so apps' main and cancel stay as they were.
+export component SendOnceDialog inherits Dialog {
+    in property <image> code;
+    in property <bool> has-code;
+    in property <string> code-label;
+    in property <string> line;
+    in property <string> another-way;
+    in property <string> done;
+    main-label: "";
+    cancel-label: root.done;
+    cancel-filled: true;
+    if root.has-code: QrCode { code: root.code; label: root.code-label; }
+    Text { text: root.line; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; }
+    if root.another-way != "": Row {
+        has-icon: true;
+        icon: @image-url("../icons/share.svg");
+        label: root.another-way;
+        clicked => { root.main(); }
+    }
+}

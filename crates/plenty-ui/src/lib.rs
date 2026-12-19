@@ -67,8 +67,8 @@ pub mod waveform;
 pub mod when;
 pub mod words;
 
-/// Where the Slint pieces are (`ui/plenty.slint` and its icons), for an app's build script to give to Slint as the
-/// `@plenty` library.
+/// Where the Slint pieces are (`ui/plenty.slint`, which re-exports the piece files in `ui/pieces/`, and the icons),
+/// for an app's build script to give to Slint as the `@plenty` library.
 ///
 /// ```
 /// assert!(plenty_ui::slint_dir().join("plenty.slint").exists());

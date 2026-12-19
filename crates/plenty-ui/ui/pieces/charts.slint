@@ -1,0 +1,320 @@
+// Charts: line and bar charts, range bars, meters, columns, donuts, bar rows and band charts.
+// Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
+import { PlentyTheme } from "theme.slint";
+
+// A chart's bar and its words at a place (plenty_ui::chart::Drawn, in the drawing's own units: SLOT 100 a step, 100
+// high).
+export struct ChartBar { x: float, height: float }
+
+export struct ChartMark { x: float, y: float, text: string }
+
+// A line with bars under it, scrolling sideways, a dashed line and the day's name where a new day starts (Weather's
+// Hourly, handover §5.4 and §6.4; plenty_ui::chart::draw). A screen reader hears `spoken` in place of the picture.
+export component LineBarChart inherits VerticalLayout {
+    in property <float> units;
+    in property <string> line;
+    in property <[ChartBar]> bars;
+    in property <[ChartMark]> labels;
+    in property <[ChartMark]> tags;
+    in property <[ChartMark]> days;
+    in property <string> spoken;
+    // each step's width on screen
+    in property <length> slot: 14px;
+    in property <length> plot-height: 150px;
+    in property <color> line-colour: PlentyTheme.accent;
+    in property <color> bar-colour: #4A90E2;
+    in property <string> line-name;
+    in property <string> bar-name;
+    // under the chart on the right ("Swipe for 48 hours →"), "" for none
+    in property <string> hint;
+    property <length> wide: root.units * root.slot / 100;
+    spacing: 8px;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.spoken;
+    flick := Flickable {
+        height: root.plot-height + 28px;
+        content-width: max(self.width, root.wide);
+        content-height: self.height;
+        Rectangle {
+            width: root.wide;
+            height: flick.height;
+            for d in root.days: Rectangle {
+                x: d.x * root.slot / 100;
+                width: 1px;
+                height: root.plot-height;
+                for i in 20: Rectangle { y: i * root.plot-height / 20; width: 1px; height: root.plot-height / 40; background: PlentyTheme.quiet; }
+            }
+            for d in root.days: Text { x: d.x * root.slot / 100 + 6px; y: 0px; text: d.text; color: PlentyTheme.quiet; font-size: 0.929rem; accessible-role: none; }
+            for b in root.bars: Rectangle {
+                x: b.x * root.slot / 100 - self.width / 2;
+                width: root.slot * 0.6;
+                height: max(3px, b.height * root.plot-height * 0.4);
+                y: root.plot-height - self.height;
+                border-radius: 3px;
+                background: root.bar-colour;
+            }
+            if root.line != "": Path {
+                x: 0px;
+                y: 0px;
+                width: root.wide;
+                height: root.plot-height;
+                viewbox-x: 0;
+                viewbox-y: 0;
+                viewbox-width: root.units;
+                viewbox-height: 100;
+                commands: root.line;
+                stroke: root.line-colour;
+                stroke-width: 3px;
+                fill: transparent;
+                accessible-role: none;
+            }
+            for t in root.tags: Text { x: t.x * root.slot / 100 - 16px; y: t.y * root.plot-height / 100 - 18px; text: t.text; color: PlentyTheme.text; font-size: 0.929rem; accessible-role: none; }
+            for l in root.labels: Text { x: l.x * root.slot / 100 - 16px; y: root.plot-height + 6px; text: l.text; color: PlentyTheme.quiet; font-size: 0.929rem; accessible-role: none; }
+        }
+    }
+    HorizontalLayout {
+        spacing: 6px;
+        if root.line-name != "": Rectangle { width: 14px; height: 3px; y: (parent.height - self.height) / 2; background: root.line-colour; }
+        if root.line-name != "": Text { text: root.line-name; color: PlentyTheme.quiet; font-size: 0.929rem; vertical-alignment: center; accessible-role: none; }
+        if root.bar-name != "": Rectangle { width: 6px; height: 12px; y: (parent.height - self.height) / 2; background: root.bar-colour; }
+        if root.bar-name != "": Text { text: root.bar-name; color: PlentyTheme.quiet; font-size: 0.929rem; vertical-alignment: center; accessible-role: none; }
+        Rectangle { horizontal-stretch: 1; }
+        if root.hint != "": Text { text: root.hint; color: PlentyTheme.quiet; font-size: 0.929rem; vertical-alignment: center; accessible-role: none; }
+    }
+}
+
+// Readings over time, fitted to the width (Plants' progress chart; plenty_ui::chart::over_time): a line through each
+// reading with a dot on it, the highest and lowest readings' words on the left, marks (months) along the bottom. A
+// screen reader hears `spoken` (every reading and its day) in place of the picture.
+export component LineChart inherits VerticalLayout {
+    in property <string> line;
+    in property <[ChartMark]> dots;
+    in property <[ChartMark]> ticks;
+    in property <string> high;
+    in property <string> low;
+    in property <string> spoken;
+    in property <length> plot-height: 150px;
+    in property <color> line-colour: PlentyTheme.accent;
+    spacing: 6px;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.spoken;
+    HorizontalLayout {
+        spacing: 8px;
+        VerticalLayout {
+            width: 56px;
+            Text { text: root.high; color: PlentyTheme.quiet; font-size: 0.929rem; horizontal-alignment: right; accessible-role: none; }
+            Rectangle { vertical-stretch: 1; }
+            Text { text: root.low; color: PlentyTheme.quiet; font-size: 0.929rem; horizontal-alignment: right; accessible-role: none; }
+        }
+        plot := Rectangle {
+            height: root.plot-height + 24px;
+            horizontal-stretch: 1;
+            Rectangle { y: root.plot-height; height: 1px; background: PlentyTheme.quiet.with-alpha(0.4); }
+            if root.line != "": Path {
+                x: 0px;
+                y: 0px;
+                width: plot.width;
+                height: root.plot-height;
+                viewbox-x: 0;
+                viewbox-y: 0;
+                viewbox-width: 100;
+                viewbox-height: 100;
+                // stretched to the plot (a Path keeps its viewbox's shape otherwise: a square in the middle)
+                fit: fill;
+                commands: root.line;
+                stroke: root.line-colour;
+                stroke-width: 3px;
+                fill: transparent;
+                accessible-role: none;
+            }
+            for d in root.dots: Rectangle {
+                x: d.x * plot.width / 100 - 5px;
+                y: d.y * root.plot-height / 100 - 5px;
+                width: 10px;
+                height: 10px;
+                border-radius: 5px;
+                background: root.line-colour;
+                accessible-role: none;
+            }
+            for t in root.ticks: Text {
+                x: max(0px, min(plot.width - 32px, t.x * plot.width / 100 - 16px));
+                y: root.plot-height + 4px;
+                text: t.text;
+                color: PlentyTheme.quiet;
+                font-size: 0.929rem;
+                accessible-role: none;
+            }
+        }
+    }
+}
+
+// A low-to-high bar on a shared scale (Weather's week; plenty_ui::chart::range): `from` and `to`, 0 to 1.
+export component RangeBar inherits Rectangle {
+    in property <float> from;
+    in property <float> to: 1;
+    in property <brush> colour: PlentyTheme.accent;
+    height: 6px;
+    border-radius: 3px;
+    background: PlentyTheme.quiet.with-alpha(0.25);
+    accessible-role: none;
+    Rectangle { x: parent.width * root.from; width: parent.width * max(0, root.to - root.from); height: parent.height; border-radius: 3px; background: root.colour; }
+}
+
+// A thin meter (Weather's tiles; plenty_ui::chart::meter): `fraction`, 0 to 1.
+export component Meter inherits Rectangle {
+    in property <float> fraction;
+    in property <brush> colour: PlentyTheme.accent;
+    height: 6px;
+    border-radius: 3px;
+    background: PlentyTheme.quiet.with-alpha(0.25);
+    accessible-role: none;
+    Rectangle { x: 0px; width: parent.width * max(0, min(1, root.fraction)); height: parent.height; border-radius: 3px; background: root.colour; }
+}
+
+// A row of columns with labels under it, the first at the left and the last at the right (Weather's rain in the next
+// hour; plenty_ui::chart::columns). A screen reader hears `spoken`.
+export component ColumnBars inherits VerticalLayout {
+    in property <[float]> heights;
+    in property <[string]> labels;
+    in property <string> spoken;
+    in property <brush> colour: PlentyTheme.accent;
+    in property <length> tall: 48px;
+    spacing: 6px;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.spoken;
+    HorizontalLayout {
+        height: root.tall;
+        spacing: 6px;
+        for h in root.heights: Rectangle {
+            horizontal-stretch: 1;
+            Rectangle { y: parent.height - self.height; height: max(3px, parent.height * h); border-radius: 3px; background: root.colour; }
+        }
+    }
+    HorizontalLayout {
+        for l[i] in root.labels: Text {
+            text: l;
+            horizontal-stretch: 1;
+            color: PlentyTheme.quiet;
+            font-size: 0.929rem;
+            horizontal-alignment: i == 0 ? TextHorizontalAlignment.left : (i == root.labels.length - 1 ? TextHorizontalAlignment.right : TextHorizontalAlignment.center);
+            accessible-role: none;
+        }
+    }
+}
+
+// One slice of a donut and its row in the list beside it (plenty_ui::chart::donut gives the path).
+export struct DonutSlice { path: string, colour: color, name: string, value: string }
+
+// A donut with the total in its middle, beside the list of its slices (colour square, name, value): the list is the
+// words; the whole reads as `spoken` (plenty_ui::chart::donut_spoken: "Out $1,226. Groceries $412, 34 percent…").
+export component DonutChart inherits HorizontalLayout {
+    in property <[DonutSlice]> slices;
+    in property <string> centre;
+    in property <string> spoken;
+    in property <length> size: 128px;
+    spacing: 20px;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.spoken;
+    Rectangle {
+        width: root.size;
+        height: root.size;
+        y: max(0px, (parent.height - self.height) / 2);
+        accessible-role: none;
+        for s in root.slices: Path {
+            width: parent.width;
+            height: parent.height;
+            viewbox-width: 100;
+            viewbox-height: 100;
+            commands: s.path;
+            fill: s.colour;
+            stroke: PlentyTheme.card;
+            stroke-width: 1.5px;
+            accessible-role: none;
+        }
+        Text { text: root.centre; color: PlentyTheme.text; font-size: 1.286rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        spacing: 8px;
+        for s in root.slices: HorizontalLayout {
+            spacing: 10px;
+            accessible-role: none;
+            Rectangle { width: 14px; height: 14px; y: (parent.height - self.height) / 2; border-radius: 3px; background: s.colour; }
+            Text { text: s.name; color: PlentyTheme.text; font-size: 1.071rem; horizontal-stretch: 1; wrap: word-wrap; vertical-alignment: center; accessible-role: none; }
+            Text { text: s.value; color: PlentyTheme.text; font-size: 1.071rem; font-weight: 700; horizontal-alignment: right; vertical-alignment: center; accessible-role: none; }
+        }
+    }
+}
+
+// One row of bars: a name and its value on one line, then a bar in its colour (fraction 0 to 1 of the longest).
+export struct BarRowData { name: string, value: string, colour: color, fraction: float, spoken: string }
+
+// Rows of bars (Budget's By account): each read as its `spoken` ("Spending, $722, 59 percent").
+export component BarRows inherits VerticalLayout {
+    in property <[BarRowData]> rows;
+    spacing: 12px;
+    for r in root.rows: VerticalLayout {
+        spacing: 6px;
+        accessible-role: AccessibleRole.text;
+        accessible-label: r.spoken;
+        HorizontalLayout {
+            Text { text: r.name; color: PlentyTheme.text; font-size: 1.143rem; horizontal-stretch: 1; wrap: word-wrap; accessible-role: none; }
+            Text { text: r.value; color: PlentyTheme.text; font-size: 1.143rem; font-weight: 700; accessible-role: none; }
+        }
+        Rectangle {
+            height: 14px;
+            Rectangle {
+                x: 0;
+                width: max(14px, parent.width * clamp(r.fraction, 0, 1));
+                height: parent.height;
+                border-radius: 7px;
+                background: r.colour;
+            }
+        }
+    }
+}
+
+// A line with a low-to-high band and a second dashed line (plenty_ui::band): Refuel's Trends. A screen reader hears
+// `spoken` in place of the picture.
+export component BandChart inherits VerticalLayout {
+    in property <string> main;
+    in property <string> band;
+    in property <string> second;
+    in property <string> high;
+    in property <string> low;
+    in property <string> spoken;
+    in property <string> main-name;
+    in property <string> second-name;
+    in property <length> plot-height: 160px;
+    in property <color> main-colour: PlentyTheme.accent;
+    in property <color> second-colour: #7C93A8;
+    spacing: 8px;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.spoken;
+    HorizontalLayout {
+        spacing: 8px;
+        VerticalLayout {
+            width: 56px;
+            Text { text: root.high; color: PlentyTheme.quiet; font-size: 0.929rem; horizontal-alignment: right; accessible-role: none; }
+            Rectangle { vertical-stretch: 1; }
+            Text { text: root.low; color: PlentyTheme.quiet; font-size: 0.929rem; horizontal-alignment: right; accessible-role: none; }
+        }
+        plot := Rectangle {
+            height: root.plot-height;
+            horizontal-stretch: 1;
+            if root.band != "": Path { width: plot.width; height: plot.height; viewbox-width: 100; viewbox-height: 100; fit: fill; commands: root.band; fill: root.main-colour.with-alpha(0.22); stroke-width: 0px; accessible-role: none; }
+            if root.second != "": Path { width: plot.width; height: plot.height; viewbox-width: 100; viewbox-height: 100; fit: fill; commands: root.second; stroke: root.second-colour; stroke-width: 2px; fill: transparent; accessible-role: none; }
+            if root.main != "": Path { width: plot.width; height: plot.height; viewbox-width: 100; viewbox-height: 100; fit: fill; commands: root.main; stroke: root.main-colour; stroke-width: 3px; fill: transparent; accessible-role: none; }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        padding-left: 64px;
+        Rectangle { width: 14px; height: 3px; y: (parent.height - self.height) / 2; background: root.main-colour; }
+        Text { text: root.main-name; color: PlentyTheme.quiet; font-size: 0.929rem; accessible-role: none; }
+        if root.second-name != "": Rectangle { width: 14px; height: 2px; y: (parent.height - self.height) / 2; background: root.second-colour; }
+        if root.second-name != "": Text { text: root.second-name; color: PlentyTheme.quiet; font-size: 0.929rem; accessible-role: none; }
+        Rectangle { horizontal-stretch: 1; }
+    }
+}

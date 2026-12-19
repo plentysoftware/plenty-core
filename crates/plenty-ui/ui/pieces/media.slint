@@ -1,0 +1,1398 @@
+// Pictures, maps, receipts, the scanner, players, the waveform, round buttons, Markdown and the reader.
+// Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
+import { ScrollView } from "std-widgets.slint";
+import { PlentyTheme } from "theme.slint";
+import { IconButton, Card, Button, Chip } from "basics.slint";
+import { TopBar } from "bars.slint";
+import { PlentySlider } from "forms.slint";
+
+// A zoomable picture of layers drawn together (Weather's radar, handover §5.6 and §12 item 3; Gallery and Warranty's
+// viewer can share the zoom): `below`, then `frame` (the one playing), then `above`, all the same size, and a dot at
+// a point (0 to 1 across and down). Pinch to zoom up to `max-zoom`, drag to look around while zoomed, double-tap to fit
+// again; a screen reader zooms with its increase and decrease actions. `zoomed` tells the app to stop its own sideways
+// swipe while zoomed in. Give it a height (radar pictures are square: height = width).
+export component ZoomPicture inherits Rectangle {
+    in property <[image]> below;
+    in property <image> frame;
+    in property <bool> has-frame;
+    in property <[image]> above;
+    in property <float> marker-x;
+    in property <float> marker-y;
+    in property <bool> has-marker;
+    in property <float> max-zoom: 5;
+    in property <string> spoken;
+    out property <bool> zoomed: root.scale > 1.01;
+    out property <float> scale: 1;
+    property <length> ox;
+    property <length> oy;
+    property <float> start-scale: 1;
+    property <length> start-ox;
+    property <length> start-oy;
+    callback zoom-changed(bool);
+    clip: true;
+    border-radius: PlentyTheme.card-corner;
+    background: PlentyTheme.card;
+    accessible-role: image;
+    accessible-label: root.spoken;
+    accessible-action-increment => { root.zoom-at(1.5, root.width / 2, root.height / 2); }
+    accessible-action-decrement => { root.zoom-at(1 / 1.5, root.width / 2, root.height / 2); }
+    // puts the picture at scale `s`, keeping the point under (cx, cy) where it was when the scale was `from-scale`
+    // with the picture at (from-x, from-y); never leaving a gap at an edge
+    function place(s: float, from-scale: float, from-x: length, from-y: length, cx: length, cy: length) {
+        let ns = max(1, min(root.max-zoom, s));
+        let k = ns / from-scale;
+        root.ox = max(root.width - root.width * ns, min(0px, cx - (cx - from-x) * k));
+        root.oy = max(root.height - root.height * ns, min(0px, cy - (cy - from-y) * k));
+        root.scale = ns;
+    }
+    public function zoom-at(f: float, cx: length, cy: length) {
+        root.place(root.scale * f, root.scale, root.ox, root.oy, cx, cy);
+        root.zoom-changed(root.scale > 1.01);
+    }
+    public function fit() {
+        root.scale = 1;
+        root.ox = 0px;
+        root.oy = 0px;
+        root.zoom-changed(false);
+    }
+    Rectangle {
+        x: root.ox;
+        y: root.oy;
+        width: root.width * root.scale;
+        height: root.height * root.scale;
+        for l in root.below: Image { width: parent.width; height: parent.height; source: l; image-fit: fill; accessible-role: none; }
+        if root.has-frame: Image { width: parent.width; height: parent.height; source: root.frame; image-fit: fill; accessible-role: none; }
+        for l in root.above: Image { width: parent.width; height: parent.height; source: l; image-fit: fill; accessible-role: none; }
+        if root.has-marker: Rectangle {
+            x: parent.width * root.marker-x - 9px;
+            y: parent.height * root.marker-y - 9px;
+            width: 18px;
+            height: 18px;
+            border-radius: 9px;
+            background: PlentyTheme.accent;
+            border-width: 3px;
+            border-color: #000000;
+        }
+    }
+    drag := TouchArea {
+        enabled: root.scale > 1.01;
+        property <length> last-x;
+        property <length> last-y;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                self.last-x = self.mouse-x;
+                self.last-y = self.mouse-y;
+            }
+        }
+        moved => {
+            if !pinch.active {
+                root.ox = max(root.width - root.width * root.scale, min(0px, root.ox + self.mouse-x - self.last-x));
+                root.oy = max(root.height - root.height * root.scale, min(0px, root.oy + self.mouse-y - self.last-y));
+            }
+            self.last-x = self.mouse-x;
+            self.last-y = self.mouse-y;
+        }
+        double-clicked => { root.fit(); }
+    }
+    pinch := ScaleRotateGestureHandler {
+        started => {
+            root.start-scale = root.scale;
+            root.start-ox = root.ox;
+            root.start-oy = root.oy;
+        }
+        updated => { root.place(root.start-scale * self.scale, root.start-scale, root.start-ox, root.start-oy, self.center.x, self.center.y); }
+        ended => { root.zoom-changed(root.scale > 1.01); }
+        cancelled => { root.zoom-changed(root.scale > 1.01); }
+    }
+}
+
+// Frames on a timeline (Weather's radar playback; plenty_ui::frames::Playback): Play / Pause (filled accent, 56px),
+// the timeline's handle (a slider a screen reader steps), the frame's time; then an optional colour key with its two
+// ends' words ("Light" … "Heavy, hail").
+export component Timeline inherits Rectangle {
+    in property <int> count;
+    in property <int> at;
+    in property <bool> playing;
+    in property <string> time;
+    in property <string> spoken;
+    in property <string> play-label: "Play";
+    in property <string> pause-label: "Pause";
+    in property <string> timeline-label: "Timeline";
+    in property <brush> key;
+    in property <bool> has-key;
+    in property <string> key-low;
+    in property <string> key-high;
+    callback play-toggled();
+    callback moved(int);
+    background: PlentyTheme.card;
+    border-radius: PlentyTheme.card-corner;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 14px;
+            Rectangle {
+                width: 56px;
+                height: 56px;
+                border-radius: 28px;
+                background: PlentyTheme.accent;
+                accessible-role: button;
+                accessible-label: root.playing ? root.pause-label : root.play-label;
+                accessible-action-default => { root.play-toggled(); }
+                Image { source: root.playing ? @image-url("../icons/pause.svg") : @image-url("../icons/play.svg"); colorize: PlentyTheme.on-accent; width: 26px; height: 26px; accessible-role: none; }
+                TouchArea { clicked => { root.play-toggled(); } }
+            }
+            PlentySlider {
+                horizontal-stretch: 1;
+                minimum: 0;
+                maximum: max(1, root.count - 1);
+                step: 1;
+                value: root.at;
+                label: root.timeline-label;
+                value-text: root.spoken != "" ? root.spoken : root.time;
+                moved(v) => { root.moved(round(v)); }
+            }
+            Text { text: root.time; color: PlentyTheme.text; font-size: 1.214rem; font-weight: 700; vertical-alignment: center; accessible-role: none; }
+        }
+        if root.has-key: Rectangle { height: 10px; border-radius: 5px; background: root.key; }
+        if root.has-key: HorizontalLayout {
+            Text { text: root.key-low; color: PlentyTheme.quiet; font-size: 1.0rem; horizontal-stretch: 1; }
+            Text { text: root.key-high; color: PlentyTheme.quiet; font-size: 1.0rem; horizontal-alignment: right; }
+        }
+    }
+}
+
+// One map tile and where it goes (plenty_ui::map::MapView::tiles).
+export struct MapTile { image: image, left: length, top: length, size: length }
+
+// The map point picker (Weather's Pick on a map, handover §6.5; plenty_ui::map; tiles through plenty_sync::tiles): the
+// top bar with back and a search bar, the map (drag, pinch, Zoom in and Zoom out buttons, a tap drops the pin), the
+// tile server's attribution always on the map, and a bottom card with the name, a line, a problem and one action.
+// `moved(dx, dy)`, `zoomed(factor, x, y)` and `tapped(x, y)` are in the map's own coordinates; the app reads the map's
+// size from `map-width` and `map-height`, works out the view and gives the tiles and the pin back.
+export component MapPicker inherits Rectangle {
+    in property <string> title;
+    in property <string> search-hint;
+    in-out property <string> search;
+    in property <[MapTile]> tiles;
+    in property <bool> has-pin;
+    in property <length> pin-x;
+    in property <length> pin-y;
+    in property <string> attribution;
+    in property <string> map-label: "Map. Tap to drop the pin";
+    in property <string> name;
+    in property <string> line;
+    in property <string> problem;
+    in property <string> action-label: "Add";
+    in property <string> zoom-in-label: "Zoom in";
+    in property <string> zoom-out-label: "Zoom out";
+    out property <length> map-width: map.width;
+    out property <length> map-height: map.height;
+    callback go-back();
+    callback searched(string);
+    callback moved(length, length);
+    callback zoomed(float, length, length);
+    callback tapped(length, length);
+    callback acted();
+    background: PlentyTheme.page;
+    VerticalLayout {
+        TopBar {
+            title: root.title;
+            back: true;
+            searchable: true;
+            search-hint: root.search-hint;
+            search <=> root.search;
+            go-back => { root.go-back(); }
+            searched(t) => { root.searched(t); }
+        }
+        map := Rectangle {
+            vertical-stretch: 1;
+            clip: true;
+            background: PlentyTheme.card;
+            for t in root.tiles: Image { x: t.left; y: t.top; width: t.size; height: t.size; source: t.image; image-fit: fill; accessible-role: none; }
+            touch := TouchArea {
+                accessible-role: button;
+                accessible-label: root.map-label;
+                property <length> last-x;
+                property <length> last-y;
+                property <length> travel;
+                pointer-event(e) => {
+                    if e.kind == PointerEventKind.down {
+                        self.last-x = self.mouse-x;
+                        self.last-y = self.mouse-y;
+                        self.travel = 0px;
+                    }
+                }
+                moved => {
+                    if !pinch.active {
+                        self.travel += abs(self.mouse-x - self.last-x) + abs(self.mouse-y - self.last-y);
+                        root.moved(self.mouse-x - self.last-x, self.mouse-y - self.last-y);
+                    }
+                    self.last-x = self.mouse-x;
+                    self.last-y = self.mouse-y;
+                }
+                clicked => {
+                    if self.travel < 12px {
+                        root.tapped(self.mouse-x, self.mouse-y);
+                    }
+                }
+            }
+            pinch := ScaleRotateGestureHandler {
+                property <float> last: 1;
+                started => { self.last = 1; }
+                updated => {
+                    root.zoomed(self.scale / self.last, self.center.x, self.center.y);
+                    self.last = self.scale;
+                }
+            }
+            if root.has-pin: Image {
+                x: root.pin-x - 20px;
+                y: root.pin-y - 38px;
+                width: 40px;
+                height: 40px;
+                source: @image-url("../icons/place.svg");
+                colorize: PlentyTheme.accent;
+                accessible-role: none;
+            }
+            // sized to what's in them: unsized, they took the map's width and sat half off its left edge
+            VerticalLayout {
+                width: self.preferred-width;
+                height: self.preferred-height;
+                x: parent.width - self.width - 12px;
+                y: 12px;
+                spacing: 8px;
+                Rectangle {
+                    width: PlentyTheme.touch;
+                    height: PlentyTheme.touch;
+                    border-radius: self.width / 2;
+                    background: PlentyTheme.page.with-alpha(0.85);
+                    IconButton { icon: @image-url("../icons/plus.svg"); label: root.zoom-in-label; tint: PlentyTheme.text; clicked => { root.zoomed(2, map.width / 2, map.height / 2); } }
+                }
+                Rectangle {
+                    width: PlentyTheme.touch;
+                    height: PlentyTheme.touch;
+                    border-radius: self.width / 2;
+                    background: PlentyTheme.page.with-alpha(0.85);
+                    IconButton { icon: @image-url("../icons/minus.svg"); label: root.zoom-out-label; tint: PlentyTheme.text; clicked => { root.zoomed(0.5, map.width / 2, map.height / 2); } }
+                }
+            }
+            foot := VerticalLayout {
+                x: 0px;
+                y: parent.height - self.height;
+                width: parent.width;
+                height: self.preferred-height;
+                padding: 12px;
+                padding-bottom: 12px + PlentyTheme.inset-bottom;
+                spacing: 10px;
+                HorizontalLayout {
+                    alignment: start;
+                    Rectangle {
+                        background: #000000b0;
+                        border-radius: 8px;
+                        HorizontalLayout {
+                            padding: 6px;
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            Text { text: root.attribution; color: #FFFFFF; font-size: 0.929rem; }
+                        }
+                    }
+                }
+                Rectangle {
+                    background: PlentyTheme.card;
+                    border-radius: PlentyTheme.card-corner;
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 8px;
+                        if root.name != "": Text { text: root.name; color: PlentyTheme.text; font-size: 1.214rem; font-weight: 700; wrap: word-wrap; }
+                        if root.line != "": Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; }
+                        if root.problem != "": Text { text: root.problem; color: PlentyTheme.danger; font-size: 1.071rem; wrap: word-wrap; accessible-live-region: polite; }
+                        Button { label: root.action-label; main: true; clicked => { root.acted(); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---- Plenty Warranty's pieces (branch warranty-core): receipt tiles, the viewer and the scanner, shared with
+// Plenty Budget; their rules are plain Rust in plenty_ui::receipts and plenty_ui::scan ----
+
+// One receipt tile (plenty_ui::receipts::Tile): the thumbnail (or a file icon on a tinted square), a small kind badge,
+// line 1 bold, line 2 wrapping to a second line rather than cutting off. Tap opens; a hold selects (Standard §6.3).
+export struct ReceiptTileData { title: string, line: string, badge: string, spoken: string, thumb: image, has-thumb: bool, icon: image, selected: bool }
+
+export component ReceiptTile inherits Rectangle {
+    in property <ReceiptTileData> tile;
+    callback tapped();
+    callback held();
+    background: PlentyTheme.card;
+    border-radius: PlentyTheme.card-corner;
+    border-width: root.tile.selected ? 3px : 0px;
+    border-color: PlentyTheme.text-accent;
+    accessible-role: button;
+    accessible-label: root.tile.spoken;
+    accessible-checked: root.tile.selected;
+    accessible-action-default => { root.tapped(); }
+    VerticalLayout {
+        padding: 6px;
+        spacing: 4px;
+        Rectangle {
+            height: 120px;
+            clip: true;
+            border-radius: PlentyTheme.card-corner - 6px;
+            background: PlentyTheme.card.mix(PlentyTheme.accent, 0.8);
+            if root.tile.has-thumb: Image { width: parent.width; height: parent.height; source: root.tile.thumb; image-fit: cover; accessible-role: none; }
+            if !root.tile.has-thumb: Image { source: root.tile.icon; colorize: PlentyTheme.text-accent; width: 40px; height: 40px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+            if root.tile.badge != "": Rectangle {
+                x: 6px;
+                y: 6px;
+                width: badge.preferred-width + 12px;
+                height: 22px;
+                border-radius: 11px;
+                background: #000000aa;
+                badge := Text { text: root.tile.badge; color: #ffffff; font-size: 0.786rem; font-weight: 700; vertical-alignment: center; horizontal-alignment: center; accessible-role: none; }
+            }
+            if root.tile.selected: Rectangle {
+                x: parent.width - 30px;
+                y: 6px;
+                width: 24px;
+                height: 24px;
+                border-radius: 12px;
+                background: PlentyTheme.accent;
+                Image { source: @image-url("../icons/check.svg"); colorize: PlentyTheme.on-accent; width: 18px; height: 18px; accessible-role: none; }
+            }
+        }
+        Text { text: root.tile.title; color: PlentyTheme.text; font-size: 1rem; font-weight: 700; overflow: elide; accessible-role: none; }
+        Text { text: root.tile.line; color: PlentyTheme.quiet; font-size: 0.857rem; wrap: word-wrap; max-height: 2.6rem; overflow: elide; vertical-stretch: 1; accessible-role: none; }
+    }
+    property <bool> was-held;
+    accessible-action-expand => { root.held(); }
+    ta := TouchArea {
+        clicked => {
+            if (!root.was-held) { root.tapped(); }
+            root.was-held = false;
+        }
+    }
+    Timer {
+        interval: 550ms;
+        running: ta.pressed && !root.was-held;
+        triggered => { root.was-held = true; root.held(); }
+    }
+}
+
+// Receipt tiles two across (more on wide screens: plenty_ui::receipts::across), as tall as they need to be.
+export component ReceiptGrid inherits Rectangle {
+    in property <[ReceiptTileData]> tiles;
+    in property <int> across: 2;
+    in property <length> tile-height: 196px;
+    callback tapped(int);
+    callback held(int);
+    property <length> gap: 10px;
+    property <length> tile-width: (root.width - (root.across - 1) * root.gap) / max(1, root.across);
+    height: ceil(root.tiles.length / max(1, root.across)) * (root.tile-height + root.gap);
+    for t[i] in root.tiles: ReceiptTile {
+        tile: t;
+        x: mod(i, max(1, root.across)) * (root.tile-width + root.gap);
+        y: floor(i / max(1, root.across)) * (root.tile-height + root.gap);
+        width: root.tile-width;
+        height: root.tile-height;
+        tapped => { root.tapped(i); }
+        held => { root.held(i); }
+    }
+}
+
+// The viewer (plenty_ui::receipts::Shows): a photo fitted, pinch, double-tap and drag (ZoomPicture); a PDF's pages one
+// under another with "Page 1 of 2 · pinch to zoom"; anything else a card with its icon, name and size and Open in
+// another app. Under it a card: where it's from, the card's button (Go to the warranty / Put it on a warranty), and a
+// line (On the claim RY-55821). ⋮ is the app's PlentyMenu (plenty_ui::receipts::menu).
+export component ReceiptViewer inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    // 0 a photo, 1 a PDF, 2 anything else, 3 not on this phone yet
+    in property <int> shows;
+    in property <image> photo;
+    // high over wide, so the picture keeps its shape
+    in property <float> photo-aspect: 1.4;
+    in property <[image]> pages;
+    in property <[float]> page-aspects;
+    in property <string> page-line;
+    in property <string> file-name;
+    in property <string> file-size;
+    in property <string> open-label: "Open in another app";
+    in property <string> waiting-line;
+    in property <string> from-line;
+    in property <string> card-button;
+    in property <string> card-line;
+    in property <bool> can-share: true;
+    in property <bool> has-menu: true;
+    in property <string> photo-spoken;
+    callback go-back();
+    callback share();
+    callback menu();
+    callback open-elsewhere();
+    callback card-action();
+    background: PlentyTheme.page;
+    VerticalLayout {
+        // the gesture bar's room, taken once here, outside the scroll: the list stops above the bar, so nothing sits
+        // under it (Wallet's Looks check on the small phone at large text, 17 Dec 2026)
+        padding-bottom: PlentyTheme.inset-bottom;
+        TopBar {
+            title: root.title;
+            subtitle: root.subtitle;
+            back: true;
+            go-back => { root.go-back(); }
+            if root.can-share: IconButton { icon: @image-url("../icons/share.svg"); label: "Share"; clicked => { root.share(); } }
+            if root.has-menu: IconButton { icon: @image-url("../icons/more.svg"); label: "More options"; clicked => { root.menu(); } }
+        }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                padding: PlentyTheme.gap + 4px;
+                spacing: PlentyTheme.gap;
+                if root.shows == 0: ZoomPicture {
+                    height: min(self.width * root.photo-aspect, 1200px);
+                    frame: root.photo;
+                    has-frame: true;
+                    spoken: root.photo-spoken;
+                }
+                if root.shows == 1: Text { text: root.page-line; color: PlentyTheme.quiet; font-size: 0.857rem; }
+                if root.shows == 1: VerticalLayout {
+                    spacing: 8px;
+                    for page[i] in root.pages: Rectangle {
+                        height: self.width * (root.page-aspects[i] > 0 ? root.page-aspects[i] : 1.414);
+                        background: #ffffff;
+                        border-radius: 4px;
+                        clip: true;
+                        Image { width: parent.width; height: parent.height; source: page; image-fit: fill; accessible-role: none; }
+                    }
+                }
+                if root.shows == 2: Card {
+                    VerticalLayout {
+                        padding: 20px;
+                        spacing: 8px;
+                        alignment: center;
+                        Image { source: @image-url("../icons/file.svg"); colorize: PlentyTheme.text-accent; width: 48px; height: 48px; accessible-role: none; }
+                        Text { text: root.file-name; color: PlentyTheme.text; font-size: 1.143rem; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; }
+                        Text { text: root.file-size; color: PlentyTheme.quiet; horizontal-alignment: center; }
+                        Button { label: root.open-label; main: true; has-icon: true; icon: @image-url("../icons/open-elsewhere.svg"); clicked => { root.open-elsewhere(); } }
+                    }
+                }
+                if root.shows == 3: Card {
+                    VerticalLayout {
+                        padding: 20px;
+                        Text { text: root.waiting-line; color: PlentyTheme.text; wrap: word-wrap; }
+                    }
+                }
+                if root.from-line != "" || root.card-button != "" || root.card-line != "": Card {
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 8px;
+                        if root.from-line != "": Text { text: root.from-line; color: PlentyTheme.text; wrap: word-wrap; }
+                        if root.card-line != "": Text { text: root.card-line; color: PlentyTheme.quiet; wrap: word-wrap; }
+                        if root.card-button != "": HorizontalLayout {
+                            alignment: start;
+                            Button { label: root.card-button; tonal: true; clicked => { root.card-action(); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// One corner's round handle on the scanner: dragged with a finger; a screen reader hears its name.
+component ScanHandle inherits Rectangle {
+    in property <string> label;
+    callback dragged(length, length);
+    callback let-go();
+    width: 44px;
+    height: 44px;
+    accessible-role: button;
+    accessible-label: root.label;
+    Rectangle {
+        width: 26px;
+        height: 26px;
+        border-radius: 13px;
+        background: PlentyTheme.accent;
+        border-width: 3px;
+        border-color: #ffffff;
+    }
+    TouchArea {
+        moved => { root.dragged(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y); }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.up {
+                root.let-go();
+            }
+        }
+    }
+}
+
+// The receipt scanner (plenty_ui::scan): the photo, the found edges as a teal outline with four round handles, the
+// line over it ("Page 2 of 2 · edges found"), the hint, the four tools (Turn · Whole photo · Add a page · Take
+// again) and Keep this receipt pinned at the bottom. Corners are in the photo's own pixels (plenty_ui::scan::Quad);
+// a drag calls corner-moved(i, x, y) with the new place in those pixels, and the app keeps it on the photo.
+export component ScanScreen inherits Rectangle {
+    in property <string> title: "Scan a receipt";
+    in property <string> line;
+    in property <string> hint: "Drag a corner to fit the receipt's edge.";
+    in property <image> photo;
+    in property <float> photo-width: 1;
+    in property <float> photo-height: 1;
+    in property <[float]> corners: [0, 0, 1, 0, 1, 1, 0, 1];
+    in property <[string]> corner-labels: ["Top left corner", "Top right corner", "Bottom right corner", "Bottom left corner"];
+    in property <string> turn-label: "Turn";
+    in property <string> whole-label: "Whole photo";
+    in property <string> add-label: "Add a page";
+    in property <string> again-label: "Take again";
+    in property <string> keep-label: "Keep this receipt";
+    in property <bool> can-add: true;
+    in property <bool> busy;
+    in property <string> busy-line: "Straightening…";
+    callback go-back();
+    callback corner-moved(int, float, float);
+    callback turn();
+    callback whole();
+    callback add-page();
+    callback again();
+    callback keep();
+    background: PlentyTheme.page;
+    VerticalLayout {
+        TopBar {
+            title: root.title;
+            subtitle: root.line;
+            back: true;
+            go-back => { root.go-back(); }
+        }
+        area := Rectangle {
+            vertical-stretch: 1;
+            // the photo fitted in the space, and where it sits
+            property <float> fit: min(self.width / 1px / max(1, root.photo-width), self.height / 1px / max(1, root.photo-height));
+            property <length> pw: root.photo-width * self.fit * 1px;
+            property <length> ph: root.photo-height * self.fit * 1px;
+            property <length> px: (self.width - self.pw) / 2;
+            property <length> py: (self.height - self.ph) / 2;
+            property <length> start-x;
+            property <length> start-y;
+            Image { x: area.px; y: area.py; width: area.pw; height: area.ph; source: root.photo; image-fit: fill; accessible-role: none; }
+            Path {
+                x: area.px;
+                y: area.py;
+                width: area.pw;
+                height: area.ph;
+                viewbox-width: root.photo-width;
+                viewbox-height: root.photo-height;
+                stroke: PlentyTheme.accent;
+                stroke-width: 3px;
+                commands: "M " + root.corners[0] + " " + root.corners[1] + " L " + root.corners[2] + " " + root.corners[3] + " L " + root.corners[4] + " " + root.corners[5] + " L " + root.corners[6] + " " + root.corners[7] + " Z";
+                accessible-role: none;
+            }
+            for i in 4: ScanHandle {
+                label: root.corner-labels[i];
+                x: area.px + root.corners[i * 2] * area.fit * 1px - self.width / 2;
+                y: area.py + root.corners[i * 2 + 1] * area.fit * 1px - self.height / 2;
+                dragged(dx, dy) => {
+                    root.corner-moved(i, root.corners[i * 2] + dx / 1px / area.fit, root.corners[i * 2 + 1] + dy / 1px / area.fit);
+                }
+            }
+        }
+        VerticalLayout {
+            padding: 12px;
+            spacing: 8px;
+            Text { text: root.hint; color: PlentyTheme.quiet; horizontal-alignment: center; wrap: word-wrap; }
+            HorizontalLayout {
+                spacing: 4px;
+                alignment: space-around;
+                Button { label: root.turn-label; has-icon: true; icon: @image-url("../icons/turn.svg"); tonal: true; clicked => { root.turn(); } }
+                Button { label: root.whole-label; has-icon: true; icon: @image-url("../icons/whole.svg"); tonal: true; clicked => { root.whole(); } }
+            }
+            HorizontalLayout {
+                spacing: 4px;
+                alignment: space-around;
+                if root.can-add: Button { label: root.add-label; has-icon: true; icon: @image-url("../icons/add-page.svg"); tonal: true; clicked => { root.add-page(); } }
+                Button { label: root.again-label; has-icon: true; icon: @image-url("../icons/again.svg"); tonal: true; clicked => { root.again(); } }
+            }
+        }
+        HorizontalLayout {
+            padding: 16px;
+            padding-bottom: 16px + PlentyTheme.inset-bottom;
+            Button { label: root.keep-label; main: true; horizontal-stretch: 1; min-height: 56px; clicked => { root.keep(); } }
+        }
+    }
+    if root.busy: Rectangle {
+        background: #00000099;
+        TouchArea { }
+        Text { text: root.busy-line; color: #ffffff; font-size: 1.143rem; horizontal-alignment: center; vertical-alignment: center; }
+    }
+}
+
+// One block of the formatted view (markdown::Block, made ready by the app): kind 0 heading (level 1–6), 1
+// paragraph, 2 list item (depth, marker "•", "3." or a box, checked), 3 quote, 4 code, 5 dividing line, 6 table row
+// (cells, head), 7 picture (picture, or only alt for a web picture, which is never loaded). text is the block's words
+// as styled text (bold, italic, strikethrough, code, links); a ticked item's words come crossed out.
+export struct MdBlock { kind: int, level: int, depth: int, marker: string, checked: bool, text: styled-text, plain: string, cells: [styled-text], head: bool, picture: image, has-picture: bool, alt: string }
+
+// The formatted view: headings, lists, checkboxes ticked in the accent, tables, quotes, code, links (link(url) opens
+// them in the browser), pictures in place. Read only; a tap on a box calls tick(i) where the app allows changes.
+export component MarkdownView inherits VerticalLayout {
+    in property <[MdBlock]> blocks;
+    in property <bool> can-tick;
+    callback link(string);
+    callback tick(int);
+    callback picture(int);
+    spacing: 8px * PlentyTheme.space;
+    for b[i] in root.blocks: VerticalLayout {
+        if b.kind == 0: StyledText {
+            text: b.text;
+            default-color: PlentyTheme.text;
+            link-color: PlentyTheme.text-accent;
+            default-font-size: b.level == 1 ? 1.714rem : b.level == 2 ? 1.429rem : 1.214rem;
+            accessible-role: AccessibleRole.text;
+            accessible-label: b.plain;
+            link-clicked(u) => { root.link(u); }
+        }
+        if b.kind == 1: StyledText {
+            text: b.text;
+            default-color: PlentyTheme.text;
+            link-color: PlentyTheme.text-accent;
+            default-font-size: 1.143rem;
+            accessible-role: AccessibleRole.text;
+            accessible-label: b.plain;
+            link-clicked(u) => { root.link(u); }
+        }
+        if b.kind == 2: HorizontalLayout {
+            padding-left: 20px * b.depth;
+            spacing: 10px;
+            if b.marker != "": Text { text: b.marker; color: PlentyTheme.quiet; font-size: 1.143rem; min-width: 1.4rem; accessible-role: none; }
+            if b.marker == "": Rectangle {
+                width: 22px;
+                height: 22px;
+                y: 2px;
+                border-radius: 5px;
+                border-width: 2px;
+                border-color: b.checked ? PlentyTheme.accent : PlentyTheme.quiet;
+                background: b.checked ? PlentyTheme.accent : transparent;
+                accessible-role: checkbox;
+                accessible-checkable: true;
+                accessible-checked: b.checked;
+                accessible-label: b.plain;
+                accessible-action-default => { if root.can-tick { root.tick(i); } }
+                if b.checked: Image { source: @image-url("../icons/check.svg"); colorize: PlentyTheme.on-accent; width: 16px; height: 16px; accessible-role: none; }
+                TouchArea { enabled: root.can-tick; clicked => { root.tick(i); } }
+            }
+            // a box's words are said by the box itself
+            if b.marker == "": StyledText {
+                horizontal-stretch: 1;
+                text: b.text;
+                default-color: b.checked ? PlentyTheme.quiet : PlentyTheme.text;
+                link-color: PlentyTheme.text-accent;
+                default-font-size: 1.143rem;
+                accessible-role: none;
+                link-clicked(u) => { root.link(u); }
+            }
+            if b.marker != "": StyledText {
+                horizontal-stretch: 1;
+                text: b.text;
+                default-color: PlentyTheme.text;
+                link-color: PlentyTheme.text-accent;
+                default-font-size: 1.143rem;
+                accessible-role: AccessibleRole.text;
+                accessible-label: b.marker + " " + b.plain;
+                link-clicked(u) => { root.link(u); }
+            }
+        }
+        if b.kind == 3: HorizontalLayout {
+            spacing: 12px;
+            Rectangle { width: 4px; border-radius: 2px; background: PlentyTheme.text-accent; }
+            StyledText {
+                horizontal-stretch: 1;
+                text: b.text;
+                default-color: PlentyTheme.quiet;
+                link-color: PlentyTheme.text-accent;
+                default-font-size: 1.143rem;
+                accessible-role: AccessibleRole.text;
+                accessible-label: b.plain;
+                link-clicked(u) => { root.link(u); }
+            }
+        }
+        if b.kind == 4: Rectangle {
+            background: PlentyTheme.card;
+            border-radius: 10px * PlentyTheme.corner;
+            HorizontalLayout {
+                padding: 12px;
+                Text { text: b.plain; color: PlentyTheme.text; font-family: "monospace"; font-size: 1rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            }
+        }
+        if b.kind == 5: Rectangle { height: 1px; background: PlentyTheme.quiet; opacity: 0.6; accessible-role: none; }
+        if b.kind == 6: Rectangle {
+            background: b.head ? PlentyTheme.card : transparent;
+            border-radius: 6px * PlentyTheme.corner;
+            HorizontalLayout {
+                padding: 6px;
+                spacing: 8px;
+                for c in b.cells: StyledText {
+                    horizontal-stretch: 1;
+                    text: c;
+                    default-color: PlentyTheme.text;
+                    link-color: PlentyTheme.text-accent;
+                    default-font-size: 1rem;
+                    link-clicked(u) => { root.link(u); }
+                }
+            }
+        }
+        if b.kind == 7 && b.has-picture: Image {
+            source: b.picture;
+            image-fit: contain;
+            horizontal-alignment: left;
+            height: min(self.width * self.source.height / max(1, self.source.width), 480px);
+            accessible-role: image;
+            accessible-label: b.alt;
+            TouchArea { clicked => { root.picture(i); } }
+        }
+        if b.kind == 7 && !b.has-picture: Text { text: b.alt != "" ? "[" + b.alt + "]" : ""; color: PlentyTheme.quiet; font-size: 1rem; accessible-role: AccessibleRole.text; }
+    }
+}
+
+// The mini player: above the bottom bar, and at the foot of album, artist and playlist screens, whenever something is
+// queued. The card colour, the theme's text, the accent progress line. Tap: Now playing.
+export component MiniPlayer inherits Rectangle {
+    in property <image> cover;
+    in property <bool> has-cover;
+    in property <string> title;
+    in property <string> line;
+    in property <bool> playing;
+    in property <float> progress;
+    in property <string> play-label;
+    in property <string> pause-label;
+    in property <string> next-label;
+    in property <string> open-label;
+    callback opened();
+    callback toggled();
+    callback next();
+    height: 64px;
+    border-radius: 14px * PlentyTheme.corner;
+    background: PlentyTheme.card;
+    clip: true;
+    accessible-role: button;
+    accessible-label: root.open-label + ": " + root.title + ", " + root.line;
+    accessible-action-default => { root.opened(); }
+    TouchArea { clicked => { root.opened(); } }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 4px;
+        spacing: 10px;
+        Rectangle {
+            width: 48px;
+            height: 48px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 8px * PlentyTheme.corner;
+            background: PlentyTheme.bar;
+            clip: true;
+            if root.has-cover: Image { source: root.cover; width: 48px; height: 48px; image-fit: ImageFit.cover; accessible-role: none; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: root.title; color: PlentyTheme.text; font-size: 1.0rem; font-weight: 600; overflow: elide; accessible-role: none; }
+            Text { text: root.line; color: PlentyTheme.quiet; font-size: 0.857rem; overflow: elide; accessible-role: none; }
+        }
+        IconButton { icon: root.playing ? @image-url("../icons/pause.svg") : @image-url("../icons/play.svg"); tint: PlentyTheme.text; label: root.playing ? root.pause-label : root.play-label; y: (parent.height - self.height) / 2; clicked => { root.toggled(); } }
+        IconButton { icon: @image-url("../icons/next.svg"); tint: PlentyTheme.text; label: root.next-label; y: (parent.height - self.height) / 2; clicked => { root.next(); } }
+    }
+    Rectangle {
+        y: parent.height - 3px;
+        x: 0;
+        height: 3px;
+        width: parent.width * max(0, min(1, root.progress));
+        background: PlentyTheme.accent;
+    }
+}
+
+// The seek bar of a full-screen player: the accent fill, the times either side, a small label in the middle.
+export component SeekBar inherits VerticalLayout {
+    in-out property <float> value;
+    in property <string> left;
+    in property <string> right;
+    in property <string> middle;
+    in property <string> label;
+    callback seeked(float);
+    spacing: 0px;
+    PlentySlider { minimum: 0; maximum: 1; value <=> root.value; label: root.label; value-text: root.left + " of " + root.right; released(v) => { root.seeked(v); } }
+    HorizontalLayout {
+        Text { text: root.left; color: PlentyTheme.quiet; font-size: 0.857rem; accessible-role: none; }
+        Text { text: root.middle; color: PlentyTheme.quiet; font-size: 0.786rem; horizontal-alignment: center; horizontal-stretch: 1; overflow: elide; accessible-role: none; }
+        Text { text: root.right; color: PlentyTheme.quiet; font-size: 0.857rem; horizontal-alignment: TextHorizontalAlignment.right; accessible-role: none; }
+    }
+}
+
+// A full-screen player's controls: shuffle, previous, the big accent Play/Pause (the one main action), next, repeat.
+// repeat: 0 off, 1 all, 2 this song.
+export component PlayerControls inherits HorizontalLayout {
+    in property <bool> playing;
+    in property <bool> shuffle;
+    in property <int> repeat;
+    in property <string> play-label;
+    in property <string> pause-label;
+    in property <string> next-label;
+    in property <string> previous-label;
+    in property <string> shuffle-label;
+    in property <string> repeat-label;
+    in property <length> big: 72px;
+    callback shuffled();
+    callback previous();
+    callback toggled();
+    callback next();
+    callback repeated();
+    alignment: space-between;
+    IconButton { icon: @image-url("../icons/shuffle.svg"); tint: root.shuffle ? PlentyTheme.text-accent : PlentyTheme.text; label: root.shuffle-label; y: (parent.height - self.height) / 2; clicked => { root.shuffled(); } }
+    IconButton { icon: @image-url("../icons/previous.svg"); tint: PlentyTheme.text; label: root.previous-label; y: (parent.height - self.height) / 2; clicked => { root.previous(); } }
+    Rectangle {
+        width: root.big;
+        height: root.big;
+        border-radius: self.width / 2;
+        background: big-area.pressed ? PlentyTheme.accent.darker(0.15) : PlentyTheme.accent;
+        accessible-role: button;
+        accessible-label: root.playing ? root.pause-label : root.play-label;
+        accessible-action-default => { root.toggled(); }
+        Image { source: root.playing ? @image-url("../icons/pause.svg") : @image-url("../icons/play.svg"); colorize: PlentyTheme.on-accent; width: root.big * 0.42; height: root.big * 0.42; accessible-role: none; }
+        big-area := TouchArea { clicked => { root.toggled(); } }
+    }
+    IconButton { icon: @image-url("../icons/next.svg"); tint: PlentyTheme.text; label: root.next-label; y: (parent.height - self.height) / 2; clicked => { root.next(); } }
+    IconButton { icon: root.repeat == 2 ? @image-url("../icons/repeat-one.svg") : @image-url("../icons/repeat.svg"); tint: root.repeat != 0 ? PlentyTheme.text-accent : PlentyTheme.text; label: root.repeat-label; y: (parent.height - self.height) / 2; clicked => { root.repeated(); } }
+}
+
+// A pill under a full-screen player (the output, Lyrics, Up next, the sleep timer): words and/or an icon; accent when on.
+export component Pill inherits Rectangle {
+    in property <string> label;
+    in property <string> spoken: root.label;
+    in property <image> icon;
+    in property <bool> has-icon;
+    in property <bool> on;
+    callback clicked();
+    min-height: PlentyTheme.touch;
+    min-width: PlentyTheme.touch;
+    border-radius: self.height / 2;
+    background: root.on ? PlentyTheme.accent : PlentyTheme.card;
+    accessible-role: button;
+    accessible-label: root.spoken;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        padding-left: root.label == "" ? 12px : 14px;
+        padding-right: root.label == "" ? 12px : 14px;
+        spacing: 6px;
+        alignment: center;
+        if root.has-icon: Image { source: root.icon; colorize: root.on ? PlentyTheme.on-accent : PlentyTheme.text; width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        if root.label != "": Text { text: root.label; color: root.on ? PlentyTheme.on-accent : PlentyTheme.text; font-size: 0.929rem; vertical-alignment: center; overflow: elide; accessible-role: none; }
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+// A sound's waveform (Plenty Voice Recorder; Music and Talk's voicemail can use it): bars from 0 to 1, drawn from the
+// middle (plenty_ui::waveform fits a recording's bars to the width). live: recording, the newest at the right, not
+// seekable and hidden from screen readers. Otherwise the played part (up to position) is in the accent, a tap or drag
+// seeks (seek(fraction)), markers are flags at their fractions, and it's spoken as a slider (value-text "At 12:04 of
+// 42:18"; swiping up or down calls nudge(1 or -1), the app moves five seconds). With handles: two trim handles at
+// start and end (fractions), dragged with start-moved and end-moved; the part kept is lit (between them, or outside
+// them with cut).
+export component Waveform inherits Rectangle {
+    in property <[float]> bars;
+    in property <float> position;
+    in property <[float]> markers;
+    in property <bool> live;
+    in property <bool> handles;
+    in property <bool> cut;
+    in property <float> start: 0;
+    in property <float> end: 1;
+    in property <string> label;
+    in property <string> value-text;
+    callback seek(float);
+    callback start-moved(float);
+    callback end-moved(float);
+    callback nudge(int);
+    property <int> count: root.bars.length;
+    property <length> step: root.count > 0 ? root.width / root.count : 1px;
+    property <int> dragging: 0;
+    pure function at(x: length) -> float { return max(0, min(1, x / max(1px, root.width))); }
+    pure function lit(f: float) -> bool {
+        if (root.live) { return true; }
+        if (root.handles) { return root.cut ? (f < root.start || f > root.end) : (f >= root.start && f <= root.end); }
+        return f <= root.position;
+    }
+    min-height: 72px;
+    accessible-role: none;
+    for b[i] in root.bars: Rectangle {
+        x: i * root.step + root.step * 0.2;
+        width: max(1px, root.step * 0.6);
+        height: max(2px, b * root.height * 0.9);
+        y: (root.height - self.height) / 2;
+        border-radius: min(self.width, 2px) / 2;
+        background: root.lit((i + 0.5) / max(1, root.count)) ? PlentyTheme.accent : PlentyTheme.quiet.with-alpha(0.55);
+        accessible-role: none;
+    }
+    for m in root.markers: Rectangle {
+        x: m * root.width - 1px;
+        width: 2px;
+        height: root.height;
+        background: PlentyTheme.text-accent;
+        accessible-role: none;
+        Rectangle { x: 0; y: 0; width: 9px; height: 7px; background: PlentyTheme.text-accent; }
+    }
+    if !root.live: Rectangle {
+        x: root.position * root.width - 1px;
+        width: 2px;
+        height: root.height;
+        background: PlentyTheme.text;
+        accessible-role: none;
+    }
+    if root.handles: Rectangle {
+        x: root.start * root.width - 12px;
+        width: 24px;
+        height: root.height;
+        accessible-role: none;
+        Rectangle { width: 3px; height: parent.height; background: PlentyTheme.text-accent; }
+        Rectangle { y: parent.height - 18px; width: 18px; height: 18px; border-radius: 9px; background: PlentyTheme.text-accent; }
+    }
+    if root.handles: Rectangle {
+        x: root.end * root.width - 12px;
+        width: 24px;
+        height: root.height;
+        accessible-role: none;
+        Rectangle { width: 3px; height: parent.height; background: PlentyTheme.text-accent; }
+        Rectangle { y: parent.height - 18px; width: 18px; height: 18px; border-radius: 9px; background: PlentyTheme.text-accent; }
+    }
+    // spoken as a slider only when it can be moved (not while recording)
+    if !root.live: Rectangle {
+        accessible-role: slider;
+        accessible-label: root.label;
+        accessible-value: root.value-text;
+        accessible-action-increment => { root.nudge(1); }
+        accessible-action-decrement => { root.nudge(-1); }
+    }
+    if !root.live: TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                let f = root.at(self.mouse-x);
+                if (root.handles) {
+                    // a press at a handle takes it; a tap anywhere else moves where it plays from
+                    let ds = abs(f - root.start) * root.width;
+                    let de = abs(f - root.end) * root.width;
+                    if (min(ds, de) <= 28px) {
+                        root.dragging = ds <= de ? 1 : 2;
+                        if (root.dragging == 1) { root.start-moved(f); } else { root.end-moved(f); }
+                    } else {
+                        root.dragging = 3;
+                        root.seek(f);
+                    }
+                } else {
+                    root.dragging = 3;
+                    root.seek(f);
+                }
+            }
+            if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { root.dragging = 0; }
+        }
+        moved => {
+            if (self.pressed) {
+                let f = root.at(self.mouse-x);
+                if (root.dragging == 1) { root.start-moved(f); }
+                if (root.dragging == 2) { root.end-moved(f); }
+                if (root.dragging == 3) { root.seek(f); }
+            }
+        }
+    }
+}
+
+// A round button with its word under it (Voice Recorder's big Record on New recording, and Discard · Pause · Save
+// while recording; Talk's End call): main is filled in the accent, otherwise outlined; danger makes the word and icon
+// red (behind a dialog, never on the accent). size is the circle's.
+export component RoundButton inherits VerticalLayout {
+    in property <image> icon;
+    in property <string> label;
+    in property <string> spoken;
+    in property <bool> main;
+    in property <bool> danger;
+    in property <length> size: 64px;
+    callback clicked;
+    spacing: 6px;
+    alignment: start;
+    accessible-role: button;
+    accessible-label: root.spoken != "" ? root.spoken : root.label;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            width: root.size;
+            height: root.size;
+            border-radius: root.size / 2;
+            background: root.main ? (ra.pressed ? PlentyTheme.accent.darker(0.15) : PlentyTheme.accent) : (ra.pressed ? #80808030 : transparent);
+            border-width: root.main ? 0 : 1.5px;
+            border-color: root.danger ? PlentyTheme.danger : PlentyTheme.text-accent;
+            Image { source: root.icon; width: root.size * 0.42; height: root.size * 0.42; colorize: root.main ? PlentyTheme.on-accent : root.danger ? PlentyTheme.danger : PlentyTheme.text; accessible-role: none; }
+            ra := TouchArea { clicked => { root.clicked(); } }
+        }
+    }
+    if root.label != "": Text { text: root.label; color: root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 0.929rem; horizontal-alignment: center; accessible-role: none; }
+}
+
+// The player card at the foot of a list, just above the bottom bar (Voice Recorder; Music and Clock's timers can use
+// it): the name, a line ("12:04 of 42:18", or "Fetching from your server…"), a thin progress line, Back 10 seconds,
+// Play or Pause in the accent, and the speed ("1×", tap to change, the speed spoken). A tap on the words opens it.
+export component PlayerCard inherits Rectangle {
+    in property <string> title;
+    in property <string> line;
+    in property <float> progress;
+    in property <bool> playing;
+    in property <string> speed;
+    in property <string> back-label: "Back 10 seconds";
+    in property <string> play-label: "Play";
+    in property <string> pause-label: "Pause";
+    in property <string> speed-spoken;
+    in property <image> back-icon: @image-url("../icons/back-10.svg");
+    callback back;
+    callback play;
+    callback speed-tapped;
+    callback opened;
+    vertical-stretch: 0;
+    background: PlentyTheme.card;
+    border-radius: PlentyTheme.card-corner;
+    VerticalLayout {
+        padding: 10px;
+        padding-left: 16px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 4px;
+            Rectangle {
+                horizontal-stretch: 1;
+                accessible-role: button;
+                accessible-label: root.title + ". " + root.line;
+                accessible-action-default => { root.opened(); }
+                VerticalLayout {
+                    alignment: center;
+                    Text { text: root.title; color: PlentyTheme.text; font-size: 1.071rem; font-weight: 700; overflow: elide; accessible-role: none; }
+                    Text { text: root.line; color: PlentyTheme.quiet; font-size: 0.929rem; overflow: elide; accessible-role: none; }
+                }
+                TouchArea { clicked => { root.opened(); } }
+            }
+            IconButton { icon: root.back-icon; label: root.back-label; tint: PlentyTheme.text; y: (parent.height - self.height) / 2; clicked => { root.back(); } }
+            Rectangle {
+                width: PlentyTheme.touch;
+                height: PlentyTheme.touch;
+                border-radius: self.width / 2;
+                background: PlentyTheme.accent;
+                accessible-role: button;
+                accessible-label: root.playing ? root.pause-label : root.play-label;
+                accessible-action-default => { root.play(); }
+                Image { source: root.playing ? @image-url("../icons/pause.svg") : @image-url("../icons/play.svg"); colorize: PlentyTheme.on-accent; width: 22px; height: 22px; accessible-role: none; }
+                TouchArea { clicked => { root.play(); } }
+            }
+            Rectangle {
+                min-width: PlentyTheme.touch;
+                height: PlentyTheme.touch;
+                accessible-role: button;
+                accessible-label: root.speed-spoken != "" ? root.speed-spoken : root.speed;
+                accessible-action-default => { root.speed-tapped(); }
+                Text { text: root.speed; color: PlentyTheme.text-accent; font-size: 1.071rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+                TouchArea { clicked => { root.speed-tapped(); } }
+            }
+        }
+        Rectangle {
+            height: 3px;
+            border-radius: 1.5px;
+            background: PlentyTheme.quiet.with-alpha(0.35);
+            Rectangle { x: 0; width: parent.width * max(0, min(1, root.progress)); height: parent.height; border-radius: 1.5px; background: PlentyTheme.accent; }
+        }
+    }
+}
+
+// The reader view's page (plenty_ui::reader): the line above the title, the title, then the article's blocks
+// (Markdown blocks, as MarkdownView's) in the reader's own size, spacing, colours and font, on its own page colour.
+// moved(progress) says where you're up to (0–100) as it scrolls; go-to raises by one to scroll to start-at.
+export component ReaderView inherits Rectangle {
+    in property <string> meta;
+    in property <string> title;
+    in property <[MdBlock]> blocks;
+    in property <float> scale: 1.1;
+    in property <length> gap: 14px;
+    in property <color> page: PlentyTheme.page;
+    in property <color> words: PlentyTheme.text;
+    in property <color> quiet: PlentyTheme.quiet;
+    in property <bool> serif;
+    in property <int> start-at;
+    in property <int> go-to;
+    out property <int> progress: scroller.content-height > scroller.height + 1px ? round(clamp(-scroller.content-y / (scroller.content-height - scroller.height), 0, 1) * 100) : 100;
+    callback moved(int);
+    callback link(string);
+    callback picture(int);
+    background: root.page;
+    changed progress => { root.moved(root.progress); }
+    changed go-to => { scroller.content-y = -max(0px, scroller.content-height - scroller.height) * clamp(root.start-at, 0, 100) / 100; }
+    scroller := Flickable {
+        width: root.width;
+        height: root.height;
+        content-width: self.width;
+        content-height: body.preferred-height;
+        body := VerticalLayout {
+            width: scroller.width;
+            alignment: start;
+            padding-left: 20px;
+            padding-right: 20px;
+            padding-top: 16px;
+            padding-bottom: 48px;
+            spacing: root.gap;
+            if root.meta != "": Text { text: root.meta; color: root.quiet; font-size: 0.929rem * root.scale; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            Text { text: root.title; color: root.words; font-size: 1.857rem * root.scale; font-weight: 700; wrap: word-wrap; font-family: root.serif ? "serif" : ""; accessible-role: AccessibleRole.text; }
+            for b[i] in root.blocks: VerticalLayout {
+                if b.kind == 0: StyledText {
+                    text: b.text;
+                    default-color: root.words;
+                    link-color: PlentyTheme.text-accent;
+                    default-font-size: (b.level <= 1 ? 1.571rem : b.level == 2 ? 1.357rem : 1.214rem) * root.scale;
+                    accessible-role: AccessibleRole.text;
+                    accessible-label: b.plain;
+                    link-clicked(u) => { root.link(u); }
+                }
+                if b.kind == 1: StyledText {
+                    text: b.text;
+                    default-color: root.words;
+                    link-color: PlentyTheme.text-accent;
+                    default-font-size: 1.143rem * root.scale;
+                    accessible-role: AccessibleRole.text;
+                    accessible-label: b.plain;
+                    link-clicked(u) => { root.link(u); }
+                }
+                if b.kind == 2: HorizontalLayout {
+                    padding-left: 20px * b.depth;
+                    spacing: 10px;
+                    Text { text: b.marker != "" ? b.marker : "•"; color: root.quiet; font-size: 1.143rem * root.scale; min-width: 1.4rem; accessible-role: none; }
+                    StyledText {
+                        horizontal-stretch: 1;
+                        text: b.text;
+                        default-color: root.words;
+                        link-color: PlentyTheme.text-accent;
+                        default-font-size: 1.143rem * root.scale;
+                        accessible-role: AccessibleRole.text;
+                        accessible-label: b.marker + " " + b.plain;
+                        link-clicked(u) => { root.link(u); }
+                    }
+                }
+                if b.kind == 3: HorizontalLayout {
+                    spacing: 12px;
+                    Rectangle { width: 4px; border-radius: 2px; background: PlentyTheme.text-accent; }
+                    StyledText {
+                        horizontal-stretch: 1;
+                        text: b.text;
+                        default-color: root.quiet;
+                        link-color: PlentyTheme.text-accent;
+                        default-font-size: 1.143rem * root.scale;
+                        accessible-role: AccessibleRole.text;
+                        accessible-label: b.plain;
+                        link-clicked(u) => { root.link(u); }
+                    }
+                }
+                if b.kind == 4: Rectangle {
+                    background: root.quiet.with-alpha(0.15);
+                    border-radius: 10px * PlentyTheme.corner;
+                    HorizontalLayout {
+                        padding: 12px;
+                        Text { text: b.plain; color: root.words; font-family: "monospace"; font-size: 1rem * root.scale; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                    }
+                }
+                if b.kind == 5: Rectangle { height: 1px; background: root.quiet; opacity: 0.6; accessible-role: none; }
+                if b.kind == 6: Rectangle {
+                    background: b.head ? root.quiet.with-alpha(0.15) : transparent;
+                    border-radius: 6px * PlentyTheme.corner;
+                    HorizontalLayout {
+                        padding: 6px;
+                        spacing: 8px;
+                        for c in b.cells: StyledText {
+                            horizontal-stretch: 1;
+                            text: c;
+                            default-color: root.words;
+                            link-color: PlentyTheme.text-accent;
+                            default-font-size: 1rem * root.scale;
+                            link-clicked(u) => { root.link(u); }
+                        }
+                    }
+                }
+                if b.kind == 7 && b.has-picture: Image {
+                    source: b.picture;
+                    image-fit: contain;
+                    horizontal-alignment: left;
+                    height: min(self.width * self.source.height / max(1, self.source.width), 480px);
+                    accessible-role: image;
+                    accessible-label: b.alt;
+                    TouchArea { clicked => { root.picture(i); } }
+                }
+                if b.kind == 7 && !b.has-picture && b.alt != "": Text { text: "[" + b.alt + "]"; color: root.quiet; font-size: 1rem * root.scale; accessible-role: AccessibleRole.text; }
+            }
+        }
+    }
+    // the thin bar under the top bar: how far you've read
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: 3px;
+        background: PlentyTheme.quiet.with-alpha(0.2);
+        accessible-role: none;
+        Rectangle { x: 0; width: parent.width * root.progress / 100; height: parent.height; background: PlentyTheme.accent; }
+    }
+}
+
+// The reader's Text and theme panel (on QuickPanel's look): Text size and Line spacing sliders (1 to 5), Theme
+// (Light, Dark, True black), Font (Sans, Serif), and the panel's main button (Mark as read).
+export component ReaderPanel inherits Rectangle {
+    in property <string> title: "Text and theme";
+    in property <string> size-label: "Text size";
+    in property <string> spacing-label: "Line spacing";
+    in property <string> theme-label: "Theme";
+    in property <[string]> themes: ["Light", "Dark", "True black"];
+    in property <string> font-label: "Font";
+    in property <[string]> fonts: ["Sans", "Serif"];
+    in property <string> main-label: "Mark as read";
+    in property <string> close-label: "Close";
+    in-out property <float> size: 3;
+    in-out property <float> spacing: 3;
+    in-out property <int> theme;
+    in-out property <int> font;
+    callback look-changed(float, float, int, int);
+    callback main();
+    callback closed();
+    background: #00000066;
+    TouchArea { clicked => { root.closed(); } }
+    sheet := Rectangle {
+        width: root.width;
+        height: min((root.height - PlentyTheme.inset-top) * 4 / 5, box.preferred-height + PlentyTheme.inset-bottom);
+        y: root.height - self.height;
+        background: PlentyTheme.card;
+        border-top-left-radius: 24px * PlentyTheme.corner;
+        border-top-right-radius: 24px * PlentyTheme.corner;
+        TouchArea { }
+        box := VerticalLayout {
+            padding-left: 20px;
+            padding-right: 20px;
+            padding-top: 8px;
+            padding-bottom: PlentyTheme.inset-bottom + 16px;
+            spacing: 10px;
+            HorizontalLayout {
+                Text { text: root.title; color: PlentyTheme.text; font-size: 1.429rem; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; accessible-role: AccessibleRole.text; }
+                IconButton { icon: @image-url("../icons/close.svg"); label: root.close-label; tint: PlentyTheme.text; clicked => { root.closed(); } }
+            }
+            Text { text: root.size-label; color: PlentyTheme.quiet; font-size: 0.929rem; accessible-role: none; }
+            HorizontalLayout {
+                spacing: 10px;
+                Text { text: "A"; color: PlentyTheme.text; font-size: 0.929rem; vertical-alignment: center; accessible-role: none; }
+                PlentySlider {
+                    horizontal-stretch: 1;
+                    minimum: 1;
+                    maximum: 5;
+                    step: 1;
+                    value <=> root.size;
+                    label: root.size-label;
+                    released(v) => { root.look-changed(root.size, root.spacing, root.theme, root.font); }
+                }
+                Text { text: "A"; color: PlentyTheme.text; font-size: 1.571rem; vertical-alignment: center; accessible-role: none; }
+            }
+            Text { text: root.spacing-label; color: PlentyTheme.quiet; font-size: 0.929rem; accessible-role: none; }
+            HorizontalLayout {
+                spacing: 10px;
+                Text { text: "−"; color: PlentyTheme.text; font-size: 1.214rem; vertical-alignment: center; accessible-role: none; }
+                PlentySlider {
+                    horizontal-stretch: 1;
+                    minimum: 1;
+                    maximum: 5;
+                    step: 1;
+                    value <=> root.spacing;
+                    label: root.spacing-label;
+                    released(v) => { root.look-changed(root.size, root.spacing, root.theme, root.font); }
+                }
+                Text { text: "+"; color: PlentyTheme.text; font-size: 1.214rem; vertical-alignment: center; accessible-role: none; }
+            }
+            Text { text: root.theme-label; color: PlentyTheme.quiet; font-size: 0.929rem; accessible-role: none; }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                for t[i] in root.themes: Chip { label: t; chosen: i == root.theme; clicked => { root.theme = i; root.look-changed(root.size, root.spacing, root.theme, root.font); } }
+            }
+            Text { text: root.font-label; color: PlentyTheme.quiet; font-size: 0.929rem; accessible-role: none; }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                for f[i] in root.fonts: Chip { label: f; chosen: i == root.font; clicked => { root.font = i; root.look-changed(root.size, root.spacing, root.theme, root.font); } }
+            }
+            Button { label: root.main-label; main: true; clicked => { root.main(); } }
+        }
+    }
+}
+
+// The shared map's Rust side (plenty_ui::pins, plenty_shell::map): the map itself is MapLibre in the shell, under
+// this see-through area. This area takes the gestures and hands them on (drag, pinch, tap), and draws the credit line
+// and the round Go to my location button (48dp). `bottom-room`: space kept free at the foot for a floating card.
+export component PinMap inherits Rectangle {
+    in property <string> credit;
+    in property <string> locate-word: "Go to my location";
+    in property <length> bottom-room: 0px;
+    callback moved(length, length);
+    callback zoomed(float, length, length);
+    callback tapped(length, length);
+    callback locate();
+    background: transparent;
+    accessible-role: none;
+    touch := TouchArea {
+        property <length> last-x;
+        property <length> last-y;
+        property <length> travel;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                self.last-x = self.mouse-x;
+                self.last-y = self.mouse-y;
+                self.travel = 0px;
+            }
+        }
+        moved => {
+            if !pinch.active {
+                self.travel += abs(self.mouse-x - self.last-x) + abs(self.mouse-y - self.last-y);
+                root.moved(self.mouse-x - self.last-x, self.mouse-y - self.last-y);
+            }
+            self.last-x = self.mouse-x;
+            self.last-y = self.mouse-y;
+        }
+        clicked => {
+            if self.travel < 12px {
+                root.tapped(self.mouse-x, self.mouse-y);
+            }
+        }
+    }
+    pinch := ScaleRotateGestureHandler {
+        property <float> last: 1;
+        started => { self.last = 1; }
+        updated => {
+            root.zoomed(self.scale / self.last, self.center.x, self.center.y);
+            self.last = self.scale;
+        }
+    }
+    Text {
+        x: 16px;
+        y: root.height - root.bottom-room - self.height - 12px;
+        width: root.width - 96px;
+        text: root.credit;
+        color: PlentyTheme.text;
+        font-size: 0.786rem;
+        wrap: word-wrap;
+        accessible-role: AccessibleRole.text;
+    }
+    Rectangle {
+        x: root.width - self.width - 16px;
+        y: root.height - root.bottom-room - self.height - 16px;
+        width: max(48px, PlentyTheme.touch);
+        height: self.width;
+        border-radius: self.width / 2;
+        background: PlentyTheme.card;
+        drop-shadow-blur: 8px;
+        drop-shadow-color: #00000060;
+        accessible-role: button;
+        accessible-label: root.locate-word;
+        accessible-action-default => { root.locate(); }
+        Image { source: @image-url("../icons/my-location.svg"); colorize: PlentyTheme.text; width: 24px; height: 24px; accessible-role: none; }
+        TouchArea { clicked => { root.locate(); } }
+    }
+}

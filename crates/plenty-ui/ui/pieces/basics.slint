@@ -1,0 +1,270 @@
+// The small pieces every other piece is built from: icon buttons, cards, rows, switches, buttons, chips, section titles and the tap-to-type guard.
+// Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
+import { PlentyTheme } from "theme.slint";
+
+// A round icon button: the touch size, with a spoken label.
+export component IconButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <color> tint: PlentyTheme.on-bar;
+    callback clicked;
+    width: PlentyTheme.touch;
+    height: PlentyTheme.touch;
+    border-radius: self.width / 2;
+    background: area.pressed ? #ffffff30 : transparent;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { clicked(); }
+    Image { source: icon; colorize: root.tint; width: 24px; height: 24px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+    area := TouchArea { clicked => { root.clicked(); } }
+}
+
+// Around every text box (Plenty Core 0.31.1): the box takes the focus, and the keyboard comes up, only on a real tap.
+// On Android, Slint's text box takes the focus when the finger lifts, so a drag or scroll that started on a box opened
+// the keyboard as if it had been tapped (found in Little Joey's Add a child, where nothing scrolled). A finger that
+// moves more than a few points, any way, is now only a drag: the box doesn't hear it lift. A tap still puts the cursor
+// where it lands. A page that scrolls still scrolls (its ScrollView sees the drag first). Off while the box has the
+// focus, so dragging inside it moves the cursor and selects as before.
+export component TapToType inherits SwipeGestureHandler {
+    in property <bool> typing;
+    enabled: !root.typing;
+    handle-swipe-left: true;
+    handle-swipe-right: true;
+    handle-swipe-up: true;
+    handle-swipe-down: true;
+}
+
+// A rounded card on the page.
+export component Card inherits Rectangle {
+    background: PlentyTheme.card;
+    border-radius: PlentyTheme.card-corner;
+    VerticalLayout {
+        @children
+    }
+}
+
+// A row in a card or list: an optional icon (in the accent), the label with a line under it, a value, and › when it
+// opens something. Spoken as one button: "label, value".
+export component Row inherits Rectangle {
+    in property <image> icon;
+    in property <bool> has-icon;
+    // the icon in its own colours (another app's icon), not tinted
+    in property <bool> icon-own-colours;
+    // a person's initial in a circle in place of an icon (Plenty Connect's People); "" for none
+    in property <string> initial;
+    in property <string> label;
+    in property <string> line;
+    in property <string> value;
+    in property <bool> opens;
+    in property <bool> danger;
+    // only the line in the danger colour (Plenty Connect's "Didn't join: …")
+    in property <bool> line-danger;
+    callback clicked;
+    // at least as tall as its words need: a line under the title that wraps onto two lines made the row (and the card)
+    // too short, and the next row was drawn over it (the Pixel check, 15 Dec 2026: Your data's own rows)
+    min-height: max(56px, 3.4rem, lay.min-height);
+    accessible-role: button;
+    accessible-label: (value == "" ? label : label + ", " + value) + (line == "" ? "" : ". " + line);
+    accessible-action-default => { clicked(); }
+    background: area.pressed ? #80808020 : transparent;
+    lay := HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 8px * PlentyTheme.space;
+        padding-bottom: 8px * PlentyTheme.space;
+        spacing: 12px;
+        if root.has-icon && !root.icon-own-colours: Image { source: root.icon; colorize: PlentyTheme.text-accent; width: 24px; height: 24px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        // another app's own icon (Plenty Connect's list of the apps on the phone): its colours, a little bigger
+        if root.has-icon && root.icon-own-colours: Image { source: root.icon; width: 36px; height: 36px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        if root.initial != "": Rectangle {
+            width: 36px;
+            height: 36px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 18px;
+            background: PlentyTheme.accent;
+            Text { text: root.initial; color: PlentyTheme.on-accent; font-size: 1.071rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+        }
+        // overflow elide on a word-wrapped text drops Slint's "never narrower than the longest word" rule, so a long
+        // word with no spaces (a file name such as IMG_20261214_103005_BURST001_COVER.jpg) breaks where it must instead
+        // of making the whole page wider than the phone (Plenty Camera's Pixel check, 15 Dec 2026); the text is as tall
+        // as its lines, so nothing is ever elided
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: root.label; color: root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; overflow: elide; accessible-role: none; }
+            if root.line != "": Text { text: root.line; color: root.line-danger ? PlentyTheme.danger : PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; overflow: elide; accessible-role: none; }
+        }
+        // a long value (a backup's problem) wraps within 12rem, never pushing the page wider than the screen; values
+        // line up in one quiet colour (layout sheet page 5, Standard 3.1.0 §8.2)
+        if root.value != "": Text { text: root.value; color: PlentyTheme.quiet; font-size: 1.143rem; vertical-alignment: center; horizontal-alignment: right; wrap: word-wrap; max-width: 12rem; accessible-role: none; }
+        if root.opens: Image { source: @image-url("../icons/chevron.svg"); colorize: PlentyTheme.quiet; width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
+    }
+    area := TouchArea { clicked => { root.clicked(); } }
+}
+
+// A switch in the accent: on is filled, off is outlined; spoken as a switch with its state.
+export component Switch inherits Rectangle {
+    in-out property <bool> on;
+    in property <string> label;
+    callback toggled(bool);
+    width: 56px;
+    height: PlentyTheme.touch;
+    accessible-role: switch;
+    accessible-label: label;
+    accessible-checkable: true;
+    accessible-checked: on;
+    accessible-action-default => { on = !on; toggled(on); }
+    Rectangle {
+        width: 52px;
+        height: 30px;
+        y: (parent.height - self.height) / 2;
+        border-radius: 15px;
+        background: root.on ? PlentyTheme.accent : transparent;
+        border-width: root.on ? 0 : 2px;
+        border-color: PlentyTheme.quiet;
+        Rectangle {
+            width: root.on ? 22px : 16px;
+            height: self.width;
+            border-radius: self.width / 2;
+            x: root.on ? parent.width - self.width - 4px : 7px;
+            y: (parent.height - self.height) / 2;
+            background: root.on ? PlentyTheme.on-accent : PlentyTheme.quiet;
+            animate x { duration: PlentyTheme.reduce-motion ? 0ms : 120ms; }
+        }
+    }
+    TouchArea { clicked => { root.on = !root.on; root.toggled(root.on); } }
+}
+
+// A row with a switch at its end: the whole row toggles it. `spoken`, when given, is what a screen reader says for it
+// instead of its label and line (Price Tracker's "Check this shop, JB Hi-Fi" for a row that shows only the shop's name;
+// the Pixel check, 16 Dec 2026).
+export component SwitchRow inherits Rectangle {
+    in property <string> label;
+    in property <string> line;
+    in property <string> spoken;
+    in-out property <bool> on;
+    callback toggled(bool);
+    // as tall as its words need, with room above and below (a line under the label that wraps sat on the row's edges;
+    // the Pixel check, 15 Dec 2026)
+    min-height: max(56px, 3.4rem, lay.min-height);
+    accessible-role: switch;
+    accessible-label: spoken != "" ? spoken : line == "" ? label : label + ". " + line;
+    accessible-checkable: true;
+    accessible-checked: on;
+    accessible-action-default => { on = !on; toggled(on); }
+    lay := HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 12px;
+        padding-top: 8px * PlentyTheme.space;
+        padding-bottom: 8px * PlentyTheme.space;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: root.label; color: PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; accessible-role: none; }
+            if root.line != "": Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; accessible-role: none; }
+        }
+        Switch { on <=> root.on; label: root.spoken != "" ? root.spoken : root.label; accessible-role: none; toggled(v) => { root.toggled(v); } }
+    }
+    TouchArea { clicked => { root.on = !root.on; root.toggled(root.on); } }
+}
+
+// A button. Main: filled in the accent. Otherwise outlined. Danger: red words, never a red filled button. Tonal:
+// filled with a soft tint of the accent, for the everyday buttons beside a main one (Clock's +1 min · Pause · Reset,
+// Add a name · Repeat · Save).
+export component Button inherits Rectangle {
+    in property <string> label;
+    in property <bool> main;
+    in property <bool> danger;
+    in property <bool> tonal;
+    // an icon before the words (Join Plenty Connect's logo)
+    in property <image> icon;
+    in property <bool> has-icon;
+    // only the icon shows (Clock's Pause and Reset); the label is still what a screen reader says
+    in property <bool> icon-only;
+    property <color> tint: PlentyTheme.card.mix(PlentyTheme.accent, 0.75);
+    callback clicked;
+    min-height: PlentyTheme.touch;
+    min-width: root.icon-only ? PlentyTheme.touch : 96px;
+    border-radius: self.height / 2;
+    background: main ? (area.pressed ? PlentyTheme.accent.darker(0.15) : PlentyTheme.accent) : tonal ? (area.pressed ? root.tint.mix(PlentyTheme.text, 0.85) : root.tint) : (area.pressed ? #80808030 : transparent);
+    border-width: main || danger || tonal ? 0 : 1.5px;
+    border-color: PlentyTheme.text-accent;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { clicked(); }
+    HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        spacing: 8px;
+        alignment: center;
+        if root.has-icon: Image { source: root.icon; colorize: root.main ? PlentyTheme.on-accent : root.tonal ? PlentyTheme.text : PlentyTheme.text-accent; width: 22px; height: 22px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        if !root.icon-only: Text { text: root.label; color: root.main ? PlentyTheme.on-accent : root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.143rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; accessible-role: none; }
+    }
+    area := TouchArea { clicked => { root.clicked(); } }
+}
+
+// The main action: a round + in the accent, bottom right above the bar.
+export component MainAction inherits Rectangle {
+    in property <string> label;
+    in property <image> icon: @image-url("../icons/plus.svg");
+    callback clicked;
+    width: 64px;
+    height: 64px;
+    border-radius: 32px * min(1, PlentyTheme.corner + 0.3);
+    background: area.pressed ? PlentyTheme.accent.darker(0.15) : PlentyTheme.accent;
+    drop-shadow-blur: 8px;
+    drop-shadow-color: #00000060;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { clicked(); }
+    Image { source: root.icon; colorize: PlentyTheme.on-accent; width: 28px; height: 28px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+    area := TouchArea { clicked => { root.clicked(); } }
+}
+
+// A filter chip: chosen is filled. As wide as its words.
+export component Chip inherits Rectangle {
+    in property <string> label;
+    // what a screen reader says, when the words alone don't say whose it is ("Emily: View")
+    in property <string> spoken: root.label;
+    in property <bool> chosen;
+    // when not chosen (a chip on a card: the share sheet's soft accent, as the Kotlin's)
+    in property <color> off-background: PlentyTheme.card;
+    in property <color> off-text: PlentyTheme.text;
+    // a chip in the top bar (Plenty Core 0.11.0): chosen filled white (the bar's text colour) with the bar colour's
+    // words, the rest outlined; chips on the page keep the accent
+    in property <bool> on-bar;
+    callback clicked;
+    min-height: PlentyTheme.touch;
+    horizontal-stretch: 0;
+    accessible-role: button;
+    accessible-label: root.spoken;
+    accessible-checkable: true;
+    accessible-checked: chosen;
+    accessible-action-default => { clicked(); }
+    HorizontalLayout {
+        padding-top: (PlentyTheme.touch - 34px) / 2;
+        padding-bottom: (PlentyTheme.touch - 34px) / 2;
+        Rectangle {
+            border-radius: 17px;
+            background: root.on-bar ? (root.chosen ? PlentyTheme.on-bar : transparent) : (root.chosen ? PlentyTheme.accent : root.off-background);
+            border-width: root.on-bar && !root.chosen ? 1.5px : 0px;
+            border-color: PlentyTheme.on-bar.with-alpha(0.55);
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                Text { text: root.label; color: root.on-bar ? (root.chosen ? PlentyTheme.bar : PlentyTheme.on-bar) : (root.chosen ? PlentyTheme.on-accent : root.off-text); font-size: 1.071rem; font-weight: root.chosen ? 600 : 400; vertical-alignment: center; accessible-role: none; }
+            }
+        }
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+// A section title above a card (Settings, a form, a list): small and grey (layout sheet pages 2 and 4).
+export component SectionTitle inherits Text {
+    color: PlentyTheme.quiet;
+    font-size: 0.929rem;
+    font-weight: 600;
+    wrap: word-wrap;
+    accessible-role: AccessibleRole.text;
+}

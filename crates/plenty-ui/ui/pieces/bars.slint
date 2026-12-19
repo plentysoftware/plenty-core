@@ -1,0 +1,567 @@
+// Bars: the top bar, the bottom bar, the search and find bars, the select bar, the period switcher, the format row and the bar chips.
+// Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
+import { PlentyTheme, PlentySearchFocus } from "theme.slint";
+import { IconButton, TapToType, Chip } from "basics.slint";
+
+// The search bar that sits in the top bar.
+export component SearchBar inherits Rectangle {
+    in property <string> hint;
+    in-out property <string> text;
+    // the app raises it by one to put the cursor in the box (a "Search" shortcut on the home screen)
+    in property <int> focus-serial;
+    changed focus-serial => { input.focus(); }
+    callback edited(string);
+    height: PlentyTheme.touch;
+    border-radius: self.height / 2;
+    background: #ffffff2e;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 8px;
+        Image { source: @image-url("../icons/search.svg"); colorize: #ffffffcc; width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        TapToType {
+            typing: input.has-focus;
+            input := TextInput {
+                text <=> root.text;
+                color: PlentyTheme.on-bar;
+                font-size: 1.214rem;
+                vertical-alignment: center;
+                single-line: true;
+                accessible-label: root.hint;
+                accessible-placeholder-text: root.hint;
+                edited => { root.edited(self.text); }
+                accepted => { PlentySearchFocus.closes += 1; }
+                changed has-focus => {
+                    if (self.has-focus) {
+                        PlentySearchFocus.x = root.absolute-position.x;
+                        PlentySearchFocus.y = root.absolute-position.y;
+                        PlentySearchFocus.width = root.width;
+                        PlentySearchFocus.height = root.height;
+                    }
+                    PlentySearchFocus.on = self.has-focus;
+                }
+            }
+        }
+    }
+    // at large text a long hint ("Search recipes and ingredients") is cut with … inside the bar, never past its edge
+    // (Plenty Core 0.32.0; the alignment findings: Warranty, Notes)
+    if root.text == "": Text { x: 44px; width: max(0px, parent.width - 60px); text: root.hint; color: #ffffffcc; font-size: 1.214rem; vertical-alignment: center; height: parent.height; overflow: elide; wrap: no-wrap; accessible-role: none; }
+}
+
+// `action`: a tab that does something (Voice Recorder's Record) rather than a place: its pill is filled in the
+// accent, level with the others (Plenty Core 0.11.0).
+export struct Tab { label: string, icon: image, action: bool }
+
+// The bottom bar: 3 to 5 tabs, each with an icon and a label; the tab you're on has a pill behind its icon in a lighter
+// shade of the bar (the accent never goes on a bar; layout sheet page 2), and its label in bold.
+export component BottomBar inherits Rectangle {
+    in property <[Tab]> tabs;
+    in-out property <int> current;
+    in property <bool> labels-always: true;
+    // an action tab can show words in its pill instead of its icon (Voice Recorder's time while recording, "12:04"),
+    // action-line under it in place of its label ("● Recording"), and be spoken as action-spoken; it can be held
+    // (Voice Recorder's Quick record): held(i), and the tap that ends a hold doesn't also call chosen (0.20.x)
+    in property <string> action-text;
+    in property <string> action-line;
+    in property <string> action-spoken;
+    in property <bool> action-holdable;
+    callback chosen(int);
+    callback held(int);
+    vertical-stretch: 0;
+    background: PlentyTheme.bar;
+    border-top-left-radius: PlentyTheme.bar-corner;
+    border-top-right-radius: PlentyTheme.bar-corner;
+    HorizontalLayout {
+        padding-top: 8px;
+        padding-bottom: 8px + PlentyTheme.inset-bottom;
+        // a gap between labels, even with five tabs at large text (Budget's, Weather's ran together)
+        padding-left: 4px;
+        padding-right: 4px;
+        spacing: 4px;
+        for t[i] in root.tabs: cell := Rectangle {
+            property <bool> was-held;
+            property <bool> words: t.action && root.action-text != "";
+            horizontal-stretch: 1;
+            min-height: PlentyTheme.touch;
+            accessible-role: tab;
+            accessible-label: t.action && root.action-spoken != "" ? root.action-spoken : t.label;
+            accessible-checkable: !t.action;
+            accessible-checked: !t.action && root.current == i;
+            accessible-action-default => { if (!t.action) { root.current = i; } root.chosen(i); }
+            accessible-action-expand => { if (t.action && root.action-holdable) { root.held(i); } }
+            VerticalLayout {
+                alignment: center;
+                spacing: 4px;
+                HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: cell.words ? max(56px, tw.preferred-width + 20px) : 56px;
+                        height: 30px;
+                        border-radius: 15px;
+                        background: t.action ? PlentyTheme.accent : (root.current == i ? PlentyTheme.on-bar.with-alpha(0.24) : transparent);
+                        if !cell.words: Image { source: t.icon; width: 22px; height: 22px; colorize: t.action ? PlentyTheme.on-accent : PlentyTheme.on-bar; accessible-role: none; }
+                        tw := Text { visible: cell.words; text: root.action-text; color: PlentyTheme.on-accent; font-size: 1.071rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+                    }
+                }
+                // at large text a label grows only as far as a tab on the narrowest phone (340px of bar shared by the
+                // tabs) has room, never below its normal size, so it's whole ("Calendar", not "Calend"; Plenty Core
+                // 0.32.0): about 0.56 of a letter's size per letter. From the tab count, not the tab's own width, so
+                // the size never depends on the layout it makes
+                if root.labels-always || root.current == i || t.action: Text { text: cell.words && root.action-line != "" ? root.action-line : t.label; color: PlentyTheme.on-bar; font-size: max(13px, min(0.929rem, (340px / max(3, root.tabs.length) - 8px) / (max(4, t.label.character-count) * 0.56))); font-weight: root.current == i && !t.action ? 700 : 400; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }
+            }
+            ta := TouchArea {
+                clicked => {
+                    if (!cell.was-held) {
+                        if (!t.action) { root.current = i; }
+                        root.chosen(i);
+                    }
+                    cell.was-held = false;
+                }
+            }
+            Timer {
+                interval: 550ms;
+                running: t.action && root.action-holdable && ta.pressed && !cell.was-held;
+                triggered => { cell.was-held = true; root.held(i); }
+            }
+        }
+    }
+}
+
+// A top-bar chip that may also be held (TopBar's chips): the Chip's look, spoken as the chip with its state; with
+// holdable, a hold (or a screen reader's expand action) calls held().
+component HoldChip inherits Rectangle {
+    in property <string> label;
+    in property <bool> chosen;
+    in property <bool> holdable;
+    callback clicked;
+    callback held;
+    property <bool> was-held;
+    min-height: PlentyTheme.touch;
+    horizontal-stretch: 0;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => { root.clicked(); }
+    accessible-action-expand => { if (root.holdable) { root.held(); } }
+    HorizontalLayout {
+        Chip { label: root.label; chosen: root.chosen; on-bar: true; accessible-role: none; }
+    }
+    ta := TouchArea {
+        clicked => {
+            if (!root.was-held) { root.clicked(); }
+            root.was-held = false;
+        }
+    }
+    Timer {
+        interval: 550ms;
+        running: root.holdable && ta.pressed && !root.was-held;
+        triggered => { root.was-held = true; root.held(); }
+    }
+}
+
+// The top bar: the app colour edge to edge, behind the status bar, with curved bottom corners. The title on the left
+// (a back arrow before it on a sub-screen); the screen's icons go in as children, the Settings cog last.
+export component TopBar inherits Rectangle {
+    in property <string> title;
+    in property <bool> back;
+    in property <bool> searchable;
+    in property <string> search-hint: "Search";
+    in-out property <string> search;
+    // raise by one to put the cursor in the search box
+    in property <int> search-focus;
+    // the title opens "Switch to" (a ⏷ after it), as in apps that switch modes from their title; a screen reader
+    // hears the title, then this ("Basic. Change": it said "Basic. Switch to", Plenty Core 0.33.0). Apps may say
+    // more ("Change mode", "Change place")
+    in property <bool> switcher;
+    in property <string> switcher-label: "Change";
+    // a line under the title (Plenty Connect's "Home · you're Alice, an admin"); "" for none, as every other app
+    in property <string> subtitle;
+    // filter chips under the title and search bar (layout sheet page 2 item 5; Clock's All · Work week · Night
+    // shift): the chosen one filled white, the rest outlined; they scroll sideways when they don't all fit. None by
+    // default. chip-chosen(i) on a tap; with chips-hold, a hold calls chip-held(i) (Clock: Rename · Remove group),
+    // which a screen reader reaches as the chip's "expand" action
+    in property <[string]> chips;
+    in-out property <int> chip;
+    in property <bool> chips-hold;
+    callback chip-chosen(int);
+    callback chip-held(int);
+    // the app's own lines under the title (Weather handover §5.1 and §12 item 7; branch weather-core): a big figure
+    // ("33°") with a picture beside it, a strong line and a plain line, and dots for pages (the chosen one wide), each
+    // a 24px target naming its page, "showing" for the chosen one. All empty by default, so other apps look the same.
+    in property <string> big;
+    in property <image> big-picture;
+    in property <bool> has-big-picture;
+    in property <string> strong-line;
+    in property <string> plain-line;
+    // what a screen reader hears for the big figure and the lines ("" reads them as they are)
+    in property <string> lines-spoken;
+    in property <[string]> dots;
+    in property <int> dot;
+    in property <string> showing-word: "showing";
+    callback dot-chosen(int);
+    callback go-back;
+    callback switch-tapped;
+    callback searched(string);
+    vertical-stretch: 0;
+    background: PlentyTheme.bar;
+    border-bottom-left-radius: PlentyTheme.bar-corner;
+    border-bottom-right-radius: PlentyTheme.bar-corner;
+    VerticalLayout {
+        padding-top: PlentyTheme.inset-top;
+        padding-bottom: 8px;
+        HorizontalLayout {
+            padding-left: root.back ? 4px : 16px;
+            padding-right: 4px;
+            if root.back: IconButton { icon: @image-url("../icons/back.svg"); label: "Back"; clicked => { root.go-back(); } }
+            if !root.switcher: Text { text: root.title; color: PlentyTheme.on-bar; font-size: 1.571rem; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            if root.switcher: HorizontalLayout {
+                horizontal-stretch: 1;
+                alignment: start;
+                Rectangle {
+                    min-height: PlentyTheme.touch;
+                    accessible-role: button;
+                    accessible-label: root.title + ". " + root.switcher-label;
+                    accessible-action-default => { root.switch-tapped(); }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        Text { text: root.title; color: PlentyTheme.on-bar; font-size: 1.571rem; font-weight: 700; vertical-alignment: center; accessible-role: none; }
+                        Image { source: @image-url("../icons/chevron.svg"); colorize: PlentyTheme.on-bar; width: 20px; height: 20px; y: (parent.height - self.height) / 2; transform-rotation: 90deg; accessible-role: none; }
+                    }
+                    TouchArea { clicked => { root.switch-tapped(); } }
+                }
+            }
+            @children
+        }
+        if root.subtitle != "": HorizontalLayout {
+            padding-left: root.back ? 52px : 16px;
+            padding-right: 16px;
+            Text { text: root.subtitle; color: PlentyTheme.on-bar; opacity: 0.85; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+        }
+        if root.big != "" || root.strong-line != "" || root.plain-line != "": VerticalLayout {
+            padding-left: root.back ? 52px : 16px;
+            padding-right: 16px;
+            spacing: 2px;
+            accessible-role: AccessibleRole.text;
+            accessible-label: root.lines-spoken != "" ? root.lines-spoken : root.big + (root.big != "" ? ", " : "") + root.strong-line + (root.plain-line != "" ? ". " + root.plain-line : "");
+            if root.big != "": HorizontalLayout {
+                Text { text: root.big; color: PlentyTheme.on-bar; font-size: 5.4rem; vertical-alignment: center; horizontal-stretch: 1; accessible-role: none; }
+                if root.has-big-picture: Image { source: root.big-picture; width: 72px; height: 72px; y: (parent.height - self.height) / 2; accessible-role: none; }
+            }
+            if root.strong-line != "": Text { text: root.strong-line; color: PlentyTheme.on-bar; font-size: 1.143rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
+            if root.plain-line != "": Text { text: root.plain-line; color: PlentyTheme.on-bar; opacity: 0.9; font-size: 1.0rem; wrap: word-wrap; accessible-role: none; }
+        }
+        if root.dots.length > 1: HorizontalLayout {
+            alignment: center;
+            for d[i] in root.dots: Rectangle {
+                width: 24px;
+                height: 24px;
+                accessible-role: button;
+                accessible-label: d + (root.dot == i ? ", " + root.showing-word : "");
+                accessible-action-default => { root.dot-chosen(i); }
+                Rectangle {
+                    width: root.dot == i ? 18px : 8px;
+                    height: 8px;
+                    border-radius: 4px;
+                    background: root.dot == i ? PlentyTheme.on-bar : PlentyTheme.on-bar.with-alpha(0.5);
+                }
+                TouchArea { clicked => { root.dot-chosen(i); } }
+            }
+        }
+        if root.searchable: HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            SearchBar { hint: root.search-hint; text <=> root.search; focus-serial: root.search-focus; edited(t) => { root.searched(t); } }
+        }
+        if root.chips.length > 0: chip-strip := Flickable {
+            height: PlentyTheme.touch;
+            content-height: self.height;
+            content-width: max(self.width, chip-row.preferred-width);
+            chip-row := HorizontalLayout {
+                height: chip-strip.height;
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 8px;
+                alignment: start;
+                for c[i] in root.chips: HoldChip {
+                    label: c;
+                    chosen: root.chip == i;
+                    holdable: root.chips-hold;
+                    clicked => { root.chip = i; root.chip-chosen(i); }
+                    held => { root.chip-held(i); }
+                }
+            }
+        }
+    }
+}
+
+// The top bar while choosing several things in a list (Standard §5.3): close, how many are chosen, then the list's
+// actions (BarAction, as children). Shown in place of the list's TopBar.
+export component SelectBar inherits Rectangle {
+    in property <string> count;
+    in property <string> close-label: "Close";
+    callback close();
+    vertical-stretch: 0;
+    background: PlentyTheme.bar;
+    border-bottom-left-radius: PlentyTheme.bar-corner;
+    border-bottom-right-radius: PlentyTheme.bar-corner;
+    VerticalLayout {
+        padding-top: PlentyTheme.inset-top;
+        padding-bottom: 8px;
+        HorizontalLayout {
+            padding-left: 4px;
+            padding-right: 8px;
+            spacing: 4px;
+            IconButton { icon: @image-url("../icons/close.svg"); label: root.close-label; clicked => { root.close(); } }
+            Text { text: root.count; color: PlentyTheme.on-bar; font-size: 1.429rem; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; min-width: 2rem; accessible-role: AccessibleRole.text; accessible-live-region: polite; }
+            @children
+        }
+    }
+}
+
+// One action on the SelectBar (Pin, Copy, Delete): its word, on the bar's colour. With has-icon (Plenty Core 0.12.0,
+// Plenty To Do's Pin · Colour · Archive) only the icon shows, and the word is what a screen reader says.
+export component BarAction inherits Rectangle {
+    in property <string> label;
+    in property <image> icon;
+    in property <bool> has-icon;
+    callback clicked();
+    min-height: PlentyTheme.touch;
+    min-width: PlentyTheme.touch;
+    horizontal-stretch: 0;
+    border-radius: 12px;
+    background: ba.pressed ? #ffffff30 : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    if !root.has-icon: HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        Text { text: root.label; color: PlentyTheme.on-bar; font-size: 1.071rem; font-weight: 700; vertical-alignment: center; accessible-role: none; }
+    }
+    if root.has-icon: Image { source: root.icon; colorize: PlentyTheme.on-bar; width: 24px; height: 24px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+    ba := TouchArea { clicked => { root.clicked(); } }
+}
+
+// The period switcher (Budget handover §5, §12 item 3): pinned on the page just under the top bar, a card with ‹ (spoken
+// "Earlier period"), the period's name ("December 2026", "4 – 17 Dec"), › ("Later period").
+export component PeriodSwitcher inherits Rectangle {
+    in property <string> name;
+    in property <string> earlier-label: "Earlier period";
+    in property <string> later-label: "Later period";
+    callback earlier();
+    callback later();
+    background: PlentyTheme.card;
+    border-radius: PlentyTheme.card-corner;
+    vertical-stretch: 0;
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        IconButton { icon: @image-url("../icons/back.svg"); label: root.earlier-label; tint: PlentyTheme.text; clicked => { root.earlier(); } }
+        Text { text: root.name; color: PlentyTheme.text; font-size: 1.214rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+        Rectangle {
+            width: PlentyTheme.touch;
+            height: PlentyTheme.touch;
+            accessible-role: button;
+            accessible-label: root.later-label;
+            accessible-action-default => { root.later(); }
+            Image { source: @image-url("../icons/chevron.svg"); colorize: PlentyTheme.text; width: 24px; height: 24px; accessible-role: none; }
+            TouchArea { clicked => { root.later(); } }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The Markdown editor's pieces (branch notes-core, Plenty Notes handover 1.1.0 §5.5 and §11; Recipes and Plants
+// use the same). The rules are plain Rust in plenty_ui::markdown; these only draw.
+
+// The formatting row: in the app colour above the keyboard, curved top corners, in place of a bottom bar. Its 13
+// tools in the handover's order (Add a photo or file, Heading, Bold, Italic, Strikethrough, Bullet list, Checkbox,
+// Numbered list, Table, Quote, Code, Dividing line, Link), each 48dp with its spoken name; the row scrolls sideways
+// when it doesn't fit. tool(i) is markdown::Tool::ALL[i].
+export component FormatRow inherits Rectangle {
+    // the tools' spoken names, in order (markdown::Tool::words)
+    in property <[string]> labels;
+    in property <string> label: "Formatting";
+    callback tool(int);
+    property <[image]> icons: [
+        @image-url("../icons/format-attach.svg"), @image-url("../icons/format-heading.svg"), @image-url("../icons/format-bold.svg"),
+        @image-url("../icons/format-italic.svg"), @image-url("../icons/format-strikethrough.svg"), @image-url("../icons/format-bullet-list.svg"),
+        @image-url("../icons/format-checkbox.svg"), @image-url("../icons/format-numbered-list.svg"), @image-url("../icons/format-table.svg"),
+        @image-url("../icons/format-quote.svg"), @image-url("../icons/format-code.svg"), @image-url("../icons/format-dividing-line.svg"),
+        @image-url("../icons/format-link.svg"),
+    ];
+    vertical-stretch: 0;
+    height: PlentyTheme.touch + 8px;
+    background: PlentyTheme.bar;
+    border-top-left-radius: PlentyTheme.bar-corner;
+    border-top-right-radius: PlentyTheme.bar-corner;
+    accessible-role: groupbox;
+    accessible-label: root.label;
+    Flickable {
+        content-width: max(self.width, row.preferred-width);
+        row := HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 8px;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            spacing: 0px;
+            for icon[i] in root.icons: IconButton { icon: icon; label: root.labels[i]; clicked => { root.tool(i); } }
+        }
+    }
+}
+
+// The find bar in a top bar (Plenty Notes' Find in note): the words to find, "3 of 7" (or "None"), Previous match,
+// Next match and Close find. The app marks the matches (markdown::find) in both views.
+export component FindBar inherits Rectangle {
+    in-out property <string> query;
+    in property <string> hint: "Find in this note";
+    in property <string> count;
+    in property <string> previous-label: "Previous match";
+    in property <string> next-label: "Next match";
+    in property <string> close-label: "Close find";
+    callback edited(string);
+    callback previous();
+    callback next();
+    callback close();
+    vertical-stretch: 0;
+    background: PlentyTheme.bar;
+    border-bottom-left-radius: PlentyTheme.bar-corner;
+    border-bottom-right-radius: PlentyTheme.bar-corner;
+    // the box takes the focus (and the keyboard comes up) as find opens: typing went nowhere (the Notes Pixel check)
+    init => { box.focus(); }
+    VerticalLayout {
+        padding-top: PlentyTheme.inset-top;
+        padding-bottom: 8px;
+        HorizontalLayout {
+            padding-left: 4px;
+            padding-right: 4px;
+            spacing: 4px;
+            IconButton { icon: @image-url("../icons/close.svg"); label: root.close-label; clicked => { root.close(); } }
+            Rectangle {
+                horizontal-stretch: 1;
+                border-radius: 12px * PlentyTheme.corner;
+                background: #ffffff20;
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    TapToType {
+                        typing: box.has-focus;
+                        box := TextInput {
+                            text <=> root.query;
+                            color: PlentyTheme.on-bar;
+                            font-size: 1.143rem;
+                            vertical-alignment: center;
+                            single-line: true;
+                            accessible-label: root.hint;
+                            edited => { root.edited(self.text); }
+                        }
+                    }
+                }
+                if root.query == "": Text { x: 12px; text: root.hint; color: PlentyTheme.on-bar; opacity: 0.7; font-size: 1.143rem; vertical-alignment: center; accessible-role: none; }
+            }
+            Text { text: root.count; color: PlentyTheme.on-bar; font-size: 1rem; vertical-alignment: center; accessible-role: AccessibleRole.text; accessible-live-region: polite; }
+            IconButton { icon: @image-url("../icons/chevron-back.svg"); label: root.previous-label; clicked => { root.previous(); } }
+            IconButton { icon: @image-url("../icons/chevron.svg"); label: root.next-label; clicked => { root.next(); } }
+        }
+    }
+}
+
+// ---- Plenty Core branch `refuel-core` (Plenty Refuel handover §12.1; Plenty Find shares the map) ----
+
+// One chip or menu row of ChipsWithMore (plenty_ui::chips): `bolt` puts a small bolt before its words.
+export struct MoreChip { id: string, label: string, chosen: bool, bolt: bool, starred: bool, section: string }
+
+// A chip in the bar: filled white when chosen, outlined otherwise; the Other chip has a dashed look (a dotted ring).
+// With `can-drag` (a starred chip), holding it lifts it, and moving the finger along the bar and letting go gives
+// moved(places): how many chips along it went (negative: earlier). A screen reader's increment and decrement move it
+// one place later or earlier.
+component BarChip inherits Rectangle {
+    in property <string> label;
+    in property <bool> chosen;
+    in property <bool> bolt;
+    in property <bool> more;
+    in property <bool> can-drag;
+    callback clicked;
+    callback moved(int);
+    property <bool> held;
+    property <bool> lifted: root.held && ta.pressed;
+    min-height: PlentyTheme.touch;
+    preferred-height: PlentyTheme.touch;
+    min-width: row.preferred-width;
+    preferred-width: row.preferred-width;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: !root.more;
+    accessible-checked: root.chosen;
+    accessible-action-default => { root.clicked(); }
+    accessible-action-increment => { if (root.can-drag) { root.moved(1); } }
+    accessible-action-decrement => { if (root.can-drag) { root.moved(-1); } }
+    row := HorizontalLayout {
+        x: root.lifted ? ta.mouse-x - ta.pressed-x : 0px;
+        width: root.width;
+        padding-top: (PlentyTheme.touch - 34px) / 2;
+        padding-bottom: (PlentyTheme.touch - 34px) / 2;
+        Rectangle {
+            border-radius: 17px;
+            background: root.chosen ? PlentyTheme.on-bar : root.lifted ? PlentyTheme.on-bar.with-alpha(0.2) : transparent;
+            border-width: root.chosen ? 0px : 1.5px;
+            border-color: root.more ? PlentyTheme.on-bar.with-alpha(0.4) : PlentyTheme.on-bar.with-alpha(0.55);
+            drop-shadow-blur: root.lifted ? 8px : 0px;
+            drop-shadow-color: #00000060;
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                spacing: 6px;
+                if root.bolt: Image { source: @image-url("../icons/bolt.svg"); colorize: root.chosen ? PlentyTheme.bar : PlentyTheme.on-bar; width: 16px; height: 16px; y: (parent.height - self.height) / 2; accessible-role: none; }
+                Text { text: root.label; color: root.chosen ? PlentyTheme.bar : PlentyTheme.on-bar; font-size: 1.071rem; font-weight: root.chosen ? 600 : 400; vertical-alignment: center; accessible-role: none; }
+                if root.more: Image { source: @image-url("../icons/chevron.svg"); colorize: PlentyTheme.on-bar; width: 16px; height: 16px; y: (parent.height - self.height) / 2; rotation-angle: 90deg; accessible-role: none; }
+            }
+        }
+    }
+    ta := TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                root.held = false;
+            }
+            if (e.kind == PointerEventKind.up && root.held) {
+                // each chip is about its own width along the bar, with 8px between
+                root.moved(Math.round((self.mouse-x - self.pressed-x) / (root.width + 8px)));
+            }
+        }
+        clicked => {
+            if (!root.held) { root.clicked(); }
+        }
+    }
+    Timer {
+        interval: 450ms;
+        running: root.can-drag && ta.pressed && !root.held;
+        triggered => { root.held = true; }
+    }
+}
+
+// The starred items as chips, then Other (dashed, ⏷), which opens its menu (ChipsMenu). The app works out which fit
+// (plenty_ui::chips::fit) and gives `bar`; `more-label` is "Other". With `can-arrange`, a starred chip held and
+// dragged along the bar gives arranged(id, places) (negative: earlier), for the app to keep the new order.
+export component ChipsWithMore inherits HorizontalLayout {
+    in property <[MoreChip]> bar;
+    in property <string> more-label;
+    in property <bool> more-bolt: true;
+    in property <bool> can-arrange;
+    callback chosen(string);
+    callback more();
+    callback arranged(string, int);
+    spacing: 8px;
+    for c in root.bar: BarChip {
+        label: c.label;
+        chosen: c.chosen;
+        bolt: c.bolt;
+        can-drag: root.can-arrange && c.starred;
+        clicked => { root.chosen(c.id); }
+        moved(by) => { if (by != 0) { root.arranged(c.id, by); } }
+    }
+    BarChip { label: root.more-label; bolt: root.more-bolt; more: true; clicked => { root.more(); } }
+    Rectangle { horizontal-stretch: 1; vertical-stretch: 0; }
+}

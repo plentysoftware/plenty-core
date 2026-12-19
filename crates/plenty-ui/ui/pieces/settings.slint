@@ -1,0 +1,440 @@
+// Settings, Help and Feedback: the settings page and list, the chooser screen, Help and Feedback.
+// Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
+import { ScrollView } from "std-widgets.slint";
+import { PlentyTheme } from "theme.slint";
+import { IconButton, Card, Row, SwitchRow, Button, SectionTitle } from "basics.slint";
+import { TopBar } from "bars.slint";
+import { Message } from "feedback.slint";
+import { TextBox } from "forms.slint";
+
+// A Settings page: the top bar with back and search, a centred header card, then the rows the page gives (children).
+export component SettingsPage inherits Rectangle {
+    in property <string> title: "Settings";
+    in property <string> header;
+    in property <string> header-line;
+    // the page's icon (Plenty Core 0.11.0): white on an app-colour tile; or, on the main page, the app's own icon
+    in property <image> header-icon;
+    in property <bool> has-header-icon;
+    in property <bool> header-is-app;
+    in-out property <string> search;
+    // a message over the page ("Saved", "Paired with…", a problem), as the Kotlin's toasts; it goes by itself
+    in-out property <string> message;
+    in property <duration> stays: 4s;
+    callback go-back;
+    callback searched(string);
+    // ⋮ in the top bar (a page's own actions: Plenty Connect's Rename and Remove on a person's page); off by default
+    in property <bool> has-menu;
+    callback menu();
+    // Settings is one of the app's tabs and this is its first page (Plenty Core 0.33.0): no Back arrow, which went
+    // nowhere; its own pages still have one
+    in property <bool> tab;
+    background: PlentyTheme.page;
+    // another page opens at its top, not where the last one was scrolled to (the Pixel check, 15 Dec 2026); Back
+    // returns to a page where it was left (Plenty Core 0.33.0): the pages above are remembered, four deep
+    property <string> shown-title;
+    init => { root.shown-title = root.title; }
+    property <string> t1; property <length> y1;
+    property <string> t2; property <length> y2;
+    property <string> t3; property <length> y3;
+    property <string> t4; property <length> y4;
+    changed title => { root.page-changed(); }
+    function page-changed() {
+        if (root.title == root.shown-title) {
+            return;
+        }
+        if (root.t4 != "" && root.title == root.t4) {
+            page-scroll.content-y = root.y4; root.t4 = "";
+        } else if (root.t3 != "" && root.title == root.t3) {
+            page-scroll.content-y = root.y3; root.t3 = ""; root.t4 = "";
+        } else if (root.t2 != "" && root.title == root.t2) {
+            page-scroll.content-y = root.y2; root.t2 = ""; root.t3 = ""; root.t4 = "";
+        } else if (root.t1 != "" && root.title == root.t1) {
+            page-scroll.content-y = root.y1; root.t1 = ""; root.t2 = ""; root.t3 = ""; root.t4 = "";
+        } else {
+            // a page opened from this one: remember where this one was
+            if (root.t1 == "") { root.t1 = root.shown-title; root.y1 = page-scroll.content-y; }
+            else if (root.t2 == "") { root.t2 = root.shown-title; root.y2 = page-scroll.content-y; }
+            else if (root.t3 == "") { root.t3 = root.shown-title; root.y3 = page-scroll.content-y; }
+            else { root.t4 = root.shown-title; root.y4 = page-scroll.content-y; }
+            page-scroll.content-y = 0;
+        }
+        root.shown-title = root.title;
+    }
+    VerticalLayout {
+        // the gesture bar's room, taken once here, outside the scroll: the list stops above the bar, so nothing sits
+        // under it (Wallet's Looks check on the small phone at large text, 17 Dec 2026)
+        padding-bottom: PlentyTheme.inset-bottom;
+        TopBar {
+            title: root.title;
+            back: !root.tab;
+            searchable: true;
+            search-hint: "Search settings";
+            search <=> root.search;
+            go-back => { root.go-back(); }
+            searched(t) => { root.searched(t); }
+            if root.has-menu: IconButton { icon: @image-url("../icons/more.svg"); label: "More options"; clicked => { root.menu(); } }
+        }
+        page-scroll := ScrollView {
+            VerticalLayout {
+                alignment: start;
+                padding: PlentyTheme.gap;
+                padding-bottom: PlentyTheme.gap;
+                spacing: PlentyTheme.gap;
+                if root.header != "": Card {
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 6px;
+                        if root.has-header-icon: HorizontalLayout {
+                            alignment: center;
+                            if root.header-is-app: Rectangle {
+                                width: 56px;
+                                height: 56px;
+                                border-radius: 16px;
+                                clip: true;
+                                Image { source: root.header-icon; width: parent.width; height: parent.height; accessible-role: none; }
+                            }
+                            if !root.header-is-app: Rectangle {
+                                width: 52px;
+                                height: 52px;
+                                border-radius: 16px;
+                                background: PlentyTheme.bar;
+                                Image { source: root.header-icon; colorize: PlentyTheme.on-bar; width: 28px; height: 28px; accessible-role: none; }
+                            }
+                        }
+                        Text { text: root.header; color: PlentyTheme.text; font-size: 1.429rem; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; }
+                        if root.header-line != "": Text { text: root.header-line; color: PlentyTheme.quiet; font-size: 1.071rem; horizontal-alignment: center; wrap: word-wrap; }
+                    }
+                }
+                @children
+            }
+        }
+    }
+    if root.message != "": Message {
+        text: root.message;
+        stays: root.stays;
+        x: 12px;
+        width: root.width - 24px;
+        y: root.height - self.height - 12px - PlentyTheme.inset-bottom;
+        gone => { root.message = ""; }
+    }
+}
+
+// One settings row as plenty_ui::settings::Shown gives it. kind: 0 page, 1 switch, 2 choice, 3 action, 4 colour,
+// 5 words only, 6 the preview, 7 the Plenty Connect status card, 8 an address, 9 a value that can't be changed here
+// ("Always on", with its ⓘ words in `info`).
+export struct SettingsRowData { kind: int, title: string, line: string, value: string, on: bool, danger: bool, colour: color, icon: image, has-icon: bool, opens: bool, info: string, own-colours: bool }
+
+export struct SettingsSectionData { label: string, rows: [SettingsRowData] }
+
+// A settings page's sections, each a card with its small label above: any page of the shared Settings, drawn the same
+// way in every app. tapped(section, row) for pages, choices, actions and colours; toggled(section, row, on).
+export component SettingsList inherits VerticalLayout {
+    in property <[SettingsSectionData]> sections;
+    callback tapped(int, int);
+    callback toggled(int, int, bool);
+    spacing: PlentyTheme.gap;
+    for s[si] in root.sections: VerticalLayout {
+        spacing: 6px;
+        if s.label != "": SectionTitle { text: s.label; }
+        Card {
+            for r[ri] in s.rows: VerticalLayout {
+                // a switch row has no value of its own to show: an app may set one as what the row is spoken as
+                if r.kind == 1: SwitchRow { label: r.title; line: r.line; spoken: r.value; on: r.on; toggled(v) => { root.toggled(si, ri, v); } }
+                if r.kind == 5: HorizontalLayout {
+                    padding: 16px;
+                    Text { text: r.title; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                }
+                if r.kind == 6: VerticalLayout {
+                    padding: 12px;
+                    accessible-role: none;
+                    Rectangle {
+                        border-radius: 18px;
+                        border-width: 1px;
+                        border-color: PlentyTheme.quiet;
+                        background: PlentyTheme.page;
+                        clip: true;
+                        VerticalLayout {
+                            Rectangle {
+                                background: PlentyTheme.bar;
+                                border-bottom-left-radius: 18px * PlentyTheme.corner;
+                                border-bottom-right-radius: 18px * PlentyTheme.corner;
+                                VerticalLayout {
+                                    padding: 12px;
+                                    spacing: 8px;
+                                    Text { text: r.title; color: PlentyTheme.on-bar; font-size: 1.143rem; font-weight: 700; }
+                                    Rectangle { height: 28px; border-radius: 14px; background: #ffffff2e; }
+                                }
+                            }
+                            HorizontalLayout {
+                                padding: 10px;
+                                Rectangle {
+                                    background: PlentyTheme.card;
+                                    border-radius: 14px * PlentyTheme.corner;
+                                    HorizontalLayout {
+                                        padding: 10px;
+                                        spacing: 10px;
+                                        Rectangle { width: 32px; height: 32px; border-radius: 16px; background: PlentyTheme.accent; }
+                                        Text { text: r.line; color: PlentyTheme.text; font-size: 0.929rem; vertical-alignment: center; horizontal-stretch: 1; }
+                                        Rectangle {
+                                            border-radius: 14px;
+                                            background: PlentyTheme.accent;
+                                            HorizontalLayout {
+                                                padding-left: 12px;
+                                                padding-right: 12px;
+                                                padding-top: 6px;
+                                                padding-bottom: 6px;
+                                                Text { text: r.value; color: PlentyTheme.on-accent; font-size: 0.857rem; font-weight: 700; vertical-alignment: center; }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                background: PlentyTheme.bar;
+                                border-top-left-radius: 18px * PlentyTheme.corner;
+                                border-top-right-radius: 18px * PlentyTheme.corner;
+                                HorizontalLayout {
+                                    padding: 8px;
+                                    spacing: 32px;
+                                    alignment: center;
+                                    Rectangle { width: 44px; height: 20px; border-radius: 10px; background: PlentyTheme.accent; }
+                                    Rectangle { width: 22px; height: 20px; border-radius: 10px; background: #ffffff55; }
+                                    Rectangle { width: 22px; height: 20px; border-radius: 10px; background: #ffffff55; }
+                                }
+                            }
+                        }
+                    }
+                }
+                if r.kind == 7: VerticalLayout {
+                    padding: 18px;
+                    spacing: 6px;
+                    accessible-role: AccessibleRole.text;
+                    accessible-label: r.title + ". " + r.line;
+                    accessible-live-region: polite;
+                    Text { text: r.title; color: r.danger ? PlentyTheme.danger : r.on ? PlentyTheme.text-accent : PlentyTheme.text; font-size: 1.571rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
+                    Text { text: r.line; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
+                }
+                if r.kind == 8: VerticalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    padding-top: 10px;
+                    padding-bottom: 10px;
+                    accessible-role: AccessibleRole.text;
+                    accessible-label: r.title + ": " + r.value;
+                    Text { text: r.title; color: PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; accessible-role: none; }
+                    Text { text: r.value; color: PlentyTheme.text-accent; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
+                }
+                // a value that can't be changed here ("Always on"): read as words with its ⓘ; tapping ⓘ calls
+                // tapped(section, row) for the app to show the ⓘ words
+                if r.kind == 9: Rectangle {
+                    // as tall as its words need (large text on the small phone: a wrapped line overlapped the next row)
+                    min-height: max(56px, 3.4rem, info-lay.min-height);
+                    accessible-role: AccessibleRole.text;
+                    accessible-label: r.title + ", " + r.value + (r.line == "" ? "" : ". " + r.line);
+                    accessible-description: r.info;
+                    info-lay := HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: r.info != "" ? 4px : 16px;
+                        padding-top: 8px * PlentyTheme.space;
+                        padding-bottom: 8px * PlentyTheme.space;
+                        spacing: 12px;
+                        VerticalLayout {
+                            alignment: center;
+                            horizontal-stretch: 1;
+                            Text { text: r.title; color: PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; accessible-role: none; }
+                            if r.line != "": Text { text: r.line; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; accessible-role: none; }
+                        }
+                        Text { text: r.value; color: PlentyTheme.quiet; font-size: 1.143rem; vertical-alignment: center; horizontal-alignment: right; wrap: word-wrap; max-width: 12rem; accessible-role: none; }
+                        if r.info != "": IconButton { icon: @image-url("../icons/info.svg"); label: r.info; tint: PlentyTheme.quiet; accessible-role: none; clicked => { root.tapped(si, ri); } }
+                    }
+                }
+                if r.kind == 4: Rectangle {
+                    // as tall as its words need (large text on the small phone: a wrapped line overlapped the next row)
+                    min-height: max(56px, 3.4rem, colour-lay.min-height);
+                    accessible-role: button;
+                    accessible-label: r.title;
+                    accessible-action-default => { root.tapped(si, ri); }
+                    colour-lay := HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        padding-top: 8px * PlentyTheme.space;
+                        padding-bottom: 8px * PlentyTheme.space;
+                        spacing: 12px;
+                        Text { text: r.title; color: PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: none; }
+                        Rectangle { width: 32px; height: 32px; y: (parent.height - self.height) / 2; border-radius: 16px; background: r.colour; border-width: 1px; border-color: PlentyTheme.quiet; }
+                    }
+                    TouchArea { clicked => { root.tapped(si, ri); } }
+                }
+                if r.kind == 0 || r.kind == 2 || r.kind == 3: Row {
+                    icon: r.icon;
+                    has-icon: r.has-icon;
+                    // a logo in its own colours (the Plenty Software row), not tinted in the accent
+                    icon-own-colours: r.own-colours;
+                    label: r.title;
+                    // a page's summary ("Admin · 2 devices"); choices and actions have none
+                    line: r.line;
+                    value: r.value;
+                    opens: r.opens;
+                    danger: r.danger;
+                    clicked => { root.tapped(si, ri); }
+                }
+            }
+        }
+    }
+}
+
+// A chooser screen (Plenty Core 0.12.0, branch wallet-core; Wallet's "Add to your wallet"): the top bar with back and
+// the title, then groups of rows, each with its small label above ("From the card"), every row an accent icon, a name
+// and a line under it, then a note at the bottom in the quiet colour. The rows are a SettingsList's (made with
+// settings::make::chooser_row); tapped(section, row) as SettingsList's. No search and no header card, unlike a
+// Settings page.
+export component ChooserScreen inherits Rectangle {
+    in property <string> title;
+    in property <[SettingsSectionData]> sections;
+    in property <string> note;
+    // a message over the screen ("That's already in your wallet."), as SettingsPage's
+    in-out property <string> message;
+    callback go-back;
+    callback tapped(int, int);
+    background: PlentyTheme.page;
+    VerticalLayout {
+        // the gesture bar's room, taken once here, outside the scroll: the list stops above the bar, so nothing sits
+        // under it (Wallet's Looks check on the small phone at large text, 17 Dec 2026)
+        padding-bottom: PlentyTheme.inset-bottom;
+        TopBar {
+            title: root.title;
+            back: true;
+            go-back => { root.go-back(); }
+        }
+        ScrollView {
+            VerticalLayout {
+                alignment: start;
+                padding: PlentyTheme.gap;
+                padding-bottom: PlentyTheme.gap;
+                spacing: PlentyTheme.gap;
+                SettingsList {
+                    sections: root.sections;
+                    tapped(s, r) => { root.tapped(s, r); }
+                }
+                if root.note != "": HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    Text { text: root.note; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                }
+            }
+        }
+    }
+    if root.message != "": Message {
+        text: root.message;
+        x: 12px;
+        width: root.width - 24px;
+        y: root.height - self.height - 12px - PlentyTheme.inset-bottom;
+        gone => { root.message = ""; }
+    }
+}
+
+// One question and its answer on the app's own Help page (plenty_ui::help): the question in bold, the answer under
+// it, folded until it's tapped.
+export struct HelpItem { question: string, answer: string }
+
+// The app's own Help page (Plenty Core 0.33.0: Help opened the GitHub README in another app): the app's questions
+// and answers, each opening in place, then "More help on the web" (the app's page on plentysoftware.org) and Send
+// feedback. Its words come from plenty_ui::help.
+export component HelpScreen inherits Rectangle {
+    in property <string> title: "Help";
+    in property <[HelpItem]> items;
+    in property <string> web-label: "More help on the web";
+    in property <string> feedback-label: "Send feedback";
+    in-out property <int> open: -1;
+    callback go-back();
+    callback web();
+    callback feedback();
+    background: PlentyTheme.page;
+    VerticalLayout {
+        padding-bottom: PlentyTheme.inset-bottom;
+        TopBar { title: root.title; back: true; go-back => { root.go-back(); } }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                padding: PlentyTheme.gap;
+                spacing: PlentyTheme.gap;
+                Card {
+                    VerticalLayout {
+                        for q[i] in root.items: Rectangle {
+                            min-height: PlentyTheme.touch;
+                            accessible-role: button;
+                            accessible-label: q.question;
+                            accessible-description: root.open == i ? q.answer : "";
+                            accessible-action-default => { root.open = root.open == i ? -1 : i; }
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 8px;
+                                Text { text: q.question; color: PlentyTheme.text; font-size: 1.143rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
+                                if root.open == i: Text { text: q.answer; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
+                            }
+                            TouchArea { clicked => { root.open = root.open == i ? -1 : i; } }
+                        }
+                    }
+                }
+                Card {
+                    VerticalLayout {
+                        Row { has-icon: true; icon: @image-url("../icons/help.svg"); label: root.web-label; clicked => { root.web(); } }
+                        Row { has-icon: true; icon: @image-url("../icons/feedback.svg"); label: root.feedback-label; clicked => { root.feedback(); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Send feedback's form (Plenty Core 0.33.0: it opened the email chooser straight away): what you'd like to say, an
+// opt-in tick that adds the app's version, Plenty Core's, Android's and the phone's model (shown exactly as it'll be
+// sent), then Email it (filled) and Report on GitHub. Its words and links come from plenty_ui::feedback::Form.
+export component FeedbackScreen inherits Rectangle {
+    in property <string> title: "Send feedback";
+    in property <string> message-label: "What would you like to tell us?";
+    in property <string> message-hint: "A problem, an idea, anything";
+    in-out property <string> message;
+    in property <string> details-label: "Add the app's version and the phone's model";
+    in property <string> details;
+    in-out property <bool> add-details;
+    in property <string> email-label: "Email it";
+    in property <string> github-label: "Report on GitHub";
+    in property <string> line: "It goes from your own email app or GitHub account. Nothing is sent by the app itself.";
+    callback go-back();
+    callback email(string, bool);
+    callback github(string, bool);
+    background: PlentyTheme.page;
+    VerticalLayout {
+        TopBar { title: root.title; back: true; go-back => { root.go-back(); } }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                padding: PlentyTheme.gap + 4px;
+                spacing: PlentyTheme.gap;
+                TextBox { label: root.message-label; hint: root.message-hint; long: true; takes-focus: true; text <=> root.message; }
+                Card {
+                    VerticalLayout {
+                        SwitchRow { label: root.details-label; on <=> root.add-details; }
+                        if root.add-details: HorizontalLayout {
+                            padding-left: 16px;
+                            padding-right: 16px;
+                            padding-bottom: 12px;
+                            Text { text: root.details; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; }
+                        }
+                    }
+                }
+                Text { text: root.line; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; }
+            }
+        }
+        VerticalLayout {
+            padding: 16px;
+            padding-bottom: 16px + max(PlentyTheme.inset-bottom, PlentyTheme.keyboard);
+            spacing: 12px;
+            Button { label: root.email-label; main: true; min-height: 56px; clicked => { root.email(root.message, root.add-details); } }
+            Button { label: root.github-label; clicked => { root.github(root.message, root.add-details); } }
+        }
+    }
+}

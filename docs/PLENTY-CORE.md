@@ -382,7 +382,7 @@ _An app's own fetch from the internet (Calculator's currency rates, later Weathe
 
 ### plenty-ui
 
-The Plenty Software Standard's §5 to §8 and §13, as code. An app's screens are made **only** from these pieces. The rules (what shows, what's chosen, the words) are plain Rust in `crates/plenty-ui/src/`, tested on the computer; the pieces are Slint in `crates/plenty-ui/ui/plenty.slint`. As built (0.8.0 and after):
+The Plenty Software Standard's §5 to §8 and §13, as code. An app's screens are made **only** from these pieces. The rules (what shows, what's chosen, the words) are plain Rust in `crates/plenty-ui/src/`, tested on the computer; the pieces are Slint in `crates/plenty-ui/ui/plenty.slint` (since 0.34.0 one file per kind in `crates/plenty-ui/ui/pieces/`: theme, basics, bars, menus, feedback, forms, lists, join, settings, media, charts; `plenty.slint` re-exports every public piece, so apps import it as before). As built (0.8.0 and after):
 
 | Piece | What |
 |---|---|

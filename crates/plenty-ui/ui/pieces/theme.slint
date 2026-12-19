@@ -1,0 +1,128 @@
+// The family colours, sizes and focus (PlentyTheme and its helpers), the tile palette, and every app's window.
+// Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
+
+export global PlentyTheme {
+    in-out property <color> page: #000000;
+    in-out property <color> card: #1C1C1E;
+    in-out property <color> text: #F2F5F9;
+    in-out property <color> quiet: #A8B0BD;
+    in-out property <color> bar: #0F1F3A;
+    in-out property <color> on-bar: #FFFFFF;
+    in-out property <color> accent: #2FBF71;
+    in-out property <color> on-accent: #000000;
+    in-out property <color> text-accent: #2FBF71;
+    in-out property <color> danger: #FF6B6B;
+    // "over" (overspent: always with ⚠ and the word) and money in (with a +), each 4.5:1 on the cards (Budget §4 #19)
+    in-out property <color> over: #F5A07A;
+    in-out property <color> money-in: #5FD08F;
+    // corner factor: 0 square .. 1.4 extra
+    in-out property <float> corner: 1;
+    // space factor: 0.75 compact, 1 normal, 1.3 roomy
+    in-out property <float> space: 1;
+    in-out property <length> touch: 48px;
+    in-out property <bool> bold: false;
+    in-out property <bool> reduce-motion: false;
+    // the status bar's height, so the top bar's colour goes behind it
+    in-out property <length> inset-top: 0px;
+    in-out property <length> inset-bottom: 0px;
+    // how much of the screen's bottom the on-screen keyboard covers (0 when it's hidden), from PlentyWindow
+    in-out property <length> keyboard: 0px;
+    out property <length> bar-corner: 24px * corner;
+    out property <length> card-corner: 20px * corner;
+    out property <length> gap: 12px * space;
+    out property <int> weight: bold ? 700 : 400;
+}
+
+// The search box that has the keyboard up (window coordinates), so a tap anywhere else closes the keyboard and still
+// does what it was for, and the keyboard's Search key closes it (Plenty Refuel's Pixel check, 17 Dec 2026: an open
+// search keyboard swallowed taps until it was dismissed). SearchBar sets it; PlentyWindow acts on it.
+// The text box that has the focus (window coordinates of its top and bottom), so a FormScreen keeps it above the
+// keyboard (Plenty Core 0.33.0). TextBox sets it; FormScreen reads it.
+export global PlentyFieldFocus {
+    in-out property <length> top;
+    in-out property <length> bottom;
+    in-out property <int> serial;
+}
+
+export global PlentySearchFocus {
+    in-out property <bool> on;
+    in-out property <length> x;
+    in-out property <length> y;
+    in-out property <length> width;
+    in-out property <length> height;
+    // raised by one to close the keyboard (the keyboard's Search key)
+    in-out property <int> closes;
+}
+
+// Every app's window: the page colour, with the status bar's icons kept light over the app-coloured top bar (the
+// window's own background is the bar colour, which the phone reads for the icons). Keeps PlentyTheme's insets in step.
+export component PlentyWindow inherits Window {
+    // Android's Back (and Escape on a keyboard): how many things it can close now (an open dialog, a page below this
+    // one). With none, Back closes the app, as on today's apps' main screens; otherwise go-back() says to close one.
+    in property <int> depth;
+    // see-through (Plenty Camera's viewfinder, camera-core): nothing painted behind the app's pieces, so the shell's
+    // live camera picture under the window shows wherever the screen draws nothing
+    in property <bool> see-through;
+    callback go-back();
+    property <int> last-depth;
+    background: root.see-through ? transparent : PlentyTheme.bar;
+    init => {
+        PlentyTheme.inset-top = self.safe-area-insets.top;
+        PlentyTheme.inset-bottom = self.safe-area-insets.bottom;
+        keys.focus();
+    }
+    changed safe-area-insets => { PlentyTheme.inset-top = self.safe-area-insets.top; PlentyTheme.inset-bottom = self.safe-area-insets.bottom; }
+    changed virtual-keyboard-size => { PlentyTheme.keyboard = self.virtual-keyboard-size.height > 0 ? max(0px, self.height - self.virtual-keyboard-position.y) : 0px; }
+    changed virtual-keyboard-position => { PlentyTheme.keyboard = self.virtual-keyboard-size.height > 0 ? max(0px, self.height - self.virtual-keyboard-position.y) : 0px; }
+    // Slint gives Back to whatever has the focus, then to what it's inside: when something closes (perhaps holding the
+    // focus), the window takes the focus back, so Back always arrives
+    changed depth => {
+        if (self.depth < self.last-depth) { keys.focus(); }
+        self.last-depth = self.depth;
+    }
+    // the app calls this when it changes screen with Back's depth unchanged (a form saved back to its list): the text
+    // box that had the focus is gone, and Back would close the app (Budget's Pixel check, 15 Dec 2026)
+    public function take-back-focus() { keys.focus(); PlentySearchFocus.on = false; }
+    // the keyboard's Search key closes the keyboard; the window keeps the focus so Back still arrives
+    property <int> search-closes: PlentySearchFocus.closes;
+    changed search-closes => { keys.focus(); }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if ((event.text == Key.Back || event.text == Key.Escape) && root.depth > 0) {
+                root.go-back();
+                return accept;
+            }
+            return reject;
+        }
+        Rectangle {
+            background: root.see-through ? transparent : PlentyTheme.page;
+            // while a search box has the keyboard up, a tap anywhere else first closes the keyboard (the window takes
+            // the focus back), then goes on to what was tapped (a tab, a result, the map). It watches presses before
+            // the pieces under it and never keeps one; it's off (passing everything straight on) the rest of the time
+            SwipeGestureHandler {
+                width: 100%;
+                height: 100%;
+                enabled: PlentySearchFocus.on;
+                changed pressed-position => {
+                    if (PlentySearchFocus.on
+                        && (self.pressed-position.x < PlentySearchFocus.x
+                            || self.pressed-position.x > PlentySearchFocus.x + PlentySearchFocus.width
+                            || self.pressed-position.y < PlentySearchFocus.y
+                            || self.pressed-position.y > PlentySearchFocus.y + PlentySearchFocus.height)) {
+                        keys.focus();
+                        // also when the search box went away with the focus (a screen changed under it)
+                        PlentySearchFocus.on = false;
+                    }
+                }
+                @children
+            }
+        }
+    }
+}
+
+// ================================================================ the player's pieces (branch `music-core`)
+
+// The palette for colourful tiles (mixes, radio): each passes contrast with white words in all three themes.
+export global TilePalette {
+    out property <[color]> colours: [#7C3AED, #DB2777, #0E7490, #B45309, #15803D, #1D4ED8, #BE123C, #4338CA];
+}

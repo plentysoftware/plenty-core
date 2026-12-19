@@ -1,0 +1,746 @@
+// Lists and grids: list and detail panes, the list picker, the arrange grid and rows, pinned items, group labels, the recycle bin and answer cards.
+// Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
+import { ScrollView } from "std-widgets.slint";
+import { PlentyTheme } from "theme.slint";
+import { IconButton, Card, Row, Switch, SwitchRow, Button, SectionTitle } from "basics.slint";
+import { TopBar } from "bars.slint";
+
+export struct BinItem { title: string, line: string }
+
+// The recycle bin: the top bar (back, Empty bin), what the bin is in one line, then what's in it, each with when it
+// was deleted and the days left. Tapping one asks what to do with it (the app shows that dialog).
+// The Recycle bin page, in the same style as every Settings sub-page (Calculator handover §4 #10): the top bar, a
+// header card saying how long things are kept, each deleted thing with Bring it back, tapping one for the choice
+// (bring it back or delete it for good), and Empty bin in red at the bottom (the app asks first, in a Plenty dialog).
+export component RecycleBin inherits Rectangle {
+    in property <string> title;
+    in property <string> explain;
+    in property <string> nothing;
+    in property <string> empty-label;
+    in property <string> restore-label: "Bring it back";
+    in property <[BinItem]> items;
+    // Plenty Core 0.11.0: the switch that turns the bin off (things then go for good), and Export the bin
+    // two-way, so the app can put the switch back while it asks first (turning the bin off asks once)
+    in-out property <bool> use-bin: true;
+    in property <string> use-label: "Use the recycle bin";
+    in property <string> use-info;
+    in property <string> export-label: "Export the bin";
+    in property <image> icon: @image-url("../icons/bin.svg");
+    callback use-toggled(bool);
+    callback export();
+    callback go-back();
+    callback empty();
+    callback chosen(int);
+    callback restored(int);
+    background: PlentyTheme.page;
+    VerticalLayout {
+        // the gesture bar's room, taken once here, outside the scroll: the list stops above the bar, so nothing sits
+        // under it (Wallet's Looks check on the small phone at large text, 17 Dec 2026)
+        padding-bottom: PlentyTheme.inset-bottom;
+        TopBar {
+            title: root.title;
+            back: true;
+            go-back => { root.go-back(); }
+        }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                padding: PlentyTheme.gap;
+                padding-bottom: PlentyTheme.gap;
+                spacing: PlentyTheme.gap;
+                Card {
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 6px;
+                        HorizontalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 52px;
+                                height: 52px;
+                                border-radius: 16px;
+                                background: PlentyTheme.bar;
+                                Image { source: root.icon; colorize: PlentyTheme.on-bar; width: 28px; height: 28px; accessible-role: none; }
+                            }
+                        }
+                        Text { text: root.title; color: PlentyTheme.text; font-size: 1.429rem; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; }
+                        Text { text: root.explain; color: PlentyTheme.quiet; font-size: 1.071rem; horizontal-alignment: center; wrap: word-wrap; }
+                    }
+                }
+                Card {
+                    SwitchRow { label: root.use-label; line: root.use-info; on <=> root.use-bin; toggled(on) => { root.use-toggled(on); } }
+                }
+                if root.items.length == 0: Card {
+                    VerticalLayout {
+                        padding: 16px;
+                        Text { text: root.nothing; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                    }
+                }
+                if root.items.length > 0: Card {
+                    for it[i] in root.items: HorizontalLayout {
+                        spacing: 8px;
+                        Row { label: it.title; line: it.line; horizontal-stretch: 1; clicked => { root.chosen(i); } }
+                        VerticalLayout {
+                            alignment: center;
+                            padding-right: 8px;
+                            Rectangle {
+                                min-height: PlentyTheme.touch;
+                                min-width: restore.preferred-width + 24px;
+                                accessible-role: button;
+                                accessible-label: root.restore-label + ": " + it.title;
+                                accessible-action-default => { root.restored(i); }
+                                restore := Text { text: root.restore-label; color: PlentyTheme.text-accent; font-weight: 700; font-size: 1.071rem; vertical-alignment: center; horizontal-alignment: center; accessible-role: none; }
+                                TouchArea { clicked => { root.restored(i); } }
+                            }
+                        }
+                    }
+                }
+                if root.items.length > 0: Card {
+                    Row { label: root.export-label; opens: false; clicked => { root.export(); } }
+                }
+                if root.items.length > 0: Card {
+                    Row { label: root.empty-label; danger: true; clicked => { root.empty(); } }
+                }
+            }
+        }
+    }
+}
+
+// One row of an Answers card (plenty_ui::tools::Answer): label, value ("—" when there's nothing yet), the main one.
+export struct AnswerRowData { label: string, value: string, main: bool }
+
+// A tool's Answers card (Calculator handover §5.6): a small label, then rows of label and value; the main answer bigger,
+// in the accent. Answers update as you type; tapping one copies it (the app copies and says so).
+export component AnswersCard inherits VerticalLayout {
+    in property <string> label: "Answers";
+    in property <string> copy-hint: "Tap to copy";
+    in property <[AnswerRowData]> rows;
+    callback copied(int);
+    spacing: 8px;
+    Text { text: root.label; color: PlentyTheme.quiet; font-size: 1.0rem; font-weight: 700; accessible-role: AccessibleRole.text; }
+    Card {
+        for r[i] in root.rows: Rectangle {
+            min-height: PlentyTheme.touch + 12px;
+            accessible-role: button;
+            accessible-label: r.label + ": " + r.value;
+            accessible-description: root.copy-hint;
+            accessible-action-default => { root.copied(i); }
+            if i > 0: Rectangle { y: 0; x: 16px; width: parent.width - 32px; height: 1px; background: PlentyTheme.quiet.with-alpha(0.25); }
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 10px;
+                padding-bottom: 10px;
+                spacing: 12px;
+                Text { text: r.label; color: PlentyTheme.quiet; font-size: 1.143rem; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: none; }
+                Text { text: r.value; color: r.main ? PlentyTheme.text-accent : PlentyTheme.text; font-size: r.main ? 1.857rem : 1.286rem; font-weight: 700; vertical-alignment: center; horizontal-alignment: right; accessible-role: none; }
+            }
+            TouchArea { clicked => { root.copied(i); } }
+        }
+    }
+}
+
+// One pinned thing (layout sheet page 2 item 7): its words, an optional icon (in the accent), what a screen reader
+// says when that's more than the words ("" for the words), and whether a tap does something.
+export struct PinnedItem { text: string, icon: image, has-icon: bool, spoken: string, tappable: bool }
+
+// One pinned thing's pill (PinnedItems draws it; the role is on the piece around it).
+component PinnedLook inherits Rectangle {
+    in property <PinnedItem> item;
+    in property <bool> pressed;
+    min-height: PlentyTheme.touch;
+    border-radius: min(self.height / 2, 24px * PlentyTheme.corner);
+    background: root.pressed ? PlentyTheme.card.mix(PlentyTheme.text, 0.85) : PlentyTheme.card;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        spacing: 10px;
+        if root.item.has-icon: Image { source: root.item.icon; colorize: PlentyTheme.text-accent; width: 22px; height: 22px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        Text { text: root.item.text; color: PlentyTheme.text; font-size: 1.071rem; vertical-alignment: center; wrap: word-wrap; accessible-role: none; }
+    }
+}
+
+// Pinned things on the plain background just under the top bar (Clock's "Next alarm in 7 h 30 min · Tue 6:00 am"),
+// one to a line, each a rounded pill as wide as its words. A tappable one is spoken as a button and calls
+// tapped(i) ("All alarms paused until 2 January. Tap to turn them back on."); the rest are read as text.
+export component PinnedItems inherits VerticalLayout {
+    in property <[PinnedItem]> items;
+    callback tapped(int);
+    spacing: 8px;
+    for p[i] in root.items: HorizontalLayout {
+        alignment: start;
+        if p.tappable: Rectangle {
+            accessible-role: button;
+            accessible-label: p.spoken != "" ? p.spoken : p.text;
+            accessible-action-default => { root.tapped(i); }
+            PinnedLook { item: p; pressed: pa.pressed; accessible-role: none; }
+            pa := TouchArea { clicked => { root.tapped(i); } }
+        }
+        if !p.tappable: Rectangle {
+            accessible-role: AccessibleRole.text;
+            accessible-label: p.spoken != "" ? p.spoken : p.text;
+            PinnedLook { item: p; accessible-role: none; }
+        }
+    }
+}
+
+// A group's small grey label over its cards, with the group's on/off switch on the right when has-switch ("Work
+// week · On"); without one it's only the label ("Not in a group"). Spoken as a switch: `spoken` is its name ("Work
+// week alarms") and the screen reader adds on or off. on-word and off-word are the words beside the switch.
+export component GroupLabel inherits VerticalLayout {
+    in property <string> label;
+    in property <bool> has-switch;
+    in-out property <bool> on;
+    in property <string> spoken: root.label;
+    in property <string> on-word: "On";
+    in property <string> off-word: "Off";
+    callback toggled(bool);
+    if !root.has-switch: SectionTitle { text: root.label; }
+    if root.has-switch: Rectangle {
+        min-height: PlentyTheme.touch;
+        accessible-role: switch;
+        accessible-label: root.spoken;
+        accessible-checkable: true;
+        accessible-checked: root.on;
+        accessible-action-default => { root.on = !root.on; root.toggled(root.on); }
+        HorizontalLayout {
+            spacing: 12px;
+            SectionTitle { text: root.label; vertical-alignment: center; horizontal-stretch: 1; accessible-role: none; }
+            Text { text: root.on ? root.on-word : root.off-word; color: PlentyTheme.quiet; font-size: 0.929rem; vertical-alignment: center; accessible-role: none; }
+            Switch { on <=> root.on; label: root.spoken; accessible-role: none; }
+        }
+        TouchArea { clicked => { root.on = !root.on; root.toggled(root.on); } }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Plenty To Do's pieces (Plenty Core 0.12.0, To Do handover §12): the arrangeable grid of cards, choice cards, and the
+// form screen with Save pinned at the bottom. Each is off until an app uses it.
+
+// One card in an ArrangeGrid (plenty_ui::arrange): a To Do list as a sticky note or a Planner card, and later a note,
+// a recipe or a card in Wallet. `coloured`: drawn in its own `colour` with `ink` words (a sticky note), else a plain
+// card with a faint edge. `rows`: the first few things on it, each after a small box (`round`: a circle). `progress`
+// 0 to 1 draws a bar in the accent (Planner); below 0, none. `badge`: a small pill at the bottom ("HA", "Shared").
+// `group`: cards only move among their own group (pinned ones first). `spoken`: what a screen reader says for the
+// whole card ("" for the title and count); `pin-spoken`: "Pin House" / "Unpin House" (plenty_ui::arrange::pin_words).
+export struct GridCard {
+    title: string,
+    count: string,
+    rows: [string],
+    more: string,
+    badge: string,
+    badge-colour: color,
+    badge-ink: color,
+    coloured: bool,
+    colour: color,
+    ink: color,
+    progress: float,
+    round: bool,
+    can-pin: bool,
+    pinned: bool,
+    pin-spoken: string,
+    selected: bool,
+    group: int,
+    spoken: string,
+}
+
+// How a GridCard looks: the card itself, without the selecting and dragging around it.
+component GridCardView inherits Rectangle {
+    in property <GridCard> data;
+    in property <bool> lifted;
+    callback pin-tapped();
+    property <color> ink: root.data.coloured ? root.data.ink : PlentyTheme.text;
+    property <color> soft: root.data.coloured ? root.data.ink.with-alpha(0.72) : PlentyTheme.quiet;
+    background: root.data.coloured ? root.data.colour : PlentyTheme.card;
+    border-radius: 16px * PlentyTheme.corner;
+    border-width: root.data.coloured ? 0px : 1px;
+    border-color: PlentyTheme.quiet.with-alpha(0.2);
+    drop-shadow-blur: root.lifted ? 16px : 0px;
+    drop-shadow-offset-y: root.lifted ? 6px : 0px;
+    drop-shadow-color: #00000080;
+    accessible-role: none;
+    VerticalLayout {
+        padding: 14px;
+        padding-right: root.data.can-pin ? 2px : 14px;
+        padding-top: root.data.can-pin ? 4px : 14px;
+        spacing: 4px;
+        HorizontalLayout {
+            spacing: 4px;
+            Text { text: root.data.title; color: root.ink; font-size: 1.357rem; font-weight: 700; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; accessible-role: none; }
+            if root.data.can-pin: IconButton {
+                icon: root.data.pinned ? @image-url("../icons/pin-filled.svg") : @image-url("../icons/pin.svg");
+                label: root.data.pin-spoken;
+                tint: root.ink;
+                clicked => { root.pin-tapped(); }
+            }
+        }
+        VerticalLayout {
+            padding-right: root.data.can-pin ? 12px : 0px;
+            spacing: 4px;
+            if root.data.count != "": Text { text: root.data.count; color: root.soft; font-size: 1.0rem; wrap: word-wrap; accessible-role: none; }
+            for r in root.data.rows: HorizontalLayout {
+                spacing: 10px;
+                Rectangle {
+                    width: 16px;
+                    height: 16px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: root.data.round ? 8px : 3px;
+                    border-width: 1.5px;
+                    border-color: root.soft;
+                }
+                Text { text: r; color: root.ink; font-size: 1.071rem; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; accessible-role: none; }
+            }
+            if root.data.more != "": Text { text: root.data.more; color: root.soft; font-size: 1.0rem; accessible-role: none; }
+            if root.data.progress >= 0: Rectangle {
+                height: 6px;
+                border-radius: 3px;
+                background: root.soft.with-alpha(0.25);
+                Rectangle { x: 0; width: parent.width * clamp(root.data.progress, 0, 1); height: parent.height; border-radius: 3px; background: PlentyTheme.accent; }
+            }
+            if root.data.badge != "": HorizontalLayout {
+                alignment: start;
+                padding-top: 6px;
+                Rectangle {
+                    border-radius: 11px;
+                    background: root.data.badge-colour;
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        padding-top: 2px;
+                        padding-bottom: 2px;
+                        Text { text: root.data.badge; color: root.data.badge-ink; font-size: 0.857rem; font-weight: 700; accessible-role: none; }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// A grid (or one column) of cards you arrange by hand (plenty_ui::arrange; To Do handover §5.5). A tap opens a card
+// (opened); hold one (held) and the app starts selecting with it; while `selecting`, taps add or take away (toggled),
+// every card jiggles gently (not with Less motion), and a card held and dragged moves: the others make room, and on
+// letting go moved(from, to) comes once (within the card's group only), for the app to move it with
+// plenty_ui::arrange and give back the cards. With `can-drag` off (the sort isn't Custom) a drag calls drag-refused()
+// instead, for the app's "Switch to Custom?" question. While one card is selected (`only-selected`), Move earlier and
+// Move later show above the cards, for Switch Access and screen readers (who also get them as the card's adjust
+// actions, and the hold as its expand action). `announce` ("Moved to 2 of 6") is said and shown in the hint's place.
+export component ArrangeGrid inherits Rectangle {
+    in property <[GridCard]> cards;
+    in property <int> columns: 2;
+    in property <bool> selecting;
+    in property <bool> can-drag: true;
+    // the line over the cards while selecting ("Drag a list to move it. Tap others to select them too.")
+    in property <string> hint;
+    in property <string> announce;
+    in property <int> only-selected: -1;
+    in property <string> earlier-label: "Move earlier";
+    in property <string> later-label: "Move later";
+    in property <string> selected-word: "Selected";
+    // room under the last card, so the main action never covers it
+    in property <length> bottom-space: 96px;
+    callback opened(int);
+    callback held(int);
+    callback toggled(int);
+    callback pin-tapped(int);
+    callback moved(int, int);
+    callback drag-refused();
+    property <int> cols: max(1, root.columns);
+    property <int> from: -1;
+    property <int> to: -1;
+    property <bool> dragging: root.from >= 0;
+    // the finger, in this grid's own coordinates, and where on the card it picked it up
+    property <length> px;
+    property <length> py;
+    property <length> gx;
+    property <length> gy;
+    property <length> cell-width: (root.width - 2 * PlentyTheme.gap) / root.cols;
+    // what each place shows while a card is dragged (plenty_ui::arrange::shown_from)
+    pure function shown-from(s: int) -> int {
+        if (!root.dragging || root.to < 0) { return s; }
+        if (s == root.to) { return root.from; }
+        if (root.from < root.to && s >= root.from && s < root.to) { return s + 1; }
+        if (root.from > root.to && s > root.to && s <= root.from) { return s - 1; }
+        return s;
+    }
+    pure function can-step(i: int, by: int) -> bool {
+        return i >= 0 && i + by >= 0 && i + by < root.cards.length && root.cards[i + by].group == root.cards[i].group;
+    }
+    function spoken(c: GridCard) -> string {
+        return c.spoken != "" ? c.spoken : (c.count != "" ? c.title + ", " + c.count : c.title);
+    }
+    function let-go() {
+        if (!root.dragging) { return; }
+        let f = root.from;
+        let t = root.to;
+        root.from = -1;
+        root.to = -1;
+        if (t >= 0 && t != f) { root.moved(f, t); }
+    }
+    accessible-role: list;
+    flick := Flickable {
+        interactive: !root.dragging;
+        content-height: body.preferred-height;
+        content-width: self.width;
+        body := VerticalLayout {
+            width: flick.width;
+            padding: PlentyTheme.gap - 6px;
+            padding-bottom: PlentyTheme.gap + root.bottom-space;
+            alignment: start;
+            if root.selecting && (root.announce != "" || root.hint != ""): Text {
+                text: root.announce != "" ? root.announce : root.hint;
+                color: PlentyTheme.quiet;
+                font-size: 1.071rem;
+                wrap: word-wrap;
+                accessible-role: AccessibleRole.text;
+                accessible-live-region: polite;
+            }
+            if root.selecting && root.only-selected >= 0: HorizontalLayout {
+                padding: 6px;
+                spacing: 12px;
+                alignment: start;
+                if root.can-step(root.only-selected, -1): Button { label: root.earlier-label; tonal: true; clicked => { root.moved(root.only-selected, root.only-selected - 1); } }
+                if root.can-step(root.only-selected, 1): Button { label: root.later-label; tonal: true; clicked => { root.moved(root.only-selected, root.only-selected + 1); } }
+            }
+            for r in ceil(root.cards.length / root.cols): HorizontalLayout {
+                for c in root.cols: cell := VerticalLayout {
+                    property <int> s: r * root.cols + c;
+                    horizontal-stretch: 1;
+                    alignment: start;
+                    width: root.cell-width;
+                    if cell.s < root.cards.length: slot := Rectangle {
+                        property <int> src: root.shown-from(cell.s);
+                        property <GridCard> card: root.cards[slot.src];
+                        property <bool> hole: root.dragging && cell.s == root.to;
+                        property <bool> was-held;
+                        property <length> ax: self.absolute-position.x - root.absolute-position.x;
+                        property <length> ay: self.absolute-position.y - root.absolute-position.y;
+                        property <bool> under: root.dragging && root.px >= slot.ax && root.px < slot.ax + self.width && root.py >= slot.ay && root.py < slot.ay + self.height;
+                        changed under => {
+                            if (slot.under && root.cards[cell.s].group == root.cards[root.from].group) { root.to = cell.s; }
+                        }
+                        height: view.preferred-height + 12px;
+                        accessible-role: button;
+                        accessible-label: root.spoken(slot.card);
+                        accessible-description: root.selecting && slot.card.selected ? root.selected-word : "";
+                        accessible-checkable: root.selecting;
+                        accessible-checked: slot.card.selected;
+                        accessible-action-default => { if (root.selecting) { root.toggled(cell.s); } else { root.opened(cell.s); } }
+                        accessible-action-expand => { root.held(cell.s); }
+                        accessible-action-increment => { if (root.selecting && root.can-step(cell.s, 1)) { root.moved(cell.s, cell.s + 1); } }
+                        accessible-action-decrement => { if (root.selecting && root.can-step(cell.s, -1)) { root.moved(cell.s, cell.s - 1); } }
+                        touch := TouchArea {
+                            pointer-event(e) => {
+                                if (e.kind == PointerEventKind.down) { slot.was-held = false; }
+                                if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { root.let-go(); }
+                            }
+                            moved => {
+                                if (root.dragging) {
+                                    root.px = slot.ax + self.mouse-x;
+                                    root.py = slot.ay + self.mouse-y;
+                                } else if (slot.was-held && (abs(self.mouse-x - self.pressed-x) > 8px || abs(self.mouse-y - self.pressed-y) > 8px)) {
+                                    if (root.can-drag) {
+                                        root.gx = self.pressed-x;
+                                        root.gy = self.pressed-y;
+                                        root.px = slot.ax + self.mouse-x;
+                                        root.py = slot.ay + self.mouse-y;
+                                        root.to = cell.s;
+                                        root.from = cell.s;
+                                    } else {
+                                        slot.was-held = false;
+                                        root.drag-refused();
+                                    }
+                                }
+                            }
+                            clicked => {
+                                if (slot.was-held) { slot.was-held = false; }
+                                else if (root.selecting) { root.toggled(cell.s); }
+                                else { root.opened(cell.s); }
+                            }
+                        }
+                        Timer {
+                            interval: root.selecting ? 350ms : 550ms;
+                            running: touch.pressed && !slot.was-held && !root.dragging;
+                            triggered => { slot.was-held = true; root.held(cell.s); }
+                        }
+                        if slot.hole: Rectangle {
+                            x: 6px;
+                            y: 6px;
+                            width: parent.width - 12px;
+                            height: parent.height - 12px;
+                            border-radius: 16px * PlentyTheme.corner;
+                            border-width: 2px;
+                            border-color: PlentyTheme.quiet.with-alpha(0.5);
+                        }
+                        if slot.card.selected && !slot.hole: Rectangle {
+                            x: 0;
+                            y: 0;
+                            width: parent.width;
+                            height: parent.height;
+                            border-radius: 16px * PlentyTheme.corner + 6px;
+                            border-width: 4px;
+                            border-color: PlentyTheme.text-accent;
+                        }
+                        view := GridCardView {
+                            x: 6px;
+                            y: 6px;
+                            width: parent.width - 12px;
+                            data: slot.card;
+                            opacity: slot.hole ? 0 : 1;
+                            transform-rotation: root.selecting && !root.dragging && !PlentyTheme.reduce-motion ? 0.8deg * sin(animation-tick() / 150ms * 180deg + mod(cell.s, 2) * 180deg) : 0deg;
+                            pin-tapped => { root.pin-tapped(slot.src); }
+                        }
+                        if slot.card.selected && !slot.hole: Rectangle {
+                            x: 0;
+                            y: 0;
+                            width: 28px;
+                            height: 28px;
+                            border-radius: 14px;
+                            background: PlentyTheme.accent;
+                            Image { source: @image-url("../icons/check.svg"); colorize: PlentyTheme.on-accent; width: 18px; height: 18px; accessible-role: none; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // near the top or bottom while dragging: the cards scroll under the finger
+    Timer {
+        interval: 16ms;
+        running: root.dragging && (root.py < 56px || root.py > root.height - 56px);
+        triggered => {
+            if (root.py < 56px) {
+                flick.content-y = min(0px, flick.content-y + 10px);
+            } else {
+                flick.content-y = max(min(0px, flick.height - flick.content-height), flick.content-y - 10px);
+            }
+        }
+    }
+    // the card being dragged, lifted, under the finger
+    if root.dragging: GridCardView {
+        x: root.px - root.gx + 6px;
+        y: root.py - root.gy + 6px;
+        width: root.cell-width - 12px;
+        data: root.cards[root.from];
+        lifted: true;
+    }
+}
+
+// ---- Plenty Core 0.33.0's pieces ----
+
+// Two columns on a tablet or sideways (Plenty Core 0.33.0; plenty_ui::list_detail): the list on the left and the
+// thing chosen on the right; one at a time on a phone held upright (the list, or the chosen thing, whose Back goes
+// back to the list). Put a ListPane and a DetailPane in it, each given `wide`, `showing` and `list-width` from it;
+// give ListDetail its size from where it sits (vertical-stretch in a layout).
+export component ListDetail inherits Rectangle {
+    // a thing is open (upright on a phone: it fills the screen)
+    in property <bool> showing;
+    // room for both: 600px across held sideways, or 840px across (plenty_ui::list_detail::wide). The panes place
+    // themselves (x and width), so this size never comes from what's in them
+    out property <bool> wide: root.width >= 840px || (root.width >= 600px && root.width > root.height);
+    out property <length> list-width: clamp(root.width * 0.38, 300px, 420px);
+    @children
+}
+
+// The list's side of a ListDetail.
+export component ListPane inherits Rectangle {
+    in property <bool> wide;
+    in property <bool> showing;
+    in property <length> list-width: 360px;
+    // the ListDetail's own size (a component can't read its parent's): `ld.width`, `ld.height`
+    in property <length> full-width;
+    in property <length> full-height;
+    out property <bool> shown: root.wide || !root.showing;
+    x: 0px;
+    y: 0px;
+    width: root.wide ? root.list-width : (root.showing ? 0px : root.full-width);
+    height: root.full-height;
+    clip: true;
+    visible: root.shown;
+    @children
+}
+
+// The chosen thing's side of a ListDetail: a thin line on its left beside the list; with nothing chosen yet, the
+// `empty` words ("Choose a note to see it here").
+export component DetailPane inherits Rectangle {
+    in property <bool> wide;
+    in property <bool> showing;
+    in property <length> list-width: 360px;
+    in property <string> empty;
+    // the ListDetail's own size: `ld.width`, `ld.height`
+    in property <length> full-width;
+    in property <length> full-height;
+    out property <bool> shown: root.wide || root.showing;
+    x: root.wide ? root.list-width : 0px;
+    y: 0px;
+    width: root.shown ? root.full-width - self.x : 0px;
+    height: root.full-height;
+    clip: true;
+    visible: root.shown;
+    background: PlentyTheme.page;
+    // the chosen thing (Slint's @children can't sit in an `if`: it's hidden instead while nothing is chosen)
+    VerticalLayout {
+        x: root.wide ? 1px : 0px;
+        width: parent.width - self.x;
+        height: parent.height;
+        visible: root.showing;
+        @children
+    }
+    if root.wide: Rectangle { x: 0px; width: 1px; height: parent.height; background: PlentyTheme.quiet.with-alpha(0.3); }
+    if !root.showing && root.empty != "": Text {
+        text: root.empty;
+        color: PlentyTheme.quiet;
+        font-size: 1.214rem;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        wrap: word-wrap;
+        width: parent.width - 48px;
+        x: 24px;
+        height: parent.height;
+        accessible-role: AccessibleRole.text;
+    }
+}
+
+// ---- Plenty Weather's pieces (branch weather-core), each off until an app uses it ----
+
+// One row of a ListPicker (plenty_ui::list_pick::Item): an icon, the name, a line, a picture and a value on the right;
+// the one showing outlined in the accent with a tick. `spoken` from Item::spoken.
+export struct ListPickItem { id: string, icon: image, has-icon: bool, name: string, line: string, value: string, picture: image, has-picture: bool, chosen: bool, spoken: string }
+
+// One way to add (Pick on a map, Enter coordinates…), a Row that opens something.
+export struct ListPickAction { id: string, icon: image, label: string }
+
+component ListPickRow inherits Rectangle {
+    in property <ListPickItem> item;
+    callback picked(string);
+    min-height: max(64px, row.preferred-height);
+    border-radius: PlentyTheme.card-corner;
+    background: area.pressed ? PlentyTheme.card.mix(PlentyTheme.text, 0.9) : PlentyTheme.card;
+    border-width: root.item.chosen ? 2px : 0px;
+    border-color: PlentyTheme.text-accent;
+    accessible-role: button;
+    accessible-label: root.item.spoken != "" ? root.item.spoken : root.item.name;
+    accessible-checkable: true;
+    accessible-checked: root.item.chosen;
+    accessible-action-default => { root.picked(root.item.id); }
+    row := HorizontalLayout {
+        padding: 16px;
+        spacing: 14px;
+        if root.item.has-icon: Image { source: root.item.icon; colorize: PlentyTheme.text-accent; width: 26px; height: 26px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: root.item.name; color: PlentyTheme.text; font-size: 1.214rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
+            if root.item.line != "": Text { text: root.item.line; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; accessible-role: none; }
+        }
+        if root.item.has-picture: Image { source: root.item.picture; width: 40px; height: 40px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        if root.item.value != "": Text { text: root.item.value; color: PlentyTheme.text; font-size: 1.214rem; font-weight: 700; vertical-alignment: center; accessible-role: none; }
+        if root.item.chosen: Image { source: @image-url("../icons/check.svg"); colorize: PlentyTheme.text-accent; width: 22px; height: 22px; y: (parent.height - self.height) / 2; accessible-role: none; }
+    }
+    area := TouchArea { clicked => { root.picked(root.item.id); } }
+}
+
+// A picker as a list, full screen from the title (Weather's Your places, handover §6.1; plenty_ui::list_pick): the top
+// bar with back and a search bar; while searching, the results to add (with `status`: "Searching…", "Nothing
+// found…"); the things to pick; an Add section of rows that open things; a footer link and a note. Tapping a row
+// picks it (the app shows it and closes the picker); Back changes nothing.
+export component ListPicker inherits Rectangle {
+    in property <string> title;
+    in property <string> search-hint;
+    in-out property <string> search;
+    in property <string> items-label;
+    in property <[ListPickItem]> items;
+    in property <string> results-label;
+    in property <[ListPickItem]> results;
+    in property <string> status;
+    in property <string> add-label;
+    in property <[ListPickAction]> adds;
+    in property <string> link;
+    in property <string> note;
+    callback go-back();
+    callback searched(string);
+    callback picked(string);
+    callback result-picked(string);
+    callback add(string);
+    callback link-tapped();
+    background: PlentyTheme.page;
+    VerticalLayout {
+        // the gesture bar's room, taken once here, outside the scroll: the list stops above the bar, so nothing sits
+        // under it (Wallet's Looks check on the small phone at large text, 17 Dec 2026)
+        padding-bottom: PlentyTheme.inset-bottom;
+        TopBar {
+            title: root.title;
+            back: true;
+            searchable: true;
+            search-hint: root.search-hint;
+            search <=> root.search;
+            go-back => { root.go-back(); }
+            searched(t) => { root.searched(t); }
+        }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                padding: PlentyTheme.gap;
+                padding-bottom: PlentyTheme.gap;
+                spacing: PlentyTheme.gap;
+                if root.search != "" && (root.results.length > 0 || root.status != ""): SectionTitle { text: root.results-label; color: PlentyTheme.text-accent; font-weight: 700; }
+                if root.search != "" && root.status != "": Text { text: root.status; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-live-region: polite; }
+                if root.search != "": VerticalLayout {
+                    spacing: PlentyTheme.gap;
+                    for r in root.results: ListPickRow { item: r; picked(id) => { root.result-picked(id); } }
+                }
+                if root.items.length > 0: SectionTitle { text: root.items-label; color: PlentyTheme.text-accent; font-weight: 700; }
+                for it in root.items: ListPickRow { item: it; picked(id) => { root.picked(id); } }
+                if root.adds.length > 0: SectionTitle { text: root.add-label; color: PlentyTheme.text-accent; font-weight: 700; }
+                if root.adds.length > 0: Card {
+                    for a in root.adds: Row { icon: a.icon; has-icon: true; label: a.label; opens: true; clicked => { root.add(a.id); } }
+                }
+                if root.link != "": Rectangle {
+                    min-height: PlentyTheme.touch;
+                    accessible-role: button;
+                    accessible-label: root.link;
+                    accessible-action-default => { root.link-tapped(); }
+                    Text { text: root.link; color: PlentyTheme.text-accent; font-size: 1.143rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; width: parent.width; accessible-role: none; }
+                    TouchArea { clicked => { root.link-tapped(); } }
+                }
+                if root.note != "": Text { text: root.note; color: PlentyTheme.quiet; font-size: 1.0rem; horizontal-alignment: center; wrap: word-wrap; }
+            }
+        }
+    }
+}
+
+// A Settings arrange row: name, short line, Move up, Move down, an optional switch, an optional remove.
+export component ArrangeRow inherits Rectangle {
+    in property <string> title;
+    in property <string> line;
+    in property <bool> can-up: true;
+    in property <bool> can-down: true;
+    in property <bool> has-switch;
+    in-out property <bool> on;
+    in property <bool> has-remove;
+    in property <string> up-label;
+    in property <string> down-label;
+    in property <string> remove-label;
+    callback up();
+    callback down();
+    callback toggled(bool);
+    callback removed();
+    min-height: 64px;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 8px;
+        spacing: 4px;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: root.title; color: PlentyTheme.text; font-size: 1.0rem; wrap: word-wrap; }
+            if root.line != "": Text { text: root.line; color: PlentyTheme.quiet; font-size: 0.857rem; wrap: word-wrap; }
+        }
+        IconButton { icon: @image-url("../icons/up.svg"); tint: root.can-up ? PlentyTheme.text-accent : PlentyTheme.quiet.with-alpha(0.4); label: root.up-label + ": " + root.title; y: (parent.height - self.height) / 2; clicked => { if (root.can-up) { root.up(); } } }
+        IconButton { icon: @image-url("../icons/down.svg"); tint: root.can-down ? PlentyTheme.text-accent : PlentyTheme.quiet.with-alpha(0.4); label: root.down-label + ": " + root.title; y: (parent.height - self.height) / 2; clicked => { if (root.can-down) { root.down(); } } }
+        if root.has-switch: Switch { on <=> root.on; label: root.title; y: (parent.height - self.height) / 2; toggled(v) => { root.toggled(v); } }
+        if root.has-remove: IconButton { icon: @image-url("../icons/close.svg"); tint: PlentyTheme.danger; label: root.remove-label + ": " + root.title; y: (parent.height - self.height) / 2; clicked => { root.removed(); } }
+    }
+}

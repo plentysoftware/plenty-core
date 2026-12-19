@@ -1,0 +1,475 @@
+// Menus and sheets: the menu, the chips menu, the grouped menu, the mode picker, the share sheet and the quick panel.
+// Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
+import { ScrollView } from "std-widgets.slint";
+import { PlentyTheme } from "theme.slint";
+import { IconButton, SwitchRow, Chip } from "basics.slint";
+import { TopBar, MoreChip } from "bars.slint";
+import { Dialog } from "feedback.slint";
+
+// One place in the share sheet, and one person (or Everyone) with their right: 0 off, 1 view, 2 edit.
+export struct SharePlace { title: string, info: string, on: bool, warn: bool }
+
+export struct SharePerson { name: string, sub: string, right: int, allow-off: bool }
+
+// Where it's kept and who sees it (the Kotlin ShareSheet): the places, then, for "Shared with family", Everyone and
+// each person with Off, View or Edit, and what the rights mean. Its rules and words are plenty_ui::share::Sheet; the
+// app sets main-label (Done) and cancel-label.
+export component ShareSheet inherits Dialog {
+    in property <[SharePlace]> places;
+    in property <string> family-note;
+    in property <[SharePerson]> people;
+    in property <string> rights-info;
+    in property <string> off-label;
+    in property <string> view-label;
+    in property <string> edit-label;
+    // Plenty Core branch `joey-core`: a fourth level, log only (right 3), shown only when it has words (Little Joey)
+    in property <string> log-label;
+    callback place-picked(int);
+    callback right-picked(int, int);
+    for p[i] in root.places: Rectangle {
+        border-radius: 16px * PlentyTheme.corner;
+        background: p.on ? PlentyTheme.card.mix(PlentyTheme.accent, 0.75) : PlentyTheme.card;
+        border-width: p.on ? 2px : 0px;
+        border-color: PlentyTheme.text-accent;
+        accessible-role: button;
+        accessible-label: p.title;
+        accessible-description: p.info;
+        accessible-checkable: true;
+        accessible-checked: p.on;
+        accessible-action-default => { root.place-picked(i); }
+        HorizontalLayout {
+            padding: 14px;
+            spacing: 12px;
+            Text { text: p.on ? "●" : "○"; color: p.on ? PlentyTheme.text-accent : PlentyTheme.quiet; font-size: 1.286rem; vertical-alignment: center; accessible-role: none; }
+            VerticalLayout {
+                Text { text: p.title; color: PlentyTheme.text; font-size: 1.143rem; font-weight: p.on ? 700 : 400; wrap: word-wrap; accessible-role: none; }
+                Text { text: p.info; color: p.warn ? PlentyTheme.danger : PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: none; }
+            }
+        }
+        TouchArea { clicked => { root.place-picked(i); } }
+    }
+    if root.family-note != "": Text { text: root.family-note; color: PlentyTheme.quiet; font-size: 0.964rem; wrap: word-wrap; }
+    for person[i] in root.people: HorizontalLayout {
+        spacing: 8px;
+        padding-top: 4px;
+        padding-bottom: 4px;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: person.name; color: PlentyTheme.text; font-size: 1.143rem; font-weight: 700; wrap: word-wrap; }
+            if person.sub != "": Text { text: person.sub; color: PlentyTheme.quiet; font-size: 0.893rem; wrap: word-wrap; }
+        }
+        // the chips keep their own height, centred on the name beside them
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            HorizontalLayout {
+                spacing: 8px;
+                if person.allow-off: Chip { label: root.off-label; spoken: person.name + ": " + root.off-label; chosen: person.right == 0; off-background: PlentyTheme.card.mix(PlentyTheme.accent, 0.75); off-text: PlentyTheme.text-accent; clicked => { root.right-picked(i, 0); } }
+                Chip { label: root.view-label; spoken: person.name + ": " + root.view-label; chosen: person.right == 1; off-background: PlentyTheme.card.mix(PlentyTheme.accent, 0.75); off-text: PlentyTheme.text-accent; clicked => { root.right-picked(i, 1); } }
+                if root.log-label != "": Chip { label: root.log-label; spoken: person.name + ": " + root.log-label; chosen: person.right == 3; off-background: PlentyTheme.card.mix(PlentyTheme.accent, 0.75); off-text: PlentyTheme.text-accent; clicked => { root.right-picked(i, 3); } }
+                Chip { label: root.edit-label; spoken: person.name + ": " + root.edit-label; chosen: person.right == 2; off-background: PlentyTheme.card.mix(PlentyTheme.accent, 0.75); off-text: PlentyTheme.text-accent; clicked => { root.right-picked(i, 2); } }
+            }
+        }
+    }
+    if root.people.length > 0: Rectangle {
+        border-radius: 14px * PlentyTheme.corner;
+        background: PlentyTheme.card.mix(PlentyTheme.accent, 0.75);
+        HorizontalLayout {
+            padding: 12px;
+            spacing: 10px;
+            Text { text: "ⓘ"; color: PlentyTheme.text-accent; font-weight: 700; font-size: 1.143rem; accessible-role: none; }
+            Text { text: root.rights-info; color: PlentyTheme.text; font-size: 0.929rem; wrap: word-wrap; }
+        }
+    }
+}
+
+// One row of a ⋮ menu (the Kotlin PlentyListItem): its name, a line under it, a tick, red for the dangerous one.
+export struct MenuItem { title: string, line: string, ticked: bool, danger: bool }
+
+// The ⋮ menu (the Kotlin PlentyMenu.show): a rounded card in the card colour under the top bar's ⋮ button (or above
+// the + with at-action), with the
+// page's text colour, following every Make it yours choice. Tapping a row closes the menu, then picked(i) runs it; a
+// tap outside (or Back, through the app's depth) closes it.
+export component PlentyMenu inherits Rectangle {
+    in property <[MenuItem]> items;
+    // Plenty Core branch `recipes-core`: the menu opens above the + at the bottom right (MainAction), not under the
+    // top bar's ⋮ (Plenty Recipes' Books: New book, Scan a cookbook, Import a PDF book)
+    in property <bool> at-action;
+    callback picked(int);
+    callback closed();
+    // the scrim catches a tap outside
+    TouchArea { clicked => { root.closed(); } }
+    card := Rectangle {
+        x: root.width - self.width - (root.at-action ? 16px : 8px);
+        y: root.at-action ? root.height - self.height - PlentyTheme.inset-bottom - 16px - 64px - 12px : PlentyTheme.inset-top + 56px;
+        width: min(root.width - 32px, 280px);
+        height: rows.preferred-height;
+        background: PlentyTheme.card;
+        border-radius: 16px * PlentyTheme.corner;
+        drop-shadow-blur: 12px;
+        drop-shadow-color: #00000060;
+        // a tap on the card's edge isn't a tap outside
+        TouchArea { }
+        rows := VerticalLayout {
+            padding-top: 6px;
+            padding-bottom: 6px;
+            for item[i] in root.items: Rectangle {
+                min-height: PlentyTheme.touch;
+                accessible-role: button;
+                accessible-label: item.title;
+                accessible-description: item.line;
+                accessible-checkable: item.ticked;
+                accessible-checked: item.ticked;
+                accessible-action-default => { root.closed(); root.picked(i); }
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    padding-top: 10px;
+                    padding-bottom: 10px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        Text { text: item.title; color: item.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.143rem; wrap: word-wrap; accessible-role: none; }
+                        if item.line != "": Text { text: item.line; color: PlentyTheme.quiet; font-size: 0.893rem; wrap: word-wrap; accessible-role: none; }
+                    }
+                    if item.ticked: Image { source: @image-url("../icons/check.svg"); colorize: PlentyTheme.text-accent; width: 22px; height: 22px; y: (parent.height - self.height) / 2; accessible-role: none; }
+                }
+                TouchArea { clicked => { root.closed(); root.picked(i); } }
+            }
+        }
+    }
+}
+
+// The mode picker's pieces (plenty_ui::picker): a recent chip, a tile, and a line (a group's label, or a row of two).
+export struct PickerChip { id: string, name: string }
+
+// `detail`: a second, quieter line under the name ("Canberra · 5 plants", Plants' homes; "" for none)
+export struct PickerTile { id: string, name: string, icon: image, on: bool, detail: string }
+
+export struct PickerLine { label: string, left: PickerTile, right: PickerTile, two: bool }
+
+component PickerTileView inherits Rectangle {
+    in property <PickerTile> tile;
+    callback picked(string);
+    // every tile half the row, whatever its words (they wrap instead)
+    horizontal-stretch: 1;
+    min-width: 0px;
+    preferred-width: 0px;
+    min-height: max(PlentyTheme.touch + 8px, row.preferred-height);
+    border-radius: 16px * PlentyTheme.corner;
+    background: PlentyTheme.card;
+    border-width: root.tile.on ? 2px : 0px;
+    border-color: PlentyTheme.text-accent;
+    accessible-role: button;
+    accessible-label: root.tile.detail == "" ? root.tile.name : root.tile.name + ", " + root.tile.detail;
+    accessible-checkable: true;
+    accessible-checked: root.tile.on;
+    accessible-action-default => { root.picked(root.tile.id); }
+    row := HorizontalLayout {
+        padding: 14px;
+        spacing: 12px;
+        Image { source: root.tile.icon; colorize: PlentyTheme.text-accent; width: 24px; height: 24px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        if root.tile.detail == "": Text { text: root.tile.name; color: PlentyTheme.text; font-size: 1.143rem; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; accessible-role: none; }
+        if root.tile.detail != "": VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text { text: root.tile.name; color: PlentyTheme.text; font-size: 1.143rem; wrap: word-wrap; accessible-role: none; }
+            Text { text: root.tile.detail; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: none; }
+        }
+        if root.tile.on: Image { source: @image-url("../icons/check.svg"); colorize: PlentyTheme.text-accent; width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
+    }
+    TouchArea { clicked => { root.picked(root.tile.id); } }
+}
+
+// "Switch to" (Calculator handover §5.3), for any app that switches from its title: the top bar with its search bar,
+// up to three recent ones, then the groups, two tiles to a row, the one on screen outlined with a tick. Tapping one
+// picks it (the app opens it and closes the picker); Back changes nothing.
+export component ModePicker inherits Rectangle {
+    in property <string> title: "Switch to";
+    in property <string> search-hint;
+    in property <string> recent-label: "Recent";
+    in property <string> nothing-label;
+    in-out property <string> search;
+    in property <[PickerChip]> recent;
+    in property <[PickerLine]> lines;
+    in property <bool> nothing;
+    // a row under the tiles that opens a page (Plants' "Homes and spots · Add, rename or change homes"; "" for none)
+    in property <string> footer-title;
+    in property <string> footer-line;
+    callback go-back();
+    callback searched(string);
+    callback picked(string);
+    callback footer();
+    background: PlentyTheme.page;
+    VerticalLayout {
+        // the gesture bar's room, taken once here, outside the scroll: the list stops above the bar, so nothing sits
+        // under it (Wallet's Looks check on the small phone at large text, 17 Dec 2026)
+        padding-bottom: PlentyTheme.inset-bottom;
+        TopBar {
+            title: root.title;
+            back: true;
+            searchable: true;
+            search-hint: root.search-hint;
+            search <=> root.search;
+            go-back => { root.go-back(); }
+            searched(t) => { root.searched(t); }
+        }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                padding: PlentyTheme.gap;
+                padding-bottom: PlentyTheme.gap;
+                spacing: PlentyTheme.gap;
+                if root.recent.length > 0: Text { text: root.recent-label; color: PlentyTheme.quiet; font-size: 1.0rem; font-weight: 700; }
+                if root.recent.length > 0: HorizontalLayout {
+                    alignment: start;
+                    spacing: 8px;
+                    for c in root.recent: Chip { label: c.name; chosen: false; clicked => { root.picked(c.id); } }
+                }
+                for l in root.lines: VerticalLayout {
+                    if l.label != "": Text { text: l.label; color: PlentyTheme.quiet; font-size: 1.0rem; font-weight: 700; accessible-role: AccessibleRole.text; }
+                    if l.label == "": HorizontalLayout {
+                        spacing: PlentyTheme.gap;
+                        PickerTileView { tile: l.left; picked(id) => { root.picked(id); } }
+                        if l.two: PickerTileView { tile: l.right; picked(id) => { root.picked(id); } }
+                        if !l.two: Rectangle { horizontal-stretch: 1; min-width: 0px; preferred-width: 0px; }
+                    }
+                }
+                if root.nothing: Text { text: root.nothing-label; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; }
+                if root.footer-title != "": Rectangle {
+                    min-height: max(PlentyTheme.touch + 8px, foot.preferred-height);
+                    border-radius: 16px * PlentyTheme.corner;
+                    background: PlentyTheme.card;
+                    accessible-role: button;
+                    accessible-label: root.footer-line == "" ? root.footer-title : root.footer-title + ", " + root.footer-line;
+                    accessible-action-default => { root.footer(); }
+                    foot := HorizontalLayout {
+                        padding: 14px;
+                        spacing: 12px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 2px;
+                            Text { text: root.footer-title; color: PlentyTheme.text; font-size: 1.143rem; wrap: word-wrap; accessible-role: none; }
+                            if root.footer-line != "": Text { text: root.footer-line; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: none; }
+                        }
+                        Image { source: @image-url("../icons/chevron.svg"); colorize: PlentyTheme.quiet; width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
+                    }
+                    TouchArea { clicked => { root.footer(); } }
+                }
+            }
+        }
+    }
+}
+
+// A menu in groups (Plenty Notes' ⋮ in a note; Sort by and Show as with ticks): PlentyMenu's look, with a group's
+// label above its first row ("" for none) and a line between groups. picked(i) is the row's place in items.
+export struct GroupedItem { group: string, first: bool, title: string, line: string, ticked: bool, danger: bool }
+
+export component GroupedMenu inherits Rectangle {
+    in property <[GroupedItem]> items;
+    callback picked(int);
+    callback closed();
+    TouchArea { clicked => { root.closed(); } }
+    card := Rectangle {
+        x: root.width - self.width - 8px;
+        y: PlentyTheme.inset-top + 56px;
+        width: min(root.width - 32px, 300px);
+        height: min(rows.preferred-height, root.height - self.y - 16px);
+        background: PlentyTheme.card;
+        border-radius: 16px * PlentyTheme.corner;
+        drop-shadow-blur: 12px;
+        drop-shadow-color: #00000060;
+        TouchArea { }
+        Flickable {
+            content-height: rows.preferred-height;
+            rows := VerticalLayout {
+                padding-top: 6px;
+                padding-bottom: 6px;
+                for item[i] in root.items: VerticalLayout {
+                    if item.first && i > 0: Rectangle { height: 1px; background: PlentyTheme.quiet; opacity: 0.3; accessible-role: none; }
+                    if item.first && item.group != "": HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        Text {
+                            text: item.group;
+                            color: PlentyTheme.quiet;
+                            font-size: 0.893rem;
+                            font-weight: 700;
+                            height: 32px;
+                            vertical-alignment: center;
+                            accessible-role: AccessibleRole.text;
+                        }
+                    }
+                    Rectangle {
+                        min-height: PlentyTheme.touch;
+                        accessible-role: button;
+                        accessible-label: item.title;
+                        accessible-description: item.line;
+                        accessible-checkable: item.ticked;
+                        accessible-checked: item.ticked;
+                        accessible-action-default => { root.closed(); root.picked(i); }
+                        HorizontalLayout {
+                            padding-left: 16px;
+                            padding-right: 16px;
+                            padding-top: 10px;
+                            padding-bottom: 10px;
+                            spacing: 12px;
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 1;
+                                Text { text: item.title; color: item.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.143rem; wrap: word-wrap; accessible-role: none; }
+                                if item.line != "": Text { text: item.line; color: PlentyTheme.quiet; font-size: 0.893rem; wrap: word-wrap; accessible-role: none; }
+                            }
+                            if item.ticked: Image { source: @image-url("../icons/check.svg"); colorize: PlentyTheme.text-accent; width: 22px; height: 22px; y: (parent.height - self.height) / 2; accessible-role: none; }
+                        }
+                        TouchArea { clicked => { root.closed(); root.picked(i); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// One row of the quick panel (plenty_ui::quick): kind 0 chips (label, chips, chosen), 1 a switch (label, line, on,
+// locked).
+export struct QuickRowData { kind: int, label: string, line: string, chips: [string], chosen: int, on: bool, locked: bool }
+
+// The quick panel (camera-core; Plenty Camera's Quick settings): rises from the bottom over the screen, at most two
+// thirds of it, its rows scrolling; ✕, Back (the app's depth) or a tap above it closes it.
+export component QuickPanel inherits Rectangle {
+    in property <string> title;
+    in property <[QuickRowData]> rows;
+    in property <string> link;
+    in property <string> close-label: "Close";
+    callback chip(int, int);
+    callback switched(int);
+    callback link-tapped();
+    callback closed();
+    background: #00000066;
+    TouchArea { clicked => { root.closed(); } }
+    sheet := Rectangle {
+        property <length> most: (root.height - PlentyTheme.inset-top) * 2 / 3;
+        width: root.width;
+        height: min(self.most, body.preferred-height + head.preferred-height + PlentyTheme.inset-bottom + 16px);
+        y: root.height - self.height;
+        background: PlentyTheme.card;
+        border-top-left-radius: 24px * PlentyTheme.corner;
+        border-top-right-radius: 24px * PlentyTheme.corner;
+        TouchArea { }
+        VerticalLayout {
+            padding-bottom: PlentyTheme.inset-bottom + 8px;
+            head := HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 8px;
+                padding-top: 8px;
+                Text { text: root.title; color: PlentyTheme.text; font-size: 1.429rem; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; accessible-role: AccessibleRole.text; }
+                IconButton { icon: @image-url("../icons/close.svg"); label: root.close-label; tint: PlentyTheme.text; clicked => { root.closed(); } }
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                body := VerticalLayout {
+                    padding-left: 20px;
+                    padding-right: 20px;
+                    spacing: 14px;
+                    for r[ri] in root.rows: VerticalLayout {
+                        spacing: 8px;
+                        if r.kind == 0: Text { text: r.label; color: PlentyTheme.quiet; font-size: 0.929rem; font-weight: 600; accessible-role: AccessibleRole.text; }
+                        if r.kind == 0: HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            for c[ci] in r.chips: Chip { label: c; chosen: ci == r.chosen; clicked => { root.chip(ri, ci); } }
+                        }
+                        if r.kind == 1: SwitchRow { label: r.label; line: r.line; on: r.on; toggled => { if (!r.locked) { root.switched(ri); } } }
+                    }
+                    if root.link != "": Text {
+                        text: root.link;
+                        color: PlentyTheme.text-accent;
+                        font-size: 1.071rem;
+                        font-weight: 700;
+                        min-height: PlentyTheme.touch;
+                        vertical-alignment: center;
+                        accessible-role: AccessibleRole.button;
+                        accessible-label: root.link;
+                        accessible-action-default => { root.link-tapped(); }
+                        TouchArea { clicked => { root.link-tapped(); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Other's menu: a card under the bar with sections, each row the item's name (tap: look once) and a 48dp star (tap:
+// star or unstar), and a footer line. The rest of the screen dims; a tap outside or Back closes it.
+export component ChipsMenu inherits Rectangle {
+    in property <[MoreChip]> items;
+    in property <string> footer;
+    in property <length> top: PlentyTheme.inset-top + 160px;
+    in property <string> star-word: "Star";
+    in property <string> unstar-word: "Unstar";
+    callback look(string);
+    callback star(string);
+    callback closed();
+    background: #00000080;
+    TouchArea { clicked => { root.closed(); } }
+    card := Rectangle {
+        x: 16px;
+        y: root.top;
+        width: min(root.width - 32px, 340px);
+        height: min(root.height - root.top - 16px, rows.preferred-height);
+        background: PlentyTheme.card;
+        border-radius: 16px * PlentyTheme.corner;
+        drop-shadow-blur: 12px;
+        drop-shadow-color: #00000060;
+        TouchArea { }
+        Flickable {
+            viewport-height: rows.preferred-height;
+            rows := VerticalLayout {
+                padding: 8px;
+                for item[i] in root.items: VerticalLayout {
+                    if i == 0 || root.items[i - 1].section != item.section: Text {
+                        text: item.section;
+                        color: PlentyTheme.quiet;
+                        font-size: 0.929rem;
+                        accessible-role: AccessibleRole.text;
+                        height: 32px;
+                        vertical-alignment: bottom;
+                        x: 12px;
+                    }
+                    HorizontalLayout {
+                        min-height: PlentyTheme.touch;
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            accessible-role: button;
+                            accessible-label: item.label;
+                            accessible-action-default => { root.closed(); root.look(item.id); }
+                            HorizontalLayout {
+                                padding-left: 12px;
+                                spacing: 8px;
+                                if item.bolt: Image { source: @image-url("../icons/bolt.svg"); colorize: PlentyTheme.text-accent; width: 18px; height: 18px; y: (parent.height - self.height) / 2; accessible-role: none; }
+                                Text { text: item.label; color: PlentyTheme.text; font-size: 1.143rem; vertical-alignment: center; accessible-role: none; }
+                            }
+                            TouchArea { clicked => { root.closed(); root.look(item.id); } }
+                        }
+                        Rectangle {
+                            width: max(48px, PlentyTheme.touch);
+                            accessible-role: button;
+                            accessible-label: (item.starred ? root.unstar-word : root.star-word) + " " + item.label;
+                            accessible-checkable: true;
+                            accessible-checked: item.starred;
+                            accessible-action-default => { root.star(item.id); }
+                            Image { source: item.starred ? @image-url("../icons/star-filled.svg") : @image-url("../icons/star.svg"); colorize: item.starred ? PlentyTheme.text-accent : PlentyTheme.quiet; width: 24px; height: 24px; accessible-role: none; }
+                            TouchArea { clicked => { root.star(item.id); } }
+                        }
+                    }
+                }
+                if root.footer != "": Text { text: root.footer; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            }
+        }
+    }
+}
