@@ -1,6 +1,6 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyBusy, LoadingBar, Spinner, Icon, Field, Tile, TileGrid, CardList, ListRow, BarKind, TopAction, Menu, MenuPlace, PlentyMenuHost, PlentyBackdrop, PlentyWindow, MiniPlayer, SeekBar, PlayerControls, Pill, SliderRow, ArrangeRow, TilePalette, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, Waveform, PlayerCard, RoundButton, LineChart, QuickPanel, QuickRowData, ActionCard, PlentyJoin, JoinStart, ChoiceDialog, ListDetail, ListPane, DetailPane, HelpScreen, HelpItem, FeedbackScreen } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyBusy, LoadingBar, Spinner, Icon, Field, PullToRefresh, Tile, TileGrid, CardList, ListRow, BarKind, TopAction, Menu, MenuPlace, PlentyMenuHost, PlentyBackdrop, PlentyWindow, MiniPlayer, SeekBar, PlayerControls, Pill, SliderRow, ArrangeRow, TilePalette, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, Waveform, PlayerCard, RoundButton, LineChart, QuickPanel, QuickRowData, ActionCard, PlentyJoin, JoinStart, ChoiceDialog, ListDetail, ListPane, DetailPane, HelpScreen, HelpItem, FeedbackScreen } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
 // Plenty Calendar's pieces (branch calendar-core), compiled here so a mistake in them shows in Check
 import { MonthGrid, TimeGrid, YearGrid, EventCard, ActionBar, CalDay, CalChip, CalHead, CalBlock, CalAllDay, CalMonth, CalEvent } from "@plenty/calendar.slint";
@@ -705,6 +705,7 @@ export component SampleWindow inherits PlentyWindow {
                             Row { label: "Tiles"; line: "One size, icons centred"; opens: true; clicked => { root.c4-said = "Tap something to try it."; root.screen = 39; } }
                             Row { label: "Lists"; line: "Even gaps, rows that grow, the + never on a row"; opens: true; clicked => { root.c4-said = "Tap something to try it."; root.screen = 40; } }
                             Row { label: "Search"; line: "The ×, the cursor, and a way back from nothing"; opens: true; clicked => { root.c4-said = "Tap something to try it."; root.screen = 41; } }
+                            Row { label: "Pull to refresh"; line: "No white corners, a spinner while it checks"; opens: true; clicked => { root.c4-said = "Pull the list down to check again."; root.screen = 42; } }
                         }
                     }
                 }
@@ -938,6 +939,32 @@ export component SampleWindow inherits PlentyWindow {
                     TextBox { label: "Name"; hint: "Type a name"; text <=> root.c4-box; }
                     Field { hint: "A title typed in place"; text <=> root.c4-field; }
                     EmptyScreen { line: "Nothing here yet"; button: "Add something"; add => { root.c4-said = "Add"; } }
+                }
+            }
+        }
+    }
+    // pull to refresh (plan 2.6): the band opens in the bar's colour under the bar's curved corners; the spinner
+    // shows for two seconds while it "checks"
+    if root.screen == 42: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar {
+                title: "Pull to refresh";
+                back: true;
+                go-back => { root.screen = 35; root.take-back-focus(); }
+                actions: [{ kind: BarKind.refresh, id: "refresh", label: "Check now", busy: root.c4-checking }];
+                action(id) => { root.c4-tapped("refresh"); }
+            }
+            PullToRefresh {
+                vertical-stretch: 1;
+                checking: root.c4-checking;
+                at-top: pulled-list.at-top;
+                refresh => { root.c4-tapped("refresh"); }
+                pulled-list := CardList {
+                    Text { text: root.c4-said; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-live-region: polite; }
+                    ListRow { title: "Today's first made-up story"; line: "Checked 6 min ago"; }
+                    ListRow { title: "A story with a very long headline that wraps onto two or three lines on a small phone"; line: "Made-up news"; }
+                    ListRow { title: "Story 1234567890123456789"; }
                 }
             }
         }

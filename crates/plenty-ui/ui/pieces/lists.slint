@@ -819,7 +819,9 @@ export component TileGrid inherits Rectangle {
 // dragged (plan 2.7).
 export component CardList inherits Rectangle {
     in property <bool> has-main-action;
-    ScrollView {
+    // scrolled to the top (for PullToRefresh's at-top)
+    out property <bool> at-top: scroll.viewport-y >= 0px;
+    scroll := ScrollView {
         x: 0px;
         y: 0px;
         width: root.width;

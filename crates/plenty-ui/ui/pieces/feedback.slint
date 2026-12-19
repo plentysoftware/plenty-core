@@ -664,3 +664,63 @@ export component LoadingBar inherits Rectangle {
         }
     }
 }
+
+// Pull to refresh (Plenty Core 0.34.0, plan 2.6; Declan: "pull-to-refresh bars with no white corners, and a spinner
+// while checking"). Put one scroller in it (a CardList, a ScrollView, a ListView) and give at-top from it (CardList's
+// at-top, or `list.viewport-y >= 0px`). Pulled down at the top, a band in the bar's colour opens under the top bar,
+// its corners filled so the bar's curve sits on bar colour, never the page's; past 72px "Release to check", and
+// letting go calls refresh(). While `checking`, the band stays open with a Spinner. Off with Accessibility's No
+// swiping (the app keeps its refresh button in the top bar for that, and for screen readers).
+export component PullToRefresh inherits Rectangle {
+    in property <bool> checking;
+    in property <bool> at-top: true;
+    in property <bool> enabled: true;
+    in property <string> pull-line: "Pull to check again";
+    in property <string> release-line: "Release to check";
+    callback refresh();
+    property <length> reach: 72px;
+    property <length> pulled: pull.swiping ? clamp(pull.current-position.y - pull.pressed-position.y, 0px, 120px) : 0px;
+    property <bool> ready: root.pulled >= root.reach;
+    property <length> band: root.checking ? 56px : min(root.pulled, 96px);
+    pull := SwipeGestureHandler {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        enabled: root.enabled && !PlentyTheme.no-swiping && root.at-top && !root.checking;
+        handle-swipe-down: true;
+        swiped => {
+            if (self.current-position.y - self.pressed-position.y >= root.reach) { root.refresh(); }
+        }
+        @children
+    }
+    if root.band > 0px: Rectangle {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.band;
+        background: PlentyTheme.bar;
+        border-bottom-left-radius: PlentyTheme.bar-corner;
+        border-bottom-right-radius: PlentyTheme.bar-corner;
+        accessible-role: AccessibleRole.text;
+        accessible-label: root.checking ? PlentyBusy.spoken : root.ready ? root.release-line : root.pull-line;
+        accessible-live-region: polite;
+        // the top bar's corners, which curve above this band: filled in the bar's colour while it's open
+        Rectangle { x: 0px; y: -PlentyTheme.bar-corner; width: PlentyTheme.bar-corner; height: PlentyTheme.bar-corner; background: PlentyTheme.bar; accessible-role: none; }
+        Rectangle { x: parent.width - PlentyTheme.bar-corner; y: -PlentyTheme.bar-corner; width: PlentyTheme.bar-corner; height: PlentyTheme.bar-corner; background: PlentyTheme.bar; accessible-role: none; }
+        if root.checking: Spinner { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; colour: PlentyTheme.on-bar; }
+        if !root.checking: Text {
+            x: 16px;
+            width: parent.width - 32px;
+            height: parent.height;
+            text: root.ready ? root.release-line : root.pull-line;
+            color: PlentyTheme.on-bar;
+            opacity: min(1, root.pulled / root.reach);
+            font-size: 0.929rem;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+    }
+}
