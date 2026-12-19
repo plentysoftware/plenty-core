@@ -55,6 +55,23 @@ mod android {
         })
     }
 
+    /// Colours the map's water, parks and roads over the style's own (Plenty Core 0.34.0, FIND-05):
+    /// `plenty_ui::pins::map_colours(dark)` gives the family's rules ("" for the style's own colours). Kept for every
+    /// style loaded after, so call it before or after [`open`].
+    pub fn recolour(phone: &Phone, rules: &str) -> Result<(), String> {
+        phone.with_screen("the map's colours couldn't change", |env, a| {
+            let cls = class(env, a, MAP)?;
+            let r = env.new_string(rules)?;
+            env.call_static_method(
+                &cls,
+                "recolour",
+                "(Landroid/app/Activity;Ljava/lang/String;)V",
+                &[JValue::Object(a), JValue::Object(&r)],
+            )?;
+            Ok(())
+        })
+    }
+
     /// Where the map goes on screen, in pixels.
     pub fn place(phone: &Phone, x: i32, y: i32, w: i32, h: i32) -> Result<(), String> {
         call(
