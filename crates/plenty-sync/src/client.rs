@@ -1087,8 +1087,9 @@ impl Client {
         Ok(o)
     }
 
-    /// Whether the server's last hello listed `feature` (`backups-person`, `sync-report`).
-    pub fn has_feature(&self, feature: &str) -> bool {
+    /// Whether the server's last hello listed `feature` (`backups-person`, `sync-report`), without asking it again
+    /// (`Client::has_feature` asks now).
+    pub fn heard_feature(&self, feature: &str) -> bool {
         self.get(k::FEATURES)
             .is_some_and(|f| f.split(',').any(|x| x == feature))
     }

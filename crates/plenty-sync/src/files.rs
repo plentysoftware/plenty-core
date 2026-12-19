@@ -419,6 +419,30 @@ impl Client {
     }
 }
 
+/// One backup copy kept on Plenty Connect ([`Client::backups`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServerBackup {
+    /// The server's id for it.
+    pub id: String,
+    /// The device that sent it, by its name on the server.
+    pub device: String,
+    /// When it was made (ms).
+    pub when: i64,
+    /// Its size in bytes.
+    pub size: u64,
+    /// It came from this install.
+    pub this_device: bool,
+}
+
+/// A backup id is letters, digits, `_` and `-` only (never a path).
+fn backup_id_ok(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 100
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
 impl Client {
     /// Keeps one of this phone's backup files on the server (Settings › Backups' copy on Plenty Connect; the Kotlin
     /// `PlentyBackups`): with `any_size` (the server lists `backup-any-size`) it goes as a file of any size and is
@@ -467,6 +491,61 @@ impl Client {
         Ok(())
     }
 
+    /// The person's own backup copies of this app kept on Plenty Connect, from any of their devices, removed ones
+    /// included, newest first (Plenty Core 0.34.0, plan 1.8; the server's `backups-person`, Plenty Connect 0.35.0).
+    /// Empty when the server's last hello didn't list `backups-person` (then Bring in hides "From Plenty Connect").
+    /// Copies stay sealed with the person's backup password; only the phone opens them.
+    pub fn backups(&self) -> Result<Vec<ServerBackup>, SyncError> {
+        if !self.heard_feature("backups-person") {
+            return Ok(Vec::new());
+        }
+        let path = format!(
+            "/api/v1/backups?app={}",
+            crate::link::form_encode(self.app())
+        );
+        let a = self.call("GET", &path, None)?;
+        let list = a
+            .get("backups")
+            .or_else(|| a.get("items"))
+            .unwrap_or(&a)
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        let mut out: Vec<ServerBackup> = list
+            .iter()
+            .filter_map(|b| {
+                let text = |k: &str| b.get(k).and_then(Value::as_str).map(str::to_string);
+                let num = |k: &str| b.get(k).and_then(Value::as_i64);
+                Some(ServerBackup {
+                    id: text("id").filter(|i| backup_id_ok(i))?,
+                    device: text("device")
+                        .or_else(|| text("deviceName"))
+                        .unwrap_or_default(),
+                    when: num("when").or_else(|| num("created")).unwrap_or(0),
+                    size: b.get("size").and_then(Value::as_u64).unwrap_or(0),
+                    this_device: b.get("thisDevice").and_then(Value::as_bool) == Some(true),
+                })
+            })
+            .collect();
+        out.sort_by(|a, b| b.when.cmp(&a.when));
+        Ok(out)
+    }
+
+    /// One backup copy from [`Client::backups`], written to `to` as the server keeps it (sealed), through the
+    /// encrypted link. Returns its size.
+    pub fn fetch_backup(&self, id: &str, to: &mut dyn Write) -> Result<u64, SyncError> {
+        if !backup_id_ok(id) {
+            return Err(SyncError::new(
+                "address",
+                "That backup copy's name couldn't be read.",
+            ));
+        }
+        let bytes = self.download(&format!("/api/v1/backups/{id}"))?;
+        to.write_all(&bytes)
+            .map_err(|e| SyncError::store(format!("the copy couldn't be saved: {e}")))?;
+        Ok(u64::try_from(bytes.len()).unwrap_or(u64::MAX))
+    }
+
     /// Whether the server listed a feature in its last hello (`backup-any-size`): asks it now.
     pub fn has_feature(&self, feature: &str) -> bool {
         self.hello()
@@ -477,5 +556,45 @@ impl Client {
                     .map(|a| a.iter().any(|f| f.as_str() == Some(feature)))
             })
             .unwrap_or(false)
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+mod backup_tests {
+    use super::*;
+    use crate::fake::{client, FakeServer, TestClock};
+    use std::sync::atomic::Ordering;
+    use std::sync::Arc;
+
+    #[test]
+    fn a_backup_from_another_device_of_yours_comes_back() {
+        let server = FakeServer::new("Declan");
+        let old = client(&server, "notes", "pixel", Arc::new(TestClock::default()));
+        old.join(&server.invite(), "Old phone", None).unwrap();
+        let old_id = old.device_id().unwrap();
+        let other = client(&server, "weather", "pixel", Arc::new(TestClock::default()));
+        other.join(&server.invite(), "Old phone", None).unwrap();
+        server.keep_backup(&old_id, "notes", b"sealed notes");
+        server.keep_backup(&other.device_id().unwrap(), "weather", b"sealed weather");
+        server.remove(&old_id, false);
+        let new = client(&server, "notes", "tablet", Arc::new(TestClock::default()));
+        new.join(&server.invite(), "Tablet", None).unwrap();
+        // the server without backups-person: nothing listed, the row stays hidden
+        new.hello().unwrap();
+        assert!(new.backups().unwrap().is_empty());
+        server.backups_person.store(true, Ordering::SeqCst);
+        new.hello().unwrap();
+        let list = new.backups().unwrap();
+        // only this app's, from the old (removed) phone
+        assert_eq!(list.len(), 1, "{list:?}");
+        assert!(!list[0].this_device);
+        let mut got = Vec::new();
+        assert_eq!(new.fetch_backup(&list[0].id, &mut got).unwrap(), 12);
+        assert_eq!(got, b"sealed notes");
+        assert_eq!(
+            new.fetch_backup("../x", &mut got).unwrap_err().code,
+            "address"
+        );
     }
 }
