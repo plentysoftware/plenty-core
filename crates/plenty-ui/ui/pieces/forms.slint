@@ -356,7 +356,10 @@ export component PlentySlider inherits Rectangle {
         root.put(root.value + by * root.nudge-by);
         root.released(root.value);
     }
+    // the touch size exactly, never stretched by the layout it's in (GAL-05: Gallery's edit sliders grew tall)
     min-height: PlentyTheme.touch;
+    height: PlentyTheme.touch;
+    vertical-stretch: 0;
     accessible-role: slider;
     accessible-label: root.label;
     accessible-value: root.value-text != "" ? root.value-text : round(root.value * 100) / 100;

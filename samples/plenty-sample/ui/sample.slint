@@ -1,6 +1,6 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyBusy, LoadingBar, Spinner, BarKind, TopAction, Menu, MenuPlace, PlentyMenuHost, PlentyBackdrop, PlentyWindow, MiniPlayer, SeekBar, PlayerControls, Pill, SliderRow, ArrangeRow, TilePalette, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, Waveform, PlayerCard, RoundButton, LineChart, QuickPanel, QuickRowData, ActionCard, PlentyJoin, JoinStart, ChoiceDialog, ListDetail, ListPane, DetailPane, HelpScreen, HelpItem, FeedbackScreen } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyBusy, LoadingBar, Spinner, Icon, Tile, TileGrid, CardList, ListRow, BarKind, TopAction, Menu, MenuPlace, PlentyMenuHost, PlentyBackdrop, PlentyWindow, MiniPlayer, SeekBar, PlayerControls, Pill, SliderRow, ArrangeRow, TilePalette, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, Waveform, PlayerCard, RoundButton, LineChart, QuickPanel, QuickRowData, ActionCard, PlentyJoin, JoinStart, ChoiceDialog, ListDetail, ListPane, DetailPane, HelpScreen, HelpItem, FeedbackScreen } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
 // Plenty Calendar's pieces (branch calendar-core), compiled here so a mistake in them shows in Check
 import { MonthGrid, TimeGrid, YearGrid, EventCard, ActionBar, CalDay, CalChip, CalHead, CalBlock, CalAllDay, CalMonth, CalEvent } from "@plenty/calendar.slint";
@@ -702,6 +702,8 @@ export component SampleWindow inherits PlentyWindow {
                             Row { label: "Busy"; line: "The loading bar and the spinner"; opens: true; clicked => { root.c4-said = "Tap something to try it."; root.screen = 36; } }
                             Row { label: "Menus"; line: "Centred with the blur, or from the ⋮ tapped"; opens: true; clicked => { root.c4-said = "Tap something to try it."; root.screen = 37; } }
                             Row { label: "Top bar"; line: "Actions in the family order"; opens: true; clicked => { root.c4-said = "Tap something to try it."; root.screen = 38; } }
+                            Row { label: "Tiles"; line: "One size, icons centred"; opens: true; clicked => { root.c4-said = "Tap something to try it."; root.screen = 39; } }
+                            Row { label: "Lists"; line: "Even gaps, rows that grow, the + never on a row"; opens: true; clicked => { root.c4-said = "Tap something to try it."; root.screen = 40; } }
                         }
                     }
                 }
@@ -837,6 +839,63 @@ export component SampleWindow inherits PlentyWindow {
                     }
                 }
             }
+        }
+    }
+    // tiles (plan 2.3): one very long title, one on two lines, a badge, one with no icon; every tile one size
+    if root.screen == 39: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar { title: "Tiles"; back: true; go-back => { root.screen = 35; root.take-back-focus(); } }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    padding: PlentyTheme.page-pad;
+                    spacing: PlentyTheme.gap;
+                    Text { text: root.c4-said; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-live-region: polite; }
+                    TileGrid {
+                        tiles: [
+                            { id: "photos", title: "Photos", line: "1,234 files", icon: @image-url("../../../crates/plenty-ui/ui/icons/camera.svg"), has-icon: true },
+                            { id: "documents", title: "Documents and other papers kept for a very long time", line: "12 files", icon: @image-url("../../../crates/plenty-ui/ui/icons/file.svg"), has-icon: true },
+                            { id: "music", title: "Music and podcasts", line: "1234567890123456789 bytes", icon: @image-url("../../../crates/plenty-ui/ui/icons/music.svg"), has-icon: true, badge: "New" },
+                            { id: "downloads", title: "Downloads", line: "3 files", icon: @image-url("../../../crates/plenty-ui/ui/icons/download.svg"), has-icon: true, badge: "3" },
+                            { id: "other", title: "Everything else", line: "No icon" },
+                        ];
+                        tapped(id) => { root.c4-said = "Tile: " + id; }
+                    }
+                    SectionTitle { text: "Icons, each centred in its box"; }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: PlentyTheme.gap;
+                        Icon { source: @image-url("../../../crates/plenty-ui/ui/icons/share.svg"); }
+                        Icon { source: @image-url("../../../crates/plenty-ui/ui/icons/search.svg"); colour: PlentyTheme.text-accent; }
+                        Icon { source: @image-url("../../../crates/plenty-ui/ui/icons/plenty-software.svg"); own-colours: true; }
+                    }
+                }
+            }
+        }
+    }
+    // lists (plan 2.3): cards with even gaps, a row with a very long name, one with a long number, a calendar's
+    // coloured square with its tick, a row's own ⋮, and the + whose foot keeps the last row clear
+    if root.screen == 40: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar { title: "Lists"; back: true; go-back => { root.screen = 35; root.take-back-focus(); } }
+            CardList {
+                vertical-stretch: 1;
+                has-main-action: true;
+                Text { text: root.c4-said; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-live-region: polite; }
+                ListRow { title: "Family"; line: "Shared with 4 people"; has-square: true; square: #2FBF71; ink: #000000; ticked: root.c4-filtered; has-more: true; tapped => { root.c4-filtered = !root.c4-filtered; } more(x, y) => { root.c4-ax = x; root.c4-ay = y; root.c4-menu = 2; } }
+                ListRow { title: "A calendar with a very long name that has to wrap onto a second line on a small phone"; line: "On this phone only"; has-square: true; square: #7C3AED; ticked: true; has-more: true; more(x, y) => { root.c4-ax = x; root.c4-ay = y; root.c4-menu = 2; } }
+                ListRow { title: "Card number"; value: "1234 5678 9012 3456 789"; has-icon: true; icon: @image-url("../../../crates/plenty-ui/ui/icons/money.svg"); tapped => { root.c4-said = "Card number"; } }
+                ListRow { title: "Groceries"; line: "Due tomorrow"; has-icon: true; icon: @image-url("../../../crates/plenty-ui/ui/icons/basket.svg"); tapped => { root.c4-said = "Groceries"; } }
+                ListRow { title: "Holiday"; tapped => { root.c4-said = "Holiday"; } }
+                ListRow { title: "The last row, clear of the +"; tapped => { root.c4-said = "The last row"; } }
+            }
+        }
+        ActionAndMessage {
+            action-label: "Add a calendar";
+            action => { root.c4-said = "Add"; }
         }
     }
     if root.screen == 25: Rectangle {

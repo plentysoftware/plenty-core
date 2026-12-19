@@ -62,6 +62,38 @@ export component TapToType inherits SwipeGestureHandler {
     handle-swipe-down: true;
 }
 
+// The one way to show an icon (Plenty Core 0.34.0, plan 2.3): a fixed box (icon-box, 40px) with the icon exactly in
+// its middle, tinted (`colour`), or in its own colours (`own-colours`: the Plenty Software logo, another app's icon)
+// at 30px. Hidden from screen readers: the piece it's in says what it is.
+export component Icon inherits Rectangle {
+    in property <image> source;
+    in property <length> size: PlentyTheme.icon;
+    in property <color> colour: PlentyTheme.text;
+    in property <bool> own-colours;
+    width: PlentyTheme.icon-box;
+    height: PlentyTheme.icon-box;
+    accessible-role: none;
+    if !root.own-colours: Image {
+        source: root.source;
+        colorize: root.colour;
+        width: root.size;
+        height: root.size;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        image-fit: contain;
+        accessible-role: none;
+    }
+    if root.own-colours: Image {
+        source: root.source;
+        width: 30px;
+        height: 30px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        image-fit: contain;
+        accessible-role: none;
+    }
+}
+
 // A rounded card on the page.
 export component Card inherits Rectangle {
     background: PlentyTheme.card;
@@ -101,9 +133,15 @@ export component Row inherits Rectangle {
         padding-top: 8px * PlentyTheme.space;
         padding-bottom: 8px * PlentyTheme.space;
         spacing: 12px;
-        if root.has-icon && !root.icon-own-colours: Image { source: root.icon; colorize: PlentyTheme.text-accent; width: 24px; height: 24px; y: (parent.height - self.height) / 2; accessible-role: none; }
-        // another app's own icon (Plenty Connect's list of the apps on the phone): its colours, a little bigger
-        if root.has-icon && root.icon-own-colours: Image { source: root.icon; width: 36px; height: 36px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        // one 36px column for the icon, centred in it, whatever kind it is (Plenty Core 0.34.0, CORE-23: the Plenty
+        // Software logo at the foot of Settings sat out of line with the icons above it): a tinted icon 24px, an icon
+        // in its own colours (another app's, the logo) 30px
+        if root.has-icon: Rectangle {
+            width: 36px;
+            accessible-role: none;
+            if !root.icon-own-colours: Image { source: root.icon; colorize: PlentyTheme.text-accent; width: 24px; height: 24px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+            if root.icon-own-colours: Image { source: root.icon; width: 30px; height: 30px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+        }
         if root.initial != "": Rectangle {
             width: 36px;
             height: 36px;

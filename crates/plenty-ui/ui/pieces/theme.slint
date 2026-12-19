@@ -30,6 +30,16 @@ export global PlentyTheme {
     out property <length> bar-corner: 24px * corner;
     out property <length> card-corner: 20px * corner;
     out property <length> gap: 12px * space;
+    // the spacing scale (Plenty Core 0.34.0, plan 2.3): every gap in Core and the apps is one of these, never a
+    // number typed by hand. gap-small between rows and cards that belong together, gap between cards, gap-large
+    // between groups; page-pad round a page's content; icon and icon-box an icon and the box it's centred in; foot
+    // the room under a list's last row, so the round + (MainAction, 64px, 16px from the edge) never covers it
+    out property <length> gap-small: 6px * space;
+    out property <length> gap-large: 20px * space;
+    out property <length> page-pad: 16px;
+    out property <length> icon: 24px;
+    out property <length> icon-box: 40px;
+    out property <length> foot: 64px + 16px + 8px + inset-bottom;
     out property <int> weight: bold ? 700 : 400;
 }
 

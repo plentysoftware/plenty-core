@@ -61,6 +61,7 @@ pub mod shared;
 pub mod tabs;
 pub mod tags;
 pub mod theme;
+pub mod tiles;
 pub mod things;
 pub mod tools;
 pub mod topbar;
