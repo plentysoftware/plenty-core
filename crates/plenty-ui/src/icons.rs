@@ -357,3 +357,390 @@ mod tests {
         );
     }
 }
+
+/// Every icon sits inside its box with room round it, and in its middle (Plenty Core 0.34.0, plan 2.9; Declan: "the
+/// Share icon looks odd", "several icons aren't centred; check them all"). Read without an SVG library: the icons use
+/// only `path`, `circle` and `rect`, in `g` groups, with no transforms; curves and arcs are followed point by point.
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic
+)]
+mod fit {
+    /// Icons meant to reach their box's edge, each with its reason.
+    const ALLOWED: &[(&str, &str)] = &[
+        (
+            "plenty-software",
+            "the logo in its own colours fills its own box; Icon and Row draw it at 30px",
+        ),
+        (
+            "my-location",
+            "the crosshair's four ticks run to the box's edge, as Android's own Go to my location",
+        ),
+        (
+            "thing-storm",
+            "a cloud as wide as the box over its lightning; a tenth of a pixel past the margin, centred",
+        ),
+    ];
+
+    fn attr(tag: &str, name: &str) -> Option<String> {
+        let key = format!(" {name}=\"");
+        let at = tag.find(&key)? + key.len();
+        let rest = &tag[at..];
+        Some(rest[..rest.find('"')?].to_string())
+    }
+
+    fn num(s: &str) -> f64 {
+        s.trim().parse().unwrap_or(0.0)
+    }
+
+    // the path's numbers and command letters, in order
+    fn tokens(d: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        let chars: Vec<char> = d.chars().collect();
+        let mut i = 0;
+        while i < chars.len() {
+            let c = chars[i];
+            if c.is_ascii_alphabetic() && c != 'e' && c != 'E' {
+                out.push(c.to_string());
+                i += 1;
+            } else if c.is_ascii_digit() || c == '-' || c == '+' || c == '.' {
+                let mut s = String::new();
+                let mut dot = false;
+                if c == '-' || c == '+' {
+                    s.push(c);
+                    i += 1;
+                }
+                while i < chars.len() {
+                    let d = chars[i];
+                    if d.is_ascii_digit() {
+                        s.push(d);
+                    } else if d == '.' && !dot {
+                        dot = true;
+                        s.push(d);
+                    } else if (d == 'e' || d == 'E') && !s.is_empty() {
+                        s.push(d);
+                        if i + 1 < chars.len() && (chars[i + 1] == '-' || chars[i + 1] == '+') {
+                            i += 1;
+                            s.push(chars[i]);
+                        }
+                    } else {
+                        break;
+                    }
+                    i += 1;
+                }
+                out.push(s);
+            } else {
+                i += 1;
+            }
+        }
+        out
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn arc(
+        (x1, y1): (f64, f64),
+        rx: f64,
+        ry: f64,
+        phi: f64,
+        large: bool,
+        sweep: bool,
+        (x2, y2): (f64, f64),
+        pts: &mut Vec<(f64, f64)>,
+    ) {
+        let (mut rx, mut ry) = (rx.abs(), ry.abs());
+        if rx == 0.0 || ry == 0.0 {
+            pts.push((x2, y2));
+            return;
+        }
+        let p = phi.to_radians();
+        let (c, s) = (p.cos(), p.sin());
+        let (dx, dy) = ((x1 - x2) / 2.0, (y1 - y2) / 2.0);
+        let (xp, yp) = (c * dx + s * dy, -s * dx + c * dy);
+        let lam = xp * xp / (rx * rx) + yp * yp / (ry * ry);
+        if lam > 1.0 {
+            rx *= lam.sqrt();
+            ry *= lam.sqrt();
+        }
+        let num = rx * rx * ry * ry - rx * rx * yp * yp - ry * ry * xp * xp;
+        let den = rx * rx * yp * yp + ry * ry * xp * xp;
+        let mut co = if den != 0.0 {
+            (num / den).max(0.0).sqrt()
+        } else {
+            0.0
+        };
+        if large == sweep {
+            co = -co;
+        }
+        let (cxp, cyp) = (co * rx * yp / ry, -co * ry * xp / rx);
+        let (cx, cy) = (
+            c * cxp - s * cyp + (x1 + x2) / 2.0,
+            s * cxp + c * cyp + (y1 + y2) / 2.0,
+        );
+        let ang = |ux: f64, uy: f64, vx: f64, vy: f64| (ux * vy - uy * vx).atan2(ux * vx + uy * vy);
+        let t1 = ang(1.0, 0.0, (xp - cxp) / rx, (yp - cyp) / ry);
+        let mut dt = ang(
+            (xp - cxp) / rx,
+            (yp - cyp) / ry,
+            (-xp - cxp) / rx,
+            (-yp - cyp) / ry,
+        );
+        if !sweep && dt > 0.0 {
+            dt -= std::f64::consts::TAU;
+        }
+        if sweep && dt < 0.0 {
+            dt += std::f64::consts::TAU;
+        }
+        for i in 0..=48 {
+            let t = t1 + dt * f64::from(i) / 48.0;
+            let (ex, ey) = (rx * t.cos(), ry * t.sin());
+            pts.push((c * ex - s * ey + cx, s * ex + c * ey + cy));
+        }
+    }
+
+    fn path(d: &str) -> Vec<(f64, f64)> {
+        let t = tokens(d);
+        let mut pts = Vec::new();
+        let (mut x, mut y, mut sx, mut sy) = (0.0, 0.0, 0.0, 0.0);
+        let mut cmd = ' ';
+        let mut i = 0;
+        let is_cmd = |s: &str| s.chars().next().is_some_and(|c| c.is_ascii_alphabetic());
+        while i < t.len() {
+            if is_cmd(&t[i]) {
+                cmd = t[i].chars().next().unwrap();
+                i += 1;
+            }
+            let rel = cmd.is_ascii_lowercase();
+            let up = cmd.to_ascii_uppercase();
+            if up == 'Z' {
+                x = sx;
+                y = sy;
+                pts.push((x, y));
+                // numbers after a close are skipped (none of Core's icons has any)
+                cmd = ' ';
+                continue;
+            }
+            let mut next = || {
+                let v = t.get(i).map(|s| num(s)).unwrap_or(0.0);
+                i += 1;
+                v
+            };
+            let pair =
+                |nx: f64, ny: f64, x: f64, y: f64| if rel { (x + nx, y + ny) } else { (nx, ny) };
+            match up {
+                'M' | 'L' => {
+                    let (nx, ny) = (next(), next());
+                    (x, y) = pair(nx, ny, x, y);
+                    if up == 'M' {
+                        (sx, sy) = (x, y);
+                        cmd = if rel { 'l' } else { 'L' };
+                    }
+                    pts.push((x, y));
+                }
+                'H' => {
+                    let nx = next();
+                    x = if rel { x + nx } else { nx };
+                    pts.push((x, y));
+                }
+                'V' => {
+                    let ny = next();
+                    y = if rel { y + ny } else { ny };
+                    pts.push((x, y));
+                }
+                'C' | 'S' | 'Q' | 'T' => {
+                    let k = match up {
+                        'C' => 3,
+                        'S' | 'Q' => 2,
+                        _ => 1,
+                    };
+                    let mut ps = Vec::new();
+                    for _ in 0..k {
+                        let (px, py) = (next(), next());
+                        ps.push(pair(px, py, x, y));
+                    }
+                    let mut ctrl = vec![(x, y)];
+                    if up == 'S' || up == 'T' {
+                        ctrl.push((x, y));
+                    }
+                    ctrl.extend(ps);
+                    for j in 0..=32 {
+                        let u = f64::from(j) / 32.0;
+                        let a = 1.0 - u;
+                        let p = if ctrl.len() == 4 {
+                            let w = [a * a * a, 3.0 * a * a * u, 3.0 * a * u * u, u * u * u];
+                            (0..4).fold((0.0, 0.0), |s, n| {
+                                (s.0 + w[n] * ctrl[n].0, s.1 + w[n] * ctrl[n].1)
+                            })
+                        } else {
+                            let w = [a * a, 2.0 * a * u, u * u];
+                            (0..3).fold((0.0, 0.0), |s, n| {
+                                (s.0 + w[n] * ctrl[n].0, s.1 + w[n] * ctrl[n].1)
+                            })
+                        };
+                        pts.push(p);
+                    }
+                    (x, y) = *ctrl.last().unwrap();
+                }
+                'A' => {
+                    let (rx, ry, phi, large, sweep) = (next(), next(), next(), next(), next());
+                    let (nx, ny) = (next(), next());
+                    let to = pair(nx, ny, x, y);
+                    arc(
+                        (x, y),
+                        rx,
+                        ry,
+                        phi,
+                        large != 0.0,
+                        sweep != 0.0,
+                        to,
+                        &mut pts,
+                    );
+                    (x, y) = to;
+                }
+                _ => i += 1,
+            }
+        }
+        pts
+    }
+
+    // the view box, and the drawn area (strokes included): left, top, right, bottom
+    fn bounds(svg: &str) -> ([f64; 4], [f64; 4]) {
+        let open = &svg[svg.find("<svg").unwrap()..];
+        let open = &open[..open.find('>').unwrap()];
+        let vb: Vec<f64> = attr(open, "viewBox")
+            .unwrap_or_else(|| "0 0 24 24".into())
+            .split_whitespace()
+            .map(num)
+            .collect();
+        // the drawing attributes in force: the svg's, then each open g's
+        let paint = |tag: &str, under: &[(Option<String>, Option<String>)]| {
+            let mut stroke = attr(open, "stroke");
+            let mut width = attr(open, "stroke-width");
+            for (s, w) in under {
+                stroke = s.clone().or(stroke);
+                width = w.clone().or(width);
+            }
+            stroke = attr(tag, "stroke").or(stroke);
+            width = attr(tag, "stroke-width").or(width);
+            match stroke.as_deref() {
+                None | Some("none") => 0.0,
+                Some(_) => width.map_or(1.0, |w| num(&w)) / 2.0,
+            }
+        };
+        let mut groups: Vec<(Option<String>, Option<String>)> = Vec::new();
+        let mut b = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+        let mut rest = &svg[svg.find("<svg").unwrap() + 4..];
+        while let Some(at) = rest.find('<') {
+            let end = at + rest[at..].find('>').unwrap();
+            let tag = &rest[at..=end];
+            rest = &rest[end + 1..];
+            if tag.starts_with("</g") {
+                groups.pop();
+                continue;
+            }
+            let name: String = tag[1..]
+                .chars()
+                .take_while(|c| c.is_ascii_alphabetic())
+                .collect();
+            if name == "g" {
+                if !tag.ends_with("/>") {
+                    groups.push((attr(tag, "stroke"), attr(tag, "stroke-width")));
+                }
+                continue;
+            }
+            let pts = match name.as_str() {
+                "path" => path(&attr(tag, "d").unwrap()),
+                "circle" => {
+                    let (cx, cy, r) = (
+                        num(&attr(tag, "cx").unwrap()),
+                        num(&attr(tag, "cy").unwrap()),
+                        num(&attr(tag, "r").unwrap()),
+                    );
+                    vec![(cx - r, cy - r), (cx + r, cy + r)]
+                }
+                "rect" => {
+                    let x = attr(tag, "x").map_or(0.0, |v| num(&v));
+                    let y = attr(tag, "y").map_or(0.0, |v| num(&v));
+                    let (w, h) = (
+                        num(&attr(tag, "width").unwrap()),
+                        num(&attr(tag, "height").unwrap()),
+                    );
+                    vec![(x, y), (x + w, y + h)]
+                }
+                _ => continue,
+            };
+            let sw = paint(tag, &groups);
+            for (x, y) in pts {
+                b = [
+                    b[0].min(x - sw),
+                    b[1].min(y - sw),
+                    b[2].max(x + sw),
+                    b[3].max(y + sw),
+                ];
+            }
+        }
+        ([vb[0], vb[1], vb[2], vb[3]], b)
+    }
+
+    #[test]
+    fn icons_fit() {
+        let mut problems = Vec::new();
+        for (name, bytes) in super::ICONS {
+            let svg = std::str::from_utf8(bytes).unwrap();
+            let (vb, b) = bounds(svg);
+            let k = vb[2] / 24.0;
+            let mut said = Vec::new();
+            if b[0] < vb[0] + k - 1e-3
+                || b[1] < vb[1] + k - 1e-3
+                || b[2] > vb[0] + vb[2] - k + 1e-3
+                || b[3] > vb[1] + vb[3] - k + 1e-3
+            {
+                said.push(format!(
+                    "within 1px of its edge ({:.2} {:.2} {:.2} {:.2})",
+                    b[0], b[1], b[2], b[3]
+                ));
+            }
+            let (cx, cy) = (
+                (b[0] + b[2]) / 2.0 - vb[0] - vb[2] / 2.0,
+                (b[1] + b[3]) / 2.0 - vb[1] - vb[3] / 2.0,
+            );
+            if cx.abs() > 1.5 * k || cy.abs() > 1.5 * k {
+                said.push(format!("off centre by {:.2}, {:.2}", cx / k, cy / k));
+            }
+            let allowed = ALLOWED.iter().any(|(n, _)| n == name);
+            if !said.is_empty() && !allowed {
+                problems.push(format!("{name}: {}", said.join("; ")));
+            }
+        }
+        assert!(problems.is_empty(), "{}", problems.join("\n"));
+    }
+
+    #[test]
+    fn the_allowed_ones_are_icons_and_say_why() {
+        for (name, why) in ALLOWED {
+            assert!(super::svg(name).is_some(), "{name}");
+            assert!(why.len() > 20, "{name}");
+        }
+    }
+
+    #[test]
+    fn the_reader_follows_arcs_and_curves() {
+        // a circle drawn as two arcs round (12, 12)
+        let pts = path("M12,4a8,8 0 1 1 0,16a8,8 0 1 1 0,-16z");
+        let (x0, x1) = pts
+            .iter()
+            .fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p.0), b.max(p.0)));
+        assert!(
+            (x0 - 4.0).abs() < 0.05 && (x1 - 20.0).abs() < 0.05,
+            "{x0} {x1}"
+        );
+        // numbers run together, as minified icons write them
+        assert_eq!(tokens("m13 12-3 5h4l-3 5").len(), 10);
+        assert_eq!(tokens(".6-2.2z"), [".6", "-2.2", "z"]);
+        let ([.., w, _], b) = bounds(include_str!("../ui/icons/share.svg"));
+        assert_eq!(w, 24.0);
+        assert!(b[0] >= 1.0 && b[2] <= 23.0);
+    }
+}

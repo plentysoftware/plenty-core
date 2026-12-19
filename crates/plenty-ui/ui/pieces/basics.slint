@@ -304,6 +304,10 @@ export component Button inherits Rectangle {
     property <color> tint: PlentyTheme.card.mix(PlentyTheme.accent, 0.75);
     callback clicked;
     min-height: PlentyTheme.touch;
+    // never stretched taller by the layout it's in (Plenty Core 0.34.0, plan 2.9; CORE-14, FIND-07: setup screens'
+    // buttons grew to fill the page): the touch size and 16px more at most, unless its words need more (large text)
+    vertical-stretch: 0;
+    max-height: max(PlentyTheme.touch + 16px, lay.preferred-height);
     min-width: root.icon-only ? PlentyTheme.touch : 96px;
     border-radius: self.height / 2;
     background: main ? (area.pressed ? PlentyTheme.accent.darker(0.15) : PlentyTheme.accent) : tonal ? (area.pressed ? root.tint.mix(PlentyTheme.text, 0.85) : root.tint) : (area.pressed ? #80808030 : transparent);
@@ -312,7 +316,7 @@ export component Button inherits Rectangle {
     accessible-role: button;
     accessible-label: root.busy ? root.label + ", " + PlentyBusy.spoken : root.label;
     accessible-action-default => { if (!root.busy) { root.clicked(); } }
-    HorizontalLayout {
+    lay := HorizontalLayout {
         padding-left: 20px;
         padding-right: 20px;
         spacing: 8px;

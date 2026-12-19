@@ -50,3 +50,13 @@ the Plenty icon set (STATUS, Open questions).
 | `food`, `baby`, `car`, `money`, `work`, `travel`, `game`, `music`, `film`, `shopping`, `tools` | Folder icons (with `folder`, `home`, `book`, `heart`, `star`): `plenty_ui::tags::FOLDER_ICONS` | The handover's set of folder icons (§12.1 #7), for any app with folders |
 | `code-scan.svg` | Scanning a code: Plenty Code Scanner's Scan tab and tile, Camera's Scan | Plenty Code Scanner handover §12.1 item 9 (branch `codes-core`): scanner corners with the scan line |
 | `bolt.svg`, `my-location.svg` | Charging (a chip's bolt, `ChipsWithMore`), Go to my location (the shared map) | Plenty Refuel (handover §5.1, §5.2), branch `refuel-core`; Find uses the map's too |
+
+## Plenty Core 0.34.0: every icon fits its box
+
+`icons_fit` (a test in `crates/plenty-ui/src/icons.rs`) reads every icon here: what it draws, strokes included, stays at
+least 1 px inside its box and within 1.5 px of its middle. Its short allow-list says why each exception is meant
+(the Plenty Software logo, the crosshair of `my-location`, the cloud of `thing-storm`). Redrawn for it (Declan, 19 Dec:
+"the Share icon looks odd; several icons aren't centred"): `share.svg` (three dots, 2.5 round, with the lines meeting
+them; the old dots sat 3 px off their lines and past the box), `tools.svg` (moved 1.9 px right and 1.1 px up, into the
+middle) and `flash-photo.svg` (moved 0.5 px left, inside the margin).
+

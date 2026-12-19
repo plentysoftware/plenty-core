@@ -31,6 +31,8 @@ component FirstOpenButtons inherits VerticalLayout {
     callback link-pressed();
     callback footer-pressed();
     spacing: 16px;
+    // the buttons at their own height from the top of their room, never stretched (plan 2.9: CORE-14, FIND-07)
+    alignment: start;
     Button { label: root.main; main: true; busy: root.main-busy; clicked => { root.main-pressed(); } }
     if root.second != "": Button { label: root.second; clicked => { root.second-pressed(); } }
     if root.third != "": Button { label: root.third; icon: @image-url("../icons/plenty-connect.svg"); has-icon: true; clicked => { root.third-pressed(); } }
