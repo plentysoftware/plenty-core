@@ -13,6 +13,7 @@ pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub mod action_card;
 pub mod actions;
+pub mod add_to_calendar;
 pub mod arrange;
 pub mod band;
 pub mod bin;

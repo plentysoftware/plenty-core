@@ -65,6 +65,34 @@ public final class PlentyOpenWith {
         return out.toString();
     }
 
+    /**
+     * A new all-day event on another app's own new-event screen (Add to calendar, when the person chose that app):
+     * its title, notes and day (month 1 to 12), and the reminder's minutes before as {@code plenty_remind_minutes}
+     * (-1 for none) for a Plenty app that reads it. False when that app can't.
+     */
+    public static boolean newEvent(Activity a, String pkg, String title, String notes, int year, int month, int day, int remind) {
+        try {
+            java.util.Calendar start = java.util.Calendar.getInstance();
+            start.clear();
+            start.set(year, month - 1, day);
+            long begin = start.getTimeInMillis();
+            start.add(java.util.Calendar.DAY_OF_MONTH, 1);
+            Intent i = new Intent(Intent.ACTION_INSERT).setData(android.provider.CalendarContract.Events.CONTENT_URI)
+                .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin)
+                .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, start.getTimeInMillis())
+                .putExtra(android.provider.CalendarContract.EXTRA_EVENT_ALL_DAY, true)
+                .putExtra(android.provider.CalendarContract.Events.TITLE, title)
+                .putExtra(android.provider.CalendarContract.Events.DESCRIPTION, notes)
+                .putExtra("plenty_remind_minutes", remind);
+            if (pkg != null && !pkg.isEmpty()) i.setPackage(pkg);
+            a.startActivity(i);
+            return true;
+        } catch (Throwable t) {
+            Log.w("PlentyOpenWith", "the event couldn't be handed over: " + t.getClass().getSimpleName());
+            return false;
+        }
+    }
+
     /** Opens it in {@code pkg}; false when that app can't. */
     public static boolean open(Activity a, String action, String address, String mime, String pkg) {
         try {
