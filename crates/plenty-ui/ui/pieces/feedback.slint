@@ -295,16 +295,25 @@ export component Message inherits Rectangle {
     }
 }
 
-// An empty screen: what goes there in one line, and one button to add it.
+// An empty screen, the one way every app shows one (Plenty Core 0.34.0, EXT-U11): what goes there in one line, and
+// one button to add it ("" for none). With matches-nothing (a search that found nothing), the line says so and the
+// button is Clear search (clear-label), which calls clear(): a way back from "Nothing matches" (Declan, PT-01).
 export component EmptyScreen inherits VerticalLayout {
     in property <string> line;
     in property <string> button;
+    in property <bool> matches-nothing;
+    in property <string> clear-label: "Clear search";
     callback add();
+    callback clear();
     alignment: center;
     spacing: 16px;
     padding: 24px;
-    Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.214rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; }
-    if root.button != "": HorizontalLayout {
+    Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.214rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: polite; }
+    if root.matches-nothing: HorizontalLayout {
+        alignment: center;
+        Button { label: root.clear-label; clicked => { root.clear(); } }
+    }
+    if !root.matches-nothing && root.button != "": HorizontalLayout {
         alignment: center;
         Button { label: root.button; main: true; clicked => { root.add(); } }
     }

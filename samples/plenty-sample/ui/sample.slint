@@ -1,6 +1,6 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyBusy, LoadingBar, Spinner, Icon, Tile, TileGrid, CardList, ListRow, BarKind, TopAction, Menu, MenuPlace, PlentyMenuHost, PlentyBackdrop, PlentyWindow, MiniPlayer, SeekBar, PlayerControls, Pill, SliderRow, ArrangeRow, TilePalette, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, Waveform, PlayerCard, RoundButton, LineChart, QuickPanel, QuickRowData, ActionCard, PlentyJoin, JoinStart, ChoiceDialog, ListDetail, ListPane, DetailPane, HelpScreen, HelpItem, FeedbackScreen } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyBusy, LoadingBar, Spinner, Icon, Field, Tile, TileGrid, CardList, ListRow, BarKind, TopAction, Menu, MenuPlace, PlentyMenuHost, PlentyBackdrop, PlentyWindow, MiniPlayer, SeekBar, PlayerControls, Pill, SliderRow, ArrangeRow, TilePalette, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, Waveform, PlayerCard, RoundButton, LineChart, QuickPanel, QuickRowData, ActionCard, PlentyJoin, JoinStart, ChoiceDialog, ListDetail, ListPane, DetailPane, HelpScreen, HelpItem, FeedbackScreen } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
 // Plenty Calendar's pieces (branch calendar-core), compiled here so a mistake in them shows in Check
 import { MonthGrid, TimeGrid, YearGrid, EventCard, ActionBar, CalDay, CalChip, CalHead, CalBlock, CalAllDay, CalMonth, CalEvent } from "@plenty/calendar.slint";
@@ -704,6 +704,7 @@ export component SampleWindow inherits PlentyWindow {
                             Row { label: "Top bar"; line: "Actions in the family order"; opens: true; clicked => { root.c4-said = "Tap something to try it."; root.screen = 38; } }
                             Row { label: "Tiles"; line: "One size, icons centred"; opens: true; clicked => { root.c4-said = "Tap something to try it."; root.screen = 39; } }
                             Row { label: "Lists"; line: "Even gaps, rows that grow, the + never on a row"; opens: true; clicked => { root.c4-said = "Tap something to try it."; root.screen = 40; } }
+                            Row { label: "Search"; line: "The ×, the cursor, and a way back from nothing"; opens: true; clicked => { root.c4-said = "Tap something to try it."; root.screen = 41; } }
                         }
                     }
                 }
@@ -896,6 +897,49 @@ export component SampleWindow inherits PlentyWindow {
         ActionAndMessage {
             action-label: "Add a calendar";
             action => { root.c4-said = "Add"; }
+        }
+    }
+    // search (plan 2.4): the bar stays while it holds words; any search here matches nothing (try "zz"), and Clear
+    // search or the × brings the list back with the keyboard still up
+    in-out property <string> c4-query;
+    in-out property <string> c4-field;
+    in-out property <string> c4-box;
+    if root.screen == 41: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar {
+                title: "Search";
+                back: true;
+                searchable: root.c4-query == "";
+                search-hint: "Search made-up things";
+                search <=> root.c4-query;
+                go-back => { root.c4-query = ""; root.screen = 35; root.take-back-focus(); }
+            }
+            if root.c4-query != "": EmptyScreen {
+                vertical-stretch: 1;
+                line: "Nothing matches “" + root.c4-query + "”";
+                matches-nothing: true;
+                clear => { root.c4-query = ""; }
+            }
+            if root.c4-query == "": ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    padding: PlentyTheme.page-pad;
+                    spacing: PlentyTheme.gap;
+                    Card {
+                        VerticalLayout {
+                            Row { label: "Apples"; }
+                            Row { label: "A made-up thing with a very long name that wraps onto a second line"; }
+                            Row { label: "Number"; value: "1234567890123456789"; }
+                        }
+                    }
+                    SectionTitle { text: "A text box and a bare field: the cursor, and the outline while typing"; }
+                    TextBox { label: "Name"; hint: "Type a name"; text <=> root.c4-box; }
+                    Field { hint: "A title typed in place"; text <=> root.c4-field; }
+                    EmptyScreen { line: "Nothing here yet"; button: "Add something"; add => { root.c4-said = "Add"; } }
+                }
+            }
         }
     }
     if root.screen == 25: Rectangle {

@@ -4,25 +4,36 @@ import { PlentyTheme, PlentySearchFocus, PlentyBusy, PlentyMenuHost, MenuItem, M
 import { IconButton, TapToType, Chip, Spinner } from "basics.slint";
 import { LoadingBar } from "feedback.slint";
 
-// The search bar that sits in the top bar.
+// The search bar that sits in the top bar. Since Plenty Core 0.34.0 (plan 2.4; Declan: "search keeps the keyboard up
+// while you type", "always has a clear (×)"): the words in the bar's text colour at full strength on a darker pill, so
+// the 3px cursor shows; a 2px outline while it has the focus; a × whenever there are words, which empties the box and
+// keeps the focus and the keyboard (cleared() and edited("") follow).
 export component SearchBar inherits Rectangle {
     in property <string> hint;
     in-out property <string> text;
     // the app raises it by one to put the cursor in the box (a "Search" shortcut on the home screen)
     in property <int> focus-serial;
     changed focus-serial => { input.focus(); }
+    // whether the box has the focus now
+    in-out property <bool> focused;
+    in property <string> clear-label: "Clear search";
     callback edited(string);
+    callback cleared();
     height: PlentyTheme.touch;
     border-radius: self.height / 2;
-    background: #ffffff2e;
+    background: PlentyTheme.bar.mix(#000000, 0.7);
+    border-width: input.has-focus ? 2px : 0px;
+    border-color: PlentyTheme.on-bar;
     HorizontalLayout {
         padding-left: 16px;
-        padding-right: 16px;
+        padding-right: root.text != "" ? 0px : 16px;
         spacing: 8px;
-        Image { source: @image-url("../icons/search.svg"); colorize: #ffffffcc; width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        Image { source: @image-url("../icons/search.svg"); colorize: PlentyTheme.on-bar.with-alpha(0.8); width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
         TapToType {
             typing: input.has-focus;
             input := TextInput {
+                // a cursor you can see (Plenty Core 0.34.0, CORE-27): 3px, in the text colour
+                text-cursor-width: 3px;
                 text <=> root.text;
                 color: PlentyTheme.on-bar;
                 font-size: 1.214rem;
@@ -40,13 +51,25 @@ export component SearchBar inherits Rectangle {
                         PlentySearchFocus.height = root.height;
                     }
                     PlentySearchFocus.on = self.has-focus;
+                    root.focused = self.has-focus;
                 }
+            }
+        }
+        if root.text != "": IconButton {
+            icon: @image-url("../icons/close.svg");
+            label: root.clear-label;
+            tint: PlentyTheme.on-bar;
+            clicked => {
+                root.text = "";
+                input.focus();
+                root.edited("");
+                root.cleared();
             }
         }
     }
     // at large text a long hint ("Search recipes and ingredients") is cut with … inside the bar, never past its edge
     // (Plenty Core 0.32.0; the alignment findings: Warranty, Notes)
-    if root.text == "": Text { x: 44px; width: max(0px, parent.width - 60px); text: root.hint; color: #ffffffcc; font-size: 1.214rem; vertical-alignment: center; height: parent.height; overflow: elide; wrap: no-wrap; accessible-role: none; }
+    if root.text == "": Text { x: 44px; width: max(0px, parent.width - 60px); text: root.hint; color: PlentyTheme.on-bar.with-alpha(0.8); font-size: 1.214rem; vertical-alignment: center; height: parent.height; overflow: elide; wrap: no-wrap; accessible-role: none; }
 }
 
 // `action`: a tab that does something (Voice Recorder's Record) rather than a place: its pill is filled in the
@@ -207,8 +230,11 @@ component TopBarAction inherits Rectangle {
 export component TopBar inherits Rectangle {
     in property <string> title;
     in property <bool> back;
+    // the search bar may show while it's empty (with words in it, or the focus, it always shows)
     in property <bool> searchable;
     in property <string> search-hint: "Search";
+    in property <string> search-clear-label: "Clear search";
+    property <bool> search-shown: root.searchable || root.search != "";
     in-out property <string> search;
     // raise by one to put the cursor in the search box
     in property <int> search-focus;
@@ -354,10 +380,20 @@ export component TopBar inherits Rectangle {
                 TouchArea { clicked => { root.dot-chosen(i); } }
             }
         }
-        if root.searchable: HorizontalLayout {
+        // the search bar shows whenever it holds words, whatever `searchable` says (Plenty Core 0.34.0, CORE-29 and
+        // PT-01: Price Tracker hid it on "Nothing matches", with the words still in it and no way to clear them). Its
+        // condition can't change while someone types, so the box (and its focus and keyboard) is never made again
+        // under their fingers
+        if root.search-shown: HorizontalLayout {
             padding-left: 12px;
             padding-right: 12px;
-            SearchBar { hint: root.search-hint; text <=> root.search; focus-serial: root.search-focus; edited(t) => { root.searched(t); } }
+            SearchBar {
+                hint: root.search-hint;
+                text <=> root.search;
+                focus-serial: root.search-focus;
+                clear-label: root.search-clear-label;
+                edited(t) => { root.searched(t); }
+            }
         }
         if root.chips.length > 0: chip-strip := Flickable {
             height: PlentyTheme.touch;
@@ -541,6 +577,8 @@ export component FindBar inherits Rectangle {
                     TapToType {
                         typing: box.has-focus;
                         box := TextInput {
+                            // a cursor you can see (Plenty Core 0.34.0, CORE-27): 3px, in the text colour
+                            text-cursor-width: 3px;
                             text <=> root.query;
                             color: PlentyTheme.on-bar;
                             font-size: 1.143rem;

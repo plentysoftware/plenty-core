@@ -6,6 +6,70 @@ import { IconButton, TapToType, Row, Button } from "basics.slint";
 import { TopBar } from "bars.slint";
 import { Dialog, Choice, Message } from "feedback.slint";
 
+// A bare one-line text box (Plenty Core 0.34.0, plan 2.4), for the few places a whole TextBox doesn't fit (a
+// title typed in place, an amount in a row): no label or frame until it has the focus, then the 2px accent outline;
+// the 3px cursor; long words slide inside it rather than widening the page. Use it in place of a raw TextInput.
+export component Field inherits Rectangle {
+    in-out property <string> text;
+    in property <string> hint;
+    in property <InputType> input-type: InputType.text;
+    in property <color> colour: PlentyTheme.text;
+    in property <length> size: 1.214rem;
+    in property <bool> bold;
+    callback edited(string);
+    callback accepted(string);
+    min-height: PlentyTheme.touch;
+    border-radius: 8px * PlentyTheme.corner;
+    border-width: input.has-focus ? 2px : 0px;
+    border-color: PlentyTheme.text-accent;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        TapToType {
+            typing: input.has-focus;
+            Rectangle {
+                clip: true;
+                min-width: 0px;
+                horizontal-stretch: 1;
+                input := TextInput {
+                    property <length> shift;
+                    text-cursor-width: 3px;
+                    x: min(0px, max(parent.width - self.width - self.text-cursor-width, self.shift));
+                    width: max(parent.width - self.text-cursor-width, self.preferred-width);
+                    height: parent.height;
+                    text <=> root.text;
+                    input-type: root.input-type;
+                    color: root.colour;
+                    font-size: root.size;
+                    font-weight: root.bold ? 700 : PlentyTheme.weight;
+                    vertical-alignment: TextVerticalAlignment.center;
+                    single-line: true;
+                    wrap: TextWrap.no-wrap;
+                    accessible-label: root.hint;
+                    accessible-placeholder-text: root.hint;
+                    cursor-position-changed(at) => {
+                        if at.x + self.shift < 0px {
+                            self.shift = -at.x;
+                        } else if at.x + self.shift > parent.width - self.text-cursor-width {
+                            self.shift = parent.width - self.text-cursor-width - at.x;
+                        }
+                    }
+                    changed has-focus => {
+                        if (self.has-focus) {
+                            PlentyFieldFocus.top = root.absolute-position.y;
+                            PlentyFieldFocus.bottom = root.absolute-position.y + root.height;
+                            PlentyFieldFocus.serial += 1;
+                        }
+                    }
+                    edited => { root.edited(self.text); }
+                    accepted => { root.accepted(self.text); }
+                }
+            }
+        }
+    }
+    if root.text == "": Text { x: 8px; width: max(0px, parent.width - 16px); text: root.hint; color: PlentyTheme.quiet; font-size: root.size; vertical-alignment: center; height: parent.height; overflow: elide; wrap: no-wrap; accessible-role: none; }
+}
+
 // A text box: the label above, the hint inside, the problem under it in plain words.
 export component TextBox inherits VerticalLayout {
     in property <string> label;
@@ -29,7 +93,8 @@ export component TextBox inherits VerticalLayout {
         Rectangle {
             min-height: root.long ? PlentyTheme.touch * 3 : PlentyTheme.touch;
             border-radius: 12px * PlentyTheme.corner;
-            border-width: 1.5px;
+            // focused: a 2px outline in the accent (Plenty Core 0.34.0, CORE-28), so you can see where you're typing
+            border-width: root.focused ? 2px : 1.5px;
             border-color: root.problem != "" ? PlentyTheme.danger : root.focused ? PlentyTheme.text-accent : PlentyTheme.quiet;
             if root.long: HorizontalLayout {
                 padding-left: 14px;
@@ -37,6 +102,8 @@ export component TextBox inherits VerticalLayout {
                 padding-top: 10px;
                 padding-bottom: 10px;
                 TextInput {
+                    // a cursor you can see (Plenty Core 0.34.0, CORE-27): 3px, in the text colour
+                    text-cursor-width: 3px;
                     text <=> root.text;
                     input-type: root.input-type;
                     color: PlentyTheme.text;
@@ -69,6 +136,8 @@ export component TextBox inherits VerticalLayout {
                     min-width: 0px;
                     horizontal-stretch: 1;
                     TextInput {
+                        // a cursor you can see (Plenty Core 0.34.0, CORE-27): 3px, in the text colour
+                        text-cursor-width: 3px;
                         property <length> shift;
                         x: min(0px, max(parent.width - self.width - self.text-cursor-width, self.shift));
                         width: max(parent.width - self.text-cursor-width, self.preferred-width);
@@ -940,6 +1009,8 @@ export component WriteYourOwn inherits VerticalLayout {
             TapToType {
                 typing: root.focused;
                 input := TextInput {
+                    // a cursor you can see (Plenty Core 0.34.0, CORE-27): 3px, in the text colour
+                    text-cursor-width: 3px;
                     x: 16px;
                     width: parent.width - 32px;
                     height: parent.height;
@@ -1138,6 +1209,8 @@ export component MarkdownEditor inherits Rectangle {
             width: parent.width - 32px;
             height: parent.height;
             input := TextInput {
+                // a cursor you can see (Plenty Core 0.34.0, CORE-27): 3px, in the text colour
+                text-cursor-width: 3px;
                 text <=> root.text;
                 read-only: root.read-only;
                 color: PlentyTheme.text;
