@@ -1,8 +1,8 @@
 // Dialogs, messages and cards that tell or ask: dialogs and choices, messages, empty screens, warnings, progress, "Needs you", the action card, screenshots blocked and the app lock.
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
 import { ScrollView } from "std-widgets.slint";
-import { PlentyTheme } from "theme.slint";
-import { IconButton, Card, Row, Button, MainAction, Chip, SectionTitle } from "basics.slint";
+import { PlentyTheme, PlentyBusy } from "theme.slint";
+import { IconButton, Card, Row, Button, MainAction, Chip, SectionTitle, Spinner } from "basics.slint";
 
 // App lock (today's apps: Fossify's lock screen): the whole screen, over everything. A title (red when it's wrong),
 // then a PIN pad (1 to 9, C, 0, ✓), a pattern on three by three dots drawn with a finger, or the fingerprint (Android's
@@ -581,6 +581,39 @@ export component ProgressRow inherits VerticalLayout {
             accessible-label: root.progress-word;
             accessible-value: min(100, root.progress) + "%";
             Rectangle { x: 0; width: parent.width * min(100, root.progress) / 100; height: parent.height; border-radius: 2px; background: PlentyTheme.accent; }
+        }
+    }
+}
+
+// The loading bar (Plenty Core 0.34.0, plan 2.5; Declan: "a thin loading bar at the top of the screen whenever
+// anything takes more than a moment"): 3px, its track faint, a stripe gliding left to right while `running`; nothing
+// at all otherwise. With Less motion the stripe stands still and the whole bar shows at 40%. A screen reader hears
+// PlentyBusy.spoken ("Loading") once, as it appears. TopBar draws one along its bottom edge while PlentyBusy.count > 0
+// (or its own `busy`); first open and the join page draw one at their top. An app puts one anywhere else with
+// `LoadingBar { running: …; colour: PlentyTheme.accent; }` (on the page, the accent; on a bar, on-bar).
+export component LoadingBar inherits Rectangle {
+    in property <bool> running: PlentyBusy.count > 0;
+    in property <color> colour: PlentyTheme.on-bar;
+    height: 3px;
+    vertical-stretch: 0;
+    accessible-role: none;
+    if root.running: Rectangle {
+        width: root.width;
+        height: root.height;
+        clip: true;
+        border-radius: self.height / 2;
+        background: PlentyTheme.reduce-motion ? root.colour.with-alpha(0.4) : root.colour.with-alpha(0.22);
+        accessible-role: AccessibleRole.text;
+        accessible-label: PlentyBusy.spoken;
+        accessible-live-region: polite;
+        if !PlentyTheme.reduce-motion: Rectangle {
+            property <float> along: (animation-tick() / 1400ms) - floor(animation-tick() / 1400ms);
+            width: parent.width * 0.4;
+            height: parent.height;
+            x: -self.width + self.along * (parent.width + self.width);
+            border-radius: self.height / 2;
+            background: root.colour;
+            accessible-role: none;
         }
     }
 }

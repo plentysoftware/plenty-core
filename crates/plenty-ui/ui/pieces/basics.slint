@@ -1,6 +1,34 @@
 // The small pieces every other piece is built from: icon buttons, cards, rows, switches, buttons, chips, section titles and the tap-to-type guard.
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
-import { PlentyTheme } from "theme.slint";
+import { PlentyTheme, PlentyBusy } from "theme.slint";
+
+// A spinner (Plenty Core 0.34.0, plan 2.5): a three-quarter ring turning once a second, in place of "…" on a busy
+// button, the refresh icon while it checks, and pull-to-refresh. Still (the ring shown, not turning) with Less
+// motion. Hidden from screen readers: the piece it's in says it's busy (a busy Button adds "Loading" to its name).
+export component Spinner inherits Rectangle {
+    in property <length> size: 24px;
+    in property <color> colour: PlentyTheme.on-bar;
+    width: root.size;
+    height: root.size;
+    accessible-role: none;
+    turning := Rectangle {
+        width: root.size;
+        height: root.size;
+        transform-rotation: PlentyTheme.reduce-motion ? 0deg : (animation-tick() / 1000ms) * 360deg;
+        Path {
+            width: root.size;
+            height: root.size;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: "M 12 3 A 9 9 0 1 1 3 12";
+            stroke: root.colour;
+            stroke-width: max(2px, root.size / 10);
+            stroke-line-cap: round;
+            fill: transparent;
+            accessible-role: none;
+        }
+    }
+}
 
 // A round icon button: the touch size, with a spoken label.
 export component IconButton inherits Rectangle {
@@ -182,6 +210,9 @@ export component Button inherits Rectangle {
     in property <bool> has-icon;
     // only the icon shows (Clock's Pause and Reset); the label is still what a screen reader says
     in property <bool> icon-only;
+    // working on it (Plenty Core 0.34.0, plan 2.5): a Spinner before the words in place of "…", the words kept so the
+    // button doesn't change size; taps do nothing until it's done, and a screen reader hears "Join, Loading"
+    in property <bool> busy;
     property <color> tint: PlentyTheme.card.mix(PlentyTheme.accent, 0.75);
     callback clicked;
     min-height: PlentyTheme.touch;
@@ -191,17 +222,21 @@ export component Button inherits Rectangle {
     border-width: main || danger || tonal ? 0 : 1.5px;
     border-color: PlentyTheme.text-accent;
     accessible-role: button;
-    accessible-label: label;
-    accessible-action-default => { clicked(); }
+    accessible-label: root.busy ? root.label + ", " + PlentyBusy.spoken : root.label;
+    accessible-action-default => { if (!root.busy) { root.clicked(); } }
     HorizontalLayout {
         padding-left: 20px;
         padding-right: 20px;
         spacing: 8px;
         alignment: center;
-        if root.has-icon: Image { source: root.icon; colorize: root.main ? PlentyTheme.on-accent : root.tonal ? PlentyTheme.text : PlentyTheme.text-accent; width: 22px; height: 22px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        if root.busy: VerticalLayout {
+            alignment: center;
+            Spinner { size: 20px; colour: root.main ? PlentyTheme.on-accent : root.tonal ? PlentyTheme.text : PlentyTheme.text-accent; }
+        }
+        if root.has-icon && !root.busy: Image { source: root.icon; colorize: root.main ? PlentyTheme.on-accent : root.tonal ? PlentyTheme.text : PlentyTheme.text-accent; width: 22px; height: 22px; y: (parent.height - self.height) / 2; accessible-role: none; }
         if !root.icon-only: Text { text: root.label; color: root.main ? PlentyTheme.on-accent : root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.143rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; accessible-role: none; }
     }
-    area := TouchArea { clicked => { root.clicked(); } }
+    area := TouchArea { clicked => { if (!root.busy) { root.clicked(); } } }
 }
 
 // The main action: a round + in the accent, bottom right above the bar.

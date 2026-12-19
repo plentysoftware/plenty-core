@@ -9,6 +9,7 @@ mod camera_pieces;
 mod clock_pieces;
 mod connect;
 mod core033;
+mod core034;
 mod moving;
 mod notes_pieces;
 mod pairing;
@@ -63,6 +64,8 @@ plenty_ui::slint_glue!(SampleWindow);
 plenty_ui::colour_glue!(SampleWindow, 7);
 // Join Plenty Connect, the one join flow (Plenty Core 0.33.0): `join_open`, `join_back`, `join_close`
 plenty_ui::join_glue!(SampleWindow);
+// the loading bar (Plenty Core 0.34.0): `wire_busy`, `while_busy`
+plenty_ui::busy_glue!(SampleWindow);
 
 pub(crate) fn apply(w: &SampleWindow, c: &Choices) {
     apply_theme(w, c, true, 0x0B4F6C, 0xF2994A);
@@ -70,6 +73,8 @@ pub(crate) fn apply(w: &SampleWindow, c: &Choices) {
 
 /// Runs the sample.
 pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
+    wire_busy(w);
+    core034::wire(w);
     w.on_send_another_way(system::send_another_way);
     w.on_crash_copied(system::crash_copy);
     system::crash_note(w);
@@ -363,6 +368,9 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                 Some(Row::Action {
                     id: "sample_033", ..
                 }) => core033::open(&w),
+                Some(Row::Action {
+                    id: "sample_034", ..
+                }) => core034::open(&w),
                 Some(Row::Action {
                     id: "sample_share_sheet",
                     ..

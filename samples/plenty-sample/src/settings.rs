@@ -377,6 +377,14 @@ impl State {
                             icon: None,
                         },
                         Row::Action {
+                            title: "Core 0.34.0 pieces".into(),
+                            info: None,
+                            id: "sample_034",
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
+                        Row::Action {
                             title: "Music pieces".into(),
                             info: None,
                             id: "sample_music",

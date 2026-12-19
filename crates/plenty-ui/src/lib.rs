@@ -16,6 +16,7 @@ pub mod actions;
 pub mod arrange;
 pub mod band;
 pub mod bin;
+pub mod busy;
 pub mod calendar;
 pub mod chart;
 pub mod chips;

@@ -44,6 +44,15 @@ export global PlentyFieldFocus {
     in-out property <int> serial;
 }
 
+// Something is happening (Plenty Core 0.34.0, plan 2.5): busy while count > 0. Only Rust's guard changes the count
+// (plenty_ui::busy::start(), wired to the window by plenty_ui::busy_glue!); TopBar draws the LoadingBar along its
+// bottom edge while it's busy, and first open and the join page draw it at their top. `spoken` is what a screen
+// reader hears once when the bar appears (Core's words set it: "Loading").
+export global PlentyBusy {
+    in-out property <int> count;
+    in-out property <string> spoken: "Loading";
+}
+
 export global PlentySearchFocus {
     in-out property <bool> on;
     in-out property <length> x;
