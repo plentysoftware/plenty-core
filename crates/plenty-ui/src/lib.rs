@@ -63,6 +63,7 @@ pub mod tags;
 pub mod theme;
 pub mod things;
 pub mod tools;
+pub mod topbar;
 pub mod transfer;
 pub mod warning;
 pub mod waveform;

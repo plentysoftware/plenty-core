@@ -84,6 +84,23 @@ fn tapped(weak: &Weak<SampleWindow>, id: &str) {
                 None => say(&back, "Add: cancelled"),
             });
         }
+        "refresh" => {
+            let Some(w) = weak.upgrade() else { return };
+            if w.get_c4_checking() {
+                return;
+            }
+            w.set_c4_checking(true);
+            let back = weak.clone();
+            crate::while_busy(
+                || std::thread::sleep(std::time::Duration::from_secs(2)),
+                move |()| {
+                    if let Some(w) = back.upgrade() {
+                        w.set_c4_checking(false);
+                        w.set_c4_said("Checked".into());
+                    }
+                },
+            );
+        }
         "blur_on" | "blur_off" => {
             if let Some(w) = weak.upgrade() {
                 crate::set_blur(&w, id == "blur_on");

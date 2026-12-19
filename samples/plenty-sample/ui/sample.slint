@@ -1,6 +1,6 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyBusy, LoadingBar, Spinner, Menu, MenuPlace, PlentyMenuHost, PlentyBackdrop, PlentyWindow, MiniPlayer, SeekBar, PlayerControls, Pill, SliderRow, ArrangeRow, TilePalette, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, Waveform, PlayerCard, RoundButton, LineChart, QuickPanel, QuickRowData, ActionCard, PlentyJoin, JoinStart, ChoiceDialog, ListDetail, ListPane, DetailPane, HelpScreen, HelpItem, FeedbackScreen } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyBusy, LoadingBar, Spinner, BarKind, TopAction, Menu, MenuPlace, PlentyMenuHost, PlentyBackdrop, PlentyWindow, MiniPlayer, SeekBar, PlayerControls, Pill, SliderRow, ArrangeRow, TilePalette, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, Waveform, PlayerCard, RoundButton, LineChart, QuickPanel, QuickRowData, ActionCard, PlentyJoin, JoinStart, ChoiceDialog, ListDetail, ListPane, DetailPane, HelpScreen, HelpItem, FeedbackScreen } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
 // Plenty Calendar's pieces (branch calendar-core), compiled here so a mistake in them shows in Check
 import { MonthGrid, TimeGrid, YearGrid, EventCard, ActionBar, CalDay, CalChip, CalHead, CalBlock, CalAllDay, CalMonth, CalEvent } from "@plenty/calendar.slint";
@@ -701,6 +701,7 @@ export component SampleWindow inherits PlentyWindow {
                         VerticalLayout {
                             Row { label: "Busy"; line: "The loading bar and the spinner"; opens: true; clicked => { root.c4-said = "Tap something to try it."; root.screen = 36; } }
                             Row { label: "Menus"; line: "Centred with the blur, or from the ⋮ tapped"; opens: true; clicked => { root.c4-said = "Tap something to try it."; root.screen = 37; } }
+                            Row { label: "Top bar"; line: "Actions in the family order"; opens: true; clicked => { root.c4-said = "Tap something to try it."; root.screen = 38; } }
                         }
                     }
                 }
@@ -783,6 +784,56 @@ export component SampleWindow inherits PlentyWindow {
                     Button { label: "Are you sure? (a tap outside does nothing)"; clicked => { root.c4-menu = 4; } }
                     Card {
                         SwitchRow { label: "Blur behind"; line: "Off: a plain dim, for phones where the blur is slow"; on: root.c4-blur; toggled(on) => { root.c4-blur = on; root.c4-tapped(on ? "blur_on" : "blur_off"); } }
+                    }
+                }
+            }
+        }
+    }
+    // the top bar's actions (plan 2.2): given in a muddled order, drawn in the family's; refresh spins while it checks
+    in-out property <bool> c4-checking;
+    in-out property <bool> c4-filtered;
+    if root.screen == 38: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar {
+                title: "Bar";
+                back: true;
+                go-back => { root.screen = 35; root.take-back-focus(); }
+                actions: [
+                    { kind: BarKind.settings, id: "settings", label: "Settings" },
+                    { kind: BarKind.sort, id: "sort", label: "Sort" },
+                    { kind: BarKind.refresh, id: "refresh", label: "Check now", busy: root.c4-checking },
+                    { kind: BarKind.search, id: "search", label: "Search" },
+                ];
+                more: [
+                    { title: "Select all", line: "", ticked: false, danger: false },
+                    { title: "Delete everything in this very long list of made-up things", line: "", ticked: false, danger: true },
+                ];
+                action(id) => {
+                    if (id == "refresh") { root.c4-tapped("refresh"); }
+                    root.c4-said = "Top bar: " + id;
+                }
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    padding: 16px;
+                    spacing: 12px;
+                    Text { text: root.c4-said; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-live-region: polite; }
+                    Text { text: "Given as Settings, Sort, Check now, Search and a ⋮ of two; drawn as Search, Check now, Sort, ⋮, Settings."; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; }
+                    SectionTitle { text: "A filter that's on, the app's own, and the cog"; }
+                    TopBar {
+                        title: "Lists";
+                        actions: [
+                            { kind: BarKind.own, id: "pin", icon: @image-url("../../../crates/plenty-ui/ui/icons/pin.svg"), label: "Pin" },
+                            { kind: BarKind.settings, id: "settings", label: "Settings" },
+                            { kind: BarKind.filter, id: "filter", label: "Only the ones due", on: root.c4-filtered },
+                        ];
+                        action(id) => {
+                            if (id == "filter") { root.c4-filtered = !root.c4-filtered; }
+                            root.c4-said = "Second bar: " + id;
+                        }
                     }
                 }
             }
