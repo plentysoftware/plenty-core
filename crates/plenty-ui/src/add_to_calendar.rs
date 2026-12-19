@@ -66,7 +66,7 @@ pub fn day_number((y, m, d): Date) -> Option<i64> {
         2 => 28,
         _ => return None,
     };
-    if d == 0 || d > days_in {
+    if !(1..=days_in).contains(&d) {
         return None;
     }
     let y = i64::from(y) - i64::from(m <= 2);
