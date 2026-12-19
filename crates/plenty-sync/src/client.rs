@@ -684,7 +684,7 @@ impl Client {
     /// Can't reach the server, naming every address tried (the 9a, 20 Dec: "Can't reach the server" hid that the
     /// phone was trying 127.0.0.1:8787, itself).
     fn unreachable(&self, tried: &[String]) -> SyncError {
-        let shown: Vec<String> = tried.iter().map(|a| shown_address(a)).collect();
+        let shown: Vec<String> = tried.iter().map(|a| shown_address(a.as_str())).collect();
         let at = shown.join(" or ");
         let mut words = if self.away().is_none() {
             format!("Can't reach the server at {at}. Plenty Connect only works at home until an away-from-home address is set on its web page.")

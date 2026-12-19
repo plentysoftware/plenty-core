@@ -6,7 +6,12 @@
 //! It keeps what the real server keeps that matters here: people, devices (removed or not, with their phone group),
 //! records with revs and owners, and the "take back from" list (`restore`, with `samePhone`).
 
-#![allow(clippy::unwrap_used, clippy::expect_used, missing_docs)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    missing_docs
+)]
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};

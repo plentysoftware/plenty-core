@@ -28,8 +28,9 @@ use serde_json::{Map, Value};
 /// A merge of this phone's copy (`mine`) and the server's (`theirs`), for a [`Kind::Single`] record.
 pub type Merge = fn(&Value, &Value) -> Value;
 
-/// How a collection syncs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// How a collection syncs. (Not comparable: a merge is a function, and Rust can't promise two functions compare
+/// equal; ask with [`Kind::pushes_before_first_pull`], [`Kind::syncs`], [`Kind::restores`] or `matches!`.)
+#[derive(Debug, Clone, Copy)]
 pub enum Kind {
     /// One record per thing; ids carry the install's prefix (notes, events, alarms, places from 0.23.0).
     Things,
@@ -66,7 +67,7 @@ impl Kind {
 }
 
 /// One collection an app syncs, with its kind.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy)]
 pub struct Collection {
     /// Its name on the server (`notes`).
     pub name: &'static str,
