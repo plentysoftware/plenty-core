@@ -7,7 +7,7 @@
 //! use plenty_ui::map::MapView;
 //! let mut m = MapView::new(-35.28, 149.13, 12.0, 400.0, 600.0);
 //! let (lat, lon) = m.tap(200.0, 300.0);
-//! assert!((lat + 19.31).abs() < 1e-6 && (lon - 146.73).abs() < 1e-6, "the middle is the centre");
+//! assert!((lat + 35.28).abs() < 1e-6 && (lon - 149.13).abs() < 1e-6, "the middle is the centre");
 //! assert_eq!(m.pin_on_screen(), Some((200.0, 300.0)));
 //! assert_eq!(plenty_ui::map::coords(lat, lon), "−35.28, 149.13");
 //! ```

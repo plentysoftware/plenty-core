@@ -254,12 +254,13 @@ mod tests {
         ]});
         let p = read_people(&a, Some("me"), "gallery");
         assert_eq!(p.len(), 2);
-        assert_eq!(p[0].name, "Mum");
-        assert!(p[0].keys.is_empty());
+        assert_eq!(p[0].name, "emily");
         assert_eq!(
-            p[1].keys,
+            p[0].keys,
             vec![("d1".into(), "K1".into()), ("d3".into(), "K3".into())]
         );
+        assert_eq!(p[1].name, "Mum");
+        assert!(p[1].keys.is_empty());
         assert!(read_people(&json!({}), None, "gallery").is_empty());
     }
 

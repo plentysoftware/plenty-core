@@ -162,7 +162,7 @@ fn show_places(w: &SampleWindow, p: &Pieces, query: &str) {
     let mine: Vec<ListPickItem> = p.places.iter().map(row).collect();
     w.set_wx_items(ModelRc::new(VecModel::from(mine)));
     let world = [
-        Item::new("Canberra", "Canberra", "QLD 4810"),
+        Item::new("Canberra", "Canberra", "ACT 2600"),
         Item::new("Toowoomba", "Toowoomba", "QLD 4350"),
         Item::new("Tokyo", "Tokyo", "Japan"),
     ];

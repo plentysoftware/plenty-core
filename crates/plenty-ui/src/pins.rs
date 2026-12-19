@@ -323,7 +323,7 @@ mod tests {
             MapEvent::from_line("pin qld:61401234"),
             Some(MapEvent::Pin("qld:61401234".into()))
         );
-        let Some(MapEvent::Moved(v)) = MapEvent::from_line("moved -19.5 146.5 -19.0 147.0 12.5")
+        let Some(MapEvent::Moved(v)) = MapEvent::from_line("moved -35.5 148.9 -35.0 149.4 12.5")
         else {
             panic!()
         };

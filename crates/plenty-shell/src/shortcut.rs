@@ -222,15 +222,15 @@ mod tests {
             ShortcutIcon::Badge {
                 colour: 0xFF7B3FA0,
                 on: 0xFFFFFFFF,
-                letters: "TCLX".into(),
+                letters: "CCLX".into(),
             },
         );
         let v: serde_json::Value = serde_json::from_str(&s.to_json()).unwrap();
-        assert_eq!(v["label"], "Canberra Community Lib");
+        assert_eq!(v["label"], "Canberra Community Libra");
         assert_eq!(v["long"], "Canberra Community Library card");
         assert_eq!(v["open"], "card:1");
         assert_eq!(v["badge"], 0xFF7B3FA0u32);
-        assert_eq!(v["letters"], "TCL");
+        assert_eq!(v["letters"], "CCL");
         let d: serde_json::Value = serde_json::from_str(
             &Shortcut::new("add", "Add a card", "add")
                 .icon(ShortcutIcon::Drawable("w_ic_add".into()))
