@@ -402,6 +402,7 @@
     "plenty_core_join_looking": "Looking for Plenty Connect on this phone…",
     "plenty_core_join_getting": "Getting your things from %1$s…",
     "plenty_core_join_joining": "Joining %1$s…",
+    "plenty_core_join_joining_any": "Joining your Plenty Connect server…",
     "plenty_core_join_got_title": "You're on %1$s",
     "plenty_core_join_got_count": "Brought back %1$s things.",
     "plenty_core_join_got_one": "Brought back 1 thing.",

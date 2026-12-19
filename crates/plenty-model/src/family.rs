@@ -36,6 +36,10 @@ pub struct FamilyApp {
     pub key: SigningKey,
     /// Its collections on the server (filled with the data-kind contract; empty until then).
     pub collections: &'static [&'static str],
+    /// Its Household restore check reads its things back on screen after a fresh install and join (plan 1.7):
+    /// only then does "Use Plenty Connect?" promise "everything of yours comes straight down" (plan 1.8). Set in the
+    /// same pull request that makes the app's seed pass.
+    pub restore_checked: bool,
 }
 
 include!(concat!(env!("OUT_DIR"), "/family.rs"));

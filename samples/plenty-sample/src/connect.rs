@@ -1,13 +1,17 @@
 //! The sample's real Plenty Connect: plenty-sync's client on the phone, signing with the Keystore key, keeping its
-//! details in a plenty-store in the app's own folder. Network work runs on its own thread; the screen is told after.
+//! details in a plenty-store in the app's own folder. Its data goes up and down only through Core's round (Plenty
+//! Core 0.34.0): the sample is a [`plenty_sync::round::SyncApp`], joins through Core's join runner, and reads its
+//! status from Core's kept state.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use plenty_store::Store;
+use plenty_store::{Store, StoreRestore};
+use plenty_sync::kinds::Collection;
 use plenty_sync::link::JoinLink;
-use plenty_sync::{AppInfo, Client, Engine, SystemClock};
+use plenty_sync::round::{SyncApp, Why};
+use plenty_sync::{AppInfo, Client, SystemClock};
 use plenty_ui::settings;
 use slint::{ComponentHandle, SharedString};
 
@@ -18,6 +22,37 @@ use crate::SampleWindow;
 pub struct Phone {
     pub client: Client,
     pub store: Arc<Store>,
+    /// Where Core keeps the sample's sync state.
+    pub dir: std::path::PathBuf,
+}
+
+/// The sample's data for Core's round: one collection of notes, kept in its store.
+impl SyncApp for Phone {
+    fn collections(&self) -> Vec<Collection> {
+        vec![Collection::things("notes")]
+    }
+    fn source(&self) -> &dyn plenty_model::source::SyncSource {
+        self.store.as_ref()
+    }
+    fn restore(&self) -> Box<dyn plenty_model::source::RestoreApp + '_> {
+        Box::new(StoreRestore::new(
+            self.store.as_ref(),
+            &self.client.prefix().unwrap_or_default(),
+            &["notes"],
+        ))
+    }
+    fn client(&self) -> &Client {
+        &self.client
+    }
+    fn dir(&self) -> std::path::PathBuf {
+        self.dir.clone()
+    }
+}
+
+/// The sample's `sync:` hook: the phone made at start (the screen registers it too).
+#[cfg(target_os = "android")]
+pub fn sync_app(_phone: &plenty_shell::phone::Phone) -> Option<Arc<dyn SyncApp>> {
+    phone().map(|p| p as Arc<dyn SyncApp>)
 }
 
 static PHONE: OnceLock<Option<Arc<Phone>>> = OnceLock::new();
@@ -65,7 +100,7 @@ impl Phone {
             store.clone(),
             Arc::new(SystemClock),
         );
-        Some(Arc::new(Phone { client, store }))
+        Some(Arc::new(Phone { client, store, dir }))
     }
 }
 
@@ -76,10 +111,10 @@ fn now() -> i64 {
         .unwrap_or(0)
 }
 
-/// What the Plenty Connect page shows, from the client.
+/// What the Plenty Connect page shows, from the client and Core's kept state (the honest status).
 pub fn state(p: &Phone, sync_now: settings::SyncNow, last: i64) -> settings::Connect {
     let c = &p.client;
-    settings::Connect {
+    let mut out = settings::Connect {
         description: None,
         note: None,
         joined: c.is_joined(),
@@ -107,7 +142,13 @@ pub fn state(p: &Phone, sync_now: settings::SyncNow, last: i64) -> settings::Con
         kinds: vec![("things".into(), "Things".into(), true)],
         stays_here: vec!["This phone's own folder".into()],
         welcome_back: None,
+    };
+    let kept = plenty_sync::state::SyncState::read(&p.dir);
+    plenty_ui::sync_status::fill_connect(&mut out, &kept, now());
+    if sync_now == settings::SyncNow::Synced || last > 0 {
+        out.sync_now = sync_now;
     }
+    out
 }
 
 fn show_join(
@@ -173,27 +214,34 @@ fn start_join(win: &SampleWindow, link: JoinLink) {
     });
 }
 
-/// Join Plenty Connect, the one join flow (Plenty Core 0.33.0): "Use Plenty Connect?" when another Plenty app here
-/// is joined (never in the sample, which is signed with another key), else Scan the QR code and Paste a join link.
-/// The app's whole part: the shell's host, with the app's own join.
+/// Join Plenty Connect, the one join flow and Core's join runner (Plenty Core 0.34.0): "Use Plenty Connect?" when
+/// another Plenty app here is joined (never in the sample, which is signed with another key), else Scan the QR code
+/// and Paste a join link; then the loading bar and "Getting your things…" until the first round has run, then Got it.
+/// The app's whole part: the shell's host, with the app's data for the round.
 pub fn open_join(w: &SampleWindow) {
     #[cfg(target_os = "android")]
     {
-        let Some(shell) = crate::system::phone() else {
+        let (Some(shell), Some(p)) = (crate::system::phone(), phone()) else {
             return;
         };
-        let weak = w.as_weak();
-        let host = plenty_shell::join::ShellJoin::new(
-            shell,
-            "Plenty sample",
-            || phone().is_some_and(|p| p.client.is_joined() && !p.client.needs_rejoin()),
-            move |link, _now| {
-                let win = weak.upgrade().ok_or_else(String::new)?;
-                start_join(&win, link);
-                Ok(())
-            },
-        )
-        .with_syncs(vec!["Things".into()]);
+        let home = w.as_weak();
+        let page = w.as_weak();
+        let host =
+            plenty_shell::join::ShellJoin::new(shell, "Plenty sample", p as Arc<dyn SyncApp>)
+                .with_syncs(vec!["Things".into()])
+                .then_home(move || {
+                    if let Some(win) = home.upgrade() {
+                        win.set_screen(0);
+                    }
+                })
+                .connect_page(move || {
+                    if let Some(win) = page.upgrade() {
+                        win.set_message(
+                            plenty_ui::words::fill("plenty_core_join_already", &["Plenty sample"])
+                                .into(),
+                        );
+                    }
+                });
         crate::join_open(w, Rc::new(host));
     }
     #[cfg(not(target_os = "android"))]
@@ -244,7 +292,7 @@ pub fn wire(w: &SampleWindow, st: &Rc<RefCell<State>>) {
                 let result = p.client.join(&link, "Pixel 9a", given.as_deref()).and_then(|_| p.client.hello()).and_then(|_| {
                     let id = format!("{}first", p.client.prefix().unwrap_or_default());
                     let _ = p.store.put("notes", &id, serde_json::json!({ "title": "Sent from the Rust sample on the phone" }), now());
-                    Engine::new(&p.client, p.store.as_ref()).sync()
+                    plenty_sync::round::run(p.as_ref(), Why::Joined).map(|o| o.report)
                 });
                 let house = p.client.server_name().unwrap_or_default();
                 let _ = slint::invoke_from_event_loop(move || {
@@ -273,7 +321,7 @@ pub fn sync_now(w: &SampleWindow, st: &Rc<RefCell<State>>) {
     let st2: Arc<Mutex<Option<settings::SyncNow>>> = Arc::new(Mutex::new(None));
     let out = st2.clone();
     std::thread::spawn(move || {
-        let r = Engine::new(&p.client, p.store.as_ref()).sync();
+        let r = plenty_sync::round::run(p.as_ref(), Why::SyncNow);
         *out.lock().unwrap_or_else(|e| e.into_inner()) = Some(match &r {
             Ok(_) => settings::SyncNow::Synced,
             Err(e) => settings::SyncNow::Failed(e.message.clone()),

@@ -1,23 +1,26 @@
 //! Join Plenty Connect, the one way every app joins (Plenty Core 0.33.0; Declan, 18 Dec 2026: "why would I use a
-//! joining link when I already have Plenty Connect on my phone … it also needs to let you scan a QR code").
+//! joining link when I already have Plenty Connect on my phone … it also needs to let you scan a QR code"), and from
+//! Plenty Core 0.34.0 the one join runner (plan 1.2): nothing goes backwards.
 //!
-//! 1. **What's already on the phone first.** When another Plenty app here (or the Plenty Connect app) is joined, the
-//!    first page is "Use Plenty Connect?", naming the household: one tap joins as the same person. Below it, "No, set
-//!    it up another way".
+//! 1. **What's already on the phone first.** While the other Plenty apps here are asked (off the screen's thread,
+//!    with the loading bar), the page says it's looking. When one is joined, the first page is "Use Plenty
+//!    Connect?", naming the household: one tap joins as the same person. Below it, "No, set it up another way".
 //! 2. **Otherwise, or after "another way",** one page with both ways: **Scan the QR code** (the camera is asked for
-//!    only when that's tapped, after a word on why) and **Paste a join link** (a box with its own Paste button, then
-//!    **Join**), with a line on where the code or link comes from.
-//! 3. **Camera refused, or no camera:** the page stays, Paste still there, and says plainly why the camera can't be
-//!    used. Android's own scanner error is never shown (the shell checks the camera before the scanner opens).
+//!    only when that's tapped, after a word on why) and **Paste a join link**.
+//! 3. **Joining:** the page stays up with the loading bar and "Getting your things from <household>…" until the
+//!    first restoring sync has finished, then **Got it** with the honest result ("Brought back 14 things"), then the
+//!    app's home, already filled. A failure shows its words on the two ways' page, never the first-open screen.
+//! 4. **Join again:** an app the server took off opens on "This phone was taken off <household>. Join again?"; one
+//!    tap asks the other apps here for a code (the Connect app first).
+//! 5. **Already joined:** Join opens the app's Plenty Connect page instead of doing nothing (TALK-02).
 //!
-//! First open's Join Plenty Connect and Settings › Plenty Connect's Join Plenty Connect both open it. The rules and
-//! words are here ([`Flow`]); the page is `JoinStart` in plenty.slint, over the `PlentyJoin` global; the app's part
-//! is [`crate::join_glue!`] and a [`Host`] (on Android, `plenty_shell::join::ShellJoin`).
+//! The rules and words are here ([`Flow`]); the page is `JoinStart` in plenty.slint, over the `PlentyJoin` global; the
+//! app's part is [`crate::join_glue!`] and a [`Host`] (on Android, `plenty_shell::join::ShellJoin`).
 //!
 //! ```
 //! use plenty_ui::join_start::{Flow, Page, Tap, Effect};
 //! // nothing joined here: straight to the two ways
-//! let mut f = Flow::start(false, None, false, "Plenty Notes").unwrap();
+//! let mut f = Flow::start(false, None, None, false, "Plenty Notes").unwrap();
 //! assert_eq!(f.page(), Page::Ways);
 //! // Scan asks first, then opens the scanner
 //! assert_eq!(f.tap(Tap::Scan), Effect::Show);
@@ -27,6 +30,8 @@
 
 use crate::first_open::JoinedHere;
 use crate::words::{fill, word};
+
+pub use plenty_sync::join_runner::Joined;
 
 /// The Settings row (Plenty Connect, when not joined or when it must join again) that opens the flow:
 /// [`crate::shared::Nav::tap`] answers it as [`crate::shared::Tapped::Join`].
@@ -41,6 +46,12 @@ pub enum Page {
     Ways,
     /// Why the camera, before Android asks for it.
     Camera,
+    /// Working, with the loading bar: looking for the apps here, joining, getting your things.
+    Getting,
+    /// Joined: the honest result, and Got it.
+    GotIt,
+    /// "This phone was taken off <household>. Join again?"
+    Rejoin,
 }
 
 impl Page {
@@ -50,8 +61,31 @@ impl Page {
             Page::Use => 0,
             Page::Ways => 1,
             Page::Camera => 2,
+            Page::Getting => 3,
+            Page::GotIt => 4,
+            Page::Rejoin => 5,
         }
     }
+}
+
+/// Why this app must join again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RejoinWhy {
+    /// The server took this phone off.
+    Removed,
+    /// Another install of the app took this one's place.
+    Replaced,
+    /// It joined before its link was encrypted, and the server's key couldn't be checked.
+    KeyUnchecked,
+}
+
+/// This app must join again: the household, and why.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Rejoin {
+    /// The household's name.
+    pub house: String,
+    /// Why.
+    pub why: RejoinWhy,
 }
 
 /// What the camera can do here, as far as the flow knows.
@@ -95,6 +129,12 @@ pub enum Tap {
     Paste,
     /// "Join".
     Join,
+    /// "Got it", after joining.
+    GotIt,
+    /// "Join again".
+    RejoinYes,
+    /// "Not now" on Join again.
+    RejoinNo,
     /// Back (the top bar's arrow, or the phone's Back).
     Back,
 }
@@ -110,6 +150,9 @@ impl Tap {
             "camera_not_now" => Tap::CameraNotNow,
             "paste" => Tap::Paste,
             "join" => Tap::Join,
+            "got_it" => Tap::GotIt,
+            "rejoin_yes" => Tap::RejoinYes,
+            "rejoin_no" => Tap::RejoinNo,
             "back" => Tap::Back,
             _ => return None,
         })
@@ -123,33 +166,42 @@ pub enum Effect {
     Nothing,
     /// Show the page again (it changed).
     Show,
-    /// Join through the app joined here, as the same person ([`Host::use_here`]).
+    /// Join through the apps here, as the same person ([`Host::use_here`]); the page shows Getting until it's done.
     UseHere,
     /// Open the scanner (Android asks for the camera there if it must); its answer goes to [`Flow::scanned`].
     OpenScanner,
     /// Read the clipboard into the box ([`Flow::pasted`]).
     ReadClipboard,
-    /// Join with this text (the scanned code, or the box's): the app reads it as a join link and goes on to its join
-    /// screen; if it isn't one, [`Flow::failed`] says so.
+    /// Join with this text (the scanned code, or the box's) ([`Host::join`]); the page shows Getting until it's done.
     Join(String),
-    /// Close the flow.
+    /// Close the flow (the person chose not to join now).
     Close,
+    /// Joined: close the flow and show the app's home ([`Host::home`]).
+    Home,
 }
 
-/// What [`Flow::start`] decides comes first: nothing when already joined, "Use Plenty Connect?" when another app
-/// here is joined, else the two ways. (The family-signed "Use Plenty Connect?" can't show in CI, whose builds carry
-/// another key, so this decision is what's tested.)
+/// What [`Flow::start`] decides comes first: nothing when joined (and not taken off), "Join again?" when the server
+/// took this app off, "Use Plenty Connect?" when another app here is joined, else the two ways. (The family-signed
+/// "Use Plenty Connect?" can't show in CI, whose builds carry another key, so this decision is what's tested.)
 ///
 /// ```
-/// use plenty_ui::join_start::{first_page, Page};
+/// use plenty_ui::join_start::{first_page, Page, Rejoin, RejoinWhy};
 /// use plenty_ui::first_open::JoinedHere;
 /// let here = JoinedHere { app: "Plenty Connect".into(), house: "Home".into(), person: None };
-/// assert_eq!(first_page(false, Some(&here)), Some(Page::Use));
-/// assert_eq!(first_page(false, None), Some(Page::Ways));
-/// assert_eq!(first_page(true, Some(&here)), None);
+/// assert_eq!(first_page(false, None, Some(&here)), Some(Page::Use));
+/// assert_eq!(first_page(false, None, None), Some(Page::Ways));
+/// assert_eq!(first_page(true, None, Some(&here)), None);
+/// let off = Rejoin { house: "Home".into(), why: RejoinWhy::Removed };
+/// assert_eq!(first_page(true, Some(&off), None), Some(Page::Rejoin));
 /// ```
-pub fn first_page(joined: bool, here: Option<&JoinedHere>) -> Option<Page> {
-    if joined {
+pub fn first_page(
+    joined: bool,
+    rejoin: Option<&Rejoin>,
+    here: Option<&JoinedHere>,
+) -> Option<Page> {
+    if rejoin.is_some() {
+        Some(Page::Rejoin)
+    } else if joined {
         None
     } else if here.is_some() {
         Some(Page::Use)
@@ -163,12 +215,17 @@ pub fn first_page(joined: bool, here: Option<&JoinedHere>) -> Option<Page> {
 pub struct Flow {
     page: Page,
     here: Option<JoinedHere>,
+    rejoin: Option<Rejoin>,
     camera: Camera,
     camera_allowed: bool,
     app: String,
     text: String,
     problem: String,
     busy: bool,
+    restore_checked: bool,
+    getting_line: String,
+    got_title: String,
+    got_line: String,
 }
 
 /// What the page shows: every word, from the shared words.
@@ -217,7 +274,7 @@ pub struct View {
     pub text: String,
     /// What went wrong, or "".
     pub problem: String,
-    /// Working (joining through the other app).
+    /// Working (looking, joining, getting your things): the loading bar runs.
     pub busy: bool,
     /// The camera's why: heading, words, Continue, Not now.
     pub camera_title: String,
@@ -227,6 +284,22 @@ pub struct View {
     pub camera_go: String,
     /// "Not now".
     pub camera_not_now: String,
+    /// The Getting page's line: "Getting your things from Home…".
+    pub getting_line: String,
+    /// Got it's heading: "You're on Home".
+    pub got_title: String,
+    /// Got it's line: "Brought back 14 things." or the problem.
+    pub got_line: String,
+    /// "Got it".
+    pub got_it: String,
+    /// Join again's heading, words and buttons.
+    pub rejoin_title: String,
+    /// "This phone was taken off Home. Join again?"
+    pub rejoin_body: String,
+    /// "Join again".
+    pub rejoin_yes: String,
+    /// "Not now".
+    pub rejoin_no: String,
 }
 
 fn w(k: &str) -> String {
@@ -234,26 +307,59 @@ fn w(k: &str) -> String {
 }
 
 impl Flow {
-    /// The flow for an app (`app` is its full name, "Plenty Notes"): None when it's joined already. `here` is the
-    /// app joined on this phone, if any (`plenty_shell::family::joined_here`); `camera_allowed` whether the app may
-    /// use the camera already (then Scan opens the scanner straight away, with no word on why first).
+    /// The flow for an app (`app` is its full name, "Plenty Notes"): None when it's joined already and not taken
+    /// off. `rejoin`: the server took it off; `here` is the app joined on this phone, if any; `camera_allowed`
+    /// whether the app may use the camera already (then Scan opens the scanner straight away).
     pub fn start(
         joined: bool,
+        rejoin: Option<Rejoin>,
         here: Option<JoinedHere>,
         camera_allowed: bool,
         app: &str,
     ) -> Option<Flow> {
-        let page = first_page(joined, here.as_ref())?;
-        Some(Flow {
-            page,
-            here,
+        let page = first_page(joined, rejoin.as_ref(), here.as_ref())?;
+        let mut f = Flow::looking(rejoin, camera_allowed, app);
+        f.page = page;
+        f.here = here;
+        f.busy = false;
+        Some(f)
+    }
+
+    /// The flow while the apps here are asked (the Getting page, "Looking for Plenty Connect on this phone…"):
+    /// [`Flow::found`] then picks the first page.
+    pub fn looking(rejoin: Option<Rejoin>, camera_allowed: bool, app: &str) -> Flow {
+        Flow {
+            page: Page::Getting,
+            here: None,
+            rejoin,
             camera: Camera::Unknown,
             camera_allowed,
             app: app.to_string(),
             text: String::new(),
             problem: String::new(),
-            busy: false,
-        })
+            busy: true,
+            restore_checked: false,
+            getting_line: w("plenty_core_join_looking"),
+            got_title: String::new(),
+            got_line: String::new(),
+        }
+    }
+
+    /// The apps here answered: the first page ("Join again?", "Use Plenty Connect?", or the two ways).
+    pub fn found(&mut self, here: Option<JoinedHere>) -> Effect {
+        if self.page != Page::Getting || !self.busy || !self.got_title.is_empty() {
+            return Effect::Nothing;
+        }
+        self.busy = false;
+        self.page = first_page(false, self.rejoin.as_ref(), here.as_ref()).unwrap_or(Page::Ways);
+        self.here = here;
+        Effect::Show
+    }
+
+    /// Whether this app's "came back after a fresh install" check passes (`family.toml`'s `restore_checked`): only
+    /// then does "Use Plenty Connect?" promise "everything of yours comes straight down" (plan 1.8).
+    pub fn set_restore_checked(&mut self, checked: bool) {
+        self.restore_checked = checked;
     }
 
     /// The page showing.
@@ -272,15 +378,34 @@ impl Flow {
         self.problem.clear();
     }
 
+    fn getting(&mut self, line: String) {
+        self.busy = true;
+        self.problem.clear();
+        self.page = Page::Getting;
+        self.getting_line = line;
+    }
+
+    fn house(&self) -> Option<String> {
+        self.here
+            .as_ref()
+            .map(|h| h.house.clone())
+            .or_else(|| self.rejoin.as_ref().map(|r| r.house.clone()))
+            .filter(|h| !h.is_empty())
+    }
+
     /// A tap.
     pub fn tap(&mut self, t: Tap) -> Effect {
-        if self.busy && t != Tap::Back {
+        if self.busy {
+            // nothing goes backwards while it works, Back included
             return Effect::Nothing;
         }
         match (self.page, t) {
-            (Page::Use, Tap::UseYes) => {
-                self.busy = true;
-                self.problem.clear();
+            (Page::Use, Tap::UseYes) | (Page::Rejoin, Tap::RejoinYes) => {
+                let line = match self.house() {
+                    Some(h) => fill("plenty_core_join_getting", &[&h]),
+                    None => w("plenty_core_join_looking"),
+                };
+                self.getting(line);
                 Effect::UseHere
             }
             (Page::Use, Tap::UseNo) => {
@@ -288,6 +413,7 @@ impl Flow {
                 self.problem.clear();
                 Effect::Show
             }
+            (Page::Rejoin, Tap::RejoinNo) | (Page::Rejoin, Tap::Back) => Effect::Close,
             (Page::Ways, Tap::Scan) => match self.camera {
                 Camera::Missing => Effect::Nothing,
                 _ if self.camera_allowed => {
@@ -315,9 +441,14 @@ impl Flow {
                     self.problem = w("plenty_core_join_empty");
                     Effect::Show
                 } else {
-                    self.problem.clear();
+                    self.getting(w("plenty_core_join_joining_any"));
                     Effect::Join(t)
                 }
+            }
+            (Page::Ways, Tap::Back) if self.rejoin.is_some() => {
+                self.page = Page::Rejoin;
+                self.problem.clear();
+                Effect::Show
             }
             (Page::Ways, Tap::Back) if self.here.is_some() => {
                 self.page = Page::Use;
@@ -325,6 +456,7 @@ impl Flow {
                 Effect::Show
             }
             (Page::Ways, Tap::Back) | (Page::Use, Tap::Back) => Effect::Close,
+            (Page::GotIt, Tap::GotIt) | (Page::GotIt, Tap::Back) => Effect::Home,
             _ => Effect::Nothing,
         }
     }
@@ -336,7 +468,7 @@ impl Flow {
             Scanned::Read(text) => {
                 self.camera_allowed = true;
                 self.camera = Camera::Unknown;
-                self.problem.clear();
+                self.getting(w("plenty_core_join_joining_any"));
                 Effect::Join(text.trim().to_string())
             }
             Scanned::Cancelled => Effect::Show,
@@ -364,8 +496,41 @@ impl Flow {
         Effect::Show
     }
 
-    /// What was tried didn't work (not a join link; the other app couldn't give a code): back to the two ways,
-    /// saying why, so Scan and Paste are both there.
+    /// The runner's next step, in words ("Getting your things from Home…").
+    pub fn progress(&mut self, line: &str) -> Effect {
+        if self.page != Page::Getting || !self.busy {
+            return Effect::Nothing;
+        }
+        self.getting_line = line.to_string();
+        Effect::Show
+    }
+
+    /// The runner finished: Got it with the honest result, or the problem on the two ways' page (never the
+    /// first-open screen).
+    pub fn done(&mut self, result: Result<Joined, String>) -> Effect {
+        match result {
+            Ok(j) => {
+                self.busy = false;
+                self.page = Page::GotIt;
+                self.got_title = if j.house.is_empty() {
+                    w("plenty_core_join_got_it")
+                } else {
+                    fill("plenty_core_join_got_title", &[&j.house])
+                };
+                self.got_line = match (&j.problem, j.brought_back) {
+                    (Some(p), _) => fill("plenty_core_join_got_problem", &[p]),
+                    (None, 0) => w("plenty_core_join_got_none"),
+                    (None, 1) => w("plenty_core_join_got_one"),
+                    (None, n) => fill("plenty_core_join_got_count", &[&n.to_string()]),
+                };
+            }
+            Err(p) => self.failed(&p),
+        }
+        Effect::Show
+    }
+
+    /// What was tried didn't work (not a join link; no app here could give a code; the server said no): back to
+    /// the two ways, saying why, so Scan and Paste are both there.
     pub fn failed(&mut self, problem: &str) {
         self.busy = false;
         self.page = Page::Ways;
@@ -382,9 +547,14 @@ impl Flow {
         let (use_title, use_body, use_as, use_card, use_yes, use_no) = match &self.here {
             Some(h) => {
                 let s = crate::first_open::use_connect(h, app_short, syncs);
+                let body = if self.restore_checked {
+                    s.body
+                } else {
+                    fill("plenty_core_use_connect_body_plain", &[&h.app, &h.house])
+                };
                 (
                     s.title,
-                    s.body,
+                    body,
                     s.tagline,
                     if syncs.is_empty() {
                         String::new()
@@ -401,6 +571,18 @@ impl Flow {
             Camera::Unknown => String::new(),
             Camera::Refused => w("plenty_core_join_camera_refused"),
             Camera::Missing => w("plenty_core_join_no_camera"),
+        };
+        let rejoin_house = self
+            .rejoin
+            .as_ref()
+            .map(|r| r.house.clone())
+            .filter(|h| !h.is_empty())
+            .unwrap_or_else(|| w("plenty_connect"));
+        let rejoin_body = match self.rejoin.as_ref().map(|r| r.why) {
+            Some(RejoinWhy::Replaced) => fill("plenty_core_join_rejoin_replaced", &[&rejoin_house]),
+            Some(RejoinWhy::KeyUnchecked) => fill("plenty_core_join_rejoin_key", &[&rejoin_house]),
+            Some(RejoinWhy::Removed) => fill("plenty_core_join_rejoin_body", &[&rejoin_house]),
+            None => String::new(),
         };
         View {
             page: self.page.number(),
@@ -437,29 +619,48 @@ impl Flow {
             camera_body: fill("plenty_core_join_camera_body", &[&self.app]),
             camera_go: w("plenty_core_join_camera_go"),
             camera_not_now: w("plenty_core_join_camera_not_now"),
+            getting_line: self.getting_line.clone(),
+            got_title: self.got_title.clone(),
+            got_line: self.got_line.clone(),
+            got_it: w("plenty_core_join_got_it"),
+            rejoin_title: w("plenty_core_join_rejoin_title"),
+            rejoin_body,
+            rejoin_yes: w("plenty_core_join_rejoin_yes"),
+            rejoin_no: w("plenty_core_join_rejoin_no"),
         }
     }
 }
 
+/// A step's words from the runner, from any thread ("Getting your things from Home…").
+pub type Progress = Box<dyn Fn(String) + Send + 'static>;
+/// The runner's one answer, from any thread: joined (with what came down), or the problem in words.
+pub type Done = Box<dyn FnOnce(Result<Joined, String>) + Send + 'static>;
+
 /// What the flow needs from the app and the phone. On Android `plenty_shell::join::ShellJoin` is one, made from
-/// the shell's phone and the app's own join; a computer build can give its own (or none: no Join there).
+/// the shell's phone and the app's [`plenty_sync::round::SyncApp`]; a computer build can give its own (or none: no
+/// Join there). Everything slow is asynchronous: it answers through `then` and `done`, from any thread, and never
+/// holds the screen.
 pub trait Host {
-    /// Whether this app is joined already (then the flow doesn't open).
+    /// Whether this app is joined already (then the flow opens only to join again).
     fn joined(&self) -> bool;
-    /// The app (or the Plenty Connect app) joined on this phone, for "Use Plenty Connect?".
-    fn joined_here(&self) -> Option<JoinedHere>;
+    /// The server took this app off, or its key couldn't be checked: "Join again?".
+    fn needs_rejoin(&self) -> Option<Rejoin> {
+        None
+    }
+    /// The app (or the Plenty Connect app) joined on this phone, for "Use Plenty Connect?", asked off the screen's
+    /// thread.
+    fn joined_here(&self, then: Box<dyn FnOnce(Option<JoinedHere>) + Send + 'static>);
     /// Whether the app may use the camera already.
     fn camera_allowed(&self) -> bool;
     /// Opens the QR scanner with `prompt` over the camera; `then` gets what came back (on any thread).
     fn scan(&self, prompt: String, then: Box<dyn FnOnce(Scanned) + Send + 'static>);
     /// The clipboard's text, if any.
     fn clipboard(&self) -> Option<String>;
-    /// Joins through the app joined here, as the same person (its join link, then the app's own join). Err: what
-    /// went wrong, in words.
-    fn use_here(&self) -> Result<(), String>;
-    /// Joins with a scanned or pasted text: the app reads it as a join link (`plenty_sync::link::JoinLink::read`)
-    /// and goes on to its join screen. Err: what went wrong, in words (not a join link).
-    fn join(&self, text: &str) -> Result<(), String>;
+    /// Joins through the apps here (the donor order), then runs the first round; `done` gets the one answer.
+    fn use_here(&self, progress: Progress, done: Done);
+    /// Joins with a scanned or pasted text, then runs the first round; `done` gets the one answer (not a join link:
+    /// the words say so).
+    fn join(&self, text: &str, progress: Progress, done: Done);
     /// The app's full name ("Plenty Notes"), for the camera's why.
     fn app_name(&self) -> String;
     /// The app's home-screen name ("Notes"), for "What Notes syncs".
@@ -473,19 +674,30 @@ pub trait Host {
     fn syncs(&self) -> Vec<String> {
         Vec::new()
     }
+    /// Whether the app's restore check passes (`family.toml`'s `restore_checked`), for the words' promise.
+    fn restore_checked(&self) -> bool {
+        false
+    }
+    /// Join on an app that's joined: its Plenty Connect page instead (TALK-02).
+    fn show_connect_page(&self);
+    /// After Got it: the app's home, already filled.
+    fn home(&self) {}
+    /// A line in the phone's log (ids and counts only): why the flow did what it did.
+    fn log(&self, _line: &str) {}
 }
 
-/// Makes `join_open(&window, host)` (opens Join Plenty Connect, or does nothing when the app is joined),
+/// Makes `join_open(&window, host)` (opens Join Plenty Connect; on a joined app, its Plenty Connect page),
 /// `join_back(&window)` (the phone's Back while it's open) and `join_close(&window)` for the app's window, over the
-/// `PlentyJoin` global and the `JoinStart` piece (Plenty Core 0.33.0). The app's `.slint` exports `PlentyJoin` and
-/// puts `if PlentyJoin.open: JoinStart {}` over its screens; its Back adds one while `PlentyJoin.open` and calls
-/// `PlentyJoin.tapped("back")`.
+/// `PlentyJoin` global and the `JoinStart` piece (Plenty Core 0.33.0; the runner, 0.34.0). The app's `.slint`
+/// exports `PlentyJoin` and puts `if PlentyJoin.open: JoinStart {}` over its screens; its Back adds one while
+/// `PlentyJoin.open` and calls `PlentyJoin.tapped("back")`. The page closes only when the runner has answered and
+/// Got it is tapped, or when the person chooses not to join now.
 ///
 /// ```ignore
 /// slint::include_modules!();
 /// plenty_ui::join_glue!(NotesWindow);
 /// // first open's Join Plenty Connect, and Settings' `Tapped::Join`:
-/// join_open(&win, Rc::new(plenty_shell::join::ShellJoin::new(phone, &w("app_name"), joined, on_link)));
+/// join_open(&win, Rc::new(plenty_shell::join::ShellJoin::new(phone, &w("app_name"), sync_app)));
 /// ```
 #[macro_export]
 macro_rules! join_glue {
@@ -543,6 +755,14 @@ macro_rules! join_glue {
             g.set_camera_body(v.camera_body.into());
             g.set_camera_go(v.camera_go.into());
             g.set_camera_not_now(v.camera_not_now.into());
+            g.set_getting_line(v.getting_line.into());
+            g.set_got_title(v.got_title.into());
+            g.set_got_line(v.got_line.into());
+            g.set_got_it(v.got_it.into());
+            g.set_rejoin_title(v.rejoin_title.into());
+            g.set_rejoin_body(v.rejoin_body.into());
+            g.set_rejoin_yes(v.rejoin_yes.into());
+            g.set_rejoin_no(v.rejoin_no.into());
             g.set_open(true);
         }
 
@@ -556,6 +776,43 @@ macro_rules! join_glue {
             PLENTY_JOIN_FLOW.with(|f| f.borrow_mut().as_mut().map(|(flow, _)| then(flow)))
         }
 
+        /// The runner's progress and answer, carried back to the screen's thread.
+        #[allow(dead_code)]
+        fn plenty_join_runner(
+            w: &$window,
+        ) -> ($crate::join_start::Progress, $crate::join_start::Done) {
+            use slint::ComponentHandle;
+            let weak = w.as_weak();
+            let weak2 = w.as_weak();
+            let progress: $crate::join_start::Progress = Box::new(move |line: String| {
+                let weak = weak.clone();
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(w) = weak.upgrade() {
+                        if plenty_join_with(|f| f.progress(&line))
+                            == Some($crate::join_start::Effect::Show)
+                        {
+                            plenty_join_show(&w);
+                        }
+                    }
+                });
+            });
+            let done: $crate::join_start::Done = Box::new(move |result| {
+                let _ = slint::invoke_from_event_loop(move || {
+                    let Some(w) = weak2.upgrade() else { return };
+                    if let Some(host) = plenty_join_host() {
+                        host.log(&match &result {
+                            Ok(j) => format!("join: got it, brought back {}", j.brought_back),
+                            Err(_) => "join: didn't join, the page says why".to_string(),
+                        });
+                    }
+                    if plenty_join_with(|f| f.done(result)).is_some() {
+                        plenty_join_show(&w);
+                    }
+                });
+            });
+            (progress, done)
+        }
+
         #[allow(dead_code)]
         fn plenty_join_do(w: &$window, e: $crate::join_start::Effect) {
             use slint::ComponentHandle;
@@ -566,16 +823,18 @@ macro_rules! join_glue {
             match e {
                 Effect::Nothing => {}
                 Effect::Show => plenty_join_show(w),
-                Effect::Close => join_close(w),
+                Effect::Close => {
+                    host.log("join: closed without joining");
+                    join_close(w);
+                }
+                Effect::Home => {
+                    join_close(w);
+                    host.home();
+                }
                 Effect::UseHere => {
                     plenty_join_show(w);
-                    match host.use_here() {
-                        Ok(()) => join_close(w),
-                        Err(p) => {
-                            plenty_join_with(|f| f.failed(&p));
-                            plenty_join_show(w);
-                        }
-                    }
+                    let (progress, done) = plenty_join_runner(w);
+                    host.use_here(progress, done);
                 }
                 Effect::ReadClipboard => {
                     let clip = host.clipboard();
@@ -583,13 +842,11 @@ macro_rules! join_glue {
                         plenty_join_do(w, next);
                     }
                 }
-                Effect::Join(text) => match host.join(&text) {
-                    Ok(()) => join_close(w),
-                    Err(p) => {
-                        plenty_join_with(|f| f.failed(&p));
-                        plenty_join_show(w);
-                    }
-                },
+                Effect::Join(text) => {
+                    plenty_join_show(w);
+                    let (progress, done) = plenty_join_runner(w);
+                    host.join(&text, progress, done);
+                }
                 Effect::OpenScanner => {
                     plenty_join_show(w);
                     let weak = w.as_weak();
@@ -609,20 +866,22 @@ macro_rules! join_glue {
             }
         }
 
-        /// Opens Join Plenty Connect (first open's Join Plenty Connect, Settings' `Tapped::Join`): "Use Plenty
-        /// Connect?" when another app here is joined, else Scan and Paste. Nothing when the app is joined.
+        /// Opens Join Plenty Connect (first open's Join Plenty Connect, Settings' `Tapped::Join`): "Join again?"
+        /// when the server took this app off; else, after asking the apps here (the loading bar shows meanwhile),
+        /// "Use Plenty Connect?" when one is joined, or Scan and Paste. On a joined app, its Plenty Connect page.
         #[allow(dead_code)]
         pub(crate) fn join_open(w: &$window, host: std::rc::Rc<dyn $crate::join_start::Host>) {
             use slint::ComponentHandle;
-            let Some(flow) = $crate::join_start::Flow::start(
-                host.joined(),
-                host.joined_here(),
-                host.camera_allowed(),
-                &host.app_name(),
-            ) else {
+            let rejoin = host.needs_rejoin();
+            if host.joined() && rejoin.is_none() {
+                host.log("join: already joined, showing its Plenty Connect page");
+                host.show_connect_page();
                 return;
-            };
-            PLENTY_JOIN_FLOW.with(|f| *f.borrow_mut() = Some((flow, host)));
+            }
+            let mut flow =
+                $crate::join_start::Flow::looking(rejoin, host.camera_allowed(), &host.app_name());
+            flow.set_restore_checked(host.restore_checked());
+            PLENTY_JOIN_FLOW.with(|f| *f.borrow_mut() = Some((flow, host.clone())));
             let g = w.global::<PlentyJoin>();
             let weak = w.as_weak();
             g.on_tapped(move |id| {
@@ -638,9 +897,21 @@ macro_rules! join_glue {
                 plenty_join_with(|f| f.typed(&text));
             });
             plenty_join_show(w);
+            let weak = w.as_weak();
+            host.joined_here(Box::new(move |here| {
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(w) = weak.upgrade() {
+                        if plenty_join_with(|f| f.found(here))
+                            == Some($crate::join_start::Effect::Show)
+                        {
+                            plenty_join_show(&w);
+                        }
+                    }
+                });
+            }));
         }
 
-        /// The phone's Back while Join Plenty Connect is open: a page back, or closed.
+        /// The phone's Back while Join Plenty Connect is open: a page back, or closed (never while it works).
         #[allow(dead_code)]
         pub(crate) fn join_back(w: &$window) {
             if let Some(next) = plenty_join_with(|f| f.tap($crate::join_start::Tap::Back)) {
@@ -674,23 +945,29 @@ mod tests {
     #[test]
     fn what_is_on_the_phone_comes_first() {
         // joined: nothing to open
-        assert!(Flow::start(true, Some(here()), true, "Plenty Notes").is_none());
-        assert!(Flow::start(true, None, true, "Plenty Notes").is_none());
+        assert!(Flow::start(true, None, Some(here()), true, "Plenty Notes").is_none());
+        assert!(Flow::start(true, None, None, true, "Plenty Notes").is_none());
         // another app joined here: Use Plenty Connect?, naming the household and the person
-        let mut f = Flow::start(false, Some(here()), false, "Plenty Notes").unwrap();
+        let mut f = Flow::start(false, None, Some(here()), false, "Plenty Notes").unwrap();
         assert_eq!(f.page(), Page::Use);
         let v = f.view("Notes", &["Notes and folders".into()]);
         assert_eq!(v.use_title, "Use Plenty Connect?");
         assert!(v.use_body.contains("Plenty Family"), "{}", v.use_body);
         assert!(v.use_as.contains("Declan"));
         assert_eq!(v.use_card, "What Notes syncs");
-        // one tap joins through it
+        // one tap joins through it, and the page stays up getting your things
         assert_eq!(f.tap(Tap::UseYes), Effect::UseHere);
         assert!(f.view("Notes", &[]).busy);
-        // taps while it works do nothing
+        assert_eq!(f.page(), Page::Getting);
+        assert_eq!(
+            f.view("Notes", &[]).getting_line,
+            "Getting your things from Plenty Family…"
+        );
+        // taps while it works do nothing, Back included: nothing goes backwards
         assert_eq!(f.tap(Tap::UseNo), Effect::Nothing);
+        assert_eq!(f.tap(Tap::Back), Effect::Nothing);
         // it couldn't: the two ways, saying why
-        f.failed("Couldn't ask the other Plenty app.");
+        f.done(Err("Couldn't ask the other Plenty app.".into()));
         assert_eq!(f.page(), Page::Ways);
         assert_eq!(
             f.view("Notes", &[]).problem,
@@ -704,7 +981,7 @@ mod tests {
 
     #[test]
     fn another_way_shows_scan_and_paste_together() {
-        let mut f = Flow::start(false, Some(here()), false, "Plenty Notes").unwrap();
+        let mut f = Flow::start(false, None, Some(here()), false, "Plenty Notes").unwrap();
         assert_eq!(f.tap(Tap::UseNo), Effect::Show);
         assert_eq!(f.page(), Page::Ways);
         let v = f.view("Notes", &[]);
@@ -717,14 +994,14 @@ mod tests {
         );
         assert!(v.camera_line.is_empty() && v.problem.is_empty());
         // nothing joined here: the two ways straight away, and Back closes
-        let mut g = Flow::start(false, None, false, "Plenty Notes").unwrap();
+        let mut g = Flow::start(false, None, None, false, "Plenty Notes").unwrap();
         assert_eq!(g.page(), Page::Ways);
         assert_eq!(g.tap(Tap::Back), Effect::Close);
     }
 
     #[test]
     fn the_camera_is_asked_for_only_when_scan_is_tapped() {
-        let mut f = Flow::start(false, None, false, "Plenty Notes").unwrap();
+        let mut f = Flow::start(false, None, None, false, "Plenty Notes").unwrap();
         assert_eq!(f.tap(Tap::Scan), Effect::Show);
         assert_eq!(f.page(), Page::Camera);
         let v = f.view("Notes", &[]);
@@ -737,13 +1014,13 @@ mod tests {
         assert_eq!(f.tap(Tap::CameraGo), Effect::OpenScanner);
         assert_eq!(f.page(), Page::Ways);
         // already allowed: straight to the scanner
-        let mut allowed = Flow::start(false, None, true, "Plenty Notes").unwrap();
+        let mut allowed = Flow::start(false, None, None, true, "Plenty Notes").unwrap();
         assert_eq!(allowed.tap(Tap::Scan), Effect::OpenScanner);
     }
 
     #[test]
     fn camera_refused_or_missing_keeps_paste_and_says_so() {
-        let mut f = Flow::start(false, None, false, "Plenty Notes").unwrap();
+        let mut f = Flow::start(false, None, None, false, "Plenty Notes").unwrap();
         f.tap(Tap::Scan);
         f.tap(Tap::CameraGo);
         assert_eq!(f.scanned(Scanned::Refused), Effect::Show);
@@ -760,7 +1037,7 @@ mod tests {
         // the second try asks again (Android may now say no by itself)
         assert_eq!(f.tap(Tap::Scan), Effect::Show);
         // no camera at all: Scan goes, Paste stays
-        let mut g = Flow::start(false, None, true, "Plenty Notes").unwrap();
+        let mut g = Flow::start(false, None, None, true, "Plenty Notes").unwrap();
         g.tap(Tap::Scan);
         assert_eq!(g.scanned(Scanned::NoCamera), Effect::Show);
         let v = g.view("Notes", &[]);
@@ -769,7 +1046,7 @@ mod tests {
         assert_eq!(g.tap(Tap::Scan), Effect::Nothing);
         assert_eq!(v.paste, "Paste");
         // backing out of the scanner changes nothing
-        let mut h = Flow::start(false, None, true, "Plenty Notes").unwrap();
+        let mut h = Flow::start(false, None, None, true, "Plenty Notes").unwrap();
         h.tap(Tap::Scan);
         assert_eq!(h.scanned(Scanned::Cancelled), Effect::Show);
         assert!(h.view("Notes", &[]).camera_line.is_empty());
@@ -779,10 +1056,10 @@ mod tests {
     fn a_scanned_code_and_a_pasted_link_go_the_same_way() {
         let link =
             "plentyconnect://join?s=srv_AAAAAAAAAAAAAAAA&c=ABCDEFGHIJKLMNOP&h=http%3A%2F%2Fnas.lan";
-        let mut scan = Flow::start(false, None, true, "Plenty Notes").unwrap();
+        let mut scan = Flow::start(false, None, None, true, "Plenty Notes").unwrap();
         scan.tap(Tap::Scan);
         let scanned = scan.scanned(Scanned::Read(format!("{link}\n")));
-        let mut paste = Flow::start(false, None, true, "Plenty Notes").unwrap();
+        let mut paste = Flow::start(false, None, None, true, "Plenty Notes").unwrap();
         assert_eq!(paste.tap(Tap::Paste), Effect::ReadClipboard);
         assert_eq!(paste.pasted(Some(format!("  {link} "))), Effect::Show);
         assert_eq!(paste.view("Notes", &[]).text, link);
@@ -790,16 +1067,16 @@ mod tests {
         assert_eq!(scanned, Effect::Join(link.to_string()));
         assert_eq!(scanned, pasted);
         // typed by hand, the same
-        let mut typed = Flow::start(false, None, true, "Plenty Notes").unwrap();
+        let mut typed = Flow::start(false, None, None, true, "Plenty Notes").unwrap();
         typed.typed(link);
         assert_eq!(typed.tap(Tap::Join), pasted);
         // not a join link: the app says so, and both ways are still there
-        typed.failed("");
+        typed.done(Err(String::new()));
         let v = typed.view("Notes", &[]);
         assert_eq!(v.problem, word("plenty_connect_bad_link"));
         assert_eq!(v.scan, "Scan the QR code");
         // nothing in the box, or on the clipboard
-        let mut empty = Flow::start(false, None, true, "Plenty Notes").unwrap();
+        let mut empty = Flow::start(false, None, None, true, "Plenty Notes").unwrap();
         assert_eq!(empty.tap(Tap::Join), Effect::Show);
         assert!(!empty.view("Notes", &[]).problem.is_empty());
         empty.pasted(Some("   ".into()));
@@ -811,7 +1088,8 @@ mod tests {
     #[test]
     fn every_word_is_there_and_the_button_says_join() {
         for (joined_here, page) in [(true, Page::Use), (false, Page::Ways)] {
-            let f = Flow::start(false, joined_here.then(here), false, "Plenty Notes").unwrap();
+            let f =
+                Flow::start(false, None, joined_here.then(here), false, "Plenty Notes").unwrap();
             assert_eq!(f.page(), page);
             let mut c = f.clone();
             c.tap(Tap::UseNo);
@@ -836,6 +1114,11 @@ mod tests {
                     &v.use_body,
                     &v.use_yes,
                     &v.use_no,
+                    &v.got_it,
+                    &v.rejoin_title,
+                    &v.rejoin_yes,
+                    &v.rejoin_no,
+                    &v.getting_line,
                 ] {
                     assert!(!t.contains("plenty_") && !t.contains("%1"), "{t}");
                 }
@@ -849,10 +1132,153 @@ mod tests {
             ("camera_not_now", Tap::CameraNotNow),
             ("paste", Tap::Paste),
             ("join", Tap::Join),
+            ("got_it", Tap::GotIt),
+            ("rejoin_yes", Tap::RejoinYes),
+            ("rejoin_no", Tap::RejoinNo),
             ("back", Tap::Back),
         ] {
             assert_eq!(Tap::from_id(id), Some(t));
         }
         assert_eq!(Tap::from_id("nonsense"), None);
+    }
+
+    fn joined(n: usize, problem: Option<&str>) -> Joined {
+        Joined {
+            house: "Plenty Family".into(),
+            brought_back: n,
+            problem: problem.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn yes_leads_to_getting_then_got_it_and_never_back() {
+        let mut f = Flow::start(false, None, Some(here()), false, "Plenty Notes").unwrap();
+        assert_eq!(f.tap(Tap::UseYes), Effect::UseHere);
+        assert_eq!(f.page(), Page::Getting);
+        // the runner's steps change the line, on the same page
+        assert_eq!(f.progress("Joining Plenty Family…"), Effect::Show);
+        assert_eq!(f.view("Notes", &[]).getting_line, "Joining Plenty Family…");
+        // no Close before done
+        for t in [Tap::Back, Tap::UseNo, Tap::Join, Tap::GotIt] {
+            assert_eq!(f.tap(t), Effect::Nothing);
+        }
+        assert_eq!(f.done(Ok(joined(14, None))), Effect::Show);
+        assert_eq!(f.page(), Page::GotIt);
+        let v = f.view("Notes", &[]);
+        assert_eq!(v.got_title, "You're on Plenty Family");
+        assert_eq!(v.got_line, "Brought back 14 things.");
+        assert!(!v.busy);
+        // Got it (or Back) goes to the app's home, never first open
+        assert_eq!(f.clone().tap(Tap::Back), Effect::Home);
+        assert_eq!(f.tap(Tap::GotIt), Effect::Home);
+    }
+
+    #[test]
+    fn got_it_is_honest() {
+        let mut f = Flow::start(false, None, None, true, "Plenty Notes").unwrap();
+        f.typed(
+            "plentyconnect://join?s=srv_AAAAAAAAAAAAAAAA&c=ABCDEFGHIJKLMNOP&h=http%3A%2F%2Fnas.lan",
+        );
+        assert!(matches!(f.tap(Tap::Join), Effect::Join(_)));
+        assert_eq!(f.page(), Page::Getting);
+        let mut one = f.clone();
+        one.done(Ok(joined(1, None)));
+        assert_eq!(one.view("Notes", &[]).got_line, "Brought back 1 thing.");
+        let mut none = f.clone();
+        none.done(Ok(joined(0, None)));
+        assert!(none
+            .view("Notes", &[])
+            .got_line
+            .starts_with("Nothing to bring back"));
+        f.done(Ok(joined(
+            3,
+            Some("Can't reach the server at 10.0.0.2:8787."),
+        )));
+        let v = f.view("Notes", &[]);
+        assert!(
+            v.got_line.contains("10.0.0.2:8787") && v.got_line.starts_with("Joined."),
+            "{}",
+            v.got_line
+        );
+    }
+
+    #[test]
+    fn a_failure_stays_on_the_join_page_with_its_words() {
+        let mut f = Flow::start(false, None, None, true, "Plenty Notes").unwrap();
+        f.typed(
+            "plentyconnect://join?s=srv_AAAAAAAAAAAAAAAA&c=ABCDEFGHIJKLMNOP&h=http%3A%2F%2Fnas.lan",
+        );
+        f.tap(Tap::Join);
+        f.done(Err("Can't reach the server at 127.0.0.1:8787.".into()));
+        assert_eq!(f.page(), Page::Ways);
+        let v = f.view("Notes", &[]);
+        assert!(v.problem.contains("127.0.0.1:8787") && !v.busy);
+        assert_eq!(v.scan, "Scan the QR code");
+    }
+
+    #[test]
+    fn looking_first_then_the_page_for_what_is_here() {
+        let mut f = Flow::looking(None, false, "Plenty Notes");
+        assert_eq!(f.page(), Page::Getting);
+        let v = f.view("Notes", &[]);
+        assert!(v.busy && v.getting_line.starts_with("Looking for Plenty Connect"));
+        assert_eq!(f.tap(Tap::Back), Effect::Nothing);
+        assert_eq!(f.found(Some(here())), Effect::Show);
+        assert_eq!(f.page(), Page::Use);
+        // an answer that comes late changes nothing
+        assert_eq!(f.found(None), Effect::Nothing);
+        let mut g = Flow::looking(None, false, "Plenty Notes");
+        g.found(None);
+        assert_eq!(g.page(), Page::Ways);
+    }
+
+    #[test]
+    fn a_removed_app_opens_on_join_again() {
+        let off = Rejoin {
+            house: "Plenty Family".into(),
+            why: RejoinWhy::Removed,
+        };
+        let mut f = Flow::looking(Some(off.clone()), false, "Plenty Notes");
+        f.found(Some(here()));
+        assert_eq!(f.page(), Page::Rejoin);
+        let v = f.view("Notes", &[]);
+        assert_eq!(
+            v.rejoin_body,
+            "This phone was taken off Plenty Family. Join again?"
+        );
+        assert_eq!(v.rejoin_yes, "Join again");
+        // one tap asks the apps here
+        assert_eq!(f.tap(Tap::RejoinYes), Effect::UseHere);
+        assert_eq!(f.page(), Page::Getting);
+        // none could give a code: the two ways, saying so plainly, and Back returns to Join again
+        f.done(Err(word("plenty_core_join_no_donor").to_string()));
+        assert_eq!(f.page(), Page::Ways);
+        assert!(f
+            .view("Notes", &[])
+            .problem
+            .starts_with("No Plenty app on this phone could get a code"));
+        assert_eq!(f.tap(Tap::Back), Effect::Show);
+        assert_eq!(f.page(), Page::Rejoin);
+        assert_eq!(f.tap(Tap::RejoinNo), Effect::Close);
+        // joined and not taken off: no flow (the app's Plenty Connect page opens instead)
+        assert!(Flow::start(true, None, Some(here()), false, "Plenty Notes").is_none());
+        assert_eq!(
+            Flow::start(true, Some(off), None, false, "Plenty Notes").map(|f| f.page()),
+            Some(Page::Rejoin)
+        );
+    }
+
+    #[test]
+    fn the_promise_follows_the_restore_check() {
+        let mut f = Flow::start(false, None, Some(here()), false, "Plenty Notes").unwrap();
+        assert!(f
+            .view("Notes", &[])
+            .use_body
+            .contains("your things come down from Plenty Connect"));
+        f.set_restore_checked(true);
+        assert!(f
+            .view("Notes", &[])
+            .use_body
+            .contains("everything of yours comes straight down"));
     }
 }

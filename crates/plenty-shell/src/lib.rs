@@ -213,6 +213,10 @@ pub mod pickers;
 #[cfg(target_os = "android")]
 pub mod background;
 
+/// The round on Android: the app's data registered once, the 15-minute repeat, Sync now on a thread.
+#[cfg(target_os = "android")]
+pub mod sync_job;
+
 /// Secrets sealed by the Keystore (the backup password).
 #[cfg(target_os = "android")]
 pub mod secret;
@@ -281,14 +285,27 @@ pub mod defaults {
 macro_rules! app_hooks {
     (background: $background:path, door: $door:path, notification: $notification:path
         $(, widget: $widget:path)? $(, alarm: $alarm:path)? $(, reminder: $reminder:path)?
-        $(, table: $table:path)? $(, media: $media:path)? $(, telecom: $telecom:path)? $(,)?) => {
+        $(, table: $table:path)? $(, media: $media:path)? $(, telecom: $telecom:path)?
+        $(, sync: $sync:path)? $(,)?) => {
         $crate::app_hooks!(@all $background, $door, $notification,
-            [$($widget)?], [$($alarm)?], [$($reminder)?], [$($table)?], [$($media)?], [$($telecom)?]);
+            [$($widget)?], [$($alarm)?], [$($reminder)?], [$($table)?], [$($media)?], [$($telecom)?], [$($sync)?]);
     };
     (@or [] $default:path) => { $default };
     (@or [$given:path] $default:path) => { $given };
     (@all $background:path, $door:path, $notification:path, $widget:tt, $alarm:tt, $reminder:tt, $table:tt, $media:tt,
-        $telecom:tt) => {
+        $telecom:tt, $sync:tt) => {
+        /// The app's data for Core's round (plenty-shell's `sync_job` calls this when the screen didn't register
+        /// it: a background job, another app asking through the door). Apps that don't sync answer nothing.
+        #[cfg(target_os = "android")]
+        #[allow(unsafe_code)]
+        #[no_mangle]
+        pub fn plenty_sync_app(
+            phone: &$crate::phone::Phone,
+        ) -> Option<std::sync::Arc<dyn $crate::sync_job::SyncApp>> {
+            let hook = $crate::app_hooks!(@or $sync $crate::sync_job::none);
+            hook(phone)
+        }
+
         /// The Talk family's system events (plenty-shell's `PlentyTelecom` calls this): calls, screening, texts
         /// arriving, roles, the family's private contacts. Apps without calls or texts answer nothing.
         #[cfg(target_os = "android")]
@@ -414,6 +431,11 @@ mod hook_forms {
     mod telecom {
         crate::app_hooks! {
             background: a::b, door: a::c, notification: a::d, reminder: a::g, telecom: a::t,
+        }
+    }
+    mod sync {
+        crate::app_hooks! {
+            background: a::b, door: crate::family::core_door, notification: a::d, widget: a::e, sync: a::s,
         }
     }
 }

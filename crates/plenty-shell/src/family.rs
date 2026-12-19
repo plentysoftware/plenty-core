@@ -433,6 +433,67 @@ pub fn ask(
         .flatten()
 }
 
+/// Core's own door, made from the app's data for the round (Plenty Core 0.34.0, plan 1.3): every syncing app passes
+/// this as its `door:` hook in [`crate::app_hooks!`], so no app writes its own door again. `None` for an app that
+/// doesn't sync.
+pub fn core_door(phone: &Phone) -> Option<Box<dyn Door + '_>> {
+    let app = crate::sync_job::app(phone)?;
+    let kept = std::sync::Arc::new(phone.without_screen().ok()?);
+    let (for_schedule, for_log) = (kept.clone(), kept);
+    Some(Box::new(plenty_sync::door::CoreDoor::new(
+        app,
+        plenty_sync::door::Around {
+            group: crate::phone::group(phone),
+            device_name: crate::phone::device_name(phone),
+            reschedule: Box::new(move || {
+                let _ = crate::sync_job::ensure(&for_schedule);
+            }),
+            log: std::sync::Arc::new(move |line: &str| for_log.log(line)),
+        },
+    )))
+}
+
+/// Asks the app `pkg` through its door, waiting at most `wait_ms` (a cold app after a reboot can take seconds; the
+/// asker moves on). Off the screen's thread.
+pub fn ask_within(
+    phone: &'static Phone,
+    pkg: &str,
+    method: &str,
+    arg: Option<&str>,
+    extras: Option<&Bundle>,
+    wait_ms: u64,
+) -> Option<Bundle> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (pkg, method) = (pkg.to_string(), method.to_string());
+    let (arg, extras) = (arg.map(str::to_string), extras.cloned());
+    std::thread::spawn(move || {
+        let _ = tx.send(ask(phone, &pkg, &method, arg.as_deref(), extras.as_ref()));
+    });
+    rx.recv_timeout(std::time::Duration::from_millis(wait_ms))
+        .ok()
+        .flatten()
+}
+
+/// The apps to ask for a join code, best first (plan 1.5): every trusted Plenty app here asked for its status at
+/// once, 3 seconds each at most, then the Connect app first and the freshest after. Off the screen's thread.
+pub fn donors(phone: &'static Phone) -> Vec<(String, rules::Status)> {
+    let asks: Vec<_> = others(phone)
+        .into_iter()
+        .map(|p| {
+            let pkg = p.clone();
+            (
+                p,
+                std::thread::spawn(move || ask_within(phone, &pkg, "status", None, None, 3_000)),
+            )
+        })
+        .collect();
+    rules::donors(
+        asks.into_iter()
+            .map(|(p, h)| (p, h.join().ok().flatten()))
+            .collect(),
+    )
+}
+
 /// Another Plenty app on this phone that's joined, to join through ("Welcome back"; the Kotlin `joinedHere`).
 pub fn joined_here(phone: &Phone) -> Option<(String, rules::Status)> {
     rules::joined_here(

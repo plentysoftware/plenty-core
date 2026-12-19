@@ -279,6 +279,14 @@ pub extern "system" fn Java_org_plentysoftware_shell_PlentyWorker_run<'a>(
     let Ok(phone) = Phone::from_context(&mut env, &context) else {
         return JNI_FALSE;
     };
+    // Core's own round (Plenty Core 0.34.0): every app's repeat is the same job, run by Core
+    if job == plenty_sync::schedule::JOB {
+        return if crate::sync_job::run_job(&phone) {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        };
+    }
     // SAFETY (reviewed): the app's stub defines this function with exactly this signature.
     let ok = unsafe { plenty_background_job(&job, &phone) };
     if ok {

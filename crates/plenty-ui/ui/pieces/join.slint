@@ -256,7 +256,8 @@ export component JoinScreen inherits Rectangle {
 // `if PlentyJoin.open: JoinStart {}` over its screens.
 export global PlentyJoin {
     in-out property <bool> open;
-    // 0 Use Plenty Connect?, 1 Scan and Paste, 2 the camera's why (over 1)
+    // 0 Use Plenty Connect?, 1 Scan and Paste, 2 the camera's why (over 1), 3 working (looking, joining, getting
+    // your things: the loading bar and a line), 4 Got it, 5 Join again? (Plenty Core 0.34.0, the join runner)
     in-out property <int> page;
     in property <string> bar;
     in property <string> use-title;
@@ -285,7 +286,16 @@ export global PlentyJoin {
     in property <string> camera-body;
     in property <string> camera-go;
     in property <string> camera-not-now;
-    // use_yes, use_no, scan, camera_go, camera_not_now, paste, join, back
+    // the join runner's pages: the line while it works, Got it's heading, line and button, and Join again?
+    in property <string> getting-line;
+    in property <string> got-title;
+    in property <string> got-line;
+    in property <string> got-it;
+    in property <string> rejoin-title;
+    in property <string> rejoin-body;
+    in property <string> rejoin-yes;
+    in property <string> rejoin-no;
+    // use_yes, use_no, scan, camera_go, camera_not_now, paste, join, got_it, rejoin_yes, rejoin_no, back
     callback tapped(string);
     callback edited(string);
 }
@@ -308,7 +318,47 @@ export component JoinStart inherits Rectangle {
         main-pressed => { PlentyJoin.tapped("use_yes"); }
         second-pressed => { PlentyJoin.tapped("use_no"); }
     }
-    if PlentyJoin.page != 0: VerticalLayout {
+    // working: the loading bar and what's happening, until the runner answers (nothing goes back meanwhile)
+    if PlentyJoin.page == 3: VerticalLayout {
+        padding-top: PlentyTheme.inset-top;
+        padding-bottom: PlentyTheme.inset-bottom;
+        LoadingBar { running: true; colour: PlentyTheme.accent; }
+        VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            padding: 24px;
+            Text {
+                text: PlentyJoin.getting-line;
+                color: PlentyTheme.text;
+                font-size: 1.286rem;
+                font-weight: 700;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+                accessible-role: AccessibleRole.text;
+                accessible-live-region: assertive;
+            }
+        }
+    }
+    // joined: the honest result, then the app's home
+    if PlentyJoin.page == 4: FirstOpen {
+        show-icon: false;
+        title: PlentyJoin.got-title;
+        body: PlentyJoin.got-line;
+        main: PlentyJoin.got-it;
+        main-pressed => { PlentyJoin.tapped("got_it"); }
+    }
+    // the server took this app off: one tap joins again through the apps here
+    if PlentyJoin.page == 5: FirstOpen {
+        show-icon: false;
+        title: PlentyJoin.rejoin-title;
+        body: PlentyJoin.rejoin-body;
+        main: PlentyJoin.rejoin-yes;
+        main-busy: PlentyJoin.busy;
+        second: PlentyJoin.rejoin-no;
+        main-pressed => { PlentyJoin.tapped("rejoin_yes"); }
+        second-pressed => { PlentyJoin.tapped("rejoin_no"); }
+    }
+    if PlentyJoin.page == 1 || PlentyJoin.page == 2: VerticalLayout {
         // above the on-screen keyboard while the link is typed, so the box and Join stay in view
         padding-bottom: max(PlentyTheme.inset-bottom, PlentyTheme.keyboard);
         TopBar { title: PlentyJoin.bar; back: true; busy: PlentyJoin.busy; go-back => { PlentyJoin.tapped("back"); } }
