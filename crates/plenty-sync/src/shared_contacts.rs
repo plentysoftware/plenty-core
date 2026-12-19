@@ -756,7 +756,7 @@ pub fn sync(
     }
     let mut refused: Vec<Value> = Vec::new();
     if !changes.is_empty() {
-        let answer = client.call(
+        let answer = client.call_sync(
             "POST",
             "/api/v1/sync",
             Some(&json!({"lastWins": true, "changes": changes})),
@@ -794,7 +794,7 @@ pub fn sync(
         .unwrap_or(0);
     let mut received = 0;
     for _ in 0..MAX_PAGES {
-        let answer = client.call(
+        let answer = client.call_sync(
             "GET",
             &format!("/api/v1/sync?c={CONTACTS}&since={since}&limit=1000"),
             None,

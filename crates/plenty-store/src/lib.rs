@@ -629,6 +629,19 @@ impl SyncSource for Store {
         Ok(())
     }
 
+    fn take(&self, record: &Record) -> Result<(), SourceError> {
+        // the change waiting here gives way: marked sent, so the server's copy goes in whole
+        {
+            let db = self.db();
+            db.execute(
+                "UPDATE records SET sent = changed WHERE coll = ?1 AND id = ?2",
+                params![record.c, record.id],
+            )
+            .map_err(StoreError::from)?;
+        }
+        self.apply(record)
+    }
+
     fn open_file(&self, hash: &FileHash) -> Result<Box<dyn Read + Send>, SourceError> {
         Ok(Box::new(
             fs::File::open(self.file_path(hash)).map_err(StoreError::from)?,

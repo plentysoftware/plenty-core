@@ -464,7 +464,7 @@ fn add_to_calendar_against_the_node_server() {
     let first = format!("{}.1", device.chars().take(12).collect::<String>());
     let change = serde_json::json!({"c": "calendars", "id": first, "base": 0, "share": "private", "deleted": false, "data": {"kind": "own", "name": "Personal"}});
     let r = cal
-        .call(
+        .call_unchecked(
             "POST",
             "/api/v1/sync",
             Some(&serde_json::json!({ "changes": [change] })),
@@ -478,7 +478,7 @@ fn add_to_calendar_against_the_node_server() {
     );
     assert!(add(&cal, &event, &Utc, None));
     let got = cal
-        .call("GET", "/api/v1/sync?c=events&since=0&limit=100", None)
+        .call_unchecked("GET", "/api/v1/sync?c=events&since=0&limit=100", None)
         .unwrap();
     let ev = got["changes"]
         .as_array()

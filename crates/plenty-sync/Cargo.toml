@@ -11,6 +11,9 @@ authors.workspace = true
 default = ["http"]
 # the real network (ureq with rustls); tests and other shells may bring their own [Http]
 http = ["dep:ureq", "dep:rustls"]
+# The plain sync (Engine::sync, sync_restoring, ready_to_push), Client::call_unchecked and the fake server, for tests
+# and test programs only (Plenty Core 0.34.0: an app syncs only through plenty_sync::round)
+testkit = []
 
 [dependencies]
 plenty-model = { path = "../plenty-model" }
@@ -26,6 +29,8 @@ ureq = { version = "3", optional = true, default-features = false, features = ["
 rustls = { version = "0.23", optional = true, default-features = false, features = ["ring", "std", "tls12"] }
 
 [dev-dependencies]
+# this crate's own tests, examples and test programs see the testkit (an app never does)
+plenty-sync = { path = ".", features = ["testkit"] }
 plenty-testkit = { path = "../plenty-testkit" }
 plenty-store = { path = "../plenty-store" }
 p256 = { version = "0.13", features = ["ecdsa", "pkcs8", "pem"] }

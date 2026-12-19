@@ -195,10 +195,16 @@ fn main() {
         "leave-server" => {
             // the test person leaves the server altogether, every device of theirs, and asks for their data to go
             let (c, _) = open(Path::new(&arg(1)));
-            let at = c.leave_server(true).unwrap_or_else(|e| fail(e));
+            let left = c.leave_server(true).unwrap_or_else(|e| fail(e));
             println!(
-                "left the server; the person and their data go {}",
-                at.map(|t| format!("at {t} (ms)"))
+                "left the server{}; the person and their data go {}",
+                if left.told {
+                    ""
+                } else {
+                    " (on this computer only: the server couldn't be told)"
+                },
+                left.delete_at
+                    .map(|t| format!("at {t} (ms)"))
                     .unwrap_or_else(|| "now".into())
             );
         }

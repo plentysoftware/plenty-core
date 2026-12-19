@@ -65,6 +65,12 @@ pub trait SyncSource: Send + Sync {
     /// A change from the server to apply here. Deletes go to the app's recycle bin; something no longer shared with
     /// this person (`gone: "unshared"`) goes from the phone. A change waiting to be sent from here wins.
     fn apply(&self, record: &Record) -> Result<(), SourceError>;
+    /// A change from the server that wins over one waiting here (Plenty Core 0.34.0: a `Single` record's first pull,
+    /// and the round's merges): applied like [`SyncSource::apply`], and the waiting change is dropped. The default
+    /// applies as usual; a source that keeps waiting changes should drop them here (`plenty-store` does).
+    fn take(&self, record: &Record) -> Result<(), SourceError> {
+        self.apply(record)
+    }
     /// Opens a file to send (streamed).
     fn open_file(&self, hash: &FileHash) -> Result<Box<dyn Read + Send>, SourceError>;
     /// Saves a file that arrived (streamed).
