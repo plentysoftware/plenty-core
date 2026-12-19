@@ -1559,3 +1559,41 @@ export component Wheel inherits Rectangle {
         }
     }
 }
+
+// The one server sign-in form (Plenty Core 0.34.0, plan 2.10; the Standard's §7): Server name, Server address (at
+// home), Server address (away from home), then Username and a password (or a key or token: password-label), each with
+// an example, and the line saying either address is enough. Check with plenty_ui::server::check(home, away) and show
+// its words in `problem`. Words come from Core's (plenty_core_server_*); the app gives its own examples.
+export component ServerForm inherits VerticalLayout {
+    in-out property <string> name;
+    in-out property <string> home;
+    in-out property <string> away;
+    in-out property <string> user;
+    in-out property <string> password;
+    in property <string> example: "https://music.example.com";
+    in property <string> home-example: "http://192.168.1.20:4533";
+    in property <string> name-example: "Music at home";
+    in property <string> user-example: "alex";
+    in property <bool> has-user: true;
+    in property <bool> has-password: true;
+    in property <string> name-label: "Server name";
+    in property <string> home-label: "Server address (at home)";
+    in property <string> away-label: "Server address (away from home)";
+    in property <string> user-label: "Username";
+    in property <string> password-label: "Password";
+    in property <string> example-word: "For example, ";
+    in property <string> either-line: "Either address is enough. With both, the one at home is tried first.";
+    in property <string> problem;
+    in property <bool> has-save: true;
+    in property <string> save-label: "Save";
+    callback save();
+    spacing: PlentyTheme.gap;
+    TextBox { label: root.name-label; hint: root.example-word + root.name-example; text <=> root.name; }
+    TextBox { label: root.home-label; hint: root.example-word + root.home-example; input-type: InputType.text; text <=> root.home; }
+    TextBox { label: root.away-label; hint: root.example-word + root.example; input-type: InputType.text; text <=> root.away; }
+    Text { text: root.either-line; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+    if root.has-user: TextBox { label: root.user-label; hint: root.example-word + root.user-example; text <=> root.user; }
+    if root.has-password: TextBox { label: root.password-label; input-type: InputType.password; text <=> root.password; }
+    if root.problem != "": Text { text: root.problem; color: PlentyTheme.danger; font-size: 1.0rem; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: assertive; }
+    if root.has-save: Button { label: root.save-label; main: true; clicked => { root.save(); } }
+}

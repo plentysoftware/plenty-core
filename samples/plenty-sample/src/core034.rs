@@ -101,6 +101,16 @@ fn tapped(weak: &Weak<SampleWindow>, id: &str) {
                 },
             );
         }
+        "server" => {
+            let Some(w) = weak.upgrade() else { return };
+            match plenty_ui::server::check(&w.get_c4_sv_home(), &w.get_c4_sv_away()) {
+                Ok(()) => {
+                    w.set_c4_problem("".into());
+                    w.set_c4_said("Saved (not really: it's the sample)".into());
+                }
+                Err(problem) => w.set_c4_problem(problem.into()),
+            }
+        }
         "blur_on" | "blur_off" => {
             if let Some(w) = weak.upgrade() {
                 crate::set_blur(&w, id == "blur_on");

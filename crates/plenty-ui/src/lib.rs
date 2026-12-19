@@ -54,6 +54,7 @@ pub mod receipts;
 pub mod region;
 pub mod scan;
 pub mod send_once;
+pub mod server;
 pub mod settings;
 pub mod setup;
 pub mod share;
