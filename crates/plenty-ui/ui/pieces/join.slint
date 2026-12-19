@@ -1,10 +1,10 @@
 // First open and joining: the first-open screen, joining Plenty Connect (JoinScreen, PlentyJoin, JoinStart), the QR code and Send once.
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
 import { ScrollView } from "std-widgets.slint";
-import { PlentyTheme } from "theme.slint";
+import { PlentyTheme, PlentyBusy } from "theme.slint";
 import { Card, Row, Button } from "basics.slint";
 import { TopBar } from "bars.slint";
-import { Dialog } from "feedback.slint";
+import { Dialog, LoadingBar } from "feedback.slint";
 import { TextBox } from "forms.slint";
 
 export struct Point { title: string, body: string }
@@ -24,13 +24,14 @@ component FirstOpenButtons inherits VerticalLayout {
     in property <string> step-label;
     in property <int> step;
     in property <int> steps;
+    in property <bool> main-busy;
     callback main-pressed();
     callback second-pressed();
     callback third-pressed();
     callback link-pressed();
     callback footer-pressed();
     spacing: 16px;
-    Button { label: root.main; main: true; clicked => { root.main-pressed(); } }
+    Button { label: root.main; main: true; busy: root.main-busy; clicked => { root.main-pressed(); } }
     if root.second != "": Button { label: root.second; clicked => { root.second-pressed(); } }
     if root.third != "": Button { label: root.third; icon: @image-url("../icons/plenty-connect.svg"); has-icon: true; clicked => { root.third-pressed(); } }
     if root.link != "": Rectangle {
@@ -99,10 +100,20 @@ export component FirstOpen inherits Rectangle {
     in property <string> footer;
     in property <string> footer-link;
     callback footer-pressed();
+    // the main button is working (Plenty Core 0.34.0, plan 2.5: "Yes, use Plenty Connect" while it joins): a spinner
+    // in it, and the loading bar at the top of the screen, which also shows while PlentyBusy.count > 0
+    in property <bool> main-busy;
     // at large text the buttons scroll with the words, so the promise is never cut off behind
     // them (Bookmarks, News, Code Scanner, Health, Find and Refuel at large text: the alignment findings, 17 Dec 2026)
     property <bool> together: 1rem > 17px;
     background: PlentyTheme.page;
+    LoadingBar {
+        x: 0px;
+        y: PlentyTheme.inset-top;
+        width: root.width;
+        running: root.main-busy || PlentyBusy.count > 0;
+        colour: PlentyTheme.accent;
+    }
     VerticalLayout {
         padding-top: PlentyTheme.inset-top + 24px;
         padding-bottom: PlentyTheme.inset-bottom + 16px;
@@ -148,6 +159,7 @@ export component FirstOpen inherits Rectangle {
                     }
                 }
                 if root.together: FirstOpenButtons {
+                    main-busy: root.main-busy;
                     main: root.main; second: root.second; third: root.third; link: root.link; footer: root.footer;
                     footer-link: root.footer-link; step-label: root.step-label; step: root.step; steps: root.steps;
                     main-pressed => { root.main-pressed(); }
@@ -159,6 +171,7 @@ export component FirstOpen inherits Rectangle {
             }
         }
         if !root.together: FirstOpenButtons {
+            main-busy: root.main-busy;
             main: root.main; second: root.second; third: root.third; link: root.link; footer: root.footer;
             footer-link: root.footer-link; step-label: root.step-label; step: root.step; steps: root.steps;
             main-pressed => { root.main-pressed(); }
@@ -198,7 +211,7 @@ export component JoinScreen inherits Rectangle {
         // the gesture bar's room, taken once here, outside the scroll: the list stops above the bar, so nothing sits
         // under it (Wallet's Looks check on the small phone at large text, 17 Dec 2026)
         padding-bottom: PlentyTheme.inset-bottom;
-        TopBar { title: root.bar-title; back: true; go-back => { root.go-back(); } }
+        TopBar { title: root.bar-title; back: true; busy: root.busy; go-back => { root.go-back(); } }
         ScrollView {
             vertical-stretch: 1;
             VerticalLayout {
@@ -230,7 +243,7 @@ export component JoinScreen inherits Rectangle {
                         if root.show-name && root.name-locked: Text { text: root.name; color: PlentyTheme.text; font-size: 1.214rem; font-weight: 700; accessible-role: AccessibleRole.text; }
                         if root.show-name: Text { text: root.name-note; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
                         if root.status != "": Text { text: root.status; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: assertive; }
-                        Button { label: root.busy ? "…" : root.button; main: true; clicked => { if (root.enabled) { root.pressed(); } } }
+                        Button { label: root.button; busy: root.busy; main: true; clicked => { if (root.enabled) { root.pressed(); } } }
                     }
                 }
             }
@@ -289,7 +302,8 @@ export component JoinStart inherits Rectangle {
         tagline: PlentyJoin.use-as;
         card-title: PlentyJoin.use-card;
         card-lines: PlentyJoin.use-lines;
-        main: PlentyJoin.busy ? "…" : PlentyJoin.use-yes;
+        main: PlentyJoin.use-yes;
+        main-busy: PlentyJoin.busy;
         second: PlentyJoin.use-no;
         main-pressed => { PlentyJoin.tapped("use_yes"); }
         second-pressed => { PlentyJoin.tapped("use_no"); }
@@ -297,7 +311,7 @@ export component JoinStart inherits Rectangle {
     if PlentyJoin.page != 0: VerticalLayout {
         // above the on-screen keyboard while the link is typed, so the box and Join stay in view
         padding-bottom: max(PlentyTheme.inset-bottom, PlentyTheme.keyboard);
-        TopBar { title: PlentyJoin.bar; back: true; go-back => { PlentyJoin.tapped("back"); } }
+        TopBar { title: PlentyJoin.bar; back: true; busy: PlentyJoin.busy; go-back => { PlentyJoin.tapped("back"); } }
         ScrollView {
             vertical-stretch: 1;
             VerticalLayout {
@@ -339,7 +353,7 @@ export component JoinStart inherits Rectangle {
                     Button { label: PlentyJoin.paste; tonal: true; clicked => { PlentyJoin.tapped("paste"); } }
                 }
                 if PlentyJoin.problem != "": Text { text: PlentyJoin.problem; color: PlentyTheme.danger; font-size: 1.0rem; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: assertive; }
-                Button { label: PlentyJoin.join; main: true; clicked => { PlentyJoin.tapped("join"); } }
+                Button { label: PlentyJoin.join; main: true; busy: PlentyJoin.busy; clicked => { PlentyJoin.tapped("join"); } }
             }
         }
     }

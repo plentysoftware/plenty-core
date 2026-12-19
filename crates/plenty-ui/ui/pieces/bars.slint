@@ -1,7 +1,8 @@
 // Bars: the top bar, the bottom bar, the search and find bars, the select bar, the period switcher, the format row and the bar chips.
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
-import { PlentyTheme, PlentySearchFocus } from "theme.slint";
-import { IconButton, TapToType, Chip } from "basics.slint";
+import { PlentyTheme, PlentySearchFocus, PlentyBusy } from "theme.slint";
+import { IconButton, TapToType, Chip, Spinner } from "basics.slint";
+import { LoadingBar } from "feedback.slint";
 
 // The search bar that sits in the top bar.
 export component SearchBar inherits Rectangle {
@@ -200,6 +201,9 @@ export component TopBar inherits Rectangle {
     in property <int> dot;
     in property <string> showing-word: "showing";
     callback dot-chosen(int);
+    // this screen is working on something of its own (Plenty Core 0.34.0, plan 2.5): the loading bar shows along the
+    // bar's bottom edge, as it does for the whole app while PlentyBusy.count > 0
+    in property <bool> busy;
     callback go-back;
     callback switch-tapped;
     callback searched(string);
@@ -209,7 +213,8 @@ export component TopBar inherits Rectangle {
     border-bottom-right-radius: PlentyTheme.bar-corner;
     VerticalLayout {
         padding-top: PlentyTheme.inset-top;
-        padding-bottom: 8px;
+        // 8px under the last line as before: 3px, the loading bar's 3px (empty when nothing is loading), then 2px
+        padding-bottom: 2px;
         HorizontalLayout {
             padding-left: root.back ? 4px : 16px;
             padding-right: 4px;
@@ -291,6 +296,13 @@ export component TopBar inherits Rectangle {
                     held => { root.chip-held(i); }
                 }
             }
+        }
+        // inside the curve of the bar's corners, so it never pokes past them
+        HorizontalLayout {
+            padding-top: 3px;
+            padding-left: PlentyTheme.bar-corner;
+            padding-right: PlentyTheme.bar-corner;
+            LoadingBar { running: root.busy || PlentyBusy.count > 0; colour: PlentyTheme.on-bar; }
         }
     }
 }
