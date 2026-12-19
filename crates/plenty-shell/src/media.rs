@@ -301,13 +301,13 @@ mod android {
         uris: &[String],
         then: impl FnOnce(super::Asked) + Send + 'static,
     ) {
-        use crate::permission::Extra;
+        use crate::permission::android::{start_pick, Extra};
         let request = crate::files::waiting(move |a| then(super::Asked::from_answer(a.as_deref())));
         let extras = [
             Extra::S("how", how.to_string()),
             Extra::A("uris", uris.to_vec()),
         ];
-        if crate::permission::start_pick(phone, request, "media", &extras).is_err() {
+        if start_pick(phone, request, "media", &extras).is_err() {
             crate::files::answer_now(request, None);
         }
     }

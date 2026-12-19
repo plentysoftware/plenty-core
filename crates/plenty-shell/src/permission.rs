@@ -599,7 +599,7 @@ pub fn not_now() -> &'static str {
 pub use android::*;
 
 #[cfg(target_os = "android")]
-mod android {
+pub(crate) mod android {
     use jni::objects::{JObject, JValue};
     use jni::JNIEnv;
 
