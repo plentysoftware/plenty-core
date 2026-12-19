@@ -477,6 +477,223 @@ pub fn pointing_from(line: &str) -> Option<(f32, f32, f32)> {
     }
 }
 
+/// One lens (Plenty Core 0.34.0, CAM-01): a camera Android lists, or one lens of a logical camera (Android 9 and
+/// newer), opened by its id with [`open_lens`].
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Lens {
+    /// Android's camera id.
+    pub id: String,
+    /// The logical camera it's opened through ("" for a camera Android lists on its own).
+    pub of: String,
+    /// One lens of a logical camera.
+    pub physical: bool,
+    /// `back`, `front` or `other`.
+    pub facing: String,
+    /// Focal length (mm).
+    pub focal: f32,
+    /// Field of view across (degrees; 0 when unknown).
+    pub fov: f32,
+    /// The lowest zoom ratio Android offers on it (below 1 when a logical camera reaches its ultra-wide by zoom).
+    pub zoom_min: f32,
+}
+
+/// Reads the shell's lenses (anything missing is left at nothing; at most 32).
+///
+/// ```
+/// use plenty_shell::camera::lenses_from;
+/// let l = lenses_from(r#"[{"id":"0","of":"","physical":false,"facing":"back","focal":4.4,"fov":77.0,"zoom_min":0.5},
+///     {"id":"2","of":"0","physical":true,"facing":"back","focal":1.9,"fov":120.0}]"#);
+/// assert_eq!(l.len(), 2);
+/// assert_eq!(l[1].of, "0");
+/// assert_eq!(l[1].zoom_min, 1.0);
+/// assert!(lenses_from("junk").is_empty());
+/// ```
+pub fn lenses_from(json: &str) -> Vec<Lens> {
+    let Ok(Value::Array(a)) = serde_json::from_str::<Value>(json) else {
+        return Vec::new();
+    };
+    let text = |o: &Value, k: &str| {
+        o.get(k)
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .chars()
+            .take(16)
+            .collect::<String>()
+    };
+    let num = |o: &Value, k: &str| o.get(k).and_then(Value::as_f64).unwrap_or(0.0) as f32;
+    a.iter()
+        .take(32)
+        .filter(|o| !text(*o, "id").is_empty())
+        .map(|o| Lens {
+            id: text(o, "id"),
+            of: text(o, "of"),
+            physical: o.get("physical").and_then(Value::as_bool).unwrap_or(false),
+            facing: match text(o, "facing").as_str() {
+                "" => "other".into(),
+                f => f.into(),
+            },
+            focal: num(o, "focal"),
+            fov: num(o, "fov"),
+            zoom_min: match num(o, "zoom_min") {
+                z if z > 0.0 => z,
+                _ => 1.0,
+            },
+        })
+        .collect()
+}
+
+/// How much `lens` shows compared with `main` as a zoom ratio (0.6 for an ultra-wide, 2 for a two-times lens), from
+/// their fields of view; None when either isn't known.
+///
+/// ```
+/// use plenty_shell::camera::{lens_zoom, Lens};
+/// let main = Lens { fov: 77.0, ..Lens::default() };
+/// let wide = Lens { fov: 120.0, ..Lens::default() };
+/// let z = lens_zoom(&wide, &main).unwrap();
+/// assert!((z - 0.46).abs() < 0.02, "{z}");
+/// assert_eq!(lens_zoom(&Lens::default(), &main), None);
+/// ```
+pub fn lens_zoom(lens: &Lens, main: &Lens) -> Option<f32> {
+    let half = |deg: f32| (deg.to_radians() / 2.0).tan();
+    if !(1.0..179.0).contains(&lens.fov) || !(1.0..179.0).contains(&main.fov) {
+        return None;
+    }
+    Some(half(main.fov) / half(lens.fov))
+}
+
+/// The colour of light at `kelvin` as red, green and blue from 0 to 1 (Tanner Helland's fit, 1000 K to 40000 K).
+fn light_colour(kelvin: u32) -> (f32, f32, f32) {
+    let t = kelvin.clamp(1000, 40000) as f64 / 100.0;
+    let red = if t <= 66.0 {
+        255.0
+    } else {
+        329.698_727_446 * (t - 60.0).powf(-0.133_204_759_2)
+    };
+    let green = if t <= 66.0 {
+        99.470_802_586_1 * t.ln() - 161.119_568_166_1
+    } else {
+        288.122_169_528_3 * (t - 60.0).powf(-0.075_514_849_2)
+    };
+    let blue = if t >= 66.0 {
+        255.0
+    } else if t <= 19.0 {
+        0.0
+    } else {
+        138.517_731_223_1 * (t - 10.0).ln() - 305.044_792_730_7
+    };
+    let c = |v: f64| (v.clamp(0.0, 255.0) / 255.0) as f32;
+    (c(red), c(green), c(blue))
+}
+
+/// Camera2's colour gains (red, green even, green odd, blue) that make light at `kelvin` white: Pro's Kelvin white
+/// balance (Plenty Core 0.34.0, from Camera). Each is one over the light's colour, the strongest colour's gain 1 and
+/// none above 8, as Camera2 expects (gains of at least 1).
+///
+/// ```
+/// use plenty_shell::camera::wb_gains;
+/// let warm = wb_gains(3000);
+/// let cool = wb_gains(7500);
+/// assert!(warm[3] > cool[3], "warm light needs more blue");
+/// assert!(cool[0] > warm[0], "cool light needs more red");
+/// assert_eq!(warm[1], warm[2]);
+/// assert!(warm.iter().chain(cool.iter()).all(|g| (1.0..=8.0).contains(g)));
+/// ```
+pub fn wb_gains(kelvin: u32) -> [f32; 4] {
+    let (r, g, b) = light_colour(kelvin);
+    let top = r.max(g).max(b).max(1e-4);
+    let gain = |v: f32| {
+        if v <= 1e-4 {
+            8.0
+        } else {
+            (top / v).clamp(1.0, 8.0)
+        }
+    };
+    let green = gain(g);
+    [gain(r), green, green, gain(b)]
+}
+
+/// The colour temperature closest to colour gains (to the nearest 100 K, 2000 K to 10000 K), on the same scale as
+/// [`wb_gains`]: a temperature set with `white_balance` reads back as itself; the camera's own automatic gains (the
+/// sensor's colours, not the screen's) read back as a rough guide only. None when the gains aren't known.
+///
+/// ```
+/// use plenty_shell::camera::{kelvin_from_gains, wb_gains};
+/// assert_eq!(kelvin_from_gains(wb_gains(4500)), Some(4500));
+/// assert_eq!(kelvin_from_gains([-1.0, -1.0, -1.0, -1.0]), None);
+/// ```
+pub fn kelvin_from_gains(gains: [f32; 4]) -> Option<u32> {
+    let [r, ge, go, b] = gains;
+    let g = (ge + go) / 2.0;
+    if r <= 0.0 || g <= 0.0 || b <= 0.0 {
+        return None;
+    }
+    let (want_r, want_b) = ((r / g).ln(), (b / g).ln());
+    (20..=100)
+        .map(|h| h * 100)
+        .map(|k| {
+            let w = wb_gains(k);
+            let d = ((w[0] / w[1]).ln() - want_r).powi(2) + ((w[3] / w[1]).ln() - want_b).powi(2);
+            (k, d)
+        })
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(k, _)| k)
+}
+
+/// What the camera used for the newest frame of the live picture (Pro's read-back, Plenty Core 0.34.0).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Used {
+    /// The exposure time (ns).
+    pub shutter_ns: Option<i64>,
+    /// ISO.
+    pub iso: Option<i32>,
+    /// The colour gains (red, green, green, blue).
+    pub gains: Option<[f32; 4]>,
+    /// The colour temperature those gains are closest to.
+    pub kelvin: Option<u32>,
+    /// The focus (diopters; 0 is far).
+    pub focus: Option<f32>,
+}
+
+impl Used {
+    /// Reads the shell's "exposure_ns iso r g g b focus" (-1 for what isn't known).
+    ///
+    /// ```
+    /// use plenty_shell::camera::Used;
+    /// let u = Used::from_line("16666666 400 2.0 1.0 1.0 1.6 0.5").unwrap();
+    /// assert_eq!(u.shutter_ns, Some(16_666_666));
+    /// assert_eq!(u.iso, Some(400));
+    /// assert!(u.kelvin.is_some());
+    /// let none = Used::from_line("-1 -1 -1.0 -1.0 -1.0 -1.0 -1.0").unwrap();
+    /// assert_eq!((none.shutter_ns, none.iso, none.gains, none.focus), (None, None, None, None));
+    /// assert!(Used::from_line("junk").is_none());
+    /// ```
+    pub fn from_line(line: &str) -> Option<Used> {
+        let p: Vec<&str> = line.split_whitespace().collect();
+        if p.len() != 7 {
+            return None;
+        }
+        let f = |i: usize| p.get(i).and_then(|x| x.parse::<f32>().ok());
+        let shutter_ns = p.first()?.parse::<i64>().ok().filter(|n| *n > 0);
+        let iso = p.get(1)?.parse::<i32>().ok().filter(|n| *n > 0);
+        let gains = match (f(2), f(3), f(4), f(5)) {
+            (Some(r), Some(ge), Some(go), Some(b))
+                if r > 0.0 && ge > 0.0 && go > 0.0 && b > 0.0 =>
+            {
+                Some([r, ge, go, b])
+            }
+            _ => None,
+        };
+        let focus = f(6).filter(|x| *x >= 0.0);
+        Some(Used {
+            shutter_ns,
+            iso,
+            gains,
+            kelvin: gains.and_then(kelvin_from_gains),
+            focus,
+        })
+    }
+}
+
 #[cfg(target_os = "android")]
 pub use self::android::*;
 
@@ -484,7 +701,7 @@ pub use self::android::*;
 mod android {
     use jni::objects::{JByteArray, JObject, JString, JValue};
 
-    use super::{Event, Facts, Frame, Manual, Open};
+    use super::{lenses_from, wb_gains, Event, Facts, Frame, Lens, Manual, Open, Used};
     use crate::phone::{class, Phone};
 
     const CAMERA: &str = "org.plentysoftware.shell.camera.PlentyCamera";
@@ -785,6 +1002,100 @@ mod android {
             )?;
             Ok(())
         })
+    }
+
+    /// Every lens on the phone, the lenses inside a logical camera included (Plenty Core 0.34.0, CAM-01).
+    pub fn lenses(phone: &Phone) -> Vec<Lens> {
+        let json = phone
+            .with("the lenses couldn't be read", |env, c| {
+                let cls = class(env, c, CAMERA)?;
+                let s = env
+                    .call_static_method(
+                        &cls,
+                        "lenses",
+                        "(Landroid/content/Context;)Ljava/lang/String;",
+                        &[JValue::Object(c)],
+                    )?
+                    .l()?;
+                let s: String = env.get_string(&JString::from(s))?.into();
+                Ok(s)
+            })
+            .unwrap_or_default();
+        lenses_from(&json)
+    }
+
+    /// Opens the camera as [`open`] does, on one lens by its id (Plenty Core 0.34.0, CAM-01): a camera Android lists
+    /// on its own, or one lens of a logical camera through that camera (Android 9 and newer). An
+    /// [`Event::OpenFailed`] follows when the phone won't open that lens: open the main camera and use the zoom.
+    /// Time-lapse frames come from the logical camera.
+    pub fn open_lens(phone: &Phone, o: &Open, lens: &Lens) -> Result<(), String> {
+        let mut v: serde_json::Value = serde_json::from_str(&o.json())
+            .map_err(|e| format!("the camera couldn't open ({e})"))?;
+        if let Some(m) = v.as_object_mut() {
+            m.insert("camera_id".into(), lens.id.clone().into());
+            let of = if lens.physical {
+                lens.of.clone()
+            } else {
+                String::new()
+            };
+            m.insert("camera_of".into(), of.into());
+            if lens.facing == "front" || lens.facing == "back" {
+                m.insert("facing".into(), lens.facing.clone().into());
+            }
+        }
+        phone.with_screen("the camera couldn't open", |env, a| {
+            let cls = class(env, a, CAMERA)?;
+            let j = env.new_string(v.to_string())?;
+            env.call_static_method(
+                &cls,
+                "open",
+                "(Landroid/app/Activity;Ljava/lang/String;)V",
+                &[JValue::Object(a), JValue::Object(&j)],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// Pro's white balance at a colour temperature (Plenty Core 0.34.0): `Some(kelvin)` turns the camera's own white
+    /// balance off and makes light at that temperature white ([`super::wb_gains`]); None gives it back to the
+    /// camera. Kept with Pro's manual settings and the exposure lock until changed or the camera closes.
+    pub fn white_balance(phone: &Phone, kelvin: Option<u32>) -> Result<(), String> {
+        let gains = kelvin
+            .map(|k| {
+                let g = wb_gains(k);
+                format!("{} {} {} {}", g[0], g[1], g[2], g[3])
+            })
+            .unwrap_or_default();
+        phone.with("the white balance couldn't change", |env, c| {
+            let cls = class(env, c, CAMERA)?;
+            let j = env.new_string(gains)?;
+            env.call_static_method(
+                &cls,
+                "whiteBalance",
+                "(Ljava/lang/String;)V",
+                &[JValue::Object(&j)],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// Holds the exposure where it is now, or lets the camera choose again (Plenty Core 0.34.0). No effect while
+    /// Pro's ISO or shutter is set by hand.
+    pub fn exposure_lock(phone: &Phone, on: bool) -> Result<(), String> {
+        plain_call(
+            phone,
+            "the exposure couldn't be held",
+            "exposureLock",
+            "(Z)V",
+            &[JValue::Bool(u8::from(on))],
+        )
+    }
+
+    /// What the camera used for the newest frame: exposure, ISO, white balance and focus (Pro's read-back); None
+    /// before the first frame.
+    pub fn used(phone: &Phone) -> Option<Used> {
+        text_call(phone, "the camera's values couldn't be read", "used")
+            .and_then(|s| Used::from_line(&s))
     }
 
     /// Faces found now (see [`super::faces_from`]).
