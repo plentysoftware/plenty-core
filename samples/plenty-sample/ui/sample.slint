@@ -707,6 +707,7 @@ export component SampleWindow inherits PlentyWindow {
                             Row { label: "Search"; line: "The ×, the cursor, and a way back from nothing"; opens: true; clicked => { root.c4-said = "Tap something to try it."; root.screen = 41; } }
                             Row { label: "Pull to refresh"; line: "No white corners, a spinner while it checks"; opens: true; clicked => { root.c4-said = "Pull the list down to check again."; root.screen = 42; } }
                             Row { label: "Wheel and sliders"; line: "Dragging them holds the page still"; opens: true; clicked => { root.c4-said = "Drag the wheel or a slider: the page stays put."; root.screen = 43; } }
+                            Row { label: "Zoom picture"; line: "A tall picture in a wide box keeps its shape"; opens: true; clicked => { root.c4-said = "Pinch or double-tap to zoom; tap a word to copy it."; root.screen = 44; } }
                         }
                     }
                 }
@@ -1019,6 +1020,35 @@ export component SampleWindow inherits PlentyWindow {
                     for n in 8: Card {
                         Row { label: "Made-up row " + (n + 1) + " to make the page scroll"; }
                     }
+                }
+            }
+        }
+    }
+    // the zoom picture (plan 2.8): a tall made-up card in a wide box, whole and at its own shape, with its words
+    in-out property <bool> c4-words: true;
+    if root.screen == 44: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar { title: "Zoom picture"; back: true; go-back => { root.screen = 35; root.take-back-focus(); } }
+            VerticalLayout {
+                vertical-stretch: 1;
+                padding: PlentyTheme.page-pad;
+                spacing: PlentyTheme.gap;
+                Text { text: root.c4-said; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-live-region: polite; }
+                ZoomPicture {
+                    vertical-stretch: 1;
+                    frame: @image-url("tall-card.svg");
+                    has-frame: true;
+                    spoken: "A made-up card, upright";
+                    show-words: root.c4-words;
+                    words: [
+                        { text: "1234 5678 9012 3456", x: 0.1, y: 0.625, w: 0.8, h: 0.069 },
+                        { text: "MADE-UP NAME", x: 0.1, y: 0.7375, w: 0.5, h: 0.05 },
+                    ];
+                    word-tapped(t) => { root.c4-said = "Copied: " + t; }
+                }
+                Card {
+                    SwitchRow { label: "Show the words"; on <=> root.c4-words; }
                 }
             }
         }
