@@ -23,6 +23,7 @@ pub mod family;
 pub mod files;
 pub mod http;
 pub mod identity;
+pub mod join_runner;
 pub mod kinds;
 pub mod link;
 pub mod live;

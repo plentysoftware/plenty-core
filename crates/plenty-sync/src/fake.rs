@@ -484,6 +484,17 @@ impl Clock for TestClock {
 
 /// A client for `app` on `server`, as on one phone (`group`: the phone).
 pub fn client(server: &Arc<FakeServer>, app: &str, group: &str, clock: Arc<TestClock>) -> Client {
+    client_kept(server, app, group, clock, Arc::new(MemLedger::default()))
+}
+
+/// The same, keeping its details in `ledger` (a cold start reads the same ledger again).
+pub fn client_kept(
+    server: &Arc<FakeServer>,
+    app: &str,
+    group: &str,
+    clock: Arc<TestClock>,
+    ledger: Arc<MemLedger>,
+) -> Client {
     Client::new(
         AppInfo {
             app: app.into(),
@@ -493,7 +504,7 @@ pub fn client(server: &Arc<FakeServer>, app: &str, group: &str, clock: Arc<TestC
         },
         server.clone(),
         Arc::new(NullKey),
-        Arc::new(MemLedger::default()),
+        ledger,
         clock,
     )
     .with_resolver(Arc::new(|_: &str| {
