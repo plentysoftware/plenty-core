@@ -262,3 +262,45 @@ mod android {
 
 #[cfg(target_os = "android")]
 pub use android::{can_answer, installed, open};
+
+#[cfg(test)]
+mod tests {
+    use super::{web_page, APPS_PAGE};
+    use plenty_sync::family::FAMILY;
+
+    #[test]
+    fn every_family_app_has_its_web_page() {
+        for a in FAMILY {
+            assert_eq!(
+                web_page(a.package),
+                format!("{APPS_PAGE}{}/", a.slug),
+                "{}",
+                a.package
+            );
+        }
+    }
+
+    #[test]
+    fn the_manifest_lists_the_family_as_family_toml_says() {
+        let manifest = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("android/src/main/AndroidManifest.xml"),
+        )
+        .unwrap_or_default();
+        let block = manifest
+            .split_once("family.toml's apps: written by tools/family.py")
+            .and_then(|(_, rest)| rest.split_once("end of family.toml's apps"))
+            .map(|(block, _)| block)
+            .unwrap_or_default();
+        let listed: Vec<&str> = block
+            .split("<package android:name=\"")
+            .skip(1)
+            .filter_map(|p| p.split_once('"').map(|(name, _)| name))
+            .collect();
+        let want: Vec<String> = FAMILY
+            .iter()
+            .flat_map(|a| [a.package.to_string(), format!("{}.debug", a.package)])
+            .collect();
+        assert_eq!(listed, want, "run tools/family.py");
+    }
+}

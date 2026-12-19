@@ -1,0 +1,293 @@
+{
+  "source": "crates/plenty-model/family.toml",
+  "apps": [
+    {
+      "package": "org.plentysoftware.connect",
+      "short": "Plenty Connect",
+      "slug": "connect",
+      "syncs": false,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.talk",
+      "short": "Talk",
+      "slug": "talk",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.phone",
+      "short": "Phone",
+      "slug": "phone",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.messages",
+      "short": "Messages",
+      "slug": "messages",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.contacts",
+      "short": "Contacts",
+      "slug": "contacts",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.calendar",
+      "short": "Calendar",
+      "slug": "calendar",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.notes",
+      "short": "Notes",
+      "slug": "notes",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.todo",
+      "short": "To Do",
+      "slug": "to-do",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.restock",
+      "short": "Restock",
+      "slug": "restock",
+      "syncs": true,
+      "door": true,
+      "key": "restock",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.budget",
+      "short": "Budget",
+      "slug": "budget",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.maps",
+      "short": "Maps",
+      "slug": "maps",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.clock",
+      "short": "Clock",
+      "slug": "clock",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.recorder",
+      "short": "Voice Recorder",
+      "slug": "voice-recorder",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.wallet",
+      "short": "Wallet",
+      "slug": "wallet",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.music",
+      "short": "Music",
+      "slug": "music",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.recipes",
+      "short": "Recipes",
+      "slug": "recipes",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.files",
+      "short": "Files",
+      "slug": "files",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.warranty",
+      "short": "Warranty",
+      "slug": "warranty",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.gallery",
+      "short": "Gallery",
+      "slug": "gallery",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.plants",
+      "short": "Plants",
+      "slug": "plants",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.mail",
+      "short": "Mail",
+      "slug": "mail",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.weather",
+      "short": "Weather",
+      "slug": "weather",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.pricetracker",
+      "short": "Price Tracker",
+      "slug": "price-tracker",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.bookmarks",
+      "short": "Bookmarks",
+      "slug": "bookmarks",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.news",
+      "short": "News",
+      "slug": "news",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.health",
+      "short": "Health",
+      "slug": "health",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.find",
+      "short": "Find",
+      "slug": "find",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.codescanner",
+      "short": "Code Scanner",
+      "slug": "code-scanner",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.refuel",
+      "short": "Refuel",
+      "slug": "refuel",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.littlejoey",
+      "short": "Little Joey",
+      "slug": "little-joey",
+      "syncs": true,
+      "door": true,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.calculator",
+      "short": "Calculator",
+      "slug": "calculator",
+      "syncs": false,
+      "door": false,
+      "key": "plenty",
+      "collections": []
+    },
+    {
+      "package": "org.plentysoftware.camera",
+      "short": "Camera",
+      "slug": "camera",
+      "syncs": false,
+      "door": false,
+      "key": "plenty",
+      "collections": []
+    }
+  ]
+}

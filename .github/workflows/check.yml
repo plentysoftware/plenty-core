@@ -16,6 +16,8 @@ jobs:
             samples/plenty-sample -> target
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
       - run: cargo fmt --all -- --check
+      - name: The family list (crates/plenty-model/family.toml) and what's made from it agree
+        run: python3 tools/family.py --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
       # plenty-audio's MP3 (LAME, C) and plenty-transcribe's model download

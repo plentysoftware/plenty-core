@@ -1,0 +1,244 @@
+# Every Plenty app, in the order "Use Plenty Connect?" may ask (Plenty Core 0.34.0, plan 1.4).
+#
+# This is the one list. Everything else is made from it and checked against it:
+#   - plenty-model's build.rs writes plenty_model::family::FAMILY and SYNCING (re-exported by plenty_sync::family);
+#   - tools/family.py writes the shell manifest's <queries> block and tools/family.json (for the screens walk and the
+#     Household check); `python3 tools/family.py --check` fails when either was edited by hand.
+#
+# Each [[app]]:
+#   package      the release package (a debug build adds ".debug")
+#   short        the app's name without "Plenty" (Plenty Connect keeps it)
+#   slug         its page on plentysoftware.org/apps/ and in F-Droid's list (plenty_shell::apps::web_page)
+#   syncs        it syncs through Plenty Connect (the Kotlin PlentyApps.SYNCING, then the newer apps)
+#   door         it answers the family door (content://<package>.plentyconnect)
+#   key          the signing key it's trusted by: "plenty" (the family key) or "restock" (Restock's own); default "plenty"
+#   collections  its collections on the server; filled with the data-kind contract (plan 1.1), empty until then
+# Later parts of 0.34.0 add their own keys here (setup_needs and first_use_needs, 3.2; household_seed, 1.7).
+#
+# Plenty Phone, Plenty Messages and Plenty Contacts are the Kotlin apps Plenty Talk replaced; they stay so a phone
+# that still has them joins as before.
+
+[[app]]
+package = "org.plentysoftware.connect"
+short = "Plenty Connect"
+slug = "connect"
+syncs = false
+door = true
+
+[[app]]
+package = "org.plentysoftware.talk"
+short = "Talk"
+slug = "talk"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.phone"
+short = "Phone"
+slug = "phone"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.messages"
+short = "Messages"
+slug = "messages"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.contacts"
+short = "Contacts"
+slug = "contacts"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.calendar"
+short = "Calendar"
+slug = "calendar"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.notes"
+short = "Notes"
+slug = "notes"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.todo"
+short = "To Do"
+slug = "to-do"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.restock"
+short = "Restock"
+slug = "restock"
+syncs = true
+door = true
+key = "restock"
+
+[[app]]
+package = "org.plentysoftware.budget"
+short = "Budget"
+slug = "budget"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.maps"
+short = "Maps"
+slug = "maps"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.clock"
+short = "Clock"
+slug = "clock"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.recorder"
+short = "Voice Recorder"
+slug = "voice-recorder"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.wallet"
+short = "Wallet"
+slug = "wallet"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.music"
+short = "Music"
+slug = "music"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.recipes"
+short = "Recipes"
+slug = "recipes"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.files"
+short = "Files"
+slug = "files"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.warranty"
+short = "Warranty"
+slug = "warranty"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.gallery"
+short = "Gallery"
+slug = "gallery"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.plants"
+short = "Plants"
+slug = "plants"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.mail"
+short = "Mail"
+slug = "mail"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.weather"
+short = "Weather"
+slug = "weather"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.pricetracker"
+short = "Price Tracker"
+slug = "price-tracker"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.bookmarks"
+short = "Bookmarks"
+slug = "bookmarks"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.news"
+short = "News"
+slug = "news"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.health"
+short = "Health"
+slug = "health"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.find"
+short = "Find"
+slug = "find"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.codescanner"
+short = "Code Scanner"
+slug = "code-scanner"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.refuel"
+short = "Refuel"
+slug = "refuel"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.littlejoey"
+short = "Little Joey"
+slug = "little-joey"
+syncs = true
+door = true
+
+[[app]]
+package = "org.plentysoftware.calculator"
+short = "Calculator"
+slug = "calculator"
+syncs = false
+door = false
+
+[[app]]
+package = "org.plentysoftware.camera"
+short = "Camera"
+slug = "camera"
+syncs = false
+door = false

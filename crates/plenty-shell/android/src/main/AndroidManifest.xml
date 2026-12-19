@@ -20,6 +20,9 @@
     <uses-permission android:name="org.plentysoftware.permission.SHARE_PAIR" />
     <!-- the family door: the Plenty apps this app may see and ask (Android 11 hides other apps otherwise) -->
     <queries>
+        <!-- family.toml's apps: written by tools/family.py, never by hand -->
+        <package android:name="org.plentysoftware.connect" />
+        <package android:name="org.plentysoftware.connect.debug" />
         <package android:name="org.plentysoftware.talk" />
         <package android:name="org.plentysoftware.talk.debug" />
         <package android:name="org.plentysoftware.phone" />
@@ -58,30 +61,31 @@
         <package android:name="org.plentysoftware.gallery.debug" />
         <package android:name="org.plentysoftware.plants" />
         <package android:name="org.plentysoftware.plants.debug" />
-        <package android:name="org.plentysoftware.littlejoey" />
-        <package android:name="org.plentysoftware.littlejoey.debug" />
-        <package android:name="org.plentysoftware.bookmarks" />
-        <package android:name="org.plentysoftware.bookmarks.debug" />
-        <package android:name="org.plentysoftware.news" />
-        <package android:name="org.plentysoftware.news.debug" />
         <package android:name="org.plentysoftware.mail" />
         <package android:name="org.plentysoftware.mail.debug" />
         <package android:name="org.plentysoftware.weather" />
         <package android:name="org.plentysoftware.weather.debug" />
         <package android:name="org.plentysoftware.pricetracker" />
         <package android:name="org.plentysoftware.pricetracker.debug" />
-        <package android:name="org.plentysoftware.connect" />
-        <package android:name="org.plentysoftware.connect.debug" />
+        <package android:name="org.plentysoftware.bookmarks" />
+        <package android:name="org.plentysoftware.bookmarks.debug" />
+        <package android:name="org.plentysoftware.news" />
+        <package android:name="org.plentysoftware.news.debug" />
+        <package android:name="org.plentysoftware.health" />
+        <package android:name="org.plentysoftware.health.debug" />
+        <package android:name="org.plentysoftware.find" />
+        <package android:name="org.plentysoftware.find.debug" />
+        <package android:name="org.plentysoftware.codescanner" />
+        <package android:name="org.plentysoftware.codescanner.debug" />
+        <package android:name="org.plentysoftware.refuel" />
+        <package android:name="org.plentysoftware.refuel.debug" />
+        <package android:name="org.plentysoftware.littlejoey" />
+        <package android:name="org.plentysoftware.littlejoey.debug" />
         <package android:name="org.plentysoftware.calculator" />
         <package android:name="org.plentysoftware.calculator.debug" />
         <package android:name="org.plentysoftware.camera" />
         <package android:name="org.plentysoftware.camera.debug" />
-        <package android:name="org.plentysoftware.codescanner" />
-        <package android:name="org.plentysoftware.codescanner.debug" />
-        <package android:name="org.plentysoftware.find" />
-        <package android:name="org.plentysoftware.find.debug" />
-        <package android:name="org.plentysoftware.health" />
-        <package android:name="org.plentysoftware.health.debug" />
+        <!-- end of family.toml's apps -->
         <!-- F-Droid, for a Plenty app that isn't installed yet (plenty_shell::apps::open) -->
         <package android:name="org.fdroid.fdroid" />
         <package android:name="org.fdroid.basic" />

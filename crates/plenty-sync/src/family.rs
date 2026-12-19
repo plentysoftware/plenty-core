@@ -31,31 +31,11 @@ pub const RESTOCK_KEY: &str = "5e107467758d87fe3db0a26c2ec069f763a5c642a872ce3bb
 pub const RESTOCK: &str = "org.plentysoftware.restock";
 /// The Plenty Connect app.
 pub const CONNECT: &str = "org.plentysoftware.connect";
-/// The Plenty apps that sync (the Kotlin `PlentyApps.SYNCING`, in its order).
-pub const SYNCING: &[&str] = &[
-    "org.plentysoftware.talk",
-    "org.plentysoftware.phone",
-    "org.plentysoftware.messages",
-    "org.plentysoftware.contacts",
-    "org.plentysoftware.calendar",
-    "org.plentysoftware.notes",
-    "org.plentysoftware.todo",
-    RESTOCK,
-    "org.plentysoftware.budget",
-    "org.plentysoftware.maps",
-    "org.plentysoftware.clock",
-    "org.plentysoftware.recorder",
-    "org.plentysoftware.wallet",
-    "org.plentysoftware.music",
-    "org.plentysoftware.recipes",
-    "org.plentysoftware.files",
-    "org.plentysoftware.warranty",
-    "org.plentysoftware.gallery",
-    "org.plentysoftware.plants",
-    "org.plentysoftware.mail",
-    "org.plentysoftware.weather",
-    "org.plentysoftware.pricetracker",
-];
+/// Every Plenty app and the ones that sync, from Plenty Core's one list (`plenty-model/family.toml`, 0.34.0): the
+/// Kotlin `PlentyApps.SYNCING` in its order, then the newer apps (Bookmarks, News, Health, Find, Code Scanner, Refuel
+/// and Little Joey, which the hand-typed list of 0.33.0 missed).
+pub use plenty_model::family::{find, FamilyApp, SigningKey, FAMILY, SYNCING};
+
 /// The sync intervals a door accepts, in minutes (the Kotlin `Connect.INTERVALS`).
 pub const INTERVALS: &[i32] = &[15, 30, 60, 360, 720, 1440];
 
@@ -630,6 +610,23 @@ mod tests {
         fn interval(&self, minutes: i32) {
             self.log.borrow_mut().push(format!("interval {minutes}"));
         }
+    }
+
+    #[test]
+    fn the_family_list_agrees_with_the_door() {
+        // Plenty Connect answers the door but doesn't sync; Restock is trusted by its own key
+        let connect = find(CONNECT).map(|a| (a.door, a.syncs));
+        assert_eq!(connect, Some((true, false)));
+        let restock = find(RESTOCK).map(|a| (a.key, a.syncs));
+        assert_eq!(restock, Some((SigningKey::Restock, true)));
+        // every app this one may ask is in the list and answers the door
+        for p in candidates("org.plentysoftware.notes") {
+            assert!(find(&p).is_some_and(|a| a.door), "{p}");
+        }
+        // the apps 0.33.0's hand-typed list missed are asked now
+        let c = candidates("org.plentysoftware.notes");
+        assert!(c.iter().any(|p| p == "org.plentysoftware.bookmarks"));
+        assert!(c.iter().any(|p| p == "org.plentysoftware.refuel"));
     }
 
     #[test]

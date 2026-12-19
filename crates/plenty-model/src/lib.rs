@@ -9,6 +9,7 @@
 //! ```
 
 pub mod collections;
+pub mod family;
 pub mod ids;
 pub mod limits;
 pub mod record;
