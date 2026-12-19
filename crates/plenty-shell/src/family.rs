@@ -545,6 +545,84 @@ pub fn others(phone: &Phone) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// One Plenty app on this phone, from Core's list and from what Android finds by the family door's sign
+/// ([`installed`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Installed {
+    /// Its package as installed (`.debug` for a debug build).
+    pub package: String,
+    /// Its entry in `family.toml`, or None for a Plenty app newer than this Core's list (found by its sign).
+    pub app: Option<&'static rules::FamilyApp>,
+    /// Its name on the phone ("Plenty Notes").
+    pub label: Option<String>,
+}
+
+/// The packages declaring the family door's sign (`PlentyFamilyDoor`), this app's own included.
+fn signed_doors(phone: &Phone) -> Vec<String> {
+    phone
+        .with("the Plenty apps couldn't be found", |env, c| {
+            let cls = crate::phone::class(env, c, "org.plentysoftware.shell.PlentyFamilyDoor")?;
+            let arr = env
+                .call_static_method(
+                    &cls,
+                    "found",
+                    "(Landroid/content/Context;)[Ljava/lang/String;",
+                    &[JValue::Object(c)],
+                )?
+                .l()?;
+            if arr.is_null() {
+                return Ok(Vec::new());
+            }
+            let arr = JObjectArray::from(arr);
+            let mut out = Vec::new();
+            for i in 0..env.get_array_length(&arr)? {
+                let p = env.get_object_array_element(&arr, i)?;
+                if let Some(p) = string(env, &p) {
+                    out.push(p);
+                }
+            }
+            Ok(out)
+        })
+        .unwrap_or_default()
+}
+
+/// Every Plenty app on this phone that this app trusts (Plenty Core 0.34.0, plan 1.4): the syncing apps and Plenty
+/// Connect from Core's list, plus any Plenty app Android finds by the family door's sign and that is signed with the
+/// family key (or Restock's), so a new app is seen before Core lists it (CONN-05). In Core's list order, then the
+/// others by package. Off the screen's thread.
+pub fn installed(phone: &Phone) -> Vec<Installed> {
+    let mut packages = others(phone);
+    let more: Vec<String> = signed_doors(phone)
+        .into_iter()
+        .filter(|p| !packages.contains(p))
+        .collect();
+    let trusted_more: Vec<String> = phone
+        .with("the Plenty apps couldn't be checked", |env, c| {
+            Ok(more
+                .iter()
+                .filter(|p| trusted(env, c, p))
+                .cloned()
+                .collect())
+        })
+        .unwrap_or_default();
+    packages.extend(trusted_more);
+    let place = |p: &str| {
+        rules::FAMILY
+            .iter()
+            .position(|a| a.package == rules::app_id(p))
+            .unwrap_or(usize::MAX)
+    };
+    packages.sort_by(|a, b| place(a).cmp(&place(b)).then(a.cmp(b)));
+    packages
+        .into_iter()
+        .map(|p| Installed {
+            app: rules::find(&p),
+            label: app_label(phone, &p),
+            package: p,
+        })
+        .collect()
+}
+
 /// Opens another installed app at its start (Plenty Connect's "Open Plenty Notes").
 pub fn open_app(phone: &Phone, pkg: &str) -> Result<(), String> {
     phone.with("the app couldn't be opened", |env, c| {
