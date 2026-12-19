@@ -89,6 +89,240 @@ pub fn answer(answer: Option<&str>) -> Option<BTreeMap<String, String>> {
     )
 }
 
+/// What another app opens for this one (Plenty Core 0.34.0, "Open with, and remember": CAM-07, WAL-06, WAR-03).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpenKind {
+    /// A photo (Plenty Camera's photo viewer): Plenty Gallery first.
+    Photo,
+    /// A video: Plenty Gallery first.
+    Video,
+    /// A PDF: Plenty Files first.
+    Pdf,
+    /// A web link.
+    Web,
+    /// A new calendar event (Add to calendar): Plenty Calendar first.
+    Calendar,
+}
+
+impl OpenKind {
+    /// Every kind, for Settings' "Open … with" rows.
+    pub const ALL: [OpenKind; 5] = [
+        OpenKind::Photo,
+        OpenKind::Video,
+        OpenKind::Pdf,
+        OpenKind::Web,
+        OpenKind::Calendar,
+    ];
+
+    /// Its name in the kept choices.
+    pub fn key(self) -> &'static str {
+        match self {
+            OpenKind::Photo => "photo",
+            OpenKind::Video => "video",
+            OpenKind::Pdf => "pdf",
+            OpenKind::Web => "web",
+            OpenKind::Calendar => "calendar",
+        }
+    }
+
+    /// Android's action for it.
+    pub fn action(self) -> &'static str {
+        match self {
+            OpenKind::Calendar => "android.intent.action.INSERT",
+            _ => "android.intent.action.VIEW",
+        }
+    }
+
+    /// The kind of file Android is told (its MIME type), or "" for a web link.
+    pub fn mime(self) -> &'static str {
+        match self {
+            OpenKind::Photo => "image/*",
+            OpenKind::Video => "video/*",
+            OpenKind::Pdf => "application/pdf",
+            OpenKind::Web => "",
+            OpenKind::Calendar => "vnd.android.cursor.dir/event",
+        }
+    }
+
+    /// The Plenty apps offered first, in order, when they're installed (a debug build's too).
+    pub fn prefer(self) -> &'static [&'static str] {
+        match self {
+            OpenKind::Photo | OpenKind::Video => &["org.plentysoftware.gallery"],
+            OpenKind::Pdf => &["org.plentysoftware.files"],
+            OpenKind::Web => &[],
+            OpenKind::Calendar => &["org.plentysoftware.calendar"],
+        }
+    }
+
+    /// Its words for Settings: "Photos", "Calendar events".
+    pub fn words(self) -> &'static str {
+        plenty_ui::words::word(match self {
+            OpenKind::Photo => "plenty_core_open_kind_photos",
+            OpenKind::Video => "plenty_core_open_kind_videos",
+            OpenKind::Pdf => "plenty_core_open_kind_pdfs",
+            OpenKind::Web => "plenty_core_open_kind_web",
+            OpenKind::Calendar => "plenty_core_open_kind_calendar",
+        })
+    }
+}
+
+/// An app on the phone that opens something.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Handler {
+    /// Its package.
+    pub package: String,
+    /// Its name as the phone shows it.
+    pub label: String,
+}
+
+/// What [`decide`] says to do.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Choice {
+    /// Open it in this package straight away: the choice kept for this kind, or the only app that opens it.
+    Open(String),
+    /// Ask with these, the preferred Plenty app first (shown chosen), with Always and Just once
+    /// (`plenty_core_open_always`, `plenty_core_open_just_once`).
+    Ask(Vec<Handler>),
+    /// No app on this phone opens it (`plenty_core_open_none`).
+    Nothing,
+}
+
+fn same_app(package: &str, preferred: &str) -> bool {
+    package == preferred || package.strip_suffix(".debug") == Some(preferred)
+}
+
+/// The apps in the order they're offered: the preferred Plenty apps first, in their order, then the rest by name;
+/// each package once.
+///
+/// ```
+/// use plenty_shell::apps::{order, Handler};
+/// let h = |p: &str, l: &str| Handler { package: p.into(), label: l.into() };
+/// let got = order(
+///     vec![h("com.other.photos", "Photos"), h("org.plentysoftware.gallery", "Gallery"), h("a.b", "Album")],
+///     &["org.plentysoftware.gallery"],
+/// );
+/// let names: Vec<_> = got.iter().map(|h| h.label.as_str()).collect();
+/// assert_eq!(names, ["Gallery", "Album", "Photos"]);
+/// ```
+pub fn order(handlers: Vec<Handler>, prefer: &[&str]) -> Vec<Handler> {
+    let mut seen: Vec<String> = Vec::new();
+    let mut all: Vec<Handler> = handlers
+        .into_iter()
+        .filter(|h| {
+            if seen.contains(&h.package) {
+                false
+            } else {
+                seen.push(h.package.clone());
+                true
+            }
+        })
+        .collect();
+    let rank = |h: &Handler| {
+        prefer
+            .iter()
+            .position(|p| same_app(&h.package, p))
+            .unwrap_or(prefer.len())
+    };
+    all.sort_by(|a, b| {
+        rank(a)
+            .cmp(&rank(b))
+            .then_with(|| a.label.to_lowercase().cmp(&b.label.to_lowercase()))
+    });
+    all
+}
+
+/// What to do: the kept choice when that app is still here; the only app when there's one; else ask, the preferred
+/// Plenty app first.
+///
+/// ```
+/// use plenty_shell::apps::{decide, Choice, Handler};
+/// let h = |p: &str| Handler { package: p.into(), label: p.into() };
+/// let both = vec![h("com.other"), h("org.plentysoftware.gallery")];
+/// assert_eq!(decide(Some("com.other"), both.clone(), &[]), Choice::Open("com.other".into()));
+/// assert!(matches!(decide(Some("gone.app"), both.clone(), &[]), Choice::Ask(_)));
+/// assert_eq!(decide(None, vec![h("only.one")], &[]), Choice::Open("only.one".into()));
+/// assert_eq!(decide(None, vec![], &[]), Choice::Nothing);
+/// ```
+pub fn decide(kept: Option<&str>, handlers: Vec<Handler>, prefer: &[&str]) -> Choice {
+    if let Some(k) = kept {
+        if handlers.iter().any(|h| h.package == k) {
+            return Choice::Open(k.to_string());
+        }
+    }
+    let mut all = order(handlers, prefer);
+    if all.len() > 1 {
+        return Choice::Ask(all);
+    }
+    match all.pop() {
+        Some(one) => Choice::Open(one.package),
+        None => Choice::Nothing,
+    }
+}
+
+/// Reads the apps from the shell's JSON (`[{"package","label"}]`).
+pub fn read_handlers(json: &str) -> Vec<Handler> {
+    serde_json::from_str::<serde_json::Value>(json)
+        .ok()
+        .and_then(|v| v.as_array().cloned())
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|o| {
+            let package = o.get("package")?.as_str()?.trim().to_string();
+            if package.is_empty() {
+                return None;
+            }
+            let label = o
+                .get("label")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or(&package)
+                .to_string();
+            Some(Handler { package, label })
+        })
+        .collect()
+}
+
+/// The choices kept for each kind ("Always"), in Core's small file in the app's folder (`plenty-open-with.json`);
+/// changeable in Settings ("Open photos with": an app, or Ask each time).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Kept(BTreeMap<String, String>);
+
+/// The kept choices' file name, in the app's own folder.
+pub const KEPT_FILE: &str = "plenty-open-with.json";
+
+impl Kept {
+    /// From the file at `path` (none kept when it isn't there or can't be read).
+    pub fn load(path: &std::path::Path) -> Kept {
+        std::fs::read_to_string(path)
+            .ok()
+            .and_then(|t| serde_json::from_str::<BTreeMap<String, String>>(&t).ok())
+            .map(Kept)
+            .unwrap_or_default()
+    }
+
+    /// Writes them to `path` (a new file put in place, so a half-written one is never read).
+    pub fn save(&self, path: &std::path::Path) -> std::io::Result<()> {
+        let text = serde_json::to_string_pretty(&self.0).map_err(std::io::Error::other)?;
+        let part = path.with_extension("json.part");
+        std::fs::write(&part, text)?;
+        std::fs::rename(&part, path)
+    }
+
+    /// The app kept for `kind`.
+    pub fn get(&self, kind: OpenKind) -> Option<&str> {
+        self.0.get(kind.key()).map(String::as_str)
+    }
+
+    /// Keeps `package` for `kind` ("Always").
+    pub fn set(&mut self, kind: OpenKind, package: &str) {
+        self.0.insert(kind.key().to_string(), package.to_string());
+    }
+
+    /// Asks each time for `kind` again.
+    pub fn forget(&mut self, kind: OpenKind) {
+        self.0.remove(kind.key());
+    }
+}
+
 #[cfg(target_os = "android")]
 mod android {
     use jni::objects::{JObject, JValue};
@@ -263,10 +497,165 @@ mod android {
 #[cfg(target_os = "android")]
 pub use android::{can_answer, installed, open};
 
+#[cfg(target_os = "android")]
+mod open_with {
+    use super::{decide, read_handlers, Choice, Handler, Kept, OpenKind, KEPT_FILE};
+    use crate::jcall::{self, Arg};
+    use crate::phone::{class, Phone};
+    use jni::objects::JValue;
+
+    const OPEN_WITH: &str = "org.plentysoftware.shell.PlentyOpenWith";
+
+    fn kept_path(phone: &Phone) -> Option<std::path::PathBuf> {
+        phone.files().map(|d| d.join(KEPT_FILE))
+    }
+
+    /// The choices kept on this phone for this app.
+    pub fn kept(phone: &Phone) -> Kept {
+        kept_path(phone).map(|p| Kept::load(&p)).unwrap_or_default()
+    }
+
+    /// Keeps `package` for `kind` ("Always"), or asks each time again with None (Settings' "Ask each time").
+    pub fn keep(phone: &Phone, kind: OpenKind, package: Option<&str>) -> Result<(), String> {
+        let path = kept_path(phone).ok_or("the app's folder couldn't be found")?;
+        let mut k = Kept::load(&path);
+        match package {
+            Some(p) => k.set(kind, p),
+            None => k.forget(kind),
+        }
+        k.save(&path)
+            .map_err(|e| format!("the choice couldn't be kept ({e})"))
+    }
+
+    /// The apps on the phone that open `address` (a `content://` address, a file of the app's own, a web link; ""
+    /// for a new calendar event) as `kind`, this app left out.
+    pub fn handlers(phone: &Phone, kind: OpenKind, address: &str) -> Vec<Handler> {
+        let json = jcall::text(
+            phone,
+            OPEN_WITH,
+            "handlers",
+            true,
+            &[Arg::S(kind.action()), Arg::S(address), Arg::S(kind.mime())],
+        )
+        .unwrap_or_default();
+        read_handlers(&json)
+    }
+
+    /// Opens `address` as `kind` in `package`, keeping the choice when `always`. False when it couldn't open.
+    pub fn open_in(
+        phone: &Phone,
+        kind: OpenKind,
+        address: &str,
+        package: &str,
+        always: bool,
+    ) -> bool {
+        let opened = phone
+            .with_screen("it couldn't be opened", |env, a| {
+                let cls = class(env, a, OPEN_WITH)?;
+                let (act, addr, mime, pkg) = (
+                    env.new_string(kind.action())?,
+                    env.new_string(address)?,
+                    env.new_string(kind.mime())?,
+                    env.new_string(package)?,
+                );
+                env.call_static_method(
+                    &cls,
+                    "open",
+                    "(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z",
+                    &[
+                        JValue::Object(a),
+                        JValue::Object(&act),
+                        JValue::Object(&addr),
+                        JValue::Object(&mime),
+                        JValue::Object(&pkg),
+                    ],
+                )?
+                .z()
+            })
+            .unwrap_or(false);
+        if opened && always {
+            let _ = keep(phone, kind, Some(package));
+        }
+        opened
+    }
+
+    /// "Open with, and remember" (plan 2.10): opens `address` as `kind` straight away in the app kept for it (or the
+    /// only one that opens it), and answers [`Choice::Open`]; else answers [`Choice::Ask`] with the apps, the
+    /// preferred Plenty app first (Plenty Gallery for photos), for the app's centred menu with Always and Just once,
+    /// whose tap calls [`open_in`]; or [`Choice::Nothing`]. `prefer` adds Plenty apps ahead of the kind's own.
+    pub fn choose(phone: &Phone, kind: OpenKind, address: &str, prefer: &[&str]) -> Choice {
+        let mut first: Vec<&str> = prefer.to_vec();
+        first.extend(
+            kind.prefer()
+                .iter()
+                .copied()
+                .filter(|p| !prefer.contains(p)),
+        );
+        let k = kept(phone);
+        match decide(k.get(kind), handlers(phone, kind, address), &first) {
+            Choice::Open(p) => {
+                if open_in(phone, kind, address, &p, false) {
+                    Choice::Open(p)
+                } else {
+                    Choice::Ask(super::order(handlers(phone, kind, address), &first))
+                }
+            }
+            other => other,
+        }
+    }
+}
+
+#[cfg(target_os = "android")]
+pub use open_with::{choose, handlers, keep, kept, open_in};
+
 #[cfg(test)]
+#[allow(clippy::panic)]
 mod tests {
     use super::{web_page, APPS_PAGE};
     use plenty_sync::family::FAMILY;
+
+    #[test]
+    fn the_kept_choice_is_kept_and_forgotten() {
+        use super::{Kept, OpenKind};
+        let dir = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
+        let path = dir.path().join(super::KEPT_FILE);
+        assert_eq!(Kept::load(&path), Kept::default());
+        let mut k = Kept::default();
+        k.set(OpenKind::Photo, "org.plentysoftware.gallery");
+        k.set(OpenKind::Calendar, "com.example.calendar");
+        assert!(k.save(&path).is_ok());
+        let mut back = Kept::load(&path);
+        assert_eq!(
+            back.get(OpenKind::Photo),
+            Some("org.plentysoftware.gallery")
+        );
+        back.forget(OpenKind::Photo);
+        assert_eq!(back.get(OpenKind::Photo), None);
+        assert_eq!(back.get(OpenKind::Calendar), Some("com.example.calendar"));
+        for kind in OpenKind::ALL {
+            assert!(!kind.words().starts_with("plenty_core_"), "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn plenty_gallery_comes_first_when_it_is_here() {
+        use super::{decide, read_handlers, Choice, OpenKind};
+        let hs = read_handlers(
+            r#"[{"package":"com.google.android.apps.photos","label":"Photos"},
+                {"package":"org.plentysoftware.gallery.debug","label":"Gallery"},
+                {"package":""},{"label":"no package"}]"#,
+        );
+        assert_eq!(hs.len(), 2);
+        match decide(None, hs, OpenKind::Photo.prefer()) {
+            Choice::Ask(list) => {
+                assert_eq!(
+                    list.first().map(|h| h.package.as_str()),
+                    Some("org.plentysoftware.gallery.debug")
+                );
+            }
+            other => panic!("{other:?}"),
+        }
+    }
 
     #[test]
     fn every_family_app_has_its_web_page() {

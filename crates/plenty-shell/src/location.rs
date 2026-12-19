@@ -61,6 +61,129 @@ impl Problem {
     }
 }
 
+/// How long [`fix_now`] waits for GPS by default (Plenty Core 0.34.0, FIND-01, WX-09): on a phone without Google's
+/// location service (GrapheneOS, CalyxOS with network location off) GPS is the only source, and a first fix indoors
+/// can take a minute.
+pub const GPS_WAIT: Duration = Duration::from_secs(60);
+/// A position the phone already has counts as "now" when it's this fresh.
+pub const FRESH: Duration = Duration::from_secs(2 * 60);
+
+/// What one fix now found ([`fix_now`]), each with its own words ([`Fix::words`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Fix {
+    /// Where the phone is now.
+    Got(Position),
+    /// No new fix came in time: where the phone last was, and how long ago.
+    LastKnown(Position, Duration),
+    /// Location is off on the phone.
+    Off,
+    /// The person didn't allow location.
+    NotAllowed,
+    /// Nothing at all: no fix, and nothing from the last day.
+    NoFix,
+}
+
+impl Fix {
+    /// The position, now or last known.
+    pub fn place(&self) -> Option<Position> {
+        match self {
+            Fix::Got(p) | Fix::LastKnown(p, _) => Some(*p),
+            _ => None,
+        }
+    }
+
+    /// The words for this case ("" when it's a fix now).
+    ///
+    /// ```
+    /// use plenty_shell::location::{Fix, Position};
+    /// use std::time::Duration;
+    /// let p = Position { lat: 0.0, lon: 0.0, accuracy_m: 10.0, at_ms: 0 };
+    /// assert_eq!(Fix::Got(p).words(), "");
+    /// assert!(Fix::LastKnown(p, Duration::from_secs(25 * 60)).words().contains("25 minutes"));
+    /// assert!(Fix::Off.words().starts_with("Location is off"));
+    /// ```
+    pub fn words(&self) -> String {
+        use plenty_ui::words::{fill, word};
+        match self {
+            Fix::Got(_) => String::new(),
+            Fix::LastKnown(_, age) => fill("plenty_core_location_last_known", &[&age_words(*age)]),
+            Fix::Off => word("plenty_core_location_off").to_string(),
+            Fix::NotAllowed => word("plenty_core_location_not_allowed").to_string(),
+            Fix::NoFix => word("plenty_core_location_no_fix").to_string(),
+        }
+    }
+}
+
+/// "Looking for GPS…", shown while [`fix_now`] waits; after 15 seconds, the longer words with what helps.
+pub fn looking_words(waited: Duration) -> &'static str {
+    plenty_ui::words::word(if waited < Duration::from_secs(15) {
+        "plenty_core_location_looking"
+    } else {
+        "plenty_core_location_looking_long"
+    })
+}
+
+/// How long ago, in words: "a minute", "25 minutes", "an hour", "3 hours".
+///
+/// ```
+/// use plenty_shell::location::age_words;
+/// use std::time::Duration;
+/// assert_eq!(age_words(Duration::from_secs(30)), "a minute");
+/// assert_eq!(age_words(Duration::from_secs(25 * 60)), "25 minutes");
+/// assert_eq!(age_words(Duration::from_secs(70 * 60)), "an hour");
+/// assert_eq!(age_words(Duration::from_secs(3 * 3600 + 5)), "3 hours");
+/// ```
+pub fn age_words(age: Duration) -> String {
+    use plenty_ui::words::{fill, word};
+    let minutes = age.as_secs() / 60;
+    match minutes {
+        0 | 1 => word("plenty_core_age_minute").to_string(),
+        2..=59 => fill("plenty_core_age_minutes", &[&minutes.to_string()]),
+        60..=119 => word("plenty_core_age_hour").to_string(),
+        m => fill("plenty_core_age_hours", &[&(m / 60).to_string()]),
+    }
+}
+
+/// The answer from what the phone said: not allowed and off come first; then a fix now; then the last day's
+/// position with its age; else nothing.
+///
+/// ```
+/// use plenty_shell::location::{choose_fix, Fix, Position};
+/// let p = Position { lat: 1.0, lon: 2.0, accuracy_m: 5.0, at_ms: 1_000 };
+/// assert_eq!(choose_fix(false, true, Some(p), None, 2_000), Fix::NotAllowed);
+/// assert_eq!(choose_fix(true, false, Some(p), None, 2_000), Fix::Off);
+/// assert_eq!(choose_fix(true, true, Some(p), None, 2_000), Fix::Got(p));
+/// assert_eq!(
+///     choose_fix(true, true, None, Some(p), 61_000),
+///     Fix::LastKnown(p, std::time::Duration::from_secs(60))
+/// );
+/// assert_eq!(choose_fix(true, true, None, None, 0), Fix::NoFix);
+/// ```
+pub fn choose_fix(
+    allowed: bool,
+    on: bool,
+    now: Option<Position>,
+    last: Option<Position>,
+    now_ms: i64,
+) -> Fix {
+    if !allowed {
+        return Fix::NotAllowed;
+    }
+    if !on {
+        return Fix::Off;
+    }
+    if let Some(p) = now {
+        return Fix::Got(p);
+    }
+    match last {
+        Some(p) => {
+            let ms = u64::try_from(now_ms.saturating_sub(p.at_ms)).unwrap_or(0);
+            Fix::LastKnown(p, Duration::from_millis(ms))
+        }
+        None => Fix::NoFix,
+    }
+}
+
 /// Reads one of the shell's lines, "source,lat,lon,accuracy,time"; None when it isn't one or is off the Earth.
 pub fn parse(line: &str) -> Option<Position> {
     let mut parts = line.split(',');
@@ -115,12 +238,14 @@ mod android {
 
     use jni::objects::{JObjectArray, JString, JValue};
 
-    use super::{best, parse, Position, Problem, FALLBACK, RECENT, WAIT};
+    use super::{best, choose_fix, parse, Fix, Position, Problem, FALLBACK, FRESH, RECENT, WAIT};
     use crate::phone::{class, Phone};
 
     const CLASS: &str = "org.plentysoftware.shell.PlentyLocation";
     /// The one permission (rough location only).
     pub const PERMISSION: &str = "android.permission.ACCESS_COARSE_LOCATION";
+    /// Precise location (Plenty Find declares it as well).
+    const FINE: &str = "android.permission.ACCESS_FINE_LOCATION";
 
     fn now_ms() -> i64 {
         std::time::SystemTime::now()
@@ -148,6 +273,43 @@ mod android {
     /// Whether the person allowed rough location.
     pub fn allowed(phone: &Phone) -> bool {
         crate::permission::has(phone, PERMISSION)
+    }
+
+    /// One fix now, as it comes (Plenty Core 0.34.0, FIND-01, WX-09): a position from the last two minutes straight
+    /// away; else every source asked at once, GPS included, waiting up to `wait` ([`super::GPS_WAIT`], 60 seconds, is
+    /// right on a phone without Google's location service); else the last day's position and its age. Never Google's
+    /// services. Blocks: call it off the screen's thread, or use [`fix_now`].
+    pub fn fix_blocking(phone: &Phone, wait: Duration) -> Fix {
+        let allowed = allowed(phone) || crate::permission::has(phone, FINE);
+        if !allowed || !on(phone) {
+            return choose_fix(allowed, on(phone), None, None, now_ms());
+        }
+        let now = recent(phone, FRESH).or_else(|| current(phone, wait));
+        let last = if now.is_none() {
+            recent(phone, FALLBACK)
+        } else {
+            None
+        };
+        choose_fix(true, true, now, last, now_ms())
+    }
+
+    /// [`fix_blocking`] on its own thread: `then` gets the answer there (hand it to the screen's own thread). While it
+    /// waits, the app shows [`super::looking_words`] ("Looking for GPS…").
+    pub fn fix_now(phone: &Phone, wait: Duration, then: impl FnOnce(Fix) + Send + 'static) {
+        match phone.without_screen() {
+            Ok(p) => {
+                let started = std::thread::Builder::new()
+                    .name("plenty-location".into())
+                    .spawn(move || then(fix_blocking(&p, wait)));
+                if let Err(e) = started {
+                    phone.log(&format!("location: no thread ({e})"));
+                }
+            }
+            Err(e) => {
+                phone.log(&format!("location: no phone ({e})"));
+                then(Fix::NoFix);
+            }
+        }
     }
 
     /// Opens Android's location settings (for "Location is off").
