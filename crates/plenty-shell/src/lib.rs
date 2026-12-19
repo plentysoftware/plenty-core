@@ -184,8 +184,8 @@ pub mod phone;
 #[cfg(target_os = "android")]
 pub mod notify;
 
-/// Permissions: having and asking.
-#[cfg(target_os = "android")]
+/// Permissions: one at a time, each to its own switch, and back to the app (the choosing is plain Rust; the asking is
+/// Android's).
 pub mod permission;
 
 /// Files: pickers, reading and writing, a picked folder, the share sheet.

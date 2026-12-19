@@ -2910,6 +2910,7 @@ dependencies = [
  "plenty-audio",
  "plenty-backup",
  "plenty-crypto",
+ "plenty-model",
  "plenty-privacy",
  "plenty-store",
  "plenty-sync",

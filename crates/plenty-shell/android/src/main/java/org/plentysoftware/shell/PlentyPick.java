@@ -3,6 +3,7 @@ package org.plentysoftware.shell;
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 
@@ -146,6 +147,38 @@ public final class PlentyPick extends Activity {
             i.addCategory(Intent.CATEGORY_OPENABLE);
             i.setType(mime != null ? mime : "*/*");
             i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        } else if ("permission".equals(kind)) {
+            // one permission (Plenty Core 0.34.0, plan 3.1): Android's own question for the ones the app declares,
+            // then "after" (location all the time: Android 11 and newer open the app's location page for it)
+            askNow(in.getStringArrayExtra("permissions"), 3);
+            return;
+        } else if ("page".equals(kind)) {
+            // the closest page Android has for one switch, watched until it's on (PlentyPermissionWatch)
+            openPage();
+            return;
+        } else if ("role".equals(kind)) {
+            // a default app role (phone, texting) through Android's own question
+            i = null;
+            String role = in.getStringExtra("role");
+            if (Build.VERSION.SDK_INT >= 29) {
+                android.app.role.RoleManager rm = getSystemService(android.app.role.RoleManager.class);
+                if (rm != null && role != null && rm.isRoleAvailable(role)) i = rm.createRequestRoleIntent(role);
+            } else if ("android.app.role.SMS".equals(role)) {
+                i = new Intent(android.provider.Telephony.Sms.Intents.ACTION_CHANGE_DEFAULT)
+                    .putExtra(android.provider.Telephony.Sms.Intents.EXTRA_PACKAGE_NAME, getPackageName());
+            } else if ("android.app.role.DIALER".equals(role)) {
+                i = new Intent(android.telecom.TelecomManager.ACTION_CHANGE_DEFAULT_DIALER)
+                    .putExtra(android.telecom.TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, getPackageName());
+            }
+            if (i == null) {
+                answer("0");
+                return;
+            }
+        } else if ("media".equals(kind)) {
+            // Android's own request to move photos and videos to its bin, bring them back, or delete them (Android 11
+            // and newer; the person says yes once for them all, or not at all when Manage media is allowed)
+            mediaRequest();
+            return;
         } else if ("folder".equals(kind)) {
             i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
@@ -184,9 +217,156 @@ public final class PlentyPick extends Activity {
         return o.createScanIntent(this);
     }
 
+    // ------------------------------------------------------------------ one permission (plan 3.1)
+
+    /** The answer was given (each pick answers once). */
+    private boolean answered;
+    /** The page or question took the screen, so the next onResume is the person coming back. */
+    private boolean away;
+
+    private boolean byPermission() {
+        return "permission".equals(kind) || "page".equals(kind) || "role".equals(kind) || "media".equals(kind);
+    }
+
+    /** Asks Android's question for the declared ones of {@code wanted} (an answer of "0" when none is declared). */
+    private void askNow(String[] wanted, int code) {
+        java.util.List<String> ask = new java.util.ArrayList<>();
+        if (wanted != null) {
+            for (String p : wanted) if (p != null && PlentyPermissionWatch.declared(this, p)) ask.add(p);
+        }
+        if (ask.isEmpty()) {
+            answer(PlentyPermissionWatch.granted(this, getIntent().getStringExtra("key")) ? "1" : "0");
+            return;
+        }
+        String[] list = ask.toArray(new String[0]);
+        PlentyPermissionWatch.markAsked(this, list);
+        if (code == 4) {
+            // location all the time on Android 11 and newer is a page, not a question: watched, so the app comes
+            // back by itself once it's allowed
+            PlentyPermissionWatch.watch(this, "all:" + String.join(",", list), getIntent().getStringExtra("back"),
+                getIntent().getStringExtra("channel"), () -> answer("1"));
+        }
+        requestPermissions(list, code);
+    }
+
+    private void openPage() {
+        Intent in = getIntent();
+        String key = in.getStringExtra("key");
+        if (PlentyPermissionWatch.granted(this, key)) {
+            answer("1");
+            return;
+        }
+        String[] actions = { in.getStringExtra("action"), in.getStringExtra("fallback"),
+            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS };
+        int[] data = { in.getIntExtra("data", 0), in.getIntExtra("fallback_data", 0), 1 };
+        for (int n = 0; n < actions.length; n++) {
+            if (actions[n] == null || actions[n].isEmpty()) continue;
+            Intent page = new Intent(actions[n]);
+            if (data[n] == 1) page.setData(Uri.parse("package:" + getPackageName()));
+            if (data[n] == 2) page.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+            try {
+                startActivityForResult(page, 5);
+            } catch (Throwable notHere) {
+                continue;
+            }
+            PlentyPermissionWatch.watch(this, key, in.getStringExtra("back"), in.getStringExtra("channel"), () -> {
+                // the page this pick opened closes itself, where Android lets it (it's in the app's own task)
+                try {
+                    finishActivity(5);
+                } catch (Throwable ignored) {
+                    // the page is in its own task: the app is brought forward instead
+                }
+                answer("1");
+            });
+            return;
+        }
+        answer("0");
+    }
+
+    private void mediaRequest() {
+        if (Build.VERSION.SDK_INT < 30) {
+            answer("-1");
+            return;
+        }
+        String[] uris = getIntent().getStringArrayExtra("uris");
+        java.util.List<Uri> list = new java.util.ArrayList<>();
+        if (uris != null) for (String u : uris) if (u != null && !u.isEmpty()) list.add(Uri.parse(u));
+        if (list.isEmpty()) {
+            answer("1");
+            return;
+        }
+        try {
+            String how = getIntent().getStringExtra("how");
+            android.app.PendingIntent pi = "delete".equals(how)
+                ? android.provider.MediaStore.createDeleteRequest(getContentResolver(), list)
+                : android.provider.MediaStore.createTrashRequest(getContentResolver(), list, !"restore".equals(how));
+            startIntentSenderForResult(pi.getIntentSender(), 6, null, 0, 0, 0);
+        } catch (Throwable t) {
+            Log.w("PlentyPick", "Android's media request couldn't open: " + t.getClass().getSimpleName());
+            answer("0");
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if ("page".equals(kind)) away = true;
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if ("page".equals(kind)) away = true;
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // back from the page: by Back, or by the app coming forward
+        if ("page".equals(kind) && away && !answered) {
+            PlentyPermissionWatch.stop();
+            answer(PlentyPermissionWatch.granted(this, getIntent().getStringExtra("key")) ? "1" : "0");
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        // closed from outside (the app's screen came forward over it): the answer is what the phone says now; never
+        // when the screen only turned
+        if (byPermission() && !answered && isFinishing()) {
+            String key = getIntent().getStringExtra("key");
+            if (!"media".equals(kind)) PlentyPermissionWatch.stop();
+            boolean yes = !"media".equals(kind) && PlentyPermissionWatch.granted(this, key);
+            try {
+                picked(request, yes ? "1" : "0");
+            } catch (Throwable t) {
+                Log.w("PlentyPick", "the answer couldn't reach Rust", t);
+            }
+            answered = true;
+        }
+        super.onDestroy();
+    }
+
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if ((code == 3 || code == 4) && "permission".equals(kind)) {
+            if (answered) return;
+            Intent in = getIntent();
+            String[] after = in.getStringArrayExtra("after");
+            String first = in.getStringExtra("first_key");
+            if (code == 3 && after != null && after.length > 0 && PlentyPermissionWatch.granted(this, first)) {
+                if (PlentyPermissionWatch.granted(this, in.getStringExtra("key"))) {
+                    answer("1");
+                    return;
+                }
+                askNow(after, 4);
+                return;
+            }
+            PlentyPermissionWatch.stop();
+            answer(PlentyPermissionWatch.granted(this, in.getStringExtra("key")) ? "1" : "0");
+            return;
+        }
         if (code != 2 || !scanning()) return;
         boolean allowed = results != null && results.length > 0
             && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
@@ -206,6 +386,15 @@ public final class PlentyPick extends Activity {
     @Override
     protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
+        if ("page".equals(kind)) return; // answered when the person is back (onResume) or the switch is on
+        if ("role".equals(kind)) {
+            answer(PlentyPermissionWatch.granted(this, getIntent().getStringExtra("key")) ? "1" : "0");
+            return;
+        }
+        if ("media".equals(kind)) {
+            answer(result == RESULT_OK ? "1" : "0");
+            return;
+        }
         if ("handover".equals(kind)) {
             PlentyRing.handedOver(result == RESULT_OK);
             finish();
@@ -347,6 +536,10 @@ public final class PlentyPick extends Activity {
     }
 
     private void answer(String uri) {
+        if (byPermission()) {
+            if (answered) return;
+            answered = true;
+        }
         try {
             picked(request, uri);
         } catch (Throwable t) {

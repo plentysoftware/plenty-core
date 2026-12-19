@@ -17,6 +17,15 @@
 #
 # Plenty Phone, Plenty Messages and Plenty Contacts are the Kotlin apps Plenty Talk replaced; they stay so a phone
 # that still has them joins as before.
+#
+# What each app asks for (Plenty Core 0.34.0, plan 3.2; the Standard's permissions table is the one that counts):
+#   setup_needs      asked one at a time during setup, after the family's first screen and before home; each has
+#                    "Not now", which leaves its card on home (plenty_shell::permission::SetupNeeds)
+#   first_use_needs  asked where the feature is first used (plenty_shell::permission::fix)
+# Each is a list of plenty_shell::permission::Need names, worst first: notifications, camera, microphone, location,
+# location_always, photos, photos_and_videos, all_files, manage_media, contacts, calendar, phone, sms, nearby_devices,
+# activity, exact_alarms, full_screen, battery, overlay, health_connect, role_dialer, role_sms. Restock, Refuel, Plenty
+# Mail and Plenty Maps stay on their own Core this round and list none yet.
 
 [[app]]
 package = "org.plentysoftware.connect"
@@ -31,6 +40,8 @@ short = "Talk"
 slug = "talk"
 syncs = true
 door = true
+setup_needs = ["role_dialer", "role_sms", "contacts", "phone", "sms"]
+first_use_needs = ["notifications", "microphone"]
 
 [[app]]
 package = "org.plentysoftware.phone"
@@ -38,6 +49,8 @@ short = "Phone"
 slug = "phone"
 syncs = true
 door = true
+setup_needs = ["role_dialer", "contacts", "phone"]
+first_use_needs = ["notifications", "microphone"]
 
 [[app]]
 package = "org.plentysoftware.messages"
@@ -45,6 +58,8 @@ short = "Messages"
 slug = "messages"
 syncs = true
 door = true
+setup_needs = ["role_sms", "contacts", "sms"]
+first_use_needs = ["notifications"]
 
 [[app]]
 package = "org.plentysoftware.contacts"
@@ -52,6 +67,8 @@ short = "Contacts"
 slug = "contacts"
 syncs = true
 door = true
+setup_needs = ["contacts"]
+first_use_needs = ["notifications"]
 
 [[app]]
 package = "org.plentysoftware.calendar"
@@ -59,6 +76,7 @@ short = "Calendar"
 slug = "calendar"
 syncs = true
 door = true
+first_use_needs = ["calendar", "notifications"]
 
 [[app]]
 package = "org.plentysoftware.notes"
@@ -66,6 +84,7 @@ short = "Notes"
 slug = "notes"
 syncs = true
 door = true
+first_use_needs = ["notifications", "camera"]
 
 [[app]]
 package = "org.plentysoftware.todo"
@@ -73,6 +92,7 @@ short = "To Do"
 slug = "to-do"
 syncs = true
 door = true
+first_use_needs = ["notifications", "camera"]
 
 [[app]]
 package = "org.plentysoftware.restock"
@@ -88,6 +108,7 @@ short = "Budget"
 slug = "budget"
 syncs = true
 door = true
+first_use_needs = ["notifications", "camera"]
 
 [[app]]
 package = "org.plentysoftware.maps"
@@ -102,6 +123,8 @@ short = "Clock"
 slug = "clock"
 syncs = true
 door = true
+setup_needs = ["notifications", "exact_alarms", "full_screen"]
+first_use_needs = ["battery"]
 
 [[app]]
 package = "org.plentysoftware.recorder"
@@ -109,6 +132,7 @@ short = "Voice Recorder"
 slug = "voice-recorder"
 syncs = true
 door = true
+setup_needs = ["microphone", "notifications"]
 
 [[app]]
 package = "org.plentysoftware.wallet"
@@ -116,6 +140,7 @@ short = "Wallet"
 slug = "wallet"
 syncs = true
 door = true
+first_use_needs = ["notifications", "camera"]
 
 [[app]]
 package = "org.plentysoftware.music"
@@ -123,6 +148,7 @@ short = "Music"
 slug = "music"
 syncs = true
 door = true
+first_use_needs = ["notifications", "nearby_devices"]
 
 [[app]]
 package = "org.plentysoftware.recipes"
@@ -130,6 +156,7 @@ short = "Recipes"
 slug = "recipes"
 syncs = true
 door = true
+first_use_needs = ["notifications", "camera"]
 
 [[app]]
 package = "org.plentysoftware.files"
@@ -137,6 +164,8 @@ short = "Files"
 slug = "files"
 syncs = true
 door = true
+setup_needs = ["all_files"]
+first_use_needs = ["notifications"]
 
 [[app]]
 package = "org.plentysoftware.warranty"
@@ -144,6 +173,7 @@ short = "Warranty"
 slug = "warranty"
 syncs = true
 door = true
+first_use_needs = ["notifications", "camera"]
 
 [[app]]
 package = "org.plentysoftware.gallery"
@@ -151,6 +181,8 @@ short = "Gallery"
 slug = "gallery"
 syncs = true
 door = true
+setup_needs = ["photos_and_videos", "all_files"]
+first_use_needs = ["manage_media", "notifications"]
 
 [[app]]
 package = "org.plentysoftware.plants"
@@ -158,6 +190,7 @@ short = "Plants"
 slug = "plants"
 syncs = true
 door = true
+first_use_needs = ["notifications", "camera"]
 
 [[app]]
 package = "org.plentysoftware.mail"
@@ -172,6 +205,7 @@ short = "Weather"
 slug = "weather"
 syncs = true
 door = true
+first_use_needs = ["location", "notifications"]
 
 [[app]]
 package = "org.plentysoftware.pricetracker"
@@ -179,6 +213,7 @@ short = "Price Tracker"
 slug = "price-tracker"
 syncs = true
 door = true
+first_use_needs = ["notifications", "camera"]
 
 [[app]]
 package = "org.plentysoftware.bookmarks"
@@ -186,6 +221,7 @@ short = "Bookmarks"
 slug = "bookmarks"
 syncs = true
 door = true
+first_use_needs = ["notifications", "camera"]
 
 [[app]]
 package = "org.plentysoftware.news"
@@ -193,6 +229,7 @@ short = "News"
 slug = "news"
 syncs = true
 door = true
+first_use_needs = ["notifications", "camera"]
 
 [[app]]
 package = "org.plentysoftware.health"
@@ -200,6 +237,7 @@ short = "Health"
 slug = "health"
 syncs = true
 door = true
+first_use_needs = ["health_connect", "notifications", "activity"]
 
 [[app]]
 package = "org.plentysoftware.find"
@@ -207,6 +245,8 @@ short = "Find"
 slug = "find"
 syncs = true
 door = true
+setup_needs = ["location", "location_always", "notifications"]
+first_use_needs = ["battery"]
 
 [[app]]
 package = "org.plentysoftware.codescanner"
@@ -214,6 +254,7 @@ short = "Code Scanner"
 slug = "code-scanner"
 syncs = true
 door = true
+setup_needs = ["camera"]
 
 [[app]]
 package = "org.plentysoftware.refuel"
@@ -228,6 +269,7 @@ short = "Little Joey"
 slug = "little-joey"
 syncs = true
 door = true
+first_use_needs = ["notifications"]
 
 [[app]]
 package = "org.plentysoftware.calculator"
@@ -242,3 +284,5 @@ short = "Camera"
 slug = "camera"
 syncs = false
 door = false
+setup_needs = ["camera"]
+first_use_needs = ["microphone", "location"]
