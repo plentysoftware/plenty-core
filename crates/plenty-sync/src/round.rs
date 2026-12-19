@@ -138,17 +138,35 @@ fn restore_words(why: &str) -> String {
 /// Runs one round for `app`. Err when it couldn't run at all (not joined, the server couldn't be reached, another
 /// round running): the kept state then says why, in words, and when it was tried.
 pub fn run(app: &dyn SyncApp, why: Why) -> Result<Outcome, SyncError> {
-    let dir = app.dir();
-    let Some(_running) = crate::state::begin(&dir) else {
+    let Some(running) = claim(app) else {
         return Err(SyncError::new("busy", "A sync is running already."));
     };
-    let clock = app.client().clock();
-    let start = clock.now_ms();
+    run_claimed(app, why, running)
+}
+
+/// Claims the next round for `app` and marks the kept state syncing, or None when a round runs already. The door's
+/// Sync now claims first, so its answer comes only once "Syncing…" is true, then runs the round on a thread
+/// ([`run_claimed`]).
+pub fn claim(app: &dyn SyncApp) -> Option<crate::state::Running> {
+    let dir = app.dir();
+    let running = crate::state::begin(&dir)?;
+    let start = app.client().clock().now_ms();
     SyncState::update(&dir, |s| {
         s.syncing = true;
         s.since = start;
         s.last_try = start;
     });
+    Some(running)
+}
+
+/// Runs the round claimed with [`claim`]; the claim ends with it.
+pub fn run_claimed(
+    app: &dyn SyncApp,
+    why: Why,
+    running: crate::state::Running,
+) -> Result<Outcome, SyncError> {
+    let dir = app.dir();
+    let clock = app.client().clock();
     let result = round(app, why);
     let end = clock.now_ms();
     let device = app.client().device_id();
@@ -169,9 +187,18 @@ pub fn run(app: &dyn SyncApp, why: Why) -> Result<Outcome, SyncError> {
                 s.problem = Some(e.message.clone());
             }
         }
+        s.removed = matches!(&result, Err(e) if e.code == "removed" || e.code == "replaced");
     });
+    drop(running);
     crate::state::changed(&dir, &state);
     result
+}
+
+/// Whether this install has joined but its first pull never finished (the app was swiped away while it joined, or
+/// the phone lost its signal): the app runs a round when it next opens, and its screen shows it coming down.
+pub fn first_pull_due(app: &dyn SyncApp) -> bool {
+    let c = app.client();
+    c.is_joined() && !SyncState::read(&app.dir()).first_pull_done(c.device_id().as_deref())
 }
 
 fn round(app: &dyn SyncApp, why: Why) -> Result<Outcome, SyncError> {

@@ -11,6 +11,7 @@
 pub mod budget;
 pub mod calendar_bridge;
 pub mod client;
+pub mod door;
 /// A download that carries on where it stopped (country maps: Plenty Find, Plenty Refuel).
 pub mod download;
 pub mod engine;

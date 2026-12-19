@@ -67,6 +67,9 @@ pub struct SyncState {
     pub every: i64,
     /// An app's own old choice was moved here once ([`crate::schedule::adopt`]).
     pub adopted: bool,
+    /// The server said this install was taken off it (`removed`) or another install took its place (`replaced`): the
+    /// app opens on "Join again?" (plan 1.5), never on its first-open screen.
+    pub removed: bool,
     /// The install (device id) whose first pull has finished: until it matches the joined device, `Single` and
     /// `Merged` collections never push.
     pub first_pull_for: Option<String>,
@@ -168,6 +171,7 @@ impl SyncState {
             every: num(v, "every"),
             adopted: v.get("adopted").and_then(Value::as_bool) == Some(true),
             first_pull_for: text(v, "firstPullFor"),
+            removed: v.get("removed").and_then(Value::as_bool) == Some(true),
         }
     }
 
@@ -188,6 +192,7 @@ impl SyncState {
             "every": self.every,
             "adopted": self.adopted,
             "firstPullFor": self.first_pull_for,
+            "removed": self.removed,
         })
     }
 
@@ -209,6 +214,15 @@ impl SyncState {
         let _ = s.write(dir);
         s.syncing = s.syncing && is_running(dir);
         s
+    }
+
+    /// Forgets everything about the server (after leaving), keeping this phone's choice of how often.
+    pub fn forget_server(&mut self) {
+        *self = SyncState {
+            every: self.every,
+            adopted: self.adopted,
+            ..SyncState::default()
+        };
     }
 
     /// Whether this install's first pull has finished (`device`: the joined device id).
@@ -262,6 +276,7 @@ mod tests {
             every: 30,
             adopted: true,
             first_pull_for: Some("dev_12345678".into()),
+            removed: true,
         };
         s.write(d.path()).unwrap();
         assert_eq!(SyncState::read(d.path()), s);

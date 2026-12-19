@@ -23,6 +23,13 @@ pub const AUTHORITY_SUFFIX: &str = ".plentyconnect";
 pub const SYNC: &str = "sync";
 /// Fetch everything again and send everything (nothing doubles, nothing is deleted).
 pub const RESYNC: &str = "resync";
+/// The round's kept state (Plenty Core 0.34.0): syncing, when it last worked and tried, what came down, what was
+/// refused. Additive: an older app answers nothing to it, and the asker falls back to `status`.
+pub const STATE: &str = "state";
+/// What a Core 0.34.0 door answers an app that asks it for a code when the server has taken it off (removed or
+/// replaced, or no longer knows it): the bare word, never the server's sentence, so the asker moves on to the next
+/// app (plan 1.5; the Connect app answers the same).
+pub const REMOVED: &str = "removed";
 /// SHA-256 of the Plenty Apps release certificate (Plenty Connect 0.21.3's APK).
 pub const PLENTY_KEY: &str = "1a5e1a45d5a311f2806e65d273ced968aea737f7d70c9c5c8eb4bfe62a45d83b";
 /// SHA-256 of Restock's release certificate (Restock 1.3.1's APK).
@@ -131,6 +138,16 @@ pub struct Status {
     pub can: Vec<String>,
     /// This phone's group (so an app with another key shows as the same phone).
     pub group: Option<String>,
+    /// A round is running now (Plenty Core 0.34.0; false from older apps).
+    pub syncing: bool,
+    /// When a round was last tried (ms; 0 never, or an older app).
+    pub last_try: i64,
+    /// What the last round brought down (0 from older apps).
+    pub received: i64,
+    /// The server took this app off (removed or replaced): it can't give codes until it joins again.
+    pub removed: bool,
+    /// When this app last heard from the server (ms; 0 from older apps): the donor order's first key (plan 1.5).
+    pub checked: i64,
 }
 
 impl Status {
@@ -151,6 +168,12 @@ impl Status {
         put("group", &self.group);
         b.insert("lastSync".into(), Value::Long(self.last_sync));
         b.insert("can".into(), Value::List(self.can.clone()));
+        // Plenty Core 0.34.0's keys: added, never renamed (0.33.0's readers skip them)
+        b.insert("syncing".into(), Value::Bool(self.syncing));
+        b.insert("lastTry".into(), Value::Long(self.last_try));
+        b.insert("received".into(), Value::Long(self.received));
+        b.insert("removed".into(), Value::Bool(self.removed));
+        b.insert("checked".into(), Value::Long(self.checked));
         b
     }
 
@@ -172,8 +195,87 @@ impl Status {
                 _ => Vec::new(),
             },
             group: text(b, "group"),
+            syncing: flag(b, "syncing"),
+            last_try: long(b, "lastTry"),
+            received: long(b, "received"),
+            removed: flag(b, "removed"),
+            checked: long(b, "checked"),
         }
     }
+}
+
+fn long(b: &Bundle, k: &str) -> i64 {
+    match b.get(k) {
+        Some(Value::Long(n)) => *n,
+        Some(Value::Int(n)) => i64::from(*n),
+        _ => 0,
+    }
+}
+
+/// What the door's `sync` did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Started {
+    /// A round started now.
+    Now,
+    /// One was running already; it carries on.
+    Already,
+    /// It will run when Android lets it (an older app's job).
+    Queued,
+}
+
+/// The round's kept state as the door's `state` answer.
+pub fn state_bundle(s: &crate::state::SyncState) -> Bundle {
+    let mut b = Bundle::new();
+    let c = s.last.unwrap_or_default();
+    let n = |x: usize| Value::Long(i64::try_from(x).unwrap_or(i64::MAX));
+    b.insert("syncing".into(), Value::Bool(s.syncing));
+    b.insert("lastOk".into(), Value::Long(s.last_ok));
+    b.insert("lastTry".into(), Value::Long(s.last_try));
+    b.insert("sent".into(), n(c.sent + c.deleted));
+    b.insert("received".into(), n(c.brought_down()));
+    b.insert("failed".into(), n(c.failed));
+    b.insert("refused".into(), Value::List(s.refused.clone()));
+    b.insert(
+        "every".into(),
+        Value::Long(crate::schedule::chosen(s.every)),
+    );
+    b.insert("removed".into(), Value::Bool(s.removed));
+    if let Some(p) = &s.problem {
+        b.insert("problem".into(), Value::Text(p.clone()));
+    }
+    if let Some(p) = &s.restore_problem {
+        b.insert("restoreProblem".into(), Value::Text(p.clone()));
+    }
+    b
+}
+
+/// Another app's `state` answer as the round's state (None from an older app, which doesn't know `state`).
+pub fn state_from(b: Option<&Bundle>) -> Option<crate::state::SyncState> {
+    let b = b?;
+    if !b.contains_key("lastOk") {
+        return None;
+    }
+    let count = |k: &str| usize::try_from(long(b, k)).unwrap_or(0);
+    Some(crate::state::SyncState {
+        syncing: flag(b, "syncing"),
+        last_ok: long(b, "lastOk"),
+        last_try: long(b, "lastTry"),
+        last: Some(crate::state::Counts {
+            sent: count("sent"),
+            received: count("received"),
+            failed: count("failed"),
+            ..crate::state::Counts::default()
+        }),
+        problem: text(b, "problem"),
+        refused: match b.get("refused") {
+            Some(Value::List(l)) => l.clone(),
+            _ => Vec::new(),
+        },
+        restore_problem: text(b, "restoreProblem"),
+        every: long(b, "every"),
+        removed: flag(b, "removed"),
+        ..crate::state::SyncState::default()
+    })
 }
 
 /// What the app behind the door does (its Plenty Connect client and sync).
@@ -182,8 +284,13 @@ pub trait Door {
     fn status(&self) -> Status;
     /// Whether it can sync from here, without being opened.
     fn can_sync_now(&self) -> bool;
-    /// Syncs now; with `resync`, everything again first.
-    fn sync(&self, resync: bool);
+    /// Starts a round now (Plenty Core 0.34.0: on a thread, not a job Android runs when it likes); with `resync`,
+    /// everything again first. Answers only once the round's state says syncing.
+    fn sync(&self, resync: bool) -> Started;
+    /// The round's kept state, for the `state` question (None: an app that keeps none).
+    fn state(&self) -> Option<crate::state::SyncState> {
+        None
+    }
     /// A one-time join link for `app` (an app id), or what went wrong.
     fn code(&self, app: &str) -> Result<Option<String>, String>;
     /// Joins with `link` as `device`, then sets the interval (if one) and schedules syncing.
@@ -359,10 +466,16 @@ pub fn answer(
             } else if !door.can_sync_now() {
                 problem("This app can't sync from here. Open it and sync from its settings.")
             } else {
-                door.sync(method == RESYNC);
-                ok()
+                let started = door.sync(method == RESYNC);
+                let mut b = ok();
+                b.insert("started".into(), Value::Bool(started != Started::Queued));
+                b
             }
         }
+        STATE => match door.state() {
+            Some(s) => state_bundle(&s),
+            None => return None,
+        },
         "code" => {
             if !joined {
                 problem("not joined")
@@ -543,6 +656,107 @@ pub fn said(answer: Option<&Bundle>, failed: &str) -> Option<String> {
     }
 }
 
+/// The apps to ask for a join code, best first (plan 1.5, the donor order): the Plenty Connect app first, then every
+/// other joined app by when it last heard from the server (`checked`), then by its last sync. Apps that aren't
+/// joined, or that know the server took them off, are left out. `answers`: each app's `status` answer, as asked.
+pub fn donors(answers: Vec<(String, Option<Bundle>)>) -> Vec<(String, Status)> {
+    let mut out: Vec<(String, Status)> = answers
+        .into_iter()
+        .filter_map(|(pkg, b)| {
+            let s = Status::from_bundle(&b?);
+            (s.joined && !s.removed).then_some((pkg, s))
+        })
+        .collect();
+    out.sort_by(|(a, x), (b, y)| {
+        let connect = |p: &str| app_id(p) != CONNECT;
+        connect(a)
+            .cmp(&connect(b))
+            .then(y.checked.cmp(&x.checked))
+            .then(y.last_sync.cmp(&x.last_sync))
+    });
+    out
+}
+
+/// What one donor said when asked for a code.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DonorSays {
+    /// A join link.
+    Link(JoinLink),
+    /// The server took it off (or replaced it, or doesn't know it): try the next app.
+    Removed,
+    /// Anything else that went wrong (its words, for the log only): try the next app.
+    Failed(String),
+    /// No answer (not there, too old for the door, or too slow).
+    Silent,
+}
+
+/// What a donor's `code` answer says. A 0.33.0 app answers the server's sentence instead of the bare word; it's
+/// read as removed too.
+pub fn donor_says(answer: Option<&Bundle>) -> DonorSays {
+    let Some(b) = answer else {
+        return DonorSays::Silent;
+    };
+    if let Some(link) = text(b, "link") {
+        return match JoinLink::parse(&link) {
+            Some(l) => DonorSays::Link(l),
+            None => DonorSays::Failed("a link that couldn't be read".into()),
+        };
+    }
+    let p = text(b, "problem").unwrap_or_default();
+    let lower = p.to_lowercase();
+    if matches!(p.as_str(), REMOVED | "replaced" | "auth")
+        || lower.contains("was removed")
+        || lower.contains("removed from")
+        || lower.contains("replaced")
+        || lower.contains("doesn't recognise this phone")
+    {
+        DonorSays::Removed
+    } else {
+        DonorSays::Failed(p)
+    }
+}
+
+/// No app on the phone could give a code: what each said, for the log (never shown; the page says plainly that no
+/// Plenty app here could get a code).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct NoDonor {
+    /// Each app asked, and what it said.
+    pub tried: Vec<(String, String)>,
+}
+
+impl NoDonor {
+    /// One line for the log: packages and what each said, nothing personal.
+    pub fn log_line(&self) -> String {
+        if self.tried.is_empty() {
+            return "no joined Plenty app here".into();
+        }
+        self.tried
+            .iter()
+            .map(|(p, w)| format!("{p}: {w}"))
+            .collect::<Vec<_>>()
+            .join("; ")
+    }
+}
+
+/// Asks each donor in turn for a code (`ask`: the shell's door question, `None` when there's no answer within its
+/// wait), moving on after any refusal or silence. Another app's "removed" is never this app's problem: only a link
+/// comes back, with the package that gave it.
+pub fn code_from_donors(
+    donors: &[(String, Status)],
+    ask: &mut dyn FnMut(&str) -> Option<Bundle>,
+) -> Result<(String, JoinLink), NoDonor> {
+    let mut no = NoDonor::default();
+    for (pkg, _) in donors {
+        match donor_says(ask(pkg).as_ref()) {
+            DonorSays::Link(l) => return Ok((pkg.clone(), l)),
+            DonorSays::Removed => no.tried.push((pkg.clone(), REMOVED.into())),
+            DonorSays::Failed(w) => no.tried.push((pkg.clone(), w)),
+            DonorSays::Silent => no.tried.push((pkg.clone(), "no answer".into())),
+        }
+    }
+    Err(no)
+}
+
 /// The extras for asking another app to join (the Kotlin `joinThroughDoor` and `joinOthers`).
 pub fn join_extras(link: &str, device: &str, interval: i32, group: Option<&str>) -> Bundle {
     let mut b = Bundle::new();
@@ -586,8 +800,9 @@ mod tests {
         fn can_sync_now(&self) -> bool {
             self.can
         }
-        fn sync(&self, resync: bool) {
+        fn sync(&self, resync: bool) -> Started {
             self.log.borrow_mut().push(format!("sync {resync}"));
+            Started::Now
         }
         fn code(&self, app: &str) -> Result<Option<String>, String> {
             self.log.borrow_mut().push(format!("code {app}"));
@@ -714,6 +929,240 @@ mod tests {
         let mut b = Bundle::new();
         b.insert("link".into(), Value::Text("nonsense".into()));
         assert!(code_from(Some(&b)).unwrap_err().contains("didn't work"));
+    }
+
+    fn joined_status(checked: i64, last: i64) -> Bundle {
+        Status {
+            joined: true,
+            house: Some("Home".into()),
+            checked,
+            last_sync: last,
+            ..Status::default()
+        }
+        .to_bundle()
+    }
+
+    #[test]
+    fn the_connect_app_is_asked_first_then_the_freshest() {
+        let removed = Status {
+            joined: true,
+            removed: true,
+            ..Status::default()
+        }
+        .to_bundle();
+        let order = donors(vec![
+            ("org.plentysoftware.notes".into(), Some(joined_status(5, 9))),
+            ("org.plentysoftware.restock".into(), Some(removed)),
+            ("org.plentysoftware.todo".into(), Some(joined_status(7, 1))),
+            ("org.plentysoftware.weather".into(), None),
+            (
+                "org.plentysoftware.bookmarks".into(),
+                Some(Status::default().to_bundle()),
+            ),
+            (CONNECT.into(), Some(joined_status(1, 1))),
+            (
+                "org.plentysoftware.clock".into(),
+                Some(joined_status(5, 10)),
+            ),
+        ]);
+        let pkgs: Vec<&str> = order.iter().map(|(p, _)| p.as_str()).collect();
+        assert_eq!(
+            pkgs,
+            [
+                CONNECT,
+                "org.plentysoftware.todo",
+                "org.plentysoftware.clock",
+                "org.plentysoftware.notes"
+            ]
+        );
+    }
+
+    #[test]
+    fn the_first_donor_removed_the_second_works() {
+        let order = donors(vec![
+            (CONNECT.into(), Some(joined_status(9, 9))),
+            ("org.plentysoftware.notes".into(), Some(joined_status(5, 5))),
+            ("org.plentysoftware.todo".into(), Some(joined_status(4, 4))),
+        ]);
+        let mut asked = Vec::new();
+        let got = code_from_donors(&order, &mut |p| {
+            asked.push(p.to_string());
+            match p {
+                // the Connect app was taken off with the phone: the bare word
+                CONNECT => Some(problem(REMOVED)),
+                // an older app says the server's sentence
+                "org.plentysoftware.notes" => Some(problem("This phone was removed from the server.")),
+                _ => {
+                    let mut b = Bundle::new();
+                    b.insert(
+                        "link".into(),
+                        Value::Text("plentyconnect://join?s=srv_AAAAAAAAAAAAAAAA&c=ABCDEFGHIJKLMNOP&h=http%3A%2F%2Fnas.lan".into()),
+                    );
+                    Some(b)
+                }
+            }
+        })
+        .unwrap();
+        assert_eq!(got.0, "org.plentysoftware.todo");
+        assert_eq!(asked.len(), 3);
+    }
+
+    #[test]
+    fn no_donor_shows_no_other_apps_words() {
+        let order = donors(vec![
+            (CONNECT.into(), Some(joined_status(9, 9))),
+            ("org.plentysoftware.notes".into(), Some(joined_status(5, 5))),
+        ]);
+        let no = code_from_donors(&order, &mut |p| {
+            (p == CONNECT).then(|| problem("This phone was removed from the server."))
+        })
+        .unwrap_err();
+        assert_eq!(no.tried.len(), 2);
+        assert_eq!(no.tried[0].1, REMOVED);
+        assert_eq!(no.tried[1].1, "no answer");
+        assert!(code_from_donors(&[], &mut |_| None)
+            .unwrap_err()
+            .tried
+            .is_empty());
+        assert_eq!(donor_says(Some(&problem("auth"))), DonorSays::Removed);
+        assert_eq!(
+            donor_says(Some(&problem("Can't reach the server at 10.0.0.2:8787."))),
+            DonorSays::Failed("Can't reach the server at 10.0.0.2:8787.".into())
+        );
+    }
+
+    #[test]
+    fn state_goes_through_the_door_and_back() {
+        let s = crate::state::SyncState {
+            syncing: true,
+            last_ok: 50,
+            last_try: 60,
+            last: Some(crate::state::Counts {
+                received: 10,
+                restored: 4,
+                sent: 2,
+                failed: 1,
+                ..crate::state::Counts::default()
+            }),
+            problem: None,
+            refused: vec!["This is too big to keep on your Plenty Connect server.".into()],
+            every: 30,
+            ..crate::state::SyncState::default()
+        };
+        let back = state_from(Some(&state_bundle(&s))).unwrap();
+        assert!(back.syncing);
+        assert_eq!((back.last_ok, back.last_try, back.every), (50, 60, 30));
+        assert_eq!(back.last.unwrap().received, 14);
+        assert_eq!(back.refused, s.refused);
+        // an older app's answer to `state` is nothing; a `status` answer isn't a state
+        assert!(state_from(None).is_none());
+        assert!(state_from(Some(&Status::default().to_bundle())).is_none());
+    }
+
+    fn fixture_value(v: &serde_json::Value) -> Value {
+        let kind = v[0].as_str().unwrap();
+        match kind {
+            "bool" => Value::Bool(v[1].as_bool().unwrap()),
+            "text" => Value::Text(v[1].as_str().unwrap().into()),
+            "long" => Value::Long(v[1].as_i64().unwrap()),
+            "int" => Value::Int(i32::try_from(v[1].as_i64().unwrap()).unwrap()),
+            "list" => Value::List(
+                v[1].as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|x| x.as_str().unwrap().to_string())
+                    .collect(),
+            ),
+            other => panic!("{other}"),
+        }
+    }
+
+    fn fixture_bundle(v: &serde_json::Value) -> Bundle {
+        v.as_object()
+            .map(|o| {
+                o.iter()
+                    .map(|(k, x)| (k.clone(), fixture_value(x)))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// 0.33.0's `Status::from_bundle`, word for word: how a 0.22.0 app reads a 0.34.0 app's `status`.
+    fn status_033(b: &Bundle) -> Status {
+        Status {
+            joined: flag(b, "joined"),
+            server: text(b, "server"),
+            house: text(b, "house"),
+            person: text(b, "person"),
+            device: text(b, "device"),
+            last_sync: match b.get("lastSync") {
+                Some(Value::Long(n)) => *n,
+                _ => 0,
+            },
+            problem: text(b, "problem"),
+            can: match b.get("can") {
+                Some(Value::List(l)) => l.clone(),
+                _ => Vec::new(),
+            },
+            group: text(b, "group"),
+            ..Status::default()
+        }
+    }
+
+    #[test]
+    fn old_and_new_apps_understand_each_other() {
+        let fx: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/fixtures/door-0.33.0.json")).unwrap();
+        for case in fx["cases"].as_array().unwrap() {
+            let door = match case["door"].as_str().unwrap() {
+                "joined-can" => Fake {
+                    joined: true,
+                    can: true,
+                    ..Fake::default()
+                },
+                "joined-cant" => Fake {
+                    joined: true,
+                    ..Fake::default()
+                },
+                _ => Fake::default(),
+            };
+            let method = case["method"].as_str().unwrap();
+            let extras = fixture_bundle(&case["extras"]);
+            let got = answer(
+                &door,
+                method,
+                case["arg"].as_str(),
+                &extras,
+                "org.plentysoftware.todo",
+            );
+            if case["answer"].is_null() {
+                assert!(got.is_none(), "{method}");
+                continue;
+            }
+            let got = got.unwrap_or_else(|| panic!("no answer to {method}"));
+            for (k, want) in fixture_bundle(&case["answer"]) {
+                assert_eq!(got.get(&k), Some(&want), "{method}: {k} in {got:?}");
+            }
+            // and a 0.33.0 app reads it as it read 0.33.0's
+            if method == "status" {
+                let old = status_033(&fixture_bundle(&case["answer"]));
+                assert_eq!(status_033(&got), old);
+            }
+            if method == "code" {
+                let old = code_from(Some(&fixture_bundle(&case["answer"])));
+                assert_eq!(code_from(Some(&got)).is_ok(), old.is_ok());
+            }
+            if matches!(method, "sync" | "resync" | "join" | "leave" | "interval") {
+                assert_eq!(
+                    said(Some(&got), "x"),
+                    said(Some(&fixture_bundle(&case["answer"])), "x")
+                );
+            }
+        }
+        // a 0.33.0 app's status, read by 0.34.0: the new fields are their defaults
+        let old = fixture_bundle(&fx["cases"][0]["answer"]);
+        let s = Status::from_bundle(&old);
+        assert!(s.joined && !s.syncing && !s.removed && s.checked == 0 && s.last_try == 0);
     }
 
     #[test]

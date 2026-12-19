@@ -56,6 +56,7 @@ pub mod settings;
 pub mod setup;
 pub mod share;
 pub mod shared;
+pub mod sync_status;
 pub mod tabs;
 pub mod tags;
 pub mod theme;

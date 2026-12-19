@@ -1,0 +1,25 @@
+{
+  "about": "The family door's questions and Plenty Core 0.33.0's answers (from v0.33.0's door rules, plenty-sync/src/family.rs, with its tests' fake door: server srv, house Home, lastSync 5, link https://plenty.example/join#x). Plenty Core 0.34.0 must give every key here with the same value; it may add keys. Values are [type, value] as Android's Bundle holds them.",
+  "cases": [
+    {"door": "joined-can", "method": "status", "answer": {"joined": ["bool", true], "server": ["text", "srv"], "house": ["text", "Home"], "lastSync": ["long", 5], "can": ["list", ["sync", "resync"]]}},
+    {"door": "joined-cant", "method": "status", "answer": {"joined": ["bool", true], "server": ["text", "srv"], "house": ["text", "Home"], "lastSync": ["long", 5], "can": ["list", []]}},
+    {"door": "not-joined", "method": "status", "answer": {"joined": ["bool", false], "server": ["text", "srv"], "house": ["text", "Home"], "lastSync": ["long", 5], "can": ["list", []]}},
+    {"door": "not-joined", "method": "sync", "answer": {"problem": ["text", "This app isn't on Plenty Connect."]}},
+    {"door": "joined-cant", "method": "resync", "answer": {"problem": ["text", "This app can't sync from here. Open it and sync from its settings."]}},
+    {"door": "joined-can", "method": "sync", "answer": {"ok": ["bool", true]}},
+    {"door": "joined-can", "method": "resync", "answer": {"ok": ["bool", true]}},
+    {"door": "not-joined", "method": "code", "answer": {"problem": ["text", "not joined"]}},
+    {"door": "joined-can", "method": "code", "answer": {"link": ["text", "https://plenty.example/join#x"]}},
+    {"door": "joined-can", "method": "join", "answer": {"ok": ["bool", true], "already": ["bool", true]}},
+    {"door": "not-joined", "method": "join", "extras": {"link": ["text", "nonsense"], "device": ["text", "d"], "interval": ["int", 15]}, "answer": {"problem": ["text", "bad link"]}},
+    {"door": "not-joined", "method": "join", "extras": {"link": ["text", "plentyconnect://join?s=srv_AAAAAAAAAAAAAAAA&c=ABCDEFGHIJKLMNOP&h=http%3A%2F%2Fnas.lan"], "device": ["text", "Pixel 9a"], "interval": ["int", 30]}, "answer": {"ok": ["bool", true]}},
+    {"door": "joined-can", "method": "leave", "answer": {"ok": ["bool", true]}},
+    {"door": "joined-can", "method": "interval", "arg": "30", "answer": {"ok": ["bool", true]}},
+    {"door": "joined-can", "method": "nonsense", "answer": null}
+  ],
+  "older_readers": [
+    {"read_by": "Status::from_bundle", "fields": ["joined", "server", "house", "person", "device", "lastSync", "problem", "can", "group"]},
+    {"read_by": "code_from", "fields": ["link", "problem"]},
+    {"read_by": "said", "fields": ["ok", "problem"]}
+  ]
+}
