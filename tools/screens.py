@@ -280,6 +280,18 @@ def picture_size(png):
 current = [""]
 
 
+made_wide = [False]
+
+
+def make_wide():
+    """A phone held sideways (the Pixel 9a's shape and density), as plenty-apps' check does, for when Android won't
+    turn the screen (or turns it back)."""
+    made_wide[0] = True
+    shell("cmd window user-rotation lock 0; settings put system user_rotation 0; wm size 2400x1080; "
+          "wm density 420")
+    time.sleep(3)
+
+
 def shot(name):
     if not in_front():
         # never a picture of anything but the app (another app, or the phone's own screens)
@@ -291,6 +303,16 @@ def shot(name):
         fh.write(png)
     report.append(f"- `{f}` {name}")
     size = picture_size(png)
+    if "sideways" in current[0].split("+") and size and size[0] < size[1] and not made_wide[0]:
+        # Android turned the screen when asked and then turned it back (Talk's Messages, 19 Dec: every picture after
+        # the first open came out upright): a wider-than-tall screen instead, as when it won't turn, and this
+        # picture again
+        make_wide()
+        report.append("  - (Android turned the screen back upright; it's made 2400 × 1080 instead)")
+        png = picture()
+        with open(os.path.join(SHOTS, f), "wb") as fh:
+            fh.write(png)
+        size = picture_size(png)
     if "sideways" in current[0].split("+") and size and size[0] < size[1]:
         problem(f"{current[0]}: pictures are upright ({size[0]} × {size[1]}), not sideways")
 
@@ -1211,10 +1233,7 @@ def variant(mode):
         launch()
         size = picture_size(picture())
         if size and size[0] < size[1]:
-            # a phone held sideways (the Pixel 9a's shape and density), as plenty-apps' check does
-            shell("cmd window user-rotation lock 0; settings put system user_rotation 0; wm size 2400x1080; "
-                  "wm density 420")
-            time.sleep(3)
+            make_wide()
             size = picture_size(picture())
             report.append("\n(sideways: Android didn't turn the screen; it's made 2400 × 1080 instead)")
         if size and size[0] < size[1]:
