@@ -350,10 +350,10 @@ export component CallGrid inherits Rectangle {
     property <length> cell-h: root.key-size + PlentyTheme.gap-small + 2.4rem;
     height: root.rows * root.cell-h + max(0, root.rows - 1) * PlentyTheme.gap;
     for k[j] in root.keys: RoundKey {
-        property <int> row: floor(j / 3);
-        property <int> in-row: min(3, root.keys.length - self.row * 3);
-        x: (root.width - self.in-row * root.cell-w) / 2 + (j - self.row * 3) * root.cell-w;
-        y: self.row * (root.cell-h + PlentyTheme.gap);
+        property <int> key-row: floor(j / 3);
+        property <int> row-keys: min(3, root.keys.length - self.key-row * 3);
+        x: (root.width - self.row-keys * root.cell-w) / 2 + (j - self.key-row * 3) * root.cell-w;
+        y: self.key-row * (root.cell-h + PlentyTheme.gap);
         width: root.cell-w;
         height: root.cell-h;
         icon: k.icon;
