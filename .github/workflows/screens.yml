@@ -43,7 +43,8 @@ jobs:
       # the sample's Settings is the family's longest
       shards: 3
       long-shards: 4
-      walk-timeout: 120
+      # the self-test walks the whole of Settings as one shard (118 minutes on 17 Dec 2026)
+      walk-timeout: ${{ inputs.selftest == true && 180 || 120 }}
       selftest: ${{ inputs.selftest == true }}
       core: .
       submodules: ''
