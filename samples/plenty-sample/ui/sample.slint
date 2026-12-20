@@ -1177,7 +1177,9 @@ export component SampleWindow inherits PlentyWindow {
         reply-label: "Reply with a text";
         hide-pad-label: "Hide keypad";
         back-label: "Back to the app";
-        answer => { root.pc-ringing = false; }
+        // back to the page, as Decline (its In-call screen button shows the call answered), so the screens walk
+        // carries on to the in-call and keypad screens
+        answer => { root.c4-said = "Answered (not really)"; root.screen = 46; }
         decline => { root.c4-said = "Declined (not really)"; root.screen = 46; }
         end => { root.c4-said = "Ended (not really)"; root.screen = 46; }
         silence => { root.c4-said = "Silenced"; }

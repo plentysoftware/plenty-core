@@ -376,18 +376,20 @@ impl State {
                             danger: false,
                             icon: None,
                         },
+                        // before Core 0.34.0 pieces: the screens walk comes back from that page's Server form with the
+                        // keyboard maybe still up over the next row (the phones' first run tapped the keyboard)
                         Row::Action {
-                            title: "Core 0.34.0 pieces".into(),
+                            title: "People and calls".into(),
                             info: None,
-                            id: "sample_034",
+                            id: "sample_people",
                             value: None,
                             danger: false,
                             icon: None,
                         },
                         Row::Action {
-                            title: "People and calls".into(),
+                            title: "Core 0.34.0 pieces".into(),
                             info: None,
-                            id: "sample_people",
+                            id: "sample_034",
                             value: None,
                             danger: false,
                             icon: None,
