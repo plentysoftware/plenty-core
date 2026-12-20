@@ -209,7 +209,7 @@ export component SettingsList inherits VerticalLayout {
                     padding: 18px;
                     spacing: 6px;
                     accessible-role: AccessibleRole.text;
-                    accessible-label: r.title + ". " + r.line;
+                    accessible-label: (r.title == "" || r.line == "" ? r.title + r.line : r.title + ". " + r.line);
                     accessible-live-region: polite;
                     Text { text: r.title; color: r.danger ? PlentyTheme.danger : r.on ? PlentyTheme.text-accent : PlentyTheme.text; font-size: 1.571rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
                     Text { text: r.line; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
@@ -361,19 +361,31 @@ export component HelpScreen inherits Rectangle {
                 spacing: PlentyTheme.gap;
                 Card {
                     VerticalLayout {
-                        for q[i] in root.items: Rectangle {
-                            min-height: PlentyTheme.touch;
-                            accessible-role: button;
-                            accessible-label: q.question;
-                            accessible-description: root.open == i ? q.answer : "";
-                            accessible-action-default => { root.open = root.open == i ? -1 : i; }
-                            VerticalLayout {
-                                padding: 16px;
-                                spacing: 8px;
-                                Text { text: q.question; color: PlentyTheme.text; font-size: 1.143rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
-                                if root.open == i: Text { text: q.answer; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
+                        // the question is the button; the opened answer is its own text under it, so a screen reader
+                        // reads it out when it opens and when it's reached (Talk's phone check: only the question was read)
+                        for q[i] in root.items: VerticalLayout {
+                            Rectangle {
+                                min-height: PlentyTheme.touch;
+                                accessible-role: button;
+                                accessible-label: q.question;
+                                accessible-action-default => { root.open = root.open == i ? -1 : i; }
+                                VerticalLayout {
+                                    padding: 16px;
+                                    padding-bottom: root.open == i ? 8px : 16px;
+                                    Text { text: q.question; color: PlentyTheme.text; font-size: 1.143rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
+                                }
+                                TouchArea { clicked => { root.open = root.open == i ? -1 : i; } }
                             }
-                            TouchArea { clicked => { root.open = root.open == i ? -1 : i; } }
+                            if root.open == i: Rectangle {
+                                accessible-role: text;
+                                accessible-label: q.answer;
+                                VerticalLayout {
+                                    padding: 16px;
+                                    padding-top: 0px;
+                                    Text { text: q.answer; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
+                                }
+                                TouchArea { clicked => { root.open = -1; } }
+                            }
                         }
                     }
                 }

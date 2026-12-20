@@ -1105,6 +1105,10 @@ export component SampleWindow inherits PlentyWindow {
             CardList {
                 vertical-stretch: 1;
                 Text { text: root.c4-said; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-live-region: polite; }
+                SectionTitle { text: "The call screen"; }
+                Button { label: "Ringing screen"; clicked => { root.pc-ringing = true; root.pc-pad = false; root.screen = 47; } }
+                Button { label: "In-call screen"; clicked => { root.pc-ringing = false; root.pc-pad = false; root.screen = 47; } }
+                Button { label: "In-call keypad"; clicked => { root.pc-ringing = false; root.pc-pad = true; root.pc-typed = "12#"; root.screen = 47; } }
                 SectionTitle { text: "Calls"; }
                 PeopleRow {
                     initial: "A"; colour: #7C3AED; ink: #FFFFFF;
@@ -1142,10 +1146,6 @@ export component SampleWindow inherits PlentyWindow {
                     title: "Ben";
                     tapped => { root.c4-said = "Opened Ben"; }
                 }
-                SectionTitle { text: "The call screen"; }
-                Button { label: "Ringing screen"; clicked => { root.pc-ringing = true; root.pc-pad = false; root.screen = 47; } }
-                Button { label: "In-call screen"; clicked => { root.pc-ringing = false; root.pc-pad = false; root.screen = 47; } }
-                Button { label: "In-call keypad"; clicked => { root.pc-ringing = false; root.pc-pad = true; root.pc-typed = "12#"; root.screen = 47; } }
             }
         }
     }

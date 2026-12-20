@@ -27,6 +27,7 @@ dependencies {
     // the only way to reach the Health Connect app before Android 14 (Declan's yes, 16 December 2026, answer A1)
     implementation("androidx.health.connect:connect-client:1.1.0")
     // the media browser service Android Auto searches through (onSearch is androidx's only, Plenty Core 0.33.0); the
-    // session stays Android's own, carried under androidx's token. As the Kotlin Plenty Music
-    implementation("androidx.media:media:1.7.0")
+    // session stays Android's own, carried under androidx's token. As the Kotlin Plenty Music. `api` (Plenty Core
+    // 0.34.0), so an app's own code (Plenty Music's) sees it too
+    api("androidx.media:media:1.7.0")
 }

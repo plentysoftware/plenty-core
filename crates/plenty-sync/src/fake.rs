@@ -322,8 +322,20 @@ impl FakeServer {
                 let q = query(&path);
                 let cols: Vec<String> = q
                     .get("c")
-                    .map(|c| c.split(',').map(str::to_string).collect())
+                    .map(|c| {
+                        c.split(',')
+                            .filter(|x| !x.is_empty())
+                            .map(str::to_string)
+                            .collect()
+                    })
                     .unwrap_or_default();
+                // as the Plenty Connect server: an empty list is refused
+                if cols.is_empty() {
+                    return answer(
+                        400,
+                        json!({"error": "collections", "message": "Ask for at least one known collection."}),
+                    );
+                }
                 let since: i64 = q.get("since").and_then(|s| s.parse().ok()).unwrap_or(0);
                 let limit: usize = q.get("limit").and_then(|s| s.parse().ok()).unwrap_or(1000);
                 let mut found: Vec<&Kept> = w

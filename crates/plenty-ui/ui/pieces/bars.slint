@@ -169,7 +169,8 @@ component HoldChip inherits Rectangle {
     accessible-action-default => { root.clicked(); }
     accessible-action-expand => { if (root.holdable) { root.held(); } }
     HorizontalLayout {
-        Chip { label: root.label; chosen: root.chosen; on-bar: true; accessible-role: none; }
+        // only the look: the chip is spoken once, by HoldChip (Talk's phone check: each chip was read twice)
+        Chip { label: root.label; spoken: ""; chosen: root.chosen; on-bar: true; accessible-role: none; accessible-checkable: false; }
     }
     ta := TouchArea {
         clicked => {
@@ -309,7 +310,7 @@ export component TopBar inherits Rectangle {
                 Rectangle {
                     min-height: PlentyTheme.touch;
                     accessible-role: button;
-                    accessible-label: root.title + ". " + root.switcher-label;
+                    accessible-label: (root.title == "" || root.switcher-label == "" ? root.title + root.switcher-label : root.title + ". " + root.switcher-label);
                     accessible-action-default => { root.switch-tapped(); }
                     HorizontalLayout {
                         spacing: 6px;

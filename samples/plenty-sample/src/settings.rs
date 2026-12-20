@@ -265,6 +265,14 @@ impl State {
                             icon: None,
                         },
                         settings::Row::Action {
+                            title: "Shell local frames (20,000 folder reads)".into(),
+                            info: None,
+                            id: "sample_frames",
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
+                        settings::Row::Action {
                             title: "Mode picker".into(),
                             info: None,
                             id: "sample_picker",
