@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-The Plenty row icons: today's apps' own (plenty-apps commons res/drawable/plenty_ic_*.xml, Android vector drawables
+The Plenty row icons: the Kotlin apps' own (plenty-apps commons res/drawable/plenty_ic_*.xml, Android vector drawables
 drawn for Plenty), converted to SVG for plenty-ui (crates/plenty-ui/ui/icons/<name>.svg, the prefix dropped).
 Never edited by hand: run this again when the Kotlin's change.
 

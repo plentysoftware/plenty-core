@@ -1,6 +1,6 @@
 // Turns a Plenty document (Markdown, first line "YYYYMMDD · Title · X.Y.Z") into a PDF in the Plenty look:
 // the Plenty Software logo and the document's name at the top, navy command boxes, green headings with a gold
-// rule, and "name · page N of M" at the foot of every page. Uses Fedora's headless Chromium (docs/SETUP-FEDORA.md).
+// rule, and "name · page N of M" at the foot of every page. Uses a headless Chromium.
 //
 //   node tools/docs-pdf/make-pdf.mjs <document.md> <output.pdf>
 //

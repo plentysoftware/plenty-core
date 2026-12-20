@@ -41,7 +41,7 @@ Random values are recorded as they came out. A sealed blob carries its own IV (i
 ## How both sides are checked
 
 ```
-# Node writes its vectors, then checks every file (its own and Kotlin's) against today's Node code
+# Node writes its vectors, then checks every file (its own and Kotlin's) against the Node code
 node --disable-warning=ExperimentalWarning tools/make-vectors/node/make.mjs ../plenty-connect
 node --disable-warning=ExperimentalWarning tools/make-vectors/node/make.mjs ../plenty-connect --check
 

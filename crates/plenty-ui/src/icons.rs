@@ -1,4 +1,4 @@
-//! The Plenty icons by name, as SVG (`ui/icons/`): today's apps' own row icons (converted by `tools/icons/convert.py`
+//! The Plenty icons by name, as SVG (`ui/icons/`): the Kotlin apps' own row icons (converted by `tools/icons/convert.py`
 //! from the Kotlin's, never edited by hand), plenty-ui's own (back, chevron, more; Send feedback as an outline like the
 //! rest; a paintbrush for Make it yours, a ruler for Format; a
 //! one-colour Plenty Connect logo, tinted like the rest so it follows the person's colours). An app turns one

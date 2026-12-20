@@ -246,7 +246,7 @@ Crates to try first for the heavy jobs (test each on a real phone before choosin
 
 ## 7. plenty-model: the shared data
 
-The source of truth today is `plenty-connect/src/store.mjs` (`COLLECTIONS`, `PRIVATE_ONLY`), `src/apps.mjs` and the "What's in a record" table in `docs/protocol.md`. Port from those, not from memory.
+The source of truth was `plenty-connect/src/store.mjs` (`COLLECTIONS`, `PRIVATE_ONLY`), `src/apps.mjs` and the "What's in a record" table in `docs/protocol.md`. Port from those, not from memory.
 
 **What it defines**
 
@@ -271,7 +271,7 @@ The source of truth today is `plenty-connect/src/store.mjs` (`COLLECTIONS`, `PRI
 
 ## 8. plenty-crypto: keys, the box, signing and sealing
 
-Everything here must match today's code bit for bit. Each item has vectors (§13).
+Everything here must match the old code bit for bit. Each item has vectors (§13).
 
 **The phone's identity key (P-256)**
 - Made in the Android Keystore or the iPhone Keychain. **Core never sees the private key.**
@@ -393,7 +393,7 @@ The app registers its `SyncApp` at start (`plenty_shell::sync_job::register`) an
 - Scheduled backups: `plenty-backup` decides **what** to keep (the newest 8) and builds the file; the shell runs it on schedule (WorkManager) and reaches the folder the person picked. One backup is `plenty_backup::schedule::run` (written whole, locked when there's a backup password, then the oldest beyond 8 removed); the password is kept by `plenty_shell::secret` (0.10.3).
 - The server copy: sent when the file is 8 MB or less and the person turned it on.
 - Imports are checked before anything is applied: known keys, the right types, sane values. A bad file is refused with plain words and never crashes. A protected setting is never switched off by an import (`PlentySettingsFile.protect` rules, ported from `PlentySettingsRules.kt`).
-- Move to a new phone: the same encrypted Wi-Fi exchange as today's `PlentyTransferActivity` and `PlentyLan`, with its screens in `plenty-ui`.
+- Move to a new phone: the same encrypted Wi-Fi exchange as the Kotlin `PlentyTransferActivity` and `PlentyLan`, with its screens in `plenty-ui`.
 
 ## 12. plenty-store, plenty-ui and plenty-shell: storage, screens and the system
 
@@ -433,7 +433,7 @@ The Plenty Software Standard's §5 to §8 and §13, as code. An app's screens ar
 | `actions` (0.10.2) | What a shared Settings row does, as plain rules: Help, Source code, What's new, Privacy, Licence, Made by (links); Version (copy); Send feedback (an email with the app, version and Android version); Android's own settings pages; Reset all settings (asked first). The app performs the answer through its phone glue |
 | `when` (0.10.0) | Lists by date: Today, Yesterday, Earlier this week, then the month; the time ("6:50 pm" or 18:50) and the day ("Thursday 10 December") from the phone's offset |
 | `Region`, `Words` | Units, currency (and `currency_sign`: $, €, £…, and `currency_name`), dates (the old `PlentyRegion`); every shared word: `words/en.json` is exactly the Kotlin's (checked), `words/core.json` holds newer words from the Standard and design handovers, never replacing a Kotlin one |
-| Icons (`ui/icons/`, `icons::svg`) | Today's 27 Settings row icons, converted from the Kotlin (`tools/icons/convert.py`, checked), plus Plenty Core's own: Send feedback as an outline, a paintbrush (Make it yours), a ruler (Format), a one-colour Plenty Connect logo, a six-tooth gear. See `ui/icons/README.md` |
+| Icons (`ui/icons/`, `icons::svg`) | The Kotlin apps' 27 Settings row icons, converted from the Kotlin (`tools/icons/convert.py`, checked), plus Plenty Core's own: Send feedback as an outline, a paintbrush (Make it yours), a ruler (Format), a one-colour Plenty Connect logo, a six-tooth gear. See `ui/icons/README.md` |
 
 Rules:
 - **Never draw your own bar, dialog, menu or Settings page.** If a piece is missing, it's added to `plenty-ui` first, with tests, and released (§3, "A gap found while building an app").
@@ -528,7 +528,7 @@ Follow the Standard's §4 first (designs, colours, the repo, signing). Then:
 
 1. Copy the app template from `plenty-core/android` and `apple`. Set the app ID, name, colours and version.
 2. Pin Plenty Core to an exact version in `Cargo.toml`.
-3. Ask the Plenty Connect chat for your collection and app entry (Standard §9 and §15). One collection per app, with a `kind` in each record.
+3. Ask Plenty Connect for your collection and app entry (a server change), and add the app to `family.toml` (Standard §9 and §15). One collection per app, with a `kind` in each record.
 4. Define your records as Rust types with `serde`, keeping unknown fields (`#[serde(flatten)] extra`).
 5. Open a `plenty-store` for them. Sync, the recycle bin and backups then work without more code.
 6. Call `plenty_ui::slint_glue!(YourWindow)` after `slint::include_modules!()`, keep a `shared::Shared` and a `shared::Nav`, and build your screens from `plenty-ui`: a `Frame` with your tabs, your lists and detail screens, and your own Settings sections handed to `Settings`.

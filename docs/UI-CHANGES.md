@@ -1,10 +1,10 @@
-20261214 · For the Plenty Connect chat - Plenty Core look changes · 1.3.0
+20261214 · Plenty Core look changes · 1.3.0
 
 # What Plenty Core's screens do differently, and what the documents need
 
 > **1.3.0 (14 December 2026):** everything below up to 1.2.0 is now in the Plenty Software Standard 3.1.0 and the app layout sheet 2.1.0, and Plenty Core 0.11.0 follows them (the lighter tab pill, white chips in the top bar, grey section labels, the header card's icon, accent text at 4.5:1, backups keeping 7 or 4, screenshots off with a one-time question, Going online, the bin's switch and Export, money's thousands marks, "device" in pairing). From now on this list records only where `plenty-ui` differs from those documents.
 
-Plenty Core's screens (`plenty-ui`) follow the Plenty Software Standard 2.4.0 and the app layout sheet 1.0.0. Where they now do something those documents don't say, or differ from today's Kotlin apps, it's listed here: what changed, when, why, and what each document or chat needs. Plenty Core keeps this list current. The Standard and the layout sheet belong to the Plenty Connect chat, so they're never edited here.
+Plenty Core's screens (`plenty-ui`) follow the Plenty Software Standard 2.4.0 and the app layout sheet 1.0.0. Where they now do something those documents don't say, or differ from the Kotlin apps, it's listed here: what changed, when, why, and what each document or chat needs. Plenty Core keeps this list current. The Standard and the layout sheet belong to the Plenty Connect chat, so they're never edited here.
 
 ## Changes
 
@@ -16,13 +16,13 @@ Plenty Core's screens (`plenty-ui`) follow the Plenty Software Standard 2.4.0 an
 | 16 Dec 2026 (`camera-core`) | **A row's long word breaks** instead of making the page wider than the phone (a file name with no spaces in the Recycle bin, Plenty Camera's Pixel check) | Slint wouldn't wrap a row's title narrower than its longest word, so the whole page grew | `Row` |
 | 15 Dec 2026 (`camera-core`) | `QuickPanel` (a panel rising from the bottom: title and ✕, chip rows, switch rows, a link; two thirds high at most; closes on ✕, Back or a tap above) and `ActionCard` (kind in the accent, big and small lines, a warning box, the first button filled unless there's a warning, ✕), with `plenty_ui::quick` and `plenty_ui::action_card`; `PlentyWindow.see-through`; Make it yours shows Widget style only when the app has a home-screen widget (`has_home_widget`) | Plenty Camera handover §12 #1, #2, #3, #4 | Standard §5.3 and §6: the quick panel and the action card as shared building blocks; §5.6: Widget style only with a widget |
 | 20261214 | Help and About gains a last row, **Plenty Software** (the Plenty Software logo in its own colours), opening plentysoftware.org (0.11.1) | Declan: so people can find the other Plenty apps | `settings.rs` main page, `actions.rs` `plenty_software` |
-| 13 Dec | **Back** goes back a page or closes a dialog; on the main screen it closes the app | As today's apps | `PlentyWindow` |
+| 13 Dec | **Back** goes back a page or closes a dialog; on the main screen it closes the app | As the Kotlin apps | `PlentyWindow` |
 | 13 Dec | **Messages show over Settings pages** ("Saved", "Paired with…") | Today's toasts show over any page | `SettingsPage` |
 | 13 Dec | **The ⋮ menu**: a card under the ⋮, a tick on the current choice, red for the dangerous one; a tap outside or Back closes it | Kotlin `PlentyMenu` | `PlentyMenu` |
 | 14 Dec | **Recycle bin** in the Settings sub-page style: header card, **Bring it back** on each item, **Empty bin** in red at the bottom behind a dialog | Calculator handover §4 #10. "Bring it back" is the Kotlin's word for the handover's "Put back" | `RecycleBin` |
 | 14 Dec | **Make it yours**: Theme (Light, Dark, True black; True black for new installs; Follow phone shown only while it's carried over from a Kotlin app), App colour, Accent, Same colours in every Plenty app; **Widgets** at the top for apps with widgets, with **Widget style**: Match the app, Light, Dark; Style, Corners and Spacing kept; Names under the tabs only in apps with a bottom bar | Standard 2.4.0 §5, layout sheet page 5, Calculator handover §4 #13. Widget style's choices were given nowhere, so Plenty Core chose these three | `settings::make_it_yours` |
 | 14 Dec | **"Switch to"**: a full-screen picker from the title, with search ("Search tools"), up to three recent ones, then groups two to a row; the one on screen outlined with a tick | Calculator handover §5.3 | `ModePicker`, `picker.rs` |
-| 14 Dec | **Settings rows show their icons**, tinted in the accent, as today's apps do | Declan, on the phone | `SettingsList`, `icons.rs` |
+| 14 Dec | **Settings rows show their icons**, tinted in the accent, as the Kotlin apps do | Declan, on the phone | `SettingsList`, `icons.rs` |
 | 14 Dec | **Icons Plenty Core draws its own way**: Send feedback as an outline (it was the one filled icon); a paintbrush for Make it yours (the palette read as a face); a ruler for Format (it had the same globe as Language and region); a one-colour Plenty Connect logo for its row, tinted in the person's accent; a plainer six-tooth gear for Settings (the old one looked like a sun) | Declan, on the phone, 14 December 2026 | `ui/icons/README.md` |
 | 14 Dec | **"Sync with another device"** (was "Sync with your other phone"), with the page's words to match ("…or straight with another device"; "Keep %1$s the same on your devices"; the pairing hint names the new row) | Declan: it may be an iPhone, an Android phone, an iPad, a tablet, later a computer | `words/core.json` (`plenty_core_sync_device…`) |
 | 14 Dec | **"Transfer between devices"** (was "Move to a new phone"), and its page's buttons **Take a copy** and **Bring in a copy** (was "Bring in"); the page's line says "for another device" | Declan: the page does both directions, and not only phones. He offered "Move to a new device" or "Transfer between devices"; Plenty Core chose the second because it covers taking and bringing in | `words/core.json` (`plenty_core_move_…`) |
@@ -113,7 +113,7 @@ Also 15 Dec, Plenty Plants' pieces (branch `plants-core`, Plants handover §5.5,
 
 Also 16 Dec, Plenty Music's pieces (branch `music-core`, Music handover §12 items 3, 4 and 7), on the sample's "Music pieces" screen (29): **`MiniPlayer`** (cover, title, "artist · source", Play/Pause, Next, the accent progress line, on the card colour so it works in all three themes); **`SeekBar`**, **`PlayerControls`** (shuffle, previous, the big accent Play/Pause, next, repeat with "this song"; accent when on) and **`Pill`** (the output, Lyrics, Up next, the sleep timer's moon) for full-screen players (Now playing, Car mode, Camera later); **`SliderRow`** (an equaliser band, spoken "1 kilohertz, plus 3 decibels"); **`ArrangeRow`** (name, line, Move up, Move down, optional switch, optional remove); **`TilePalette`** (eight colours for mixes and radio tiles, each fine with white words). Icons: next, previous, shuffle, repeat, repeat-one, queue, lyrics, speaker, up, down, download, downloaded, offline. Not added, already there: the bottom bar, chips in the top bar, the ⋮ menu, selecting, the bin. The bottom bar's pill colour (lighter shade of the app colour, family answer 52) is left to the Plenty Core chat.
 
-## For the Plenty Connect chat (the Standard and the layout sheet)
+## For the Standard and the layout sheet
 
 - **(15 Dec, Plenty Notes)** A thing whose name is typed at the top of its page (a note, a recipe, a plant) has no title in its top bar, and its own icons (Find, Show formatted / Edit, Pin) sit before ⋮ (Notes handover §11 items 2 and 5). The formatting row's 13 icons are part of the family's set (`format-*`).
 
@@ -149,13 +149,13 @@ Also 16 Dec, Plenty Music's pieces (branch `music-core`, Music handover §12 ite
     Settings (`make::time`, the shared `TimePicker` on a tap); two icons, `account` (a card) and `goal` (a target).
 6. The Calculator handover's own list (its §12) still stands: an app's own top-bar icons (like History); Notifications hidden when an app has none, Permissions "hidden when the app needs none"; Calculator's exception in §19.6; Calculator's picker in §18; the listing's new tools at release.
 
-## For the Plenty Apps chat (today's Kotlin apps)
+## For the Kotlin apps (before their move)
 
-Today's apps still say "Sync with your other phone", "Move to a new phone" and "Bring in". The Rust apps say "Sync with another device", "Transfer between devices" and "Bring in a copy" (`crates/plenty-ui/words/core.json` has the exact words).
+The Kotlin apps still say "Sync with your other phone", "Move to a new phone" and "Bring in". The Rust apps say "Sync with another device", "Transfer between devices" and "Bring in a copy" (`crates/plenty-ui/words/core.json` has the exact words).
 
-Still saying "phone" in the pairing and Move steps ("Pair a phone", "Waiting for the other phone…", "Scan another phone's code", "Send to a phone nearby"): left as they are for now; a design chat could decide whether every one becomes "device" (STATUS, Open questions).
+Still saying "phone" in the pairing and Move steps ("Pair a phone", "Waiting for the other phone…", "Scan another phone's code", "Send to a phone nearby"): left as they are for now; a design round could decide whether every one becomes "device" (STATUS, Open questions).
 
-Today's apps still have the filled Send feedback icon, the palette for Make it yours, the globe for Format, and the spiky gear. If they should match the Rust apps before their rewrites, those four icons change in `plenty-apps` (`res/drawable/plenty_ic_feedback.xml`, `plenty_ic_palette.xml`, Format's row, and the gear). Nothing is needed otherwise: each app gets the new look when it's rewritten.
+The Kotlin apps still have the filled Send feedback icon, the palette for Make it yours, the globe for Format, and the spiky gear. If they should match the Rust apps before their rewrites, those four icons change in `plenty-apps` (`res/drawable/plenty_ic_feedback.xml`, `plenty_ic_palette.xml`, Format's row, and the gear). Nothing is needed otherwise: each app gets the new look when it's rewritten.
 
 ## Voice Recorder's screen pieces (branch `recorder-core`, part 2, 15 Dec)
 

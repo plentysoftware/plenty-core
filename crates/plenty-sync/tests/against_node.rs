@@ -1,4 +1,4 @@
-//! The Rust client against today's Node server, over the real network (test/blackbox/start-node.mjs in a
+//! The Rust client against the Node server, over the real network (test/blackbox/start-node.mjs in a
 //! plenty-connect clone beside plenty-core). Skipped, saying so, when there's no clone or no Node.
 
 #![allow(

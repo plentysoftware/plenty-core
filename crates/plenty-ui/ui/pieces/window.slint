@@ -8,7 +8,7 @@ import { Menu } from "menus.slint";
 // window's own background is the bar colour, which the phone reads for the icons). Keeps PlentyTheme's insets in step.
 export component PlentyWindow inherits Window {
     // Android's Back (and Escape on a keyboard): how many things it can close now (an open dialog, a page below this
-    // one). With none, Back closes the app, as on today's apps' main screens; otherwise go-back() says to close one.
+    // one). With none, Back closes the app, as on the Kotlin apps' main screens; otherwise go-back() says to close one.
     in property <int> depth;
     // see-through (Plenty Camera's viewfinder, camera-core): nothing painted behind the app's pieces, so the shell's
     // live camera picture under the window shows wherever the screen draws nothing

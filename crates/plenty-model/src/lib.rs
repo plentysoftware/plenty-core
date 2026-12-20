@@ -1,6 +1,6 @@
 //! The family's shared data: collections, record ids, share strings, rights, records and limits.
 //!
-//! Part of Plenty Core (`docs/PLENTY-CORE.md` §7). Everything here matches today's Node server and Kotlin shared
+//! Part of Plenty Core (`docs/PLENTY-CORE.md` §7). Everything here matches the Node server and Kotlin shared
 //! code; the test vectors (`vectors/`) are the truth, and if Rust disagrees with a vector, Rust is wrong.
 //!
 //! ```

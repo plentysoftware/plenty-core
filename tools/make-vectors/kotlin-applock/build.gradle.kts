@@ -1,4 +1,4 @@
-// Compiles the REAL App lock hash of today's apps, read from the plenty-apps clone at build time (nothing copied by
+// Compiles the REAL App lock hash of the Kotlin apps, read from the plenty-apps clone at build time (nothing copied by
 // hand): commons/src/main/kotlin/org/plentysoftware/PlentyHash.kt (pure Java APIs). Writes vectors/applock/kotlin.json.
 // Run (from plenty-core):
 //   ../plenty-apps/gradlew -p tools/make-vectors/kotlin-applock run --args="$PWD/vectors"

@@ -1,4 +1,4 @@
-// A Kotlin "phone" for checking that Rust phones and today's Kotlin phones sync with each other. It compiles the
+// A Kotlin "phone" for checking that Rust phones and the Kotlin phones sync with each other. It compiles the
 // REAL phone-sync code from the plenty-apps clone at build time (nothing copied by hand): SyncWire, SyncLedger,
 // SyncCore, SyncCrypto, SyncFolderFile, FileRef, PlentyChunks, ConnectBox, ConnectProtocol, PlentyNet. Only
 // ConnectPush.deletes (in an Android file) is stood in for, with the same rule. It also writes vectors/region (the

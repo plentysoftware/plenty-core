@@ -6,7 +6,7 @@
 
 Version 1 · approved by Declan, 10 December 2026 · Plenty Software
 
-> **What this document is for.** It is the map of the whole move. Declan doesn't have to do anything with it except the two things in §12. Every chat working on the move gets it attached, so they all follow the same plan.
+> **What this document is for.** It is the map of the whole move. Declan doesn't have to do anything with it except the two things in §12. Everyone working on the move reads it, so they all follow the same plan.
 
 ---
 
@@ -61,7 +61,7 @@ Nothing is switched over in one go. At every step, every released app keeps work
 | The map engine in Plenty Maps (CoMaps, C++) | A huge existing engine in another language | Kept as it is and called from Rust |
 | The server's web page and the two websites | They run in a web browser | Stay as HTML, CSS and JavaScript |
 
-**Anything not on this list is Rust.** If a chat thinks something else can't be done in Rust, it stops and asks Declan before writing it in another language.
+**Anything not on this list is Rust.** If someone thinks something else can't be done in Rust, it stops and asks Declan before writing it in another language.
 
 **The screens in Rust.** Screens are built with a Rust screen toolkit, and the Plenty look (bars, cards, buttons, Settings pages, dialogs) is built **once** as a crate called `plenty-ui`, so every app looks the same by construction. Which toolkit is decided by a trial in Phase 0 (§7), because it must pass real tests on a real phone: the screen reader (TalkBack), the phone's text size, the keyboard, smooth scrolling of long lists, and app size. The Standard's accessibility rules (§13) are not relaxed for the rewrite. **If a toolkit falls short, the designs change to fit it, rather than leaving Rust** (Declan, 12 December 2026): the trial report says, toolkit by toolkit, what design changes (simpler layouts, different controls) would let it pass. A non-Rust option is the last resort, and only with Declan's say-so.
 
@@ -158,7 +158,7 @@ These never bend. They are repeated in the Standard and in every handover.
 
 ## 7. The phases
 
-Estimates are working time for one build chat with the GitHub queue as it is now. They are honest guesses, not promises.
+Estimates are working time for one builder with the GitHub queue as it is now. They are honest guesses, not promises.
 
 ### Phase 0: Get ready (about 2 to 3 weeks)
 
@@ -236,7 +236,7 @@ Simplest and lowest-risk first. Each must be released and quiet for a couple of 
 | 13 | **Restock** (Android and iPhone together), then the Restock server | One Rust app for both phones |
 | 14 | **Plenty Flow** | iPhone first |
 
-**New apps** (Plenty Find, Plenty News, Plenty Health and later ones) are written in Rust from the start once Phase 5 has released its first app. If one is ready to build before then, the build session asks Declan: wait for Plenty Core, or build on the Kotlin shared code now and rewrite it in its turn. **Little Joey** is the exception: it is built now on the Kotlin shared code so it's ready for January 2027, and is rewritten in Rust in its turn.
+**New apps** (Plenty Find, Plenty News, Plenty Health and later ones) are written in Rust from the start once Phase 5 has released its first app. If one is ready to build before then, the builder asks Declan: wait for Plenty Core, or build on the Kotlin shared code now and rewrite it in its turn. **Little Joey** is the exception: it is built now on the Kotlin shared code so it's ready for January 2027, and is rewritten in Rust in its turn.
 
 ---
 
@@ -281,8 +281,8 @@ Agreed with Declan on 10 December 2026.
 3. **Little Joey is built now on the Kotlin shared code,** to be ready for January 2027, and is rewritten in Rust in its turn.
 4. **Restock inside the server** starts as a helper program run by the Rust server (Node stays in the image for that only). Later the Restock server is rewritten in Rust and Node leaves the image.
 5. **Versions:** the first Rust server release is **Plenty Connect 0.30.0**. Plenty Core starts at **0.1.0**. A rewritten app's first Rust release raises its middle number (Calculator 0.21.0, say) and always a higher version code.
-6. **Licence:** GPL-3.0 for Plenty Core and everything built on it.
-7. **Chats:** a new Plenty Core chat builds the core; the Plenty Connect chat rewrites the server; each app's chat rewrites its app when its turn comes.
+6. **Licence:** GPL-3.0-or-later (from 0.34.0; GPL-3.0 at first) for Plenty Core and everything built on it.
+7. **Who builds what:** Plenty Core is built first; Plenty Connect's server is rewritten on it; each app is rewritten when its turn comes.
 8. **The test phone** is a Pixel 9a on stock Android (12 December 2026).
 9. **Rust over design** (12 December 2026): if a Rust toolkit or piece falls short, the designs are changed to fit it first. A non-Rust option is the last resort, and only with Declan's say-so.
 
@@ -292,7 +292,7 @@ Agreed with Declan on 10 December 2026.
 
 ## 12. What Declan does by hand
 
-Chats and the build session can't create repos or add secrets for you. These are the exact commands.
+These steps were done in December 2026 and are kept as history. The repo exists, and every build and check runs on GitHub.
 
 **Create the repo** (run on your computer):
 
@@ -300,13 +300,7 @@ Chats and the build session can't create repos or add secrets for you. These are
 gh repo create plentysoftware/plenty-core --public --description "Plenty Core: the Rust workspace every Plenty Software app and the Plenty Connect server are built on"
 ```
 
-**Start the Plenty Core design chat:** open a new normal chat and attach this plan, the Plenty Core guide, the Plenty Software Standard (edition 2) and the new-chat starter. It plans Phase 0 with you and picks the toolkits to trial. When you're happy, it writes the handover for the build session.
-
-**Set up the build session:** on your Fedora computer, start the build session in `~/plenty/plenty-core` and give it the handover. Its first session walks you through setup (guide §25).
-
-**Start the server rewrite:** give the Plenty Connect chat the handover ("Plenty Connect in Rust"), with the same documents attached. It writes the outline with you; when you're happy, it turns that into the build handover and the building happens in the build session.
-
-**The toolkit trial (Phase 0):** The build session installs the trial apps on your phone over USB; try them on your Pixel 9a with TalkBack on and with the text size turned right up, and pick one.
+**Then:** plan Phase 0 and pick the toolkits to trial; hand the server rewrite over with the same documents ("Plenty Connect in Rust"); try the trial apps on the test phone with TalkBack on and the text size turned right up, and pick one (Slint won).
 
 **Before the real server switch (Phase 3, later):** take a manual backup from the server's web page (Server › Backups › Back up now), and keep the Node image tag handy. The handover gives the exact Dockge lines at that point.
 
@@ -316,12 +310,12 @@ gh repo create plentysoftware/plenty-core --public --description "Plenty Core: t
 
 | Document | For | Where it lives |
 |---|---|---|
-| **The Plenty Rust plan** (this one) | Declan, and every chat, to understand the whole move | `plenty-core/docs/PLAN.md` |
-| **The Plenty Software Standard**, edition 2 | Every build chat. How everything is built, looks and reads, now including Plenty Core | `plenty-apps/docs/PLENTY-SOFTWARE-STANDARD.md` |
+| **The Plenty Rust plan** (this one) | Declan, and everyone working on the move | `plenty-core/docs/PLAN.md` |
+| **The Plenty Software Standard**, edition 2 | Everyone building. How everything is built, looks and reads, now including Plenty Core | `plenty-apps/docs/PLENTY-SOFTWARE-STANDARD.md` |
 | **The Plenty Software Standard, public version** | People who want to know what Plenty stands for | plentysoftware.org/standard/ |
-| **The Plenty Core guide** | The Plenty Core chat, and any chat building a new app or rewriting one in Rust | `plenty-core/docs/PLENTY-CORE.md` |
+| **The Plenty Core guide** | Anyone working on Plenty Core, building a new app or rewriting one in Rust | `plenty-core/docs/PLENTY-CORE.md` |
 | **Plenty Core in plain words** | The public: for the website and READMEs | `plenty-core/docs/PLENTY-CORE-PLAIN.md` |
-| **Plenty Connect in Rust: handover** | The chat that rewrites the server and moves the phone app | `plenty-core/docs/HANDOVER-PLENTY-CONNECT.md` (copied to `plenty-connect/docs/` when work starts) |
+| **Plenty Connect in Rust: handover** | Whoever rewrites the server and moves the phone app | `plenty-core/docs/HANDOVER-PLENTY-CONNECT.md` (copied to `plenty-connect/docs/` when work starts) |
 
 ---
 

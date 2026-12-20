@@ -1,9 +1,9 @@
-// Writes Plenty Core's test vectors from today's Node server code (guide §13).
+// Writes Plenty Core's test vectors from the Node server code (guide §13).
 //
 //   node tools/make-vectors/node/make.mjs <path to plenty-connect>            write vectors/<folder>/node.json
 //   node tools/make-vectors/node/make.mjs <path to plenty-connect> --only atrest   write just that folder
 //   node tools/make-vectors/node/make.mjs <path to plenty-connect> --check    check every vector (Node's and
-//                                                                             Kotlin's) against today's Node code
+//                                                                             Kotlin's) against the Node code
 //
 // Every case is made by calling plenty-connect's own functions, never by re-typing them. Random values (the IV in a
 // sealed blob, an ECDSA signature) are recorded as they came out; the IV is part of the blob, so Rust can rebuild the
@@ -246,7 +246,7 @@ function makeSigning() {
   };
 }
 
-// ---- check mode: every vector against today's Node code ----
+// ---- check mode: every vector against the Node code ----
 
 function checkBox(v, label) {
   let n = 0;

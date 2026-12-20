@@ -2798,7 +2798,7 @@ mod tests {
                 .filter(|r| r.shown_row().icon.is_empty())
                 .count(),
             0,
-            "every main-page row has an icon, as today's apps"
+            "every main-page row has an icon, as the Kotlin apps"
         );
     }
 

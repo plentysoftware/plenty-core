@@ -1,4 +1,4 @@
-//! Keys, the encrypted link ("the box"), signing and sealing, exactly as today's Plenty Connect server and Kotlin
+//! Keys, the encrypted link ("the box"), signing and sealing, exactly as Plenty Connect's protocol v1 and the Kotlin
 //! shared code do them (`docs/PLENTY-CORE.md` §8). Every format here has test vectors (`vectors/`), written by the
 //! old code; if Rust disagrees with a vector, Rust is wrong.
 //!

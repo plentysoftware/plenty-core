@@ -1,5 +1,5 @@
 // Takes every shared string from the Kotlin shared code (plenty-apps/commons/src/main/res/values/*.xml) into
-// crates/plenty-ui/words/en.json, so the Rust screens say exactly what today's apps say (rule 12).
+// crates/plenty-ui/words/en.json, so the Rust screens say exactly what the Kotlin apps say (rule 12).
 //   node tools/words/extract.mjs [path to plenty-apps]           writes the file
 //   node tools/words/extract.mjs [path to plenty-apps] --check   says whether it's up to date (exit 1 if not)
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
