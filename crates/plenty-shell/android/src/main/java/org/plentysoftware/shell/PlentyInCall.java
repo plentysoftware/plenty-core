@@ -1,6 +1,9 @@
 package org.plentysoftware.shell;
 
 import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.Application;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -10,6 +13,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.telecom.Call;
 import android.telecom.CallAudioState;
@@ -41,6 +47,50 @@ public class PlentyInCall extends InCallService {
     private static int next = 1;
     private PowerManager.WakeLock ear;
 
+    // The app's own call screen is showing (plenty_shell::telecom::call_screen_shown). While it is, and the app is in
+    // front, the call notification goes on a quiet channel: it stays (ongoing, call category, full-screen intent),
+    // but doesn't drop down as a heads-up over the screen's own Decline and Answer, as the phone's own dialer does.
+    // Leaving the screen, or the app going behind another, puts it back on its own channel, heads-up and all.
+    private static volatile boolean screenShown;
+    /** Whether the notification now up is the quiet one. */
+    private boolean postedQuiet;
+    private static boolean watchingScreens;
+    private static final Handler main = new Handler(Looper.getMainLooper());
+    private static final Application.ActivityLifecycleCallbacks screens = new Application.ActivityLifecycleCallbacks() {
+        @Override public void onActivityCreated(Activity a, Bundle b) {}
+        @Override public void onActivityStarted(Activity a) {}
+        // a moment after, so Android's own idea of what's in front has caught up
+        @Override public void onActivityResumed(Activity a) { main.postDelayed(PlentyInCall::refresh, 300); }
+        @Override public void onActivityPaused(Activity a) { main.postDelayed(PlentyInCall::refresh, 300); }
+        @Override public void onActivityStopped(Activity a) { main.postDelayed(PlentyInCall::refresh, 300); }
+        @Override public void onActivitySaveInstanceState(Activity a, Bundle b) {}
+        @Override public void onActivityDestroyed(Activity a) {}
+    };
+
+    /** The app says its call screen is showing, or isn't any more. */
+    public static void screenShown(boolean on) {
+        screenShown = on;
+        main.post(PlentyInCall::refresh);
+    }
+
+    /** The app's own screen is in front of everything (not behind another app, the phone not locked). */
+    private static boolean inFront() {
+        ActivityManager.RunningAppProcessInfo me = new ActivityManager.RunningAppProcessInfo();
+        ActivityManager.getMyMemoryState(me);
+        return me.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND;
+    }
+
+    private static boolean quiet() {
+        return screenShown && inFront();
+    }
+
+    /** On Android's main thread: the notification moved to the other channel when that changed. */
+    private static void refresh() {
+        PlentyInCall s = live;
+        if (s == null || s.postedQuiet == quiet()) return;
+        s.changed();
+    }
+
     private final Call.Callback callback = new Call.Callback() {
         @Override public void onStateChanged(Call call, int state) { changed(); }
         @Override public void onDetailsChanged(Call call, Call.Details details) { changed(); }
@@ -66,6 +116,10 @@ public class PlentyInCall extends InCallService {
     public void onCallAdded(Call call) {
         super.onCallAdded(call);
         live = this;
+        if (!watchingScreens) {
+            watchingScreens = true;
+            getApplication().registerActivityLifecycleCallbacks(screens);
+        }
         idOf(call);
         call.registerCallback(callback);
         changed();
@@ -165,19 +219,33 @@ public class PlentyInCall extends InCallService {
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (getCalls().isEmpty() || a.optString("title").isEmpty()) {
             if (nm != null) nm.cancel(NOTE);
+            postedQuiet = false;
             releaseEar();
             return;
         }
         if (a.optBoolean("ear")) holdEar(); else releaseEar();
         if (nm == null) return;
         String channel = a.optString("channel", "simple_dialer_call");
-        if (nm.getNotificationChannel(channel) == null) {
+        boolean q = quiet();
+        if (q) {
+            // the quiet twin of the app's channel: low importance never drops down as a heads-up
+            String name = a.optString("channelName", channel);
+            channel = channel + "_on_screen";
+            if (nm.getNotificationChannel(channel) == null) {
+                NotificationChannel ch = new NotificationChannel(channel, name, NotificationManager.IMPORTANCE_LOW);
+                ch.setSound(null, null);
+                ch.enableVibration(false);
+                nm.createNotificationChannel(ch);
+            }
+        } else if (nm.getNotificationChannel(channel) == null) {
             boolean loud = a.optBoolean("ringing");
             NotificationChannel ch = new NotificationChannel(channel, a.optString("channelName", channel),
                 loud ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_DEFAULT);
             ch.setSound(null, null);
             nm.createNotificationChannel(ch);
         }
+        // moving between the two channels: the one up goes first (a notification keeps the channel it was posted on)
+        if (q != postedQuiet) nm.cancel(NOTE);
         Intent open = new Intent().setClassName(this, "org.plentysoftware.shell.PlentyActivity")
             .putExtra("plenty_open", "call").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent openPi = PendingIntent.getActivity(this, 1, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -187,6 +255,8 @@ public class PlentyInCall extends InCallService {
             .setContentText(a.optString("text"))
             .setOngoing(true)
             .setCategory(Notification.CATEGORY_CALL)
+            // the running time's updates never alert again
+            .setOnlyAlertOnce(true)
             .setContentIntent(openPi);
         if (a.optBoolean("ringing")) b.setFullScreenIntent(openPi, true);
         JSONArray buttons = a.optJSONArray("buttons");
@@ -201,6 +271,7 @@ public class PlentyInCall extends InCallService {
         }
         try {
             nm.notify(NOTE, b.build());
+            postedQuiet = q;
         } catch (SecurityException e) {
             Log.w(TAG, "the call notification couldn't be shown");
         }

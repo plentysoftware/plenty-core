@@ -420,6 +420,15 @@ mod android {
         jcall::run(phone, IN_CALL, "route", false, &[Arg::S(to)]);
     }
 
+    /// Tells the shell the app's own call screen is showing (`true`) or isn't any more (`false`): call it when the
+    /// screen opens and closes. While it shows and the app is in front, the call notification stays (ongoing, with
+    /// its full-screen call screen) but moves to a quiet twin of its channel, so it doesn't drop down as a heads-up
+    /// over the screen's own Decline and Answer; leaving the screen, or the app going behind another, brings the
+    /// heads-up back, as the phone's own dialer does (Plenty Core 0.34.0).
+    pub fn call_screen_shown(phone: &Phone, shown: bool) {
+        jcall::run(phone, IN_CALL, "screenShown", false, &[Arg::B(shown)]);
+    }
+
     /// Called by the shell's Java (`PlentyTelecom.event`) for every Talk family event: hands it to the app and gives
     /// back its answer.
     // The name Android's JNI looks for. Reviewed (docs/SHELL.md "PlentyTelecom.event"): only reads what JNI hands
@@ -457,9 +466,9 @@ mod android {
 
 #[cfg(target_os = "android")]
 pub use android::{
-    act, add_call, ask_role, block, blocked, call_log, calls, carrier, delete_calls,
-    fetch_voicemail, holds, is_blocked, missed_seen, mute, open_default_apps, place_call,
-    role_available, route, sim_country, sims, voicemail_number,
+    act, add_call, ask_role, block, blocked, call_log, call_screen_shown, calls, carrier,
+    delete_calls, fetch_voicemail, holds, is_blocked, missed_seen, mute, open_default_apps,
+    place_call, role_available, route, sim_country, sims, voicemail_number,
 };
 
 #[cfg(test)]
