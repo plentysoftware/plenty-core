@@ -1,0 +1,183 @@
+name: App build
+# The Build check for a Plenty app in Rust, shared by every app (each app's build.yml calls this, pinned to the same
+# Plenty Core commit as its plenty-core submodule). Two jobs side by side, with every step the app's own build ran:
+#
+#   host     the engine's and the app logic's format, clippy and tests (the repo's top workspace, if it has one), the
+#            licences of every crate (deny.toml), and the app's own format and tests on the computer;
+#   android  clippy for Android (arm64), the app's library for phones and the emulator, and the debug APKs.
+#
+# Rust is cached (rust-cache for crates.io, sccache for Slint and Plenty Core, which are path dependencies), and the
+# lock files are kept (--locked: a stale Cargo.lock fails the build instead of being re-resolved on every run).
+on:
+  workflow_call:
+    inputs:
+      artifact:
+        description: The debug APKs' download name (plenty-notes-debug)
+        type: string
+        required: true
+      core:
+        description: Where Plenty Core is, from the repo's top
+        type: string
+        default: plenty-core
+      app-dir:
+        description: The app's crate (built for Android), from the repo's top
+        type: string
+        default: crates/app
+      android-dir:
+        description: The Android project
+        type: string
+        default: android
+      abis:
+        description: cargo-ndk's targets for the phones and the emulator
+        type: string
+        default: -t arm64-v8a -t armeabi-v7a -t x86_64
+      ndk-args:
+        description: More arguments for cargo ndk's build (--link-libcxx-shared for C++ libraries)
+        type: string
+        default: ''
+      rust-env:
+        description: Extra environment for the builds, one NAME=value a line (GGML_NATIVE=OFF for whisper.cpp)
+        type: string
+        default: ''
+      extra-apt:
+        description: Extra Ubuntu packages (cmake libclang-dev for whisper.cpp)
+        type: string
+        default: ''
+      runner:
+        description: The runner for both jobs ("" uses the organisation's PLENTY_RUNNER variable, or ubuntu-latest)
+        type: string
+        default: ''
+
+jobs:
+  host:
+    runs-on: ${{ inputs.runner || vars.PLENTY_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          submodules: recursive
+      - name: The shared workflows are pinned to this app's Plenty Core
+        run: |
+          core=$(git -C "${{ inputs.core }}" rev-parse HEAD)
+          bad=0
+          while IFS= read -r line; do
+            sha=${line##*@}; sha=${sha%% *}
+            if [ "$sha" != "$core" ]; then
+              echo "::error::$line: pinned to $sha, but ${{ inputs.core }} is at $core (pin the same commit)"
+              bad=1
+            fi
+          done < <(grep -hoE 'uses: *plentysoftware/plenty-core/\.github/workflows/[^ ]+@[^ ]+' .github/workflows/*.y*ml || true)
+          [ "$bad" = 0 ] && echo "Every shared workflow is pinned to Plenty Core $core."
+          exit $bad
+      - name: Rust, and the fonts Slint's tests need on the computer
+        env:
+          EXTRA_APT: ${{ inputs.extra-apt }}
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y -q libfontconfig1-dev libxkbcommon-dev $EXTRA_APT > /dev/null
+      - name: Slint from Plenty Core's one pinned source, with the private keyboard
+        run: bash "${{ inputs.core }}/tools/slint.sh"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: host
+          workspaces: |
+            . -> target
+            ${{ inputs.app-dir }} -> target
+      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+      - name: The build's environment
+        env:
+          RUST_ENV: ${{ inputs.rust-env }}
+        run: |
+          {
+            echo "SCCACHE_GHA_ENABLED=true"
+            echo "RUSTC_WRAPPER=sccache"
+            echo "SCCACHE_IGNORE_SERVER_IO_ERROR=1"
+            printf '%s\n' "$RUST_ENV" | grep -E '^[A-Za-z_][A-Za-z0-9_]*=' || true
+          } >> "$GITHUB_ENV"
+      - name: The engine's and the app logic's tests, as Plenty Core asks (the repo's top workspace)
+        if: hashFiles('Cargo.toml') != ''
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo test --workspace --locked
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        with:
+          tool: cargo-deny
+      - name: Licences of every crate in the app (deny.toml)
+        run: |
+          [ -f Cargo.toml ] && cargo deny --manifest-path Cargo.toml check licenses
+          cargo deny --manifest-path "${{ inputs.app-dir }}/Cargo.toml" check licenses
+      - name: The app's own tests (on the computer)
+        working-directory: ${{ inputs.app-dir }}
+        run: |
+          cargo fmt --check
+          cargo test --release --locked
+          sccache --show-stats | tail -20 || true
+
+  android:
+    runs-on: ${{ inputs.runner || vars.PLENTY_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          submodules: recursive
+      - name: Rust for Android
+        id: rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+          echo "ndk=$(basename "$ANDROID_NDK_LATEST_HOME")" >> "$GITHUB_OUTPUT"
+      - name: Slint from Plenty Core's one pinned source, with the private keyboard
+        run: bash "${{ inputs.core }}/tools/slint.sh"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: android-ndk-${{ steps.rust.outputs.ndk }}
+          workspaces: ${{ inputs.app-dir }} -> target
+      - name: cargo-ndk
+        run: cargo install cargo-ndk --locked
+      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+      - name: The build's environment (sccache, the one NDK, the app's own)
+        env:
+          RUST_ENV: ${{ inputs.rust-env }}
+        run: |
+          {
+            echo "SCCACHE_GHA_ENABLED=true"
+            echo "RUSTC_WRAPPER=sccache"
+            echo "SCCACHE_IGNORE_SERVER_IO_ERROR=1"
+            echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME"
+            echo "ANDROID_NDK_ROOT=$ANDROID_NDK_LATEST_HOME"
+            echo "ANDROID_JAR=$ANDROID_HOME/platforms/android-36/android.jar"
+            printf '%s\n' "$RUST_ENV" | grep -E '^[A-Za-z_][A-Za-z0-9_]*=' || true
+          } >> "$GITHUB_ENV"
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Android's platform 36 and the build's packages
+        env:
+          EXTRA_APT: ${{ inputs.extra-apt }}
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null
+          if [ -n "$EXTRA_APT" ]; then sudo apt-get update -q > /dev/null && sudo apt-get install -y -q $EXTRA_APT > /dev/null; fi
+      - name: Clippy for Android (arm64), as on Declan's computer
+        working-directory: ${{ inputs.app-dir }}
+        run: cargo ndk -t arm64-v8a clippy --locked -- -D warnings
+      - name: The app's library (phones and the emulator)
+        working-directory: ${{ inputs.app-dir }}
+        run: |
+          cargo ndk --platform 26 ${{ inputs.abis }} -o jniLibs build --release --locked ${{ inputs.ndk-args }}
+          sccache --show-stats | tail -20 || true
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          cache-read-only: false
+      - name: The Android app (debug)
+        run: ./gradlew --no-daemon -p "${{ inputs.android-dir }}" assembleDebug
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ inputs.artifact }}
+          path: ${{ inputs.android-dir }}/app/build/outputs/apk/debug/*.apk

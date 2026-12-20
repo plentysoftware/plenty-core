@@ -1,0 +1,399 @@
+name: App screens
+# Plenty Core's screens check (tools/screens.py) for an app, shared by every app (each app's screens.yml calls this,
+# pinned to the same Plenty Core commit as its plenty-core submodule), and by Plenty Core's own sample.
+#
+#   prep    the app built once for the emulator (x86_64), with its Rust cached (rust-cache for crates.io, sccache for
+#           Slint and Plenty Core, which are path dependencies), and the list of walks;
+#   walk    one emulator per app × screen × shard, side by side: each walks first open, Join Plenty Connect, the tabs
+#           and its share of Settings' top-level rows (PLENTY_SCREENS_SHARD=k/n), from a cached clean emulator
+#           snapshot; the pictures go to the run's downloads (screens-<app>-<screen>-<k>-pictures, 14 days);
+#   report  each screen's shards joined (tools/screens-merge.py), which fails unless every Settings row any shard saw
+#           was walked by one of them; the text report (no pictures) to the ci-results branch.
+#
+# Speed comes from walking side by side and from caching, never from walking less: every screen still walks first
+# open, every tab and every Settings page and button (Faster checks plan 1.1.0, 20 Dec 2026).
+on:
+  workflow_call:
+    inputs:
+      apps:
+        description: 'The apps to walk, as JSON: [{"name": "notes", "package": "org.plentysoftware.notes.debug"}]. With more than one, the build leaves screens-<name>.apk for each'
+        type: string
+        required: true
+      variants:
+        description: The screens to walk (JSON list)
+        type: string
+        default: '["normal", "large-text", "small-phone", "tablet", "sideways", "dark"]'
+      shards:
+        description: How many emulators walk each screen
+        type: number
+        default: 2
+      long-variants:
+        description: Screens whose walk takes longer (bigger text), walked by long-shards emulators each (JSON list)
+        type: string
+        default: '["large-text", "small-phone+large-text"]'
+      long-shards:
+        type: number
+        default: 3
+      core:
+        description: Where Plenty Core is, from the repo's top ("." in Plenty Core itself)
+        type: string
+        default: plenty-core
+      submodules:
+        description: The submodules the walk and the report need (only Core's tools and plenty-apps' report script)
+        type: string
+        default: plenty-core plenty-apps
+      rust-workspaces:
+        description: rust-cache's workspaces
+        type: string
+        default: crates/app -> target
+      rust-env:
+        description: Extra environment for the build, one NAME=value a line (GGML_NATIVE=OFF for whisper.cpp)
+        type: string
+        default: ''
+      extra-apt:
+        description: Extra Ubuntu packages for the build (cmake libclang-dev for whisper.cpp)
+        type: string
+        default: ''
+      build-lib:
+        description: Builds the Rust library for the emulator (ANDROID_JAR and ANDROID_NDK_HOME are set)
+        type: string
+        default: cd crates/app && cargo ndk --platform 26 -t x86_64 -o jniLibs build --release --locked
+      build-apk:
+        description: Packages the app, leaving screens.apk (or screens-<name>.apk for each app) at the repo's top
+        type: string
+        default: ./gradlew --no-daemon -p android assembleDebug && cp "$(ls android/app/build/outputs/apk/debug/*x86_64*.apk | head -1)" screens.apk
+      gradle-version:
+        description: A Gradle version for builds without a wrapper ("" uses the repo's wrapper)
+        type: string
+        default: ''
+      before:
+        description: Run on the emulator after the install, before the walk (PKG, APP, VARIANT, PLENTY_SCREEN_VARIANT and ADB are set); a failure fails the walk
+        type: string
+        default: ''
+      grant:
+        description: Permissions granted before the walk, as plain names (POST_NOTIFICATIONS)
+        type: string
+        default: ''
+      also:
+        description: PLENTY_SCREENS_ALSO (walked in shard 1)
+        type: string
+        default: ''
+      selftest:
+        description: The walk's own self-test (the sample built with its selftest feature; normal screen, one shard)
+        type: boolean
+        default: false
+      result-name:
+        description: 'The ci-results folder: "screens" on main, "screens-<branch>" elsewhere; "-<app>" and "-<screen>" are added. "" keeps the reports in the run only'
+        type: string
+        default: ''
+      api-level:
+        type: number
+        default: 35
+      emulator-options:
+        description: The emulator's options (each walk adds -no-snapshot-save)
+        type: string
+        default: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+      walk-timeout:
+        description: Minutes for one shard's walk
+        type: number
+        default: 90
+      runner:
+        description: The runner for every job ("" uses the organisation's PLENTY_RUNNER variable, or ubuntu-latest)
+        type: string
+        default: ''
+
+jobs:
+  prep:
+    runs-on: ${{ inputs.runner || vars.PLENTY_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      walks: ${{ steps.plan.outputs.walks }}
+      screens: ${{ steps.plan.outputs.screens }}
+    steps:
+      - name: The walks (app × screen × shard)
+        id: plan
+        env:
+          APPS: ${{ inputs.apps }}
+          VARIANTS: ${{ inputs.variants }}
+          LONG: ${{ inputs.long-variants }}
+          SHARDS: ${{ inputs.shards }}
+          LONG_SHARDS: ${{ inputs.long-shards }}
+          SELFTEST: ${{ inputs.selftest }}
+        run: |
+          python3 - <<'EOF'
+          import json, os
+          apps, variants, long = (json.loads(os.environ[k]) for k in ("APPS", "VARIANTS", "LONG"))
+          n, ln = int(os.environ["SHARDS"]), int(os.environ["LONG_SHARDS"])
+          if os.environ["SELFTEST"] == "true":
+              variants, n, ln = ["normal"], 1, 1
+          screens = [{"app": a["name"], "package": a["package"], "variant": v, "of": ln if v in long else n}
+                     for a in apps for v in variants]
+          walks = [dict(s, shard=k) for s in screens for k in range(1, s["of"] + 1)]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write(f"walks={json.dumps({'include': walks})}\nscreens={json.dumps(screens)}\n")
+          print(f"{len(walks)} walks of {len(screens)} screens")
+          EOF
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          submodules: recursive
+      - name: Rust for Android
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup target add x86_64-linux-android
+          echo "ndk=$(basename "$ANDROID_NDK_LATEST_HOME")" >> "$GITHUB_OUTPUT"
+        id: rust
+      # Slint before the cache: the cache reads the build's crates (cargo metadata), which needs Slint in place
+      - name: Slint from Plenty Core's one pinned source, with the private keyboard
+        run: bash "${{ inputs.core }}/tools/slint.sh"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: screens-ndk-${{ steps.rust.outputs.ndk }}${{ inputs.selftest && '-selftest' || '' }}
+          workspaces: ${{ inputs.rust-workspaces }}
+      - name: cargo-ndk
+        run: cargo install cargo-ndk --locked
+      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+      - name: The build's environment (sccache for Slint and Plenty Core, the one NDK, the app's own)
+        env:
+          RUST_ENV: ${{ inputs.rust-env }}
+        run: |
+          {
+            echo "SCCACHE_GHA_ENABLED=true"
+            echo "RUSTC_WRAPPER=sccache"
+            # a cache that can't be reached builds without it, never stops the build
+            echo "SCCACHE_IGNORE_SERVER_IO_ERROR=1"
+            echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME"
+            echo "ANDROID_NDK_ROOT=$ANDROID_NDK_LATEST_HOME"
+            echo "ANDROID_JAR=$ANDROID_HOME/platforms/android-36/android.jar"
+            printf '%s\n' "$RUST_ENV" | grep -E '^[A-Za-z_][A-Za-z0-9_]*=' || true
+          } >> "$GITHUB_ENV"
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Android's platform 36 and the build's packages
+        env:
+          EXTRA_APT: ${{ inputs.extra-apt }}
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null
+          if [ -n "$EXTRA_APT" ]; then sudo apt-get update -q > /dev/null && sudo apt-get install -y -q $EXTRA_APT > /dev/null; fi
+      - name: The app's library (the emulator's x86_64)
+        env:
+          BUILD_LIB: ${{ inputs.build-lib }}${{ inputs.selftest && ' --features selftest' || '' }}
+        run: |
+          set -o pipefail
+          bash -c "$BUILD_LIB" 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+          sccache --show-stats | tail -20 || true
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          gradle-version: ${{ inputs.gradle-version }}
+          # the rust branch writes the cache too (by default only main does, and most check runs are on rust)
+          cache-read-only: false
+      - name: Package the app
+        env:
+          BUILD_APK: ${{ inputs.build-apk }}
+        run: |
+          set -o pipefail
+          bash -c "$BUILD_APK" 2>&1 | tee -a build.log
+          ls -l screens*.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: screens-apk
+          path: |
+            screens*.apk
+            build.log
+          retention-days: 2
+      - name: Keep the build log (only when the build failed)
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: screens-build-log
+          path: build.log
+          retention-days: 14
+
+  walk:
+    name: walk (${{ matrix.app }}, ${{ matrix.variant }}, ${{ matrix.shard }}/${{ matrix.of }})
+    needs: prep
+    runs-on: ${{ inputs.runner || vars.PLENTY_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: ${{ inputs.walk-timeout }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prep.outputs.walks) }}
+    env:
+      EMULATOR_OPTIONS: ${{ inputs.emulator-options }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Plenty Core's tools (and plenty-apps)
+        if: inputs.submodules != ''
+        run: git submodule update --init --depth 1 ${{ inputs.submodules }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: screens-apk
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      # a clean emulator, booted once and kept as a snapshot (nothing installed): each walk starts from it and never
+      # saves over it (-no-snapshot-save), so every walk starts the same
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        id: avd
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-${{ inputs.api-level }}-google_apis-x86_64-v1
+      - name: The clean emulator snapshot (only when it isn't cached yet)
+        if: steps.avd.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: ${{ inputs.api-level }}
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          disable-animations: false
+          emulator-options: ${{ env.EMULATOR_OPTIONS }}
+          script: echo "The clean emulator snapshot is made."
+      - name: The walk's script
+        env:
+          BEFORE: ${{ inputs.before }}
+        run: |
+          printf '%s\n' "$BEFORE" > "$RUNNER_TEMP/before.sh"
+          cat > "$RUNNER_TEMP/walk.sh" <<'EOF'
+          #!/usr/bin/env bash
+          # one shard's walk, in one shell (the emulator runner runs each line of its script on its own)
+          set -u
+          mkdir -p out
+          apk=screens.apk
+          [ -f "screens-$APP.apk" ] && apk="screens-$APP.apk"
+          adb install -r "$apk" || { echo 1 > out/exit.txt; exit 1; }
+          export PLENTY_SCREEN_VARIANT="$VARIANT" ADB=adb
+          if [ -s "$RUNNER_TEMP/before.sh" ]; then
+            set -o pipefail
+            bash "$RUNNER_TEMP/before.sh" 2>&1 | tee -a build.log || { echo "before the walk: failed"; echo 1 > out/exit.txt; exit 1; }
+            set +o pipefail
+          fi
+          for p in $GRANT; do adb shell pm grant "$PKG" "android.permission.$p" || true; done
+          PLENTY_SCREEN_VARIANTS="$VARIANT" PLENTY_SCREENS_SHARD="$SHARD" python3 -u "$CORE/tools/screens.py" "$PKG" out 2>&1 | tee -a build.log
+          code=${PIPESTATUS[0]}
+          echo "$code" > out/exit.txt
+          exit "$code"
+          EOF
+      - name: Go through every screen (this shard's share of Settings)
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        env:
+          APP: ${{ matrix.app }}
+          PKG: ${{ matrix.package }}
+          VARIANT: ${{ matrix.variant }}
+          SHARD: ${{ matrix.shard }}/${{ matrix.of }}
+          CORE: ${{ inputs.core }}
+          GRANT: ${{ inputs.grant }}
+          PLENTY_SCREENS_ALSO: ${{ inputs.also }}
+          PLENTY_SCREENS_SELFTEST: ${{ inputs.selftest && '1' || '0' }}
+        with:
+          api-level: ${{ inputs.api-level }}
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
+          script: bash "$RUNNER_TEMP/walk.sh"
+      - name: Keep the shard's report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: screens-${{ matrix.app }}-${{ matrix.variant }}-${{ matrix.shard }}-text
+          path: |
+            out/report.md
+            out/rows.txt
+            out/walked-rows.txt
+            out/exit.txt
+            build.log
+          retention-days: 14
+          if-no-files-found: warn
+      - name: Keep the shard's pictures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: screens-${{ matrix.app }}-${{ matrix.variant }}-${{ matrix.shard }}-pictures
+          path: out/shots
+          retention-days: 14
+          if-no-files-found: warn
+
+  report:
+    needs: [prep, walk]
+    if: always()
+    runs-on: ${{ inputs.runner || vars.PLENTY_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Plenty Core's tools (and plenty-apps)
+        if: inputs.submodules != ''
+        run: git submodule update --init --depth 1 ${{ inputs.submodules }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: needs.prep.result == 'success'
+        with:
+          pattern: screens-*-text
+          path: shards
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: needs.prep.result != 'success'
+        with:
+          name: screens-build-log
+      - name: Each screen's shards joined, checked for coverage, and the text report saved
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SCREENS: ${{ needs.prep.outputs.screens }}
+          PREP: ${{ needs.prep.result }}
+          WALK: ${{ needs.walk.result }}
+          RESULT: ${{ inputs.result-name }}
+          CORE: ${{ inputs.core }}
+          MULTI: ${{ fromJSON(inputs.apps)[1] != null }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          publish() {  # kind status log report
+            [ -n "$RESULT" ] || return 0
+            rm -rf "pub/$1" && mkdir -p "pub/$1/shots"
+            cp "$3" "pub/$1/build.log"; [ -f "$4" ] && cp "$4" "pub/$1/report.md"
+            # the pictures are the run's downloads now, not commits (Plenty Core 0.34.0 plan 4.4)
+            printf '# Pictures\n\nIn the run'"'"'s downloads (14 days): %s\n' "$RUN_URL" > "pub/$1/shots/README.md"
+            bash plenty-apps/tools/publish_ci_result.sh "$1" "$2" "pub/$1/build.log" "pub/$1/report.md" "pub/$1/shots"
+          }
+          if [ "$PREP" != success ]; then
+            touch build.log
+            publish "$RESULT" failure build.log none
+            echo "::error::The app didn't build for the screens check: see build.log"
+            exit 1
+          fi
+          failed=0
+          mkdir -p reports
+          while IFS=$'\t' read -r app variant of; do
+            dir="merge/$app/$variant"; mkdir -p "$dir"
+            : > "$dir/build.log"
+            for k in $(seq 1 "$of"); do
+              src="shards/screens-$app-$variant-$k-text"
+              [ -d "$src" ] && cp -r "$src" "$dir/shard-$k"
+              [ -f "$src/build.log" ] && { echo "=== shard $k of $of"; cat "$src/build.log"; } >> "$dir/build.log"
+            done
+            status=success
+            python3 "$CORE/tools/screens-merge.py" "$dir" "$of" "$dir/report.md" || { status=failure; failed=1; }
+            cp "$dir/report.md" "reports/screens-$app-$variant.md" 2>/dev/null || true
+            kind="$RESULT"
+            [ "$MULTI" = true ] && kind="$kind-$app"
+            [ "$variant" != normal ] && kind="$kind-$variant"
+            publish "$kind" "$status" "$dir/build.log" "$dir/report.md"
+            echo "$app $variant ($of shards): $status"
+          done < <(python3 -c 'import json,os; [print(f"{s[\"app\"]}\t{s[\"variant\"]}\t{s[\"of\"]}") for s in json.loads(os.environ["SCREENS"])]')
+          [ "$WALK" = success ] || { echo "::error::A walk job didn't pass ($WALK)"; failed=1; }
+          exit $failed
+      - name: Keep the joined reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: screens-reports
+          path: reports
+          retention-days: 14
+          if-no-files-found: ignore

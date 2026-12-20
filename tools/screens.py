@@ -55,6 +55,17 @@ walk ended there, so the next run found the next):
   and one on its Recovery self-test page (with a button with no words); the check passes only when those three
   planted problems are each listed as PROBLEM, the walk came back twice, Recovery self-test's last row and the rest
   of Settings were walked, and there was no other problem.
+
+Since the faster checks (20 Dec 2026: one Screens run took two hours, half of it one long Settings walk):
+- PLENTY_SCREENS_SHARD=k/n (1 ≤ k ≤ n): this run walks only its share of Settings' top-level rows, the k-th of each
+  n in Settings' own order, so n emulators walk one screen side by side. Every shard still goes through first open,
+  Join Plenty Connect and the tabs; the PLENTY_SCREENS_ALSO pages are walked in shard 1. A top-level row not in the
+  list Settings showed at the start is walked by shard 1. Each shard writes <out>/rows.txt (every top-level row it
+  saw) and <out>/walked-rows.txt (the ones it walked), and tools/screens-merge.py fails the check unless every row
+  any shard saw was walked by one of them. The self-test runs as one shard.
+- A look at the screen is one adb call (uiautomator's dump straight to adb), and a look taken again with nothing
+  done in between (no tap, swipe, key, setting or wait, and under two seconds later) reuses the last one. The walk's
+  steps are the same; the log's last line says how many looks were taken and reused.
 """
 import os
 import re
@@ -78,6 +89,19 @@ recovered = [0]
 MAX_RECOVERIES = 40
 SELFTEST = os.environ.get("PLENTY_SCREENS_SELFTEST") == "1"
 
+# PLENTY_SCREENS_SHARD=k/n: this run's share of Settings' top-level rows (see the top). SHARD_ORDER is Settings' rows
+# as the walk found them on opening it; the rows seen and walked go to rows.txt and walked-rows.txt.
+_shard = re.fullmatch(r"\s*(\d+)\s*/\s*(\d+)\s*", os.environ.get("PLENTY_SCREENS_SHARD", "") or "1/1")
+SHARD_K, SHARD_N = (int(_shard[1]), int(_shard[2])) if _shard else (0, 0)
+if not 1 <= SHARD_K <= SHARD_N:
+    print(f"PLENTY_SCREENS_SHARD: {os.environ.get('PLENTY_SCREENS_SHARD')!r} isn't k/n with 1 ≤ k ≤ n")
+    sys.exit(2)
+if SELFTEST and SHARD_N != 1:
+    print("PLENTY_SCREENS_SELFTEST: the self-test runs as one shard (PLENTY_SCREENS_SHARD=1/1)")
+    sys.exit(2)
+SHARD_ORDER = []
+shard_seen, shard_walked = [], []
+
 # Never tapped: they would wipe, leave, or send something somewhere (or send the thing out of the list it's in: Price
 # Tracker's Stop watching moved the coffee machine out of Watching, so the walk couldn't open it again, 17 Dec 2026).
 SKIP = re.compile(r"delete|clear|erase|reset|remove|forget|leave|disconnect|sign out|empty|send feedback|"
@@ -90,7 +114,37 @@ TAPPABLE = ("android.widget.Button", "android.widget.CheckBox", "android.widget.
             "android.widget.ToggleButton", "android.widget.ImageButton")
 
 
+# The last look at the screen (dump()), kept only while nothing could have changed it: any adb command that isn't a
+# plain question, and any wait, forgets it. looks = [taken, reused].
+_look = {"root": None, "at": 0.0}
+looks = [0, 0]
+READ_ONLY = re.compile(r"^\s*(dumpsys|getprop|pidof|cat |ls |cmd package resolve-activity|pm list|pm path|"
+                       r"settings get|wm size\s*$|wm density\s*$)")
+
+
+def forget_look():
+    _look["root"] = None
+
+
+_sleep = time.sleep
+
+
+def _wait(seconds):
+    forget_look()
+    _sleep(seconds)
+
+
+# every time.sleep in the walk is a wait for the screen to change, so each one forgets the last look
+time.sleep = _wait
+
+
 def sh(*args, timeout=60):
+    plain_question = len(args) >= 2 and args[0] == ADB and (
+        args[1] == "get-serialno" or
+        (len(args) >= 3 and args[1] == "shell" and READ_ONLY.match(args[2])) or
+        (len(args) >= 3 and args[1] == "exec-out" and args[2] in ("screencap", "uiautomator")))
+    if not plain_question:
+        forget_look()
     try:
         return subprocess.run(args, capture_output=True, text=True, timeout=timeout).stdout
     except subprocess.TimeoutExpired:
@@ -122,6 +176,21 @@ if not PKG:
 
 
 def dump():
+    if _look["root"] is not None and time.monotonic() - _look["at"] < 2.0:
+        looks[1] += 1
+        return _look["root"]
+    looks[0] += 1
+    # one adb call: uiautomator writes the tree straight to adb ("UI hierchary dumped to: /dev/tty" after it)
+    out = sh(ADB, "exec-out", "uiautomator", "dump", "/dev/tty")
+    end = out.rfind("</hierarchy>")
+    if out.lstrip().startswith("<?xml") and end > 0:
+        try:
+            root = ET.fromstring(out[:end + len("</hierarchy>")])
+            _look["root"], _look["at"] = root, time.monotonic()
+            return root
+        except ET.ParseError:
+            pass
+    # the older way, through a file on the device
     for _ in range(3):
         shell("uiautomator dump /sdcard/plenty-screens.xml >/dev/null 2>&1")
         xml = shell("cat /sdcard/plenty-screens.xml")
@@ -699,6 +768,9 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
         done.add((page, name))
         if skipped(name) or name in ("Back", "Search settings"):
             continue
+        if depth == 1 and not shard_owns(name):
+            # another shard's row (PLENTY_SCREENS_SHARD): seen, left for that shard
+            continue
         last[0] = name
         walked.append(f"{mode}: {' › '.join(path + [name])}")
         print(f"walk: {walked[-1]}", flush=True)
@@ -1110,6 +1182,28 @@ def walked_to_the_end(mode, page, done):
         problem(f"{mode}: the walk ended before {page}' last row: never reached {shown}")
 
 
+def shard_owns(name):
+    """Whether this shard walks Settings' top-level row `name` (PLENTY_SCREENS_SHARD): the k-th of each n in
+    SHARD_ORDER, and shard 1 for a row that wasn't there at the start. Every row asked about is noted as seen, and
+    each one owned as walked."""
+    if name not in shard_seen:
+        shard_seen.append(name)
+    if name in SHARD_ORDER:
+        owns = SHARD_ORDER.index(name) % SHARD_N == SHARD_K - 1
+    else:
+        owns = SHARD_K == 1
+    if owns and name not in shard_walked:
+        shard_walked.append(name)
+    return owns
+
+
+def write_shard_lists():
+    for f, rows in (("rows.txt", SHARD_ORDER + [r for r in shard_seen if r not in SHARD_ORDER]),
+                    ("walked-rows.txt", shard_walked)):
+        with open(os.path.join(OUT, f), "w") as fh:
+            fh.write("".join(f"{r}\n" for r in rows))
+
+
 def run(mode):
     report.append(f"\n## {mode}\n")
     current[0] = mode
@@ -1119,7 +1213,7 @@ def run(mode):
     first_open(mode)
     # the extra pages first, while the app is as first open left it: after the walk the sample's own checks (a mode
     # chosen in its Mode picker) left the tablet's main screen with no Settings button to start from
-    if ALSO:
+    if ALSO and SHARD_K == 1:
         for name in ALSO:
             also(mode, name)
         # an app that starts with first open again each time (the sample) goes through it again
@@ -1139,6 +1233,12 @@ def run(mode):
             return
     shot(f"{mode}: Settings")
     page, done = title(dump()), set()
+    if SHARD_N > 1:
+        # Settings' rows in its own order, the same in every shard, so each takes its share; then back to the top
+        SHARD_ORDER[:] = settings_rows()
+        scroll_to_top()
+        note(f"(shard {SHARD_K} of {SHARD_N}: walks {', '.join(SHARD_ORDER[SHARD_K - 1::SHARD_N]) or 'none'} "
+             f"of Settings' {len(SHARD_ORDER)} rows)")
     for attempt in range(4):
         try:
             explore(mode, ["Settings"], 1, done)
@@ -1325,6 +1425,9 @@ def selftest_passed():
 
 
 write_report()
+write_shard_lists()
+print(f"looks at the screen: {looks[0]} taken, {looks[1]} reused; shard {SHARD_K} of {SHARD_N} walked "
+      f"{len(shard_walked)} of the {len(shard_seen)} top-level Settings rows it saw", flush=True)
 print(f"{shot_no[0]} screenshots, {len(problems)} problems: {os.path.join(OUT, 'report.md')}")
 if problems:
     print(f"Every problem found ({len(problems)}, each printed as PROBLEM when found):")
