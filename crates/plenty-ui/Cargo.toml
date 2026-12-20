@@ -10,6 +10,8 @@ authors.workspace = true
 [dependencies]
 plenty-model = { path = "../plenty-model" }
 plenty-crypto = { path = "../plenty-crypto" }
+# the round's kept state, for the honest status line and the join runner's words (no network of its own here)
+plenty-sync = { path = "../plenty-sync", default-features = false }
 serde_json = "1"
 qrcode = { version = "0.15", default-features = false, features = ["std"] }
 # Pictures (photos, screenshots, pass images) read in Rust: PNG, JPEG, WebP and a GIF's first frame, all pure Rust (MIT or Apache-2.0).

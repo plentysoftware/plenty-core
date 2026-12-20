@@ -106,7 +106,7 @@ impl Client {
         let mut theirs: Option<Value> = None;
         let mut since: i64 = get(PULL).and_then(|v| v.parse().ok()).unwrap_or(0);
         for _ in 0..50 {
-            let a = self.call(
+            let a = self.call_sync(
                 "GET",
                 &format!("/api/v1/sync?c={COLL}&since={since}&limit=1000"),
                 None,
@@ -174,7 +174,7 @@ impl Client {
             }
             Step::SendOurs => {
                 let change = json!({ "c": COLL, "id": id, "base": rev, "share": "private", "data": { "kind": "settings", "app": self.app(), "changed": self.clock().now_ms(), "settings": ours_json } });
-                let a = self.call(
+                let a = self.call_sync(
                     "POST",
                     "/api/v1/sync",
                     Some(&json!({ "lastWins": true, "changes": [change] })),

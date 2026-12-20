@@ -142,8 +142,9 @@ impl plenty_sync::family::Door for SampleDoor<'_> {
     fn can_sync_now(&self) -> bool {
         true
     }
-    fn sync(&self, resync: bool) {
+    fn sync(&self, resync: bool) -> plenty_sync::family::Started {
         self.0.log(&format!("door: sync (resync {resync})"));
+        plenty_sync::family::Started::Queued
     }
     fn code(&self, _app: &str) -> Result<Option<String>, String> {
         Ok(None)

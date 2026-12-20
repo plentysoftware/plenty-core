@@ -2250,8 +2250,8 @@ pub fn interval_name(minutes: i64) -> String {
     })
 }
 
-/// The choices for how often to sync.
-pub const INTERVALS: &[i64] = &[15, 30, 60, 360, 720, 1440];
+/// The choices for how often to sync: Core's schedule's (Plenty Core 0.34.0, one list for the family).
+pub const INTERVALS: &[i64] = plenty_sync::schedule::INTERVALS;
 
 /// Join Plenty Connect, opening the one join flow ([`crate::join_start`]; tapped, it's
 /// [`crate::shared::Tapped::Join`]).

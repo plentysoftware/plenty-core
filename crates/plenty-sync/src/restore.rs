@@ -149,7 +149,7 @@ impl Client {
         let mut latest: Vec<Record> = Vec::new();
         let mut since = 0i64;
         for _ in 0..200 {
-            let a = self.call(
+            let a = self.call_sync(
                 "GET",
                 &format!("/api/v1/sync?c={}&since={since}&limit=1000", cols.join(",")),
                 None,

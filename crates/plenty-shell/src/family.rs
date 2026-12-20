@@ -433,6 +433,67 @@ pub fn ask(
         .flatten()
 }
 
+/// Core's own door, made from the app's data for the round (Plenty Core 0.34.0, plan 1.3): every syncing app passes
+/// this as its `door:` hook in [`crate::app_hooks!`], so no app writes its own door again. `None` for an app that
+/// doesn't sync.
+pub fn core_door(phone: &Phone) -> Option<Box<dyn Door + '_>> {
+    let app = crate::sync_job::app(phone)?;
+    let kept = std::sync::Arc::new(phone.without_screen().ok()?);
+    let (for_schedule, for_log) = (kept.clone(), kept);
+    Some(Box::new(plenty_sync::door::CoreDoor::new(
+        app,
+        plenty_sync::door::Around {
+            group: crate::phone::group(phone),
+            device_name: crate::phone::device_name(phone),
+            reschedule: Box::new(move || {
+                let _ = crate::sync_job::ensure(&for_schedule);
+            }),
+            log: std::sync::Arc::new(move |line: &str| for_log.log(line)),
+        },
+    )))
+}
+
+/// Asks the app `pkg` through its door, waiting at most `wait_ms` (a cold app after a reboot can take seconds; the
+/// asker moves on). Off the screen's thread.
+pub fn ask_within(
+    phone: &'static Phone,
+    pkg: &str,
+    method: &str,
+    arg: Option<&str>,
+    extras: Option<&Bundle>,
+    wait_ms: u64,
+) -> Option<Bundle> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (pkg, method) = (pkg.to_string(), method.to_string());
+    let (arg, extras) = (arg.map(str::to_string), extras.cloned());
+    std::thread::spawn(move || {
+        let _ = tx.send(ask(phone, &pkg, &method, arg.as_deref(), extras.as_ref()));
+    });
+    rx.recv_timeout(std::time::Duration::from_millis(wait_ms))
+        .ok()
+        .flatten()
+}
+
+/// The apps to ask for a join code, best first (plan 1.5): every trusted Plenty app here asked for its status at
+/// once, 3 seconds each at most, then the Connect app first and the freshest after. Off the screen's thread.
+pub fn donors(phone: &'static Phone) -> Vec<(String, rules::Status)> {
+    let asks: Vec<_> = others(phone)
+        .into_iter()
+        .map(|p| {
+            let pkg = p.clone();
+            (
+                p,
+                std::thread::spawn(move || ask_within(phone, &pkg, "status", None, None, 3_000)),
+            )
+        })
+        .collect();
+    rules::donors(
+        asks.into_iter()
+            .map(|(p, h)| (p, h.join().ok().flatten()))
+            .collect(),
+    )
+}
+
 /// Another Plenty app on this phone that's joined, to join through ("Welcome back"; the Kotlin `joinedHere`).
 pub fn joined_here(phone: &Phone) -> Option<(String, rules::Status)> {
     rules::joined_here(
@@ -482,6 +543,84 @@ pub fn others(phone: &Phone) -> Vec<String> {
             Ok(out)
         })
         .unwrap_or_default()
+}
+
+/// One Plenty app on this phone, from Core's list and from what Android finds by the family door's sign
+/// ([`installed`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Installed {
+    /// Its package as installed (`.debug` for a debug build).
+    pub package: String,
+    /// Its entry in `family.toml`, or None for a Plenty app newer than this Core's list (found by its sign).
+    pub app: Option<&'static rules::FamilyApp>,
+    /// Its name on the phone ("Plenty Notes").
+    pub label: Option<String>,
+}
+
+/// The packages declaring the family door's sign (`PlentyFamilyDoor`), this app's own included.
+fn signed_doors(phone: &Phone) -> Vec<String> {
+    phone
+        .with("the Plenty apps couldn't be found", |env, c| {
+            let cls = crate::phone::class(env, c, "org.plentysoftware.shell.PlentyFamilyDoor")?;
+            let arr = env
+                .call_static_method(
+                    &cls,
+                    "found",
+                    "(Landroid/content/Context;)[Ljava/lang/String;",
+                    &[JValue::Object(c)],
+                )?
+                .l()?;
+            if arr.is_null() {
+                return Ok(Vec::new());
+            }
+            let arr = JObjectArray::from(arr);
+            let mut out = Vec::new();
+            for i in 0..env.get_array_length(&arr)? {
+                let p = env.get_object_array_element(&arr, i)?;
+                if let Some(p) = string(env, &p) {
+                    out.push(p);
+                }
+            }
+            Ok(out)
+        })
+        .unwrap_or_default()
+}
+
+/// Every Plenty app on this phone that this app trusts (Plenty Core 0.34.0, plan 1.4): the syncing apps and Plenty
+/// Connect from Core's list, plus any Plenty app Android finds by the family door's sign and that is signed with the
+/// family key (or Restock's), so a new app is seen before Core lists it (CONN-05). In Core's list order, then the
+/// others by package. Off the screen's thread.
+pub fn installed(phone: &Phone) -> Vec<Installed> {
+    let mut packages = others(phone);
+    let more: Vec<String> = signed_doors(phone)
+        .into_iter()
+        .filter(|p| !packages.contains(p))
+        .collect();
+    let trusted_more: Vec<String> = phone
+        .with("the Plenty apps couldn't be checked", |env, c| {
+            Ok(more
+                .iter()
+                .filter(|p| trusted(env, c, p))
+                .cloned()
+                .collect())
+        })
+        .unwrap_or_default();
+    packages.extend(trusted_more);
+    let place = |p: &str| {
+        rules::FAMILY
+            .iter()
+            .position(|a| a.package == rules::app_id(p))
+            .unwrap_or(usize::MAX)
+    };
+    packages.sort_by(|a, b| place(a).cmp(&place(b)).then(a.cmp(b)));
+    packages
+        .into_iter()
+        .map(|p| Installed {
+            app: rules::find(&p),
+            label: app_label(phone, &p),
+            package: p,
+        })
+        .collect()
 }
 
 /// Opens another installed app at its start (Plenty Connect's "Open Plenty Notes").

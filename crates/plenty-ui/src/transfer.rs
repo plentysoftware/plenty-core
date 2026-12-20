@@ -149,3 +149,56 @@ mod tests {
         assert_eq!(folder_bytes(&dir.path().join("not there")), 0);
     }
 }
+
+/// "From Plenty Connect" in Bring in (Plenty Core 0.34.0, plan 1.8): each backup copy the server keeps for you, newest
+/// first, as one line ("Old Pixel · 3 days ago · 1.3 MB"); the row's title, its words, and the words when there are
+/// none. The copies stay sealed: the usual password step opens the one chosen. Empty when the server lacks
+/// `backups-person` (then the row is hidden).
+pub fn from_connect_lines(
+    list: &[plenty_sync::files::ServerBackup],
+    now_ms: i64,
+) -> Vec<(String, String)> {
+    list.iter()
+        .map(|b| {
+            let device = if b.this_device || b.device.trim().is_empty() {
+                word("plenty_core_backups_this_device").to_string()
+            } else {
+                b.device.clone()
+            };
+            let when = crate::settings::ago(b.when, now_ms);
+            (
+                b.id.clone(),
+                format!(
+                    "{} · {}",
+                    crate::words::fill("plenty_core_backups_from_connect_row", &[&device, &when]),
+                    size_words(b.size)
+                ),
+            )
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod from_connect_tests {
+    use super::*;
+
+    #[test]
+    fn each_copy_in_one_line() {
+        let list = vec![plenty_sync::files::ServerBackup {
+            id: "b_1".into(),
+            device: "Old Pixel".into(),
+            when: 0,
+            size: 1_260_000,
+            this_device: false,
+        }];
+        let lines = from_connect_lines(&list, 3 * 24 * 60 * 60 * 1000);
+        assert_eq!(
+            lines,
+            vec![(
+                "b_1".to_string(),
+                "Old Pixel · 3 days ago · 1.3 MB".to_string()
+            )]
+        );
+        assert!(from_connect_lines(&[], 0).is_empty());
+    }
+}

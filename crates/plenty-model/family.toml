@@ -13,6 +13,8 @@
 #   door         it answers the family door (content://<package>.plentyconnect)
 #   key          the signing key it's trusted by: "plenty" (the family key) or "restock" (Restock's own); default "plenty"
 #   collections  its collections on the server; filled with the data-kind contract (plan 1.1), empty until then
+#   restore_checked  true once its Household restore check reads its things back on screen (plan 1.7); only then
+#                does "Use Plenty Connect?" promise "everything of yours comes straight down" (plan 1.8); default false
 # Later parts of 0.34.0 add their own keys here (setup_needs and first_use_needs, 3.2; household_seed, 1.7).
 #
 # Plenty Phone, Plenty Messages and Plenty Contacts are the Kotlin apps Plenty Talk replaced; they stay so a phone

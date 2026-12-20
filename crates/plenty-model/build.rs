@@ -15,6 +15,7 @@ struct App {
     door: bool,
     key: Option<String>,
     collections: Vec<String>,
+    restore_checked: bool,
 }
 
 /// A value on the right of `=`.
@@ -114,6 +115,7 @@ fn read(source: &str) -> Result<Vec<App>, String> {
             ("syncs", Value::Bool(b)) => app.syncs = b,
             ("door", Value::Bool(b)) => app.door = b,
             ("collections", Value::List(l)) => app.collections = l,
+            ("restore_checked", Value::Bool(b)) => app.restore_checked = b,
             (other, _) => {
                 return Err(format!(
                     "family.toml line {at}: {other} isn't known here, or has the wrong kind of value (add it to \
@@ -148,10 +150,11 @@ fn write(apps: &[App]) -> Result<String, String> {
         writeln!(
             out,
             "    FamilyApp {{ package: {package:?}, short: {short:?}, slug: {slug:?}, syncs: {}, door: {}, key: {key}, \
-             collections: &[{}] }},",
+             collections: &[{}], restore_checked: {} }},",
             app.syncs,
             app.door,
-            collections.join(", ")
+            collections.join(", "),
+            app.restore_checked
         )
         .map_err(|e| e.to_string())?;
         if app.syncs {

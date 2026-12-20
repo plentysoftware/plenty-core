@@ -1,0 +1,719 @@
+//! The one sync path (Plenty Core 0.34.0, plan 1.1): every round an app runs (after joining, on the schedule, on Sync
+//! now, on Resync, when opened) is [`run`]. An app describes its data once, as a [`SyncApp`], and never talks to
+//! `/api/v1/sync` itself (`Client::call` refuses it).
+//!
+//! A round, in order:
+//! 1. **Takes your things back** from removed or replaced installs of the same person and app (`Client::restore`),
+//!    every [`Kind::Things`] collection the app restores.
+//! 2. **Sends** what's waiting: [`Kind::Things`] always; [`Kind::Single`] and [`Kind::Merged`] only once this
+//!    install's first pull has finished; never [`Kind::Local`]; never a collection whose restore failed.
+//! 3. **Fetches** what's new, applying each record by its kind: a `Single` record's first pull lets the server's copy
+//!    win (or the app's merge); a `Merged` set is merged by item id, never replaced whole.
+//! 4. After the first pull, sends what `Single` and `Merged` collections still have waiting.
+//!
+//! **A failed restore** never stops the pull: the person sees what's on the server, the collections being restored
+//! hold their sends (nothing goes up under the wrong ids), other collections sync, the status says why in words,
+//! and the next round tries again.
+//!
+//! The kept state ([`crate::state::SyncState`]) is written at the start and end of every round; it is what every
+//! screen, the background job and the family door read.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use plenty_model::record::Record;
+use plenty_model::source::{Pending, RestoreApp, SyncSource};
+
+use crate::client::Client;
+use crate::engine::{Engine, Report};
+use crate::error::SyncError;
+use crate::kinds::{in_order, merge_sets, Collection, Kind};
+use crate::restore::Restored;
+use crate::state::{Counts, SyncState};
+
+/// An app's data, described once for the round.
+pub trait SyncApp: Send + Sync + 'static {
+    /// Every collection the app syncs (and the ones that stay here), each with its kind.
+    fn collections(&self) -> Vec<Collection>;
+    /// Where its records live (`plenty_store::Store` for store apps).
+    fn source(&self) -> &dyn SyncSource;
+    /// Its restore for this install, made fresh each round (the install's prefix changes when it joins again):
+    /// `plenty_store::StoreRestore::new(&store, &prefix, &collections)` for store apps.
+    fn restore(&self) -> Box<dyn RestoreApp + '_>;
+    /// Its Plenty Connect client.
+    fn client(&self) -> &Client;
+    /// The app's own folder, where Core keeps the sync state (`plenty-sync-state.json`).
+    fn dir(&self) -> PathBuf;
+    /// App-only steps before sending (Calendar's bridge, Notes' shared folders). Default: none.
+    fn before_push(&self) -> Result<(), SyncError> {
+        Ok(())
+    }
+    /// App-only steps after fetching. Default: none.
+    fn after_pull(&self, _report: &Report) -> Result<(), SyncError> {
+        Ok(())
+    }
+    /// Whether records made before joining still carry this phone's old ids (`plenty_store::rekey::due`): then the
+    /// first pull comes down before anything is sent, and [`SyncApp::rekey`] renames them.
+    fn rekey_due(&self) -> bool {
+        false
+    }
+    /// Renames records made before joining (`plenty_store::rekey::on_join`); Err: what went wrong, in words.
+    fn rekey(&self) -> Result<(), String> {
+        Ok(())
+    }
+    /// Pair once for the whole phone: this app's pairings, for the family door. None for an app without
+    /// phone-to-phone sync.
+    fn pairings(&self) -> Vec<crate::family::Pairing> {
+        Vec::new()
+    }
+    /// Removes a pairing another Plenty app unpaired everywhere; true when there was one.
+    fn unpair(&self, _id: &str) -> bool {
+        false
+    }
+    /// The app left the server (from its own Settings or another app through the door): forget anything it keeps
+    /// about it. Default: nothing (Core's own state is cleared by the leave).
+    fn left(&self) {}
+}
+
+/// Why a round runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Why {
+    /// Straight after joining (the join runner).
+    Joined,
+    /// The background repeat.
+    Scheduled,
+    /// Sync now (Settings, the door).
+    SyncNow,
+    /// Fetch everything again and send everything waiting.
+    Resync,
+    /// The app was opened.
+    Opened,
+}
+
+impl Why {
+    /// As the log says it.
+    pub fn word(self) -> &'static str {
+        match self {
+            Why::Joined => "joined",
+            Why::Scheduled => "scheduled",
+            Why::SyncNow => "sync-now",
+            Why::Resync => "resync",
+            Why::Opened => "opened",
+        }
+    }
+}
+
+/// What a round did.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Outcome {
+    /// Sent, deleted, received, failed, and the refused records' problems.
+    pub report: Report,
+    /// Taken back from old installs.
+    pub restored: Restored,
+    /// Bringing things back didn't work, in words; the collections being restored held their sends.
+    pub restore_problem: Option<String>,
+    /// This install's first pull has finished.
+    pub first_pull_done: bool,
+}
+
+impl Outcome {
+    /// As the kept counts.
+    pub fn counts(&self) -> Counts {
+        Counts {
+            sent: self.report.sent,
+            deleted: self.report.deleted,
+            received: self.report.received,
+            failed: self.report.failed,
+            restored: self.restored.restored,
+            restore_failed: self.restored.failed,
+        }
+    }
+}
+
+/// Words for a restore that didn't work yet.
+fn restore_words(why: &str) -> String {
+    format!("Couldn't bring back your things from your old phone: {why} Trying again next sync.")
+}
+
+/// Runs one round for `app`. Err when it couldn't run at all (not joined, the server couldn't be reached, another
+/// round running): the kept state then says why, in words, and when it was tried.
+pub fn run(app: &dyn SyncApp, why: Why) -> Result<Outcome, SyncError> {
+    let Some(running) = claim(app) else {
+        return Err(SyncError::new("busy", "A sync is running already."));
+    };
+    run_claimed(app, why, running)
+}
+
+/// Claims the next round for `app` and marks the kept state syncing, or None when a round runs already. The door's
+/// Sync now claims first, so its answer comes only once "Syncing…" is true, then runs the round on a thread
+/// ([`run_claimed`]).
+pub fn claim(app: &dyn SyncApp) -> Option<crate::state::Running> {
+    let dir = app.dir();
+    let running = crate::state::begin(&dir)?;
+    let start = app.client().clock().now_ms();
+    SyncState::update(&dir, |s| {
+        s.syncing = true;
+        s.since = start;
+        s.last_try = start;
+    });
+    Some(running)
+}
+
+/// Runs the round claimed with [`claim`]; the claim ends with it.
+pub fn run_claimed(
+    app: &dyn SyncApp,
+    why: Why,
+    running: crate::state::Running,
+) -> Result<Outcome, SyncError> {
+    let dir = app.dir();
+    let clock = app.client().clock();
+    let result = round(app, why);
+    let end = clock.now_ms();
+    let device = app.client().device_id();
+    let state = SyncState::update(&dir, |s| {
+        s.syncing = false;
+        match &result {
+            Ok(out) => {
+                s.last_ok = end;
+                s.problem = None;
+                s.last = Some(out.counts());
+                s.refused = out.report.problems.iter().map(|p| p.words()).collect();
+                s.restore_problem.clone_from(&out.restore_problem);
+                if out.first_pull_done {
+                    s.first_pull_for.clone_from(&device);
+                }
+            }
+            Err(e) => {
+                s.problem = Some(e.message.clone());
+            }
+        }
+        s.removed = matches!(&result, Err(e) if e.code == "removed" || e.code == "replaced");
+    });
+    drop(running);
+    crate::state::changed(&dir, &state);
+    result
+}
+
+/// Whether this install has joined but its first pull never finished (the app was swiped away while it joined, or
+/// the phone lost its signal): the app runs a round when it next opens, and its screen shows it coming down.
+pub fn first_pull_due(app: &dyn SyncApp) -> bool {
+    let c = app.client();
+    c.is_joined() && !SyncState::read(&app.dir()).first_pull_done(c.device_id().as_deref())
+}
+
+fn round(app: &dyn SyncApp, why: Why) -> Result<Outcome, SyncError> {
+    let client = app.client();
+    if !client.is_joined() {
+        return Err(SyncError::not_joined());
+    }
+    let all = app.collections();
+    let names = in_order(&all);
+    let kind_of = |c: &str| {
+        all.iter()
+            .find(|x| x.name == c)
+            .map(|x| x.kind)
+            .unwrap_or(Kind::Things)
+    };
+    let engine = Engine::new(client, app.source());
+    if why == Why::Resync {
+        engine.reset_pull(&names)?;
+    }
+    if matches!(why, Why::Opened | Why::Resync) {
+        // fresh "take back from" sources and names; a round goes on without them
+        let _ = client.hello();
+    }
+    let mut out = Outcome::default();
+
+    // 1. your things back from old installs
+    let mut held: Vec<String> = Vec::new();
+    {
+        let restore = app.restore();
+        let restoring: Vec<String> = restore
+            .restore_collections()
+            .into_iter()
+            .filter(|c| kind_of(c).restores() && names.contains(c))
+            .collect();
+        match client.restore(restore.as_ref()) {
+            Ok(r) => {
+                out.restored = r;
+                if r.failed > 0 {
+                    out.restore_problem = Some(restore_words(&format!(
+                        "{} {} couldn't come back yet.",
+                        r.failed,
+                        if r.failed == 1 { "thing" } else { "things" }
+                    )));
+                }
+            }
+            // the server can't be reached: nothing else can run either
+            Err(e) if e.code == "unreachable" || e.code == "removed" || e.code == "replaced" => {
+                return Err(e)
+            }
+            Err(e) => {
+                out.restore_problem = Some(restore_words(&e.message));
+                held = restoring;
+            }
+        }
+    }
+
+    // 2. records made before joining get their ids first
+    engine.ready(app.rekey_due(), || app.rekey())?;
+    app.before_push()?;
+
+    let device = client.device_id();
+    let first_done = SyncState::read(&app.dir()).first_pull_done(device.as_deref());
+    // Things go before the pull; Single after this install's first pull; Merged only after each pull, merged
+    let sends_before_pull = |c: &str| match kind_of(c) {
+        Kind::Things => true,
+        Kind::Single { .. } => first_done,
+        Kind::Merged { .. } | Kind::Local => false,
+    };
+    let now_list: Vec<String> = names
+        .iter()
+        .filter(|c| !held.contains(*c) && sends_before_pull(c.as_str()))
+        .cloned()
+        .collect();
+    engine.push_these(&now_list, &mut out.report)?;
+
+    // 3. what's new, each by its kind
+    let source = app.source();
+    let mut mine: BTreeMap<(String, String), Pending> = BTreeMap::new();
+    for c in &names {
+        if matches!(kind_of(c), Kind::Single { .. } | Kind::Merged { .. }) {
+            for p in source.pending(c).map_err(SyncError::store)? {
+                mine.insert((p.change.c.clone(), p.change.id.clone()), p);
+            }
+        }
+    }
+    let mut again: Vec<Pending> = Vec::new();
+    engine.pull_these(&names, &mut out.report, &mut |r: &Record| {
+        let waiting = mine.get(&(r.c.clone(), r.id.clone()));
+        let theirs_wins =
+            |data: serde_json::Value| -> Result<Option<serde_json::Value>, SyncError> {
+                let mut taken = r.clone();
+                taken.data = data.clone();
+                source.take(&taken).map_err(SyncError::store)?;
+                Ok((data != r.data).then_some(data))
+            };
+        let send_back = match (kind_of(&r.c), waiting) {
+            (Kind::Local, _) => None,
+            (Kind::Single { merge }, Some(p)) if !first_done => {
+                let merged = match (merge, &p.change.data) {
+                    (Some(m), Some(my)) => m(my, &r.data),
+                    _ => r.data.clone(),
+                };
+                theirs_wins(merged)?
+            }
+            (Kind::Merged { item_id }, Some(p)) if !r.deleted => {
+                let my = p.change.data.clone().unwrap_or(serde_json::Value::Null);
+                theirs_wins(merge_sets(&my, &r.data, item_id))?
+            }
+            _ => {
+                source.apply(r).map_err(SyncError::store)?;
+                None
+            }
+        };
+        if let Some(data) = send_back {
+            let mut change =
+                waiting
+                    .map(|p| p.change.clone())
+                    .unwrap_or_else(|| plenty_model::record::Change {
+                        c: r.c.clone(),
+                        id: r.id.clone(),
+                        base: None,
+                        share: None,
+                        deleted: false,
+                        data: None,
+                        owner: None,
+                        other: serde_json::Map::new(),
+                    });
+            change.base = Some(r.rev);
+            change.data = Some(data);
+            change.deleted = false;
+            again.push(Pending { change, mark: 0 });
+        }
+        Ok(())
+    })?;
+    if !again.is_empty() {
+        let prefix = client.prefix().ok_or_else(SyncError::not_joined)?;
+        engine.send_all(&again, &prefix, &mut out.report)?;
+    }
+    out.first_pull_done = true;
+
+    // 4. after the pull, what Single (after the first pull) and Merged collections still have waiting goes up
+    let later: Vec<String> = names
+        .iter()
+        .filter(|c| {
+            !held.contains(*c)
+                && !now_list.contains(*c)
+                && matches!(
+                    kind_of(c.as_str()),
+                    Kind::Single { .. } | Kind::Merged { .. }
+                )
+        })
+        .cloned()
+        .collect();
+    engine.push_these(&later, &mut out.report)?;
+    app.after_pull(&out.report)?;
+    Ok(out)
+}
+
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic
+)]
+mod tests {
+    use super::*;
+    use crate::fake::{client, FakeServer, MemSource, TestClock};
+    use serde_json::json;
+    use std::sync::Arc;
+
+    struct App {
+        client: Client,
+        source: MemSource,
+        cols: Vec<Collection>,
+        dir: tempfile::TempDir,
+    }
+
+    impl SyncApp for App {
+        fn collections(&self) -> Vec<Collection> {
+            self.cols.clone()
+        }
+        fn source(&self) -> &dyn SyncSource {
+            &self.source
+        }
+        fn restore(&self) -> Box<dyn RestoreApp + '_> {
+            Box::new(
+                self.source
+                    .restore_for(&self.client.prefix().unwrap_or_default()),
+            )
+        }
+        fn client(&self) -> &Client {
+            &self.client
+        }
+        fn dir(&self) -> PathBuf {
+            self.dir.path().to_path_buf()
+        }
+    }
+
+    fn app(server: &Arc<FakeServer>, phone: &str, cols: Vec<Collection>) -> App {
+        let names: Vec<&str> = cols
+            .iter()
+            .filter(|c| c.kind.syncs())
+            .map(|c| c.name)
+            .collect();
+        App {
+            client: client(server, "notes", phone, Arc::new(TestClock::default())),
+            source: MemSource::new(&names),
+            cols,
+            dir: tempfile::tempdir().unwrap(),
+        }
+    }
+
+    fn joined(server: &Arc<FakeServer>, phone: &str, cols: Vec<Collection>) -> App {
+        let a = app(server, phone, cols);
+        a.client.join(&server.invite(), "Pixel 9a", None).unwrap();
+        a.client.hello().unwrap();
+        a
+    }
+
+    fn notes() -> Vec<Collection> {
+        vec![Collection::things("notes")]
+    }
+
+    #[test]
+    fn things_come_back_on_a_fresh_install_under_its_own_name() {
+        let server = FakeServer::new("Declan");
+        let old = joined(&server, "pixel", notes());
+        let p = old.client.prefix().unwrap();
+        old.source.put(
+            "notes",
+            &format!("{p}1"),
+            json!({"title": "From your old phone"}),
+        );
+        old.source
+            .put("notes", &format!("{p}2"), json!({"title": "Shopping"}));
+        let o = run(&old, Why::SyncNow).unwrap();
+        assert_eq!(o.report.sent, 2);
+        // the app is removed on the server and installed again
+        server.remove(&old.client.device_id().unwrap(), false);
+        let new = joined(&server, "pixel", notes());
+        let o = run(&new, Why::Joined).unwrap();
+        assert_eq!(o.restored.restored, 2, "{o:?}");
+        let q = new.client.prefix().unwrap();
+        let mut titles: Vec<String> = new
+            .source
+            .all("notes")
+            .into_iter()
+            .filter(|(id, _)| id.starts_with(&q))
+            .map(|(_, d)| d["title"].as_str().unwrap().to_string())
+            .collect();
+        titles.sort();
+        assert_eq!(titles, ["From your old phone", "Shopping"]);
+        // and they're this install's on the server now
+        assert!(server
+            .records("notes")
+            .iter()
+            .all(|(id, _)| id.starts_with(&q)));
+        let s = SyncState::read(new.dir.path());
+        assert_eq!(s.last.unwrap().brought_down(), 2 + o.report.received);
+        assert!(s.problem.is_none() && !s.syncing);
+    }
+
+    #[test]
+    fn another_live_installs_things_are_applied_and_editable() {
+        // Notes' case: two phones of one person stay in step
+        let server = FakeServer::new("Declan");
+        let a = joined(&server, "pixel", notes());
+        let b = joined(&server, "tablet", notes());
+        let pa = a.client.prefix().unwrap();
+        a.source
+            .put("notes", &format!("{pa}1"), json!({"title": "Bins"}));
+        run(&a, Why::SyncNow).unwrap();
+        run(&b, Why::SyncNow).unwrap();
+        assert_eq!(
+            b.source.get("notes", &format!("{pa}1")).unwrap()["title"],
+            "Bins"
+        );
+        // b edits it, a sees the edit
+        b.source.put(
+            "notes",
+            &format!("{pa}1"),
+            json!({"title": "Bins on Tuesday"}),
+        );
+        run(&b, Why::SyncNow).unwrap();
+        run(&a, Why::SyncNow).unwrap();
+        assert_eq!(
+            a.source.get("notes", &format!("{pa}1")).unwrap()["title"],
+            "Bins on Tuesday"
+        );
+    }
+
+    #[test]
+    fn a_single_record_never_goes_up_over_the_servers_before_the_first_pull() {
+        // Weather's case: the server keeps three places; a new phone adds one before its first pull
+        let server = FakeServer::new("Declan");
+        server.put(
+            "weather",
+            "p_1.places",
+            json!({"places": [{"id": "syd"}, {"id": "mel"}, {"id": "bne"}]}),
+        );
+        let cols = vec![Collection::single("weather")];
+        let a = joined(&server, "pixel", cols);
+        a.source
+            .put("weather", "p_1.places", json!({"places": [{"id": "drw"}]}));
+        let o = run(&a, Why::Joined).unwrap();
+        assert!(o.first_pull_done);
+        // the server's copy won on the phone, and the server still has its three
+        assert_eq!(
+            a.source.get("weather", "p_1.places").unwrap()["places"]
+                .as_array()
+                .unwrap()
+                .len(),
+            3
+        );
+        assert_eq!(
+            server.records("weather")[0].1["places"]
+                .as_array()
+                .unwrap()
+                .len(),
+            3
+        );
+        // after the first pull, a change goes up as usual
+        a.source
+            .put("weather", "p_1.places", json!({"places": [{"id": "syd"}]}));
+        run(&a, Why::SyncNow).unwrap();
+        assert_eq!(
+            server.records("weather")[0].1["places"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+    }
+
+    #[test]
+    fn a_single_record_new_here_goes_up_after_the_first_pull() {
+        let server = FakeServer::new("Declan");
+        let a = joined(&server, "pixel", vec![Collection::single("settings")]);
+        a.source
+            .put("settings", "p_1.copy", json!({"theme": "dark"}));
+        let o = run(&a, Why::Joined).unwrap();
+        assert_eq!(o.report.sent, 1);
+        assert_eq!(server.records("settings").len(), 1);
+    }
+
+    #[test]
+    fn merged_sets_merge_by_id_and_a_delete_survives() {
+        let server = FakeServer::new("Declan");
+        server.put(
+            "plan",
+            "p_1.plan",
+            json!({"items": [{"id": "mon"}, {"id": "tue", "deleted": true}]}),
+        );
+        let a = joined(&server, "pixel", vec![Collection::merged("plan", "id")]);
+        a.source.put(
+            "plan",
+            "p_1.plan",
+            json!({"items": [{"id": "tue"}, {"id": "wed"}]}),
+        );
+        run(&a, Why::Joined).unwrap();
+        let kept = &server.records("plan")[0].1;
+        let items = kept["items"].as_array().unwrap();
+        assert_eq!(items.len(), 3, "{kept}");
+        let tue = items.iter().find(|i| i["id"] == "tue").unwrap();
+        assert_eq!(tue["deleted"], true);
+        assert_eq!(a.source.get("plan", "p_1.plan").unwrap(), *kept);
+    }
+
+    #[test]
+    fn local_collections_never_leave() {
+        let server = FakeServer::new("Declan");
+        let a = joined(
+            &server,
+            "pixel",
+            vec![Collection::things("notes"), Collection::local("sounds")],
+        );
+        a.source.put("sounds", "x", json!({"file": "bell"}));
+        run(&a, Why::SyncNow).unwrap();
+        assert!(server.records("sounds").is_empty());
+        assert_eq!(a.source.waiting("sounds"), 1);
+    }
+
+    #[test]
+    fn refused_records_are_reported_in_words_and_never_synced_quietly() {
+        let server = FakeServer::new("Declan");
+        server
+            .refuse_big
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        let a = joined(&server, "pixel", notes());
+        let p = a.client.prefix().unwrap();
+        a.source.put(
+            "notes",
+            &format!("{p}1"),
+            json!({"title": "Huge", "tooBig": true}),
+        );
+        let o = run(&a, Why::SyncNow).unwrap();
+        assert_eq!(o.report.failed, 1);
+        let s = SyncState::read(a.dir.path());
+        assert_eq!(s.refused.len(), 1);
+        assert!(s.refused[0].contains("too big"), "{:?}", s.refused);
+        assert_eq!(
+            a.source.waiting("notes"),
+            1,
+            "still waiting, for the next round"
+        );
+    }
+
+    #[test]
+    fn a_server_that_cant_be_reached_is_said_with_its_address() {
+        let server = FakeServer::new("Declan");
+        let a = joined(&server, "pixel", notes());
+        server.down.store(true, std::sync::atomic::Ordering::SeqCst);
+        let e = run(&a, Why::Scheduled).unwrap_err();
+        assert_eq!(e.code, "unreachable");
+        let s = SyncState::read(a.dir.path());
+        assert!(!s.syncing);
+        assert!(s.problem.unwrap().contains("192.168.1.2:8787"));
+        assert!(s.last_try >= s.last_ok);
+    }
+
+    #[test]
+    fn not_joined_says_so_and_one_round_at_a_time() {
+        let server = FakeServer::new("Declan");
+        let a = app(&server, "pixel", notes());
+        assert_eq!(run(&a, Why::SyncNow).unwrap_err().code, "not-joined");
+        let a = joined(&server, "pixel", notes());
+        let held = crate::state::begin(a.dir.path()).unwrap();
+        assert_eq!(run(&a, Why::SyncNow).unwrap_err().code, "busy");
+        drop(held);
+        assert!(run(&a, Why::SyncNow).is_ok());
+    }
+
+    #[test]
+    fn the_sync_paths_are_refused_outside_the_round() {
+        let server = FakeServer::new("Declan");
+        let a = joined(&server, "pixel", notes());
+        for (m, p) in [
+            ("POST", "/api/v1/sync"),
+            ("GET", "/api/v1/sync?c=notes&since=0"),
+            ("GET", "/api/v1/changes"),
+        ] {
+            assert_eq!(
+                a.client.call(m, p, None).unwrap_err().code,
+                "use-round",
+                "{p}"
+            );
+        }
+        assert!(a
+            .client
+            .call("GET", "/api/v1/hello?app=notes", None)
+            .is_ok());
+    }
+
+    #[test]
+    fn a_removed_phone_hears_removed() {
+        let server = FakeServer::new("Declan");
+        let a = joined(&server, "pixel", notes());
+        server.remove(&a.client.device_id().unwrap(), true);
+        let e = run(&a, Why::Scheduled).unwrap_err();
+        assert_eq!(e.code, "removed");
+    }
+
+    struct Failing;
+    impl RestoreApp for Failing {
+        fn restore_collections(&self) -> Vec<String> {
+            vec!["notes".into()]
+        }
+        fn is_here(&self, _r: &Record, _l: &str) -> bool {
+            false
+        }
+        fn restore(&self, _r: &Record) -> Option<String> {
+            None
+        }
+        fn moved(&self, _c: &str, _id: &str, _rev: i64) {}
+        fn discard(&self, _r: &Record, _l: &str) {}
+    }
+
+    #[test]
+    fn a_failed_restore_is_said_and_tried_again_while_the_pull_runs() {
+        let server = FakeServer::new("Declan");
+        let old = joined(&server, "pixel", notes());
+        let p = old.client.prefix().unwrap();
+        old.source
+            .put("notes", &format!("{p}1"), json!({"title": "Old"}));
+        run(&old, Why::SyncNow).unwrap();
+        server.remove(&old.client.device_id().unwrap(), false);
+
+        struct Broken(App);
+        impl SyncApp for Broken {
+            fn collections(&self) -> Vec<Collection> {
+                self.0.collections()
+            }
+            fn source(&self) -> &dyn SyncSource {
+                &self.0.source
+            }
+            fn restore(&self) -> Box<dyn RestoreApp + '_> {
+                Box::new(Failing)
+            }
+            fn client(&self) -> &Client {
+                &self.0.client
+            }
+            fn dir(&self) -> PathBuf {
+                self.0.dir()
+            }
+        }
+        let new = Broken(joined(&server, "pixel", notes()));
+        let o = run(&new, Why::Joined).unwrap();
+        assert_eq!(o.restored.failed, 1);
+        let s = SyncState::read(new.0.dir.path());
+        assert!(s
+            .restore_problem
+            .unwrap()
+            .contains("Trying again next sync"));
+        // the pull still ran: the old phone's note is on screen
+        assert_eq!(new.0.source.all("notes").len(), 1);
+    }
+}

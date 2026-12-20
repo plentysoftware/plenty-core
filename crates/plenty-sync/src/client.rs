@@ -80,6 +80,8 @@ pub(crate) mod keys {
     pub const REJOIN: &str = "connect.rejoin";
     pub const NO_BOX: &str = "connect.no_box";
     pub const SIGNS_V2: &str = "connect.signs_v2";
+    /// The features the server's last hello listed (Plenty Core 0.34.0; not a Kotlin key, so not in ALL).
+    pub const FEATURES: &str = "connect.features";
     pub const ALL: &[&str] = &[
         SERVER,
         DEVICE,
@@ -191,6 +193,120 @@ fn signs_v2(v: &Option<Vec<i64>>) -> bool {
     v.as_ref().is_some_and(|l| l.contains(&2))
 }
 
+/// Whether `path` is one of the sync paths only the round may use.
+pub(crate) fn is_sync_path(path: &str) -> bool {
+    let bare = path.split('?').next().unwrap_or(path).trim_end_matches('/');
+    bare == "/api/v1/sync" || bare == "/api/v1/changes"
+}
+
+/// An address as the person reads it: the host and port, without `http://` and the path ("192.168.1.20:8787").
+pub fn shown_address(url: &str) -> String {
+    let rest = url.split_once("://").map(|(_, r)| r).unwrap_or(url);
+    rest.split(['/', '?', '#'])
+        .next()
+        .unwrap_or(rest)
+        .to_string()
+}
+
+/// Whether an address is this phone itself (`127.0.0.1`, `localhost`, `::1`): a server there is never the household's
+/// (a test address left on the phone; the 9a's Plenty Connect, 20 Dec).
+pub fn is_this_phone(url: &str) -> bool {
+    let shown = shown_address(url).to_ascii_lowercase();
+    let host = if let Some(inner) = shown.strip_prefix('[') {
+        inner.split(']').next().unwrap_or("").to_string()
+    } else {
+        match shown.rsplit_once(':') {
+            Some((h, _)) => h.to_string(),
+            None => shown.clone(),
+        }
+    };
+    host == "localhost" || host.starts_with("127.") || host == "::1" || host == "0.0.0.0"
+}
+
+/// Whether leaving goes ahead on the phone after this error: the server couldn't be reached, no longer knows this
+/// phone, or this phone must join again anyway.
+pub(crate) fn leaves_anyway(e: &SyncError) -> bool {
+    e.status == 0
+        || matches!(
+            e.code.as_str(),
+            "removed" | "replaced" | "auth" | "rejoin" | "unreachable"
+        )
+}
+
+/// One app's last sync as the server saw it (hello's `you.apps[]` with the `sync-report` feature, Plenty Connect
+/// 0.35.0): the Connect app draws every app's line from these without waking each app's door (CONN-07).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppReport {
+    /// The app's short name (`notes`).
+    pub app: String,
+    /// When it last synced (ms; 0 never).
+    pub synced: i64,
+    /// Records in its last fetch.
+    pub got: i64,
+    /// Records in its last send.
+    pub sent: i64,
+    /// Records the server refused in its last send.
+    pub refused: i64,
+}
+
+/// The features a hello answer lists (`sync-report`, `backups-person`…).
+pub fn features(hello: &Value) -> Vec<String> {
+    hello
+        .get("features")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Every app's report in a hello answer; empty when the server doesn't have `sync-report` (then the Connect app asks
+/// each app's door, as before).
+///
+/// ```
+/// let h = serde_json::json!({"features": ["sync-report"], "you": {"apps": [{"app": "notes", "synced": 5, "got": 14, "sent": 1, "refused": 0}]}});
+/// let r = plenty_sync::client::app_reports(&h);
+/// assert_eq!((r[0].app.as_str(), r[0].got), ("notes", 14));
+/// assert!(plenty_sync::client::app_reports(&serde_json::json!({"you": {"apps": [{"app": "notes"}]}})).is_empty());
+/// ```
+pub fn app_reports(hello: &Value) -> Vec<AppReport> {
+    if !features(hello).iter().any(|f| f == "sync-report") {
+        return Vec::new();
+    }
+    let n = |v: &Value, k: &str| v.get(k).and_then(Value::as_i64).unwrap_or(0);
+    hello
+        .get("you")
+        .and_then(|y| y.get("apps"))
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| {
+                    Some(AppReport {
+                        app: s(x, "app")?,
+                        synced: n(x, "synced"),
+                        got: n(x, "got"),
+                        sent: n(x, "sent"),
+                        refused: n(x, "refused"),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// What leaving did ([`Client::leave_server`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Left {
+    /// The server was told. When it couldn't be reached, this phone left anyway and the server still lists it until
+    /// it's removed on the web page.
+    pub told: bool,
+    /// When the server deletes your data (ms), when it was told to and said.
+    pub delete_at: Option<i64>,
+}
+
 impl Client {
     /// A client for `info`'s app, signing with `key`, keeping its details in `ledger`.
     pub fn new(
@@ -262,6 +378,7 @@ impl Client {
         for key in k::ALL {
             self.ledger.remove(key).map_err(SyncError::store)?;
         }
+        self.ledger.remove(k::FEATURES).map_err(SyncError::store)?;
         Ok(())
     }
 
@@ -564,12 +681,20 @@ impl Client {
         }
     }
 
-    fn unreachable(&self) -> SyncError {
-        if self.away().is_none() {
-            SyncError::new("unreachable", "Can't reach the server. Plenty Connect only works at home until an away-from-home address is set on its web page.")
+    /// Can't reach the server, naming every address tried (the 9a, 20 Dec: "Can't reach the server" hid that the
+    /// phone was trying 127.0.0.1:8787, itself).
+    fn unreachable(&self, tried: &[String]) -> SyncError {
+        let shown: Vec<String> = tried.iter().map(|a| shown_address(a.as_str())).collect();
+        let at = shown.join(" or ");
+        let mut words = if self.away().is_none() {
+            format!("Can't reach the server at {at}. Plenty Connect only works at home until an away-from-home address is set on its web page.")
         } else {
-            SyncError::new("unreachable", "Can't reach the server at home or away. Check you have signal, and that the server is running.")
+            format!("Can't reach the server at {at}. Check you have signal, and that the server is running.")
+        };
+        if tried.iter().any(|a| is_this_phone(a)) {
+            words.push_str(" That address is this phone itself, not your server: join again with a QR code from your server's web page.");
         }
+        SyncError::new("unreachable", words)
     }
 
     /// One try at one address.
@@ -752,11 +877,11 @@ impl Client {
                 }
                 Err(Attempt::Answer(e)) => return Err(e),
                 // a stream can't be read twice: one address only
-                Err(Attempt::Net) if streaming => return Err(self.unreachable()),
+                Err(Attempt::Net) if streaming => return Err(self.unreachable(&addresses[..=i])),
                 Err(Attempt::Net) => {}
             }
         }
-        Err(self.unreachable())
+        Err(self.unreachable(addresses))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -958,11 +1083,38 @@ impl Client {
                 .map(Value::to_string)
                 .or_else(|| self.get(k::RESTORE)),
         )?;
+        self.put(k::FEATURES, &features(&o).join(","))?;
         Ok(o)
     }
 
-    /// A signed, encrypted call with a JSON body; the answer's JSON.
+    /// Whether the server's last hello listed `feature` (`backups-person`, `sync-report`), without asking it again
+    /// (`Client::has_feature` asks now).
+    pub fn heard_feature(&self, feature: &str) -> bool {
+        self.get(k::FEATURES)
+            .is_some_and(|f| f.split(',').any(|x| x == feature))
+    }
+
+    /// A signed, encrypted call with a JSON body; the answer's JSON. The sync paths (`/api/v1/sync`,
+    /// `/api/v1/changes`) are refused with `use-round` (Plenty Core 0.34.0): an app's records go up and down only
+    /// through [`crate::round::run`], so every app restores, holds and reports the same way.
     pub fn call(&self, method: &str, path: &str, body: Option<&Value>) -> Result<Value, SyncError> {
+        if is_sync_path(path) {
+            return Err(SyncError::new(
+                "use-round",
+                "An app's records sync only through Plenty Core's round (plenty_sync::round::run).",
+            ));
+        }
+        self.call_sync(method, path, body)
+    }
+
+    /// The same for the sync paths too: for the round and Core's own pieces only. Tests (and the `testkit` feature)
+    /// reach it as [`Client::call_unchecked`].
+    pub(crate) fn call_sync(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<&Value>,
+    ) -> Result<Value, SyncError> {
         if !self.is_joined() {
             return Err(SyncError::not_joined());
         }
@@ -979,6 +1131,17 @@ impl Client {
             self.put_opt(k::AWAY, s(a, "away").or_else(|| self.away()))?;
         }
         Ok(answer)
+    }
+
+    /// [`Client::call`] without the sync paths' refusal, for tests that talk to a server directly.
+    #[cfg(any(test, feature = "testkit"))]
+    pub fn call_unchecked(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<&Value>,
+    ) -> Result<Value, SyncError> {
+        self.call_sync(method, path, body)
     }
 
     /// Raw bytes up (a picture, a backup file), through the encrypted link; the answer's JSON.
@@ -1061,15 +1224,29 @@ impl Client {
     }
 
     /// Leaves the server altogether (every phone of yours, off the household). With `delete_data`, your data goes in
-    /// 30 days. Fails if the server can't be told, and then nothing changes. Returns when the data will go (ms).
-    pub fn leave_server(&self, delete_data: bool) -> Result<Option<i64>, SyncError> {
+    /// 30 days. Leaving always works on the phone (Plenty Core 0.34.0; the 9a, 20 Dec: Leave did nothing while the
+    /// server couldn't be reached): when the server can't be reached, or no longer knows this phone, this phone
+    /// forgets it anyway and [`Left::told`] is false, so the app can say the server wasn't told. Only a server that
+    /// answers and says no (its own words) keeps the phone joined.
+    pub fn leave_server(&self, delete_data: bool) -> Result<Left, SyncError> {
         let out = self.call(
             "POST",
             "/api/v1/leave",
             Some(&json!({ "everywhere": true, "deleteData": delete_data })),
-        )?;
+        );
+        let left = match out {
+            Ok(o) => Left {
+                told: true,
+                delete_at: o.get("deleteAt").and_then(Value::as_i64),
+            },
+            Err(e) if leaves_anyway(&e) => Left {
+                told: false,
+                delete_at: None,
+            },
+            Err(e) => return Err(e),
+        };
         self.clear()?;
         self.key.forget();
-        Ok(out.get("deleteAt").and_then(Value::as_i64))
+        Ok(left)
     }
 }

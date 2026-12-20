@@ -11,14 +11,20 @@
 pub mod budget;
 pub mod calendar_bridge;
 pub mod client;
+pub mod door;
 /// A download that carries on where it stopped (country maps: Plenty Find, Plenty Refuel).
 pub mod download;
 pub mod engine;
 pub mod error;
+/// A Plenty Connect server in memory, for tests (the `testkit` feature).
+#[cfg(any(test, feature = "testkit"))]
+pub mod fake;
 pub mod family;
 pub mod files;
 pub mod http;
 pub mod identity;
+pub mod join_runner;
+pub mod kinds;
 pub mod link;
 pub mod live;
 /// The household's maps from Plenty Connect: countries, the map token, the source order and our style (Plenty Find).
@@ -30,9 +36,12 @@ pub mod parcels;
 pub mod people_photos;
 pub mod phone;
 pub mod restore;
+pub mod round;
+pub mod schedule;
 pub mod settings_copy;
 pub mod shared_contacts;
 pub mod socket;
+pub mod state;
 #[cfg(feature = "http")]
 pub mod tiles;
 pub mod ways;

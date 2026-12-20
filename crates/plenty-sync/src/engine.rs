@@ -33,7 +33,7 @@ pub struct Report {
     pub problems: Vec<RecordProblem>,
 }
 
-/// The engine for one app.
+/// The engine for one app: the round's sending and fetching ([`crate::round::run`] drives it; Plenty Core 0.34.0).
 pub struct Engine<'a> {
     client: &'a Client,
     source: &'a dyn SyncSource,
@@ -53,7 +53,9 @@ impl<'a> Engine<'a> {
         Engine { client, source }
     }
 
-    /// Sends what's waiting, then fetches what's new.
+    /// Sends what's waiting, then fetches what's new. For tests and test programs only: an app syncs through
+    /// [`crate::round::run`] (Plenty Core 0.34.0), which restores first and keeps the honest status.
+    #[cfg(any(test, feature = "testkit"))]
     pub fn sync(&self) -> Result<Report, SyncError> {
         let mut report = Report::default();
         self.push(&mut report)?;
@@ -61,11 +63,9 @@ impl<'a> Engine<'a> {
         Ok(report)
     }
 
-    /// A sync that first takes your own things back after a reinstall or on a new phone (`Client::restore`, the
-    /// Kotlin `ConnectRestore`), then sends and fetches. Every app that syncs its own things syncs this way (Plenty
-    /// Core 0.32.0: no app called the restore, so a reinstall left your things on the old install's name; Recipes'
-    /// Household check). The restore does nothing unless there's something to take back. An app whose records are
-    /// in `plenty-store` passes `plenty_store::StoreRestore::new(&store, &prefix, &collections)`.
+    /// A sync that first takes your own things back after a reinstall or on a new phone (`Client::restore`), then
+    /// sends and fetches. For tests only: [`crate::round::run`] does this for every app (Plenty Core 0.34.0).
+    #[cfg(any(test, feature = "testkit"))]
     pub fn sync_restoring(
         &self,
         app: &dyn plenty_model::source::RestoreApp,
@@ -77,10 +77,18 @@ impl<'a> Engine<'a> {
 
     /// Before the first push to a server, when `due` (records made before joining still have this phone's old ids,
     /// `plenty_store::rekey::due`): what's there comes down first (a paired phone's records, already sent under its
-    /// prefix), then `rekey` gives them their ids (`plenty_store::rekey::on_join`). Nothing is sent until that's done;
-    /// call it before [`Engine::sync`] (Plenty Core 0.32.0, from the seven apps' own `ready`). Its words come back as
-    /// the problem when `rekey` fails.
+    /// prefix), then `rekey` gives them their ids (`plenty_store::rekey::on_join`). Nothing is sent until that's done.
+    /// The round calls it through [`crate::round::SyncApp::rekey_due`]; tests reach it with the `testkit` feature.
+    #[cfg(any(test, feature = "testkit"))]
     pub fn ready_to_push(
+        &self,
+        due: bool,
+        rekey: impl FnOnce() -> Result<(), String>,
+    ) -> Result<(), SyncError> {
+        self.ready(due, rekey)
+    }
+
+    pub(crate) fn ready(
         &self,
         due: bool,
         rekey: impl FnOnce() -> Result<(), String>,
@@ -94,45 +102,67 @@ impl<'a> Engine<'a> {
     }
 
     /// Sends everything waiting, in every collection.
-    pub fn push(&self, report: &mut Report) -> Result<(), SyncError> {
+    #[cfg_attr(not(any(test, feature = "testkit")), allow(dead_code))]
+    pub(crate) fn push(&self, report: &mut Report) -> Result<(), SyncError> {
+        let all = self.source.collections();
+        self.push_these(&all, report)
+    }
+
+    /// Sends everything waiting in `collections` (the round leaves out what mustn't go yet).
+    pub(crate) fn push_these(
+        &self,
+        collections: &[String],
+        report: &mut Report,
+    ) -> Result<(), SyncError> {
         let prefix = self.client.prefix().ok_or_else(SyncError::not_joined)?;
-        for c in self.source.collections() {
+        for c in collections {
             let pending: Vec<Pending> = self
                 .source
-                .pending(&c)
+                .pending(c)
                 .map_err(SyncError::store)?
                 .into_iter()
                 .filter(|p| !self.source.stays_here(&p.change))
                 .collect();
-            for batch in pending.chunks(BATCH) {
-                let retry = self.send(batch, &prefix, report)?;
-                if !retry.is_empty() {
-                    // an older server (no lastWins) had a newer copy: this phone's goes on top of it once
-                    let again = self.send(&retry, &prefix, report)?;
-                    for p in again {
-                        report.failed += 1;
-                        report.problems.push(RecordProblem {
-                            collection: p.change.c.clone(),
-                            id: p.change.id.clone(),
-                            local_id: p.change.id.clone(),
-                            code: "conflict".into(),
-                            message: None,
-                        });
-                    }
+            self.send_all(&pending, &prefix, report)?;
+        }
+        Ok(())
+    }
+
+    /// Sends `pending` a batch at a time; an older server's conflict goes on top once.
+    pub(crate) fn send_all(
+        &self,
+        pending: &[Pending],
+        prefix: &str,
+        report: &mut Report,
+    ) -> Result<(), SyncError> {
+        for batch in pending.chunks(BATCH) {
+            let retry = self.send(batch, prefix, report)?;
+            if !retry.is_empty() {
+                // an older server (no lastWins) had a newer copy: this phone's goes on top of it once
+                let again = self.send(&retry, prefix, report)?;
+                for p in again {
+                    report.failed += 1;
+                    report.problems.push(RecordProblem {
+                        collection: p.change.c.clone(),
+                        id: p.change.id.clone(),
+                        local_id: p.change.id.clone(),
+                        code: "conflict".into(),
+                        message: None,
+                    });
                 }
             }
         }
         Ok(())
     }
 
-    fn send(
+    pub(crate) fn send(
         &self,
         batch: &[Pending],
         prefix: &str,
         report: &mut Report,
     ) -> Result<Vec<Pending>, SyncError> {
         let changes: Vec<&Change> = batch.iter().map(|p| &p.change).collect();
-        let answer = self.client.call(
+        let answer = self.client.call_sync(
             "POST",
             "/api/v1/sync",
             Some(&json!({ "lastWins": true, "changes": changes })),
@@ -186,12 +216,26 @@ impl<'a> Engine<'a> {
 
     /// Fetches everything new on the server for the app's collections, a page at a time, and applies it. Remembers
     /// how far it got after every page.
-    pub fn pull(&self, report: &mut Report) -> Result<(), SyncError> {
+    #[cfg_attr(not(any(test, feature = "testkit")), allow(dead_code))]
+    pub(crate) fn pull(&self, report: &mut Report) -> Result<(), SyncError> {
         let collections = self.source.collections();
+        self.pull_these(&collections, report, &mut |r| {
+            self.source.apply(r).map_err(SyncError::store)
+        })
+    }
+
+    /// Fetches everything new in `collections` and hands each record to `apply` (the round applies each by its
+    /// kind). Remembers how far it got after every page, under [`pull_key`] of `collections`.
+    pub(crate) fn pull_these(
+        &self,
+        collections: &[String],
+        report: &mut Report,
+        apply: &mut dyn FnMut(&Record) -> Result<(), SyncError>,
+    ) -> Result<(), SyncError> {
         if collections.is_empty() {
             return Ok(());
         }
-        let key = pull_key(&collections);
+        let key = pull_key(collections);
         let ledger = self.client.ledger();
         let mut since: i64 = ledger
             .get(&key)
@@ -199,7 +243,7 @@ impl<'a> Engine<'a> {
             .and_then(|v| v.parse().ok())
             .unwrap_or(0);
         for _ in 0..MAX_PAGES {
-            let answer = self.client.call(
+            let answer = self.client.call_sync(
                 "GET",
                 &format!(
                     "/api/v1/sync?c={}&since={since}&limit={PAGE}",
@@ -217,25 +261,26 @@ impl<'a> Engine<'a> {
                 let Ok(record) = serde_json::from_value::<Record>(change.clone()) else {
                     continue;
                 };
-                self.source.apply(&record).map_err(SyncError::store)?;
+                apply(&record)?;
                 report.received += 1;
             }
-            since = answer.get("until").and_then(Value::as_i64).unwrap_or(since);
+            let until = answer.get("until").and_then(Value::as_i64).unwrap_or(since);
             ledger
-                .put(&key, &since.to_string())
+                .put(&key, &until.to_string())
                 .map_err(SyncError::store)?;
-            if answer.get("more").and_then(Value::as_bool) != Some(true) {
+            if answer.get("more").and_then(Value::as_bool) != Some(true) || until <= since {
                 break;
             }
+            since = until;
         }
         Ok(())
     }
 
-    /// Starts every pull from the beginning next time (a forced resync).
-    pub fn reset_pull(&self) -> Result<(), SyncError> {
+    /// Starts every pull of `collections` from the beginning next time (a forced resync).
+    pub(crate) fn reset_pull(&self, collections: &[String]) -> Result<(), SyncError> {
         self.client
             .ledger()
-            .remove(&pull_key(&self.source.collections()))
+            .remove(&pull_key(collections))
             .map_err(SyncError::store)
     }
 }

@@ -544,6 +544,13 @@ fn android_main(app: slint::android::AndroidApp) {
     // the shell's phone: background work, notifications, permissions (src/system.rs)
     let (scheduled, ran) = system::start(&app_for_client);
     let phone = connect::Phone::new(&app_for_client);
+    // Core's round gets the sample's data once; the repeat follows the kept choice (15 minutes)
+    if let Some(p) = &phone {
+        plenty_shell::sync_job::register(p.clone());
+        if let Some(shell) = system::phone() {
+            let _ = plenty_shell::sync_job::ensure(shell);
+        }
+    }
     if let Ok(w) = SampleWindow::new() {
         w.set_key_line(line.into());
         match (scheduled, ran) {
@@ -606,4 +613,5 @@ plenty_shell::app_hooks! {
     alarm: alarms::event,
     reminder: todo_shell::reminder_event,
     table: todo_shell::table,
+    sync: connect::sync_app,
 }

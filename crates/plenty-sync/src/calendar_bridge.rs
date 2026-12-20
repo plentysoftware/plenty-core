@@ -148,7 +148,7 @@ pub fn calendars(client: &Client) -> Option<Vec<Calendar>> {
     let mut since = 0i64;
     for _ in 0..20 {
         let answer = client
-            .call(
+            .call_sync(
                 "GET",
                 &format!("/api/v1/sync?c={CALENDARS}&since={since}&limit=1000"),
                 None,
@@ -234,7 +234,7 @@ pub fn add(client: &Client, event: &Event, zone: &dyn Zone, calendar: Option<&st
         "deleted": false,
         "data": event_data(&target, event, zone),
     });
-    let Ok(answer) = client.call(
+    let Ok(answer) = client.call_sync(
         "POST",
         "/api/v1/sync",
         Some(&json!({ "changes": [change] })),
