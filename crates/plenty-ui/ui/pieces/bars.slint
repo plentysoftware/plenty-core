@@ -169,8 +169,21 @@ component HoldChip inherits Rectangle {
     accessible-action-default => { root.clicked(); }
     accessible-action-expand => { if (root.holdable) { root.held(); } }
     HorizontalLayout {
-        // only the look: the chip is spoken once, by HoldChip (Talk's phone check: each chip was read twice)
-        Chip { label: root.label; spoken: ""; chosen: root.chosen; on-bar: true; accessible-role: none; accessible-checkable: false; }
+        // only Chip's look, drawn here: a Chip inside (it has its own action) was a second button that a screen reader
+        // read again (Talk's phone check: each chip was read twice)
+        padding-top: (PlentyTheme.touch - 34px) / 2;
+        padding-bottom: (PlentyTheme.touch - 34px) / 2;
+        Rectangle {
+            border-radius: 17px;
+            background: root.chosen ? PlentyTheme.on-bar : transparent;
+            border-width: root.chosen ? 0px : 1.5px;
+            border-color: PlentyTheme.on-bar.with-alpha(0.55);
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                Text { text: root.label; color: root.chosen ? PlentyTheme.bar : PlentyTheme.on-bar; font-size: 1.071rem; font-weight: root.chosen ? 600 : 400; vertical-alignment: center; accessible-role: none; }
+            }
+        }
     }
     ta := TouchArea {
         clicked => {

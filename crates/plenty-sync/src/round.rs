@@ -695,7 +695,7 @@ mod tests {
                 self.0.dir()
             }
         }
-        let b = Unlisted(joined(&server, "pixel 3a", Vec::new()));
+        let b = Unlisted(joined(&server, "tablet", Vec::new()));
         let o = run(&b, Why::Joined).unwrap();
         assert_eq!(o.restore_problem, None, "{o:?}");
         assert_eq!(o.restored.failed, 0);
