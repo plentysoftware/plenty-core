@@ -104,3 +104,12 @@ jobs:
         with:
           name: screens-${{ inputs.selftest && 'selftest-' || '' }}${{ matrix.variant }}
           path: screens-out
+
+      # the sample's APK for the phone trial, once (the normal screen only): signed with the runner's debug key, never
+      # the family key, and built for the emulator (x86_64)
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.variant == 'normal'
+        with:
+          name: sample-apk
+          path: samples/android-sample/app/build/outputs/apk/release/app-release.apk
+          retention-days: 7

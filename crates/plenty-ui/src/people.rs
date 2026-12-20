@@ -1,6 +1,19 @@
-//! What the people pieces show (`ui/people.slint`; Plenty Talk design handover 1.0.0 §12, branch `talk-core`): a
-//! person's initial, the letters down a long list, and the text colour that reads on a person's own colour (the same
-//! 4.5:1 rule as the accent).
+//! What the people pieces show (`ui/people.slint`; Plenty Talk design handover 1.0.0 §12, branch `talk-core`; Plenty
+//! Core 0.34.0 plan 2.10): a person's initial, the letters down a long list, the text colour that reads on a person's
+//! own colour (the same 4.5:1 rule as the accent), the hang-up colour, and the words a `PeopleRow` speaks for its mark.
+
+/// The theme's hang-up colour (`PlentyTheme.hang-up`, set by the theme glue): End call and Decline, filled, in every
+/// theme, with white on it at 4.5:1 or more (`ink`). No piece types its own red.
+pub const HANG_UP: u32 = 0xC62828;
+
+/// What a screen reader says for `PeopleRow`'s ✱ (its `mark-label`): an emergency contact, from the words table.
+///
+/// ```
+/// assert_eq!(plenty_ui::people::mark_label(), "Emergency contact");
+/// ```
+pub fn mark_label() -> &'static str {
+    crate::words::word("plenty_core_emergency_contact")
+}
 
 /// The initial to show for a name: its first letter or digit, upper case ("#" when there's none).
 ///
@@ -113,5 +126,11 @@ mod tests {
             let (hi, lo) = if a > b { (a, b) } else { (b, a) };
             assert!((hi + 0.05) / (lo + 0.05) >= 4.5, "{c:06X}");
         }
+    }
+
+    #[test]
+    fn white_reads_on_the_hang_up_colour() {
+        assert_eq!(ink(HANG_UP), 0xFFFFFF);
+        assert!(1.05 / (lum(HANG_UP) + 0.05) >= 4.5);
     }
 }

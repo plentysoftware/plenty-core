@@ -15,6 +15,11 @@ export global PlentyTheme {
     // "over" (overspent: always with ⚠ and the word) and money in (with a +), each 4.5:1 on the cards (Budget §4 #19)
     in-out property <color> over: #F5A07A;
     in-out property <color> money-in: #5FD08F;
+    // End call and Decline (the agreed exception to "red only as text", filled), and the words or icon on it: white
+    // reaches 4.5:1 (plenty_ui::people::HANG_UP, set from Rust); the soft shadow under round keys and the call bar
+    in-out property <color> hang-up: #C62828;
+    in-out property <color> on-hang-up: #FFFFFF;
+    in-out property <color> shadow: #0000004D;
     // corner factor: 0 square .. 1.4 extra
     in-out property <float> corner: 1;
     // space factor: 0.75 compact, 1 normal, 1.3 roomy

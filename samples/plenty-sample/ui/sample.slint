@@ -5,7 +5,7 @@ import { ScrollView } from "std-widgets.slint";
 // Plenty Calendar's pieces (branch calendar-core), compiled here so a mistake in them shows in Check
 import { MonthGrid, TimeGrid, YearGrid, EventCard, ActionBar, CalDay, CalChip, CalHead, CalBlock, CalAllDay, CalMonth, CalEvent } from "@plenty/calendar.slint";
 // Plenty Talk's people and call pieces (branch talk-core), compiled here for the same reason
-import { Person, GroupChips, PinnedPeople, PinnedPerson, LetterStrip, RoundCallButton, CallGrid, CallKey, CallCard, CallBar, DialKeys } from "@plenty/people.slint";
+import { Person, GroupChips, PinnedPeople, PinnedPerson, LetterStrip, RoundCallButton, CallGrid, CallKey, CallCard, CallBar, DialKey, DialKeys, PeopleRow, CallScreen } from "@plenty/people.slint";
 export { PlentyTheme, PlentyBusy, PlentyMenuHost, PlentyBackdrop, MenuItem, MenuPlace, PlentyJoin, HelpItem, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile, ReceiptTileData, MdBlock, GroupedItem, QuickRowData }
 
 export struct Thing { name: string, line: string }
@@ -38,6 +38,8 @@ export component SampleWindow inherits PlentyWindow {
         else if (root.screen == 23 && root.nt-finding) { root.nt-finding = false; root.nt-find(""); }
         else if (root.screen == 23 && root.nt-formatted) { root.nt-show(false); }
         else if (root.screen == 34) { root.screen = 33; root.take-back-focus(); }
+        else if (root.screen == 47) { root.screen = 46; root.take-back-focus(); }
+        else if (root.screen == 46) { root.screen = 1; root.take-back-focus(); }
         else if (root.screen >= 36 && root.screen <= 49) { root.screen = 35; root.take-back-focus(); }
         else if (root.screen == 31 || root.screen == 32 || root.screen == 33) { root.screen = 30; }
         else if (root.screen == 26) { root.screen = 25; }
@@ -1076,6 +1078,119 @@ export component SampleWindow inherits PlentyWindow {
             problem: root.c4-problem;
             has-save: false;
         }
+    }
+    // the people and call pieces (Plenty Core 0.34.0 plan 2.10, TALK-09 to TALK-11; Settings › Sample checks › People
+    // and calls, one step up from the other 0.34.0 pages so the screens walk opens the call screen from here): the call
+    // bar as a pill under the top bar, one people row for calls, messages and contacts (one very long name, one long
+    // number), and the one call screen ringing, on a call (seven keys, all shown) and with the keypad
+    in-out property <bool> pc-ringing: true;
+    in-out property <bool> pc-pad;
+    in-out property <bool> pc-muted;
+    in-out property <bool> pc-speaker;
+    in-out property <string> pc-typed;
+    // the ✱'s spoken words, from the words table (plenty_ui::people::mark_label)
+    in property <string> pc-mark;
+    if root.screen == 46: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar { title: "People and calls"; back: true; go-back => { root.screen = 1; root.take-back-focus(); } }
+            CallBar {
+                title: "Alexandra Konstantinopoulou-Whitfield"; time: "4:07"; muted: root.pc-muted; speaker: root.pc-speaker;
+                mute-label: "Mute"; speaker-label: "Speaker"; end-label: "End call"; open-spoken: "Alexandra, 4:07. Open the call";
+                open => { root.pc-ringing = false; root.pc-pad = false; root.screen = 47; }
+                mute => { root.pc-muted = !root.pc-muted; }
+                speaker-pressed => { root.pc-speaker = !root.pc-speaker; }
+                end => { root.c4-said = "Ended (not really)"; }
+            }
+            CardList {
+                vertical-stretch: 1;
+                Text { text: root.c4-said; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-live-region: polite; }
+                SectionTitle { text: "Calls"; }
+                PeopleRow {
+                    initial: "A"; colour: #7C3AED; ink: #FFFFFF;
+                    title: "Alexandra Konstantinopoulou-Whitfield, with a name long enough to wrap"; title-danger: true;
+                    line: "Missed · Mobile · Yesterday, 6:12 pm"; warning: "Likely scam";
+                    has-action: true; action-icon: @image-url("../../../crates/plenty-ui/ui/icons/call.svg"); action-label: "Call Alexandra";
+                    tapped => { root.c4-said = "Tapped Alexandra's call"; } action => { root.c4-said = "Calling back (not really)"; }
+                }
+                PeopleRow {
+                    initial: "S"; colour: #0E7490; ink: #FFFFFF;
+                    title: "Sam"; line: "Outgoing · +61 412 345 678 901 234"; note: "Note: about the school pick-up on Friday";
+                    has-action: true; action-icon: @image-url("../../../crates/plenty-ui/ui/icons/call.svg"); action-label: "Call Sam";
+                    tapped => { root.c4-said = "Tapped Sam's call"; } action => { root.c4-said = "Calling back (not really)"; }
+                }
+                SectionTitle { text: "Messages"; }
+                PeopleRow {
+                    initial: "J"; colour: #E8735A; ink: #000000;
+                    title: "Jess Lee"; strong: true; value: "9:41 am"; value-accent: true;
+                    line: "Running late, see you at the park in ten minutes or so";
+                    tapped => { root.c4-said = "Opened Jess's messages"; }
+                }
+                PeopleRow {
+                    initial: "#"; colour: #8D99AE; ink: #000000;
+                    title: "1234567890123456789"; value: "Mon"; line: "Your code is 482 913"; note: "482 913";
+                    tapped => { root.c4-said = "Opened the code message"; }
+                }
+                SectionTitle { text: "Contacts"; }
+                PeopleRow {
+                    initial: "M"; colour: #15803D; ink: #FFFFFF;
+                    title: "Mum"; marked: true; mark-label: root.pc-mark; line: "Mobile · 0400 111 222";
+                    tapped => { root.c4-said = "Opened Mum"; }
+                }
+                PeopleRow {
+                    initial: "B"; colour: #B45309; ink: #FFFFFF;
+                    title: "Ben";
+                    tapped => { root.c4-said = "Opened Ben"; }
+                }
+                SectionTitle { text: "The call screen"; }
+                Button { label: "Ringing screen"; clicked => { root.pc-ringing = true; root.pc-pad = false; root.screen = 47; } }
+                Button { label: "In-call screen"; clicked => { root.pc-ringing = false; root.pc-pad = false; root.screen = 47; } }
+                Button { label: "In-call keypad"; clicked => { root.pc-ringing = false; root.pc-pad = true; root.pc-typed = "12#"; root.screen = 47; } }
+            }
+        }
+    }
+    if root.screen == 47: CallScreen {
+        colour: #7C3AED;
+        ink: #FFFFFF;
+        top-line: root.pc-ringing ? "Incoming call · SIM 1" : "4:07";
+        name: "Alexandra Konstantinopoulou-Whitfield";
+        number-line: "Mobile · +61 412 345 678 901";
+        last-line: "Last call: about the school pick-up on Friday";
+        warning: root.pc-ringing ? "Likely scam" : "";
+        initial: "A";
+        ringing: root.pc-ringing;
+        keys: [
+            { icon: @image-url("../../../crates/plenty-ui/ui/icons/mute.svg"), label: "Mute", on: root.pc-muted, enabled: true },
+            { icon: @image-url("../../../crates/plenty-ui/ui/icons/dialpad.svg"), label: "Keypad", enabled: true },
+            { icon: @image-url("../../../crates/plenty-ui/ui/icons/speaker.svg"), label: "Speaker", on: root.pc-speaker, enabled: true },
+            { icon: @image-url("../../../crates/plenty-ui/ui/icons/hold.svg"), label: "Hold", enabled: true },
+            { icon: @image-url("../../../crates/plenty-ui/ui/icons/add-call.svg"), label: "Add call", enabled: true },
+            { icon: @image-url("../../../crates/plenty-ui/ui/icons/merge.svg"), label: "Merge", enabled: false },
+            { icon: @image-url("../../../crates/plenty-ui/ui/icons/swap.svg"), label: "Swap", enabled: false },
+        ];
+        pad <=> root.pc-pad;
+        pad-typed: root.pc-typed;
+        answer-label: "Answer";
+        decline-label: "Decline";
+        end-label: "End call";
+        silence-label: "Silence";
+        reply-label: "Reply with a text";
+        hide-pad-label: "Hide keypad";
+        back-label: "Back to the app";
+        // back to the page, as Decline (its In-call screen button shows the call answered), so the screens walk
+        // carries on to the in-call and keypad screens
+        answer => { root.c4-said = "Answered (not really)"; root.screen = 46; }
+        decline => { root.c4-said = "Declined (not really)"; root.screen = 46; }
+        end => { root.c4-said = "Ended (not really)"; root.screen = 46; }
+        silence => { root.c4-said = "Silenced"; }
+        reply => { root.c4-said = "Reply (not really)"; }
+        key(i) => {
+            if (i == 0) { root.pc-muted = !root.pc-muted; }
+            if (i == 1) { root.pc-pad = true; }
+            if (i == 2) { root.pc-speaker = !root.pc-speaker; }
+        }
+        pad-key(d) => { root.pc-typed += d; }
+        back => { root.screen = 46; root.take-back-focus(); }
     }
     if root.screen == 25: Rectangle {
         background: PlentyTheme.page;
