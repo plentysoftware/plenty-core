@@ -527,7 +527,7 @@ impl Client {
                 })
             })
             .collect();
-        out.sort_by(|a, b| b.when.cmp(&a.when));
+        out.sort_by_key(|a| std::cmp::Reverse(a.when));
         Ok(out)
     }
 

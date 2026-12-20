@@ -877,7 +877,9 @@ impl Client {
                 }
                 Err(Attempt::Answer(e)) => return Err(e),
                 // a stream can't be read twice: one address only
-                Err(Attempt::Net) if streaming => return Err(self.unreachable(&addresses[..=i])),
+                Err(Attempt::Net) if streaming => {
+                    return Err(self.unreachable(addresses.get(..=i).unwrap_or(addresses)))
+                }
                 Err(Attempt::Net) => {}
             }
         }

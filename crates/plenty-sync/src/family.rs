@@ -472,10 +472,7 @@ pub fn answer(
                 b
             }
         }
-        STATE => match door.state() {
-            Some(s) => state_bundle(&s),
-            None => return None,
-        },
+        STATE => state_bundle(&door.state()?),
         "code" => {
             if !joined {
                 problem("not joined")
