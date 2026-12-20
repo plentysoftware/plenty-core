@@ -100,6 +100,8 @@ if SELFTEST and SHARD_N != 1:
     sys.exit(2)
 SHARD_ORDER = []
 shard_seen, shard_walked = [], []
+# a shard's own top-level rows tapped once more after doing nothing (explore)
+shard_retried = set()
 
 # Never tapped: they would wipe, leave, or send something somewhere (or send the thing out of the list it's in: Price
 # Tracker's Stop watching moved the coffee machine out of Watching, so the walk couldn't open it again, 17 Dec 2026).
@@ -808,6 +810,18 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             note(f"{name}: switched {'on' if signature(after) != before else '(no change shown)'}, then back")
             put_back(root, after, name)
             continue
+        if signature(after) == before and depth == 1 and SHARD_N > 1 and name not in shard_retried:
+            # a shard skips the other shards' rows without scrolling, so its next row can sit cut off at the
+            # list's bottom, where Slint still reports its whole box and the tap lands below the list (CORE-09;
+            # Privacy and security did nothing in shard 1 of normal, small phone and large text, 20 Dec 2026): the
+            # list up a third, and the row tapped once more
+            shard_retried.add(name)
+            done.discard((page, name))
+            walked.pop()
+            note(f"({name} did nothing: the list scrolled up, and it's tapped again)")
+            scroll()
+            scrolls = deferred = 0
+            continue
         if signature(after) == before:
             note(f"{name}: did nothing on screen")
         elif now == page and len(fresh) > 8:
@@ -1205,13 +1219,20 @@ def run(mode):
     if SHARD_N > 1:
         # Settings' rows in its own order, the same in every shard, so each takes its share; then back to the top
         SHARD_ORDER[:] = settings_rows()
-        # back to Settings' top, and still there: the list may still be moving from the last swipe, when a swipe
-        # changes nothing (scroll_to_top stopped at once, and the walk began at the bottom: Notes sideways, 20 Dec
-        # 2026) and a tap only stops it (Backups "did nothing" at large text)
+        # back to Settings' top, and still there: the list may still be moving from the last swipe, and a tap then
+        # only stops it (Backups "did nothing" at large text, 20 Dec 2026). The swipes start inside the list:
+        # scroll_to_top's start, 30% down, is on the top bar's search box on the sideways screen (1080 high), so
+        # the list never moved and the walk began at its bottom
         at_top = not SHARD_ORDER
         for _ in range(4):
             time.sleep(1.5)
-            scroll_to_top()
+            w, h = screen()
+            for _ in range(40):
+                before = signature(dump())
+                shell(f"input swipe {w // 2} {int(h * 0.5)} {w // 2} {int(h * 0.9)} 250")
+                time.sleep(0.8)
+                if signature(dump()) == before:
+                    break
             time.sleep(1.5)
             if SHARD_ORDER[0] in [name for name, _ in tappables(dump())]:
                 at_top = True
