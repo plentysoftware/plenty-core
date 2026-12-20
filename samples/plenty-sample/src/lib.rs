@@ -374,6 +374,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     id: "sample_034", ..
                 }) => core034::open(&w),
                 Some(Row::Action {
+                    id: "sample_people",
+                    ..
+                }) => core034::open_people(&w),
+                Some(Row::Action {
                     id: "sample_share_sheet",
                     ..
                 }) => system::share_sheet(&w),
