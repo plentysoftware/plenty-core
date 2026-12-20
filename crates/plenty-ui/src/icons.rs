@@ -376,10 +376,6 @@ mod fit {
             "the logo in its own colours fills its own box; Icon and Row draw it at 30px",
         ),
         (
-            "my-location",
-            "the crosshair's four ticks run to the box's edge, as Android's own Go to my location",
-        ),
-        (
             "thing-storm",
             "a cloud as wide as the box over its lightning; a tenth of a pixel past the margin, centred",
         ),

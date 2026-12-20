@@ -174,7 +174,7 @@ export component Menu inherits Rectangle {
         VerticalLayout {
             Flickable {
                 vertical-stretch: 1;
-                viewport-height: rows.preferred-height;
+                content-height: rows.preferred-height;
                 rows := VerticalLayout {
                     padding-top: 8px;
                     padding-bottom: 8px;
@@ -487,7 +487,7 @@ export component ChipsMenu inherits Rectangle {
         drop-shadow-color: #00000060;
         TouchArea { }
         Flickable {
-            viewport-height: rows.preferred-height;
+            content-height: rows.preferred-height;
             rows := VerticalLayout {
                 padding: 8px;
                 for item[i] in root.items: VerticalLayout {

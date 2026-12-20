@@ -562,7 +562,6 @@ impl Client {
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::indexing_slicing)]
 mod backup_tests {
-    use super::*;
     use crate::fake::{client, FakeServer, TestClock};
     use std::sync::atomic::Ordering;
     use std::sync::Arc;

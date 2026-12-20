@@ -648,7 +648,7 @@ component BarChip inherits Rectangle {
                 spacing: 6px;
                 if root.bolt: Image { source: @image-url("../icons/bolt.svg"); colorize: root.chosen ? PlentyTheme.bar : PlentyTheme.on-bar; width: 16px; height: 16px; y: (parent.height - self.height) / 2; accessible-role: none; }
                 Text { text: root.label; color: root.chosen ? PlentyTheme.bar : PlentyTheme.on-bar; font-size: 1.071rem; font-weight: root.chosen ? 600 : 400; vertical-alignment: center; accessible-role: none; }
-                if root.more: Image { source: @image-url("../icons/chevron.svg"); colorize: PlentyTheme.on-bar; width: 16px; height: 16px; y: (parent.height - self.height) / 2; rotation-angle: 90deg; accessible-role: none; }
+                if root.more: Image { source: @image-url("../icons/chevron.svg"); colorize: PlentyTheme.on-bar; width: 16px; height: 16px; y: (parent.height - self.height) / 2; transform-rotation: 90deg; accessible-role: none; }
             }
         }
     }

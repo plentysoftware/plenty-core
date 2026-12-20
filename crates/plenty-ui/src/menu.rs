@@ -35,7 +35,7 @@ pub const EDGE: f32 = 8.0;
 
 /// A menu's width on a screen this wide: `min(screen − 48, 360)`, never below 0.
 pub fn width(screen_width: f32) -> f32 {
-    (screen_width - SIDES).min(MOST_WIDE).max(0.0)
+    (screen_width - SIDES).clamp(0.0, MOST_WIDE)
 }
 
 /// The screen a menu opens on, in logical pixels: its size, the status bar's height (`top`) and what's hidden at the
