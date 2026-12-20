@@ -100,7 +100,7 @@ if SELFTEST and SHARD_N != 1:
     sys.exit(2)
 SHARD_ORDER = []
 shard_seen, shard_walked = [], []
-# a shard's own top-level rows tapped once more after doing nothing (explore)
+# (page, row) tapped once more after doing nothing, in a shard's walk (explore)
 shard_retried = set()
 
 # Never tapped: they would wipe, leave, or send something somewhere (or send the thing out of the list it's in: Price
@@ -810,12 +810,13 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             note(f"{name}: switched {'on' if signature(after) != before else '(no change shown)'}, then back")
             put_back(root, after, name)
             continue
-        if signature(after) == before and depth == 1 and SHARD_N > 1 and name not in shard_retried:
-            # a shard skips the other shards' rows without scrolling, so its next row can sit cut off at the
-            # list's bottom, where Slint still reports its whole box and the tap lands below the list (CORE-09;
-            # Privacy and security did nothing in shard 1 of normal, small phone and large text, 20 Dec 2026): the
-            # list up a third, and the row tapped once more
-            shard_retried.add(name)
+        if signature(after) == before and SHARD_N > 1 and (page, name) not in shard_retried:
+            # a shard skips the other shards' rows without scrolling, so a row can sit cut off at the list's bottom
+            # where a walk of the whole page had scrolled it up, and Slint still reports its whole box, so the tap
+            # lands below the list (CORE-09; Privacy and security did nothing in shard 1 of normal, small phone and
+            # large text, and sideways Your data › Transfer between devices, 20 Dec 2026): the list up a third, and
+            # the row tapped once more (any page; a walk of one shard is unchanged)
+            shard_retried.add((page, name))
             done.discard((page, name))
             walked.pop()
             note(f"({name} did nothing: the list scrolled up, and it's tapped again)")
