@@ -28,6 +28,11 @@ on:
       - ".github/workflows/screens.yml"
       - ".github/workflows/app-screens.yml"
 
+# the shared workflow's report job may write the apps' ci-results branch, so a caller grants it (a called job can't
+# have more than its caller: without this the run didn't start, 20 Dec 2026); here it writes nothing, and the build
+# and walk jobs keep to read
+permissions:
+  contents: write
 jobs:
   screens:
     uses: ./.github/workflows/app-screens.yml
