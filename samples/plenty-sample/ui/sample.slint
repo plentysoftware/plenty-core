@@ -711,6 +711,8 @@ export component SampleWindow inherits PlentyWindow {
                             Row { label: "Wheel and sliders"; line: "Dragging them holds the page still"; opens: true; clicked => { root.c4-said = "Drag the wheel or a slider: the page stays put."; root.screen = 43; } }
                             Row { label: "Zoom picture"; line: "A tall picture in a wide box keeps its shape"; opens: true; clicked => { root.c4-said = "Pinch or double-tap to zoom; tap a word to copy it."; root.screen = 44; } }
                             Row { label: "Server form"; line: "One way to type a server's details"; opens: true; clicked => { root.c4-said = "Either address is enough."; root.c4-problem = ""; root.screen = 45; } }
+                            // on this page, not in Settings: a longer Settings ran the sideways walk out of scrolls
+                            Row { label: "Shell local frames"; line: "20,000 folder reads on the screen's thread"; clicked => { root.c4-tapped("frames"); } }
                         }
                     }
                 }

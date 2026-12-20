@@ -122,6 +122,12 @@ fn tapped(weak: &Weak<SampleWindow>, id: &str) {
                 Err(problem) => w.set_c4_problem(problem.into()),
             }
         }
+        // the shell's local frames (Phone::with on the screen's thread, many times over)
+        "frames" => {
+            if let Some(w) = weak.upgrade() {
+                crate::system::many_reads(&w);
+            }
+        }
         "blur_on" | "blur_off" => {
             if let Some(w) = weak.upgrade() {
                 crate::set_blur(&w, id == "blur_on");
