@@ -17,6 +17,17 @@ pub fn open(w: &SampleWindow) {
     w.set_screen(35);
 }
 
+/// Opens the people and call pieces' page (Settings › Sample checks › People and calls), the call screen ringing
+/// when opened from it, with the ✱'s spoken words from the words table.
+pub fn open_people(w: &SampleWindow) {
+    w.set_c4_said("Tap something to try it.".into());
+    w.set_pc_mark(plenty_ui::people::mark_label().into());
+    w.set_pc_ringing(true);
+    w.set_pc_pad(false);
+    w.set_pc_typed("".into());
+    w.set_screen(46);
+}
+
 /// Wires the pages once, at start.
 pub fn wire(w: &SampleWindow) {
     let weak = w.as_weak();

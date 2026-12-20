@@ -64,6 +64,8 @@ macro_rules! slint_glue {
             g.set_danger(plenty_colour(if t.dark { 0xFF6B6B } else { 0xD93A3A }));
             g.set_over(plenty_colour($crate::chart::over_colour(t.dark)));
             g.set_money_in(plenty_colour($crate::chart::money_in_colour(t.dark)));
+            g.set_hang_up(plenty_colour($crate::people::HANG_UP));
+            g.set_on_hang_up(plenty_colour($crate::people::ink($crate::people::HANG_UP)));
             g.set_corner(t.corner);
             g.set_space(t.space);
             g.set_touch(t.touch);
