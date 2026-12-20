@@ -22,6 +22,8 @@ export global PlentyTheme {
     in-out property <length> touch: 48px;
     in-out property <bool> bold: false;
     in-out property <bool> reduce-motion: false;
+    // Accessibility's No swiping: Core's swipe gestures (pull to refresh) are off; every one has a button too
+    in-out property <bool> no-swiping: false;
     // the status bar's height, so the top bar's colour goes behind it
     in-out property <length> inset-top: 0px;
     in-out property <length> inset-bottom: 0px;
@@ -30,6 +32,16 @@ export global PlentyTheme {
     out property <length> bar-corner: 24px * corner;
     out property <length> card-corner: 20px * corner;
     out property <length> gap: 12px * space;
+    // the spacing scale (Plenty Core 0.34.0, plan 2.3): every gap in Core and the apps is one of these, never a
+    // number typed by hand. gap-small between rows and cards that belong together, gap between cards, gap-large
+    // between groups; page-pad round a page's content; icon and icon-box an icon and the box it's centred in; foot
+    // the room under a list's last row, so the round + (MainAction, 64px, 16px from the edge) never covers it
+    out property <length> gap-small: 6px * space;
+    out property <length> gap-large: 20px * space;
+    out property <length> page-pad: 16px;
+    out property <length> icon: 24px;
+    out property <length> icon-box: 40px;
+    out property <length> foot: 64px + 16px + 8px + inset-bottom;
     out property <int> weight: bold ? 700 : 400;
 }
 
@@ -44,6 +56,22 @@ export global PlentyFieldFocus {
     in-out property <int> serial;
 }
 
+// Something is happening (Plenty Core 0.34.0, plan 2.5): busy while count > 0. Only Rust's guard changes the count
+// (plenty_ui::busy::start(), wired to the window by plenty_ui::busy_glue!); TopBar draws the LoadingBar along its
+// bottom edge while it's busy, and first open and the join page draw it at their top. `spoken` is what a screen
+// reader hears once when the bar appears (Core's words set it: "Loading").
+export global PlentyBusy {
+    in-out property <int> count;
+    in-out property <string> spoken: "Loading";
+}
+
+// A finger is dragging something that must hold the page still (Plenty Core 0.34.0, plan 2.7; Declan: the alarm wheel
+// "must take the drag gesture first and not scroll the page"): DragArea sets it on the press and clears it on the
+// release, and every Core scroller (PlentyScroll, CardList, FormScreen, ArrangeGrid) stops scrolling while it's set.
+export global PlentyDrag {
+    in-out property <bool> holding;
+}
+
 export global PlentySearchFocus {
     in-out property <bool> on;
     in-out property <length> x;
@@ -54,69 +82,44 @@ export global PlentySearchFocus {
     in-out property <int> closes;
 }
 
-// Every app's window: the page colour, with the status bar's icons kept light over the app-coloured top bar (the
-// window's own background is the bar colour, which the phone reads for the icons). Keeps PlentyTheme's insets in step.
-export component PlentyWindow inherits Window {
-    // Android's Back (and Escape on a keyboard): how many things it can close now (an open dialog, a page below this
-    // one). With none, Back closes the app, as on today's apps' main screens; otherwise go-back() says to close one.
-    in property <int> depth;
-    // see-through (Plenty Camera's viewfinder, camera-core): nothing painted behind the app's pieces, so the shell's
-    // live camera picture under the window shows wherever the screen draws nothing
-    in property <bool> see-through;
-    callback go-back();
-    property <int> last-depth;
-    background: root.see-through ? transparent : PlentyTheme.bar;
-    init => {
-        PlentyTheme.inset-top = self.safe-area-insets.top;
-        PlentyTheme.inset-bottom = self.safe-area-insets.bottom;
-        keys.focus();
-    }
-    changed safe-area-insets => { PlentyTheme.inset-top = self.safe-area-insets.top; PlentyTheme.inset-bottom = self.safe-area-insets.bottom; }
-    changed virtual-keyboard-size => { PlentyTheme.keyboard = self.virtual-keyboard-size.height > 0 ? max(0px, self.height - self.virtual-keyboard-position.y) : 0px; }
-    changed virtual-keyboard-position => { PlentyTheme.keyboard = self.virtual-keyboard-size.height > 0 ? max(0px, self.height - self.virtual-keyboard-position.y) : 0px; }
-    // Slint gives Back to whatever has the focus, then to what it's inside: when something closes (perhaps holding the
-    // focus), the window takes the focus back, so Back always arrives
-    changed depth => {
-        if (self.depth < self.last-depth) { keys.focus(); }
-        self.last-depth = self.depth;
-    }
-    // the app calls this when it changes screen with Back's depth unchanged (a form saved back to its list): the text
-    // box that had the focus is gone, and Back would close the app (Budget's Pixel check, 15 Dec 2026)
-    public function take-back-focus() { keys.focus(); PlentySearchFocus.on = false; }
-    // the keyboard's Search key closes the keyboard; the window keeps the focus so Back still arrives
-    property <int> search-closes: PlentySearchFocus.closes;
-    changed search-closes => { keys.focus(); }
-    keys := FocusScope {
-        key-pressed(event) => {
-            if ((event.text == Key.Back || event.text == Key.Escape) && root.depth > 0) {
-                root.go-back();
-                return accept;
-            }
-            return reject;
-        }
-        Rectangle {
-            background: root.see-through ? transparent : PlentyTheme.page;
-            // while a search box has the keyboard up, a tap anywhere else first closes the keyboard (the window takes
-            // the focus back), then goes on to what was tapped (a tab, a result, the map). It watches presses before
-            // the pieces under it and never keeps one; it's off (passing everything straight on) the rest of the time
-            SwipeGestureHandler {
-                width: 100%;
-                height: 100%;
-                enabled: PlentySearchFocus.on;
-                changed pressed-position => {
-                    if (PlentySearchFocus.on
-                        && (self.pressed-position.x < PlentySearchFocus.x
-                            || self.pressed-position.x > PlentySearchFocus.x + PlentySearchFocus.width
-                            || self.pressed-position.y < PlentySearchFocus.y
-                            || self.pressed-position.y > PlentySearchFocus.y + PlentySearchFocus.height)) {
-                        keys.focus();
-                        // also when the search box went away with the focus (a screen changed under it)
-                        PlentySearchFocus.on = false;
-                    }
-                }
-                @children
-            }
-        }
+// One row of a menu (the Kotlin PlentyListItem): its name, a line under it, a tick, red for the dangerous one.
+export struct MenuItem { title: string, line: string, ticked: bool, danger: bool }
+
+// A row of a menu in groups (Notes' Sort by and Show as): a group's label above its first row ("" for none).
+export struct GroupedItem { group: string, first: bool, title: string, line: string, ticked: bool, danger: bool }
+
+// Where a menu opens (Plenty Core 0.34.0, plan 2.1; Declan: "in the centre of the screen, with a light blur over
+// what's behind", and "top-right only when the thing tapped is up there"): sort, filter, +, Share and add menus
+// centred; only the top bar's ⋮ and a row's own ⋮ anchored to the button tapped.
+export enum MenuPlace { centred, anchored }
+
+// The backdrop behind a centred menu, a dialog and the share sheet: a light blur of what's behind with a 20% dark
+// tint, or a 40% dim when `blurred` is off (Rust turns it off, plenty_ui::menu_glue!'s set_blur, if the blur is too
+// slow on a phone; decision 11).
+export global PlentyBackdrop {
+    in-out property <bool> blurred: true;
+}
+
+// The menu Rust opens (plenty_ui::menu_glue!'s open_centred, open_sort, open_anchored) and the one TopBar's ⋮ opens,
+// drawn by PlentyWindow over everything. Back or a tap outside cancels it. When it closes, `answer` is the row picked
+// (-1: cancelled), `answered` goes up by one (TopBar watches it) and picked(answer) runs (Rust listens).
+export global PlentyMenuHost {
+    in-out property <bool> open;
+    in-out property <MenuPlace> place;
+    in-out property <string> title;
+    in-out property <[MenuItem]> items;
+    in-out property <[GroupedItem]> groups;
+    in-out property <length> anchor-x;
+    in-out property <length> anchor-y;
+    in-out property <string> cancel-label: "Cancel";
+    in-out property <int> answer: -1;
+    in-out property <int> answered;
+    callback picked(int);
+    public function close-with(i: int) {
+        self.open = false;
+        self.answer = i;
+        self.answered += 1;
+        self.picked(i);
     }
 }
 

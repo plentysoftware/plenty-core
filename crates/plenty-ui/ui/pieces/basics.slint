@@ -1,6 +1,84 @@
 // The small pieces every other piece is built from: icon buttons, cards, rows, switches, buttons, chips, section titles and the tap-to-type guard.
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
-import { PlentyTheme } from "theme.slint";
+import { PlentyTheme, PlentyBusy, PlentyDrag } from "theme.slint";
+
+// A spinner (Plenty Core 0.34.0, plan 2.5): a three-quarter ring turning once a second, in place of "…" on a busy
+// button, the refresh icon while it checks, and pull-to-refresh. Still (the ring shown, not turning) with Less
+// motion. Hidden from screen readers: the piece it's in says it's busy (a busy Button adds "Loading" to its name).
+export component Spinner inherits Rectangle {
+    in property <length> size: 24px;
+    in property <color> colour: PlentyTheme.on-bar;
+    width: root.size;
+    height: root.size;
+    accessible-role: none;
+    turning := Rectangle {
+        width: root.size;
+        height: root.size;
+        transform-rotation: PlentyTheme.reduce-motion ? 0deg : (animation-tick() / 1000ms) * 360deg;
+        Path {
+            width: root.size;
+            height: root.size;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: "M 12 3 A 9 9 0 1 1 3 12";
+            stroke: root.colour;
+            stroke-width: max(2px, root.size / 10);
+            stroke-line-cap: round;
+            fill: transparent;
+            accessible-role: none;
+        }
+    }
+}
+
+// Where a drag must hold the page still (Plenty Core 0.34.0, plan 2.7): a wheel, a slider, a colour wheel, a map, a
+// waveform's scrub. While a finger is down in it, PlentyDrag.holding is set and Core's scrollers don't move; the app
+// hears started(x, y), moved(x, y) and ended() in its own coordinates. Put what it draws inside it. Use it instead of
+// a TouchArea with pointer-event or moved inside anything that scrolls.
+export component DragArea inherits Rectangle {
+    in property <bool> enabled: true;
+    out property <bool> pressed: ta.pressed;
+    callback started(length, length);
+    callback moved(length, length);
+    callback ended();
+    @children
+    ta := TouchArea {
+        enabled: root.enabled;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                PlentyDrag.holding = true;
+                root.started(self.mouse-x, self.mouse-y);
+            }
+            if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+                PlentyDrag.holding = false;
+                root.ended();
+            }
+        }
+        moved => { if (self.pressed) { root.moved(self.mouse-x, self.mouse-y); } }
+    }
+}
+
+// A scroller that holds still while something in it is dragged (Plenty Core 0.34.0, plan 2.7): Slint's ScrollView
+// can't be told to stop, so Core's forms and lists scroll in this instead. The same names as ScrollView's for what's
+// read and set (visible-height, content-y, content-height); no scroll bar, as on Android.
+export component PlentyScroll inherits Rectangle {
+    out property <length> visible-width: flick.width;
+    out property <length> visible-height: flick.height;
+    in-out property <length> content-y <=> flick.content-y;
+    out property <length> content-height: flick.content-height;
+    callback scrolled();
+    min-height: 50px;
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+    flick := Flickable {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        interactive: !PlentyDrag.holding;
+        flicked => { root.scrolled(); }
+        @children
+    }
+}
 
 // A round icon button: the touch size, with a spoken label.
 export component IconButton inherits Rectangle {
@@ -32,6 +110,38 @@ export component TapToType inherits SwipeGestureHandler {
     handle-swipe-right: true;
     handle-swipe-up: true;
     handle-swipe-down: true;
+}
+
+// The one way to show an icon (Plenty Core 0.34.0, plan 2.3): a fixed box (icon-box, 40px) with the icon exactly in
+// its middle, tinted (`colour`), or in its own colours (`own-colours`: the Plenty Software logo, another app's icon)
+// at 30px. Hidden from screen readers: the piece it's in says what it is.
+export component Icon inherits Rectangle {
+    in property <image> source;
+    in property <length> size: PlentyTheme.icon;
+    in property <color> colour: PlentyTheme.text;
+    in property <bool> own-colours;
+    width: PlentyTheme.icon-box;
+    height: PlentyTheme.icon-box;
+    accessible-role: none;
+    if !root.own-colours: Image {
+        source: root.source;
+        colorize: root.colour;
+        width: root.size;
+        height: root.size;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        image-fit: contain;
+        accessible-role: none;
+    }
+    if root.own-colours: Image {
+        source: root.source;
+        width: 30px;
+        height: 30px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        image-fit: contain;
+        accessible-role: none;
+    }
 }
 
 // A rounded card on the page.
@@ -73,9 +183,15 @@ export component Row inherits Rectangle {
         padding-top: 8px * PlentyTheme.space;
         padding-bottom: 8px * PlentyTheme.space;
         spacing: 12px;
-        if root.has-icon && !root.icon-own-colours: Image { source: root.icon; colorize: PlentyTheme.text-accent; width: 24px; height: 24px; y: (parent.height - self.height) / 2; accessible-role: none; }
-        // another app's own icon (Plenty Connect's list of the apps on the phone): its colours, a little bigger
-        if root.has-icon && root.icon-own-colours: Image { source: root.icon; width: 36px; height: 36px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        // one 36px column for the icon, centred in it, whatever kind it is (Plenty Core 0.34.0, CORE-23: the Plenty
+        // Software logo at the foot of Settings sat out of line with the icons above it): a tinted icon 24px, an icon
+        // in its own colours (another app's, the logo) 30px
+        if root.has-icon: Rectangle {
+            width: 36px;
+            accessible-role: none;
+            if !root.icon-own-colours: Image { source: root.icon; colorize: PlentyTheme.text-accent; width: 24px; height: 24px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+            if root.icon-own-colours: Image { source: root.icon; width: 30px; height: 30px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+        }
         if root.initial != "": Rectangle {
             width: 36px;
             height: 36px;
@@ -182,26 +298,37 @@ export component Button inherits Rectangle {
     in property <bool> has-icon;
     // only the icon shows (Clock's Pause and Reset); the label is still what a screen reader says
     in property <bool> icon-only;
+    // working on it (Plenty Core 0.34.0, plan 2.5): a Spinner before the words in place of "…", the words kept so the
+    // button doesn't change size; taps do nothing until it's done, and a screen reader hears "Join, Loading"
+    in property <bool> busy;
     property <color> tint: PlentyTheme.card.mix(PlentyTheme.accent, 0.75);
     callback clicked;
     min-height: PlentyTheme.touch;
+    // never stretched taller by the layout it's in (Plenty Core 0.34.0, plan 2.9; CORE-14, FIND-07: setup screens'
+    // buttons grew to fill the page): the touch size and 16px more at most, unless its words need more (large text)
+    vertical-stretch: 0;
+    max-height: max(PlentyTheme.touch + 16px, lay.preferred-height);
     min-width: root.icon-only ? PlentyTheme.touch : 96px;
     border-radius: self.height / 2;
     background: main ? (area.pressed ? PlentyTheme.accent.darker(0.15) : PlentyTheme.accent) : tonal ? (area.pressed ? root.tint.mix(PlentyTheme.text, 0.85) : root.tint) : (area.pressed ? #80808030 : transparent);
     border-width: main || danger || tonal ? 0 : 1.5px;
     border-color: PlentyTheme.text-accent;
     accessible-role: button;
-    accessible-label: label;
-    accessible-action-default => { clicked(); }
-    HorizontalLayout {
+    accessible-label: root.busy ? root.label + ", " + PlentyBusy.spoken : root.label;
+    accessible-action-default => { if (!root.busy) { root.clicked(); } }
+    lay := HorizontalLayout {
         padding-left: 20px;
         padding-right: 20px;
         spacing: 8px;
         alignment: center;
-        if root.has-icon: Image { source: root.icon; colorize: root.main ? PlentyTheme.on-accent : root.tonal ? PlentyTheme.text : PlentyTheme.text-accent; width: 22px; height: 22px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        if root.busy: VerticalLayout {
+            alignment: center;
+            Spinner { size: 20px; colour: root.main ? PlentyTheme.on-accent : root.tonal ? PlentyTheme.text : PlentyTheme.text-accent; }
+        }
+        if root.has-icon && !root.busy: Image { source: root.icon; colorize: root.main ? PlentyTheme.on-accent : root.tonal ? PlentyTheme.text : PlentyTheme.text-accent; width: 22px; height: 22px; y: (parent.height - self.height) / 2; accessible-role: none; }
         if !root.icon-only: Text { text: root.label; color: root.main ? PlentyTheme.on-accent : root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.143rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; accessible-role: none; }
     }
-    area := TouchArea { clicked => { root.clicked(); } }
+    area := TouchArea { clicked => { if (!root.busy) { root.clicked(); } } }
 }
 
 // The main action: a round + in the accent, bottom right above the bar.

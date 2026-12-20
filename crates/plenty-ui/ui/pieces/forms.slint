@@ -1,10 +1,74 @@
 // Forms and pickers: text boxes, steppers, sliders, keypads, time and date pickers, choice and radio cards, form and step screens, tick lists, swatches, tags, the Markdown editor and number rows.
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
 import { ScrollView, Slider } from "std-widgets.slint";
-import { PlentyTheme, PlentyFieldFocus } from "theme.slint";
-import { IconButton, TapToType, Row, Button } from "basics.slint";
+import { PlentyTheme, PlentyFieldFocus, PlentyDrag } from "theme.slint";
+import { IconButton, TapToType, Row, Button, PlentyScroll, DragArea } from "basics.slint";
 import { TopBar } from "bars.slint";
 import { Dialog, Choice, Message } from "feedback.slint";
+
+// A bare one-line text box (Plenty Core 0.34.0, plan 2.4), for the few places a whole TextBox doesn't fit (a
+// title typed in place, an amount in a row): no label or frame until it has the focus, then the 2px accent outline;
+// the 3px cursor; long words slide inside it rather than widening the page. Use it in place of a raw TextInput.
+export component Field inherits Rectangle {
+    in-out property <string> text;
+    in property <string> hint;
+    in property <InputType> input-type: InputType.text;
+    in property <color> colour: PlentyTheme.text;
+    in property <length> size: 1.214rem;
+    in property <bool> bold;
+    callback edited(string);
+    callback accepted(string);
+    min-height: PlentyTheme.touch;
+    border-radius: 8px * PlentyTheme.corner;
+    border-width: input.has-focus ? 2px : 0px;
+    border-color: PlentyTheme.text-accent;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        TapToType {
+            typing: input.has-focus;
+            Rectangle {
+                clip: true;
+                min-width: 0px;
+                horizontal-stretch: 1;
+                input := TextInput {
+                    property <length> shift;
+                    text-cursor-width: 3px;
+                    x: min(0px, max(parent.width - self.width - self.text-cursor-width, self.shift));
+                    width: max(parent.width - self.text-cursor-width, self.preferred-width);
+                    height: parent.height;
+                    text <=> root.text;
+                    input-type: root.input-type;
+                    color: root.colour;
+                    font-size: root.size;
+                    font-weight: root.bold ? 700 : PlentyTheme.weight;
+                    vertical-alignment: TextVerticalAlignment.center;
+                    single-line: true;
+                    wrap: TextWrap.no-wrap;
+                    accessible-label: root.hint;
+                    accessible-placeholder-text: root.hint;
+                    cursor-position-changed(at) => {
+                        if at.x + self.shift < 0px {
+                            self.shift = -at.x;
+                        } else if at.x + self.shift > parent.width - self.text-cursor-width {
+                            self.shift = parent.width - self.text-cursor-width - at.x;
+                        }
+                    }
+                    changed has-focus => {
+                        if (self.has-focus) {
+                            PlentyFieldFocus.top = root.absolute-position.y;
+                            PlentyFieldFocus.bottom = root.absolute-position.y + root.height;
+                            PlentyFieldFocus.serial += 1;
+                        }
+                    }
+                    edited => { root.edited(self.text); }
+                    accepted => { root.accepted(self.text); }
+                }
+            }
+        }
+    }
+    if root.text == "": Text { x: 8px; width: max(0px, parent.width - 16px); text: root.hint; color: PlentyTheme.quiet; font-size: root.size; vertical-alignment: center; height: parent.height; overflow: elide; wrap: no-wrap; accessible-role: none; }
+}
 
 // A text box: the label above, the hint inside, the problem under it in plain words.
 export component TextBox inherits VerticalLayout {
@@ -29,7 +93,8 @@ export component TextBox inherits VerticalLayout {
         Rectangle {
             min-height: root.long ? PlentyTheme.touch * 3 : PlentyTheme.touch;
             border-radius: 12px * PlentyTheme.corner;
-            border-width: 1.5px;
+            // focused: a 2px outline in the accent (Plenty Core 0.34.0, CORE-28), so you can see where you're typing
+            border-width: root.focused ? 2px : 1.5px;
             border-color: root.problem != "" ? PlentyTheme.danger : root.focused ? PlentyTheme.text-accent : PlentyTheme.quiet;
             if root.long: HorizontalLayout {
                 padding-left: 14px;
@@ -37,6 +102,8 @@ export component TextBox inherits VerticalLayout {
                 padding-top: 10px;
                 padding-bottom: 10px;
                 TextInput {
+                    // a cursor you can see (Plenty Core 0.34.0, CORE-27): 3px, in the text colour
+                    text-cursor-width: 3px;
                     text <=> root.text;
                     input-type: root.input-type;
                     color: PlentyTheme.text;
@@ -69,6 +136,8 @@ export component TextBox inherits VerticalLayout {
                     min-width: 0px;
                     horizontal-stretch: 1;
                     TextInput {
+                        // a cursor you can see (Plenty Core 0.34.0, CORE-27): 3px, in the text colour
+                        text-cursor-width: 3px;
                         property <length> shift;
                         x: min(0px, max(parent.width - self.width - self.text-cursor-width, self.shift));
                         width: max(parent.width - self.text-cursor-width, self.preferred-width);
@@ -198,7 +267,12 @@ export component ColourPicker inherits VerticalLayout {
             accessible-role: none;
             Image { source: root.wheel; width: parent.width; height: parent.height; }
             area := TouchArea {
-                pointer-event(e) => { if (self.pressed) { root.picked(self.mouse-x, self.mouse-y, parent.width); } }
+                // the page holds still while the wheel is dragged (Plenty Core 0.34.0, plan 2.7)
+                pointer-event(e) => {
+                    if (e.kind == PointerEventKind.down) { PlentyDrag.holding = true; }
+                    if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { PlentyDrag.holding = false; }
+                    if (self.pressed) { root.picked(self.mouse-x, self.mouse-y, parent.width); }
+                }
                 moved => { if (self.pressed) { root.picked(self.mouse-x, self.mouse-y, parent.width); } }
             }
         }
@@ -356,7 +430,10 @@ export component PlentySlider inherits Rectangle {
         root.put(root.value + by * root.nudge-by);
         root.released(root.value);
     }
+    // the touch size exactly, never stretched by the layout it's in (GAL-05: Gallery's edit sliders grew tall)
     min-height: PlentyTheme.touch;
+    height: PlentyTheme.touch;
+    vertical-stretch: 0;
     accessible-role: slider;
     accessible-label: root.label;
     accessible-value: root.value-text != "" ? root.value-text : round(root.value * 100) / 100;
@@ -397,12 +474,15 @@ export component PlentySlider inherits Rectangle {
         border-color: PlentyTheme.text;
     }
     TouchArea {
+        // the page holds still while the knob is dragged (Plenty Core 0.34.0, plan 2.7; GAL-05, HLT-05)
         pointer-event(e) => {
             if (e.kind == PointerEventKind.down) {
+                PlentyDrag.holding = true;
                 keys.focus();
                 root.put(root.minimum + (self.mouse-x - root.knob / 2) / max(1px, root.width - root.knob) * (root.maximum - root.minimum));
             }
-            if (e.kind == PointerEventKind.up) { root.released(root.value); }
+            if (e.kind == PointerEventKind.up) { PlentyDrag.holding = false; root.released(root.value); }
+            if (e.kind == PointerEventKind.cancel) { PlentyDrag.holding = false; }
         }
         moved => {
             if (self.pressed) {
@@ -731,7 +811,8 @@ export component FormScreen inherits Rectangle {
             go-back => { root.go-back(); }
             if root.has-menu: IconButton { icon: @image-url("../icons/more.svg"); label: "More options"; clicked => { root.menu(); } }
         }
-        form-scroll := ScrollView {
+        // holds still while a slider, a wheel or a picker in the form is dragged (Plenty Core 0.34.0, plan 2.7)
+        form-scroll := PlentyScroll {
             vertical-stretch: 1;
             VerticalLayout {
                 alignment: start;
@@ -937,6 +1018,8 @@ export component WriteYourOwn inherits VerticalLayout {
             TapToType {
                 typing: root.focused;
                 input := TextInput {
+                    // a cursor you can see (Plenty Core 0.34.0, CORE-27): 3px, in the text colour
+                    text-cursor-width: 3px;
                     x: 16px;
                     width: parent.width - 32px;
                     height: parent.height;
@@ -1135,6 +1218,8 @@ export component MarkdownEditor inherits Rectangle {
             width: parent.width - 32px;
             height: parent.height;
             input := TextInput {
+                // a cursor you can see (Plenty Core 0.34.0, CORE-27): 3px, in the text colour
+                text-cursor-width: 3px;
                 text <=> root.text;
                 read-only: root.read-only;
                 color: PlentyTheme.text;
@@ -1297,4 +1382,218 @@ export component NumbersUnitsRow inherits HorizontalLayout {
         }
         TouchArea { clicked => { root.chosen(i); } }
     }
+}
+
+// The bedtime and wake-up wheel (Plenty Core 0.34.0, plan 2.7; Clock's sleep wheel written once; Declan: "turns
+// smoothly under your finger without moving the page, like the iPhone's sleep wheel", and "moving the wheel moves both
+// ends together, which he likes"). A 12-hour face; start-minutes and end-minutes are minutes of the day (0 to 1439),
+// moved in `step`s. A drag starts only on a handle (start: the first, end: the second) or, with move-both, on the
+// arc between them, which moves both; anywhere else the page scrolls as usual. Each change calls changed(start, end);
+// letting go calls let-go(). The middle shows `middle` and `middle-line` ("7 h 30 min", "Bedtime 10:30 pm"); the
+// handles show start-icon and end-icon (a moon and a sun). A screen reader hears `spoken` and moves both a step later
+// or earlier with its increase and decrease. The rules are plenty_ui::wheel's, tested there.
+export component Wheel inherits Rectangle {
+    in-out property <int> start-minutes: 22 * 60;
+    in-out property <int> end-minutes: 6 * 60;
+    in property <int> step: 15;
+    in property <bool> move-both: true;
+    in property <color> tone: PlentyTheme.accent;
+    in property <string> middle;
+    in property <string> middle-line;
+    in property <string> spoken;
+    in property <image> start-icon;
+    in property <image> end-icon;
+    callback changed(int, int);
+    callback let-go();
+    property <length> size: min(self.width, 300px);
+    property <length> r: root.size * 0.4;
+    property <length> cx: self.width / 2;
+    property <length> cy: root.size / 2;
+    // 0 the start handle, 1 the end handle, 2 the arc (both), -1 nothing
+    property <int> grab: -1;
+    property <int> grab-at;
+    property <int> grab-start;
+    property <int> grab-end;
+    property <float> start-deg: mod(root.start-minutes, 720) / 720 * 360;
+    property <float> end-deg: mod(root.end-minutes, 720) / 720 * 360;
+    property <int> span: mod(root.end-minutes - root.start-minutes + 1440, 1440);
+    property <float> span-deg: min(359.9, root.span / 720 * 360);
+    property <duration> glide: PlentyTheme.reduce-motion ? 0ms : 90ms;
+    // minutes of the day on the 12-hour face at `deg`, the half of the day nearer `near`
+    pure function minutes-near(deg: float, near: int) -> int {
+        let m = mod(round((deg + 720) / 360 * 720 / root.step) * root.step, 720);
+        let am-off = abs(m - near);
+        let pm-off = abs(m + 720 - near);
+        let am = min(am-off, 1440 - am-off);
+        let pm = min(pm-off, 1440 - pm-off);
+        return am <= pm ? m : m + 720;
+    }
+    pure function deg-at(x: length, y: length) -> float {
+        return atan2((x - root.cx) / 1px, (root.cy - y) / 1px) / 1deg;
+    }
+    pure function near(x: length, y: length, deg: float) -> bool {
+        let hx = root.cx + root.r * sin(deg * 1deg);
+        let hy = root.cy - root.r * cos(deg * 1deg);
+        return (x - hx) / 1px * (x - hx) / 1px + (y - hy) / 1px * (y - hy) / 1px <= 32 * 32;
+    }
+    pure function on-arc(x: length, y: length) -> bool {
+        let d = sqrt((x - root.cx) / 1px * (x - root.cx) / 1px + (y - root.cy) / 1px * (y - root.cy) / 1px);
+        let along = mod(root.deg-at(x, y) - root.start-deg + 720, 360);
+        return abs(d - root.r / 1px) <= 32 && along <= root.span-deg;
+    }
+    function put(start: int, end: int) {
+        if (start != root.start-minutes || end != root.end-minutes) {
+            root.start-minutes = start;
+            root.end-minutes = end;
+            root.changed(start, end);
+        }
+    }
+    height: root.size;
+    accessible-role: slider;
+    accessible-label: root.spoken;
+    accessible-action-increment => { root.put(mod(root.start-minutes + root.step, 1440), mod(root.end-minutes + root.step, 1440)); root.let-go(); }
+    accessible-action-decrement => { root.put(mod(root.start-minutes - root.step + 1440, 1440), mod(root.end-minutes - root.step + 1440, 1440)); root.let-go(); }
+    // the track
+    Path {
+        x: (parent.width - root.size) / 2;
+        y: 0;
+        width: root.size;
+        height: root.size;
+        viewbox-width: 200;
+        viewbox-height: 200;
+        commands: "M 100 20 A 80 80 0 1 1 99.99 20";
+        stroke: PlentyTheme.quiet.with-alpha(0.25);
+        stroke-width: root.size * 0.07;
+        fill: transparent;
+        accessible-role: none;
+    }
+    // the time between, clockwise from start to end
+    Path {
+        x: (parent.width - root.size) / 2;
+        y: 0;
+        width: root.size;
+        height: root.size;
+        viewbox-width: 200;
+        viewbox-height: 200;
+        commands: "M " + (100 + 80 * sin(root.start-deg * 1deg)) + " " + (100 - 80 * cos(root.start-deg * 1deg))
+            + " A 80 80 0 " + (root.span-deg > 180 ? "1" : "0") + " 1 "
+            + (100 + 80 * sin((root.start-deg + root.span-deg) * 1deg)) + " " + (100 - 80 * cos((root.start-deg + root.span-deg) * 1deg));
+        stroke: root.tone;
+        stroke-width: root.size * 0.07;
+        stroke-line-cap: round;
+        fill: transparent;
+        accessible-role: none;
+    }
+    for h[i] in ["12", "3", "6", "9"]: Text {
+        text: h;
+        color: PlentyTheme.quiet;
+        font-size: 0.929rem;
+        x: root.cx + (root.r - 30px) * sin(i * 90deg) - self.width / 2;
+        y: root.cy - (root.r - 30px) * cos(i * 90deg) - self.height / 2;
+        accessible-role: none;
+    }
+    VerticalLayout {
+        x: root.cx - root.r * 0.6;
+        y: root.cy - 32px;
+        width: root.r * 1.2;
+        height: 64px;
+        alignment: center;
+        Text { text: root.middle; color: PlentyTheme.text; font-size: 1.571rem; font-weight: 700; horizontal-alignment: center; overflow: elide; accessible-role: none; }
+        Text { text: root.middle-line; color: PlentyTheme.quiet; font-size: 1.0rem; horizontal-alignment: center; overflow: elide; accessible-role: none; }
+    }
+    Rectangle {
+        width: 40px;
+        height: 40px;
+        x: root.cx + root.r * sin(root.start-deg * 1deg) - self.width / 2;
+        y: root.cy - root.r * cos(root.start-deg * 1deg) - self.height / 2;
+        animate x, y { duration: root.glide; }
+        border-radius: 20px;
+        background: PlentyTheme.card.mix(PlentyTheme.text, 0.8);
+        border-width: root.grab == 0 || root.grab == 2 ? 2px : 0px;
+        border-color: root.tone;
+        Image { source: root.start-icon; colorize: root.tone; width: 24px; height: 24px; accessible-role: none; }
+    }
+    Rectangle {
+        width: 40px;
+        height: 40px;
+        x: root.cx + root.r * sin(root.end-deg * 1deg) - self.width / 2;
+        y: root.cy - root.r * cos(root.end-deg * 1deg) - self.height / 2;
+        animate x, y { duration: root.glide; }
+        border-radius: 20px;
+        background: PlentyTheme.card.mix(PlentyTheme.text, 0.8);
+        border-width: root.grab == 1 || root.grab == 2 ? 2px : 0px;
+        border-color: root.tone;
+        Image { source: root.end-icon; colorize: PlentyTheme.text-accent; width: 24px; height: 24px; accessible-role: none; }
+    }
+    TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                root.grab = root.near(self.mouse-x, self.mouse-y, root.start-deg) ? 0
+                    : root.near(self.mouse-x, self.mouse-y, root.end-deg) ? 1
+                    : (root.move-both && root.on-arc(self.mouse-x, self.mouse-y)) ? 2 : -1;
+                // only a drag on the wheel holds the page still; a press anywhere else lets it scroll
+                PlentyDrag.holding = root.grab >= 0;
+                root.grab-at = root.minutes-near(root.deg-at(self.mouse-x, self.mouse-y), root.start-minutes);
+                root.grab-start = root.start-minutes;
+                root.grab-end = root.end-minutes;
+            }
+            if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+                if (root.grab >= 0) { root.let-go(); }
+                root.grab = -1;
+                PlentyDrag.holding = false;
+            }
+        }
+        moved => {
+            if (self.pressed && root.grab == 0) {
+                root.put(root.minutes-near(root.deg-at(self.mouse-x, self.mouse-y), root.start-minutes), root.end-minutes);
+            }
+            if (self.pressed && root.grab == 1) {
+                root.put(root.start-minutes, root.minutes-near(root.deg-at(self.mouse-x, self.mouse-y), root.end-minutes));
+            }
+            if (self.pressed && root.grab == 2) {
+                // how far round the finger has gone since the press, the short way, on the 12-hour face
+                let now = mod(root.minutes-near(root.deg-at(self.mouse-x, self.mouse-y), root.grab-at), 720);
+                let by = mod(now - mod(root.grab-at, 720) + 1080, 720) - 360;
+                root.put(mod(root.grab-start + by + 1440, 1440), mod(root.grab-end + by + 1440, 1440));
+            }
+        }
+    }
+}
+
+// The one server sign-in form (Plenty Core 0.34.0, plan 2.10; the Standard's §7): Server name, Server address (at
+// home), Server address (away from home), then Username and a password (or a key or token: password-label), each with
+// an example, and the line saying either address is enough. Check with plenty_ui::server::check(home, away) and show
+// its words in `problem`. Words come from Core's (plenty_core_server_*); the app gives its own examples.
+export component ServerForm inherits VerticalLayout {
+    in-out property <string> name;
+    in-out property <string> home;
+    in-out property <string> away;
+    in-out property <string> user;
+    in-out property <string> password;
+    in property <string> example: "https://music.example.com";
+    in property <string> home-example: "http://192.168.1.20:4533";
+    in property <string> name-example: "Music at home";
+    in property <string> user-example: "alex";
+    in property <bool> has-user: true;
+    in property <bool> has-password: true;
+    in property <string> name-label: "Server name";
+    in property <string> home-label: "Server address (at home)";
+    in property <string> away-label: "Server address (away from home)";
+    in property <string> user-label: "Username";
+    in property <string> password-label: "Password";
+    in property <string> example-word: "For example, ";
+    in property <string> either-line: "Either address is enough. With both, the one at home is tried first.";
+    in property <string> problem;
+    in property <bool> has-save: true;
+    in property <string> save-label: "Save";
+    callback save();
+    spacing: PlentyTheme.gap;
+    TextBox { label: root.name-label; hint: root.example-word + root.name-example; text <=> root.name; }
+    TextBox { label: root.home-label; hint: root.example-word + root.home-example; input-type: InputType.text; text <=> root.home; }
+    TextBox { label: root.away-label; hint: root.example-word + root.example; input-type: InputType.text; text <=> root.away; }
+    Text { text: root.either-line; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+    if root.has-user: TextBox { label: root.user-label; hint: root.example-word + root.user-example; text <=> root.user; }
+    if root.has-password: TextBox { label: root.password-label; input-type: InputType.password; text <=> root.password; }
+    if root.problem != "": Text { text: root.problem; color: PlentyTheme.danger; font-size: 1.0rem; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: assertive; }
+    if root.has-save: Button { label: root.save-label; main: true; clicked => { root.save(); } }
 }

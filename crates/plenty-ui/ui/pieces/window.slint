@@ -1,0 +1,92 @@
+// Every app's window (moved here from theme.slint in Plenty Core 0.34.0, so it can draw the menu Rust opens over
+// everything; plenty.slint re-exports it as before).
+// Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
+import { PlentyTheme, PlentySearchFocus, PlentyMenuHost } from "theme.slint";
+import { Menu } from "menus.slint";
+
+// Every app's window: the page colour, with the status bar's icons kept light over the app-coloured top bar (the
+// window's own background is the bar colour, which the phone reads for the icons). Keeps PlentyTheme's insets in step.
+export component PlentyWindow inherits Window {
+    // Android's Back (and Escape on a keyboard): how many things it can close now (an open dialog, a page below this
+    // one). With none, Back closes the app, as on today's apps' main screens; otherwise go-back() says to close one.
+    in property <int> depth;
+    // see-through (Plenty Camera's viewfinder, camera-core): nothing painted behind the app's pieces, so the shell's
+    // live camera picture under the window shows wherever the screen draws nothing
+    in property <bool> see-through;
+    callback go-back();
+    property <int> last-depth;
+    background: root.see-through ? transparent : PlentyTheme.bar;
+    init => {
+        PlentyTheme.inset-top = self.safe-area-insets.top;
+        PlentyTheme.inset-bottom = self.safe-area-insets.bottom;
+        keys.focus();
+    }
+    changed safe-area-insets => { PlentyTheme.inset-top = self.safe-area-insets.top; PlentyTheme.inset-bottom = self.safe-area-insets.bottom; }
+    changed virtual-keyboard-size => { PlentyTheme.keyboard = self.virtual-keyboard-size.height > 0 ? max(0px, self.height - self.virtual-keyboard-position.y) : 0px; }
+    changed virtual-keyboard-position => { PlentyTheme.keyboard = self.virtual-keyboard-size.height > 0 ? max(0px, self.height - self.virtual-keyboard-position.y) : 0px; }
+    // Slint gives Back to whatever has the focus, then to what it's inside: when something closes (perhaps holding the
+    // focus), the window takes the focus back, so Back always arrives
+    changed depth => {
+        if (self.depth < self.last-depth) { keys.focus(); }
+        self.last-depth = self.depth;
+    }
+    // the app calls this when it changes screen with Back's depth unchanged (a form saved back to its list): the text
+    // box that had the focus is gone, and Back would close the app (Budget's Pixel check, 15 Dec 2026)
+    public function take-back-focus() { keys.focus(); PlentySearchFocus.on = false; }
+    // the keyboard's Search key closes the keyboard; the window keeps the focus so Back still arrives
+    property <int> search-closes: PlentySearchFocus.closes;
+    changed search-closes => { keys.focus(); }
+    keys := FocusScope {
+        key-pressed(event) => {
+            // Back first closes the menu Rust or a top bar's ⋮ opened (it's over everything, outside the app's depth)
+            if ((event.text == Key.Back || event.text == Key.Escape) && PlentyMenuHost.open) {
+                PlentyMenuHost.close-with(-1);
+                return accept;
+            }
+            if ((event.text == Key.Back || event.text == Key.Escape) && root.depth > 0) {
+                root.go-back();
+                return accept;
+            }
+            return reject;
+        }
+        Rectangle {
+            background: root.see-through ? transparent : PlentyTheme.page;
+            // while a search box has the keyboard up, a tap anywhere else first closes the keyboard (the window takes
+            // the focus back), then goes on to what was tapped (a tab, a result, the map). It watches presses before
+            // the pieces under it and never keeps one; it's off (passing everything straight on) the rest of the time
+            SwipeGestureHandler {
+                width: 100%;
+                height: 100%;
+                enabled: PlentySearchFocus.on;
+                changed pressed-position => {
+                    if (PlentySearchFocus.on
+                        && (self.pressed-position.x < PlentySearchFocus.x
+                            || self.pressed-position.x > PlentySearchFocus.x + PlentySearchFocus.width
+                            || self.pressed-position.y < PlentySearchFocus.y
+                            || self.pressed-position.y > PlentySearchFocus.y + PlentySearchFocus.height)) {
+                        keys.focus();
+                        // also when the search box went away with the focus (a screen changed under it)
+                        PlentySearchFocus.on = false;
+                    }
+                }
+                @children
+                // the menu Rust or a top bar's ⋮ opened (plan 2.1), over every screen
+                if PlentyMenuHost.open: Menu {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: parent.height;
+                    place: PlentyMenuHost.place;
+                    title: PlentyMenuHost.title;
+                    items: PlentyMenuHost.items;
+                    groups: PlentyMenuHost.groups;
+                    anchor-x: PlentyMenuHost.anchor-x;
+                    anchor-y: PlentyMenuHost.anchor-y;
+                    cancel-label: PlentyMenuHost.cancel-label;
+                    picked(i) => { PlentyMenuHost.close-with(i); }
+                    cancelled => { PlentyMenuHost.close-with(-1); }
+                }
+            }
+        }
+    }
+}

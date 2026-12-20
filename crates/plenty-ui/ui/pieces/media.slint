@@ -1,10 +1,14 @@
 // Pictures, maps, receipts, the scanner, players, the waveform, round buttons, Markdown and the reader.
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
 import { ScrollView } from "std-widgets.slint";
-import { PlentyTheme } from "theme.slint";
+import { PlentyTheme, PlentyDrag } from "theme.slint";
 import { IconButton, Card, Button, Chip } from "basics.slint";
 import { TopBar } from "bars.slint";
 import { PlentySlider } from "forms.slint";
+
+// A word (or line) found in a picture (Plenty Core 0.34.0, plan 2.8): its words, and its box in fractions of the
+// picture (0 to 1 across and down).
+export struct WordBox { text: string, x: float, y: float, w: float, h: float }
 
 // A zoomable picture of layers drawn together (Weather's radar, handover §5.6 and §12 item 3; Gallery and Warranty's
 // viewer can share the zoom): `below`, then `frame` (the one playing), then `above`, all the same size, and a dot at
@@ -21,6 +25,16 @@ export component ZoomPicture inherits Rectangle {
     in property <bool> has-marker;
     in property <float> max-zoom: 5;
     in property <string> spoken;
+    // how the pictures fit the box (Plenty Core 0.34.0, plan 2.8; WAL-03: Wallet's card photos were stretched): whole,
+    // at their own shape, by default; `cover` or `fill` only where asked
+    in property <ImageFit> image-fit: ImageFit.contain;
+    // a double tap zooms in where it's tapped (and out again when zoomed)
+    in property <bool> double-tap-zoom: true;
+    // words found in the picture (WAL-04: a card's number to copy), each a box in fractions of the picture; with
+    // show-words they're outlined over it, and a tap on one gives word-tapped(its words) for the app to copy
+    in property <[WordBox]> words;
+    in property <bool> show-words;
+    callback word-tapped(string);
     out property <bool> zoomed: root.scale > 1.01;
     out property <float> scale: 1;
     property <length> ox;
@@ -28,6 +42,14 @@ export component ZoomPicture inherits Rectangle {
     property <float> start-scale: 1;
     property <length> start-ox;
     property <length> start-oy;
+    // the pinch: its last scale, and whether the next update is its first (that one only sets where it starts)
+    property <float> last-pinch: 1;
+    property <bool> pinch-fresh;
+    // where the picture is drawn in the zoomed layer with image-fit contain (for the words): its shape from `frame`
+    property <float> shape: root.frame.height > 0 ? root.frame.width / root.frame.height : 1;
+    property <float> box-shape: root.height > 0px ? root.width / root.height : 1;
+    property <float> drawn-w: root.image-fit == ImageFit.contain && root.shape < root.box-shape ? root.shape / root.box-shape : 1;
+    property <float> drawn-h: root.image-fit == ImageFit.contain && root.shape > root.box-shape ? root.box-shape / root.shape : 1;
     callback zoom-changed(bool);
     clip: true;
     border-radius: PlentyTheme.card-corner;
@@ -60,9 +82,9 @@ export component ZoomPicture inherits Rectangle {
         y: root.oy;
         width: root.width * root.scale;
         height: root.height * root.scale;
-        for l in root.below: Image { width: parent.width; height: parent.height; source: l; image-fit: fill; accessible-role: none; }
-        if root.has-frame: Image { width: parent.width; height: parent.height; source: root.frame; image-fit: fill; accessible-role: none; }
-        for l in root.above: Image { width: parent.width; height: parent.height; source: l; image-fit: fill; accessible-role: none; }
+        for l in root.below: Image { width: parent.width; height: parent.height; source: l; image-fit: root.image-fit; accessible-role: none; }
+        if root.has-frame: Image { width: parent.width; height: parent.height; source: root.frame; image-fit: root.image-fit; accessible-role: none; }
+        for l in root.above: Image { width: parent.width; height: parent.height; source: l; image-fit: root.image-fit; accessible-role: none; }
         if root.has-marker: Rectangle {
             x: parent.width * root.marker-x - 9px;
             y: parent.height * root.marker-y - 9px;
@@ -94,15 +116,53 @@ export component ZoomPicture inherits Rectangle {
         }
         double-clicked => { root.fit(); }
     }
+    // not zoomed: a double tap zooms in 2.5 times where it lands (zoomed, the drag area above fits it again)
+    if root.double-tap-zoom && root.scale <= 1.01: TouchArea {
+        double-clicked => { root.zoom-at(2.5, self.mouse-x, self.mouse-y); }
+    }
+    // each step of a pinch is kept between 0.9 and 1.1 times the last, and its first update after the fingers land
+    // only sets where it starts, so the picture never jumps (Plenty Core 0.34.0, plan 2.7: FIND-06, CODE-04, CAM-06;
+    // plenty_ui::picture::pinch_step)
     pinch := ScaleRotateGestureHandler {
         started => {
             root.start-scale = root.scale;
             root.start-ox = root.ox;
             root.start-oy = root.oy;
+            root.pinch-fresh = true;
         }
-        updated => { root.place(root.start-scale * self.scale, root.start-scale, root.start-ox, root.start-oy, self.center.x, self.center.y); }
+        updated => {
+            if (root.pinch-fresh) {
+                root.pinch-fresh = false;
+                root.last-pinch = self.scale;
+            } else {
+                let step = clamp(self.scale / max(0.01, root.last-pinch), 0.9, 1.1);
+                root.last-pinch = self.scale;
+                root.place(root.scale * step, root.scale, root.ox, root.oy, self.center.x, self.center.y);
+            }
+        }
         ended => { root.zoom-changed(root.scale > 1.01); }
         cancelled => { root.zoom-changed(root.scale > 1.01); }
+    }
+    // the words found in the picture, over it, zooming with it
+    if root.show-words: Rectangle {
+        x: root.ox + root.width * root.scale * (1 - root.drawn-w) / 2;
+        y: root.oy + root.height * root.scale * (1 - root.drawn-h) / 2;
+        width: root.width * root.scale * root.drawn-w;
+        height: root.height * root.scale * root.drawn-h;
+        for w in root.words: Rectangle {
+            x: parent.width * w.x;
+            y: parent.height * w.y;
+            width: parent.width * w.w;
+            height: parent.height * w.h;
+            border-radius: 4px;
+            border-width: 2px;
+            border-color: PlentyTheme.accent;
+            background: PlentyTheme.accent.with-alpha(0.18);
+            accessible-role: button;
+            accessible-label: w.text;
+            accessible-action-default => { root.word-tapped(w.text); }
+            TouchArea { clicked => { root.word-tapped(w.text); } }
+        }
     }
 }
 
@@ -217,7 +277,12 @@ export component MapPicker inherits Rectangle {
                 property <length> last-y;
                 property <length> travel;
                 pointer-event(e) => {
+                    // the page holds still while the map is dragged (Plenty Core 0.34.0, plan 2.7)
+                    if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
+                        PlentyDrag.holding = false;
+                    }
                     if e.kind == PointerEventKind.down {
+                        PlentyDrag.holding = true;
                         self.last-x = self.mouse-x;
                         self.last-y = self.mouse-y;
                         self.travel = 0px;
@@ -970,6 +1035,9 @@ export component Waveform inherits Rectangle {
     }
     if !root.live: TouchArea {
         pointer-event(e) => {
+            // the page holds still while the waveform is scrubbed (Plenty Core 0.34.0, plan 2.7)
+            if (e.kind == PointerEventKind.down) { PlentyDrag.holding = true; }
+            if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { PlentyDrag.holding = false; }
             if (e.kind == PointerEventKind.down) {
                 let f = root.at(self.mouse-x);
                 if (root.handles) {
@@ -1342,7 +1410,12 @@ export component PinMap inherits Rectangle {
         property <length> last-y;
         property <length> travel;
         pointer-event(e) => {
+            // the page holds still while the map is dragged (Plenty Core 0.34.0, plan 2.7)
+            if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
+                PlentyDrag.holding = false;
+            }
             if e.kind == PointerEventKind.down {
+                PlentyDrag.holding = true;
                 self.last-x = self.mouse-x;
                 self.last-y = self.mouse-y;
                 self.travel = 0px;

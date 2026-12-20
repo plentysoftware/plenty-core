@@ -1,0 +1,121 @@
+//! The sample's "Core 0.34.0 pieces" screen (Settings › Sample checks): one page for each look piece Plenty Core
+//! 0.34.0 adds for the apps' 0.23.0, with made-up things. What happened shows at the top of each page.
+
+use slint::{ComponentHandle, Weak};
+
+use crate::{GroupedItem, MenuItem, SampleWindow};
+
+fn say(w: &Weak<SampleWindow>, text: &str) {
+    if let Some(w) = w.upgrade() {
+        w.set_c4_said(text.into());
+    }
+}
+
+/// Opens the screen and wires its pages.
+pub fn open(w: &SampleWindow) {
+    w.set_c4_said("Tap something to try it.".into());
+    w.set_screen(35);
+}
+
+/// Wires the pages once, at start.
+pub fn wire(w: &SampleWindow) {
+    let weak = w.as_weak();
+    w.on_c4_tapped(move |id| tapped(&weak, id.as_str()));
+}
+
+fn tapped(weak: &Weak<SampleWindow>, id: &str) {
+    match id {
+        // the screens check's busy step: the loading bar must be in the top bar within 300 ms, and gone after
+        "wait" => {
+            say(weak, "Waiting 3 seconds…");
+            let w = weak.clone();
+            crate::while_busy(
+                || std::thread::sleep(std::time::Duration::from_secs(3)),
+                move |()| say(&w, "Done waiting"),
+            );
+        }
+        "sort" => {
+            let Some(w) = weak.upgrade() else { return };
+            let row = |group: &str, first: bool, title: &str, ticked: bool| GroupedItem {
+                group: group.into(),
+                first,
+                title: title.into(),
+                line: "".into(),
+                ticked,
+                danger: false,
+            };
+            let groups = vec![
+                row("Sort by", true, "Date changed", true),
+                row("Sort by", false, "Date made", false),
+                row(
+                    "Sort by",
+                    false,
+                    "Name, from A to Z, with the pinned ones always kept first",
+                    false,
+                ),
+                row("Show as", true, "List", true),
+                row("Show as", false, "Grid", false),
+            ];
+            let back = weak.clone();
+            crate::open_sort(&w, groups, move |picked| match picked {
+                Some(i) => say(&back, &format!("Sort: row {i}")),
+                None => say(&back, "Sort: cancelled"),
+            });
+        }
+        "add" => {
+            let Some(w) = weak.upgrade() else { return };
+            let item = |title: &str, line: &str| MenuItem {
+                title: title.into(),
+                line: line.into(),
+                ticked: false,
+                danger: false,
+            };
+            let items = vec![
+                item("New folder", ""),
+                item("New file", ""),
+                item(
+                    "Scan a document with a very long name to see the menu wrap it",
+                    "Number 1234567890123456789",
+                ),
+            ];
+            let back = weak.clone();
+            crate::open_centred(&w, "Add", items, move |picked| match picked {
+                Some(i) => say(&back, &format!("Add: row {i}")),
+                None => say(&back, "Add: cancelled"),
+            });
+        }
+        "refresh" => {
+            let Some(w) = weak.upgrade() else { return };
+            if w.get_c4_checking() {
+                return;
+            }
+            w.set_c4_checking(true);
+            let back = weak.clone();
+            crate::while_busy(
+                || std::thread::sleep(std::time::Duration::from_secs(2)),
+                move |()| {
+                    if let Some(w) = back.upgrade() {
+                        w.set_c4_checking(false);
+                        w.set_c4_said("Checked".into());
+                    }
+                },
+            );
+        }
+        "server" => {
+            let Some(w) = weak.upgrade() else { return };
+            match plenty_ui::server::check(&w.get_c4_sv_home(), &w.get_c4_sv_away()) {
+                Ok(()) => {
+                    w.set_c4_problem("".into());
+                    w.set_c4_said("Saved (not really: it's the sample)".into());
+                }
+                Err(problem) => w.set_c4_problem(problem.into()),
+            }
+        }
+        "blur_on" | "blur_off" => {
+            if let Some(w) = weak.upgrade() {
+                crate::set_blur(&w, id == "blur_on");
+            }
+        }
+        _ => say(weak, id),
+    }
+}

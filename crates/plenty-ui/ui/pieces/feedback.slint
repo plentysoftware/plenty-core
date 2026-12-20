@@ -1,8 +1,8 @@
 // Dialogs, messages and cards that tell or ask: dialogs and choices, messages, empty screens, warnings, progress, "Needs you", the action card, screenshots blocked and the app lock.
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
 import { ScrollView } from "std-widgets.slint";
-import { PlentyTheme } from "theme.slint";
-import { IconButton, Card, Row, Button, MainAction, Chip, SectionTitle } from "basics.slint";
+import { PlentyTheme, PlentyBusy, PlentyBackdrop } from "theme.slint";
+import { IconButton, Card, Row, Button, MainAction, Chip, SectionTitle, Spinner } from "basics.slint";
 
 // App lock (today's apps: Fossify's lock screen): the whole screen, over everything. A title (red when it's wrong),
 // then a PIN pad (1 to 9, C, 0, ✓), a pattern on three by three dots drawn with a finger, or the fingerprint (Android's
@@ -125,8 +125,35 @@ export component LockScreen inherits Rectangle {
     }
 }
 
+// What's behind a centred menu, a dialog or a sheet (Plenty Core 0.34.0, plan 2.1; Declan: "a light blur over
+// what's behind"): Slint's own backdrop blur with a 20% dark tint, or a 40% dim when PlentyBackdrop.blurred is off.
+// Nothing behind can be touched; a tap on it calls tapped() when tap-closes (menus), and does nothing when it's off
+// (forms and "Are you sure?", so a stray tap can't lose typing).
+export component Backdrop inherits Rectangle {
+    in property <bool> tap-closes: true;
+    callback tapped();
+    accessible-role: none;
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        backdrop-blur: PlentyBackdrop.blurred ? 8px : 0px;
+        background: PlentyBackdrop.blurred ? #00000033 : #00000066;
+        accessible-role: none;
+    }
+    TouchArea {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        clicked => { if (root.tap-closes) { root.tapped(); } }
+    }
+}
+
 // A Plenty dialog: a title, what's in it (children), and its buttons at the bottom right: Cancel outlined, the main
-// one filled. The page behind is dimmed and can't be touched.
+// one filled. The page behind is blurred (the Backdrop) and can't be touched; a tap on it does nothing, unless
+// tap-outside (a dialog of choices: ChoiceDialog), when it's Cancel.
 export component Dialog inherits Rectangle {
     in property <string> title;
     in property <string> main-label: "OK";
@@ -136,13 +163,21 @@ export component Dialog inherits Rectangle {
     in property <string> other-label;
     // the Cancel button filled, as the main one (a dialog whose only button closes it: Send once's Done)
     in property <bool> cancel-filled;
+    // a tap outside is Cancel (Plenty Core 0.34.0): off for forms and "Are you sure?", on for choices
+    in property <bool> tap-outside: false;
     // what's hidden at the bottom: the phone's own bar, or the keyboard while it's up
     property <length> bottom: max(PlentyTheme.inset-bottom, PlentyTheme.keyboard);
     callback main();
     callback cancel();
     callback other();
-    background: #00000099;
-    TouchArea { }
+    Backdrop {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        tap-closes: root.tap-outside;
+        tapped => { root.cancel(); }
+    }
     Rectangle {
         x: 24px;
         width: parent.width - 48px;
@@ -151,6 +186,8 @@ export component Dialog inherits Rectangle {
         height: min(box.preferred-height, parent.height - 48px - PlentyTheme.inset-top - root.bottom);
         background: PlentyTheme.card;
         border-radius: 24px * PlentyTheme.corner;
+        // a tap on the card itself isn't a tap outside
+        TouchArea { }
         box := VerticalLayout {
             padding: 20px;
             spacing: 12px;
@@ -215,6 +252,7 @@ export component ChoiceDialog inherits Dialog {
     in property <int> chosen: -1;
     callback picked(int);
     main-label: "";
+    tap-outside: true;
     for name[i] in root.options: Choice { label: name; chosen: root.chosen == i; clicked => { root.picked(i); } }
 }
 
@@ -257,16 +295,25 @@ export component Message inherits Rectangle {
     }
 }
 
-// An empty screen: what goes there in one line, and one button to add it.
+// An empty screen, the one way every app shows one (Plenty Core 0.34.0, EXT-U11): what goes there in one line, and
+// one button to add it ("" for none). With matches-nothing (a search that found nothing), the line says so and the
+// button is Clear search (clear-label), which calls clear(): a way back from "Nothing matches" (Declan, PT-01).
 export component EmptyScreen inherits VerticalLayout {
     in property <string> line;
     in property <string> button;
+    in property <bool> matches-nothing;
+    in property <string> clear-label: "Clear search";
     callback add();
+    callback clear();
     alignment: center;
     spacing: 16px;
     padding: 24px;
-    Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.214rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; }
-    if root.button != "": HorizontalLayout {
+    Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.214rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: polite; }
+    if root.matches-nothing: HorizontalLayout {
+        alignment: center;
+        Button { label: root.clear-label; clicked => { root.clear(); } }
+    }
+    if !root.matches-nothing && root.button != "": HorizontalLayout {
         alignment: center;
         Button { label: root.button; main: true; clicked => { root.add(); } }
     }
@@ -581,6 +628,99 @@ export component ProgressRow inherits VerticalLayout {
             accessible-label: root.progress-word;
             accessible-value: min(100, root.progress) + "%";
             Rectangle { x: 0; width: parent.width * min(100, root.progress) / 100; height: parent.height; border-radius: 2px; background: PlentyTheme.accent; }
+        }
+    }
+}
+
+// The loading bar (Plenty Core 0.34.0, plan 2.5; Declan: "a thin loading bar at the top of the screen whenever
+// anything takes more than a moment"): 3px, its track faint, a stripe gliding left to right while `running`; nothing
+// at all otherwise. With Less motion the stripe stands still and the whole bar shows at 40%. A screen reader hears
+// PlentyBusy.spoken ("Loading") once, as it appears. TopBar draws one along its bottom edge while PlentyBusy.count > 0
+// (or its own `busy`); first open and the join page draw one at their top. An app puts one anywhere else with
+// `LoadingBar { running: …; colour: PlentyTheme.accent; }` (on the page, the accent; on a bar, on-bar).
+export component LoadingBar inherits Rectangle {
+    in property <bool> running: PlentyBusy.count > 0;
+    in property <color> colour: PlentyTheme.on-bar;
+    height: 3px;
+    vertical-stretch: 0;
+    accessible-role: none;
+    if root.running: Rectangle {
+        width: root.width;
+        height: root.height;
+        clip: true;
+        border-radius: self.height / 2;
+        background: PlentyTheme.reduce-motion ? root.colour.with-alpha(0.4) : root.colour.with-alpha(0.22);
+        accessible-role: AccessibleRole.text;
+        accessible-label: PlentyBusy.spoken;
+        accessible-live-region: polite;
+        if !PlentyTheme.reduce-motion: Rectangle {
+            property <float> along: (animation-tick() / 1400ms) - floor(animation-tick() / 1400ms);
+            width: parent.width * 0.4;
+            height: parent.height;
+            x: -self.width + self.along * (parent.width + self.width);
+            border-radius: self.height / 2;
+            background: root.colour;
+            accessible-role: none;
+        }
+    }
+}
+
+// Pull to refresh (Plenty Core 0.34.0, plan 2.6; Declan: "pull-to-refresh bars with no white corners, and a spinner
+// while checking"). Put one scroller in it (a CardList, a ScrollView, a ListView) and give at-top from it (CardList's
+// at-top, or `list.viewport-y >= 0px`). Pulled down at the top, a band in the bar's colour opens under the top bar,
+// its corners filled so the bar's curve sits on bar colour, never the page's; past 72px "Release to check", and
+// letting go calls refresh(). While `checking`, the band stays open with a Spinner. Off with Accessibility's No
+// swiping (the app keeps its refresh button in the top bar for that, and for screen readers).
+export component PullToRefresh inherits Rectangle {
+    in property <bool> checking;
+    in property <bool> at-top: true;
+    in property <bool> enabled: true;
+    in property <string> pull-line: "Pull to check again";
+    in property <string> release-line: "Release to check";
+    callback refresh();
+    property <length> reach: 72px;
+    property <length> pulled: pull.swiping ? clamp(pull.current-position.y - pull.pressed-position.y, 0px, 120px) : 0px;
+    property <bool> ready: root.pulled >= root.reach;
+    property <length> band: root.checking ? 56px : min(root.pulled, 96px);
+    pull := SwipeGestureHandler {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        enabled: root.enabled && !PlentyTheme.no-swiping && root.at-top && !root.checking;
+        handle-swipe-down: true;
+        swiped => {
+            if (self.current-position.y - self.pressed-position.y >= root.reach) { root.refresh(); }
+        }
+        @children
+    }
+    if root.band > 0px: Rectangle {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.band;
+        background: PlentyTheme.bar;
+        border-bottom-left-radius: PlentyTheme.bar-corner;
+        border-bottom-right-radius: PlentyTheme.bar-corner;
+        accessible-role: AccessibleRole.text;
+        accessible-label: root.checking ? PlentyBusy.spoken : root.ready ? root.release-line : root.pull-line;
+        accessible-live-region: polite;
+        // the top bar's corners, which curve above this band: filled in the bar's colour while it's open
+        Rectangle { x: 0px; y: -PlentyTheme.bar-corner; width: PlentyTheme.bar-corner; height: PlentyTheme.bar-corner; background: PlentyTheme.bar; accessible-role: none; }
+        Rectangle { x: parent.width - PlentyTheme.bar-corner; y: -PlentyTheme.bar-corner; width: PlentyTheme.bar-corner; height: PlentyTheme.bar-corner; background: PlentyTheme.bar; accessible-role: none; }
+        if root.checking: Spinner { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; colour: PlentyTheme.on-bar; }
+        if !root.checking: Text {
+            x: 16px;
+            width: parent.width - 32px;
+            height: parent.height;
+            text: root.ready ? root.release-line : root.pull-line;
+            color: PlentyTheme.on-bar;
+            opacity: min(1, root.pulled / root.reach);
+            font-size: 0.929rem;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
         }
     }
 }

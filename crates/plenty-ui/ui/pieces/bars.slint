@@ -1,27 +1,39 @@
 // Bars: the top bar, the bottom bar, the search and find bars, the select bar, the period switcher, the format row and the bar chips.
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
-import { PlentyTheme, PlentySearchFocus } from "theme.slint";
-import { IconButton, TapToType, Chip } from "basics.slint";
+import { PlentyTheme, PlentySearchFocus, PlentyBusy, PlentyMenuHost, MenuItem, MenuPlace } from "theme.slint";
+import { IconButton, TapToType, Chip, Spinner } from "basics.slint";
+import { LoadingBar } from "feedback.slint";
 
-// The search bar that sits in the top bar.
+// The search bar that sits in the top bar. Since Plenty Core 0.34.0 (plan 2.4; Declan: "search keeps the keyboard up
+// while you type", "always has a clear (×)"): the words in the bar's text colour at full strength on a darker pill, so
+// the 3px cursor shows; a 2px outline while it has the focus; a × whenever there are words, which empties the box and
+// keeps the focus and the keyboard (cleared() and edited("") follow).
 export component SearchBar inherits Rectangle {
     in property <string> hint;
     in-out property <string> text;
     // the app raises it by one to put the cursor in the box (a "Search" shortcut on the home screen)
     in property <int> focus-serial;
     changed focus-serial => { input.focus(); }
+    // whether the box has the focus now
+    in-out property <bool> focused;
+    in property <string> clear-label: "Clear search";
     callback edited(string);
+    callback cleared();
     height: PlentyTheme.touch;
     border-radius: self.height / 2;
-    background: #ffffff2e;
+    background: PlentyTheme.bar.mix(#000000, 0.7);
+    border-width: input.has-focus ? 2px : 0px;
+    border-color: PlentyTheme.on-bar;
     HorizontalLayout {
         padding-left: 16px;
-        padding-right: 16px;
+        padding-right: root.text != "" ? 0px : 16px;
         spacing: 8px;
-        Image { source: @image-url("../icons/search.svg"); colorize: #ffffffcc; width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        Image { source: @image-url("../icons/search.svg"); colorize: PlentyTheme.on-bar.with-alpha(0.8); width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
         TapToType {
             typing: input.has-focus;
             input := TextInput {
+                // a cursor you can see (Plenty Core 0.34.0, CORE-27): 3px, in the text colour
+                text-cursor-width: 3px;
                 text <=> root.text;
                 color: PlentyTheme.on-bar;
                 font-size: 1.214rem;
@@ -39,13 +51,25 @@ export component SearchBar inherits Rectangle {
                         PlentySearchFocus.height = root.height;
                     }
                     PlentySearchFocus.on = self.has-focus;
+                    root.focused = self.has-focus;
                 }
+            }
+        }
+        if root.text != "": IconButton {
+            icon: @image-url("../icons/close.svg");
+            label: root.clear-label;
+            tint: PlentyTheme.on-bar;
+            clicked => {
+                root.text = "";
+                input.focus();
+                root.edited("");
+                root.cleared();
             }
         }
     }
     // at large text a long hint ("Search recipes and ingredients") is cut with … inside the bar, never past its edge
     // (Plenty Core 0.32.0; the alignment findings: Warranty, Notes)
-    if root.text == "": Text { x: 44px; width: max(0px, parent.width - 60px); text: root.hint; color: #ffffffcc; font-size: 1.214rem; vertical-alignment: center; height: parent.height; overflow: elide; wrap: no-wrap; accessible-role: none; }
+    if root.text == "": Text { x: 44px; width: max(0px, parent.width - 60px); text: root.hint; color: PlentyTheme.on-bar.with-alpha(0.8); font-size: 1.214rem; vertical-alignment: center; height: parent.height; overflow: elide; wrap: no-wrap; accessible-role: none; }
 }
 
 // `action`: a tab that does something (Voice Recorder's Record) rather than a place: its pill is filled in the
@@ -160,13 +184,57 @@ component HoldChip inherits Rectangle {
     }
 }
 
+// What a top-bar action is (Plenty Core 0.34.0, plan 2.2; decision 9): Core draws them in this order, whatever order
+// the app gives them in: search, refresh, filter, sort, the app's own (in the order given), ⋮, the Settings cog.
+export enum BarKind { search, refresh, filter, sort, own, more, settings }
+
+// One top-bar action: its kind, the id action(id) gives back, its icon (none: the kind's own icon; `own` needs one),
+// what a screen reader says, `on` (a filter that's applied: drawn with a pill behind it) and `busy` (refresh while it
+// checks: a Spinner in place of its icon, taps ignored). A ⋮ holding one item is that item as its own action
+// (plenty_ui::topbar::arrange folds it).
+export struct TopAction { kind: BarKind, id: string, icon: image, label: string, on: bool, busy: bool }
+
+component TopBarAction inherits Rectangle {
+    in property <TopAction> action;
+    callback clicked();
+    property <image> kind-icon: root.action.kind == BarKind.search ? @image-url("../icons/search.svg")
+        : root.action.kind == BarKind.refresh ? @image-url("../icons/again.svg")
+        : root.action.kind == BarKind.filter ? @image-url("../icons/filter.svg")
+        : root.action.kind == BarKind.sort ? @image-url("../icons/sort.svg")
+        : root.action.kind == BarKind.settings ? @image-url("../icons/gear.svg")
+        : @image-url("../icons/more.svg");
+    width: PlentyTheme.touch;
+    height: PlentyTheme.touch;
+    border-radius: self.width / 2;
+    background: ta.pressed ? #ffffff30 : root.action.on ? PlentyTheme.on-bar.with-alpha(0.24) : transparent;
+    accessible-role: button;
+    accessible-label: root.action.busy ? root.action.label + ", " + PlentyBusy.spoken : root.action.label;
+    accessible-checkable: root.action.kind == BarKind.filter;
+    accessible-checked: root.action.on;
+    accessible-action-default => { if (!root.action.busy) { root.clicked(); } }
+    if !root.action.busy: Image {
+        source: root.action.icon.width > 0 ? root.action.icon : root.kind-icon;
+        colorize: PlentyTheme.on-bar;
+        width: 24px;
+        height: 24px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        accessible-role: none;
+    }
+    if root.action.busy: Spinner { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+    ta := TouchArea { clicked => { if (!root.action.busy) { root.clicked(); } } }
+}
+
 // The top bar: the app colour edge to edge, behind the status bar, with curved bottom corners. The title on the left
 // (a back arrow before it on a sub-screen); the screen's icons go in as children, the Settings cog last.
 export component TopBar inherits Rectangle {
     in property <string> title;
     in property <bool> back;
+    // the search bar may show while it's empty (with words in it, or the focus, it always shows)
     in property <bool> searchable;
     in property <string> search-hint: "Search";
+    in property <string> search-clear-label: "Clear search";
+    property <bool> search-shown: root.searchable || root.search != "";
     in-out property <string> search;
     // raise by one to put the cursor in the search box
     in property <int> search-focus;
@@ -200,6 +268,25 @@ export component TopBar inherits Rectangle {
     in property <int> dot;
     in property <string> showing-word: "showing";
     callback dot-chosen(int);
+    // the screen's actions (Plenty Core 0.34.0, plan 2.2), drawn after the title in the family order (search,
+    // refresh, filter, sort, own, ⋮, Settings), and the ⋮ menu's items (none: no ⋮), which opens anchored to the ⋮
+    // (plan 2.1). action(id) for a tap: the action's id, or "more:<i>" for the ⋮'s row i. Icons put in as children
+    // (0.33.0's way) still show, before the actions, for one more release (marked old; the lint counts them).
+    in property <[TopAction]> actions;
+    in property <[MenuItem]> more;
+    in property <string> more-label: "More options";
+    callback action(string);
+    property <bool> more-open;
+    property <int> more-answered: PlentyMenuHost.answered;
+    changed more-answered => {
+        if (root.more-open) {
+            root.more-open = false;
+            if (PlentyMenuHost.answer >= 0) { root.action("more:" + PlentyMenuHost.answer); }
+        }
+    }
+    // this screen is working on something of its own (Plenty Core 0.34.0, plan 2.5): the loading bar shows along the
+    // bar's bottom edge, as it does for the whole app while PlentyBusy.count > 0
+    in property <bool> busy;
     callback go-back;
     callback switch-tapped;
     callback searched(string);
@@ -209,7 +296,8 @@ export component TopBar inherits Rectangle {
     border-bottom-right-radius: PlentyTheme.bar-corner;
     VerticalLayout {
         padding-top: PlentyTheme.inset-top;
-        padding-bottom: 8px;
+        // 8px under the last line as before: 3px, the loading bar's 3px (empty when nothing is loading), then 2px
+        padding-bottom: 2px;
         HorizontalLayout {
             padding-left: root.back ? 4px : 16px;
             padding-right: 4px;
@@ -232,6 +320,30 @@ export component TopBar inherits Rectangle {
                 }
             }
             @children
+            for k in [BarKind.search, BarKind.refresh, BarKind.filter, BarKind.sort, BarKind.own]: HorizontalLayout {
+                horizontal-stretch: 0;
+                for a in root.actions: HorizontalLayout {
+                    horizontal-stretch: 0;
+                    if a.kind == k: TopBarAction { action: a; clicked => { root.action(a.id); } }
+                }
+            }
+            if root.more.length > 0: TopBarAction {
+                action: { kind: BarKind.more, id: "more", label: root.more-label };
+                clicked => {
+                    PlentyMenuHost.place = MenuPlace.anchored;
+                    PlentyMenuHost.title = "";
+                    PlentyMenuHost.items = root.more;
+                    PlentyMenuHost.groups = [];
+                    PlentyMenuHost.anchor-x = self.absolute-position.x + self.width / 2;
+                    PlentyMenuHost.anchor-y = self.absolute-position.y + self.height / 2;
+                    root.more-open = true;
+                    PlentyMenuHost.open = true;
+                }
+            }
+            for a in root.actions: HorizontalLayout {
+                horizontal-stretch: 0;
+                if a.kind == BarKind.settings: TopBarAction { action: a; clicked => { root.action(a.id); } }
+            }
         }
         if root.subtitle != "": HorizontalLayout {
             padding-left: root.back ? 52px : 16px;
@@ -268,10 +380,20 @@ export component TopBar inherits Rectangle {
                 TouchArea { clicked => { root.dot-chosen(i); } }
             }
         }
-        if root.searchable: HorizontalLayout {
+        // the search bar shows whenever it holds words, whatever `searchable` says (Plenty Core 0.34.0, CORE-29 and
+        // PT-01: Price Tracker hid it on "Nothing matches", with the words still in it and no way to clear them). Its
+        // condition can't change while someone types, so the box (and its focus and keyboard) is never made again
+        // under their fingers
+        if root.search-shown: HorizontalLayout {
             padding-left: 12px;
             padding-right: 12px;
-            SearchBar { hint: root.search-hint; text <=> root.search; focus-serial: root.search-focus; edited(t) => { root.searched(t); } }
+            SearchBar {
+                hint: root.search-hint;
+                text <=> root.search;
+                focus-serial: root.search-focus;
+                clear-label: root.search-clear-label;
+                edited(t) => { root.searched(t); }
+            }
         }
         if root.chips.length > 0: chip-strip := Flickable {
             height: PlentyTheme.touch;
@@ -291,6 +413,13 @@ export component TopBar inherits Rectangle {
                     held => { root.chip-held(i); }
                 }
             }
+        }
+        // inside the curve of the bar's corners, so it never pokes past them
+        HorizontalLayout {
+            padding-top: 3px;
+            padding-left: PlentyTheme.bar-corner;
+            padding-right: PlentyTheme.bar-corner;
+            LoadingBar { running: root.busy || PlentyBusy.count > 0; colour: PlentyTheme.on-bar; }
         }
     }
 }
@@ -448,6 +577,8 @@ export component FindBar inherits Rectangle {
                     TapToType {
                         typing: box.has-focus;
                         box := TextInput {
+                            // a cursor you can see (Plenty Core 0.34.0, CORE-27): 3px, in the text colour
+                            text-cursor-width: 3px;
                             text <=> root.query;
                             color: PlentyTheme.on-bar;
                             font-size: 1.143rem;

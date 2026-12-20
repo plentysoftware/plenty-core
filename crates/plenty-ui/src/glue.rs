@@ -69,6 +69,7 @@ macro_rules! slint_glue {
             g.set_touch(t.touch);
             g.set_bold(c.bold);
             g.set_reduce_motion(c.reduce_motion);
+            g.set_no_swiping(c.no_swiping);
         }
 
         /// The header card's icon for a page (Plenty Core 0.11.0): `name` from `Nav::header_icon`; `app_logo` is the

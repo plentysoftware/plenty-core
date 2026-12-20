@@ -5,14 +5,15 @@
 //
 // Since Plenty Core 0.34.0 the pieces live in pieces/, one file per kind; this file re-exports every public one,
 // so apps import from here as before ("@plenty/plenty.slint").
-export { PlentyTheme, PlentyWindow, TilePalette } from "pieces/theme.slint";
-export { IconButton, Card, Row, Switch, SwitchRow, Button, MainAction, Chip, SectionTitle } from "pieces/basics.slint";
-export { SearchBar, Tab, BottomBar, TopBar, SelectBar, BarAction, PeriodSwitcher, FormatRow, FindBar, MoreChip, ChipsWithMore } from "pieces/bars.slint";
-export { SharePlace, SharePerson, ShareSheet, MenuItem, PlentyMenu, PickerChip, PickerTile, PickerLine, ModePicker, GroupedItem, GroupedMenu, QuickRowData, QuickPanel, ChipsMenu } from "pieces/menus.slint";
-export { LockScreen, Dialog, Choice, ChoiceDialog, Message, EmptyScreen, NeedRow, NeedsYou, BigChoices, ActionAndMessage, ScreenshotBlocked, WarningCard, ProgressBar, ActionCard, ProgressRow } from "pieces/feedback.slint";
-export { TextBox, PasswordFields, NumberItem, NumbersRow, ColourPicker, Stepper, Segmented, DayData, DayCircles, PlentySlider, NumberKeypad, TimePicker, DatePicker, ChoiceCard, ChoiceScreen, FormScreen, StepScreen, RadioCard, TickRowData, TickList, WriteYourOwn, SwatchPicker, ThingLookPicker, MarkdownEditor, SliderRow, TagRow, TagChips, TagPicker, NumbersUnitsRow } from "pieces/forms.slint";
-export { BinItem, RecycleBin, AnswerRowData, AnswersCard, PinnedItem, PinnedItems, GroupLabel, GridCard, ArrangeGrid, ListDetail, ListPane, DetailPane, ListPickItem, ListPickAction, ListPicker, ArrangeRow } from "pieces/lists.slint";
+export { PlentyTheme, TilePalette, PlentyBusy, MenuItem, GroupedItem, MenuPlace, PlentyBackdrop, PlentyMenuHost, PlentyDrag } from "pieces/theme.slint";
+export { PlentyWindow } from "pieces/window.slint";
+export { IconButton, Card, Row, Switch, SwitchRow, Button, MainAction, Chip, SectionTitle, Spinner, Icon, DragArea, PlentyScroll } from "pieces/basics.slint";
+export { SearchBar, Tab, BottomBar, TopBar, BarKind, TopAction, SelectBar, BarAction, PeriodSwitcher, FormatRow, FindBar, MoreChip, ChipsWithMore } from "pieces/bars.slint";
+export { SharePlace, SharePerson, ShareSheet, Menu, PlentyMenu, PickerChip, PickerTile, PickerLine, ModePicker, GroupedMenu, QuickRowData, QuickPanel, ChipsMenu } from "pieces/menus.slint";
+export { LockScreen, Dialog, Choice, ChoiceDialog, Message, EmptyScreen, NeedRow, NeedsYou, BigChoices, ActionAndMessage, ScreenshotBlocked, WarningCard, ProgressBar, ActionCard, ProgressRow, LoadingBar, Backdrop, PullToRefresh } from "pieces/feedback.slint";
+export { TextBox, Field, Wheel, ServerForm, PasswordFields, NumberItem, NumbersRow, ColourPicker, Stepper, Segmented, DayData, DayCircles, PlentySlider, NumberKeypad, TimePicker, DatePicker, ChoiceCard, ChoiceScreen, FormScreen, StepScreen, RadioCard, TickRowData, TickList, WriteYourOwn, SwatchPicker, ThingLookPicker, MarkdownEditor, SliderRow, TagRow, TagChips, TagPicker, NumbersUnitsRow } from "pieces/forms.slint";
+export { BinItem, RecycleBin, AnswerRowData, AnswersCard, PinnedItem, PinnedItems, GroupLabel, GridCard, ArrangeGrid, ListDetail, ListPane, DetailPane, ListPickItem, ListPickAction, ListPicker, ArrangeRow, Tile, TileGrid, CardList, ListRow } from "pieces/lists.slint";
 export { Point, FirstOpen, JoinScreen, PlentyJoin, JoinStart, QrCode, SendOnceDialog } from "pieces/join.slint";
 export { SettingsPage, SettingsRowData, SettingsSectionData, SettingsList, ChooserScreen, HelpItem, HelpScreen, FeedbackScreen } from "pieces/settings.slint";
-export { ZoomPicture, Timeline, MapTile, MapPicker, ReceiptTileData, ReceiptTile, ReceiptGrid, ReceiptViewer, ScanScreen, MdBlock, MarkdownView, MiniPlayer, SeekBar, PlayerControls, Pill, Waveform, RoundButton, PlayerCard, ReaderView, ReaderPanel, PinMap } from "pieces/media.slint";
+export { ZoomPicture, WordBox, Timeline, MapTile, MapPicker, ReceiptTileData, ReceiptTile, ReceiptGrid, ReceiptViewer, ScanScreen, MdBlock, MarkdownView, MiniPlayer, SeekBar, PlayerControls, Pill, Waveform, RoundButton, PlayerCard, ReaderView, ReaderPanel, PinMap } from "pieces/media.slint";
 export { ChartBar, ChartMark, LineBarChart, LineChart, RangeBar, Meter, ColumnBars, DonutSlice, DonutChart, BarRowData, BarRows, BandChart } from "pieces/charts.slint";

@@ -271,6 +271,58 @@ impl Picture {
     }
 }
 
+/// One step of a pinch (Plenty Core 0.34.0, plan 2.7: Find's map, Code Scanner's and Camera's zoom jumped): the
+/// change from the last update to this one, kept between 0.9 and 1.1, so a finger landing or lifting never jumps the
+/// zoom. `ZoomPicture` does the same in Slint; a map or a camera preview multiplies its zoom by it.
+///
+/// ```
+/// assert_eq!(plenty_ui::picture::pinch_step(1.0, 1.05), 1.05);
+/// assert_eq!(plenty_ui::picture::pinch_step(1.0, 3.0), 1.1);
+/// ```
+pub fn pinch_step(last: f32, now: f32) -> f32 {
+    if !(last.is_finite() && now.is_finite() && last > 0.0 && now > 0.0) {
+        return 1.0;
+    }
+    (now / last).clamp(0.9, 1.1)
+}
+
+/// Where a picture `pic_w` × `pic_h` is drawn whole in a box `box_w` × `box_h` at its own shape (`ZoomPicture`'s
+/// default fit, plan 2.8): its left, top, width and height in the box.
+pub fn contained(box_w: f32, box_h: f32, pic_w: f32, pic_h: f32) -> (f32, f32, f32, f32) {
+    if !(box_w > 0.0 && box_h > 0.0 && pic_w > 0.0 && pic_h > 0.0) {
+        return (0.0, 0.0, box_w.max(0.0), box_h.max(0.0));
+    }
+    let k = (box_w / pic_w).min(box_h / pic_h);
+    let (w, h) = (pic_w * k, pic_h * k);
+    ((box_w - w) / 2.0, (box_h - h) / 2.0, w, h)
+}
+
+#[cfg(test)]
+mod fit_and_pinch {
+    use super::*;
+
+    #[test]
+    fn a_pinch_never_jumps() {
+        assert_eq!(pinch_step(1.0, 1.05), 1.05);
+        assert_eq!(pinch_step(2.0, 0.5), 0.9);
+        assert_eq!(pinch_step(1.0, 9.0), 1.1);
+        assert_eq!(pinch_step(0.0, 1.0), 1.0);
+        assert_eq!(pinch_step(1.0, f32::NAN), 1.0);
+    }
+
+    #[test]
+    fn a_picture_keeps_its_shape_in_any_box() {
+        // a tall picture in a wide box: as tall as the box, centred across
+        let (x, y, w, h) = contained(400.0, 200.0, 100.0, 200.0);
+        assert_eq!((x, y, w, h), (150.0, 0.0, 100.0, 200.0));
+        // a card photo (85.6 × 54 mm) in a square box
+        let (_, y, w, h) = contained(300.0, 300.0, 856.0, 540.0);
+        assert!(((w / h) - 856.0 / 540.0).abs() / (856.0 / 540.0) < 0.01);
+        assert!(y > 0.0);
+        assert_eq!(contained(0.0, 10.0, 5.0, 5.0), (0.0, 0.0, 0.0, 10.0));
+    }
+}
+
 #[cfg(test)]
 #[allow(
     clippy::unwrap_used,
