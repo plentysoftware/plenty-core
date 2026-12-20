@@ -523,7 +523,7 @@ pub fn lenses_from(json: &str) -> Vec<Lens> {
     let num = |o: &Value, k: &str| o.get(k).and_then(Value::as_f64).unwrap_or(0.0) as f32;
     a.iter()
         .take(32)
-        .filter(|o| !text(*o, "id").is_empty())
+        .filter(|&o| !text(o, "id").is_empty())
         .map(|o| Lens {
             id: text(o, "id"),
             of: text(o, "of"),
