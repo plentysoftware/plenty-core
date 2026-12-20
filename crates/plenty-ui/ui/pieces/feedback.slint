@@ -332,8 +332,9 @@ export component NeedsYou inherits VerticalLayout {
     if root.rows.length > 0: Card {
         VerticalLayout {
             for r[i] in root.rows: VerticalLayout {
-                // no button: the whole row opens it, spoken as a button
-                if r.button == "": Rectangle {
+                // one need at a time (Plenty Core 0.34.0, decision 2): only the first row shows; the next comes
+                // once it's fixed. No button: the whole row opens it, spoken as a button
+                if i == 0 && r.button == "": Rectangle {
                     // as tall as its words need (large text on the small phone: a wrapped line overlapped the next row)
                     min-height: max(56px, PlentyTheme.touch, need-lay.min-height);
                     accessible-role: button;
@@ -351,7 +352,7 @@ export component NeedsYou inherits VerticalLayout {
                     }
                 }
                 // a button: the words, then the button
-                if r.button != "": HorizontalLayout {
+                if i == 0 && r.button != "": HorizontalLayout {
                     min-height: max(56px, PlentyTheme.touch);
                     padding-left: 16px;
                     padding-right: 12px;

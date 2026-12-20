@@ -118,6 +118,19 @@ pub(crate) fn forget(request: i32) {
         .retain(|(r, _)| *r != request);
 }
 
+/// Answers `request` straight away (the Java couldn't be asked, so nothing else will): its `then` gets `answer`.
+pub(crate) fn answer_now(request: i32, answer: Option<String>) {
+    let found = {
+        let mut w = WAITING.lock().unwrap_or_else(|e| e.into_inner());
+        w.iter()
+            .position(|(r, _)| *r == request)
+            .map(|i| w.remove(i).1)
+    };
+    if let Some(then) = found {
+        then(answer);
+    }
+}
+
 /// Opens Android's picker (or the camera); `then` gets the address picked (a `content://` address) or the code's
 /// text, or `None` when the person backed out. Needs the app open. `then` runs on Android's main thread: hand anything
 /// for the screen to the screen's own.

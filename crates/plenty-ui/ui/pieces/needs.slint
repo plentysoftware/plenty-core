@@ -1,0 +1,113 @@
+// One permission at a time (Plenty Core 0.34.0, plan 3.1 and 3.2; decision 2): the card on home for the one need
+// that isn't allowed, and the setup step that asks for each need from the start with "Not now".
+// Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
+// The words come from Rust (plenty_shell::permission::words, guide and not_now); the button calls
+// plenty_shell::permission::fix, which answers once the person is back. Never more than one NeedCard on a screen.
+import { PlentyTheme } from "theme.slint";
+import { Button } from "basics.slint";
+
+// The one need on home (replaces the list form of NeedsYou and WarningCard): an icon in an accent tile, the title,
+// why the app needs it, the one-line guide when only the app's settings can change it now ("In Settings, tap
+// Permissions › Camera › Allow"; "" for none), and one button. A 2dp border in the accent. The words carry the
+// meaning, never the colour alone.
+export component NeedCard inherits Rectangle {
+    in property <image> icon: @image-url("../icons/bell.svg");
+    in property <string> title;
+    in property <string> why;
+    in property <string> guide;
+    in property <string> button;
+    callback fix();
+    background: PlentyTheme.card;
+    border-radius: PlentyTheme.card-corner;
+    border-width: 2px;
+    border-color: PlentyTheme.accent;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 14px;
+            VerticalLayout {
+                alignment: start;
+                Rectangle {
+                    width: 48px;
+                    height: 48px;
+                    border-radius: 14px * PlentyTheme.corner;
+                    background: PlentyTheme.accent;
+                    Image { source: root.icon; colorize: PlentyTheme.on-accent; width: 26px; height: 26px; accessible-role: none; }
+                }
+            }
+            VerticalLayout {
+                spacing: 4px;
+                horizontal-stretch: 1;
+                accessible-role: AccessibleRole.text;
+                accessible-label: root.title + ". " + root.why + (root.guide != "" ? " " + root.guide : "");
+                Text { text: root.title; color: PlentyTheme.text; font-size: 1.286rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
+                Text { text: root.why; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
+                if root.guide != "": Text { text: root.guide; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
+            }
+        }
+        HorizontalLayout {
+            alignment: end;
+            Button { label: root.button; main: true; clicked => { root.fix(); } }
+        }
+    }
+}
+
+// The setup step for one need (plan 3.2): after the family's first screen and before home, each need the app has
+// from the start, one at a time. A big icon, the title, why, the guide (as NeedCard), "Step 1 of 2" for screen
+// readers and in small words, the button, and "Not now", which goes on and leaves the NeedCard on home.
+export component NeedsPage inherits Rectangle {
+    in property <image> icon: @image-url("../icons/bell.svg");
+    in property <string> title;
+    in property <string> why;
+    in property <string> guide;
+    in property <string> button;
+    in property <string> not-now: "Not now";
+    in property <string> step;
+    callback fix();
+    callback skip();
+    background: PlentyTheme.page;
+    VerticalLayout {
+        padding-left: 24px;
+        padding-right: 24px;
+        padding-top: 24px + PlentyTheme.inset-top;
+        padding-bottom: 24px + PlentyTheme.inset-bottom;
+        spacing: 16px;
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 88px;
+                height: 88px;
+                border-radius: 24px * PlentyTheme.corner;
+                background: PlentyTheme.accent;
+                Image { source: root.icon; colorize: PlentyTheme.on-accent; width: 48px; height: 48px; accessible-role: none; }
+            }
+        }
+        if root.step != "": Text {
+            text: root.step;
+            color: PlentyTheme.quiet;
+            font-size: 1rem;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+        Text {
+            text: root.title;
+            color: PlentyTheme.text;
+            font-size: 1.571rem;
+            font-weight: 700;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            accessible-role: AccessibleRole.text;
+            accessible-label: root.title + ". " + root.why + (root.guide != "" ? " " + root.guide : "");
+        }
+        Text { text: root.why; color: PlentyTheme.quiet; font-size: 1.143rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }
+        if root.guide != "": Text { text: root.guide; color: PlentyTheme.text; font-size: 1.071rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }
+        VerticalLayout {
+            spacing: 8px;
+            padding-top: 8px;
+            Button { label: root.button; main: true; clicked => { root.fix(); } }
+            Button { label: root.not-now; clicked => { root.skip(); } }
+        }
+    }
+}

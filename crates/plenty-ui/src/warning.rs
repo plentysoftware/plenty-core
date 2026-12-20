@@ -1,23 +1,22 @@
 //! The warning card (`WarningCard`; the Standard 3.1.0 §6.8, Clock handover §6.3): when something stops an app's main
-//! job working, one card, worst first: a title, one line for the worst problem, "1 more thing to fix" when there are
-//! others, and one Fix it. The words say what's wrong, never the colour alone.
+//! job working, one card for the worst problem: a title, one line, and one Fix it. The words say what's wrong, never
+//! the colour alone. Since Plenty Core 0.34.0 (decision 2, one problem at a time) the card never counts the others:
+//! the next shows once this one is fixed. A missing permission uses `NeedCard` and `plenty_shell::permission`.
 //!
 //! ```
 //! use plenty_ui::warning::more_line;
 //! assert_eq!(more_line(0), "");
-//! assert_eq!(more_line(1), "1 more thing to fix");
-//! assert_eq!(more_line(3), "3 more things to fix");
+//! assert_eq!(more_line(3), "", "one problem at a time: no \"3 more things to fix\"");
 //! ```
 
-use crate::words::{fill, word};
+use crate::words::word;
 
-/// The line under the worst problem, for the others still to fix ("" when there are none).
+/// The line under the worst problem for the others still to fix: always "" since Plenty Core 0.34.0 (decision 2:
+/// one problem at a time; the next shows once this one is fixed). Kept so apps that pass it to `WarningCard.more`
+/// still build.
 pub fn more_line(others: usize) -> String {
-    match others {
-        0 => String::new(),
-        1 => word("plenty_core_more_to_fix_one").to_string(),
-        n => fill("plenty_core_more_to_fix", &[&n.to_string()]),
-    }
+    let _ = others;
+    String::new()
 }
 
 /// The card's one action: "Fix it".

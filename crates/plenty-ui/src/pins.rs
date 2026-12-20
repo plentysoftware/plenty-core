@@ -46,6 +46,28 @@ pub fn style(tiles: &Tiles, dark: bool) -> String {
     }
 }
 
+/// The family's colours for a dark map (Plenty Core 0.34.0, FIND-05; `maps/plenty-dark.json`): water, parks and
+/// roads in some colour over OpenFreeMap's near-grey dark style (and any dark style built on the same layers).
+pub const DARK_COLOURS: &str = include_str!("../maps/plenty-dark.json");
+
+/// The colour rules to hand `plenty_shell::map::recolour` for the map in this theme: the family's in dark mode, ""
+/// (the style's own) in light mode, whose style has its colours already.
+///
+/// ```
+/// use plenty_ui::pins::map_colours;
+/// assert!(map_colours(true).contains("water"));
+/// assert_eq!(map_colours(false), "");
+/// ```
+pub fn map_colours(dark: bool) -> String {
+    if !dark {
+        return String::new();
+    }
+    serde_json::from_str::<Value>(DARK_COLOURS)
+        .ok()
+        .and_then(|v| v.get("rules").map(Value::to_string))
+        .unwrap_or_default()
+}
+
 /// The credit line on the map.
 pub fn credit(tiles: &Tiles) -> String {
     match tiles {
@@ -284,6 +306,41 @@ impl MapEvent {
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 mod tests {
+    #[test]
+    fn the_dark_map_colours_are_sound() {
+        let v: serde_json::Value = serde_json::from_str(super::DARK_COLOURS).unwrap_or_default();
+        let rules = v
+            .get("rules")
+            .and_then(|r| r.as_array())
+            .cloned()
+            .unwrap_or_default();
+        assert!(rules.len() >= 5);
+        let page = 0x000000;
+        for r in &rules {
+            let ty = r.get("type").and_then(|t| t.as_str()).unwrap_or("");
+            assert!(ty == "fill" || ty == "line", "{r}");
+            let c = r.get("colour").and_then(|c| c.as_str()).unwrap_or("");
+            assert!(c.len() == 7 && c.starts_with('#'), "{r}");
+            let rgb = u32::from_str_radix(c.trim_start_matches('#'), 16).unwrap_or(0);
+            // colour, but a dark map's colour: never as bright as the words on it
+            assert!(
+                crate::theme::contrast(rgb, page) < 7.0,
+                "{c} is too bright for a dark map"
+            );
+            assert!(rgb != 0, "{c}");
+            let words = r
+                .get("match")
+                .and_then(|m| m.as_array())
+                .map(Vec::len)
+                .unwrap_or(0);
+            assert!(words > 0, "{r}");
+        }
+        let all = super::map_colours(true);
+        for w in ["water", "park", "motorway"] {
+            assert!(all.contains(w), "{w}");
+        }
+    }
+
     use super::*;
 
     #[test]

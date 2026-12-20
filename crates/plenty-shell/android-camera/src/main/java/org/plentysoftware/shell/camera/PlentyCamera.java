@@ -193,6 +193,18 @@ public final class PlentyCamera {
     private static volatile int faceCount = -1;
     private static volatile int faceX = -1;
 
+    // Pro's keys (Plenty Core 0.34.0, from Camera): Pro's manual JSON as last given, Kelvin's colour gains (r, g, g, b;
+    // null for the camera's own white balance) and the exposure lock. All three go to Camera2 together, as
+    // setCaptureRequestOptions replaces what was there; they stay until changed or the camera closes
+    private static JSONObject manualNow = new JSONObject();
+    private static float[] wbGains;
+    private static boolean aeLock;
+    // what the camera used for the newest frame of the live picture (read back for Pro's numbers): the exposure time
+    // (ns), ISO, the colour gains and the focus (diopters); -1 until known
+    private static volatile long usedNs = -1;
+    private static volatile int usedIso = -1;
+    private static volatile float usedR = -1, usedGe = -1, usedGo = -1, usedB = -1, usedFocus = -1;
+
     private static void tell(String line) {
         if (events.size() < 256) events.add(line);
     }
@@ -310,6 +322,26 @@ public final class PlentyCamera {
             analysis = null;
             boolean front = "front".equals(o.optString("facing"));
             CameraSelector selector = front ? CameraSelector.DEFAULT_FRONT_CAMERA : CameraSelector.DEFAULT_BACK_CAMERA;
+            // a lens by its camera id (Plenty Core 0.34.0, CAM-01): a camera Android lists on its own, or one lens of
+            // a logical camera ("camera_of"), reached through that camera with the lens's physical id (Android 9+)
+            String lensId = o.optString("camera_id");
+            String lensOf = o.optString("camera_of");
+            String physical = null;
+            if (!lensId.isEmpty()) {
+                final String openId = lensOf.isEmpty() ? lensId : lensOf;
+                if (!lensOf.isEmpty() && Build.VERSION.SDK_INT >= 28) physical = lensId;
+                selector = new CameraSelector.Builder().addCameraFilter(infos -> {
+                    List<CameraInfo> keep = new ArrayList<>();
+                    for (CameraInfo info : infos) {
+                        try {
+                            if (openId.equals(androidx.camera.camera2.interop.Camera2CameraInfo.from(info).getCameraId())) keep.add(info);
+                        } catch (Throwable ignored) {
+                            // not a Camera2 camera: not this one
+                        }
+                    }
+                    return keep;
+                }).build();
+            }
             String ext = o.optString("extension");
             int mode = "night".equals(ext) ? ExtensionMode.NIGHT : "portrait".equals(ext) ? ExtensionMode.BOKEH : -1;
             if (mode >= 0 && extensions != null && extensions.isExtensionAvailable(selector, mode)) {
@@ -321,6 +353,7 @@ public final class PlentyCamera {
             lapseEveryMs = Math.max(100, o.optLong("lapse_every_ms", 1000));
             boolean wide = "video".equals(using) || "lapse".equals(using);
             Preview.Builder pb = new Preview.Builder();
+            if (physical != null) new Camera2Interop.Extender<>(pb).setPhysicalCameraId(physical);
             if (!wide && !"slow".equals(using) && mode < 0) {
                 // a smooth picture in dim light: the camera's default lets it drop to 15 a second (16.7 measured on
                 // the Pixel 9a indoors in the evening); 24 to 30 keeps it smooth (Plenty Camera 0.21.1)
@@ -332,28 +365,34 @@ public final class PlentyCamera {
                     .setAspectRatioStrategy(wide ? AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY : AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
                     .build());
             }
-            if (o.optBoolean("faces") && !"slow".equals(using)) {
-                new Camera2Interop.Extender<>(pb)
-                    .setCaptureRequestOption(CaptureRequest.STATISTICS_FACE_DETECT_MODE, CameraMetadata.STATISTICS_FACE_DETECT_MODE_SIMPLE)
-                    .setSessionCaptureCallback(new android.hardware.camera2.CameraCaptureSession.CaptureCallback() {
-                        @Override
-                        public void onCaptureCompleted(@NonNull android.hardware.camera2.CameraCaptureSession s, @NonNull CaptureRequest r, @NonNull TotalCaptureResult result) {
-                            Face[] faces = result.get(CaptureResult.STATISTICS_FACES);
-                            Rect crop = result.get(CaptureResult.SCALER_CROP_REGION);
-                            if (faces == null) return;
-                            faceCount = faces.length;
-                            Face big = null;
-                            for (Face fc : faces) if (big == null || fc.getBounds().width() > big.getBounds().width()) big = fc;
-                            if (big != null && crop != null && crop.width() > 0) {
-                                faceX = (int) ((big.getBounds().exactCenterX() - crop.left) * 1000f / crop.width());
-                            } else {
-                                faceX = -1;
-                            }
+            // one capture callback on the live picture: what the camera used (Pro's read-back), and the faces when
+            // asked. Not with the phone maker's modes, whose sessions are their own
+            final boolean wantFaces = o.optBoolean("faces") && !"slow".equals(using);
+            if (wantFaces || (mode < 0 && !"slow".equals(using))) {
+                Camera2Interop.Extender<Preview> ex = new Camera2Interop.Extender<>(pb);
+                if (wantFaces) {
+                    ex.setCaptureRequestOption(CaptureRequest.STATISTICS_FACE_DETECT_MODE, CameraMetadata.STATISTICS_FACE_DETECT_MODE_SIMPLE);
+                }
+                ex.setSessionCaptureCallback(new android.hardware.camera2.CameraCaptureSession.CaptureCallback() {
+                    @Override
+                    public void onCaptureCompleted(@NonNull android.hardware.camera2.CameraCaptureSession s, @NonNull CaptureRequest r, @NonNull TotalCaptureResult result) {
+                        readBack(result);
+                        if (!wantFaces) return;
+                        Face[] faces = result.get(CaptureResult.STATISTICS_FACES);
+                        Rect crop = result.get(CaptureResult.SCALER_CROP_REGION);
+                        if (faces == null) return;
+                        faceCount = faces.length;
+                        Face big = null;
+                        for (Face fc : faces) if (big == null || fc.getBounds().width() > big.getBounds().width()) big = fc;
+                        if (big != null && crop != null && crop.width() > 0) {
+                            faceX = (int) ((big.getBounds().exactCenterX() - crop.left) * 1000f / crop.width());
+                        } else {
+                            faceX = -1;
                         }
-                    });
-            } else {
-                faceCount = -1;
+                    }
+                });
             }
+            if (!wantFaces) faceCount = -1;
             preview = pb.build();
             preview.setSurfaceProvider(ContextCompat.getMainExecutor(a), feed);
             if ("slow".equals(using)) {
@@ -380,7 +419,13 @@ public final class PlentyCamera {
                 Recorder recorder = new Recorder.Builder()
                     .setQualitySelector(QualitySelector.from(q, FallbackStrategy.lowerQualityOrHigherThan(q)))
                     .build();
-                video = VideoCapture.withOutput(recorder);
+                if (physical != null) {
+                    VideoCapture.Builder<Recorder> vb = new VideoCapture.Builder<>(recorder);
+                    new Camera2Interop.Extender<>(vb).setPhysicalCameraId(physical);
+                    video = vb.build();
+                } else {
+                    video = VideoCapture.withOutput(recorder);
+                }
                 video.setTargetRotation(rotation);
                 use.add(video);
             } else {
@@ -388,6 +433,7 @@ public final class PlentyCamera {
                     .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                     .setJpegQuality(Math.max(60, Math.min(100, o.optInt("quality", 92))))
                     .setTargetRotation(rotation);
+                if (physical != null) new Camera2Interop.Extender<>(cb).setPhysicalCameraId(physical);
                 if (o.optBoolean("ultra_hdr") && Build.VERSION.SDK_INT >= 34) {
                     try {
                         if (ImageCapture.getImageCaptureCapabilities(provider.getCameraInfo(selector)).getSupportedOutputFormats()
@@ -738,6 +784,11 @@ public final class PlentyCamera {
                 recording = null;
                 if (lapseOn) stopLapse();
                 torch(false);
+                manualNow = new JSONObject();
+                wbGains = null;
+                aeLock = false;
+                usedNs = -1;
+                usedIso = -1;
                 if (provider != null) provider.unbindAll();
                     camera = null;
                 capture = null;
@@ -1238,12 +1289,47 @@ public final class PlentyCamera {
 
     /**
      * Pro's manual controls through Camera2: {"iso":n, "shutter_ns":n, "focus":diopters, "awb":mode}; a missing one
-     * is Auto.
+     * is Auto. Kelvin's white balance and the exposure lock stay as they were set.
      */
     public static void manual(String json) {
         try {
+            manualNow = new JSONObject(json);
+        } catch (Throwable bad) {
+            manualNow = new JSONObject();
+        }
+        applyOptions();
+    }
+
+    /**
+     * White balance at a colour temperature (Plenty Core 0.34.0): the colour gains Rust worked out from the Kelvin
+     * ("r g g b", plenty_shell::camera::wb_gains), with the camera's own white balance off; "" for the camera's own.
+     */
+    public static void whiteBalance(String gains) {
+        float[] g = null;
+        try {
+            String[] p = gains == null ? new String[0] : gains.trim().split(" ");
+            if (p.length == 4) {
+                g = new float[4];
+                for (int n = 0; n < 4; n++) g[n] = Float.parseFloat(p[n]);
+            }
+        } catch (Throwable bad) {
+            g = null;
+        }
+        wbGains = g;
+        applyOptions();
+    }
+
+    /** Holds the exposure where it is (Plenty Core 0.34.0), or lets the camera choose again. */
+    public static void exposureLock(boolean on) {
+        aeLock = on;
+        applyOptions();
+    }
+
+    /** Pro's manual settings, Kelvin and the exposure lock to Camera2, together. */
+    private static void applyOptions() {
+        try {
             if (camera == null) return;
-            JSONObject o = new JSONObject(json);
+            JSONObject o = manualNow;
             CaptureRequestOptions.Builder b = new CaptureRequestOptions.Builder();
             boolean exposure = o.has("iso") || o.has("shutter_ns");
             if (exposure) {
@@ -1255,11 +1341,45 @@ public final class PlentyCamera {
                 b.setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_OFF);
                 b.setCaptureRequestOption(CaptureRequest.LENS_FOCUS_DISTANCE, (float) o.getDouble("focus"));
             }
-            if (o.has("awb")) b.setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, o.getInt("awb"));
+            float[] g = wbGains;
+            if (g != null) {
+                b.setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, CameraMetadata.CONTROL_AWB_MODE_OFF);
+                b.setCaptureRequestOption(CaptureRequest.COLOR_CORRECTION_MODE, CameraMetadata.COLOR_CORRECTION_MODE_TRANSFORM_MATRIX);
+                b.setCaptureRequestOption(CaptureRequest.COLOR_CORRECTION_GAINS,
+                    new android.hardware.camera2.params.RggbChannelVector(g[0], g[1], g[2], g[3]));
+            } else if (o.has("awb")) {
+                b.setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, o.getInt("awb"));
+            }
+            if (aeLock && !exposure) b.setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, true);
             Camera2CameraControl.from(camera.getCameraControl()).setCaptureRequestOptions(b.build());
         } catch (Throwable ignored) {
             // the phone refused: it stays on Auto
         }
+    }
+
+    /** Keeps what the camera used for this frame (Pro's read-back). */
+    private static void readBack(TotalCaptureResult result) {
+        Long ns = result.get(CaptureResult.SENSOR_EXPOSURE_TIME);
+        Integer iso = result.get(CaptureResult.SENSOR_SENSITIVITY);
+        android.hardware.camera2.params.RggbChannelVector g = result.get(CaptureResult.COLOR_CORRECTION_GAINS);
+        Float focus = result.get(CaptureResult.LENS_FOCUS_DISTANCE);
+        if (ns != null) usedNs = ns;
+        if (iso != null) usedIso = iso;
+        if (g != null) {
+            usedR = g.getRed();
+            usedGe = g.getGreenEven();
+            usedGo = g.getGreenOdd();
+            usedB = g.getBlue();
+        }
+        if (focus != null) usedFocus = focus;
+    }
+
+    /**
+     * What the camera used for the newest frame: "exposure_ns iso r g g b focus" (plenty_shell::camera::Used), -1 for
+     * what isn't known (no frame yet, or the phone maker's mode).
+     */
+    public static String used() {
+        return usedNs + " " + usedIso + " " + usedR + " " + usedGe + " " + usedGo + " " + usedB + " " + usedFocus;
     }
 
     /** The camera's face finding: "count across" (across from 0 to 1000 for the biggest face; -1 when unknown). */
@@ -1366,6 +1486,55 @@ public final class PlentyCamera {
     }
 
     // ------------------------------------------------------------------ what the phone can do
+
+    /**
+     * Every lens (Plenty Core 0.34.0, CAM-01): the cameras Android lists, and each logical camera's own lenses
+     * (Android 9 and newer), as JSON [{"id","of","physical","facing","focal","fov","zoom_min"}] (plenty_shell::camera::
+     * Lens reads it). "of" is the logical camera a physical lens is opened through.
+     */
+    public static String lenses(Context c) {
+        JSONArray out = new JSONArray();
+        try {
+            CameraManager m = (CameraManager) c.getSystemService(Context.CAMERA_SERVICE);
+            for (String id : m.getCameraIdList()) {
+                CameraCharacteristics ch = m.getCameraCharacteristics(id);
+                out.put(lens(id, "", ch));
+                if (Build.VERSION.SDK_INT >= 28) {
+                    for (String p : ch.getPhysicalCameraIds()) {
+                        try {
+                            out.put(lens(p, id, m.getCameraCharacteristics(p)));
+                        } catch (Throwable ignored) {
+                            // a lens Android won't describe: left out
+                        }
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(LAYOUT, "the lenses couldn't be listed: " + t.getClass().getSimpleName());
+        }
+        return out.toString();
+    }
+
+    private static JSONObject lens(String id, String of, CameraCharacteristics ch) throws org.json.JSONException {
+        JSONObject o = new JSONObject();
+        o.put("id", id);
+        o.put("of", of);
+        o.put("physical", !of.isEmpty());
+        Integer facing = ch.get(CameraCharacteristics.LENS_FACING);
+        o.put("facing", facing != null && facing == CameraMetadata.LENS_FACING_FRONT ? "front" : facing != null && facing == CameraMetadata.LENS_FACING_BACK ? "back" : "other");
+        float[] focal = ch.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
+        float f = focal != null && focal.length > 0 ? focal[0] : 0;
+        o.put("focal", f);
+        android.util.SizeF sensor = ch.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE);
+        o.put("fov", sensor != null && f > 0 ? Math.toDegrees(2 * Math.atan(sensor.getWidth() / (2 * f))) : 0);
+        if (Build.VERSION.SDK_INT >= 30) {
+            Range<Float> z = ch.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE);
+            o.put("zoom_min", z != null ? z.getLower() : 1);
+        } else {
+            o.put("zoom_min", 1);
+        }
+        return o;
+    }
 
     /** What this phone's cameras can do, as JSON (plenty_shell::camera::Facts reads it). */
     public static String facts(Context c) {

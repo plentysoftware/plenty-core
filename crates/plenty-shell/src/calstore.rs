@@ -243,6 +243,259 @@ pub fn parse_answer(json: &str) -> Result<Vec<i64>, String> {
     }
 }
 
+/// Add to calendar (Plenty Core 0.34.0, plan 2.10): the batch that adds one all-day event to each of `calendars`
+/// (Android's ids), each with its reminder.
+///
+/// ```
+/// use plenty_shell::calstore::{add_ops, ops_json};
+/// use plenty_ui::add_to_calendar::{CalendarDraft, Remind};
+/// let d = CalendarDraft { title: "Warranty ends".into(), notes: String::new(), date: (2027, 3, 20) };
+/// let ops = add_ops(&d, &[4, 7], Remind::WeeksBefore(1)).unwrap();
+/// assert_eq!(ops.len(), 4, "an event and its reminder in each");
+/// let j: serde_json::Value = serde_json::from_str(&ops_json(&ops)).unwrap();
+/// assert_eq!(j[3]["event_ref"], 2);
+/// assert_eq!(j[1]["values"]["minutes"], 7 * 24 * 60 - 9 * 60);
+/// assert!(add_ops(&d, &[], Remind::None).unwrap().is_empty());
+/// ```
+pub fn add_ops(
+    draft: &plenty_ui::add_to_calendar::CalendarDraft,
+    calendars: &[i64],
+    remind: plenty_ui::add_to_calendar::Remind,
+) -> Result<Vec<Op>, String> {
+    use plenty_ui::add_to_calendar::{remind_minutes, start_ms};
+    let minutes = remind_minutes(draft.date, remind)?;
+    let start = start_ms(draft.date)
+        .ok_or_else(|| plenty_ui::words::word("plenty_core_cal_bad_day").to_string())?;
+    let mut ops = Vec::new();
+    for id in calendars {
+        let at = ops.len();
+        ops.push(Op::insert(
+            "events",
+            json!({
+                "calendar_id": id,
+                "title": draft.title,
+                "description": draft.notes,
+                "dtstart": start,
+                "dtend": start + 86_400_000,
+                "allDay": 1,
+                "eventTimezone": "UTC",
+            }),
+        ));
+        if let Some(m) = minutes {
+            ops.push(Op::insert_for_new_event(
+                "reminders",
+                at,
+                json!({"minutes": m, "method": METHOD_ALERT}),
+            ));
+        }
+    }
+    Ok(ops)
+}
+
+/// A new calendar in the app's own local account (`account`, "Plenty Wallet"), shown in every calendar app on the
+/// phone: Add to calendar's "New calendar". Apply it as that account.
+///
+/// ```
+/// let op = plenty_shell::calstore::new_calendar_op("Warranties", "Plenty Warranty", 0x2FBF71);
+/// let j = plenty_shell::calstore::ops_json(&[op]);
+/// assert!(j.contains("\"calendar_displayName\":\"Warranties\""));
+/// assert!(j.contains("\"calendar_access_level\":700"));
+/// ```
+pub fn new_calendar_op(name: &str, account: &str, colour: u32) -> Op {
+    let argb = i64::from(0xFF00_0000u32 | (colour & 0x00FF_FFFF)) - (1i64 << 32);
+    Op::insert(
+        "calendars",
+        json!({
+            "account_name": account,
+            "account_type": LOCAL,
+            "name": format!("plenty-added:{}", name.trim()),
+            "calendar_displayName": name.trim(),
+            "calendar_color": argb,
+            "calendar_access_level": ACCESS_OWNER,
+            "ownerAccount": account,
+            "visible": 1,
+            "sync_events": 1,
+        }),
+    )
+}
+
+/// The calendars an event can be added to, for the sheet (`plenty_ui::add_to_calendar::Sheet::new`): those that
+/// are shown and can be written, each with the words for its account ("On this phone" for a local one).
+pub fn addable(all: &[StoreCalendar]) -> Vec<(i64, String, String)> {
+    all.iter()
+        .filter(|c| c.visible && c.writable())
+        .map(|c| {
+            let account = if c.account_type == LOCAL {
+                plenty_ui::words::word("plenty_core_cal_on_phone").to_string()
+            } else {
+                c.account.clone()
+            };
+            let name = if c.name.trim().is_empty() {
+                c.account.clone()
+            } else {
+                c.name.clone()
+            };
+            (c.id, name, account)
+        })
+        .collect()
+}
+
+/// Where Add to calendar adds, chosen once and kept with the Open with choices (`apps::OpenKind::Calendar`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CalendarApp {
+    /// Here: the phone's calendars, on the sheet.
+    Here,
+    /// Another app's own new-event screen (Plenty Calendar first).
+    App(String),
+}
+
+/// The kept choice's word for [`CalendarApp::Here`].
+pub const HERE: &str = "here";
+
+impl CalendarApp {
+    /// From the kept choice.
+    ///
+    /// ```
+    /// use plenty_shell::calstore::CalendarApp;
+    /// assert_eq!(CalendarApp::from_kept(Some("here")), Some(CalendarApp::Here));
+    /// assert_eq!(
+    ///     CalendarApp::from_kept(Some("org.plentysoftware.calendar")),
+    ///     Some(CalendarApp::App("org.plentysoftware.calendar".into()))
+    /// );
+    /// assert_eq!(CalendarApp::from_kept(None), None);
+    /// ```
+    pub fn from_kept(kept: Option<&str>) -> Option<CalendarApp> {
+        match kept.map(str::trim) {
+            None | Some("") => None,
+            Some(HERE) => Some(CalendarApp::Here),
+            Some(p) => Some(CalendarApp::App(p.to_string())),
+        }
+    }
+
+    /// As it's kept.
+    pub fn kept(&self) -> &str {
+        match self {
+            CalendarApp::Here => HERE,
+            CalendarApp::App(p) => p,
+        }
+    }
+}
+
+#[cfg(target_os = "android")]
+mod adding {
+    use super::{add_ops, addable, apply, calendars, new_calendar_op, CalendarApp};
+    use crate::apps::{Handler, OpenKind};
+    use crate::phone::{class, Phone};
+    use jni::objects::JValue;
+    use plenty_ui::add_to_calendar::{remind_minutes, CalendarDraft, Remind, Sheet};
+
+    /// Where Add to calendar adds, when the person chose (None: ask, with [`calendar_apps`]).
+    pub fn calendar_app(phone: &Phone) -> Option<CalendarApp> {
+        CalendarApp::from_kept(crate::apps::kept(phone).get(OpenKind::Calendar))
+    }
+
+    /// Keeps where Add to calendar adds (changeable in Settings), or asks again with None.
+    pub fn keep_calendar_app(phone: &Phone, app: Option<&CalendarApp>) -> Result<(), String> {
+        crate::apps::keep(phone, OpenKind::Calendar, app.map(CalendarApp::kept))
+    }
+
+    /// The calendar apps to offer besides "Here" (`plenty_core_cal_here`), Plenty Calendar first.
+    pub fn calendar_apps(phone: &Phone) -> Vec<Handler> {
+        crate::apps::order(
+            crate::apps::handlers(phone, OpenKind::Calendar, ""),
+            OpenKind::Calendar.prefer(),
+        )
+    }
+
+    /// The sheet for the phone's calendars, `last` (the ids used last time) ticked.
+    pub fn sheet(phone: &Phone, last: &[i64]) -> Sheet {
+        Sheet::new(addable(&calendars(phone)), last)
+    }
+
+    /// Adds the event as the sheet says: a new calendar first when named (in the app's own local account,
+    /// `account`), then the event and its reminder in every calendar chosen. Answers the calendars' names (for
+    /// `plenty_ui::add_to_calendar::added_words`), or the problem in words. Needs the calendar permission
+    /// (`permission::fix(Need::Calendar)`).
+    pub fn add(
+        phone: &Phone,
+        account: &str,
+        colour: u32,
+        draft: &CalendarDraft,
+        sheet: &Sheet,
+    ) -> Result<Vec<String>, String> {
+        sheet.ready(draft.date)?;
+        if !super::allowed(phone) {
+            return Err(plenty_ui::words::word("plenty_core_cal_not_allowed").to_string());
+        }
+        let mut ids = sheet.chosen();
+        let mut names: Vec<String> = sheet
+            .calendars
+            .iter()
+            .filter(|c| c.ticked)
+            .map(|c| c.name.clone())
+            .collect();
+        let new_name = sheet.new_name.trim();
+        if !new_name.is_empty() {
+            let made = apply(
+                phone,
+                &[new_calendar_op(new_name, account, colour)],
+                account,
+            )?;
+            if let Some(id) = made.first().copied().filter(|id| *id > 0) {
+                ids.push(id);
+                names.push(new_name.to_string());
+            }
+        }
+        apply(phone, &add_ops(draft, &ids, sheet.remind)?, "")?;
+        Ok(names)
+    }
+
+    /// Hands the event to another calendar app's own new-event screen (the reminder's minutes go with it, for a
+    /// Plenty app that reads them). False when that app couldn't take it.
+    pub fn open_in_app(
+        phone: &Phone,
+        package: &str,
+        draft: &CalendarDraft,
+        remind: Remind,
+    ) -> bool {
+        let minutes = remind_minutes(draft.date, remind)
+            .ok()
+            .flatten()
+            .and_then(|m| i32::try_from(m).ok())
+            .unwrap_or(-1);
+        let (y, m, d) = draft.date;
+        phone
+            .with_screen("the event couldn't be handed over", |env, a| {
+                let cls = class(env, a, "org.plentysoftware.shell.PlentyOpenWith")?;
+                let (p, t, n) = (
+                    env.new_string(package)?,
+                    env.new_string(&draft.title)?,
+                    env.new_string(&draft.notes)?,
+                );
+                env.call_static_method(
+                    &cls,
+                    "newEvent",
+                    "(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IIII)Z",
+                    &[
+                        JValue::Object(a),
+                        JValue::Object(&p),
+                        JValue::Object(&t),
+                        JValue::Object(&n),
+                        JValue::Int(y),
+                        JValue::Int(i32::try_from(m).unwrap_or(1)),
+                        JValue::Int(i32::try_from(d).unwrap_or(1)),
+                        JValue::Int(minutes),
+                    ],
+                )?
+                .z()
+            })
+            .unwrap_or(false)
+    }
+}
+
+#[cfg(target_os = "android")]
+pub use adding::{add, calendar_app, calendar_apps, keep_calendar_app, open_in_app, sheet};
+
 #[cfg(target_os = "android")]
 mod android {
     use jni::objects::{JString, JValue};

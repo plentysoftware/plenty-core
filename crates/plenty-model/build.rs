@@ -1,5 +1,5 @@
-//! Writes `plenty_model::family::FAMILY` and `SYNCING` from `family.toml` (Plenty Core 0.34.0, plan 1.4), so the
-//! family's app list is typed once. Only the little TOML that file uses is read (tables `[[app]]`, strings, `true` and
+//! Writes `plenty_model::family::FAMILY`, `SYNCING` and `NEEDS` from `family.toml` (Plenty Core 0.34.0, plans 1.4 and
+//! 3.2), so the family's app list is typed once. Only the little TOML that file uses is read (tables `[[app]]`, strings, `true` and
 //! `false`, one-line lists of strings, `#` comments), so plenty-model gains no build dependency: the Connect server
 //! pins this crate too.
 
@@ -11,6 +11,8 @@ struct App {
     package: Option<String>,
     short: Option<String>,
     slug: Option<String>,
+    setup_needs: Vec<String>,
+    first_use_needs: Vec<String>,
     syncs: bool,
     door: bool,
     key: Option<String>,
@@ -111,6 +113,8 @@ fn read(source: &str) -> Result<Vec<App>, String> {
             ("package", Value::Text(t)) => app.package = Some(t),
             ("short", Value::Text(t)) => app.short = Some(t),
             ("slug", Value::Text(t)) => app.slug = Some(t),
+            ("setup_needs", Value::List(l)) => app.setup_needs = need_names(l, at)?,
+            ("first_use_needs", Value::List(l)) => app.first_use_needs = need_names(l, at)?,
             ("key", Value::Text(t)) => app.key = Some(t),
             ("syncs", Value::Bool(b)) => app.syncs = b,
             ("door", Value::Bool(b)) => app.door = b,
@@ -127,6 +131,37 @@ fn read(source: &str) -> Result<Vec<App>, String> {
     Ok(apps)
 }
 
+/// A list of needs' names (plan 3.2): lower case and underscores, each once. plenty-shell's tests check each is a
+/// `permission::Need` it knows.
+fn need_names(names: Vec<String>, at: usize) -> Result<Vec<String>, String> {
+    for (i, n) in names.iter().enumerate() {
+        if n.is_empty() || !n.chars().all(|c| c.is_ascii_lowercase() || c == '_') {
+            return Err(format!(
+                "family.toml line {at}: {n} isn't a need's name (lower case and _)"
+            ));
+        }
+        if names.iter().take(i).any(|m| m == n) {
+            return Err(format!("family.toml line {at}: {n} is listed twice"));
+        }
+    }
+    Ok(names)
+}
+
+/// One app's needs as Rust.
+fn needs_line(package: &str, app: &App) -> String {
+    let list = |l: &[String]| {
+        l.iter()
+            .map(|n| format!("{n:?}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    format!(
+        "    AppNeeds {{ package: {package:?}, setup: &[{}], first_use: &[{}] }},\n",
+        list(&app.setup_needs),
+        list(&app.first_use_needs)
+    )
+}
+
 fn write(apps: &[App]) -> Result<String, String> {
     let mut out = String::from(
         "/// Every Plenty app, from `family.toml`, in the order \"Use Plenty Connect?\" may ask.\n\
@@ -135,6 +170,10 @@ fn write(apps: &[App]) -> Result<String, String> {
     let mut syncing = String::from(
         "/// The packages of the apps that sync, in `family.toml`'s order: the Kotlin `PlentyApps.SYNCING`, then the \
          newer apps.\npub const SYNCING: &[&str] = &[\n",
+    );
+    let mut needs = String::from(
+        "/// What each app asks for during setup and at first use (plan 3.2), in `family.toml`'s order.\n\
+         pub const NEEDS: &[AppNeeds] = &[\n",
     );
     for (i, app) in apps.iter().enumerate() {
         let missing = |what: &str| format!("family.toml's app number {} has no {what}", i + 1);
@@ -160,9 +199,12 @@ fn write(apps: &[App]) -> Result<String, String> {
         if app.syncs {
             writeln!(syncing, "    {package:?},").map_err(|e| e.to_string())?;
         }
+        needs.push_str(&needs_line(package, app));
     }
     out.push_str("];\n");
     syncing.push_str("];\n");
+    needs.push_str("];\n");
     out.push_str(&syncing);
+    out.push_str(&needs);
     Ok(out)
 }

@@ -1,0 +1,12 @@
+{
+  "about": "The family's colours over a dark map (Plenty Core 0.34.0, FIND-05): water, parks and roads in some colour, not one grey. Each rule colours the style's fill or line layers whose id holds one of its words (and none of its exceptions); the first rule that fits wins. Our own layers (plenty-…) are never touched. plenty_ui::pins::map_colours hands this to plenty_shell::map::recolour.",
+  "rules": [
+    { "type": "fill", "match": ["water", "ocean", "lake", "river"], "except": [], "colour": "#1B3A57" },
+    { "type": "line", "match": ["waterway", "river", "stream", "canal"], "except": ["label"], "colour": "#24507A" },
+    { "type": "fill", "match": ["park", "wood", "forest", "grass", "garden", "nature", "landcover", "golf", "cemetery", "meadow"], "except": ["parking", "ice", "glacier", "sand"], "colour": "#1D3B2A" },
+    { "type": "line", "match": ["motorway", "trunk"], "except": ["casing", "outline"], "colour": "#9C7A35" },
+    { "type": "line", "match": ["primary", "secondary", "major"], "except": ["casing", "outline"], "colour": "#7A6C4E" },
+    { "type": "line", "match": ["tertiary", "minor", "street", "service", "road", "highway", "path", "track"], "except": ["casing", "outline", "rail"], "colour": "#4E5560" },
+    { "type": "fill", "match": ["building"], "except": [], "colour": "#2A2E35" }
+  ]
+}

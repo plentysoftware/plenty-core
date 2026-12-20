@@ -58,7 +58,11 @@ public final class PlentyLocation {
         return out.toArray(new String[0]);
     }
 
-    /** Asks every source at once; the first answer, or nothing after `waitMs`. Blocks the calling thread. */
+    /**
+     * Asks every source at once; the first answer, or nothing after `waitMs`. Blocks the calling thread. On a phone
+     * without Google's location service (GrapheneOS, CalyxOS with network location off) GPS is the only source, and a
+     * first fix indoors can take a minute: plenty_shell::location::fix_now waits up to 60 seconds.
+     */
     public static String[] current(Context c, long waitMs) {
         LocationManager m = manager(c);
         if (m == null) return new String[0];
@@ -75,9 +79,15 @@ public final class PlentyLocation {
             if (Build.VERSION.SDK_INT >= 30) {
                 run = Executors.newSingleThreadExecutor();
                 for (String p : sources) {
-                    m.getCurrentLocation(p, cancel, run, l -> {
-                        if (l != null && first.compareAndSet(null, line(p, l))) done.countDown();
-                    });
+                    // each source on its own: one that refuses (GPS with rough location only, on an older phone)
+                    // never stops the others (Plenty Core 0.34.0, WX-09)
+                    try {
+                        m.getCurrentLocation(p, cancel, run, l -> {
+                            if (l != null && first.compareAndSet(null, line(p, l))) done.countDown();
+                        });
+                    } catch (SecurityException | IllegalArgumentException e) {
+                        // not allowed for this source, or it went away: the others still answer
+                    }
                 }
             } else {
                 thread = new HandlerThread("plenty-location");
@@ -91,8 +101,12 @@ public final class PlentyLocation {
                         @Override public void onProviderEnabled(String s) {}
                         @Override public void onProviderDisabled(String s) {}
                     };
-                    listeners.add(listener);
-                    m.requestSingleUpdate(p, listener, thread.getLooper());
+                    try {
+                        m.requestSingleUpdate(p, listener, thread.getLooper());
+                        listeners.add(listener);
+                    } catch (SecurityException | IllegalArgumentException e) {
+                        // not allowed for this source, or it went away: the others still answer
+                    }
                 }
             }
             done.await(Math.max(1000, waitMs), TimeUnit.MILLISECONDS);

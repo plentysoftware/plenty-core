@@ -1,0 +1,111 @@
+// Add to calendar (Plenty Core 0.34.0, plan 2.10; WAL-06, WAR-03): the sheet for Wallet's passes and Warranty's
+// warranties and claims. The words, the calendars and what each tap means come from Rust
+// (plenty_ui::add_to_calendar: Sheet, remind_labels, remind_choice; plenty_shell::calstore::add writes it).
+// Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
+import { ScrollView } from "std-widgets.slint";
+import { PlentyTheme } from "theme.slint";
+import { Button, Card } from "basics.slint";
+import { TextBox, TickList, TickRowData } from "forms.slint";
+
+// The whole sheet: what's being added, the phone's calendars to tick (one or more), a new calendar's name, when to be
+// reminded (1, 2 or 4 weeks before, on a date, or not), a line saying when that is, a problem when there is one, and
+// Add and Cancel. "On a date…" asks the app for Android's date picker (remind-picked with its number).
+export component AddToCalendarSheet inherits Rectangle {
+    in property <string> title: "Add to calendar";
+    // what's being added and its day ("Warranty ends: Dishwasher · Saturday 20 March 2027")
+    in property <string> event;
+    in property <string> which: "Which calendars";
+    in property <[TickRowData]> calendars;
+    in property <string> new-label: "New calendar";
+    in property <string> new-hint;
+    in-out property <string> new-name;
+    in property <string> remind-title: "Remind me";
+    in property <[string]> reminders;
+    in property <int> remind-chosen: 1;
+    // when the reminder comes ("Reminds you on Saturday 6 March, 9 am"), or ""
+    in property <string> remind-line;
+    in property <string> problem;
+    in property <string> add-label: "Add";
+    in property <string> cancel-label: "Cancel";
+    callback toggled(int);
+    callback remind-picked(int);
+    callback new-name-edited(string);
+    callback add();
+    callback cancel();
+    background: PlentyTheme.page;
+    VerticalLayout {
+        padding-top: PlentyTheme.inset-top;
+        padding-bottom: PlentyTheme.inset-bottom + PlentyTheme.keyboard;
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                padding: 16px;
+                spacing: 12px;
+                Text {
+                    text: root.title;
+                    color: PlentyTheme.text;
+                    font-size: 1.571rem;
+                    font-weight: 700;
+                    wrap: word-wrap;
+                    accessible-role: AccessibleRole.text;
+                    accessible-label: root.title + ". " + root.event;
+                }
+                Text { text: root.event; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
+                if root.calendars.length > 0: Text { text: root.which; color: PlentyTheme.text-accent; font-size: 1rem; font-weight: 700; wrap: word-wrap; }
+                if root.calendars.length > 0: TickList {
+                    rows: root.calendars;
+                    toggled(i) => { root.toggled(i); }
+                }
+                TextBox {
+                    label: root.new-label;
+                    hint: root.new-hint;
+                    text <=> root.new-name;
+                    edited(t) => { root.new-name-edited(t); }
+                }
+                Text { text: root.remind-title; color: PlentyTheme.text-accent; font-size: 1rem; font-weight: 700; wrap: word-wrap; }
+                Card {
+                    for r[i] in root.reminders: Rectangle {
+                        min-height: max(PlentyTheme.touch, remind-lay.min-height);
+                        accessible-role: button;
+                        accessible-label: r;
+                        accessible-checkable: true;
+                        accessible-checked: i == root.remind-chosen;
+                        accessible-action-default => { root.remind-picked(i); }
+                        TouchArea { clicked => { root.remind-picked(i); } }
+                        remind-lay := HorizontalLayout {
+                            padding-left: 16px;
+                            padding-right: 16px;
+                            padding-top: 8px;
+                            padding-bottom: 8px;
+                            spacing: 14px;
+                            Rectangle {
+                                width: 22px;
+                                height: 22px;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: 11px;
+                                border-width: 2px;
+                                border-color: i == root.remind-chosen ? PlentyTheme.accent : PlentyTheme.quiet;
+                                Rectangle {
+                                    width: 12px;
+                                    height: 12px;
+                                    border-radius: 6px;
+                                    background: i == root.remind-chosen ? PlentyTheme.accent : transparent;
+                                }
+                            }
+                            Text { text: r; color: PlentyTheme.text; font-size: 1.071rem; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; accessible-role: none; }
+                        }
+                    }
+                }
+                if root.remind-line != "": Text { text: root.remind-line; color: PlentyTheme.quiet; font-size: 1rem; wrap: word-wrap; }
+                if root.problem != "": Text { text: root.problem; color: PlentyTheme.danger; font-size: 1rem; wrap: word-wrap; accessible-live-region: polite; }
+            }
+        }
+        HorizontalLayout {
+            padding: 16px;
+            spacing: 12px;
+            alignment: end;
+            Button { label: root.cancel-label; clicked => { root.cancel(); } }
+            Button { label: root.add-label; main: true; clicked => { root.add(); } }
+        }
+    }
+}

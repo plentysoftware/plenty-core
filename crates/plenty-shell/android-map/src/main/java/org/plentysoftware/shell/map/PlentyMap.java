@@ -89,6 +89,7 @@ public final class PlentyMap {
                     m.setStyle(styleUrl.trim().startsWith("{") ? new Style.Builder().fromJson(styleUrl) : new Style.Builder().fromUri(styleUrl), s -> {
                         style = s;
                         addLayers(s);
+                        applyColours(s);
                         tell("ready");
                         moved();
                     });
@@ -98,6 +99,58 @@ public final class PlentyMap {
                 tell("failed " + t.getClass().getSimpleName());
             }
         });
+    }
+
+    /** The family's colours over the style's own (plenty_ui::pins::map_colours), or null for the style's. */
+    private static String colourRules;
+
+    /**
+     * Colours the map's water, parks and roads (Plenty Core 0.34.0, FIND-05): {@code rules} is a JSON list of
+     * {"type":"fill"|"line", "match":[words], "except":[words], "colour":"#RRGGBB"} from Rust, applied now and to every
+     * style loaded after; "" for the style's own colours (applied the next time a style loads).
+     */
+    public static void recolour(Activity a, String rules) {
+        a.runOnUiThread(() -> {
+            colourRules = rules == null || rules.trim().isEmpty() ? null : rules;
+            if (style != null) applyColours(style);
+        });
+    }
+
+    private static boolean has(String id, org.json.JSONArray words) {
+        if (words == null) return false;
+        for (int n = 0; n < words.length(); n++) {
+            String w = words.optString(n);
+            if (!w.isEmpty() && id.contains(w)) return true;
+        }
+        return false;
+    }
+
+    private static void applyColours(Style s) {
+        String rules = colourRules;
+        if (rules == null) return;
+        try {
+            org.json.JSONArray list = new org.json.JSONArray(rules);
+            for (org.maplibre.android.style.layers.Layer layer : s.getLayers()) {
+                String id = layer.getId().toLowerCase(java.util.Locale.ROOT);
+                if (id.startsWith("plenty-")) continue;
+                boolean fill = layer instanceof FillLayer, line = layer instanceof LineLayer;
+                if (!fill && !line) continue;
+                for (int n = 0; n < list.length(); n++) {
+                    org.json.JSONObject r = list.optJSONObject(n);
+                    if (r == null) continue;
+                    String type = r.optString("type");
+                    if (!(fill ? "fill" : "line").equals(type)) continue;
+                    if (!has(id, r.optJSONArray("match")) || has(id, r.optJSONArray("except"))) continue;
+                    String colour = r.optString("colour");
+                    if (fill) ((FillLayer) layer).setProperties(PropertyFactory.fillColor(colour));
+                    else ((LineLayer) layer).setProperties(PropertyFactory.lineColor(colour));
+                    break;
+                }
+            }
+        } catch (Throwable t) {
+            // the style keeps its own colours
+            android.util.Log.w("PlentyMap", "the map's colours couldn't change: " + t.getClass().getSimpleName());
+        }
     }
 
     private static Bitmap pill(int colour, boolean ring) {

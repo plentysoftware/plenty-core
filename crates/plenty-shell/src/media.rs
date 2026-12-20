@@ -227,6 +227,48 @@ pub struct Trim {
     pub degrees: i32,
 }
 
+/// A photo's or video's address in Android's media index, from its id ([`Item::id`]), for [`request_trash`] and
+/// the others.
+///
+/// ```
+/// use plenty_shell::media::content_uri;
+/// assert_eq!(content_uri(7, false), "content://media/external/images/media/7");
+/// assert_eq!(content_uri(8, true), "content://media/external/video/media/8");
+/// ```
+pub fn content_uri(id: i64, video: bool) -> String {
+    let kind = if video { "video" } else { "images" };
+    format!("content://media/external/{kind}/media/{id}")
+}
+
+/// What Android's media request answered (Plenty Core 0.34.0, GAL-02 and GAL-03): the person's one yes for them all.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Asked {
+    /// Done: moved to Android's bin, brought back, or deleted.
+    Done,
+    /// The person said no (or backed out).
+    Refused,
+    /// Android 10 or older: there's no such request; the app deletes them itself (All files access).
+    NotOnThisPhone,
+}
+
+impl Asked {
+    /// From the shell's answer.
+    ///
+    /// ```
+    /// use plenty_shell::media::Asked;
+    /// assert_eq!(Asked::from_answer(Some("1")), Asked::Done);
+    /// assert_eq!(Asked::from_answer(Some("-1")), Asked::NotOnThisPhone);
+    /// assert_eq!(Asked::from_answer(None), Asked::Refused);
+    /// ```
+    pub fn from_answer(answer: Option<&str>) -> Asked {
+        match answer {
+            Some("1") => Asked::Done,
+            Some("-1") => Asked::NotOnThisPhone,
+            _ => Asked::Refused,
+        }
+    }
+}
+
 #[cfg(target_os = "android")]
 mod android {
     use jni::objects::{JByteArray, JIntArray, JObject, JObjectArray, JString, JValue};
@@ -240,6 +282,64 @@ mod android {
     use crate::phone::{class, Phone};
 
     const MEDIA: &str = "org.plentysoftware.shell.PlentyMedia";
+
+    /// Whether the app may move photos and videos to the bin without asking each time (Manage media, Android 12 and
+    /// newer; true before, where there's nothing to allow). Asked for with `permission::fix(Need::ManageMedia)`.
+    pub fn can_manage(phone: &Phone) -> bool {
+        crate::jcall::yes(
+            phone,
+            "org.plentysoftware.shell.PlentyPermissionWatch",
+            "granted",
+            true,
+            &[crate::jcall::Arg::S("media")],
+        )
+    }
+
+    fn media_request(
+        phone: &Phone,
+        how: &str,
+        uris: &[String],
+        then: impl FnOnce(super::Asked) + Send + 'static,
+    ) {
+        use crate::permission::android::{start_pick, Extra};
+        let request = crate::files::waiting(move |a| then(super::Asked::from_answer(a.as_deref())));
+        let extras = [
+            Extra::S("how", how.to_string()),
+            Extra::A("uris", uris.to_vec()),
+        ];
+        if start_pick(phone, request, "media", &extras).is_err() {
+            crate::files::answer_now(request, None);
+        }
+    }
+
+    /// Moves photos and videos (their [`super::content_uri`]s) to Android's bin, with Android's own question (one yes
+    /// for them all; none when Manage media is allowed). Android empties its bin after 30 days. `then` runs on
+    /// Android's main thread. Needs the app open.
+    pub fn request_trash(
+        phone: &Phone,
+        uris: &[String],
+        then: impl FnOnce(super::Asked) + Send + 'static,
+    ) {
+        media_request(phone, "trash", uris, then);
+    }
+
+    /// Brings photos and videos back from Android's bin, as [`request_trash`].
+    pub fn request_restore(
+        phone: &Phone,
+        uris: &[String],
+        then: impl FnOnce(super::Asked) + Send + 'static,
+    ) {
+        media_request(phone, "restore", uris, then);
+    }
+
+    /// Deletes photos and videos for good, with Android's own question, as [`request_trash`].
+    pub fn request_delete(
+        phone: &Phone,
+        uris: &[String],
+        then: impl FnOnce(super::Asked) + Send + 'static,
+    ) {
+        media_request(phone, "delete", uris, then);
+    }
 
     /// Every photo and video in the index (an empty list when it can't be read or nothing is allowed).
     pub fn list(phone: &Phone) -> Vec<Item> {
@@ -576,8 +676,8 @@ mod android {
 
 #[cfg(target_os = "android")]
 pub use android::{
-    frame, free_space, last_position, list, picture, play, save, scan, thumbnail, trim, unmetered,
-    video_info, wallpaper,
+    can_manage, frame, free_space, last_position, list, picture, play, request_delete,
+    request_restore, request_trash, save, scan, thumbnail, trim, unmetered, video_info, wallpaper,
 };
 
 #[cfg(test)]

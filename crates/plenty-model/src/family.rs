@@ -50,6 +50,31 @@ pub fn find(package: &str) -> Option<&'static FamilyApp> {
     FAMILY.iter().find(|a| a.package == id)
 }
 
+/// What one app asks for (Plenty Core 0.34.0, plan 3.2), as `family.toml`'s `setup_needs` and `first_use_needs` give
+/// them: `plenty_shell::permission::Need` names, worst first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AppNeeds {
+    /// Its release package.
+    pub package: &'static str,
+    /// Asked one at a time during setup, after the family's first screen and before home.
+    pub setup: &'static [&'static str],
+    /// Asked where the feature is first used.
+    pub first_use: &'static [&'static str],
+}
+
+/// The needs of the app with this package, a debug build's included.
+///
+/// ```
+/// use plenty_model::family::needs;
+/// assert_eq!(needs("org.plentysoftware.files").map(|n| n.setup), Some(&["all_files"][..]));
+/// assert!(needs("org.plentysoftware.calculator.debug").is_some_and(|n| n.setup.is_empty()));
+/// assert!(needs("com.example.other").is_none());
+/// ```
+pub fn needs(package: &str) -> Option<&'static AppNeeds> {
+    let id = package.strip_suffix(".debug").unwrap_or(package);
+    NEEDS.iter().find(|a| a.package == id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -95,6 +120,46 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec!["org.plentysoftware.restock"]
         );
+    }
+
+    #[test]
+    fn every_app_has_its_needs_in_order() {
+        let from_list: Vec<_> = FAMILY.iter().map(|a| a.package).collect();
+        let needs: Vec<_> = NEEDS.iter().map(|a| a.package).collect();
+        assert_eq!(from_list, needs);
+        // the Standard's table (plan 3.2): what's needed from the start is asked during setup
+        let setup = |p: &str| needs_of(p).setup;
+        assert_eq!(
+            setup("org.plentysoftware.gallery"),
+            ["photos_and_videos", "all_files"]
+        );
+        assert_eq!(
+            setup("org.plentysoftware.find"),
+            ["location", "location_always", "notifications"]
+        );
+        assert_eq!(
+            setup("org.plentysoftware.clock"),
+            ["notifications", "exact_alarms", "full_screen"]
+        );
+        assert!(setup("org.plentysoftware.weather").is_empty());
+        assert_eq!(
+            needs_of("org.plentysoftware.weather").first_use,
+            ["location", "notifications"]
+        );
+        for a in NEEDS {
+            // nothing is asked twice
+            for n in a.setup {
+                assert!(!a.first_use.contains(n), "{}: {n}", a.package);
+            }
+        }
+    }
+
+    fn needs_of(package: &str) -> &'static AppNeeds {
+        needs(package).unwrap_or(&AppNeeds {
+            package: "",
+            setup: &[],
+            first_use: &[],
+        })
     }
 
     #[test]
