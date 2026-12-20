@@ -694,10 +694,10 @@ pub(crate) mod android {
                     _ => State::CanAsk,
                 }
             }
-            Need::DefaultRole(r) => {
-                if !jcall::yes(phone, WATCH, "roleAvailable", true, &[Arg::S(r.android())]) {
-                    return State::NotOnThisPhone;
-                }
+            Need::DefaultRole(r)
+                if !jcall::yes(phone, WATCH, "roleAvailable", true, &[Arg::S(r.android())]) =>
+            {
+                return State::NotOnThisPhone;
             }
             _ => {}
         }

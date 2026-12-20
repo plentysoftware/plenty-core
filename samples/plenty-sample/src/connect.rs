@@ -136,7 +136,7 @@ pub fn state(p: &Phone, sync_now: settings::SyncNow, last: i64) -> settings::Con
         last_sync: last,
         now: now(),
         last_problem: None,
-        sync_now,
+        sync_now: sync_now.clone(),
         waiting_for: None,
         every: 15,
         kinds: vec![("things".into(), "Things".into(), true)],
