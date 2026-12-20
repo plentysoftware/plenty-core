@@ -300,6 +300,11 @@ jobs:
           disable-animations: true
           emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
           script: bash "$RUNNER_TEMP/walk.sh"
+      - name: The shard's log beside its report
+        if: always()
+        run: mkdir -p out && cp build.log out/build.log 2>/dev/null || true
+      # everything from out/ only, so the download holds the files themselves (with build.log from the top as well,
+      # it kept them in an out/ folder, 20 Dec 2026)
       - name: Keep the shard's report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -310,7 +315,7 @@ jobs:
             out/rows.txt
             out/walked-rows.txt
             out/exit.txt
-            build.log
+            out/build.log
           retention-days: 14
           if-no-files-found: warn
       - name: Keep the shard's pictures
@@ -370,14 +375,26 @@ jobs:
           fi
           failed=0
           mkdir -p reports
+          # each screen as app, screen and its number of shards, one a line; an empty list fails the check (a
+          # quoting slip once left it empty, and the check passed with nothing joined, 20 Dec 2026)
+          python3 - > screens.tsv <<'EOF'
+          import json, os
+          for s in json.loads(os.environ["SCREENS"]):
+              print(f"{s['app']}\t{s['variant']}\t{s['of']}")
+          EOF
+          want=$(wc -l < screens.tsv)
+          [ "$want" -gt 0 ] || { echo "::error::No screens to join"; exit 1; }
+          joined=0
           while IFS=$'\t' read -r app variant of; do
             dir="merge/$app/$variant"; mkdir -p "$dir"
             : > "$dir/build.log"
             for k in $(seq 1 "$of"); do
               src="shards/screens-$app-$variant-$k-text"
+              [ -d "$src/out" ] && src="$src/out"
               [ -d "$src" ] && cp -r "$src" "$dir/shard-$k"
               [ -f "$src/build.log" ] && { echo "=== shard $k of $of"; cat "$src/build.log"; } >> "$dir/build.log"
             done
+            joined=$((joined + 1))
             status=success
             python3 "$CORE/tools/screens-merge.py" "$dir" "$of" "$dir/report.md" || { status=failure; failed=1; }
             cp "$dir/report.md" "reports/screens-$app-$variant.md" 2>/dev/null || true
@@ -386,7 +403,8 @@ jobs:
             [ "$variant" != normal ] && kind="$kind-$variant"
             publish "$kind" "$status" "$dir/build.log" "$dir/report.md"
             echo "$app $variant ($of shards): $status"
-          done < <(python3 -c 'import json,os; [print(f"{s[\"app\"]}\t{s[\"variant\"]}\t{s[\"of\"]}") for s in json.loads(os.environ["SCREENS"])]')
+          done < screens.tsv
+          [ "$joined" = "$want" ] || { echo "::error::Joined $joined of $want screens"; failed=1; }
           [ "$WALK" = success ] || { echo "::error::A walk job didn't pass ($WALK)"; failed=1; }
           exit $failed
       - name: Keep the joined reports

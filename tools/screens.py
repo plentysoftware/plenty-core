@@ -63,9 +63,8 @@ Since the faster checks (20 Dec 2026: one Screens run took two hours, half of it
   list Settings showed at the start is walked by shard 1. Each shard writes <out>/rows.txt (every top-level row it
   saw) and <out>/walked-rows.txt (the ones it walked), and tools/screens-merge.py fails the check unless every row
   any shard saw was walked by one of them. The self-test runs as one shard.
-- A look at the screen is one adb call (uiautomator's dump straight to adb), and a look taken again with nothing
-  done in between (no tap, swipe, key, setting or wait, and under two seconds later) reuses the last one. The walk's
-  steps are the same; the log's last line says how many looks were taken and reused.
+- A look at the screen is one adb call (uiautomator's dump straight to adb, not a file on the device read back);
+  the walk's steps are the same. The log's last line says how many looks were taken.
 """
 import os
 import re
@@ -114,37 +113,11 @@ TAPPABLE = ("android.widget.Button", "android.widget.CheckBox", "android.widget.
             "android.widget.ToggleButton", "android.widget.ImageButton")
 
 
-# The last look at the screen (dump()), kept only while nothing could have changed it: any adb command that isn't a
-# plain question, and any wait, forgets it. looks = [taken, reused].
-_look = {"root": None, "at": 0.0}
-looks = [0, 0]
-READ_ONLY = re.compile(r"^\s*(dumpsys|getprop|pidof|cat |ls |cmd package resolve-activity|pm list|pm path|"
-                       r"settings get|wm size\s*$|wm density\s*$)")
-
-
-def forget_look():
-    _look["root"] = None
-
-
-_sleep = time.sleep
-
-
-def _wait(seconds):
-    forget_look()
-    _sleep(seconds)
-
-
-# every time.sleep in the walk is a wait for the screen to change, so each one forgets the last look
-time.sleep = _wait
+# looks at the screen (dump()) taken in the run, for the log's last line
+looks = [0]
 
 
 def sh(*args, timeout=60):
-    plain_question = len(args) >= 2 and args[0] == ADB and (
-        args[1] == "get-serialno" or
-        (len(args) >= 3 and args[1] == "shell" and READ_ONLY.match(args[2])) or
-        (len(args) >= 3 and args[1] == "exec-out" and args[2] in ("screencap", "uiautomator")))
-    if not plain_question:
-        forget_look()
     try:
         return subprocess.run(args, capture_output=True, text=True, timeout=timeout).stdout
     except subprocess.TimeoutExpired:
@@ -176,9 +149,6 @@ if not PKG:
 
 
 def dump():
-    if _look["root"] is not None and time.monotonic() - _look["at"] < 2.0:
-        looks[1] += 1
-        return _look["root"]
     looks[0] += 1
     # one adb call: uiautomator writes the tree straight to adb ("UI hierchary dumped to: /dev/tty" after it)
     out = sh(ADB, "exec-out", "uiautomator", "dump", "/dev/tty")
@@ -186,7 +156,6 @@ def dump():
     if out.lstrip().startswith("<?xml") and end > 0:
         try:
             root = ET.fromstring(out[:end + len("</hierarchy>")])
-            _look["root"], _look["at"] = root, time.monotonic()
             return root
         except ET.ParseError:
             pass
@@ -1236,7 +1205,20 @@ def run(mode):
     if SHARD_N > 1:
         # Settings' rows in its own order, the same in every shard, so each takes its share; then back to the top
         SHARD_ORDER[:] = settings_rows()
-        scroll_to_top()
+        # back to Settings' top, and still there: the list may still be moving from the last swipe, when a swipe
+        # changes nothing (scroll_to_top stopped at once, and the walk began at the bottom: Notes sideways, 20 Dec
+        # 2026) and a tap only stops it (Backups "did nothing" at large text)
+        at_top = not SHARD_ORDER
+        for _ in range(4):
+            time.sleep(1.5)
+            scroll_to_top()
+            time.sleep(1.5)
+            if SHARD_ORDER[0] in [name for name, _ in tappables(dump())]:
+                at_top = True
+                break
+        if not at_top:
+            problem(f"{mode}: shard {SHARD_K} of {SHARD_N}: Settings didn't come back to its top "
+                    f"({SHARD_ORDER[0]} not on screen) before its share was walked")
         note(f"(shard {SHARD_K} of {SHARD_N}: walks {', '.join(SHARD_ORDER[SHARD_K - 1::SHARD_N]) or 'none'} "
              f"of Settings' {len(SHARD_ORDER)} rows)")
     for attempt in range(4):
@@ -1426,7 +1408,7 @@ def selftest_passed():
 
 write_report()
 write_shard_lists()
-print(f"looks at the screen: {looks[0]} taken, {looks[1]} reused; shard {SHARD_K} of {SHARD_N} walked "
+print(f"looks at the screen: {looks[0]}; shard {SHARD_K} of {SHARD_N} walked "
       f"{len(shard_walked)} of the {len(shard_seen)} top-level Settings rows it saw", flush=True)
 print(f"{shot_no[0]} screenshots, {len(problems)} problems: {os.path.join(OUT, 'report.md')}")
 if problems:
