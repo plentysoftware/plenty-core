@@ -201,8 +201,13 @@ export component PeopleRow inherits Rectangle {
     in property <string> action-label;
     in property <string> spoken;
     in property <bool> spaced;
+    // a hold on the row opens its hold menu (Plenty Core 0.34.1, Talk 0.24.0: calls, conversations, contacts): with
+    // has-hold, a hold of 550ms calls held() (and the release after it is no tap); a screen reader's expand does too
+    in property <bool> has-hold;
     callback tapped();
     callback action();
+    callback held();
+    property <bool> was-held;
     property <length> side: root.spaced ? PlentyTheme.page-pad : 0px;
     property <length> above: root.spaced ? PlentyTheme.gap / 2 : 0px;
     min-height: max(max(PlentyTheme.touch, 56px) + 2 * root.above, lay.min-height);
@@ -217,7 +222,21 @@ export component PeopleRow inherits Rectangle {
         accessible-role: button;
         accessible-label: root.spoken != "" ? root.spoken : root.title + (root.marked && root.mark-label != "" ? ", " + root.mark-label : "") + (root.value != "" ? ", " + root.value : "") + (root.count != "" ? ", " + (root.count-spoken != "" ? root.count-spoken : root.count) : "") + (root.line != "" ? ". " + root.line : "") + (root.warning != "" ? ". " + root.warning : "") + (root.note != "" ? ". " + root.note : "");
         accessible-action-default => { root.tapped(); }
-        ta := TouchArea { clicked => { root.tapped(); } }
+        accessible-action-expand => { if (root.has-hold) { root.held(); } }
+        ta := TouchArea {
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down) { root.was-held = false; }
+            }
+            clicked => {
+                if (!root.was-held) { root.tapped(); }
+                root.was-held = false;
+            }
+        }
+        Timer {
+            interval: 550ms;
+            running: root.has-hold && ta.pressed && !root.was-held;
+            triggered => { root.was-held = true; root.held(); }
+        }
     }
     lay := HorizontalLayout {
         padding-left: root.side + PlentyTheme.gap;

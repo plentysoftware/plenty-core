@@ -1155,7 +1155,10 @@ export component SampleWindow inherits PlentyWindow {
                     initial: "J"; colour: #E8735A; ink: #000000;
                     title: "Jess Lee"; strong: true; value: "9:41 am"; value-accent: true; count: "3"; count-spoken: "3 new";
                     line: "Running late, see you at the park in ten minutes or so";
+                    // held: the row's hold menu (Plenty Core 0.34.1), as Talk's conversation rows
+                    has-hold: true;
                     tapped => { root.c4-said = "Opened Jess's messages"; }
+                    held => { root.c4-tapped("hold"); }
                 }
                 PeopleRow {
                     initial: "#"; colour: #8D99AE; ink: #000000;
