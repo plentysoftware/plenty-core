@@ -950,8 +950,10 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             scrolls = deferred = 0
             continue
         after = dump()
-        if signature(after) == before or not in_front():
-            # Android's own screens and slow pages take a moment longer
+        if signature(after) == before or not in_front() or not title(after):
+            # Android's own screens and slow pages take a moment longer (and a page caught mid-change has no title
+            # yet: the sample's Plants pieces, "Start the light sensor", was walked as a page of its own, Screens
+            # 50842574201)
             time.sleep(1.5)
             after = dump()
         if not in_front():
@@ -1100,6 +1102,13 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
         if not in_front() or title(dump()) != page:
             note(f"(came back to {title(dump()) if in_front() else 'another app'}, not {page})")
             if not settle(mode, page, above, lost):
+                # the page closed under the walk: opened again the way the walk came, to walk the rest (To Do's Pick
+                # your look, Screens 50842574201), as for a page that closed with one it opened
+                if in_front() and route and reopened[0] < 10 and recover(mode, route, page):
+                    reopened[0] += 1
+                    note(f"(opened {page} again to carry on)")
+                    scrolls = deferred = 0
+                    continue
                 return
             scrolls = deferred = 0
 

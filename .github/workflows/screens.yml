@@ -41,10 +41,13 @@ jobs:
       # small-phone+large-text: both at once, where Wallet's Looks check found rows drawn over each other (17 Dec 2026)
       variants: '["normal", "large-text", "small-phone", "small-phone+large-text", "tablet", "sideways", "dark"]'
       # the sample's Settings is the family's longest
-      shards: 3
-      long-shards: 4
-      # the self-test walks the whole of Settings as one shard (118 minutes on 17 Dec 2026)
-      walk-timeout: ${{ inputs.selftest == true && 180 || 120 }}
+      # five shards (six for the long variants) since Plenty Core 0.34.1: the walk now opens a page again when it closed
+      # under it, and three shards ran past their two hours (Screens 50842574201)
+      shards: 5
+      long-shards: 6
+      # the self-test walks the whole of Settings as one shard (118 minutes on 17 Dec 2026; past 180 on 21 Dec, once
+      # the walk opened closed pages again)
+      walk-timeout: ${{ inputs.selftest == true && 330 || 120 }}
       selftest: ${{ inputs.selftest == true }}
       core: .
       # the sample's rows that rightly do nothing when tapped, each with its reason (every other one is a dead button)

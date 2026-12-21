@@ -1360,8 +1360,14 @@ mod tests {
     #[test]
     fn a_long_exposure_is_one_real_photo_where_the_sensor_allows() {
         assert_eq!(long_exposure(250_000_000, 1_000_000_000), (250_000_000, 1));
-        assert_eq!(long_exposure(1_000_000_000, 1_000_000_000), (1_000_000_000, 1));
-        assert_eq!(long_exposure(1_500_000_000, 1_000_000_000), (1_000_000_000, 2));
+        assert_eq!(
+            long_exposure(1_000_000_000, 1_000_000_000),
+            (1_000_000_000, 1)
+        );
+        assert_eq!(
+            long_exposure(1_500_000_000, 1_000_000_000),
+            (1_000_000_000, 2)
+        );
         // the sensor didn't say: half-second photos, as before
         assert_eq!(long_exposure(2_000_000_000, 0), (500_000_000, 4));
         assert_eq!(long_exposure(0, 1_000_000_000), (1, 1));

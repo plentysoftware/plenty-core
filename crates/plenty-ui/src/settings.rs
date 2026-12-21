@@ -828,27 +828,25 @@ pub fn language(choices: &region::Choices, phone_country: &str) -> Page {
         id: ids::LANGUAGE.into(),
         title: w("plenty_language"),
         description: w("plenty_language_desc"),
-        sections: vec![
-            section(
-                None,
-                vec![
-                    choice(
-                        "plenty_app_language",
-                        "plenty_app_language_info",
-                        "plenty_app_language",
-                        vec![(Value::Text("en".into()), "English".into())],
-                        Value::Text("en".into()),
-                    ),
-                    choice(
-                        "plenty_region",
-                        "plenty_region_info",
-                        "plenty_region_country",
-                        regions,
-                        Value::Text(choices.country.clone()),
-                    ),
-                ],
-            ),
-        ],
+        sections: vec![section(
+            None,
+            vec![
+                choice(
+                    "plenty_app_language",
+                    "plenty_app_language_info",
+                    "plenty_app_language",
+                    vec![(Value::Text("en".into()), "English".into())],
+                    Value::Text("en".into()),
+                ),
+                choice(
+                    "plenty_region",
+                    "plenty_region_info",
+                    "plenty_region_country",
+                    regions,
+                    Value::Text(choices.country.clone()),
+                ),
+            ],
+        )],
     }
 }
 
@@ -3404,8 +3402,8 @@ mod tests {
 
     #[test]
     fn format_opens_from_settings_only() {
-        // the Standard 4.7.0 §8 puts Format in Look and feel beside Language and region; a second way in from Language
-        // and region walked the same page twice (Plenty Core 0.34.1, Talk's Screens)
+        // the Standard 4.7.0 §8 puts Format in Look and feel; a second way in from Language and
+        // region walked the same page twice (Plenty Core 0.34.1, Talk's Screens)
         let opens_format = |p: &Page| {
             p.sections
                 .iter()
