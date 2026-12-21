@@ -103,7 +103,11 @@ mod tests {
         assert_eq!(drawn(), None);
         mark("back");
         mark("tab");
-        assert_eq!(drawn().map(|(what, _)| what), Some("tab"), "the latest mark");
+        assert_eq!(
+            drawn().map(|(what, _)| what),
+            Some("tab"),
+            "the latest mark"
+        );
         assert_eq!(drawn(), None);
     }
 
