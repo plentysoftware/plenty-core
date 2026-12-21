@@ -74,8 +74,8 @@ Since Plenty Core 0.34.1 (track D; faster checks 6.3 and 6.6, plan 4.2):
   walked"), in screens.py itself and again in screens-merge.py, so nothing two levels deep drops out unseen.
 - A row whose tap did nothing on screen is tapped once more after the list moves up (every walk, not only shards);
   one that does nothing twice is listed in the report's "did nothing on screen, twice" (a problem only with
-  PLENTY_SCREENS_NOTHING_FAILS=1). A page that closes itself before the walk reaches all its rows (a picker closed
-  by its choice) leaves them "(left: the page closed before the walk reached it)"; a page still open does not.
+  PLENTY_SCREENS_NOTHING_FAILS=1). A list of choices pictured once leaves its choices with that reason. A page that
+  closed along with one it opened is opened again the way the walk came (up to 10 times a page) to walk the rest.
 - At a page's end, rows under Android's own bars (by Android's account) are tried anyway: sideways on the
   wider-than-tall screen Android reports a navigation bar over rows that taps still reach.
 - `on_screen`: a row counts as on screen only when its middle is inside the screen, off Android's status and
@@ -810,21 +810,6 @@ def put_back(root, after, name):
 
 
 def explore(mode, path, depth, done, opener=None, above=(), route=()):
-    """walk_page (below), then: when its walk ended because the page itself closed (a picker that closes once a day is
-    chosen, a dialog whose Back went two pages up), the page's rows not walked are left for that stated reason, not
-    "seen, never walked"; a page still open with rows not walked keeps them as problems (the row that drops out)."""
-    page = title(dump())
-    try:
-        walk_page(mode, path, depth, done, opener, above, route)
-    finally:
-        if not in_front() or title(dump()) != page:
-            here = f"{mode}: {' › '.join(path)} › "
-            for line, why in list(rows_seen.items()):
-                if why is None and line.startswith(here) and " › " not in line[len(here):] and line not in rows_walked:
-                    rows_seen[line] = "the page closed before the walk reached it"
-
-
-def walk_page(mode, path, depth, done, opener=None, above=(), route=()):
     """Every button on this page, then the ones below the fold, each opened, pictured and closed again. Each is found
     afresh by its words right before it's tapped (the page may have moved since). `opener` is (the page this one was
     opened from, the words of what opened it): when a tap rightly closes this page and goes back there (a form's
@@ -861,6 +846,7 @@ def walk_page(mode, path, depth, done, opener=None, above=(), route=()):
     scrolls = 0
     deferred = 0
     tapped = 0
+    reopened = [0]
     while scrolls < 15:
         if not in_front():
             # the app went away since the last look (it closed a moment after a tap, or Back left it)
@@ -1010,6 +996,12 @@ def walk_page(mode, path, depth, done, opener=None, above=(), route=()):
             # a list to choose from (a region, a language): one picture, then closed without choosing
             shot(f"{mode}: {' › '.join(path + [name])} (a list of {len(fresh)})")
             note(f"{name}: opened a list of {len(fresh)} choices")
+            # its choices are pictured, not each chosen (choosing closes the list): left with that reason (the
+            # sample's Pick a date's 33 days were "seen, never walked", Screens 50815680960)
+            for choice in fresh:
+                line = f"{mode}: {' › '.join(path + [choice])}"
+                if rows_seen.get(line) is None:
+                    rows_seen[line] = f"one of a list of {len(fresh)} choices, pictured once"
             back()
         elif opener is not None and now == opener[0]:
             # the tap closed this page and went back to the one it came from (a form's Save, as it should): pictured
@@ -1040,6 +1032,15 @@ def walk_page(mode, path, depth, done, opener=None, above=(), route=()):
                 back()
             if title(dump()) in above:
                 note(f"(came back to {title(dump())}, not {page})")
+                # this page closed with the one it opened (a pager whose page changes its title, a Back that went
+                # two pages up): opened again the way the walk came, to walk the rest of it (Tool screen: Pay and
+                # Weather pieces' rows were left unwalked, Screens 50815680960); a row gone when it opens again (the
+                # self-test's row that drops out) stays seen, never walked
+                if route and reopened[0] < 10 and recover(mode, route, page):
+                    reopened[0] += 1
+                    note(f"(opened {page} again to carry on)")
+                    scrolls = deferred = 0
+                    continue
                 return
             # carry on from where the page is now (what's done stays done); a row passed because the page came back
             # scrolled differently is found by the sweep from the top at the page's end. Going back to the top after
