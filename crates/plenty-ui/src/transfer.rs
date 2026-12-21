@@ -15,6 +15,14 @@
 //!   `lan::receive` fetch it, and it's brought in as a file would be.
 //! - [`Move::WhatsStored`]: a dialog with [`whats_stored`]'s title and words, and OK.
 //!
+//! From Plenty Connect (Plenty Core 0.34.1, plan 1.8) is the In section's third row, in an app with Plenty Connect and
+//! the Wi-Fi that answers it: the app calls [`offer_from_connect`]`(true)` once, and the row comes as
+//! `Tapped::Action(`[`FROM_CONNECT_ID`]`)` (not a new [`Move`], so every app still compiles). Its answer: the backup
+//! copies the server keeps for the person (`plenty_sync`'s `Client::backups`), shown with [`from_connect_lines`] in
+//! the one centred menu, newest first; the one chosen fetched (`Client::fetch_backup`) to a file and brought in as a
+//! file would be, through the usual password step. With none (or a server without `backups-person`), the message
+//! `plenty_core_backups_from_connect_none`.
+//!
 //! ```
 //! use plenty_ui::transfer::{size_words, Move};
 //! assert_eq!(Move::from_id("move_nearby"), Some(Move::Nearby));
@@ -24,9 +32,35 @@
 //! assert_eq!(size_words(1_001), "2 KB");
 //! ```
 
+use std::cell::Cell;
 use std::path::Path;
 
 use crate::words::word;
+
+/// From Plenty Connect's row id on Transfer between devices: it comes to the app as `Tapped::Action` with this.
+pub const FROM_CONNECT_ID: &str = "move_from_connect";
+
+thread_local! {
+    static FROM_CONNECT: Cell<bool> = const { Cell::new(false) };
+}
+
+/// The app answers From Plenty Connect (see the module): Transfer between devices shows the row from now on (only in
+/// an app with Plenty Connect and the Wi-Fi). Off until an app says so, so no app shows a row it doesn't answer.
+///
+/// ```
+/// use plenty_ui::transfer::{from_connect_offered, offer_from_connect};
+/// assert!(!from_connect_offered());
+/// offer_from_connect(true);
+/// assert!(from_connect_offered());
+/// ```
+pub fn offer_from_connect(on: bool) {
+    FROM_CONNECT.with(|f| f.set(on));
+}
+
+/// Whether the app answers From Plenty Connect ([`offer_from_connect`]).
+pub fn from_connect_offered() -> bool {
+    FROM_CONNECT.with(Cell::get)
+}
 
 /// One of Transfer between devices' buttons, or Your data's What's stored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

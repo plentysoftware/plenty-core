@@ -144,6 +144,16 @@ export component Icon inherits Rectangle {
     }
 }
 
+// The thin line between two rows in a card (Plenty Core 0.34.1; look-book answer 15, the Standard §5.10): 1px in the
+// quiet colour, 16px in from each side of the card. Put it before every row but the first; groups of different things
+// are cards of their own, the normal gap apart. SettingsList draws it itself.
+export component RowLine inherits HorizontalLayout {
+    padding-left: 16px;
+    padding-right: 16px;
+    accessible-role: none;
+    Rectangle { height: 1px; background: PlentyTheme.quiet; accessible-role: none; }
+}
+
 // A rounded card on the page.
 export component Card inherits Rectangle {
     background: PlentyTheme.card;

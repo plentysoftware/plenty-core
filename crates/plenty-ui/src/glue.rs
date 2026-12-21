@@ -78,6 +78,9 @@ macro_rules! slint_glue {
             g.set_space(t.space);
             g.set_touch(t.touch);
             g.set_bold(c.bold);
+            // the app's Text size on the phone's (Plenty Core 0.34.1): PlentyWindow reads the phone's again
+            g.set_text_size(t.text_size);
+            g.set_text_check(g.get_text_check().wrapping_add(1));
             g.set_reduce_motion(c.reduce_motion);
             g.set_no_swiping(c.no_swiping);
         }

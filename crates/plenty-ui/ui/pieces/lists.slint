@@ -756,7 +756,8 @@ export component ArrangeRow inherits Rectangle {
 export struct Tile { id: string, title: string, line: string, icon: image, has-icon: bool, badge: string, spoken: string }
 
 // Tiles in a grid (Files' categories, Code Scanner's Make, Weather's details, Plants' tools): every tile the same
-// width and the same height, `gap` between them. Columns by width unless given: 2 on a phone, 3 from 600px, 4 from
+// width and the same height, `gap` between them, everything in it centred (Plenty Core 0.34.1; look-book answer 9,
+// the Standard §5.7): the icon in its 40px box at the top, the title (two lines at most) and the line under it. Columns by width unless given: 2 on a phone, 3 from 600px, 4 from
 // 900px. The height fits an icon, a two-line title and a one-line line at the person's text size, and never less
 // than min-tile-height; longer words end in … on screen (a screen reader hears them whole). Give has-lines false when
 // no tile has a line, for shorter tiles. Not a scroller: put it in the page's scroll.
@@ -794,11 +795,11 @@ export component TileGrid inherits Rectangle {
             spacing: PlentyTheme.gap-small;
             alignment: start;
             if t.has-icon: HorizontalLayout {
-                alignment: start;
+                alignment: center;
                 Icon { source: t.icon; colour: PlentyTheme.text-accent; }
             }
-            Text { text: t.title; color: PlentyTheme.text; font-size: 1.143rem; font-weight: 600; wrap: word-wrap; overflow: elide; max-height: 2 * 1.143rem * 1.3; accessible-role: none; }
-            if t.line != "": Text { text: t.line; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: no-wrap; overflow: elide; accessible-role: none; }
+            Text { text: t.title; color: PlentyTheme.text; font-size: 1.143rem; font-weight: 600; horizontal-alignment: center; wrap: word-wrap; overflow: elide; max-height: 2 * 1.143rem * 1.3; accessible-role: none; }
+            if t.line != "": Text { text: t.line; color: PlentyTheme.quiet; font-size: 1.0rem; horizontal-alignment: center; wrap: no-wrap; overflow: elide; accessible-role: none; }
         }
         if t.badge != "": Rectangle {
             x: parent.width - self.width - 8px;

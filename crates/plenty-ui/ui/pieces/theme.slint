@@ -37,6 +37,11 @@ export global PlentyTheme {
     in-out property <float> space: 1;
     in-out property <length> touch: 48px;
     in-out property <bool> bold: false;
+    // the app's Text size (Make it yours › Text size: 0.85, 1, 1.15, 1.3), on top of the phone's own (Plenty Core
+    // 0.34.1; look-book answer 5, the Standard §8.11): PlentyWindow multiplies the phone's size by it. text-check
+    // goes up with every apply_theme, so the phone's size is read again (it may have changed while the app was away)
+    in-out property <float> text-size: 1;
+    in-out property <int> text-check;
     in-out property <bool> reduce-motion: false;
     // Accessibility's No swiping: Core's swipe gestures (pull to refresh) are off; every one has a button too
     in-out property <bool> no-swiping: false;

@@ -818,6 +818,21 @@ mod tests {
         };
         assert_eq!(nav.tap(&stored), Tapped::Move(Move::WhatsStored));
         assert_eq!(Move::WhatsStored.id(), "whats_stored");
+        // From Plenty Connect (Plenty Core 0.34.1), once the app answers it: an action, not a new move
+        crate::transfer::offer_from_connect(true);
+        let page = settings::move_page("Plenty Notes", true, true);
+        let from_connect: Vec<Tapped> = page
+            .sections
+            .iter()
+            .flat_map(|s| &s.rows)
+            .map(|r| nav.tap(r))
+            .filter(|t| matches!(t, Tapped::Action(_)))
+            .collect();
+        assert_eq!(
+            from_connect,
+            vec![Tapped::Action(crate::transfer::FROM_CONNECT_ID.to_string())]
+        );
+        crate::transfer::offer_from_connect(false);
     }
 
     #[test]

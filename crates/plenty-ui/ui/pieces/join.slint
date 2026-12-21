@@ -186,7 +186,9 @@ export component FirstOpen inherits Rectangle {
 }
 
 // The join screen (plenty_ui::join gives the words): what the code joins, where this phone would send its things, whether
-// the server's key is checked, your name, then Join and what happened.
+// the server's key is checked, your name, then Join and what happened. The name box (when shown), what happened and
+// Join sit in a fixed footer under the scrolling words, so Join is always in view (Plenty Core 0.34.1: on the 320 × 640
+// screen Join was below the page's end, Connect, 21 Dec 2026).
 export component JoinScreen inherits Rectangle {
     in property <string> bar-title;
     in property <string> title;
@@ -211,8 +213,9 @@ export component JoinScreen inherits Rectangle {
     background: PlentyTheme.page;
     VerticalLayout {
         // the gesture bar's room, taken once here, outside the scroll: the list stops above the bar, so nothing sits
-        // under it (Wallet's Looks check on the small phone at large text, 17 Dec 2026)
-        padding-bottom: PlentyTheme.inset-bottom;
+        // under it (Wallet's Looks check on the small phone at large text, 17 Dec 2026); with the keyboard up, the
+        // footer rides above it, so the name box being typed in stays in view
+        padding-bottom: max(PlentyTheme.inset-bottom, PlentyTheme.keyboard);
         TopBar { title: root.bar-title; back: true; busy: root.busy; go-back => { root.go-back(); } }
         ScrollView {
             vertical-stretch: 1;
@@ -241,13 +244,24 @@ export component JoinScreen inherits Rectangle {
                             }
                         }
                         Text { text: root.checked-line; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
-                        if root.show-name && !root.name-locked: TextBox { hint: root.name-hint; text <=> root.name; }
-                        if root.show-name && root.name-locked: Text { text: root.name; color: PlentyTheme.text; font-size: 1.214rem; font-weight: 700; accessible-role: AccessibleRole.text; }
-                        if root.show-name: Text { text: root.name-note; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
-                        if root.status != "": Text { text: root.status; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: assertive; }
-                        Button { label: root.button; busy: root.busy; main: true; clicked => { if (root.enabled) { root.pressed(); } } }
                     }
                 }
+            }
+        }
+        // the footer: always in view, the words scrolling above it
+        Rectangle {
+            background: PlentyTheme.page;
+            VerticalLayout {
+                padding-left: PlentyTheme.gap;
+                padding-right: PlentyTheme.gap;
+                padding-top: PlentyTheme.gap-small;
+                padding-bottom: PlentyTheme.gap;
+                spacing: 8px;
+                if root.show-name && !root.name-locked: TextBox { hint: root.name-hint; text <=> root.name; }
+                if root.show-name && root.name-locked: Text { text: root.name; color: PlentyTheme.text; font-size: 1.214rem; font-weight: 700; accessible-role: AccessibleRole.text; }
+                if root.show-name: Text { text: root.name-note; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                if root.status != "": Text { text: root.status; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: assertive; }
+                Button { label: root.button; busy: root.busy; main: true; clicked => { if (root.enabled) { root.pressed(); } } }
             }
         }
     }

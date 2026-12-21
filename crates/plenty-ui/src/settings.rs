@@ -332,8 +332,9 @@ pub fn icon_for_page(app: &App, id: &str) -> String {
         .unwrap_or_default()
 }
 
-/// Actions that open a screen of their own (shown with ›, as a page is).
-const OPENS_A_SCREEN: &[&str] = &["bin"];
+/// Actions that open a screen of their own (shown with ›, as a page is): the Recycle bin, Help (its page or the help
+/// link) and Send feedback (Plenty Core 0.34.1: the Standard's › on every row that opens something).
+const OPENS_A_SCREEN: &[&str] = &["bin", "help", "feedback"];
 
 fn page(title: &str, icon: &'static str, id: &str) -> Row {
     Row::Page {
@@ -1712,9 +1713,11 @@ impl Row {
 }
 
 /// Transfer between devices (the Kotlin `PlentyTransferActivity`'s page): everything, out (a file, sharing, a phone
-/// nearby) or in (a file, a phone nearby). `internet`: the app may use the Wi-Fi (Calculator can't). `connect`: the
-/// app has Plenty Connect; without it the warning doesn't mention Plenty Connect details, and a bring-in takes none
-/// (`plenty_backup::everything::offered` and `connect_after`).
+/// nearby) or in (a file, a phone nearby, and from Plenty Connect). `internet`: the app may use the Wi-Fi (Calculator
+/// can't). `connect`: the app has Plenty Connect; without it the warning doesn't mention Plenty Connect details, a
+/// bring-in takes none (`plenty_backup::everything::offered` and `connect_after`), and there's no From Plenty Connect
+/// (Plenty Core 0.34.1, plan 1.8: a backup copy the server keeps; shown once the app answers it,
+/// `transfer::offer_from_connect`).
 pub fn move_page(app: &str, internet: bool, connect: bool) -> Page {
     move_page_offering(app, internet, connect, Export::default())
 }
@@ -1769,6 +1772,16 @@ pub fn move_page_offering(app: &str, internet: bool, connect: bool, export: Expo
             title: w("plenty_move_scan"),
             info: Some(w("plenty_move_scan_info")),
             id: "move_scan",
+            value: None,
+            danger: false,
+            icon: None,
+        });
+    }
+    if internet && connect && crate::transfer::from_connect_offered() {
+        inn.push(Row::Action {
+            title: w("plenty_core_backups_from_connect"),
+            info: Some(w("plenty_core_backups_from_connect_info")),
+            id: crate::transfer::FROM_CONNECT_ID,
             value: None,
             danger: false,
             icon: None,
@@ -2731,6 +2744,28 @@ mod tests {
     }
 
     #[test]
+    fn every_row_that_opens_something_shows_the_chevron() {
+        // the look book's things found along the way: Recycle bin, Help and Send feedback had no ›
+        let opens: Vec<(String, bool)> = main(&app())
+            .sections
+            .iter()
+            .flat_map(|s| s.rows.iter())
+            .map(|r| (r.title().to_string(), r.shown_row().opens))
+            .collect();
+        for key in [
+            "plenty_bin",
+            "plenty_help",
+            "plenty_send_feedback",
+            "plenty_about",
+        ] {
+            assert!(
+                opens.contains(&(word(key).to_string(), true)),
+                "{key} shows ›: {opens:?}"
+            );
+        }
+    }
+
+    #[test]
     fn the_main_page_is_in_the_fixed_order() {
         let titles: Vec<String> = main(&app())
             .sections
@@ -3216,6 +3251,19 @@ mod tests {
             }
             assert!(!p.description.contains('%'));
         }
+        // From Plenty Connect only in an app with Plenty Connect that answers it (Plenty Core 0.34.1, plan 1.8)
+        let from_connect = |p: Page| {
+            p.sections
+                .iter()
+                .flat_map(|s| &s.rows)
+                .any(|r| matches!(r, Row::Action { id, .. } if *id == "move_from_connect"))
+        };
+        assert!(!from_connect(move_page("x", true, true)));
+        crate::transfer::offer_from_connect(true);
+        assert!(from_connect(move_page("x", true, true)));
+        assert!(!from_connect(move_page("x", true, false)));
+        assert!(!from_connect(move_page("x", false, false)));
+        crate::transfer::offer_from_connect(false);
         let said = |p: Page| {
             p.sections
                 .iter()

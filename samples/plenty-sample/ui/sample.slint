@@ -928,7 +928,7 @@ export component SampleWindow inherits PlentyWindow {
             }
             if root.c4-query != "": EmptyScreen {
                 vertical-stretch: 1;
-                line: "Nothing matches “" + root.c4-query + "”";
+                line: "Nothing matches";
                 matches-nothing: true;
                 clear => { root.c4-query = ""; }
             }
@@ -2042,7 +2042,7 @@ export component SampleWindow inherits PlentyWindow {
     if root.screen == 6: ModePicker {
         title: "Switch to";
         search-hint: "Search tools";
-        nothing-label: "Nothing matches that.";
+        nothing-label: "Nothing matches";
         recent: root.mp-recent;
         lines: root.mp-lines;
         nothing: root.mp-nothing;

@@ -2,7 +2,7 @@
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
 import { ScrollView } from "std-widgets.slint";
 import { PlentyTheme } from "theme.slint";
-import { IconButton, Card, Row, SwitchRow, Button, SectionTitle } from "basics.slint";
+import { IconButton, Card, Row, RowLine, SwitchRow, Button, SectionTitle } from "basics.slint";
 import { TopBar } from "bars.slint";
 import { Message } from "feedback.slint";
 import { TextBox } from "forms.slint";
@@ -134,10 +134,13 @@ export component SettingsList inherits VerticalLayout {
     callback toggled(int, int, bool);
     spacing: PlentyTheme.gap;
     for s[si] in root.sections: VerticalLayout {
-        spacing: 6px;
+        // the small gap between a group's small grey label and its card (8px, Plenty Core 0.34.1)
+        spacing: PlentyTheme.gap-small;
         if s.label != "": SectionTitle { text: s.label; }
         Card {
             for r[ri] in s.rows: VerticalLayout {
+                // a thin line between the rows of a card (Plenty Core 0.34.1; look-book answer 15)
+                if ri > 0: RowLine {}
                 // a switch row has no value of its own to show: an app may set one as what the row is spoken as
                 if r.kind == 1: SwitchRow { label: r.title; line: r.line; spoken: r.value; on: r.on; toggled(v) => { root.toggled(si, ri, v); } }
                 if r.kind == 5: HorizontalLayout {

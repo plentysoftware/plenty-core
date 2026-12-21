@@ -17,6 +17,8 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
       # the screens check's shard joiner and coverage guard (tools/screens-merge.py), on made-up shards
       - run: python3 tools/test_screens_merge.py
+      # the app template's lint (tools/app-lint.py: no app's own Settings icon), on made-up app folders
+      - run: python3 tools/test_app_lint.py
       - run: cargo fmt --all -- --check
       - name: The family list (crates/plenty-model/family.toml) and what's made from it agree
         if: ${{ !cancelled() }}

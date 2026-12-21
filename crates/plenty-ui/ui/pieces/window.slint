@@ -15,10 +15,28 @@ export component PlentyWindow inherits Window {
     in property <bool> see-through;
     callback go-back();
     property <int> last-depth;
+    // The app's Text size on top of the phone's (Plenty Core 0.34.1; look-book answer 5, the Standard §8.11): the
+    // phone's size is Slint's own default for the window (14px times Android's font scale), read while the window's
+    // own size is unset; the window's size is then that times the app's (PlentyTheme.text-size), so every piece's rem
+    // grows with both (phone large · app large: a row's name 17px × 1.3 × 1.15 = 25.4px). Read again when the app's
+    // size changes, at every apply_theme (PlentyTheme.text-check) and when the window changes size (turned).
+    // (phone-text 0 leaves the window's own size unset, so 1rem is then the phone's)
+    property <length> phone-text;
+    property <float> app-text: PlentyTheme.text-size;
+    property <int> text-check: PlentyTheme.text-check;
+    default-font-size: root.phone-text * PlentyTheme.text-size;
+    function size-text() {
+        root.phone-text = 0px;
+        root.phone-text = 1rem;
+    }
+    changed app-text => { root.size-text(); }
+    changed text-check => { root.size-text(); }
+    changed width => { root.size-text(); }
     background: root.see-through ? transparent : PlentyTheme.bar;
     init => {
         PlentyTheme.inset-top = self.safe-area-insets.top;
         PlentyTheme.inset-bottom = self.safe-area-insets.bottom;
+        root.size-text();
         keys.focus();
     }
     changed safe-area-insets => { PlentyTheme.inset-top = self.safe-area-insets.top; PlentyTheme.inset-bottom = self.safe-area-insets.bottom; }
