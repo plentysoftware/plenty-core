@@ -1,4 +1,4 @@
-// vectors/share, vectors/rights and vectors/ids, from today's Node server.
+// vectors/share, vectors/rights and vectors/ids, from the Node server.
 //
 // share:  share strings through the server's own parseShare / formatShare / rightOf / viewOnlyShare (src/store.mjs).
 // rights: who can see a record, from the real store's canSee, with real people in it (one admin, two others).

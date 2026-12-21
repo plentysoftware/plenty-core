@@ -2,9 +2,85 @@
 
 Every Plenty Core release, newest first, with what changed and the code changes an app makes when it moves past that release; an app on an older Core reads every section above its own version.
 
+## 0.34.0 (December 2026)
+
+The trust and look release behind the UI round: one way to sync, join and show sync's state for every app; one permission at a time; and the family look's shared pieces. It breaks on purpose, so no app keeps the old way by accident. Every app moves to it together and is released as 0.23.0. Plan: Plenty Software's `20261220 Plenty Core 0.34.0 plan 1.0.0`, parts 0 to 3 and 6. Release note: `.github/release-note.md`.
+
+**Coming in 0.34.1, not in 0.34.0:** the library upgrades (p256 0.14 and the rest), `deny.toml` and the advisory check (`cargo deny check advisories`), the checks track (the walker's layout check, the cut-off rows fix, Household in Core with its restore seed, pictures as workflow artifacts), the security and template track (seal functions returning errors, Android backup flags and per-app permission lists, the signing workflow template and `pins.sh`, the certificate store) and the faster checks (sharded and cached Screens). Apps take the shared workflows, `deny.toml` and the lint when they move to 0.34.1; it slots in under them without redoing their 0.34.0 work.
+
+The ground work (Day 0):
+
+- `talk-core-0331` taken in: voicemail through the phone's own number (`telecom`), and the screens walk going wide when Android turns a sideways screen back upright.
+- `plenty.slint` split into piece files under `crates/plenty-ui/ui/pieces/` (theme, basics, bars, menus, feedback, forms, lists, join, settings, media, charts); `plenty.slint` re-exports every piece by name, so no app's import changes.
+- One family list, `crates/plenty-model/family.toml` (32 apps): `plenty_model::family::FAMILY`, `SYNCING` and `NEEDS` are built from it, and `tools/family.py` writes the shell manifest's `<queries>` and `tools/family.json` (`--check` in Check fails on a hand edit; `--count` gives the README's app count).
+
+Trust (sync, join and status):
+
+- **One round** (`plenty_sync::round`): an app describes its data once as a `SyncApp` (collections, each with a kind; its source; its restore; its client; its folder) and every round (after joining, on the schedule, Sync now, Resync, on open) is `round::run`. It takes your things back first, sends, fetches, and applies each record by its kind: `Things` (one record per thing), `Single` (one record for the person; the server's copy wins on the first pull unless the app merges), `Merged` (a whole-list record merged by item id, never replaced whole: the bridge while Weather's places and Recipes' meal plan move to `Things`) and `Local` (never sent). A failed restore holds that collection's sends but never the pull.
+- **One kept state** (`plenty_sync::state::SyncState`, `plenty-sync-state.json` in the app's folder) that the screen, the background job and the family door all read; "Syncing…" is believed only while a round really runs.
+- `Client::call` refuses `/api/v1/sync`; `Engine::sync`, `sync_restoring` and `ready_to_push` are for tests only (the `testkit` feature). An in-memory server, `plenty_sync::fake`, for tests.
+- **One schedule:** every 15 minutes by default, run by Core (`plenty_sync::schedule`, `plenty_shell::sync_job`, one repeat job `plenty.sync`). `sync_job::adopt` keeps a person's own choice and treats an old default (60 in Notes and Voice Recorder) as the new 15.
+- **Honest status** (`plenty_ui::sync_status`: `line`, `problems`, `ok`, `fill_connect`): the last good sync, what's waiting and one problem at a time, in words. Sync now runs on its own thread.
+- **Core's own door** (`plenty_sync::door::CoreDoor`, `plenty_shell::family::core_door`): every syncing app answers the family door the same way, with the door's `state`. Status keys are only ever added (`door-0.33.0.json` fixtures prove 0.22.0 apps still understand it). `client::app_reports` reads the server's `sync-report`.
+- **One join runner** (`plenty_sync::join_runner`, `ShellJoin::new(phone, name, sync_app)`): the Getting, Got it and Join again? pages with the loading bar, then the first round. Join on an app that's already joined opens its Plenty Connect page.
+- **Joining through another app** (donors): the Plenty Connect app first, then the freshest joined app, a bare `removed` answered plainly, and one tap to join again after being removed. `PlentyFamilyDoor` and `family::installed` find the family's apps on the phone.
+- **Bring in a backup from Plenty Connect:** `Client::backups` and `fetch_backup`, with Bring in's lines and the admin sentence in the join words; `restore_checked` in `family.toml` decides when "everything of yours comes straight down" is promised.
+- Leaving always works on the phone (`Client::leave_server` returns `Left { told }`); "can't reach" names the address tried, and says when it's the phone itself.
+
+The look (`plenty-ui`):
+
+- **Busy:** `PlentyBusy`, `LoadingBar`, `Spinner`, `Button.busy`, `TopBar.busy`, `plenty_ui::busy` and `busy_glue!` with `while_busy(work, then)`.
+- **One menu:** `Menu`, centred with a blurred backdrop (or a dim) or anchored to the ⋮ tapped; `Backdrop`; `PlentyMenuHost` drawn by `PlentyWindow`; `plenty_ui::menu` and `menu_glue!` with `open_centred`, `open_sort`, `open_anchored` and `set_blur`. Cancel bottom right; a tap outside cancels. `PlentyMenu` and `GroupedMenu` now wrap `Menu` and are marked old (they go in 0.35.0).
+- **The top bar by kind:** `TopBar.actions` of `TopAction` with a `BarKind` (search, refresh, filter, sort, own, ⋮, Settings), always drawn in that order; refresh shows a spinner while it checks; a filter that's on has a pill; `TopBar.more` opens an anchored menu (`action("more:<i>")`); `plenty_ui::topbar::arrange` folds a ⋮ holding one item. Icons put in as children still show for one release, marked old.
+- **Spacing, tiles and lists:** `PlentyTheme`'s scale (`gap-small`, `gap-large`, `page-pad`, `icon`, `icon-box`, `foot`); `Icon`, `TileGrid` of `Tile`, `CardList`, `ListRow`; `Row`'s fixed icon column; ArrangeGrid's cards no longer touch; `plenty_ui::tiles`.
+- **Search:** a 3px cursor in every Core text box; `SearchBar` on a darker pill with a 2px outline while focused and a × that clears and keeps the keyboard; `TopBar` keeps the search bar while it holds words, whatever `searchable` says; `Field`; `EmptyScreen.matches-nothing` with Clear search.
+- **Pull to refresh:** `PullToRefresh`, a band in the bar's colour with its corners filled; off with No swiping (`PlentyTheme.no-swiping`); `CardList.at-top`.
+- **Holding the page still:** `PlentyDrag`, `DragArea`, `PlentyScroll`; lists, forms, sliders, the colour wheel, a waveform's scrub and the maps hold the page while a drag holds. `Wheel` and `plenty_ui::wheel`. `PlentySlider` is fixed at the touch size.
+- **Pictures:** `ZoomPicture.image-fit` (contain by default), `double-tap-zoom`, words on a picture (`WordBox`, `word-tapped`), a steadier pinch (`plenty_ui::picture::pinch_step`, `contained`).
+- **Settings and setup:** the footer's logo in line; `share.svg` redrawn, `tools.svg` and `flash-photo.svg` centred, with an `icons_fit` test; `Button` never stretched past the touch size plus 16px unless its words need it; `FirstOpenButtons` from the top.
+- **The server form:** `ServerForm` and `plenty_ui::server::check` and `tidy`, with the Standard's words (either address alone is enough).
+- **People and calls** (plan 2.10; TALK-09 to TALK-11): `CallScreen` (one layout for ringing and on a call), `DialKey` (round, one size), `CallGrid` showing every key, and `PeopleRow` (a person's row with ListRow's spacing); the theme's `hang-up`, `on-hang-up` and `shadow` colours, so no piece types a red. `CallBar` sits under the top bar.
+
+Permissions and the shell:
+
+- **One permission at a time** (`plenty_shell::permission`): `Need`, `State`, a `route` for every need on every Android, `fix(phone, need, then)` at the point of use, `Needs::next`, plain words and the App info guide. `PlentyPick` asks for one, opens a switch's own page or a role; `PlentyPermissionWatch` brings the app back when it's allowed, or posts "Allowed. Back to <App>".
+- `NeedCard` and `NeedsPage`; `NeedsYou` and `WarningCard` show one problem at a time.
+- **Needed at setup, or at first use:** `setup_needs` and `first_use_needs` for every app in `family.toml` (`plenty_model::family::NEEDS`, `SetupNeeds` with Not now).
+- Open with, and remember (`apps::choose`); Add to calendar (`plenty_ui::add_to_calendar`, `AddToCalendarSheet`, `calstore::add`); `location::fix_now`; map colours (`map::recolour`); lenses by camera id (`camera::lenses`, `open_lens`); `media::can_manage` and Android's trash, restore and delete requests.
+- For Camera: `camera::white_balance` (Kelvin), `exposure_lock`, and `used` (the exposure, ISO and white balance a photo really used).
+
+Docs and checks:
+
+- README names all 21 crates and the family's app count; Check's `tools/docs_check.py` fails when the crate table, the app count or this file's top section disagree with the workspace.
+- `docs/STATUS.md` rewritten for 0.34.0. The old copies of the Standard and the layout sheet are pointers to the current ones. `trial/` (the screen toolkit trial of Phase 0) is kept as the tag `archive/trial` and gone from the tree. Licence: GPL-3.0-or-later.
+
+### What each app must do
+
+Every app:
+
+- Point the `plenty-core` submodule at `v0.34.0`, by exact commit id.
+- **The top bar:** put the screen's icons in `TopBar.actions` by kind (`TopAction { kind: BarKind.sort, … }`); Core draws them in the family order. Answer `action(id)`; move ⋮ items into `more`.
+- **Menus** (sweep C1): sort opens with `menu::open_sort` (centred, with ticks, in place of a `GroupedMenu` or a corner `PlentyMenu`); +, Share, add and filter menus with `open_centred`; only the top bar's ⋮ and a row's own ⋮ with `open_anchored`. Add `plenty_ui::menu_glue!(AppWindow);`. `PlentyMenu` and `GroupedMenu` still compile in 0.34.0, marked old.
+- **Search** (sweep C4): drop the app's own rule that hides the search bar when its list looks empty (`searchable: !root.empty` and the like). Core keeps the bar while it holds words. A search that finds nothing shows `EmptyScreen { matches-nothing: true }` with Clear search. Raw `TextInput`s become `Field` or `TextBox`.
+- **Lists and sizes:** `CardList`, `ListRow` and `TileGrid` where the app has lists or tiles; typed sizes move to `PlentyTheme`'s scale.
+- **Busy:** long jobs go through `while_busy` (with `busy_glue!`), so the loading bar shows; pull to refresh is `PullToRefresh`.
+- **Sliders:** `PlentySlider` now has a fixed height, and Slint can't take both `height` and `min-height` on one element: delete any `height` or `min-height` the app sets on a `PlentySlider`.
+- **Permissions:** ask through `permission::fix(phone, need, then)` where the feature is used, show `NeedCard` for one that's missing, and delete the app's own permission strips. What's asked at setup and at first use is the app's row in Core's `family.toml`; a change goes to Core.
+
+Every app that syncs:
+
+- Implement `plenty_sync::round::SyncApp` (collections with their kinds, source, restore, client, folder; `before_push` and `after_pull` for app-only steps) and call `plenty_shell::sync_job::register` at start.
+- In `plenty_shell::app_hooks!`, add `sync: <the function that makes the app's SyncApp from the phone>` and pass `door: plenty_shell::family::core_door`. The background job and the family door then reach the app's data without its screen.
+- Delete the app's own round, sync job handler, direct `client.restore()`, own door, join thread, `hello`, first-sync job and "Got it" switching. `Engine::sync` and `sync_restoring` no longer exist outside tests (the `testkit` feature); the round does both.
+- Join with `ShellJoin::new(phone, &w("app_name"), sync_app)`.
+- Drop the app's own sync interval: the schedule is Core's (15 minutes by default). Move a kept choice across once with `sync_job::adopt(phone, old, old_default)`.
+- Show the status with `plenty_ui::sync_status::line` (and `fill_connect` for Settings › Plenty Connect).
+
+Talk: use `CallScreen`, `DialKey`, `CallGrid` and `PeopleRow`, and move `CallBar` below its `TopBar`. Other apps' own parts are listed per app in the 0.34.0 plan's part 9 and in the UI round's sweeps plan.
+
 ## 0.33.0 (18 December 2026)
 
-One release for 0.32.0's alignment Core, Join Plenty Connect, and every piece the apps need for their 0.22.0 features (0.32.0 was never released on its own; its section below still says what it brought). Release note: `.github/release-note.md` (and `.github/release-note-0.33.0.md`, the apps' list).
+One release for 0.32.0's alignment Core, Join Plenty Connect, and every piece the apps need for their 0.22.0 features (0.32.0 was never released on its own; its section below still says what it brought). Release note: the `v0.33.0` GitHub release (and `.github/release-note-0.33.0.md`, the apps' list).
 
 The pieces for 0.22.0 (Declan, 18 Dec: "you want to add all features straight away"); each app's part is in the release note's "What each app must do":
 

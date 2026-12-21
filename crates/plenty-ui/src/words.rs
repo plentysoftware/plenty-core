@@ -1,4 +1,4 @@
-//! Every shared word, exactly as today's apps say it: the Kotlin shared code's strings, carried in `words/en.json`
+//! Every shared word, exactly as the Kotlin apps say it: the Kotlin shared code's strings, carried in `words/en.json`
 //! (written by `tools/words/extract.mjs`, never by hand; a test checks it's still the Kotlin's). Apps add only their
 //! own words.
 //!

@@ -2,7 +2,7 @@
 //! folders, lists or books, separate from the app colour and accent. Each colour is at least 3:1 on a true-black card,
 //! and its icon colour at least 3:1 on it; in the Light theme a tile gets a 1 px edge 20% darker. The Slint
 //! `ThingLookPicker` draws the picker (13 round swatches, a 6-column icon grid, a preview); these are its rules and
-//! words. Which apps use it is for each app's design chat.
+//! words. Which apps use it is for each app's design round.
 
 use crate::words::{fill, word};
 

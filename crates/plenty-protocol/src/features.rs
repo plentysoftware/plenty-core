@@ -10,7 +10,7 @@
 
 use serde_json::Value;
 
-/// Every feature today's Node server lists (`plenty-connect/src/api.mjs` `FEATURES`).
+/// Every feature the Node server lists (`plenty-connect/src/api.mjs` `FEATURES`).
 pub const KNOWN: &[&str] = &[
     "weather",
     "mailsettings",

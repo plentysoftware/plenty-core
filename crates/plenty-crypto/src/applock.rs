@@ -1,4 +1,4 @@
-//! App lock's PIN and pattern (today's apps: Fossify's lock with Plenty's `PlentyHash`): what's typed becomes SHA-1
+//! App lock's PIN and pattern (the Kotlin apps: Fossify's lock with Plenty's `PlentyHash`): what's typed becomes SHA-1
 //! lowercase hex (a PIN's digits; a pattern's dots as row × 3 + column, joined), and that is kept stretched as
 //! `p2:<salt>:<PBKDF2-HMAC-SHA256, 210,000 rounds, 32 bytes>` (the salt's hex text is its bytes). A lock set before
 //! `PlentyHash` is the plain SHA-1 hex, matched as it is and kept as `p2` the next time it's set. Nothing typed is
@@ -24,7 +24,7 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// What's typed (a PIN's digits, or [`pattern_text`]) as today's apps first hash it: SHA-1, lowercase hex.
+/// What's typed (a PIN's digits, or [`pattern_text`]) as the Kotlin apps first hash it: SHA-1, lowercase hex.
 pub fn entered(secret: &str) -> String {
     hex(&Sha1::digest(secret.as_bytes()))
 }

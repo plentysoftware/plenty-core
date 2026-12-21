@@ -39,8 +39,8 @@ pub const RESTOCK: &str = "org.plentysoftware.restock";
 /// The Plenty Connect app.
 pub const CONNECT: &str = "org.plentysoftware.connect";
 /// Every Plenty app and the ones that sync, from Plenty Core's one list (`plenty-model/family.toml`, 0.34.0): the
-/// Kotlin `PlentyApps.SYNCING` in its order, then the newer apps (Bookmarks, News, Health, Find, Code Scanner, Refuel
-/// and Little Joey, which the hand-typed list of 0.33.0 missed).
+/// apps that synced before the move to Rust, in their old order, then the newer apps (Bookmarks, News, Health, Find,
+/// Code Scanner, Refuel and Little Joey, which the hand-typed list of 0.33.0 missed).
 pub use plenty_model::family::{find, FamilyApp, SigningKey, FAMILY, SYNCING};
 
 /// The sync intervals a door accepts, in minutes (the Kotlin `Connect.INTERVALS`).

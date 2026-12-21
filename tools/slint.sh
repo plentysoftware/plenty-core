@@ -7,8 +7,8 @@
 # names it by the same relative path, three folders up:
 #   Plenty Core's sample (samples/plenty-sample):  path = "../../../slint/api/rs/slint"
 #   an app (crates/app):                           path = "../../../slint/api/rs/slint"
-# On GitHub that's beside the checkout; on Declan's computer ~/plenty/slint. Before 0.32.0 each workflow downloaded
-# it itself and rewrote a path on Declan's computer with sed.
+# On GitHub and on a computer alike, that's the folder beside the checkout. Before 0.32.0 each workflow downloaded
+# it itself and rewrote a local path with sed.
 # Usage: tools/slint.sh [folder]   (safe to run again: a folder that already has this Slint is left as it is)
 set -euo pipefail
 REV=a7e339888d0b4067f283789df3dc60b3f446e124

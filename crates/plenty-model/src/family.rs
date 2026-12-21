@@ -170,7 +170,7 @@ mod tests {
             .map(|a| a.package)
             .collect();
         assert_eq!(SYNCING, from_list.as_slice());
-        // the Kotlin PlentyApps.SYNCING comes first, in its order
+        // the apps that synced before the move to Rust come first, in their old order
         let kotlin = [
             "talk",
             "phone",

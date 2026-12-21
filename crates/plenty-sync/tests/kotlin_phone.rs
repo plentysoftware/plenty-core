@@ -1,4 +1,4 @@
-//! A Rust phone and today's Kotlin phone (the real plenty-apps sync code, tools/interop/kotlin-phone): pairing, a
+//! A Rust phone and the Kotlin phone (the real plenty-apps sync code, tools/interop/kotlin-phone): pairing, a
 //! round each way with records and a photo, and a shared folder. Skipped, saying so, when the Kotlin phone isn't built.
 
 #![allow(

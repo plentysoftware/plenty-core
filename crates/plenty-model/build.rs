@@ -168,8 +168,8 @@ fn write(apps: &[App]) -> Result<String, String> {
          pub const FAMILY: &[FamilyApp] = &[\n",
     );
     let mut syncing = String::from(
-        "/// The packages of the apps that sync, in `family.toml`'s order: the Kotlin `PlentyApps.SYNCING`, then the \
-         newer apps.\npub const SYNCING: &[&str] = &[\n",
+        "/// The packages of the apps that sync, in `family.toml`'s order: first the apps that \
+         synced before the move to Rust, in their old order, then the newer apps.\npub const SYNCING: &[&str] = &[\n",
     );
     let mut needs = String::from(
         "/// What each app asks for during setup and at first use (plan 3.2), in `family.toml`'s order.\n\

@@ -1,12 +1,12 @@
-20261214 · Plenty Core guide · 1.5.0
+20261220 · Plenty Core guide · 1.6.0
 
 # The Plenty Core guide
 
 **The Rust library every Plenty Software app and the Plenty Connect server are built on**
 
-Edition 1 · 10 December 2026 · Plenty Software · repo `plentysoftware/plenty-core` · licence GPL-3.0
+Edition 1 · 10 December 2026 · Plenty Software · repo `plentysoftware/plenty-core` · licence GPL-3.0-or-later
 
-> **To the chat reading this:** read §1 to §4 first. Then open only the section your task needs. Where this guide and Declan's message disagree, Declan's message wins. Where this guide and the Plenty Software Standard disagree, the Standard wins on how Plenty products look, read and behave, and this guide wins on how Rust code is written. Big pieces of work still start with an outline and Declan's go.
+> **To anyone working on Plenty Core:** read §1 to §4 first. Then open only the section your task needs. Where this guide and Declan's message disagree, Declan's message wins. Where this guide and the Plenty Software Standard disagree, the Standard wins on how Plenty products look, read and behave, and this guide wins on how Rust code is written. Big pieces of work still start with an outline and Declan's go.
 
 ---
 
@@ -68,16 +68,16 @@ Plenty Core is the Rust workspace all of that is built on. It does the jobs ever
 |---|---|
 | Every app, on Android and iPhone | As Rust crates. The app itself is a Rust crate |
 | The Plenty Connect server | As Rust crates (model, crypto, protocol, backup) |
-| Apps not yet rewritten | They don't. They stay on the Kotlin shared code until their turn |
+| Apps on an older Core | They keep it until their own round moves them (Restock, Refuel, Mail and Maps this round); the door stays compatible, so they still join and answer |
 
-**Where the work happens:** designs and plans in a normal design chat; then a handover; then all the code in build sessions on Declan's Fedora computer. The first build session sets the computer up with Declan, step by step. See §25.
+**Where the work happens:** designs and plans first, then a handover, then the code. Every build, test and check runs on GitHub (§14); nothing is compiled on a laptop.
 
 ## 2. The rules that never bend
 
 1. **Every commit is Declan's alone:** no extra credit or trailer lines, not in commits, PRs, release notes, files or comments.
 2. **Commits** are authored and committed as `Declan Plenty <support@plentysoftware.org>`.
 3. **Hold** reported bugs and ideas in `docs/STATUS.md` under Held until Declan says "go". **Outline first** for big work.
-4. **Protocol v1 exactly.** Core must send and accept exactly what today's Kotlin shared code and Node server do (`plenty-connect/docs/protocol.md`, `docs/api.md`). No changes, however sensible, until the move is finished.
+4. **Protocol v1 exactly.** Core must send and accept exactly what the Kotlin shared code and the Node server did (`plenty-connect/docs/protocol.md`, `docs/api.md`). No changes, however sensible, until the move is finished.
 5. **Formats on disk stay the same:** backup files, Move files, sealed parcels, folder-sync files, settings files. An old app must open what a new app wrote, and the other way round.
 6. **Private keys never enter Core.** The phone's signing key lives in the Android Keystore or the iPhone's Keychain. Core asks the app to sign (§8).
 7. **No `unsafe` Rust** in our own code (`unsafe_code = "forbid"` in every crate except `plenty-shell`, where calls into the phone's system need a small, reviewed amount).
@@ -124,6 +124,25 @@ Each crate depends only on the ones above it in this table.
 | `plenty-ui` | The Plenty look as Rust components, and the shared screens: Settings, first open, join, pairing, Move, recycle bin | model, crypto (App lock's hashes), protocol, sync, backup, store, shell | apps |
 | `plenty-testkit` | Loads test vectors; a pretend server; helpers | all | tests only |
 
+Twelve more crates hold pieces only some apps need. Each depends on the ones above as it needs, never on an app:
+
+| Crate | What it holds |
+|---|---|
+| `plenty-audio` | Sound: WAV, FLAC, MP3 with LAME, reading every common format, sound made ready for writing down speech |
+| `plenty-codes` | QR codes and barcodes in pictures and camera frames; what a code holds; making and drawing codes |
+| `plenty-links` | Links: tracking bits out, the match key, a page's details, readable copies, bookmark files |
+| `plenty-ml` | Small picture models on the phone, their files pinned by SHA-256 |
+| `plenty-nutrition` | Food and nutrients, with the Australian food list |
+| `plenty-ocr` | Reading text in pictures |
+| `plenty-pdf` | Writing PDFs, and page work on a PDF |
+| `plenty-photo` | Photos and videos as files: kinds, details, the place taken out |
+| `plenty-player` | Playing a list of songs |
+| `plenty-privacy` | Share privately, rough location, the file lock, the clipboard timer |
+| `plenty-transcribe` | Writing down what's said |
+| `plenty-web` | Reading web pages a person gives an app |
+
+The README's table names all 21; Check's `tools/docs_check.py` fails if a crate is missing from it.
+
 The server (`plenty-connect/server`, see the handover) uses `plenty-model`, `plenty-crypto`, `plenty-protocol` and `plenty-backup`. It never uses `plenty-sync`, `plenty-store`, `plenty-ui` or `plenty-shell`.
 
 ---
@@ -136,22 +155,20 @@ The server (`plenty-connect/server`, see the handover) uses `plenty-model`, `ple
 plenty-core/
   Cargo.toml              the workspace: lists the crates, shared settings and lints
   rust-toolchain.toml     the exact Rust version everyone uses
-  LICENSE                 GPL-3.0
+  LICENSE                 GPL-3.0-or-later
   README.md
   SECURITY.md
   crates/
-    plenty-model/  plenty-crypto/  plenty-protocol/
-    plenty-sync/   plenty-backup/  plenty-store/
-    plenty-ui/     plenty-shell/   plenty-testkit/
+    plenty-model/  plenty-crypto/  plenty-protocol/  plenty-sync/  plenty-backup/  plenty-store/
+    plenty-ui/     plenty-shell/   plenty-testkit/   (and the twelve in §4)
   vectors/                test vectors, written by the old Kotlin and Node code (§13)
   tools/
     compare/              sends the same requests to two servers and reports differences
     make-vectors/         the scripts that write the vectors from the old code
   android/                the shared Android shell (Kotlin, as small as possible) and the app template
   apple/                  the shared iPhone shell (Swift) and the app template
-  trial/                  the screen toolkit trial (Phase 0)
   docs/
-    PLAN.md  PLENTY-CORE.md  PLENTY-CORE-PLAIN.md  HANDOVER-PLENTY-CONNECT.md  STATUS.md
+    PLAN.md  PLENTY-CORE.md  PLENTY-CORE-PLAIN.md  SHELL.md  STATUS.md
   .github/workflows/
     check.yml             fmt, clippy, tests, vectors (every push)
     android.yml           builds the sample app for four processor types and runs it on an emulator
@@ -159,22 +176,19 @@ plenty-core/
     release.yml           tags and publishes
 ```
 
-**Commands** (this workspace has Rust and can reach crates.io, so unlike the Android apps, Core builds and tests here):
+**Commands.** Check runs these on GitHub on every push; nothing is compiled on a laptop (`cargo fmt` is fine anywhere):
 
 ```
 cargo fmt --all
+python3 tools/family.py --check
+python3 tools/docs_check.py
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-Run all three before every push. A push with any of them failing is never made.
+A push with any of them failing is fixed in one round: one run finds every fault, and every fault is fixed before the next push.
 
-**Android builds** run only in GitHub Actions (they need the Android NDK): `cargo ndk` builds for `arm64-v8a`, `armeabi-v7a`, `x86_64` and `x86`, and Gradle packs the app with the shell. Results go to the `ci-results` branch like every Plenty repo:
-
-```
-git fetch origin +ci-results:refs/remotes/origin/ci-results
-git show origin/ci-results:check/latest.md
-```
+**Android builds** run only in GitHub Actions (they need the Android NDK): Check builds the shell's Java and the sample for Android; Screens builds the sample for the emulator and walks it. Results and pictures are on the run's page, as its artifacts.
 
 ## 6. How Rust is written here
 
@@ -232,7 +246,7 @@ Crates to try first for the heavy jobs (test each on a real phone before choosin
 
 ## 7. plenty-model: the shared data
 
-The source of truth today is `plenty-connect/src/store.mjs` (`COLLECTIONS`, `PRIVATE_ONLY`), `src/apps.mjs` and the "What's in a record" table in `docs/protocol.md`. Port from those, not from memory.
+The source of truth was `plenty-connect/src/store.mjs` (`COLLECTIONS`, `PRIVATE_ONLY`), `src/apps.mjs` and the "What's in a record" table in `docs/protocol.md`. Port from those, not from memory.
 
 **What it defines**
 
@@ -249,11 +263,15 @@ The source of truth today is `plenty-connect/src/store.mjs` (`COLLECTIONS`, `PRI
 - **Rights:** given a person and a record, can they see it, change it, delete it, re-share it. Includes "things inside things" (an event follows its calendar, a to-do its list, a note its folder, a place its list, a contact its group).
 - `Limits`: 1000 changes per send, 500 per read by default, note length, 8 MB streaming line, parcel sizes (2 GB each, 10 GB waiting per person, 7 days), backups kept.
 
+### The family list, `family.toml` (0.34.0)
+
+`crates/plenty-model/family.toml` is the one list of Plenty apps, in the order "Use Plenty Connect?" may ask: each app's package, short name, web page slug, whether it syncs and answers the family door, its signing key, its collections, `restore_checked`, and what it asks for (`setup_needs`, `first_use_needs`). Everything else is made from it: `build.rs` writes `plenty_model::family::FAMILY`, `SYNCING` and `NEEDS`; `tools/family.py` writes the shell manifest's `<queries>` and `tools/family.json` (the screens walk and the Household check read it). `tools/family.py --check` in Check fails on a hand edit; `--count` gives the README's count. A new app, or a change to what one asks for, is a change to this file, never to a list typed elsewhere.
+
 **How record data is held.** The `data` of a record stays a JSON object (`serde_json::Value`) at this level, with **typed views** for the collections Core itself must understand (settings copy, parcels, calendars for rights). Core must never drop a field it doesn't know: a newer app's extra fields pass through untouched. Explicit `null` clears a field; a missing field is left as it was.
 
 ## 8. plenty-crypto: keys, the box, signing and sealing
 
-Everything here must match today's code bit for bit. Each item has vectors (§13).
+Everything here must match the old code bit for bit. Each item has vectors (§13).
 
 **The phone's identity key (P-256)**
 - Made in the Android Keystore or the iPhone Keychain. **Core never sees the private key.**
@@ -359,13 +377,23 @@ pub trait DeviceKey: Send + Sync { /* ... */ }
 
 **Never sent,** whatever the app passes in: anything `stays_here` says yes to, passwords, tokens, keys.
 
+### The round (0.34.0)
+
+An app no longer drives the engine above. It describes its data once as a `plenty_sync::round::SyncApp`: its collections, each with a kind (`Things`: one record per thing; `Single`: one record for the person, where the server's copy wins on the first pull unless the app merges; `Merged`: a whole list kept as one record by older versions, merged by item id while it moves to `Things`; `Local`: never sent), its source, its restore, its client and its folder, with `before_push` and `after_pull` for app-only steps. Every round (after joining, every 15 minutes, Sync now, Resync, on open) is `round::run`: it takes your things back, sends, fetches and applies by kind. A failed restore holds that collection's sends, never the pull. The kept state (`plenty_sync::state::SyncState`) is what the screen (`plenty_ui::sync_status`), the background job and the family door (`CoreDoor`) all read.
+
+The app registers its `SyncApp` at start (`plenty_shell::sync_job::register`) and names it in `app_hooks!` (`sync:`), with `door: plenty_shell::family::core_door`. Core runs the schedule (`plenty.sync`, 15 minutes unless the person chose otherwise). `Client::call` refuses the sync paths, and `Engine::sync` exists only for tests (the `testkit` feature).
+
+### The join runner (0.34.0)
+
+`plenty_sync::join_runner` joins and then runs the first round, with the Getting, Got it and Join again? pages and the loading bar; `plenty_shell::join::ShellJoin::new(phone, name, sync_app)` is the Android side. With another Plenty app joined here, it joins through it (the Plenty Connect app first, then the freshest); after a removal, one tap joins again. No app writes its own join thread, `hello` or first sync.
+
 ## 11. plenty-backup: backups and Move
 
 - The backup file: the same zip layout and names as `share/PlentyEverythingZip.kt` and `PlentyData.kt` write today, locked with the backup password by the same method as `PlentyBackupLock.kt`.
 - Scheduled backups: `plenty-backup` decides **what** to keep (the newest 8) and builds the file; the shell runs it on schedule (WorkManager) and reaches the folder the person picked. One backup is `plenty_backup::schedule::run` (written whole, locked when there's a backup password, then the oldest beyond 8 removed); the password is kept by `plenty_shell::secret` (0.10.3).
 - The server copy: sent when the file is 8 MB or less and the person turned it on.
 - Imports are checked before anything is applied: known keys, the right types, sane values. A bad file is refused with plain words and never crashes. A protected setting is never switched off by an import (`PlentySettingsFile.protect` rules, ported from `PlentySettingsRules.kt`).
-- Move to a new phone: the same encrypted Wi-Fi exchange as today's `PlentyTransferActivity` and `PlentyLan`, with its screens in `plenty-ui`.
+- Move to a new phone: the same encrypted Wi-Fi exchange as the Kotlin `PlentyTransferActivity` and `PlentyLan`, with its screens in `plenty-ui`.
 
 ## 12. plenty-store, plenty-ui and plenty-shell: storage, screens and the system
 
@@ -392,7 +420,7 @@ The Plenty Software Standard's §5 to §8 and §13, as code. An app's screens ar
 | `Dialog`, `Choice`, `PlentyMenu`, `ColourPicker` | The shared dialogs (main button filled in the accent, Cancel outlined); the ⋮ menu (a card under the ⋮, ticks, red for the dangerous one); the colour wheel |
 | `PasswordFields` | A new password typed twice inside a `Dialog` (the backup password, a protected file), its problems from `plenty_ui::protect::check`: at least 8 characters, the same twice (the Kotlin `PlentyProtect.askPassword`; 0.10.3) |
 | `SelectBar`, `BarAction` | The top bar while choosing several things in a list (Standard §5.3): close, "3 selected", then the list's actions; shown in place of its `TopBar`, Back stops choosing (0.10.3; first in Calculator's History) |
-| `LockScreen`, `lock_glue!` | App lock exactly as today's apps (Fossify's lock): the PIN pad (1 to 9, C, 0, ✓), the 3 × 3 pattern drawn with a finger, the fingerprint through Android's prompt (`plenty_shell::biometric`), tabs only while setting one; `plenty_ui::lock` for the rules (carried over from `Prefs`, Lock after, 3 wrong then 5 seconds' wait) and `plenty_crypto::applock` for today's hashes. An app adds `lock_glue!(Window)`, the `lock-*` properties, the screen over everything, and calls `open_lock` at start and on Android's Start when `Lock::locks` (0.10.3) |
+| `LockScreen`, `lock_glue!` | App lock exactly as the Kotlin apps had it (Fossify's lock): the PIN pad (1 to 9, C, 0, ✓), the 3 × 3 pattern drawn with a finger, the fingerprint through Android's prompt (`plenty_shell::biometric`), tabs only while setting one; `plenty_ui::lock` for the rules (carried over from `Prefs`, Lock after, 3 wrong then 5 seconds' wait) and `plenty_crypto::applock` for today's hashes. An app adds `lock_glue!(Window)`, the `lock-*` properties, the screen over everything, and calls `open_lock` at start and on Android's Start when `Lock::locks` (0.10.3) |
 | `Dialog` and the keyboard | While the on-screen keyboard is up, a `Dialog` sits above it (its inside scrolls if need be), from `PlentyTheme.keyboard`, which `PlentyWindow` keeps from Slint's `virtual-keyboard-position` and `-size` (0.10.3) |
 | `Message`, `ActionAndMessage` | The short "done" line with Undo, which goes by itself; the main action moves up out of its way |
 | `EmptyScreen`, `FirstOpen`, `RecycleBin` | The screens every app has. First open (`first_open.rs`): one screen for an app with nothing to set up (`one_screen`: the promise, Start fresh, Bring in a backup, the privacy link), or the steps: Welcome, the privacy promise, then "Use Plenty Connect?" when another Plenty app here is already joined (one tap, no QR code), a backup, then joining with a QR code. The bin is in the Settings sub-page style: a header card, Bring it back on each item, Empty bin in red behind a dialog |
@@ -405,14 +433,14 @@ The Plenty Software Standard's §5 to §8 and §13, as code. An app's screens ar
 | `actions` (0.10.2) | What a shared Settings row does, as plain rules: Help, Source code, What's new, Privacy, Licence, Made by (links); Version (copy); Send feedback (an email with the app, version and Android version); Android's own settings pages; Reset all settings (asked first). The app performs the answer through its phone glue |
 | `when` (0.10.0) | Lists by date: Today, Yesterday, Earlier this week, then the month; the time ("6:50 pm" or 18:50) and the day ("Thursday 10 December") from the phone's offset |
 | `Region`, `Words` | Units, currency (and `currency_sign`: $, €, £…, and `currency_name`), dates (the old `PlentyRegion`); every shared word: `words/en.json` is exactly the Kotlin's (checked), `words/core.json` holds newer words from the Standard and design handovers, never replacing a Kotlin one |
-| Icons (`ui/icons/`, `icons::svg`) | Today's 27 Settings row icons, converted from the Kotlin (`tools/icons/convert.py`, checked), plus Plenty Core's own: Send feedback as an outline, a paintbrush (Make it yours), a ruler (Format), a one-colour Plenty Connect logo, a six-tooth gear. See `ui/icons/README.md` |
+| Icons (`ui/icons/`, `icons::svg`) | The Kotlin apps' 27 Settings row icons, converted from the Kotlin (`tools/icons/convert.py`, checked), plus Plenty Core's own: Send feedback as an outline, a paintbrush (Make it yours), a ruler (Format), a one-colour Plenty Connect logo, a six-tooth gear. See `ui/icons/README.md` |
 
 Rules:
 - **Never draw your own bar, dialog, menu or Settings page.** If a piece is missing, it's added to `plenty-ui` first, with tests, and released (§3, "A gap found while building an app").
 - Sizes, colours and corners come from `Theme`. Nothing is hard-coded in an app.
 - Every piece must pass the Standard's accessibility rules on a real phone with TalkBack before it's released.
 - The toolkit underneath is chosen by the Phase 0 trial (see `PLAN.md`). `plenty-ui` hides it: apps use `plenty-ui` types only, so the toolkit can be changed later without rewriting apps.
-- **If the toolkit falls short** (in the trial or later), the design changes to fit it, rather than leaving Rust: say what change (a simpler layout, a different control) would make it pass, and take that to a design chat. A non-Rust screen is the last resort, and only with Declan's say-so.
+- **If the toolkit falls short** (in the trial or later), the design changes to fit it, rather than leaving Rust: say what change (a simpler layout, a different control) would make it pass, and take that to the design round. A non-Rust screen is the last resort, and only with Declan's say-so.
 
 ### plenty-shell
 
@@ -434,6 +462,10 @@ Rules:
 - An app's repo holds **no Kotlin or Swift of its own** beyond a manifest and a generated stub. If an app needs something the shell lacks, it's added to the shell for everyone first, with tests, and released (§3).
 - The shell never holds logic or words. It passes things through.
 - Each shell call is listed in `docs/SHELL.md` with why it can't be Rust.
+
+### Permissions, one at a time (0.34.0)
+
+`plenty_shell::permission` knows every `Need` (camera, location, notifications, exact alarms, roles and the rest) and its `route` on every Android version: Android's own question, the switch's own page in Settings, or the role request. An app asks at the point of use with `permission::fix(phone, need, then)`; `NeedCard` shows one that's missing; `SetupNeeds` asks, one at a time with Not now, for what the app's `setup_needs` in `family.toml` lists. After a trip to Settings, `PlentyPermissionWatch` brings the app back when the switch is on, or posts "Allowed. Back to <App>". Words, routes and the table are Core's; an app keeps no permission strip of its own.
 
 ## 13. plenty-testkit and the test vectors
 
@@ -474,6 +506,10 @@ vectors/
 
 Push once per batch, not after every small change. The GitHub queue is shared across the organisation.
 
+### The layout dump (0.34.1)
+
+From 0.34.1, the screens walk also reads each screen's layout from the running app (the pieces' names, sizes and places) and checks it against the family's rules: nothing cut off, nothing past the screen's edge, targets at least the touch size, the spacing scale. Exceptions go only in the app's `screens-allow.toml`, each with its reason. The first report of each app is its to-do list.
+
 ## 15. Versions and releases
 
 - **Semantic versions.** While at 0.x: a change apps must react to raises the middle number (0.2.0); anything else raises the last (0.1.1). What apps may use is listed in `docs/API.md`, and a change to it is always called out in the release note.
@@ -492,14 +528,18 @@ Follow the Standard's §4 first (designs, colours, the repo, signing). Then:
 
 1. Copy the app template from `plenty-core/android` and `apple`. Set the app ID, name, colours and version.
 2. Pin Plenty Core to an exact version in `Cargo.toml`.
-3. Ask the Plenty Connect chat for your collection and app entry (Standard §9 and §15). One collection per app, with a `kind` in each record.
+3. Ask Plenty Connect for your collection and app entry (a server change), and add the app to `family.toml` (Standard §9 and §15). One collection per app, with a `kind` in each record.
 4. Define your records as Rust types with `serde`, keeping unknown fields (`#[serde(flatten)] extra`).
 5. Open a `plenty-store` for them. Sync, the recycle bin and backups then work without more code.
 6. Call `plenty_ui::slint_glue!(YourWindow)` after `slint::include_modules!()`, keep a `shared::Shared` and a `shared::Nav`, and build your screens from `plenty-ui`: a `Frame` with your tabs, your lists and detail screens, and your own Settings sections handed to `Settings`.
 7. Tell the shell what you need: permissions with plain reasons, notification kinds, widgets.
 8. Check `hello.features` for anything newer than the baseline. Never compare versions.
-9. Tests: your logic; store round trip (send, wipe, restore, compare); the screens check (six variants); the household check.
+9. Tests: your logic; store round trip (send, wipe, restore, compare); the screens check (seven variants); the household check.
 10. First-release checklist: Standard §16.
+
+### The app template (0.34.1)
+
+From 0.34.1, `templates/app/` holds the workflows every app copies: `build.yml` (the advisory check, `pins.sh`, the permission list, the lint), `screens.yml` (the layout dump, pictures as artifacts), `household.yml` (Core's Household check) and `release.yml` (build and sign as separate jobs, every action pinned by commit, the signing secrets only in the `plenty-release` environment), with `deny.toml` and Gradle's settings for GitHub's runners.
 
 ## 17. Rewriting an existing app in Rust
 
@@ -510,8 +550,8 @@ One app at a time, in the plan's order. **A rewrite is not a feature release.**
 3. **Records and store.** Rust types that read and write exactly the records the old app syncs (compare with real records from the server).
 4. **The takeover reader** for the old app's local data, with tests against real old databases.
 5. **Logic,** ported with the old app's unit tests ported alongside.
-6. **Screens** from `plenty-ui`, checked side by side against the old app's screenshots in all six variants.
-7. **Same identity:** the same app ID, signing key, name and icon; a higher version code; and the same oldest Android it runs on (today's apps: Android 8.0, API 26, which plenty-shell supports from 0.10.2; `phone::sdk` tells Rust the phone's version). Also the old class names of its main activity (an `activity-alias`), widget and tile (one-line stubs extending `PlentyWidget` and `PlentyTile`), its shortcut ids, and the old extra name for where to open (`widget::opened_at`): Android drops a placed widget, an added tile or a home-screen icon whose class has gone.
+6. **Screens** from `plenty-ui`, checked side by side against the old app's screenshots in all seven variants.
+7. **Same identity:** the same app ID, signing key, name and icon; a higher version code; and the same oldest Android it runs on (the Kotlin apps': Android 8.0, API 26, which plenty-shell supports from 0.10.2; `phone::sdk` tells Rust the phone's version). Also the old class names of its main activity (an `activity-alias`), widget and tile (one-line stubs extending `PlentyWidget` and `PlentyTile`), its shortcut ids, and the old extra name for where to open (`widget::opened_at`): Android drops a placed widget, an added tile or a home-screen icon whose class has gone.
 8. **The takeover test** (plan §9): install the last Kotlin release, fill it, update to the Rust build, compare everything. Old data is left untouched for 30 days.
 9. **Mixed household check:** this app in Rust with the family still on Kotlin, and the server old and new.
 10. **Backups cross-restore:** the old release's backup opens in the Rust app, and the Rust app's backup opens in the old release.
@@ -547,7 +587,7 @@ See `HANDOVER-PLENTY-CONNECT.md`. In short: the server uses `plenty-model` (coll
 
 All paths are under `plenty-apps/commons/src/main/kotlin/org/plentysoftware/`.
 
-| Kotlin today | Rust home | Left for the shell |
+| Kotlin (before the move) | Rust home | Left for the shell |
 |---|---|---|
 | `connect/ConnectProtocol.kt` | `plenty-protocol` | nothing |
 | `connect/ConnectBox.kt` | `plenty-crypto::boxv1` | nothing |
@@ -593,7 +633,7 @@ All paths are under `plenty-apps/commons/src/main/kotlin/org/plentysoftware/`.
 - [ ] Takeover test passed, including on a copy of real data.
 - [ ] Mixed household check passed both ways.
 - [ ] Backups cross-restore with the last Kotlin release.
-- [ ] Screens match side by side in all six variants; accessibility checked with TalkBack.
+- [ ] Screens match side by side in all seven variants; accessibility checked with TalkBack.
 - [ ] The last Kotlin release is still published.
 
 ## 23. Things that go wrong, and what to do
@@ -614,6 +654,6 @@ All paths are under `plenty-apps/commons/src/main/kotlin/org/plentysoftware/`.
 ## 24. End of every piece of work
 
 1. Update `docs/STATUS.md` (under 40 lines): version, what's released, Held, Next, open questions.
-2. Wrap-up for Declan: what was released (version and changes), what's held, what to click-test first, and the lists for other chats (Plenty Connect chat, app chats), even if empty.
+2. Wrap-up for Declan: what was released (version and changes), what's held, what to click-test first, and what Plenty Connect and each app need from it, even if empty.
 
 ---

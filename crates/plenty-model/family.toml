@@ -9,7 +9,7 @@
 #   package      the release package (a debug build adds ".debug")
 #   short        the app's name without "Plenty" (Plenty Connect keeps it)
 #   slug         its page on plentysoftware.org/apps/ and in F-Droid's list (plenty_shell::apps::web_page)
-#   syncs        it syncs through Plenty Connect (the Kotlin PlentyApps.SYNCING, then the newer apps)
+#   syncs        it syncs through Plenty Connect (the apps that synced before the move to Rust come first, in their old order)
 #   door         it answers the family door (content://<package>.plentyconnect)
 #   key          the signing key it's trusted by: "plenty" (the family key) or "restock" (Restock's own); default "plenty"
 #   collections  its collections on the server; filled with the data-kind contract (plan 1.1), empty until then

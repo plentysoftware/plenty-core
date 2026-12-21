@@ -1,4 +1,4 @@
-//! App lock (today's apps: Fossify's lock, `AppLockManager` and the security dialog's tabs, with Plenty's
+//! App lock (the Kotlin apps: Fossify's lock, `AppLockManager` and the security dialog's tabs, with Plenty's
 //! `PlentyHash`): whether the app locks now, and what each PIN or pattern typed means: setting one (typed twice),
 //! opening the app, or turning the lock off. Kept exactly as 0.20.4's `Prefs` keep it, so a lock set there carries
 //! over. Fingerprint locks open through Android's own prompt (plenty-shell). Nothing typed is kept or logged.

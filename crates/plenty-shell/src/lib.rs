@@ -273,12 +273,13 @@ pub mod defaults {
 /// ```ignore
 /// plenty_shell::app_hooks! {
 ///     background: jobs::run,
-///     door: connect::door,
+///     door: plenty_shell::family::core_door, // Core's door (0.34.0); every syncing app passes this
 ///     notification: notes::button,
 ///     widget: widget::view,       // optional: apps with a home-screen widget
 ///     alarm: alarms::event,       // optional: apps that ring (Clock)
 ///     reminder: remind::event,    // optional: apps with reminders (To Do)
 ///     table: today::table,        // optional: a table other Plenty apps read (To Do's today door)
+///     sync: data::sync_app,       // apps that sync (0.34.0): fn(&Phone) -> Option<Arc<dyn SyncApp>>
 /// }
 /// ```
 #[macro_export]

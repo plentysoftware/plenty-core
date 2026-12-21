@@ -1,6 +1,6 @@
 //! Test vectors and a pretend server, for tests only.
 //!
-//! A vector is a JSON file of inputs and exact right outputs, written by today's Node server code or the
+//! A vector is a JSON file of inputs and exact right outputs, written by the Node server code or the
 //! Kotlin shared code (guide §13). Each crate's tests load the vectors they need from here. If Rust
 //! disagrees with a vector, Rust is wrong: vectors are never edited by hand.
 //!
@@ -35,7 +35,7 @@ pub const FOLDERS: &[&str] = &[
 pub enum Writer {
     /// Today's Node server (`plenty-connect`), through `tools/make-vectors/node/make.mjs`.
     Node,
-    /// Today's Kotlin shared code (`plenty-apps`), through its `CoreVectorsTest`.
+    /// The Kotlin shared code (`plenty-apps`), through its `CoreVectorsTest`.
     Kotlin,
 }
 
