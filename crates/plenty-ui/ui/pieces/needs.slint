@@ -40,7 +40,7 @@ export component NeedCard inherits Rectangle {
                 spacing: 4px;
                 horizontal-stretch: 1;
                 accessible-role: AccessibleRole.text;
-                accessible-label: root.title + ". " + root.why + (root.guide != "" ? " " + root.guide : "");
+                accessible-label: (root.title == "" || root.why == "" ? root.title + root.why : root.title + ". " + root.why) + (root.guide != "" ? " " + root.guide : "");
                 Text { text: root.title; color: PlentyTheme.text; font-size: 1.286rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
                 Text { text: root.why; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
                 if root.guide != "": Text { text: root.guide; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
@@ -99,7 +99,7 @@ export component NeedsPage inherits Rectangle {
             horizontal-alignment: center;
             wrap: word-wrap;
             accessible-role: AccessibleRole.text;
-            accessible-label: root.title + ". " + root.why + (root.guide != "" ? " " + root.guide : "");
+            accessible-label: (root.title == "" || root.why == "" ? root.title + root.why : root.title + ". " + root.why) + (root.guide != "" ? " " + root.guide : "");
         }
         Text { text: root.why; color: PlentyTheme.quiet; font-size: 1.143rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }
         if root.guide != "": Text { text: root.guide; color: PlentyTheme.text; font-size: 1.071rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }

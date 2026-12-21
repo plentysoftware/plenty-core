@@ -155,8 +155,8 @@ export component FirstOpen inherits Rectangle {
                         padding: 16px;
                         spacing: 4px;
                         accessible-role: AccessibleRole.text;
-                        accessible-label: p.title + ". " + p.body;
-                        Text { text: p.title; color: PlentyTheme.text; font-size: 1.214rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
+                        accessible-label: (p.title == "" || p.body == "" ? p.title + p.body : p.title + ". " + p.body);
+                        if p.title != "": Text { text: p.title; color: PlentyTheme.text; font-size: 1.214rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
                         Text { text: p.body; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
                     }
                 }

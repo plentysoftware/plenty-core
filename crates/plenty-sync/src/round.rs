@@ -233,7 +233,14 @@ fn round(app: &dyn SyncApp, why: Why) -> Result<Outcome, SyncError> {
             .into_iter()
             .filter(|c| kind_of(c).restores() && names.contains(c))
             .collect();
-        match client.restore(restore.as_ref()) {
+        // nothing this app restores (no collections, or only ones that stay here or aren't restored): no restore,
+        // so a first join says "Nothing to bring back yet", not that your old phone's things couldn't come back
+        let result = if restoring.is_empty() {
+            Ok(Restored::default())
+        } else {
+            client.restore(restore.as_ref())
+        };
+        match result {
             Ok(r) => {
                 out.restored = r;
                 if r.failed > 0 {
@@ -651,6 +658,47 @@ mod tests {
             .client
             .call("GET", "/api/v1/hello?app=notes", None)
             .is_ok());
+    }
+
+    #[test]
+    fn an_app_with_nothing_to_sync_asks_the_server_for_nothing() {
+        // a first join of an app whose kinds list holds no collections (Talk's helper, on the Pixel 3a): the server
+        // refuses an empty list, so the round must not ask, and nothing is said about an old phone
+        let server = FakeServer::new("Declan");
+        let a = joined(&server, "pixel", Vec::new());
+        let o = run(&a, Why::Joined).unwrap();
+        assert_eq!(o.restore_problem, None, "{o:?}");
+        assert_eq!(o.restored.restored, 0);
+        assert_eq!(o.report.sent, 0);
+        let s = SyncState::read(a.dir.path());
+        assert_eq!(s.restore_problem, None);
+        // and again on the schedule
+        let o = run(&a, Why::Scheduled).unwrap();
+        assert_eq!(o.restore_problem, None);
+
+        // an app whose restore names a collection its kinds list doesn't hold: still nothing asked
+        struct Unlisted(App);
+        impl SyncApp for Unlisted {
+            fn collections(&self) -> Vec<Collection> {
+                Vec::new()
+            }
+            fn source(&self) -> &dyn SyncSource {
+                &self.0.source
+            }
+            fn restore(&self) -> Box<dyn RestoreApp + '_> {
+                Box::new(Failing)
+            }
+            fn client(&self) -> &Client {
+                &self.0.client
+            }
+            fn dir(&self) -> PathBuf {
+                self.0.dir()
+            }
+        }
+        let b = Unlisted(joined(&server, "tablet", Vec::new()));
+        let o = run(&b, Why::Joined).unwrap();
+        assert_eq!(o.restore_problem, None, "{o:?}");
+        assert_eq!(o.restored.failed, 0);
     }
 
     #[test]

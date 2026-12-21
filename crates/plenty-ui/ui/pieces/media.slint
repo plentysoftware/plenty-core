@@ -1131,7 +1131,7 @@ export component PlayerCard inherits Rectangle {
             Rectangle {
                 horizontal-stretch: 1;
                 accessible-role: button;
-                accessible-label: root.title + ". " + root.line;
+                accessible-label: (root.title == "" || root.line == "" ? root.title + root.line : root.title + ". " + root.line);
                 accessible-action-default => { root.opened(); }
                 VerticalLayout {
                     alignment: center;

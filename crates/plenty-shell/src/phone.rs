@@ -152,18 +152,28 @@ impl Phone {
 
     /// Runs `f` with the app's context on this thread, turning any Java exception into an error (and describing it,
     /// a class or method name and nothing personal, to the phone's log).
+    ///
+    /// Each call runs in its own local frame (Plenty Core 0.34.0, from Camera's phone check): on a thread that stays
+    /// attached, such as the screen's, the local references `f` makes were never freed, so a call made for every
+    /// frame of a live picture grew Java's local reference table without end. The frame is popped after any
+    /// exception is cleared. `R` can't hold a local reference (it outlives the frame); a Java object that has to
+    /// outlive the call is kept as a `GlobalRef`.
     pub(crate) fn with<R>(
         &self,
         what: &str,
         f: impl FnOnce(&mut JNIEnv<'_>, &JObject<'_>) -> jni::errors::Result<R>,
     ) -> Result<R, String> {
         let mut env = self.vm.attach_current_thread().map_err(|e| fail(what, e))?;
-        let out = f(&mut env, self.context.as_obj());
-        if env.exception_check().unwrap_or(false) {
-            let _ = env.exception_describe();
-            let _ = env.exception_clear();
-        }
-        out.map_err(|e| fail(what, e))
+        let context = self.context.as_obj();
+        let out = env.with_local_frame(16, |env| -> jni::errors::Result<jni::errors::Result<R>> {
+            let out = f(env, context);
+            if env.exception_check().unwrap_or(false) {
+                let _ = env.exception_describe();
+                let _ = env.exception_clear();
+            }
+            Ok(out)
+        });
+        out.and_then(|o| o).map_err(|e| fail(what, e))
     }
 
     /// The same, with the app's screen; an error when it isn't open.

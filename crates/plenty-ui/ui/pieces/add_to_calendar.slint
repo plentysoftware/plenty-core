@@ -48,7 +48,7 @@ export component AddToCalendarSheet inherits Rectangle {
                     font-weight: 700;
                     wrap: word-wrap;
                     accessible-role: AccessibleRole.text;
-                    accessible-label: root.title + ". " + root.event;
+                    accessible-label: (root.title == "" || root.event == "" ? root.title + root.event : root.title + ". " + root.event);
                 }
                 Text { text: root.event; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
                 if root.calendars.length > 0: Text { text: root.which; color: PlentyTheme.text-accent; font-size: 1rem; font-weight: 700; wrap: word-wrap; }

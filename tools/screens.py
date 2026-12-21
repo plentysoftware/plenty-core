@@ -282,14 +282,34 @@ current = [""]
 
 made_wide = [False]
 
+# the sideways variant's two ways: Android turning the screen, or (when it won't) a wider-than-tall screen
+TURN = ("settings put system accelerometer_rotation 0; settings put system user_rotation 1; "
+        "cmd window user-rotation lock 1")
+WIDE = "cmd window user-rotation lock 0; settings put system user_rotation 0; wm size 2400x1080; wm density 420"
+
 
 def make_wide():
     """A phone held sideways (the Pixel 9a's shape and density), as plenty-apps' check does, for when Android won't
     turn the screen (or turns it back)."""
     made_wide[0] = True
-    shell("cmd window user-rotation lock 0; settings put system user_rotation 0; wm size 2400x1080; "
-          "wm density 420")
+    shell(WIDE)
     time.sleep(3)
+
+
+def turn_again():
+    """Back from another app or Android's own screen (a chooser, the share sheet, a permission dialog), before the
+    next picture: the sideways variant's turn applied again, the same way it was at the start, then up to 10 s
+    (every 250 ms) for the screen to be wider than tall (Android's chooser sometimes left it upright, 20 Dec). If it
+    never is, nothing is skipped: the next picture's own check reports it upright, as before."""
+    if "sideways" not in current[0].split("+"):
+        return
+    shell(WIDE if made_wide[0] else TURN)
+    until = time.monotonic() + 10
+    while time.monotonic() < until:
+        size = picture_size(picture())
+        if size and size[0] > size[1]:
+            return
+        time.sleep(0.25)
 
 
 def shot(name):
@@ -379,6 +399,7 @@ def bring_back():
         back()
         time.sleep(wait)
         if in_front():
+            turn_again()
             return True
     activity = launcher_activity()
     if activity:
@@ -388,6 +409,7 @@ def bring_back():
     for _ in range(5):
         time.sleep(1)
         if in_front():
+            turn_again()
             return True
     return False
 
@@ -1226,8 +1248,7 @@ def variant(mode):
     elif mode == "sideways":
         # turn the screen, and check it turned from a picture's own size (Android said it had while every picture
         # stayed upright: the alignment findings); if it won't, a wider-than-tall screen instead
-        shell("settings put system accelerometer_rotation 0; settings put system user_rotation 1; "
-              "cmd window user-rotation lock 1")
+        shell(TURN)
         time.sleep(3)
         # judged from the app itself: the home screen once turned while the app then opened upright in every picture
         launch()

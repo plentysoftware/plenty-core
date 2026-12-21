@@ -869,3 +869,21 @@ pub fn stay_away() {
         std::process::exit(0);
     });
 }
+
+/// The shell's `Phone::with` 20,000 times on the screen's thread, which stays attached (Plenty Core 0.34.0, from
+/// Camera's phone check): each read of the cache folder makes Java local references, and each call now frees them
+/// in its own local frame, so none pile up. Says how many reads answered and how long they took.
+pub fn many_reads(w: &SampleWindow) {
+    let Some(phone) = phone() else {
+        return;
+    };
+    let started = std::time::Instant::now();
+    let answered = (0..20_000).filter(|_| phone.cache().is_some()).count();
+    w.set_message(
+        format!(
+            "{answered} of 20000 folder reads answered in {:.1} s",
+            started.elapsed().as_secs_f32()
+        )
+        .into(),
+    );
+}

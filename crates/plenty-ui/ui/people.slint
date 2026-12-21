@@ -398,7 +398,7 @@ export component CallCard inherits Rectangle {
         // the words, read as one
         Rectangle {
             accessible-role: text;
-            accessible-label: root.top-line + ". " + root.name + ". " + root.number-line + (root.warning != "" ? ". " + root.warning : "") + (root.last-line != "" && !root.compact ? ". " + root.last-line : "");
+            accessible-label: (root.top-line != "" ? root.top-line + ". " : "") + root.name + (root.number-line != "" ? ". " + root.number-line : "") + (root.warning != "" ? ". " + root.warning : "") + (root.last-line != "" && !root.compact ? ". " + root.last-line : "");
             VerticalLayout {
                 spacing: PlentyTheme.gap;
                 Text { text: root.top-line; color: root.ink.with-alpha(0.85); font-size: 0.929rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }

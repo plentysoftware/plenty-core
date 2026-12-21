@@ -130,7 +130,8 @@ impl Client {
 
     /// Takes your things back if there's anything to take.
     pub fn restore(&self, app: &dyn RestoreApp) -> Result<Restored, SyncError> {
-        if !self.restore_needed(app) {
+        // an app with nothing it restores asks for nothing (the server refuses an empty list of collections)
+        if app.restore_collections().is_empty() || !self.restore_needed(app) {
             return Ok(Restored::default());
         }
         let (Some(me), Some(own)) = (self.person_id(), self.prefix()) else {
