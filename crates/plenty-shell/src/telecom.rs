@@ -85,6 +85,18 @@ pub struct LiveCall {
     pub can_hold: bool,
     /// The SIM's account id.
     pub sim: String,
+    /// Its ringing was silenced (Silence on a waiting call; the screen stays up and says "Ringing silenced").
+    pub silenced: bool,
+}
+
+/// A connected Bluetooth device the call's sound can go to (Android 9 and later).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Default)]
+#[serde(default)]
+pub struct AudioDevice {
+    /// Its address, for [`route`] as `bluetooth:<address>`.
+    pub address: String,
+    /// Its own name ("Kitchen speaker"; "" when Android won't say).
+    pub name: String,
 }
 
 /// Every call now, and where the sound goes.
@@ -99,12 +111,24 @@ pub struct CallsNow {
     pub route: String,
     /// The routes there are.
     pub routes: Vec<String>,
+    /// The connected Bluetooth devices (Android 9 and later).
+    pub devices: Vec<AudioDevice>,
+    /// The address of the Bluetooth device in use ("" for none).
+    pub device: String,
 }
 
 impl CallsNow {
     /// From the event's JSON (bad JSON is no calls).
     pub fn parse(json: &str) -> CallsNow {
         serde_json::from_str(json).unwrap_or_default()
+    }
+
+    /// The Bluetooth devices as (address, name), for `plenty_ui::people::sound_choices`.
+    pub fn device_names(&self) -> Vec<(String, String)> {
+        self.devices
+            .iter()
+            .map(|d| (d.address.clone(), d.name.clone()))
+            .collect()
     }
 }
 
@@ -415,7 +439,8 @@ mod android {
         jcall::run(phone, IN_CALL, "mute", false, &[Arg::B(on)]);
     }
 
-    /// Sends the sound to `earpiece`, `speaker`, `bluetooth` or `headset`.
+    /// Sends the sound to `earpiece`, `speaker`, `bluetooth`, `bluetooth:<address>` (one device, from
+    /// [`CallsNow::devices`]) or `headset`.
     pub fn route(phone: &Phone, to: &str) {
         jcall::run(phone, IN_CALL, "route", false, &[Arg::S(to)]);
     }
@@ -488,6 +513,20 @@ mod tests {
         assert_eq!(CallsNow::parse("junk"), CallsNow::default());
         // no audio yet: still the calls
         assert_eq!(CallsNow::parse(r#"{"calls":[]}"#).route, "");
+    }
+
+    #[test]
+    fn bluetooth_devices_and_a_silenced_call() {
+        let j = r#"{"calls":[{"id":"c2","state":"ringing","silenced":true}],"route":"bluetooth","routes":["earpiece","speaker","bluetooth"],"devices":[{"address":"AA:BB","name":"Kitchen speaker"}],"device":"AA:BB"}"#;
+        let n = CallsNow::parse(j);
+        assert!(n.calls[0].silenced);
+        assert_eq!(n.device, "AA:BB");
+        assert_eq!(
+            n.device_names(),
+            vec![("AA:BB".to_string(), "Kitchen speaker".to_string())]
+        );
+        // a phone before Android 9 sends no devices
+        assert!(CallsNow::parse(r#"{"calls":[]}"#).devices.is_empty());
     }
 
     #[test]

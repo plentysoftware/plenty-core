@@ -5,13 +5,19 @@
 //! - Sort, filter, +, Share and add menus open **centred**: [`width`] wide, as tall as their rows up to 70% of the
 //!   screen, in the middle of what the status bar and the keyboard leave, the blurred backdrop behind, Cancel at the
 //!   bottom right.
-//! - Only the top bar's ⋮ and a row's own ⋮ open **anchored**: the menu's top-right corner at the button tapped,
-//!   below it, or above it when there's no room.
-//! - A tap outside cancels either; Back does too.
+//! - **Plenty Core 0.34.1: every menu is the one centred menu** (the Standard 4.7.0 §6.6; Declan, 21 Dec: "there's
+//!   no corner or anchored menus … keep kind of the same menu regardless of where you click"): the top bar's ⋮, a
+//!   row's own ⋮ and a hold on a row open centred too, with the backdrop and Cancel. A menu is only as wide as its
+//!   longest choice ([`width_for`]), never wider than [`width`]. `open_anchored` and [`Screen::anchored`] are kept so
+//!   apps still compile; the piece no longer draws at the anchor.
+//! - A pick-one list (sort, filter, a setting's value, the quick chooser) shows the family's choice circle on every
+//!   row, filled on the current one; rows may have an icon before the name (the quick chooser).
+//! - A tap outside cancels it; Back does too.
 //!
 //! The Slint piece is `Menu` (`ui/pieces/menus.slint`), which an app can put on a screen itself. Rust opens one with
-//! [`crate::menu_glue!`]'s `open_centred`, `open_sort` and `open_anchored`; `PlentyWindow` draws it over everything.
-//! The functions here are the piece's geometry, written once more in Rust so it's tested: the Slint copies them.
+//! [`crate::menu_glue!`]'s `open_centred`, `open_sort`, `open_hold`, `open_quick` and `open_anchored`; `PlentyWindow`
+//! draws it over everything. The functions here are the piece's geometry, written once more in Rust so it's tested:
+//! the Slint copies them.
 //!
 //! ```
 //! use plenty_ui::menu::{width, Screen};
@@ -36,6 +42,17 @@ pub const EDGE: f32 = 8.0;
 /// A menu's width on a screen this wide: `min(screen − 48, 360)`, never below 0.
 pub fn width(screen_width: f32) -> f32 {
     (screen_width - SIDES).clamp(0.0, MOST_WIDE)
+}
+
+/// A menu's width for rows whose widest wants `wanted` (its longest choice with its padding, or the Cancel row):
+/// only as wide as that, and never wider than [`width`] (Plenty Core 0.34.1; Declan's look-book answer 12).
+///
+/// ```
+/// assert_eq!(plenty_ui::menu::width_for(360.0, 150.0), 150.0);
+/// assert_eq!(plenty_ui::menu::width_for(360.0, 900.0), 312.0);
+/// ```
+pub fn width_for(screen_width: f32, wanted: f32) -> f32 {
+    wanted.clamp(0.0, width(screen_width))
 }
 
 /// The screen a menu opens on, in logical pixels: its size, the status bar's height (`top`) and what's hidden at the
@@ -114,7 +131,12 @@ impl Screen {
 /// Makes, for the app's window type, the menus Rust opens (drawn by `PlentyWindow` over every screen):
 /// - `open_centred(&window, title, items, then)`: a +, Share, add or filter menu;
 /// - `open_sort(&window, groups, then)`: a sort menu (Notes' Sort by and Show as, with ticks), centred;
-/// - `open_anchored(&window, x, y, items, then)`: a row's own ⋮, its button's centre at (`x`, `y`) in the window;
+/// - `open_hold(&window, title, items, then)`: a held row's menu, titled with the row's name (the same choices in the
+///   same order as the row's ⋮);
+/// - `open_quick(&window, title, items, icons, then)`: a quick chooser (where a call's sound goes): a pick-one list
+///   with an icon before each name, the ticked row the one in use; a tap switches at once and closes;
+/// - `open_anchored(&window, x, y, items, then)`: a row's own ⋮ (centred since 0.34.1; `x` and `y` are kept for
+///   apps that still pass them);
 /// - `close_menu(&window)`: cancels the one open;
 /// - `set_blur(&window, on)`: the blur behind, or a plain dim when it's too slow on a phone.
 ///
@@ -136,12 +158,15 @@ macro_rules! menu_glue {
         }
 
         #[allow(dead_code)]
+        #[allow(clippy::too_many_arguments)]
         fn plenty_menu_open(
             w: &$window,
             place: MenuPlace,
             title: &str,
             items: Vec<MenuItem>,
             groups: Vec<GroupedItem>,
+            icons: Vec<slint::Image>,
+            pick: bool,
             at: (f32, f32),
             then: Box<dyn FnOnce(Option<usize>)>,
         ) {
@@ -160,6 +185,8 @@ macro_rules! menu_glue {
             g.set_title(title.into());
             g.set_items(slint::ModelRc::new(slint::VecModel::from(items)));
             g.set_groups(slint::ModelRc::new(slint::VecModel::from(groups)));
+            g.set_icons(slint::ModelRc::new(slint::VecModel::from(icons)));
+            g.set_pick(pick);
             g.set_anchor_x(at.0);
             g.set_anchor_y(at.1);
             g.set_cancel_label($crate::words::word("cancel").into());
@@ -175,12 +202,62 @@ macro_rules! menu_glue {
             items: Vec<MenuItem>,
             then: impl FnOnce(Option<usize>) + 'static,
         ) {
+            // a menu with a ticked row is a pick-one list (a filter, a setting's value): every row gets the circle
+            let pick = items.iter().any(|i| i.ticked);
             plenty_menu_open(
                 w,
                 MenuPlace::Centred,
                 title,
                 items,
                 Vec::new(),
+                Vec::new(),
+                pick,
+                (0.0, 0.0),
+                Box::new(then),
+            );
+        }
+
+        /// Opens a held row's menu, titled with the row's name (the Standard 4.7.0 §6.6 pattern 2): the same choices,
+        /// in the same order, as the row's ⋮; `then` gets the row picked, or `None`.
+        #[allow(dead_code)]
+        pub(crate) fn open_hold(
+            w: &$window,
+            title: &str,
+            items: Vec<MenuItem>,
+            then: impl FnOnce(Option<usize>) + 'static,
+        ) {
+            plenty_menu_open(
+                w,
+                MenuPlace::Centred,
+                title,
+                items,
+                Vec::new(),
+                Vec::new(),
+                false,
+                (0.0, 0.0),
+                Box::new(then),
+            );
+        }
+
+        /// Opens a quick chooser (the Standard 4.7.0 §6.6 pattern 7; Talk's sound chooser, DB-01): a pick-one list
+        /// with `icons[i]` before row i's name (fewer icons: the rest have none), the ticked row the one in use. A
+        /// tap picks and closes at once; `then` gets the row, or `None`.
+        #[allow(dead_code)]
+        pub(crate) fn open_quick(
+            w: &$window,
+            title: &str,
+            items: Vec<MenuItem>,
+            icons: Vec<slint::Image>,
+            then: impl FnOnce(Option<usize>) + 'static,
+        ) {
+            plenty_menu_open(
+                w,
+                MenuPlace::Centred,
+                title,
+                items,
+                Vec::new(),
+                icons,
+                true,
                 (0.0, 0.0),
                 Box::new(then),
             );
@@ -199,12 +276,15 @@ macro_rules! menu_glue {
                 "",
                 Vec::new(),
                 groups,
+                Vec::new(),
+                true,
                 (0.0, 0.0),
                 Box::new(then),
             );
         }
 
-        /// Opens a menu anchored to the button whose centre is (`x`, `y`) in the window (a row's own ⋮).
+        /// Opens a row's own ⋮ menu. Since Plenty Core 0.34.1 it opens centred like every menu; (`x`, `y`), the ⋮'s
+        /// centre in the window, is kept for apps that pass it.
         #[allow(dead_code)]
         pub(crate) fn open_anchored(
             w: &$window,
@@ -213,12 +293,15 @@ macro_rules! menu_glue {
             items: Vec<MenuItem>,
             then: impl FnOnce(Option<usize>) + 'static,
         ) {
+            let pick = items.iter().any(|i| i.ticked);
             plenty_menu_open(
                 w,
-                MenuPlace::Anchored,
+                MenuPlace::Centred,
                 "",
                 items,
                 Vec::new(),
+                Vec::new(),
+                pick,
                 (x, y),
                 Box::new(then),
             );
@@ -266,6 +349,14 @@ mod tests {
         }
         assert_eq!(width(360.0), 312.0, "the Pixel 3a, upright");
         assert_eq!(width(800.0), 360.0);
+    }
+
+    #[test]
+    fn a_menu_is_only_as_wide_as_its_longest_choice() {
+        assert_eq!(width_for(360.0, 113.0), 113.0, "four short words");
+        assert_eq!(width_for(360.0, 2000.0), 312.0, "a long choice wraps at the screen less 48");
+        assert_eq!(width_for(800.0, 2000.0), MOST_WIDE);
+        assert_eq!(width_for(20.0, 100.0), 0.0);
     }
 
     #[test]

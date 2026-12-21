@@ -2,7 +2,7 @@
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
 import { ScrollView } from "std-widgets.slint";
 import { PlentyTheme, PlentyDrag } from "theme.slint";
-import { IconButton, Card, Row, Switch, SwitchRow, Button, SectionTitle, Icon, PlentyScroll } from "basics.slint";
+import { IconButton, Card, Row, Switch, SwitchRow, Button, SectionTitle, Icon, PlentyScroll, CountBadge } from "basics.slint";
 import { TopBar } from "bars.slint";
 
 export struct BinItem { title: string, line: string }
@@ -853,13 +853,19 @@ export component ListRow inherits Rectangle {
     in property <bool> ticked;
     in property <bool> has-more;
     in property <string> more-label: "More options";
+    // unread (Plenty Core 0.34.1; Declan's look-book answer 8, the Standard 4.7.0 §5.10): the title and line in bold,
+    // the value (a time) in the accent with `count` under it as an accent badge ("" for none). A read row is plain
+    in property <bool> strong;
+    in property <string> count;
+    // what a screen reader hears for the count ("3 new"); "" says the count as it is
+    in property <string> count-spoken;
     callback tapped();
     callback more(length, length);
     min-height: max(PlentyTheme.touch, 56px, lay.min-height);
     background: ta.pressed ? #80808020 : PlentyTheme.card;
     border-radius: 16px * PlentyTheme.corner;
     accessible-role: button;
-    accessible-label: (root.value == "" ? root.title : root.title + ", " + root.value) + (root.line == "" ? "" : ". " + root.line);
+    accessible-label: (root.value == "" ? root.title : root.title + ", " + root.value) + (root.count == "" ? "" : ", " + (root.count-spoken != "" ? root.count-spoken : root.count)) + (root.line == "" ? "" : ". " + root.line);
     accessible-checkable: root.has-square;
     accessible-checked: root.ticked;
     accessible-action-default => { root.tapped(); }
@@ -892,10 +898,18 @@ export component ListRow inherits Rectangle {
         VerticalLayout {
             alignment: center;
             horizontal-stretch: 1;
-            Text { text: root.title; color: PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; overflow: elide; accessible-role: none; }
-            if root.line != "": Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; overflow: elide; accessible-role: none; }
+            Text { text: root.title; color: PlentyTheme.text; font-size: 1.214rem; font-weight: root.strong ? 700 : PlentyTheme.weight; wrap: word-wrap; overflow: elide; accessible-role: none; }
+            if root.line != "": Text { text: root.line; color: root.strong ? PlentyTheme.text : PlentyTheme.quiet; font-size: 1.0rem; font-weight: root.strong ? 600 : PlentyTheme.weight; wrap: word-wrap; overflow: elide; accessible-role: none; }
         }
-        if root.value != "": Text { text: root.value; color: PlentyTheme.quiet; font-size: 1.143rem; vertical-alignment: center; horizontal-alignment: right; wrap: word-wrap; max-width: 12rem; accessible-role: none; }
+        if root.value != "" || root.count != "": VerticalLayout {
+            alignment: center;
+            spacing: 4px;
+            if root.value != "": Text { text: root.value; color: root.strong ? PlentyTheme.text-accent : PlentyTheme.quiet; font-size: 1.143rem; font-weight: root.strong ? 600 : PlentyTheme.weight; horizontal-alignment: right; wrap: word-wrap; max-width: 12rem; accessible-role: none; }
+            if root.count != "": HorizontalLayout {
+                alignment: end;
+                CountBadge { count: root.count; }
+            }
+        }
         if root.has-more: VerticalLayout {
             alignment: center;
             more-button := IconButton {

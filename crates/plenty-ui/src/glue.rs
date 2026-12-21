@@ -66,6 +66,12 @@ macro_rules! slint_glue {
             g.set_money_in(plenty_colour($crate::chart::money_in_colour(t.dark)));
             g.set_hang_up(plenty_colour($crate::people::HANG_UP));
             g.set_on_hang_up(plenty_colour($crate::people::ink($crate::people::HANG_UP)));
+            // the call bar (Plenty Core 0.34.1): the accent the person chose, or green; orange while muted
+            let call = $crate::people::call_colour(c.accent);
+            g.set_call(plenty_colour(call));
+            g.set_on_call(plenty_colour($crate::people::ink(call)));
+            g.set_call_muted(plenty_colour($crate::people::CALL_MUTED));
+            g.set_on_call_muted(plenty_colour($crate::people::ink($crate::people::CALL_MUTED)));
             g.set_corner(t.corner);
             g.set_space(t.space);
             g.set_touch(t.touch);

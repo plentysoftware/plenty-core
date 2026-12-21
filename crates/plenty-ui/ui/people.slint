@@ -8,7 +8,7 @@
 // re-exports every piece here; apps may still import this file ("@plenty/people.slint"). plenty_ui::people works out
 // initials, letters, text colours and the hang-up colour.
 import { PlentyTheme } from "pieces/theme.slint";
-import { Chip, IconButton } from "pieces/basics.slint";
+import { Chip, IconButton, CountBadge } from "pieces/basics.slint";
 
 // A person's picture: their photo inside a ring of their colour, or their initial on a circle of it. `ink` is the
 // text colour that reads on the colour (plenty_ui::people::ink).
@@ -189,6 +189,10 @@ export component PeopleRow inherits Rectangle {
     in property <string> mark-label;
     in property <string> value;
     in property <bool> value-accent;
+    // unread (Plenty Core 0.34.1; Declan's look-book answer 8, the Standard 4.7.0 §5.10): with `strong`, the count
+    // under the time as an accent badge ("" for none); `count-spoken` is what a screen reader hears for it ("3 new")
+    in property <string> count;
+    in property <string> count-spoken;
     in property <string> line;
     in property <string> warning;
     in property <string> note;
@@ -211,7 +215,7 @@ export component PeopleRow inherits Rectangle {
         background: ta.pressed ? PlentyTheme.card.mix(PlentyTheme.text, 0.88) : PlentyTheme.card;
         border-radius: 16px * PlentyTheme.corner;
         accessible-role: button;
-        accessible-label: root.spoken != "" ? root.spoken : root.title + (root.marked && root.mark-label != "" ? ", " + root.mark-label : "") + (root.value != "" ? ", " + root.value : "") + (root.line != "" ? ". " + root.line : "") + (root.warning != "" ? ". " + root.warning : "") + (root.note != "" ? ". " + root.note : "");
+        accessible-label: root.spoken != "" ? root.spoken : root.title + (root.marked && root.mark-label != "" ? ", " + root.mark-label : "") + (root.value != "" ? ", " + root.value : "") + (root.count != "" ? ", " + (root.count-spoken != "" ? root.count-spoken : root.count) : "") + (root.line != "" ? ". " + root.line : "") + (root.warning != "" ? ". " + root.warning : "") + (root.note != "" ? ". " + root.note : "");
         accessible-action-default => { root.tapped(); }
         ta := TouchArea { clicked => { root.tapped(); } }
     }
@@ -232,11 +236,20 @@ export component PeopleRow inherits Rectangle {
                 spacing: PlentyTheme.gap-small;
                 Text { text: root.title; color: root.title-danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.214rem; font-weight: root.strong ? 700 : PlentyTheme.weight; wrap: word-wrap; overflow: elide; horizontal-stretch: 1; accessible-role: none; }
                 if root.marked: Text { text: "✱"; color: PlentyTheme.danger; font-size: 1.214rem; accessible-role: none; }
-                if root.value != "": Text { text: root.value; color: root.value-accent ? PlentyTheme.text-accent : PlentyTheme.quiet; font-size: 1.0rem; font-weight: root.value-accent ? 600 : PlentyTheme.weight; vertical-alignment: center; accessible-role: none; }
             }
             if root.line != "": Text { text: root.line; color: root.strong ? PlentyTheme.text : PlentyTheme.quiet; font-size: 1.0rem; font-weight: root.strong ? 600 : PlentyTheme.weight; wrap: word-wrap; overflow: elide; accessible-role: none; }
             if root.warning != "": Text { text: root.warning; color: PlentyTheme.danger; font-size: 1.0rem; font-weight: 600; wrap: word-wrap; accessible-role: none; }
             if root.note != "": Text { text: root.note; color: PlentyTheme.text-accent; font-size: 1.0rem; wrap: word-wrap; overflow: elide; accessible-role: none; }
+        }
+        // the time at the end of the name's line, and the unread count under it
+        if root.value != "" || root.count != "": VerticalLayout {
+            alignment: center;
+            spacing: 4px;
+            if root.value != "": Text { text: root.value; color: root.value-accent || root.count != "" ? PlentyTheme.text-accent : PlentyTheme.quiet; font-size: 1.0rem; font-weight: root.value-accent || root.count != "" ? 600 : PlentyTheme.weight; horizontal-alignment: right; accessible-role: none; }
+            if root.count != "": HorizontalLayout {
+                alignment: end;
+                CountBadge { count: root.count; }
+            }
         }
         if root.has-action: VerticalLayout {
             alignment: center;
@@ -249,8 +262,9 @@ export component PeopleRow inherits Rectangle {
 // for the true black theme, where a shadow doesn't show). `on` fills it in the accent; a key that's off for now is
 // dimmed and does nothing. Checkable keys are spoken on or off.
 component RoundKey inherits Rectangle {
-    // the one size of every round key (the dial keys, the in-call keys, Silence and Reply), growing with the text size
-    property <length> key-size: max(64px, 4.6rem);
+    // the one size of every round key (the dial keys, the in-call keys, Silence and Reply): 64px at every text size, so
+    // everything fits on a small phone (Plenty Core 0.34.1; Talk's approved in-call keypad, part 2)
+    property <length> key-size: 64px;
     in property <image> icon;
     in property <string> label;
     in property <bool> on;
@@ -340,8 +354,9 @@ export struct CallKey { icon: image, label: string, on: bool, enabled: bool }
 // The keys on a call (Mute · Keypad · Speaker / Hold · Add call · Merge, Swap, Manage, Record…): every key shown, three
 // to a row, round, each spoken on or off; a last row with fewer keys is centred. As tall as its rows.
 export component CallGrid inherits Rectangle {
-    // the one size of every round key (the dial keys, the in-call keys, Silence and Reply), growing with the text size
-    property <length> key-size: max(64px, 4.6rem);
+    // the one size of every round key (the dial keys, the in-call keys, Silence and Reply): 64px at every text size, so
+    // everything fits on a small phone (Plenty Core 0.34.1; Talk's approved in-call keypad, part 2)
+    property <length> key-size: 64px;
     in property <[CallKey]> keys;
     callback pressed(int);
     property <int> rows: ceil(root.keys.length / 3);
@@ -436,30 +451,36 @@ export component CallCard inherits Rectangle {
     }
 }
 
-// One round button on the call bar (on: filled lightly; end: the hang-up colour).
+// One round button on the call bar (on: filled lightly in the band's words colour; end: the hang-up colour).
 component BarButton inherits Rectangle {
     in property <image> icon;
     in property <string> label;
     in property <bool> on;
     in property <bool> end;
+    in property <color> ink: PlentyTheme.on-bar;
     callback clicked;
     width: PlentyTheme.touch;
     height: PlentyTheme.touch;
     border-radius: self.width / 2;
-    background: root.end ? (ta.pressed ? PlentyTheme.hang-up.darker(0.2) : PlentyTheme.hang-up) : (root.on ? PlentyTheme.on-bar.with-alpha(0.25) : (ta.pressed ? PlentyTheme.on-bar.with-alpha(0.12) : transparent));
+    background: root.end ? (ta.pressed ? PlentyTheme.hang-up.darker(0.2) : PlentyTheme.hang-up) : (root.on ? root.ink.with-alpha(0.25) : (ta.pressed ? root.ink.with-alpha(0.12) : transparent));
     accessible-role: button;
     accessible-label: root.label;
     accessible-checkable: !root.end;
     accessible-checked: root.on;
     accessible-action-default => { root.clicked(); }
-    Image { source: root.icon; colorize: root.end ? PlentyTheme.on-hang-up : PlentyTheme.on-bar; width: 22px; height: 22px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+    Image { source: root.icon; colorize: root.end ? PlentyTheme.on-hang-up : root.ink; width: 22px; height: 22px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
-// The call bar while a call is on (Declan, 16 December 2026; TALK-09): a rounded pill in the bar colour, placed just
-// under the top bar (never above it, so the status bar keeps the top bar's colour), with the page padding at its sides
-// and the small gap above and below: the name or number, the running time, and Mute, Speaker and End. Tapping the
-// words opens the call screen.
+// The call bar while a call is on (Plenty Core 0.34.1; Declan, 21 Dec: Talk's DB-02 and DB-07, look-book answer 14,
+// the Standard 4.7.0 §5.2): a band at the very top of the screen, above the app's top bar, edge to edge, with the
+// status bar in its colour, on every tab and page. The app's accent the person chose, or green by default (even in
+// Phone and Contacts); orange while muted (PlentyTheme.call, call-muted). It holds the person's picture, their short
+// name, the running time, Mute, Speaker (`speaker` on while the sound isn't on the earpiece; speaker-pressed() opens
+// the sound chooser, plenty_ui::menu_glue!'s open_quick with plenty_shell::telecom's sound choices) and the red
+// hang-up. Tapping the picture or the words returns to the call. Put it first in the screen's column, before TopBar,
+// and set PlentyTheme.call-band while it shows, so the top bar under it doesn't pad for the status bar again.
+// (Core 0.34.0 drew a rounded pill under the top bar; every property it had is still here.)
 export component CallBar inherits Rectangle {
     in property <string> title;
     in property <string> time;
@@ -469,43 +490,124 @@ export component CallBar inherits Rectangle {
     in property <string> speaker-label;
     in property <string> end-label;
     in property <string> open-spoken;
+    // the person's picture: their photo, or their initial on their colour
+    in property <image> photo;
+    in property <bool> has-photo;
+    in property <string> initial;
+    in property <color> colour: #8D99AE;
+    in property <color> ink: #000000;
     callback open();
     callback mute();
     callback speaker-pressed();
     callback end();
-    height: PlentyTheme.touch + 8px + 2 * PlentyTheme.gap-small;
-    Rectangle {
-        x: PlentyTheme.page-pad;
-        y: PlentyTheme.gap-small;
-        width: root.width - 2 * PlentyTheme.page-pad;
-        height: root.height - 2 * PlentyTheme.gap-small;
-        border-radius: self.height / 2;
-        background: PlentyTheme.bar;
-        drop-shadow-blur: 6px;
-        drop-shadow-offset-y: 2px;
-        drop-shadow-color: PlentyTheme.shadow;
-        HorizontalLayout {
-            padding-left: PlentyTheme.page-pad;
-            padding-right: 4px;
-            padding-top: 4px;
-            padding-bottom: 4px;
-            spacing: 4px;
-            Rectangle {
-                horizontal-stretch: 1;
-                accessible-role: button;
-                accessible-label: root.open-spoken;
-                accessible-action-default => { root.open(); }
-                HorizontalLayout {
-                    spacing: PlentyTheme.gap-small;
-                    Image { source: @image-url("icons/call.svg"); colorize: PlentyTheme.on-bar; width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
-                    Text { text: root.title; color: PlentyTheme.on-bar; font-size: 1rem; font-weight: 600; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; accessible-role: none; }
-                    Text { text: root.time; color: PlentyTheme.on-bar; font-size: 1rem; vertical-alignment: center; accessible-role: none; }
+    property <color> band: root.muted ? PlentyTheme.call-muted : PlentyTheme.call;
+    property <color> on-band: root.muted ? PlentyTheme.on-call-muted : PlentyTheme.on-call;
+    height: PlentyTheme.inset-top + PlentyTheme.touch + 8px;
+    background: root.band;
+    HorizontalLayout {
+        padding-top: PlentyTheme.inset-top + 4px;
+        padding-bottom: 4px;
+        padding-left: PlentyTheme.page-pad;
+        padding-right: 4px;
+        spacing: 4px;
+        Rectangle {
+            horizontal-stretch: 1;
+            accessible-role: button;
+            accessible-label: root.open-spoken;
+            accessible-action-default => { root.open(); }
+            HorizontalLayout {
+                spacing: PlentyTheme.gap-small;
+                if root.initial != "" || root.has-photo: VerticalLayout {
+                    alignment: center;
+                    Person { photo: root.photo; has-photo: root.has-photo; initial: root.initial; colour: root.colour; ink: root.ink; size: 32px; }
                 }
-                TouchArea { clicked => { root.open(); } }
+                if root.initial == "" && !root.has-photo: Image { source: @image-url("icons/call.svg"); colorize: root.on-band; width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
+                Text { text: root.title; color: root.on-band; font-size: 1rem; font-weight: 600; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; accessible-role: none; }
+                Text { text: root.time; color: root.on-band; font-size: 1rem; vertical-alignment: center; accessible-role: none; }
             }
-            BarButton { icon: @image-url("icons/mute.svg"); label: root.mute-label; on: root.muted; clicked => { root.mute(); } }
-            BarButton { icon: @image-url("icons/speaker.svg"); label: root.speaker-label; on: root.speaker; clicked => { root.speaker-pressed(); } }
-            BarButton { icon: @image-url("icons/end-call.svg"); label: root.end-label; end: true; clicked => { root.end(); } }
+            TouchArea { clicked => { root.open(); } }
+        }
+        BarButton { icon: @image-url("icons/mute.svg"); label: root.mute-label; on: root.muted; ink: root.on-band; clicked => { root.mute(); } }
+        BarButton { icon: @image-url("icons/speaker.svg"); label: root.speaker-label; on: root.speaker; ink: root.on-band; clicked => { root.speaker-pressed(); } }
+        BarButton { icon: @image-url("icons/end-call.svg"); label: root.end-label; end: true; clicked => { root.end(); } }
+    }
+}
+
+// A shortcut on a header card: its icon and its word.
+export struct HeaderShortcut { icon: image, label: string }
+
+// The header card at the top of a detail page (Plenty Core 0.34.1; the Standard 4.7.0 §0b point 3 and §5.10;
+// Declan's look-book answer 16): everything centred on a card (corner 20, 16px inside); the picture 72px (the person's
+// photo, or their initial on their colour; or a thing's icon on the app colour with has-icon); the name (20px bold),
+// then the main detail (15px, quiet); then at most three 48px round shortcuts, each with a 24px icon and a 13px word
+// under it, the first filled in the accent and the others in the card colour with the round keys' thin edge (for a
+// call: Call, Text, Contact; for a contact: Call, Text, Email). shortcut(i) on a tap. Rarer and destructive actions go
+// in the page's ⋮, never here. Not a scroller: the first thing in the page's list, so it scrolls away with it.
+export component HeaderCard inherits Rectangle {
+    in property <image> photo;
+    in property <bool> has-photo;
+    in property <string> initial;
+    in property <color> colour: #8D99AE;
+    in property <color> ink: #000000;
+    in property <image> icon;
+    in property <bool> has-icon;
+    in property <string> name;
+    in property <string> detail;
+    in property <[HeaderShortcut]> shortcuts;
+    callback shortcut(int);
+    background: PlentyTheme.card;
+    border-radius: 20px * PlentyTheme.corner;
+    min-height: lay.min-height;
+    lay := VerticalLayout {
+        padding: 16px;
+        spacing: PlentyTheme.gap;
+        alignment: start;
+        HorizontalLayout {
+            alignment: center;
+            if !root.has-icon: Person { photo: root.photo; has-photo: root.has-photo; initial: root.initial; colour: root.colour; ink: root.ink; size: 72px; }
+            if root.has-icon: Rectangle {
+                width: 72px;
+                height: 72px;
+                border-radius: 20px * PlentyTheme.corner;
+                background: PlentyTheme.bar;
+                accessible-role: none;
+                Image { source: root.icon; colorize: PlentyTheme.on-bar; width: 36px; height: 36px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+            }
+        }
+        VerticalLayout {
+            spacing: 2px;
+            accessible-role: AccessibleRole.text;
+            accessible-label: root.detail == "" ? root.name : root.name + ". " + root.detail;
+            Text { text: root.name; color: PlentyTheme.text; font-size: 1.429rem; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }
+            if root.detail != "": Text { text: root.detail; color: PlentyTheme.quiet; font-size: 1.071rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }
+        }
+        if root.shortcuts.length > 0: HorizontalLayout {
+            alignment: center;
+            spacing: PlentyTheme.gap-large;
+            for k[i] in root.shortcuts: VerticalLayout {
+                // three at most (the Standard): the rest belong in the page's ⋮
+                if i < 3: VerticalLayout {
+                    spacing: 4px;
+                    accessible-role: button;
+                    accessible-label: k.label;
+                    accessible-action-default => { root.shortcut(i); }
+                    HorizontalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 48px;
+                            height: 48px;
+                            border-radius: self.width / 2;
+                            background: i == 0 ? (sta.pressed ? PlentyTheme.accent.darker(0.2) : PlentyTheme.accent) : (sta.pressed ? PlentyTheme.card.mix(PlentyTheme.text, 0.8) : PlentyTheme.card);
+                            border-width: i == 0 ? 0px : 1px;
+                            border-color: PlentyTheme.text.with-alpha(0.15);
+                            accessible-role: none;
+                            Image { source: k.icon; colorize: i == 0 ? PlentyTheme.on-accent : PlentyTheme.text; width: PlentyTheme.icon; height: PlentyTheme.icon; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+                            sta := TouchArea { clicked => { root.shortcut(i); } }
+                        }
+                    }
+                    Text { text: k.label; color: PlentyTheme.text; font-size: 0.929rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }
+                }
+            }
         }
     }
 }
@@ -514,8 +616,9 @@ export component CallBar inherits Rectangle {
 // and its letters small under it. Hold calls held(digit) (1 voicemail, 0 for +, 2 to 9 speed dial: the app decides),
 // and the tap that ends a hold doesn't also press.
 export component DialKey inherits Rectangle {
-    // the one size of every round key (the dial keys, the in-call keys, Silence and Reply), growing with the text size
-    property <length> key-size: max(64px, 4.6rem);
+    // the one size of every round key (the dial keys, the in-call keys, Silence and Reply): 64px at every text size, so
+    // everything fits on a small phone (Plenty Core 0.34.1; Talk's approved in-call keypad, part 2)
+    property <length> key-size: 64px;
     in property <string> digit;
     in property <string> letters;
     in property <string> spoken;
@@ -575,8 +678,9 @@ export component DialKeys inherits VerticalLayout {
 // the app is the card's back arrow. Every colour is the theme's; End call and Decline are its hang-up colour. A word
 // left empty leaves its key out (no Silence on a call that's waiting, say).
 export component CallScreen inherits Rectangle {
-    // the one size of every round key (the dial keys, the in-call keys, Silence and Reply), growing with the text size
-    property <length> key-size: max(64px, 4.6rem);
+    // the one size of every round key (the dial keys, the in-call keys, Silence and Reply): 64px at every text size, so
+    // everything fits on a small phone (Plenty Core 0.34.1; Talk's approved in-call keypad, part 2)
+    property <length> key-size: 64px;
     // who's calling
     in property <color> colour: PlentyTheme.bar;
     in property <color> ink: PlentyTheme.on-bar;

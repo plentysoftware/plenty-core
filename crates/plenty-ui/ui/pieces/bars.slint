@@ -283,8 +283,8 @@ export component TopBar inherits Rectangle {
     in property <string> showing-word: "showing";
     callback dot-chosen(int);
     // the screen's actions (Plenty Core 0.34.0, plan 2.2), drawn after the title in the family order (search,
-    // refresh, filter, sort, own, ⋮, Settings), and the ⋮ menu's items (none: no ⋮), which opens anchored to the ⋮
-    // (plan 2.1). action(id) for a tap: the action's id, or "more:<i>" for the ⋮'s row i. Icons put in as children
+    // refresh, filter, sort, own, ⋮, Settings), and the ⋮ menu's items (none: no ⋮), which opens the one centred menu
+    // (Plenty Core 0.34.1, the Standard 4.7.0 §6.6; it hung from the ⋮ before). action(id) for a tap: the action's id, or "more:<i>" for the ⋮'s row i. Icons put in as children
     // (0.33.0's way) still show, before the actions, for one more release (marked old; the lint counts them).
     in property <[TopAction]> actions;
     in property <[MenuItem]> more;
@@ -298,6 +298,17 @@ export component TopBar inherits Rectangle {
             if (PlentyMenuHost.answer >= 0) { root.action("more:" + PlentyMenuHost.answer); }
         }
     }
+    // a button that opens a person shows that person's picture (Plenty Core 0.34.1; Declan's look-book answer 7, the
+    // Standard 4.7.0 §0b point 9): a 32px picture (their photo, or their initial on their colour) in a 48px button,
+    // in the app's-own slot, after the app's own actions and before ⋮. Shown when picture-label isn't "";
+    // action(picture-id) on a tap
+    in property <string> picture-label;
+    in property <string> picture-id: "picture";
+    in property <image> picture;
+    in property <bool> has-picture;
+    in property <string> picture-initial;
+    in property <color> picture-colour: #8D99AE;
+    in property <color> picture-ink: #000000;
     // this screen is working on something of its own (Plenty Core 0.34.0, plan 2.5): the loading bar shows along the
     // bar's bottom edge, as it does for the whole app while PlentyBusy.count > 0
     in property <bool> busy;
@@ -309,7 +320,8 @@ export component TopBar inherits Rectangle {
     border-bottom-left-radius: PlentyTheme.bar-corner;
     border-bottom-right-radius: PlentyTheme.bar-corner;
     VerticalLayout {
-        padding-top: PlentyTheme.inset-top;
+        // under a call band (Plenty Core 0.34.1), the band has the status bar's room already
+        padding-top: PlentyTheme.call-band ? 0px : PlentyTheme.inset-top;
         // 8px under the last line as before: 3px, the loading bar's 3px (empty when nothing is loading), then 2px
         padding-bottom: 2px;
         HorizontalLayout {
@@ -341,13 +353,36 @@ export component TopBar inherits Rectangle {
                     if a.kind == k: TopBarAction { action: a; clicked => { root.action(a.id); } }
                 }
             }
+            if root.picture-label != "": Rectangle {
+                width: PlentyTheme.touch;
+                height: PlentyTheme.touch;
+                border-radius: self.width / 2;
+                background: pic-ta.pressed ? #ffffff30 : transparent;
+                accessible-role: button;
+                accessible-label: root.picture-label;
+                accessible-action-default => { root.action(root.picture-id); }
+                Rectangle {
+                    width: 32px;
+                    height: 32px;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: self.width / 2;
+                    clip: true;
+                    background: root.has-picture ? transparent : root.picture-colour;
+                    if root.has-picture: Image { source: root.picture; width: parent.width; height: parent.height; image-fit: cover; accessible-role: none; }
+                    if !root.has-picture: Text { text: root.picture-initial; color: root.picture-ink; font-size: 15px; font-weight: 700; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+                }
+                pic-ta := TouchArea { clicked => { root.action(root.picture-id); } }
+            }
             if root.more.length > 0: TopBarAction {
                 action: { kind: BarKind.more, id: "more", label: root.more-label };
                 clicked => {
-                    PlentyMenuHost.place = MenuPlace.anchored;
+                    PlentyMenuHost.place = MenuPlace.centred;
                     PlentyMenuHost.title = "";
                     PlentyMenuHost.items = root.more;
                     PlentyMenuHost.groups = [];
+                    PlentyMenuHost.icons = [];
+                    PlentyMenuHost.pick = false;
                     PlentyMenuHost.anchor-x = self.absolute-position.x + self.width / 2;
                     PlentyMenuHost.anchor-y = self.absolute-position.y + self.height / 2;
                     root.more-open = true;

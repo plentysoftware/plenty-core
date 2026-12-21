@@ -2,7 +2,7 @@
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
 import { ScrollView } from "std-widgets.slint";
 import { PlentyTheme, MenuItem, GroupedItem, MenuPlace } from "theme.slint";
-import { IconButton, SwitchRow, Chip, Button } from "basics.slint";
+import { IconButton, SwitchRow, Chip, Button, ChoiceCircle } from "basics.slint";
 import { TopBar, MoreChip } from "bars.slint";
 import { Dialog, Backdrop } from "feedback.slint";
 
@@ -84,87 +84,96 @@ export component ShareSheet inherits Dialog {
     }
 }
 
-// One row of a menu: its name, a line under it, a tick, red for the dangerous one; as tall as its words need.
+// One row of a menu: an icon before the name (optional), its name, a line under it, red for the dangerous one; as tall
+// as its words need. In a pick-one list (`pick`) the choice circle comes first, filled on the ticked row (Plenty Core
+// 0.34.1, look-book answer 10: the circle, not a tick); a ticked row in a menu of actions shows the filled circle too.
 component MenuRow inherits Rectangle {
     in property <string> title;
     in property <string> line;
     in property <bool> ticked;
     in property <bool> danger;
+    in property <bool> pick;
+    in property <image> icon;
+    in property <bool> has-icon;
     callback clicked();
     min-height: max(PlentyTheme.touch, lay.min-height);
+    // the menu is as wide as its longest row wants (Plenty Core 0.34.1)
+    preferred-width: lay.preferred-width;
     background: ta.pressed ? #80808020 : transparent;
     accessible-role: button;
     accessible-label: root.title;
     accessible-description: root.line;
-    accessible-checkable: root.ticked;
+    accessible-checkable: root.pick || root.ticked;
     accessible-checked: root.ticked;
     accessible-action-default => { root.clicked(); }
     lay := HorizontalLayout {
         padding-left: 20px;
-        padding-right: 16px;
+        padding-right: 20px;
         padding-top: 10px;
         padding-bottom: 10px;
         spacing: 12px;
+        if root.pick || root.ticked: VerticalLayout {
+            alignment: center;
+            ChoiceCircle { chosen: root.ticked; }
+        }
+        if root.has-icon: VerticalLayout {
+            alignment: center;
+            Image { source: root.icon; colorize: root.danger ? PlentyTheme.danger : PlentyTheme.text; width: PlentyTheme.icon; height: PlentyTheme.icon; accessible-role: none; }
+        }
         VerticalLayout {
             alignment: center;
             horizontal-stretch: 1;
             Text { text: root.title; color: root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.143rem; wrap: word-wrap; accessible-role: none; }
             if root.line != "": Text { text: root.line; color: PlentyTheme.quiet; font-size: 0.893rem; wrap: word-wrap; accessible-role: none; }
         }
-        if root.ticked: Image { source: @image-url("../icons/check.svg"); colorize: PlentyTheme.text-accent; width: 22px; height: 22px; y: (parent.height - self.height) / 2; accessible-role: none; }
     }
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
-// The one menu (Plenty Core 0.34.0, plan 2.1; Declan: "in the centre of the screen, with a light blur over what's
-// behind … Cancel in the bottom-right corner of the menu and tap-outside to close"). Put it over the screen (it fills
-// its parent) while it's open.
-// - centred (sort, filter, +, Share, add): min(screen − 48px, 360px) wide, as tall as its rows up to 70% of the
-//   screen (then they scroll), in the middle of the screen above the keyboard, the Backdrop behind, Cancel bottom right.
-// - anchored (the top bar's ⋮, a row's own ⋮): the same width, its top-right corner at the button whose centre is
-//   (anchor-x, anchor-y), below it (above it when there's no room), no Cancel, no blur.
-// A tap outside cancels either. Give `items`, or `groups` (Notes' Sort by and Show as, with ticks), not both;
-// picked(i) is the row's place in whichever was given. closed() runs first whichever way it closes (a pick,
-// Cancel, a tap outside), so the app can close it in one place; picked(i) or cancelled() follows. Back is the app's
-// (its depth), as for a dialog. The geometry is plenty_ui::menu's, tested there.
+// The one menu (Plenty Core 0.34.0, plan 2.1; 0.34.1: the Standard 4.7.0 §6.6, "there is no corner or anchored menu").
+// Put it over the screen (it fills its parent) while it's open. Every menu, the ⋮ and a held row's included, opens in
+// the middle of the screen above the keyboard with the Backdrop behind, only as wide as its longest choice (never
+// wider than the screen less 24px each side, nor 360px), as tall as its rows up to 70% of the screen (then they
+// scroll), with Cancel at the bottom right (Declan, 21 Dec: "always just be in the center of the screen, blurred out
+// in the background, the cancel button on the bottom right corner, and then your choices"). `place` and the anchor
+// are kept so apps still compile; they no longer move it. A tap outside cancels it. Give `items`, or `groups` (Sort by
+// and Show as), not both; picked(i) is the row's place in whichever was given. `pick`: a pick-one list (every row
+// with the choice circle); `icons`: an icon before each of `items`' names ([] for none). closed() runs first whichever
+// way it closes (a pick, Cancel, a tap outside), so the app can close it in one place; picked(i) or cancelled()
+// follows. Back is the app's (its depth), as for a dialog. The geometry is plenty_ui::menu's, tested there.
 export component Menu inherits Rectangle {
     in property <MenuPlace> place: MenuPlace.centred;
     in property <string> title;
     in property <[MenuItem]> items;
     in property <[GroupedItem]> groups;
+    in property <[image]> icons;
+    in property <bool> pick;
     in property <length> anchor-x;
     in property <length> anchor-y;
     in property <string> cancel-label: "Cancel";
     callback picked(int);
     callback cancelled();
     callback closed();
-    property <bool> centred: root.place == MenuPlace.centred;
+    property <image> no-icon;
     property <length> top: PlentyTheme.inset-top;
     property <length> bottom: max(PlentyTheme.inset-bottom, PlentyTheme.keyboard);
     property <length> room: max(0px, root.height - root.top - root.bottom);
-    property <length> wide: max(0px, min(root.width - 48px, 360px));
+    property <length> most-wide: max(0px, min(root.width - 48px, 360px));
+    property <length> wide: min(root.most-wide, max(rows.preferred-width, foot.preferred-width));
     property <length> tall: max(0px, min(root.height * 0.7, root.room - 16px));
     property <length> high: min(root.tall, rows.preferred-height + foot.preferred-height);
-    property <bool> fits-below: max(root.top, root.anchor-y + 20px) + root.high <= root.height - root.bottom - 8px;
-    if root.centred: Backdrop {
+    Backdrop {
         x: 0px;
         y: 0px;
         width: root.width;
         height: root.height;
         tapped => { root.closed(); root.cancelled(); }
     }
-    if !root.centred: TouchArea {
-        x: 0px;
-        y: 0px;
-        width: root.width;
-        height: root.height;
-        clicked => { root.closed(); root.cancelled(); }
-    }
     card := Rectangle {
         width: root.wide;
         height: root.high;
-        x: root.centred ? (root.width - root.wide) / 2 : clamp(root.anchor-x + 20px - root.wide, 8px, max(8px, root.width - root.wide - 8px));
-        y: root.centred ? root.top + (root.room - root.high) / 2 : (root.fits-below ? max(root.top, root.anchor-y + 20px) : max(root.top + 8px, root.anchor-y - 20px - root.high));
+        x: (root.width - root.wide) / 2;
+        y: root.top + (root.room - root.high) / 2;
         background: PlentyTheme.card;
         border-radius: 20px * PlentyTheme.corner;
         drop-shadow-blur: 16px;
@@ -190,13 +199,16 @@ export component Menu inherits Rectangle {
                         line: item.line;
                         ticked: item.ticked;
                         danger: item.danger;
+                        pick: root.pick;
+                        icon: i < root.icons.length ? root.icons[i] : root.no-icon;
+                        has-icon: i < root.icons.length;
                         clicked => { root.closed(); root.picked(i); }
                     }
                     for item[i] in root.groups: VerticalLayout {
                         if item.first && i > 0: Rectangle { height: 1px; background: PlentyTheme.quiet; opacity: 0.3; accessible-role: none; }
                         if item.first && item.group != "": HorizontalLayout {
                             padding-left: 20px;
-                            padding-right: 16px;
+                            padding-right: 20px;
                             Text { text: item.group; color: PlentyTheme.quiet; font-size: 0.893rem; font-weight: 700; min-height: 32px; vertical-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; }
                         }
                         MenuRow {
@@ -204,19 +216,20 @@ export component Menu inherits Rectangle {
                             line: item.line;
                             ticked: item.ticked;
                             danger: item.danger;
+                            pick: root.pick;
                             clicked => { root.closed(); root.picked(i); }
                         }
                     }
                 }
             }
-            // Cancel at the bottom right of a centred menu (an anchored one has none: a tap outside is its cancel)
+            // Cancel at the bottom right
             foot := HorizontalLayout {
                 alignment: end;
                 padding-left: 12px;
                 padding-right: 12px;
-                padding-top: root.centred ? 4px : 0px;
-                padding-bottom: root.centred ? 12px : 0px;
-                if root.centred: Button { label: root.cancel-label; clicked => { root.closed(); root.cancelled(); } }
+                padding-top: 4px;
+                padding-bottom: 12px;
+                Button { label: root.cancel-label; clicked => { root.closed(); root.cancelled(); } }
             }
         }
     }

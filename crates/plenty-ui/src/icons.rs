@@ -250,6 +250,13 @@ const ICONS: &[(&str, &[u8])] = &[
     ("queue", include_bytes!("../ui/icons/queue.svg")),
     ("lyrics", include_bytes!("../ui/icons/lyrics.svg")),
     ("speaker", include_bytes!("../ui/icons/speaker.svg")),
+    // where a call's sound goes (Plenty Core 0.34.1; Talk 0.24.0's sound chooser, DB-01): the speaker above is the
+    // loudspeaker Declan approved (it was a screen), then the earpiece, Bluetooth and a wired headset; and Photos (the
+    // + menu in a conversation, DB-06)
+    ("earpiece", include_bytes!("../ui/icons/earpiece.svg")),
+    ("bluetooth", include_bytes!("../ui/icons/bluetooth.svg")),
+    ("headset", include_bytes!("../ui/icons/headset.svg")),
+    ("photos", include_bytes!("../ui/icons/photos.svg")),
     ("up", include_bytes!("../ui/icons/up.svg")),
     ("down", include_bytes!("../ui/icons/down.svg")),
     ("download", include_bytes!("../ui/icons/download.svg")),

@@ -128,6 +128,62 @@ fn tapped(weak: &Weak<SampleWindow>, id: &str) {
                 crate::system::many_reads(&w);
             }
         }
+        // Plenty Core 0.34.1: the quick chooser (where a call's sound goes), made-up routes with one device
+        "sound" => {
+            let Some(w) = weak.upgrade() else { return };
+            let owned = |s: &str| s.to_string();
+            let routes = [
+                owned("earpiece"),
+                owned("speaker"),
+                owned("bluetooth"),
+                owned("headset"),
+            ];
+            let devices = [("00:11".to_string(), "Kitchen speaker".to_string())];
+            let rows = plenty_ui::people::sound_choices(&routes, &devices, "speaker", "");
+            let icons = rows
+                .iter()
+                .map(|r| {
+                    plenty_ui::icons::svg(r.icon)
+                        .and_then(|b| slint::Image::load_from_svg_data(b).ok())
+                        .unwrap_or_default()
+                })
+                .collect();
+            let items = rows
+                .iter()
+                .map(|r| MenuItem {
+                    title: r.title.as_str().into(),
+                    line: r.line.as_str().into(),
+                    ticked: r.chosen,
+                    danger: false,
+                })
+                .collect();
+            let back = weak.clone();
+            let title = plenty_ui::people::sound_title();
+            crate::open_quick(&w, title, items, icons, move |picked| match picked {
+                Some(i) => say(&back, &format!("Sound: row {i}")),
+                None => say(&back, "Sound: cancelled"),
+            });
+        }
+        // Plenty Core 0.34.1: a held row's menu, titled with its name
+        "hold" => {
+            let Some(w) = weak.upgrade() else { return };
+            let item = |title: &str, danger: bool| MenuItem {
+                title: title.into(),
+                line: "".into(),
+                ticked: false,
+                danger,
+            };
+            let items = vec![
+                item("Pin", false),
+                item("Copy number", false),
+                item("Delete", true),
+            ];
+            let back = weak.clone();
+            crate::open_hold(&w, "Jess Lee", items, move |picked| match picked {
+                Some(i) => say(&back, &format!("Hold: row {i}")),
+                None => say(&back, "Hold: cancelled"),
+            });
+        }
         "blur_on" | "blur_off" => {
             if let Some(w) = weak.upgrade() {
                 crate::set_blur(&w, id == "blur_on");

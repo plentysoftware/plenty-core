@@ -395,3 +395,50 @@ export component SectionTitle inherits Text {
     wrap: word-wrap;
     accessible-role: AccessibleRole.text;
 }
+
+// The one choice circle (Plenty Core 0.34.1; Declan's look-book answer 10, look B, "everywhere in the family"; the
+// Standard 4.7.0 §5.10): a grey ring that fills with the accent, with a small dot in the accent's words colour, when
+// chosen. 24px in a row, a dialog or a menu; 28px on a setup card (RadioCard). Only the look: the row it's in says
+// what it is and whether it's chosen.
+export component ChoiceCircle inherits Rectangle {
+    in property <bool> chosen;
+    in property <length> size: 24px;
+    width: root.size;
+    height: root.size;
+    border-radius: root.size / 2;
+    border-width: root.chosen ? 0px : 2px;
+    border-color: PlentyTheme.quiet;
+    background: root.chosen ? PlentyTheme.accent : transparent;
+    accessible-role: none;
+    if root.chosen: Rectangle {
+        width: root.size * 0.38;
+        height: self.width;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: self.width / 2;
+        background: PlentyTheme.on-accent;
+    }
+}
+
+// How many are new (Plenty Core 0.34.1; Declan's look-book answer 8, the Standard 4.7.0 §5.10): an accent badge 20px
+// high with the count in 12px bold, at least as wide as it is high. Under a row's time while it's unread. Only the
+// look: the row says the count in its spoken words.
+export component CountBadge inherits Rectangle {
+    in property <string> count;
+    height: 20px;
+    width: max(20px, words.preferred-width + 12px);
+    border-radius: 10px;
+    background: PlentyTheme.accent;
+    accessible-role: none;
+    words := Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.count;
+        color: PlentyTheme.on-accent;
+        font-size: 12px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}

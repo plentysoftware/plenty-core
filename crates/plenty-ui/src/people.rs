@@ -6,6 +6,140 @@
 /// theme, with white on it at 4.5:1 or more (`ink`). No piece types its own red.
 pub const HANG_UP: u32 = 0xC62828;
 
+/// The call bar's green (Plenty Core 0.34.1; Declan's look-book answer 14 and Talk's DB-02): the band's colour while
+/// the person hasn't chosen their own accent, in every app, Phone and Contacts (whose own accent is yellow) included.
+pub const CALL_GREEN: u32 = 0x17A35B;
+
+/// The call bar's colour while the call is muted (Talk's DB-07): the family palette's Orange (Make it yours' list).
+pub const CALL_MUTED: u32 = 0xF2994A;
+
+/// The call bar's colour (`PlentyTheme.call`, set by the theme glue): the accent the person chose in Make it yours,
+/// or [`CALL_GREEN`] when they haven't chosen one.
+///
+/// ```
+/// use plenty_ui::people::{call_colour, CALL_GREEN};
+/// assert_eq!(call_colour(None), CALL_GREEN);
+/// assert_eq!(call_colour(Some(0xFF2E86DE)), 0x2E86DE);
+/// ```
+pub fn call_colour(chosen_accent: Option<u32>) -> u32 {
+    chosen_accent.map(|a| a & 0xFF_FFFF).unwrap_or(CALL_GREEN)
+}
+
+/// One row of the sound chooser (Plenty Core 0.34.1; Talk's DB-01): where the call's sound can go.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SoundChoice {
+    /// What to hand `plenty_shell::telecom::route`: `earpiece`, `speaker`, `headset`, `bluetooth`, or
+    /// `bluetooth:<address>` for one Bluetooth device.
+    pub route: String,
+    /// The Core icon's name (`plenty_ui::icons::svg`).
+    pub icon: &'static str,
+    /// The row's name ("Phone", "Speaker", "Bluetooth", "Wired headset").
+    pub title: String,
+    /// The line under it: a Bluetooth device's own name ("" for none).
+    pub line: String,
+    /// Where the sound goes now.
+    pub chosen: bool,
+}
+
+/// The sound chooser's rows, in the family order: Phone (the earpiece) and Speaker; then Bluetooth, one row per
+/// connected device with its own name under it, only while one is connected; then Wired headset, only while one is
+/// plugged in. Only the routes the phone offers now (`routes`, as the in-call service gives them) are listed.
+/// `devices` are the connected Bluetooth devices as (address, name); `route_now` and `device_now` say where the sound
+/// goes now.
+///
+/// ```
+/// use plenty_ui::people::sound_choices;
+/// let routes = ["earpiece".to_string(), "speaker".into(), "bluetooth".into()];
+/// let devices = [("AA:BB".to_string(), "Kitchen speaker".to_string())];
+/// let rows = sound_choices(&routes, &devices, "bluetooth", "AA:BB");
+/// let names: Vec<_> = rows.iter().map(|r| r.title.as_str()).collect();
+/// assert_eq!(names, ["Phone", "Speaker", "Bluetooth"]);
+/// assert_eq!(rows[2].line, "Kitchen speaker");
+/// assert_eq!(rows[2].route, "bluetooth:AA:BB");
+/// assert!(rows[2].chosen && !rows[0].chosen);
+/// ```
+pub fn sound_choices(
+    routes: &[String],
+    devices: &[(String, String)],
+    route_now: &str,
+    device_now: &str,
+) -> Vec<SoundChoice> {
+    let has = |r: &str| routes.iter().any(|x| x == r);
+    let word = |k: &str| crate::words::word(k).to_string();
+    let mut out = Vec::new();
+    if has("earpiece") {
+        out.push(SoundChoice {
+            route: "earpiece".into(),
+            icon: "earpiece",
+            title: word("plenty_core_sound_phone"),
+            line: String::new(),
+            chosen: route_now == "earpiece",
+        });
+    }
+    if has("speaker") {
+        out.push(SoundChoice {
+            route: "speaker".into(),
+            icon: "speaker",
+            title: word("plenty_core_sound_speaker"),
+            line: String::new(),
+            chosen: route_now == "speaker",
+        });
+    }
+    if has("bluetooth") {
+        if devices.is_empty() {
+            out.push(SoundChoice {
+                route: "bluetooth".into(),
+                icon: "bluetooth",
+                title: word("plenty_core_sound_bluetooth"),
+                line: String::new(),
+                chosen: route_now == "bluetooth",
+            });
+        }
+        for (address, name) in devices {
+            // with one device, it's the one in use; with more, the one Android says is active
+            let active = devices.len() == 1 || device_now == address.as_str();
+            out.push(SoundChoice {
+                route: format!("bluetooth:{address}"),
+                icon: "bluetooth",
+                title: word("plenty_core_sound_bluetooth"),
+                line: name.clone(),
+                chosen: route_now == "bluetooth" && active,
+            });
+        }
+    }
+    if has("headset") {
+        out.push(SoundChoice {
+            route: "headset".into(),
+            icon: "headset",
+            title: word("plenty_core_sound_headset"),
+            line: String::new(),
+            chosen: route_now == "headset",
+        });
+    }
+    out
+}
+
+/// Whether the call's sound is away from the earpiece (the Speaker key is drawn on, in the accent: Talk's part 2
+/// decision 2).
+///
+/// ```
+/// assert!(!plenty_ui::people::sound_away("earpiece"));
+/// assert!(plenty_ui::people::sound_away("bluetooth"));
+/// ```
+pub fn sound_away(route_now: &str) -> bool {
+    !route_now.is_empty() && route_now != "earpiece"
+}
+
+/// The sound chooser's title ("Where the sound goes").
+pub fn sound_title() -> &'static str {
+    crate::words::word("plenty_core_sound_title")
+}
+
+/// What a waiting call's screen says once its ringing is silenced ("Ringing silenced"; Talk's part 2 decision 4).
+pub fn ringing_silenced() -> &'static str {
+    crate::words::word("plenty_core_ringing_silenced")
+}
+
 /// What a screen reader says for `PeopleRow`'s ✱ (its `mark-label`): an emergency contact, from the words table.
 ///
 /// ```
@@ -126,6 +260,50 @@ mod tests {
             let (hi, lo) = if a > b { (a, b) } else { (b, a) };
             assert!((hi + 0.05) / (lo + 0.05) >= 4.5, "{c:06X}");
         }
+    }
+
+    #[test]
+    fn the_call_bar_reads_in_green_and_orange() {
+        for c in [CALL_GREEN, CALL_MUTED] {
+            let i = ink(c);
+            let (a, b) = (lum(c), lum(i));
+            let (hi, lo) = if a > b { (a, b) } else { (b, a) };
+            assert!((hi + 0.05) / (lo + 0.05) >= 4.5, "{c:06X}");
+        }
+    }
+
+    #[test]
+    fn the_sound_chooser_lists_only_what_is_there() {
+        let r = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        // just the phone: Phone and Speaker
+        let rows = sound_choices(&r(&["earpiece", "speaker"]), &[], "earpiece", "");
+        assert_eq!(rows.len(), 2);
+        assert!(rows[0].chosen && rows[0].icon == "earpiece");
+        // a headset plugged in: Android offers no earpiece
+        let rows = sound_choices(&r(&["speaker", "headset"]), &[], "headset", "");
+        assert_eq!(
+            rows.iter().map(|x| x.route.as_str()).collect::<Vec<_>>(),
+            ["speaker", "headset"]
+        );
+        assert!(rows[1].chosen);
+        // two Bluetooth devices: one row each, the active one chosen
+        let devices = [
+            ("A".to_string(), "Car".to_string()),
+            ("B".to_string(), "Earbuds".to_string()),
+        ];
+        let routes = r(&["earpiece", "speaker", "bluetooth"]);
+        let rows = sound_choices(&routes, &devices, "bluetooth", "B");
+        assert_eq!(rows.len(), 4);
+        assert!(!rows[2].chosen && rows[3].chosen);
+        assert_eq!(rows[3].line, "Earbuds");
+        // every row's icon is one of Core's
+        for x in &rows {
+            assert!(crate::icons::svg(x.icon).is_some(), "{}", x.icon);
+            let key = format!("plenty_core_sound_{}", x.icon.replace("earpiece", "phone"));
+            assert!(crate::words::has(&key), "{key}");
+        }
+        assert!(crate::words::has("plenty_core_sound_title"));
+        assert!(crate::words::has("plenty_core_ringing_silenced"));
     }
 
     #[test]

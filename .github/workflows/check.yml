@@ -17,19 +17,29 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
       - run: cargo fmt --all -- --check
       - name: The family list (crates/plenty-model/family.toml) and what's made from it agree
+        if: ${{ !cancelled() }}
         run: python3 tools/family.py --check
       - name: The README names every crate and the family's app count, and CHANGES.md starts at the workspace version
+        if: ${{ !cancelled() }}
         run: python3 tools/docs_check.py
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
+      - if: ${{ !cancelled() }}
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - if: ${{ !cancelled() }}
+        run: cargo test --workspace
       # plenty-audio's MP3 (LAME, C) and plenty-transcribe's model download
-      - run: cargo clippy -p plenty-audio --all-targets --all-features -- -D warnings
-      - run: cargo test -p plenty-audio --all-features
-      - run: cargo clippy -p plenty-pdf --all-targets --features pages -- -D warnings
-      - run: cargo test -p plenty-pdf --features pages
+      - if: ${{ !cancelled() }}
+        run: cargo clippy -p plenty-audio --all-targets --all-features -- -D warnings
+      - if: ${{ !cancelled() }}
+        run: cargo test -p plenty-audio --all-features
+      - if: ${{ !cancelled() }}
+        run: cargo clippy -p plenty-pdf --all-targets --features pages -- -D warnings
+      - if: ${{ !cancelled() }}
+        run: cargo test -p plenty-pdf --features pages
       # plenty-ocr's scanner hook (plenty-ui) and its reading of the made-up receipts with the pinned models
-      - run: cargo clippy -p plenty-ocr --all-targets --features scan -- -D warnings
+      - if: ${{ !cancelled() }}
+        run: cargo clippy -p plenty-ocr --all-targets --features scan -- -D warnings
       - name: The text reader on made-up receipts, with its pinned models
+        if: ${{ !cancelled() }}
         run: |
           tools/ocr-models.sh "$RUNNER_TEMP/ocr-models"
           PLENTY_OCR_MODELS="$RUNNER_TEMP/ocr-models" cargo test -p plenty-ocr
@@ -69,6 +79,7 @@ jobs:
           rustup target add aarch64-linux-android armv7-linux-androideabi
           cargo install cargo-ndk --locked
       - name: The shell, plenty-audio (with LAME) and plenty-transcribe (with whisper.cpp) for Android
+        if: ${{ !cancelled() }}
         env:
           GGML_NATIVE: "OFF"
         run: |
@@ -77,8 +88,10 @@ jobs:
             -p plenty-shell -p plenty-audio -p plenty-transcribe \
             --features plenty-audio/mp3,plenty-transcribe/whisper -- -D warnings
       - name: Slint from its one pinned source (tools/slint.sh, with the private keyboard)
+        if: ${{ !cancelled() }}
         run: tools/slint.sh
       - name: The sample app for Android (its Voice Recorder pieces screen with whisper.cpp and LAME)
+        if: ${{ !cancelled() }}
         working-directory: samples/plenty-sample
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null

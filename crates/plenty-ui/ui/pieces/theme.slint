@@ -20,6 +20,17 @@ export global PlentyTheme {
     in-out property <color> hang-up: #C62828;
     in-out property <color> on-hang-up: #FFFFFF;
     in-out property <color> shadow: #0000004D;
+    // the call bar (Plenty Core 0.34.1; Declan, look-book answer 14 and Talk's DB-02 and DB-07): the accent the person
+    // chose, or green when they haven't (green even in Phone and Contacts, whose own accent is yellow), and orange
+    // while the call is muted; `on-call` and `on-call-muted` are the words and icons on them (set from Rust:
+    // plenty_ui::people::call_colour, CALL_MUTED)
+    in-out property <color> call: #17A35B;
+    in-out property <color> on-call: #000000;
+    in-out property <color> call-muted: #F2994A;
+    in-out property <color> on-call-muted: #000000;
+    // a call bar is drawn as a band at the very top of the screen, above the top bar (the app sets it while its
+    // CallBar shows): the band takes the status bar's room, so the top bar under it doesn't pad for it again
+    in-out property <bool> call-band;
     // corner factor: 0 square .. 1.4 extra
     in-out property <float> corner: 1;
     // space factor: 0.75 compact, 1 normal, 1.3 roomy
@@ -38,10 +49,11 @@ export global PlentyTheme {
     out property <length> card-corner: 20px * corner;
     out property <length> gap: 12px * space;
     // the spacing scale (Plenty Core 0.34.0, plan 2.3): every gap in Core and the apps is one of these, never a
-    // number typed by hand. gap-small between rows and cards that belong together, gap between cards, gap-large
+    // number typed by hand (the small gap is 8, Declan's look-book answer 6, Plenty Core 0.34.1; it was 6). gap-small
+    // between rows and cards that belong together, gap between cards, gap-large
     // between groups; page-pad round a page's content; icon and icon-box an icon and the box it's centred in; foot
     // the room under a list's last row, so the round + (MainAction, 64px, 16px from the edge) never covers it
-    out property <length> gap-small: 6px * space;
+    out property <length> gap-small: 8px * space;
     out property <length> gap-large: 20px * space;
     out property <length> page-pad: 16px;
     out property <length> icon: 24px;
@@ -93,9 +105,9 @@ export struct MenuItem { title: string, line: string, ticked: bool, danger: bool
 // A row of a menu in groups (Notes' Sort by and Show as): a group's label above its first row ("" for none).
 export struct GroupedItem { group: string, first: bool, title: string, line: string, ticked: bool, danger: bool }
 
-// Where a menu opens (Plenty Core 0.34.0, plan 2.1; Declan: "in the centre of the screen, with a light blur over
-// what's behind", and "top-right only when the thing tapped is up there"): sort, filter, +, Share and add menus
-// centred; only the top bar's ⋮ and a row's own ⋮ anchored to the button tapped.
+// Where a menu opens. Since Plenty Core 0.34.1 every menu is the one centred menu (the Standard 4.7.0 §6.6; Declan,
+// 21 Dec: "it should always just be in the center of the screen, blurred out in the background, the cancel button on
+// the bottom right corner"): `anchored` is kept as a name so apps still compile, and opens centred too.
 export enum MenuPlace { centred, anchored }
 
 // The backdrop behind a centred menu, a dialog and the share sheet: a light blur of what's behind with a 20% dark
@@ -114,6 +126,11 @@ export global PlentyMenuHost {
     in-out property <string> title;
     in-out property <[MenuItem]> items;
     in-out property <[GroupedItem]> groups;
+    // an icon before each row's name, by row (Plenty Core 0.34.1: the quick chooser, Talk's sound chooser); [] for none
+    in-out property <[image]> icons;
+    // a pick-one list: every row shows the choice circle, filled on the ticked one (sort, filter, a setting's value,
+    // the quick chooser); a menu of actions shows none
+    in-out property <bool> pick;
     in-out property <length> anchor-x;
     in-out property <length> anchor-y;
     in-out property <string> cancel-label: "Cancel";

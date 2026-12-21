@@ -2,7 +2,7 @@
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
 import { ScrollView } from "std-widgets.slint";
 import { PlentyTheme, PlentyBusy, PlentyBackdrop } from "theme.slint";
-import { IconButton, Card, Row, Button, MainAction, Chip, SectionTitle, Spinner } from "basics.slint";
+import { IconButton, Card, Row, Button, MainAction, Chip, SectionTitle, Spinner, ChoiceCircle } from "basics.slint";
 
 // App lock (the Kotlin apps: Fossify's lock screen): the whole screen, over everything. A title (red when it's wrong),
 // then a PIN pad (1 to 9, C, 0, ✓), a pattern on three by three dots drawn with a finger, or the fingerprint (Android's
@@ -218,7 +218,8 @@ export component Dialog inherits Rectangle {
     }
 }
 
-// A choice in a dialog (one of several): spoken as a radio button with its state.
+// A choice in a dialog (one of several): spoken as a radio button with its state, drawn with the one choice circle
+// (Plenty Core 0.34.1; it was a thin accent ring).
 export component Choice inherits Rectangle {
     in property <string> label;
     in property <bool> chosen;
@@ -231,14 +232,9 @@ export component Choice inherits Rectangle {
     accessible-action-default => { clicked(); }
     HorizontalLayout {
         spacing: 12px;
-        Rectangle {
-            width: 24px;
-            height: 24px;
-            y: (parent.height - self.height) / 2;
-            border-radius: 12px;
-            border-width: 2px;
-            border-color: PlentyTheme.text-accent;
-            if root.chosen: Rectangle { width: 12px; height: 12px; border-radius: 6px; background: PlentyTheme.text-accent; }
+        VerticalLayout {
+            alignment: center;
+            ChoiceCircle { chosen: root.chosen; }
         }
         Text { text: root.label; color: PlentyTheme.text; font-size: 1.214rem; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: none; }
     }

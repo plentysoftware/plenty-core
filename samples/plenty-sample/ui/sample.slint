@@ -5,7 +5,7 @@ import { ScrollView } from "std-widgets.slint";
 // Plenty Calendar's pieces (branch calendar-core), compiled here so a mistake in them shows in Check
 import { MonthGrid, TimeGrid, YearGrid, EventCard, ActionBar, CalDay, CalChip, CalHead, CalBlock, CalAllDay, CalMonth, CalEvent } from "@plenty/calendar.slint";
 // Plenty Talk's people and call pieces (branch talk-core), compiled here for the same reason
-import { Person, GroupChips, PinnedPeople, PinnedPerson, LetterStrip, RoundCallButton, CallGrid, CallKey, CallCard, CallBar, DialKey, DialKeys, PeopleRow, CallScreen } from "@plenty/people.slint";
+import { Person, GroupChips, PinnedPeople, PinnedPerson, LetterStrip, RoundCallButton, CallGrid, CallKey, CallCard, CallBar, DialKey, DialKeys, PeopleRow, CallScreen, HeaderCard, HeaderShortcut } from "@plenty/people.slint";
 export { PlentyTheme, PlentyBusy, PlentyMenuHost, PlentyBackdrop, MenuItem, MenuPlace, PlentyJoin, HelpItem, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile, ReceiptTileData, MdBlock, GroupedItem, QuickRowData }
 
 export struct Thing { name: string, line: string }
@@ -49,6 +49,9 @@ export component SampleWindow inherits PlentyWindow {
     in property <[Thing]> things;
     in-out property <int> tab;
     in-out property <int> screen; // 0 main, 1 settings
+    // the call band (Plenty Core 0.34.1) is at the top of People and calls, so the top bar under it doesn't pad for
+    // the status bar there
+    changed screen => { PlentyTheme.call-band = root.screen == 46; }
     in-out property <int> chip;
     in-out property <int> dialog; // 0 none, 1 theme, 2 add
     in-out property <int> theme-choice;
@@ -1095,18 +1098,39 @@ export component SampleWindow inherits PlentyWindow {
     if root.screen == 46: Rectangle {
         background: PlentyTheme.page;
         VerticalLayout {
-            TopBar { title: "People and calls"; back: true; go-back => { root.screen = 1; root.take-back-focus(); } }
+            // Plenty Core 0.34.1: the call bar is a band at the very top, above the top bar (green; orange while muted);
+            // Speaker opens the quick chooser
             CallBar {
                 title: "Alexandra Konstantinopoulou-Whitfield"; time: "4:07"; muted: root.pc-muted; speaker: root.pc-speaker;
+                initial: "A"; colour: #7C3AED; ink: #FFFFFF;
                 mute-label: "Mute"; speaker-label: "Speaker"; end-label: "End call"; open-spoken: "Alexandra, 4:07. Open the call";
                 open => { root.pc-ringing = false; root.pc-pad = false; root.screen = 47; }
                 mute => { root.pc-muted = !root.pc-muted; }
-                speaker-pressed => { root.pc-speaker = !root.pc-speaker; }
+                speaker-pressed => { root.c4-tapped("sound"); }
                 end => { root.c4-said = "Ended (not really)"; }
+            }
+            // the picture button (a person's picture before ⋮) and the ⋮, which opens the one centred menu
+            TopBar {
+                title: "People and calls"; back: true; go-back => { root.screen = 1; root.take-back-focus(); }
+                picture-label: "Jess Lee"; picture-initial: "J"; picture-colour: #E8735A; picture-ink: #000000;
+                more: [{ title: "Copy number" }, { title: "Block" }, { title: "Delete", danger: true }];
+                action(id) => { root.c4-said = "Top bar: " + id; }
             }
             CardList {
                 vertical-stretch: 1;
                 Text { text: root.c4-said; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-live-region: polite; }
+                // the header card on a detail page: a 72px picture, the name, the main detail, three 48px shortcuts
+                HeaderCard {
+                    initial: "J"; colour: #E8735A; ink: #000000;
+                    name: "Jess Lee"; detail: "Mobile · 0412 345 678";
+                    shortcuts: [
+                        { icon: @image-url("../../../crates/plenty-ui/ui/icons/message.svg"), label: "Text" },
+                        { icon: @image-url("../../../crates/plenty-ui/ui/icons/person.svg"), label: "Contact" },
+                        { icon: @image-url("../../../crates/plenty-ui/ui/icons/voicemail.svg"), label: "Voicemail" },
+                    ];
+                    shortcut(i) => { root.c4-said = "Shortcut " + i; }
+                }
+                Button { label: "Hold a row"; clicked => { root.c4-tapped("hold"); } }
                 // no "call" as a word in these: the screens walk never presses anything named call
                 SectionTitle { text: "The call screen"; }
                 Button { label: "Ringing screen"; clicked => { root.pc-ringing = true; root.pc-pad = false; root.screen = 47; } }
@@ -1129,7 +1153,7 @@ export component SampleWindow inherits PlentyWindow {
                 SectionTitle { text: "Messages"; }
                 PeopleRow {
                     initial: "J"; colour: #E8735A; ink: #000000;
-                    title: "Jess Lee"; strong: true; value: "9:41 am"; value-accent: true;
+                    title: "Jess Lee"; strong: true; value: "9:41 am"; value-accent: true; count: "3"; count-spoken: "3 new";
                     line: "Running late, see you at the park in ten minutes or so";
                     tapped => { root.c4-said = "Opened Jess's messages"; }
                 }

@@ -8,6 +8,7 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.bluetooth.BluetoothDevice;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -27,9 +28,12 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The in-call service of the default phone app (Plenty Talk, Plenty Phone): Android hands every call here. Each
@@ -45,6 +49,9 @@ public class PlentyInCall extends InCallService {
     private static PlentyInCall live;
     private static final Map<Call, String> IDS = new LinkedHashMap<>();
     private static int next = 1;
+    // the calls whose ringing was silenced (Plenty Core 0.34.1; Talk's DB-05: a waiting call's Silence), so the app
+    // can say "Ringing silenced" and keep the screen up; by id, gone with the call
+    private static final Set<String> SILENCED = new HashSet<>();
     private PowerManager.WakeLock ear;
 
     // The app's own call screen is showing (plenty_shell::telecom::call_screen_shown). While it is, and the app is in
@@ -131,7 +138,8 @@ public class PlentyInCall extends InCallService {
         call.unregisterCallback(callback);
         changed();
         synchronized (PlentyInCall.class) {
-            IDS.remove(call);
+            String id = IDS.remove(call);
+            if (id != null) SILENCED.remove(id);
         }
     }
 
@@ -183,7 +191,8 @@ public class PlentyInCall extends InCallService {
                             || (d != null && d.can(Call.Details.CAPABILITY_MERGE_CONFERENCE)))
                         .put("canSwap", d != null && d.can(Call.Details.CAPABILITY_SWAP_CONFERENCE))
                         .put("canHold", d != null && d.can(Call.Details.CAPABILITY_HOLD))
-                        .put("sim", d == null || d.getAccountHandle() == null ? "" : d.getAccountHandle().getId());
+                        .put("sim", d == null || d.getAccountHandle() == null ? "" : d.getAccountHandle().getId())
+                        .put("silenced", silenced(idOf(c)));
                     calls.put(o);
                 }
                 CallAudioState a = s.getCallAudioState();
@@ -195,6 +204,20 @@ public class PlentyInCall extends InCallService {
                     if ((m & CallAudioState.ROUTE_BLUETOOTH) != 0) routes.put("bluetooth");
                     if ((m & CallAudioState.ROUTE_WIRED_HEADSET) != 0) routes.put("headset");
                     root.put("muted", a.isMuted()).put("route", route(a.getRoute())).put("routes", routes);
+                    // the connected Bluetooth devices with their own names, and the one in use (Plenty Core 0.34.1;
+                    // Talk's sound chooser, DB-01). Android 9 and later; a name Android won't give (no Nearby
+                    // devices permission) is left empty, and the row still says Bluetooth
+                    if (Build.VERSION.SDK_INT >= 28) {
+                        JSONArray devices = new JSONArray();
+                        Collection<BluetoothDevice> all = a.getSupportedBluetoothDevices();
+                        if (all != null) {
+                            for (BluetoothDevice b : all) {
+                                devices.put(new JSONObject().put("address", b.getAddress()).put("name", nameOf(b)));
+                            }
+                        }
+                        BluetoothDevice now = a.getActiveBluetoothDevice();
+                        root.put("devices", devices).put("device", now == null ? "" : now.getAddress());
+                    }
                 }
             }
             root.put("calls", calls);
@@ -202,6 +225,20 @@ public class PlentyInCall extends InCallService {
             Log.w(TAG, "the calls couldn't be read: " + e.getClass().getSimpleName());
         }
         return root.toString();
+    }
+
+    private static synchronized boolean silenced(String id) {
+        return SILENCED.contains(id);
+    }
+
+    @SuppressLint("MissingPermission")
+    private static String nameOf(BluetoothDevice b) {
+        try {
+            String n = b.getName();
+            return n == null ? "" : n;
+        } catch (SecurityException e) {
+            return "";
+        }
     }
 
     private static String route(int r) {
@@ -329,10 +366,15 @@ public class PlentyInCall extends InCallService {
             case "keydown": if (key != null && !key.isEmpty()) c.playDtmfTone(key.charAt(0)); return true;
             case "keyup": c.stopDtmfTone(); return true;
             case "silence": {
-                // the ring stops and the call keeps ringing quietly (the default phone app may silence it)
+                // the ring stops and the call keeps ringing quietly (the default phone app may silence it); a waiting
+                // call's tone too. The call is marked, so the screen stays up and says so (Plenty Core 0.34.1)
                 try {
                     android.telecom.TelecomManager tm = s.getSystemService(android.telecom.TelecomManager.class);
                     if (tm != null) tm.silenceRinger();
+                    synchronized (PlentyInCall.class) {
+                        SILENCED.add(idOf(c));
+                    }
+                    main.post(s::changed);
                     return true;
                 } catch (SecurityException e) {
                     return false;
@@ -348,10 +390,24 @@ public class PlentyInCall extends InCallService {
         if (s != null) s.setMuted(on);
     }
 
-    /** Sends the sound to "earpiece", "speaker", "bluetooth" or "headset". */
+    /** Sends the sound to "earpiece", "speaker", "bluetooth", "bluetooth:<address>" (one device) or "headset". */
+    @SuppressLint("MissingPermission")
     public static void route(String to) {
         PlentyInCall s = live;
         if (s == null) return;
+        if (to != null && to.startsWith("bluetooth:") && Build.VERSION.SDK_INT >= 28) {
+            String address = to.substring("bluetooth:".length());
+            CallAudioState a = s.getCallAudioState();
+            if (a != null && a.getSupportedBluetoothDevices() != null) {
+                for (BluetoothDevice b : a.getSupportedBluetoothDevices()) {
+                    if (b.getAddress().equals(address)) {
+                        s.requestBluetoothAudio(b);
+                        return;
+                    }
+                }
+            }
+            to = "bluetooth";
+        }
         int r = "speaker".equals(to) ? CallAudioState.ROUTE_SPEAKER
             : "bluetooth".equals(to) ? CallAudioState.ROUTE_BLUETOOTH
             : "headset".equals(to) ? CallAudioState.ROUTE_WIRED_HEADSET : CallAudioState.ROUTE_EARPIECE;
