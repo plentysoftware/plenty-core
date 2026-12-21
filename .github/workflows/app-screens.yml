@@ -101,6 +101,22 @@ on:
         description: The runner for every job ("" uses the organisation's PLENTY_RUNNER variable, or ubuntu-latest)
         type: string
         default: ''
+      keep-apk-days:
+        description: Days the built APK (screens-apk) stays in the run's downloads (Plenty Core keeps the sample's 7, for the phone trials)
+        type: number
+        default: 2
+      timing:
+        description: 'The speed check (Standard §0b.1; tools/screens-timing.sh): "" leaves it out; otherwise what the app is opened with first to fill it with made-up data (its plenty_open, "seed:1500:2000" in Talk), or "-" for none. A warm first frame over 1 s or a tab switch over 300 ms fails'
+        type: string
+        default: ''
+      timing-ready:
+        description: The app's log line that says the made-up data is in (a pattern)
+        type: string
+        default: 'time: lists filled'
+      timing-tabs:
+        description: The bottom-bar tabs to time, by their words, space separated ("" finds them on the screen)
+        type: string
+        default: ''
 
 jobs:
   prep:
@@ -203,7 +219,7 @@ jobs:
           path: |
             screens*.apk
             build.log
-          retention-days: 2
+          retention-days: ${{ inputs.keep-apk-days }}
       - name: Keep the build log (only when the build failed)
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -236,6 +252,28 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      # the emulator's system image from the Actions cache, one key per image and API level; downloaded (with up to
+      # four tries) only when it isn't cached yet (Talk's Screens lost three jobs on 20 and 21 Dec 2026 to "Premature
+      # EOF" while the emulator runner downloaded it, each loss an hour's re-run)
+      # (the runner's own ANDROID_HOME isn't in the env context, so it's put there first)
+      - name: Where Android's SDK is
+        run: echo "SDK_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        id: image
+        with:
+          path: ${{ env.SDK_HOME }}/system-images/android-${{ inputs.api-level }}/google_apis/x86_64
+          key: system-image-${{ inputs.api-level }}-google_apis-x86_64-v1
+      - name: The emulator's system image (only when it isn't cached yet)
+        if: steps.image.outputs.cache-hit != 'true'
+        env:
+          IMAGE: system-images;android-${{ inputs.api-level }};google_apis;x86_64
+        run: |
+          for i in 1 2 3 4; do
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "$IMAGE" > /dev/null && exit 0
+            echo "try $i of 4 didn't download $IMAGE: again in 30 s"
+            sleep 30
+          done
+          exit 1
       # a clean emulator, booted once and kept as a snapshot (nothing installed): each walk starts from it and never
       # saves over it (-no-snapshot-save), so every walk starts the same
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -313,6 +351,8 @@ jobs:
           path: |
             out/report.md
             out/rows.txt
+            out/top-walked-rows.txt
+            out/seen-rows.txt
             out/walked-rows.txt
             out/exit.txt
             out/build.log
@@ -326,6 +366,94 @@ jobs:
           path: out/shots
           retention-days: 14
           if-no-files-found: warn
+
+  # The speed check (Plenty Standard §0b.1; Talk's own from 0.23.1, Declan's TF-02 and TF-03), when `timing` is set:
+  # each app filled with its made-up data, then its first frame timed cold and coming back after Back, and each
+  # bottom-bar tab switch. The times go to the job's summary; a warm first frame over 1 s or a tab switch over 300 ms
+  # fails. The app logs "time: first frame <ms> ms", "time: back <ms> ms" and "time: tab <ms> ms" once each frame is
+  # drawn (plenty_ui::timing and its timing_glue!).
+  timing:
+    name: timing (${{ matrix.name }})
+    needs: prep
+    if: inputs.timing != '' && !inputs.selftest
+    runs-on: ${{ inputs.runner || vars.PLENTY_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.apps) }}
+    env:
+      EMULATOR_OPTIONS: ${{ inputs.emulator-options }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Plenty Core's tools
+        if: inputs.submodules != ''
+        run: git submodule update --init --depth 1 ${{ inputs.submodules }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: screens-apk
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      # (the runner's own ANDROID_HOME isn't in the env context, so it's put there first)
+      - name: Where Android's SDK is
+        run: echo "SDK_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        id: image
+        with:
+          path: ${{ env.SDK_HOME }}/system-images/android-${{ inputs.api-level }}/google_apis/x86_64
+          key: system-image-${{ inputs.api-level }}-google_apis-x86_64-v1
+      - name: The emulator's system image (only when it isn't cached yet)
+        if: steps.image.outputs.cache-hit != 'true'
+        env:
+          IMAGE: system-images;android-${{ inputs.api-level }};google_apis;x86_64
+        run: |
+          for i in 1 2 3 4; do
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "$IMAGE" > /dev/null && exit 0
+            echo "try $i of 4 didn't download $IMAGE: again in 30 s"
+            sleep 30
+          done
+          exit 1
+      - name: The timing's script
+        env:
+          BEFORE: ${{ inputs.before }}
+        run: |
+          printf '%s\n' "$BEFORE" > "$RUNNER_TEMP/before.sh"
+          cat > "$RUNNER_TEMP/timing.sh" <<'EOF'
+          #!/usr/bin/env bash
+          set -u
+          apk=screens.apk
+          [ -f "screens-$APP.apk" ] && apk="screens-$APP.apk"
+          adb install -r "$apk" || exit 1
+          export ADB=adb VARIANT=normal PLENTY_SCREEN_VARIANT=normal
+          if [ -s "$RUNNER_TEMP/before.sh" ]; then
+            bash "$RUNNER_TEMP/before.sh" || { echo "before the timing: failed"; exit 1; }
+          fi
+          bash "$CORE/tools/screens-timing.sh" "$PKG" || {
+            echo "the app's log:"; adb logcat -d | grep -E " plenty |AndroidRuntime|am_anr" | tail -60
+            adb logcat -d -b crash | tail -40; exit 1; }
+          EOF
+      - name: Time the first frame and the tabs
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        env:
+          APP: ${{ matrix.name }}
+          PKG: ${{ matrix.package }}
+          CORE: ${{ inputs.core }}
+          PLENTY_TIMING_SEED: ${{ inputs.timing }}
+          PLENTY_TIMING_READY: ${{ inputs.timing-ready }}
+          PLENTY_TIMING_TABS: ${{ inputs.timing-tabs }}
+          PLENTY_TIMING_GRANT: ${{ inputs.grant }}
+        with:
+          api-level: ${{ inputs.api-level }}
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-snapshot ${{ env.EMULATOR_OPTIONS }}
+          script: bash "$RUNNER_TEMP/timing.sh"
 
   report:
     needs: [prep, walk]

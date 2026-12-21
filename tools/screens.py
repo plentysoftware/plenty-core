@@ -65,6 +65,22 @@ Since the faster checks (20 Dec 2026: one Screens run took two hours, half of it
   any shard saw was walked by one of them. The self-test runs as one shard.
 - A look at the screen is one adb call (uiautomator's dump straight to adb, not a file on the device read back);
   the walk's steps are the same. The log's last line says how many looks were taken.
+
+Since Plenty Core 0.34.1 (track D; faster checks 6.3 and 6.6, plan 4.2):
+- Coverage on every page: each shard writes <out>/seen-rows.txt (every row seen on each page it walked, "<screen>:
+  Settings › … › row", with "(left: why)" for one left on purpose: the skip list, Back, Search settings, a dialog's
+  or message's button) and <out>/walked-rows.txt (every row it walked, the same form; the top-level ones it walked
+  are in top-walked-rows.txt). A row seen and neither walked nor left for a stated reason is a problem ("seen, never
+  walked"), in screens.py itself and again in screens-merge.py, so nothing two levels deep drops out unseen.
+- A row whose tap did nothing on screen is tapped once more after the list moves up (every walk, not only shards);
+  doing nothing twice is a problem.
+- `on_screen`: a row counts as on screen only when its middle is inside the screen, off Android's status and
+  navigation bars (from `dumpsys window`) and inside every list it scrolls in; otherwise it waits for a scroll, as a
+  row under the bottom bar does (Slint reports a row's whole box even when it's cut off, so taps landed on nothing).
+- `scroll_to_top()` swipes from the middle down, so it works sideways too (from 30% down it began on the top bar).
+- Join (the join link's, and Join Plenty Connect's check) is scrolled to before it's tapped or looked for.
+- The self-test also plants a row that drops out of its page as the walk reaches it (it must be listed as seen,
+  never walked) and a page of rows longer than the screen (Cut-off rows self-test: every row must be walked).
 """
 import os
 import re
@@ -100,8 +116,13 @@ if SELFTEST and SHARD_N != 1:
     sys.exit(2)
 SHARD_ORDER = []
 shard_seen, shard_walked = [], []
-# (page, row) tapped once more after doing nothing, in a shard's walk (explore)
+# (page, row) tapped once more after doing nothing (explore)
 shard_retried = set()
+# coverage on every page (faster checks 6.6): every row seen on a page the walk opened, as "<screen>: Settings › … ›
+# row", with why it was left (None: it's to be walked), and every row walked; written to seen-rows.txt and
+# walked-rows.txt, and a row seen but neither walked nor left for a stated reason is a problem
+rows_seen = {}
+rows_walked = set()
 
 # Never tapped: they would wipe, leave, or send something somewhere (or send the thing out of the list it's in: Price
 # Tracker's Stop watching moved the coffee machine out of Watching, so the walk couldn't open it again, 17 Dec 2026).
@@ -205,6 +226,69 @@ def tappables(root):
     return [(name, n) for _, name, n in sorted(out, key=lambda x: x[0])]
 
 
+# The bars Android draws over the app (the status bar, and the navigation or gesture bar), as boxes, for each size of
+# screen the walk has seen (they move with the variant: a tablet's, a sideways screen's)
+BARS = {}
+
+
+def system_bars(extent):
+    """The status and navigation bars' boxes on a screen `extent` big (from Android's own list of what covers the
+    window, `dumpsys window`); when Android doesn't say, the usual sizes: 24 dp at the top, 48 dp at the bottom."""
+    if extent in BARS:
+        return BARS[extent]
+    found = {}
+    frame = r"type=(statusBars|navigationBars) frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\] visible=true"
+    for kind, a, b, c, d in re.findall(frame, shell("dumpsys window")):
+        box = (int(a), int(b), int(c), int(d))
+        if box[2] > box[0] and box[3] > box[1] and box[2] <= extent[2] and box[3] <= extent[3]:
+            found.setdefault(kind, {}).setdefault(box, 0)
+            found[kind][box] += 1
+    boxes = [max(seen, key=seen.get) for seen in found.values()]
+    if not boxes:
+        m = re.search(r"(\d+)", shell("wm density").split("Override density:")[-1])
+        dp = int(m.group(1)) / 160 if m else 2.625
+        boxes = [(extent[0], extent[1], extent[2], extent[1] + int(24 * dp)),
+                 (extent[0], extent[3] - int(48 * dp), extent[2], extent[3])]
+    BARS[extent] = boxes
+    return boxes
+
+
+def extent(root):
+    """The screen's box, as the look at it found it (every window's box together); None for an empty look."""
+    boxes = [bounds(m) for m in root.iter("node") if bounds(m)]
+    if not boxes:
+        return None
+    return (min(e[0] for e in boxes), min(e[1] for e in boxes), max(e[2] for e in boxes), max(e[3] for e in boxes))
+
+
+def on_screen(root, n):
+    """Whether a tap on `n`'s middle lands on it (plan 4.2, CORE-09): inside the screen, off Android's status and
+    navigation bars, and inside every list it scrolls in. Slint reports a row's whole box even when its list has
+    scrolled part of it out of sight, so a row cut off at the bottom of a list or of the screen had its tap land below
+    the list, on nothing, and the rows under it were never walked (2 to 13 such taps a screen, 20 Dec 2026). A row
+    that isn't on the screen waits for a scroll, like one under the bottom bar."""
+    b = bounds(n)
+    if not b:
+        return False
+    x, y = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+    whole = extent(root)
+    if not whole:
+        return True
+    if not (whole[0] <= x < whole[2] and whole[1] <= y < whole[3]):
+        return False
+    if any(o[0] <= x < o[2] and o[1] <= y < o[3] for o in system_bars(whole)):
+        return False
+    parent = {c: p for p in root.iter("node") for c in p}
+    up = parent.get(n)
+    while up is not None:
+        if up.get("scrollable") == "true":
+            o = bounds(up)
+            if o and not (o[0] <= x < o[2] and o[1] <= y < o[3]):
+                return False
+        up = parent.get(up)
+    return True
+
+
 def covered(root, n):
     """Whether something drawn later (the bottom bar's tabs, a floating button) sits over the middle of `n`, where a
     tap lands. A row scrolled partly out of its list still reports its whole box (Slint's boxes aren't cut to the
@@ -213,6 +297,9 @@ def covered(root, n):
     b = bounds(n)
     if not b:
         return False
+    if not on_screen(root, n):
+        # cut off by the list or the screen's edge: as good as covered, it waits for a scroll (plan 4.2)
+        return True
     x, y = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
     parent = {c: p for p in root.iter("node") for c in p}
     mine = set(n.iter("node"))
@@ -588,7 +675,9 @@ def screen():
 
 def swipe(up):
     w, h = screen()
-    a, b = (int(h * 0.7), int(h * 0.3)) if up else (int(h * 0.3), int(h * 0.7))
+    # down from the middle: a swipe from 30% down began on the top bar's search box on the sideways screen (1080
+    # high), so the list never moved and every "from the top again" sweep stayed where it was (faster checks 6.3)
+    a, b = (int(h * 0.7), int(h * 0.3)) if up else (int(h * 0.5), int(h * 0.9))
     shell(f"input swipe {w // 2} {a} {w // 2} {b} 250")
 
 
@@ -754,11 +843,17 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
         # the bottom bar's tabs aren't rows of this page (an app whose Settings is a tab: Price Tracker's walk took
         # Watching and Archive for Settings rows and left the app); walk_tabs pictures each tab
         bar = {name for name, _ in tabs(root)} & BAR
+        if title(root) == page:
+            see(mode, path, depth, [name for name, _ in tappables(root) if name not in bar])
         todo = [(name, n) for name, n in tappables(root)
                 if (page, name) not in done and name not in bar and not covered(root, n)]
         # a row waiting under the bottom bar comes before the bar's own tabs: scroll it up first (Settings › Recycle
         # bin was never reached, the walk went to the Watching tab instead)
-        waiting = [n for name, n in tappables(root) if (page, name) not in done and name not in bar and covered(root, n)]
+        # (only rows in the screen's lower half: a row cut off at the top was passed by a scroll, and the sweep from
+        # the top at the page's end takes it)
+        whole = extent(root) or (0, 0, 0, 0)
+        waiting = [n for name, n in tappables(root) if (page, name) not in done and name not in bar and covered(root, n)
+                   and (bounds(n)[1] + bounds(n)[3]) // 2 > (whole[1] + whole[3]) // 2]
         if todo and waiting and deferred < 20:
             mid = lambda m: (bounds(m)[1] + bounds(m)[3]) // 2
             if mid(todo[0][1]) >= min(mid(m) for m in waiting):
@@ -788,6 +883,7 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             continue
         last[0] = name
         walked.append(f"{mode}: {' › '.join(path + [name])}")
+        rows_walked.add(walked[-1])
         print(f"walk: {walked[-1]}", flush=True)
         if name.startswith(JOIN_ROW):
             # the one join flow opens over the page (Plenty Core 0.33.0): pictured, then closed; join_check walks
@@ -854,21 +950,23 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             note(f"{name}: switched {'on' if signature(after) != before else '(no change shown)'}, then back")
             put_back(root, after, name)
             continue
-        if signature(after) == before and SHARD_N > 1 and (page, name) not in shard_retried:
-            # a shard skips the other shards' rows without scrolling, so a row can sit cut off at the list's bottom
-            # where a walk of the whole page had scrolled it up, and Slint still reports its whole box, so the tap
-            # lands below the list (CORE-09; Privacy and security did nothing in shard 1 of normal, small phone and
-            # large text, and sideways Your data › Transfer between devices, 20 Dec 2026): the list up a third, and
-            # the row tapped once more (any page; a walk of one shard is unchanged)
+        if signature(after) == before and (page, name) not in shard_retried:
+            # a row can sit cut off at the list's bottom where Slint still reports its whole box, so the tap lands
+            # below the list (CORE-09; Privacy and security did nothing in shard 1 of normal, small phone and large
+            # text, and sideways Your data › Transfer between devices, 20 Dec 2026): the list up a third, and the row
+            # tapped once more. Since Plenty Core 0.34.1 in every walk, and a row that does nothing twice is a problem
+            # (faster checks 6.6: it counts as walked only once it has had its one more try)
             shard_retried.add((page, name))
             done.discard((page, name))
-            walked.pop()
+            rows_walked.discard(walked.pop())
             note(f"({name} did nothing: the list scrolled up, and it's tapped again)")
             scroll()
             scrolls = deferred = 0
             continue
         if signature(after) == before:
-            note(f"{name}: did nothing on screen")
+            note(f"{name}: did nothing on screen, twice")
+            problem(f"{mode}: {' › '.join(path + [name])}: did nothing twice (tapped, then the list moved and tapped "
+                    f"again: nothing changed on screen either time)")
         elif now == page and len(fresh) > 8:
             # a list to choose from (a region, a language): one picture, then closed without choosing
             shot(f"{mode}: {' › '.join(path + [name])} (a list of {len(fresh)})")
@@ -976,10 +1074,12 @@ def join_first(mode):
     joined[0] = True
     shell(f"am start -a android.intent.action.VIEW -d '{JOIN}' {PKG} >/dev/null 2>&1")
     for _ in range(15):
-        here = dict(tappables(dump()))
-        if "Join" in here:
+        # scrolled to first: on the emulator's 320 × 640 screen Connect's join page is longer than the screen, and a
+        # tap where Android said Join was landed on nothing (Connect helper, 21 Dec 2026)
+        row = find_named("Join", tries=8)
+        if row is not None:
             shot(f"{mode}: joining")
-            tap(here["Join"])
+            tap(row)
             time.sleep(4)
             return
         time.sleep(2)
@@ -1008,6 +1108,31 @@ def find_row(start, tries=20):
         if signature(dump()) == before:
             return None
     return None
+
+
+def find_named(name, tries=20):
+    """The button or row called exactly `name`, scrolling down for it till it's wholly on screen; None at the page's
+    end."""
+    for _ in range(tries):
+        root = dump()
+        row = next((n for label_, n in tappables(root) if label_ == name and not covered(root, n)), None)
+        if row is not None:
+            return row
+        before = signature(root)
+        scroll()
+        if signature(dump()) == before:
+            return None
+    return None
+
+
+def on_page(here, name):
+    """Whether the page shows `name`: in `here` (what's on screen), or further down (scrolled to, then back to the
+    top, so the page is as it was)."""
+    if name in here:
+        return True
+    found = find_named(name) is not None
+    scroll_to_top()
+    return found
 
 
 def scanner_error(root):
@@ -1064,7 +1189,7 @@ def join_camera(mode, where):
     shot(f"{mode}: Join Plenty Connect, the camera refused or none")
     if not said:
         problem(f"{mode}: Join Plenty Connect › Scan the QR code with the camera refused (or none) didn't say so")
-    if "Paste" not in here or "Join" not in here:
+    if not on_page(here, "Paste") or not on_page(here, "Join"):
         problem(f"{mode}: Join Plenty Connect › with the camera refused (or none), Paste and Join weren't there")
 
 
@@ -1097,7 +1222,8 @@ def join_check(mode):
         tap(here["No, set it up another way"])
         here = dict(tappables(dump()))
     shot(f"{mode}: Join Plenty Connect")
-    missing = [w for w in ("Scan the QR code", "Paste", "Join") if w not in here]
+    missing = [w for w in ("Scan the QR code", "Paste", "Join") if not on_page(here, w)]
+    here = dict(tappables(dump()))
     if missing:
         problem(f"{mode}: Join Plenty Connect hasn't {', '.join(missing)} (Scan and Paste go together)")
     elif not PHONE:
@@ -1118,7 +1244,7 @@ def tabs(root):
     screen (three to six of them). An action tab (Voice Recorder's Record) isn't checkable, so it's never tapped."""
     _, h = screen()
     low = [(name, n) for name, n in tappables(root)
-           if n.get("checkable") == "true" and bounds(n) and bounds(n)[1] >= h * 0.75]
+           if n.get("checkable") == "true" and bounds(n) and bounds(n)[1] >= h * 0.75 and on_screen(root, n)]
     rows = {}
     for name, n in low:
         rows.setdefault(bounds(n)[3] // 12, []).append((name, n))
@@ -1210,6 +1336,55 @@ def walked_to_the_end(mode, page, done):
         problem(f"{mode}: the walk ended before {page}' last row: never reached {shown}")
 
 
+# why a row seen on a page may be left unwalked: the buttons of a dialog or a message, gone with it (the walk closes a
+# dialog without choosing)
+GONE_WITH_IT = DIALOG_BUTTONS | {"Undo", "Dismiss", "Retry", "Try again"}
+
+
+def owned(name):
+    """Whether this shard walks Settings' top-level row `name`, without noting anything (see shard_owns)."""
+    if name in SHARD_ORDER:
+        return SHARD_ORDER.index(name) % SHARD_N == SHARD_K - 1
+    return SHARD_K == 1
+
+
+def see(mode, path, depth, names):
+    """The rows on a page the walk is walking, noted as seen (each once, with why it's left when it is): on Settings
+    itself only this shard's own rows (the others' are in rows.txt for screens-merge.py)."""
+    for name in names:
+        if depth == 1 and not owned(name):
+            continue
+        line = f"{mode}: {' › '.join(path + [name])}"
+        if line in rows_seen:
+            continue
+        if name in ("Back", "Search settings"):
+            why = name
+        elif skipped(name):
+            why = "the skip list"
+        else:
+            why = None
+        rows_seen[line] = why
+
+
+def unwalked(mode):
+    """The rows seen in this screen's walk and neither walked nor left for a stated reason."""
+    out = []
+    # a row whose words changed while the walk was on its page ("Last backup, 2 minutes ago", then "3 minutes ago")
+    # is the same row: known by its page and its first words
+    by_name = {(w.rsplit(" › ", 1)[0], first_words(w.rsplit(" › ", 1)[-1])) for w in rows_walked}
+    for line, why in rows_seen.items():
+        if not line.startswith(f"{mode}: ") or why is not None or line in rows_walked:
+            continue
+        here, name = line.rsplit(" › ", 1)
+        if first_words(name) and (here, first_words(name)) in by_name:
+            continue
+        if name in GONE_WITH_IT:
+            rows_seen[line] = "a dialog's or message's button, gone with it"
+            continue
+        out.append(line)
+    return out
+
+
 def shard_owns(name):
     """Whether this shard walks Settings' top-level row `name` (PLENTY_SCREENS_SHARD): the k-th of each n in
     SHARD_ORDER, and shard 1 for a row that wasn't there at the start. Every row asked about is noted as seen, and
@@ -1226,8 +1401,11 @@ def shard_owns(name):
 
 
 def write_shard_lists():
+    seen = [line + (f" (left: {why})" if why else "") for line, why in rows_seen.items()]
     for f, rows in (("rows.txt", SHARD_ORDER + [r for r in shard_seen if r not in SHARD_ORDER]),
-                    ("walked-rows.txt", shard_walked)):
+                    ("top-walked-rows.txt", shard_walked),
+                    ("seen-rows.txt", seen),
+                    ("walked-rows.txt", sorted(rows_walked))):
         with open(os.path.join(OUT, f), "w") as fh:
             fh.write("".join(f"{r}\n" for r in rows))
 
@@ -1300,6 +1478,10 @@ def run(mode):
                 break
     if alive():
         walked_to_the_end(mode, page, done)
+    # every row seen on a page the walk opened was walked, or left for a stated reason (faster checks 6.6: a row two
+    # levels deep dropped out with nothing said, large text's Privacy and security › Close open locked notes)
+    for line in unwalked(mode):
+        problem(f"{line}: seen, never walked")
 
 
 ALSO = [a.strip() for a in os.environ.get("PLENTY_SCREENS_ALSO", "").split(",") if a.strip()]
@@ -1443,11 +1625,17 @@ finally:
         restore()
 
 
+# the sample's Cut-off rows self-test page (samples/plenty-sample/src/settings.rs): this many rows, longer than the
+# screen, so one sits cut off at its bottom
+CUT_OFF_ROWS = 16
+
+
 def selftest_passed():
     """PLENTY_SCREENS_SELFTEST=1: the sample's planted problems each listed, the walk brought back after each lost
     place, Recovery self-test's last row and the rest of Settings walked, and no other problem."""
     planted = ("Self-test: open Android's settings and stay away", "Self-test: stay away from this page too",
-               "Recovery self-test: a button with no words")
+               "Recovery self-test: a button with no words",
+               "Recovery self-test › Self-test: a row that drops out: seen, never walked")
     ok = True
     for p in planted:
         if not any(p in x for x in problems):
@@ -1461,6 +1649,13 @@ def selftest_passed():
         ok = False
     if not any(w.endswith("Recovery self-test › Self-test: the row after") for w in walked):
         print("SELFTEST: the walk never reached Recovery self-test's row after the planted one", flush=True)
+        ok = False
+    # every row of the page longer than the screen walked, none by a tap below its list (plan 4.2's proof)
+    cut = [f"Cut-off rows self-test › Cut-off row {i}" for i in range(1, CUT_OFF_ROWS + 1)]
+    never = [c for c in cut if not any(w.endswith(c) for w in walked)]
+    if never:
+        print(f"SELFTEST: {len(never)} of the {CUT_OFF_ROWS} cut-off rows were never walked: {', '.join(never[:4])}",
+              flush=True)
         ok = False
     ok = ok and not others
     print(f"SELFTEST: {'passed' if ok else 'FAILED'}: {len(problems)} problems listed, brought back "

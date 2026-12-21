@@ -316,6 +316,22 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     id: "selftest_away",
                     ..
                 }) => system::stay_away(),
+                #[cfg(feature = "selftest")]
+                Some(Row::Action {
+                    id: "selftest_after",
+                    ..
+                }) => {
+                    settings::drop_row();
+                    show_settings(&w, &st.borrow());
+                    w.set_message("Self-test: the row under this one dropped out".into());
+                }
+                // each says which it is, so two in a row never look the same on screen
+                #[cfg(feature = "selftest")]
+                Some(Row::Action {
+                    id: "selftest_cut_off",
+                    title,
+                    ..
+                }) => w.set_message(format!("{title}: tapped").into()),
                 Some(Row::Action {
                     id: "sample_picker",
                     ..

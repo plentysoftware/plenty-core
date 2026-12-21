@@ -66,6 +66,7 @@ pub mod tags;
 pub mod theme;
 pub mod things;
 pub mod tiles;
+pub mod timing;
 pub mod tools;
 pub mod topbar;
 pub mod transfer;

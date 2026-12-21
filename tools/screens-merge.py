@@ -5,15 +5,20 @@ that between them they walked all of Settings.
 
 Usage: screens-merge.py <shards dir> <n> <report.md out>
 
-<shards dir> holds shard-1 … shard-n, each a shard's out folder: report.md, rows.txt, walked-rows.txt and exit.txt
+<shards dir> holds shard-1 … shard-n, each a shard's out folder: report.md, rows.txt and top-walked-rows.txt (Settings'
+top-level rows it saw and walked), seen-rows.txt and walked-rows.txt (every row it saw on each page it walked, and
+every row it walked: "<screen>: Settings › … › row", a row left on purpose ending "(left: why)"), and exit.txt
 (screens.py's exit code). The joined report has every shard's problems (each marked with its shard) and every
-shard's walk, then a Coverage section: each top-level Settings row any shard saw, and the shard that walked it.
+shard's walk, then a Coverage section: each top-level Settings row any shard saw, and the shard that walked it, and
+how many rows were seen and walked on every page.
 
 It fails (exit 1) when:
 - a shard is missing or didn't finish (no exit.txt: its job was stopped, or the emulator never started);
 - a shard's walk found a problem (its exit code wasn't 0);
 - a row some shard saw on Settings was walked by no shard (the shards didn't agree on Settings' rows), so nothing
-  can drop out of the check unseen.
+  can drop out of the check unseen;
+- a row seen on any page was neither walked by a shard nor left for a stated reason ("seen, never walked"; since
+  Plenty Core 0.34.1, faster checks 6.6: a row two levels deep dropped out with nothing said).
 """
 import os
 import re
@@ -47,10 +52,14 @@ def split_report(text):
     return pkg, problems, body
 
 
+LEFT = re.compile(r" \(left: [^)]*\)$")
+
+
 def merge(shards_dir, n):
     """(report text, failed)"""
     pkg, problems, bodies, failed = "", [], [], False
     seen, walked_by = [], {}
+    deep_seen, deep_walked = [], set()
     for k in range(1, n + 1):
         d = os.path.join(shards_dir, f"shard-{k}")
         code = read(os.path.join(d, "exit.txt"))
@@ -70,16 +79,36 @@ def merge(shards_dir, n):
         for row in lines(os.path.join(d, "rows.txt")):
             if row not in seen:
                 seen.append(row)
-        for row in lines(os.path.join(d, "walked-rows.txt")):
+        for row in lines(os.path.join(d, "top-walked-rows.txt")):
             walked_by.setdefault(row, []).append(k)
             if row not in seen:
                 seen.append(row)
+        for row in lines(os.path.join(d, "seen-rows.txt")):
+            if row not in deep_seen:
+                deep_seen.append(row)
+        deep_walked.update(lines(os.path.join(d, "walked-rows.txt")))
     missing = [row for row in seen if row not in walked_by]
     for row in missing:
         problems.append(f"Settings › {row}: walked by no shard (the shards saw different Settings rows)")
         failed = True
+    for row in deep_seen:
+        if LEFT.search(row) or row in deep_walked:
+            continue
+        line = f"{row}: seen, never walked"
+        if not any(p.startswith(line) for p in problems):
+            problems.append(line)
+        failed = True
     coverage = ["\n# Coverage\n", f"{len(seen)} top-level Settings rows, walked by {n} shard{'s' if n > 1 else ''}:\n"]
     coverage += [f"- {row}: shard {', '.join(map(str, walked_by.get(row, []))) or 'none'}" for row in seen]
+    pages = {}
+    for row in deep_seen:
+        page = LEFT.sub("", row).rsplit(" › ", 1)[0]
+        count = pages.setdefault(page, [0, 0, 0])
+        count[0] += 1
+        count[1] += 1 if LEFT.sub("", row) in deep_walked else 0
+        count[2] += 1 if LEFT.search(row) else 0
+    coverage += ["", f"Every page walked ({len(pages)}): rows seen, walked, left on purpose:", ""]
+    coverage += [f"- {page}: {c[0]} seen, {c[1]} walked, {c[2]} left" for page, c in pages.items()]
     out = [f"# Screens check: {pkg}\n", "## Problems\n", "\n".join(f"- {p}" for p in problems) or "None.", ""]
     return "\n".join(out) + "".join(bodies) + "\n".join(coverage) + "\n", failed
 

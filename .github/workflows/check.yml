@@ -101,6 +101,20 @@ jobs:
           cargo ndk -t arm64-v8a --platform 26 check
           # with the screens check's self-test rows too (Screens' self-test run builds them; never a release)
           cargo ndk -t arm64-v8a --platform 26 check --features selftest
+      # Screens builds the sample --locked (the shared app-screens.yml, Plenty Core 0.34.1): its Cargo.lock must be the
+      # one the check above settled on; when it isn't, the up-to-date file is this run's sample-cargo-lock download
+      - name: The sample's Cargo.lock is up to date
+        if: ${{ !cancelled() }}
+        run: |
+          git diff --exit-code --stat samples/plenty-sample/Cargo.lock || {
+            echo "::error::samples/plenty-sample/Cargo.lock is out of date: commit the run's sample-cargo-lock download"
+            exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: sample-cargo-lock
+          path: samples/plenty-sample/Cargo.lock
+          retention-days: 7
   # plenty-shell's Java (the pickers, the camera, the widgets…) compiled on every push, through the sample's Android
   # project: no Rust library or emulator needed, so a mistake in the Java shows here, not first in an app's build
   shell-java:

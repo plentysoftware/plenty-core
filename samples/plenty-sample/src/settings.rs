@@ -224,6 +224,8 @@ impl State {
             ),
             #[cfg(feature = "selftest")]
             SELFTEST_PAGE => selftest_page(),
+            #[cfg(feature = "selftest")]
+            CUT_OFF_PAGE => cut_off_page(),
             _ => {
                 // the sample's own checks (a test bench only: no app has this)
                 let mut p = settings::main(&app);
@@ -487,8 +489,30 @@ impl State {
 /// on Settings itself, and Recovery self-test, a page with a button with no words, a second such row, and a row after
 /// them. tools/screens.py with PLENTY_SCREENS_SELFTEST=1 passes only when it lists the three planted problems, comes
 /// back after both rows and walks the rest (Plenty Core 0.33.0: every problem in one run).
+///
+/// Since Plenty Core 0.34.1 (track D): Recovery self-test's row after the planted ones makes the row under it drop out
+/// of the page as the walk reaches it, which the walk must list as seen, never walked; and Cut-off rows self-test is
+/// a page of rows longer than the screen, every one of which the walk must reach by scrolling, never by a tap below
+/// its list.
 #[cfg(feature = "selftest")]
 pub const SELFTEST_PAGE: &str = "selftest";
+
+/// The Cut-off rows self-test page (the `selftest` feature only).
+#[cfg(feature = "selftest")]
+pub const CUT_OFF_PAGE: &str = "selftest_cut_off";
+
+/// How many rows Cut-off rows self-test has (tools/screens.py's `CUT_OFF_ROWS`).
+#[cfg(feature = "selftest")]
+const CUT_OFF_ROWS: usize = 16;
+
+#[cfg(feature = "selftest")]
+static DROPPED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Recovery self-test's row that drops out: gone from the page from now on (until the sample starts again).
+#[cfg(feature = "selftest")]
+pub fn drop_row() {
+    DROPPED.store(true, std::sync::atomic::Ordering::Relaxed);
+}
 
 #[cfg(feature = "selftest")]
 fn selftest_rows(rows: &mut Vec<Row>) {
@@ -512,6 +536,15 @@ fn selftest_rows(rows: &mut Vec<Row>) {
             summary: None,
         },
     );
+    rows.insert(
+        2,
+        Row::Page {
+            title: "Cut-off rows self-test".into(),
+            icon: "help",
+            page: CUT_OFF_PAGE.into(),
+            summary: None,
+        },
+    );
 }
 
 #[cfg(not(feature = "selftest"))]
@@ -527,18 +560,42 @@ fn selftest_page() -> Page {
         danger: false,
         icon: None,
     };
+    let mut rows = vec![
+        // no words: a screen reader can't name it (a planted problem)
+        action("", "selftest_nameless"),
+        action("Self-test: stay away from this page too", "selftest_away"),
+        // tapped, it makes the row under it drop out (a planted problem: seen, never walked)
+        action("Self-test: the row after", "selftest_after"),
+    ];
+    if !DROPPED.load(std::sync::atomic::Ordering::Relaxed) {
+        rows.push(action("Self-test: a row that drops out", "selftest_dropped"));
+    }
     Page {
         id: SELFTEST_PAGE.into(),
         title: "Recovery self-test".into(),
         description: "Rows the screens check must get past".into(),
+        sections: vec![settings::Section { label: None, rows }],
+    }
+}
+
+#[cfg(feature = "selftest")]
+fn cut_off_page() -> Page {
+    Page {
+        id: CUT_OFF_PAGE.into(),
+        title: "Cut-off rows self-test".into(),
+        description: "More rows than the screen holds".into(),
         sections: vec![settings::Section {
             label: None,
-            rows: vec![
-                // no words: a screen reader can't name it (a planted problem)
-                action("", "selftest_nameless"),
-                action("Self-test: stay away from this page too", "selftest_away"),
-                action("Self-test: the row after", "selftest_after"),
-            ],
+            rows: (1..=CUT_OFF_ROWS)
+                .map(|i| Row::Action {
+                    title: format!("Cut-off row {i}"),
+                    info: None,
+                    id: "selftest_cut_off",
+                    value: None,
+                    danger: false,
+                    icon: None,
+                })
+                .collect(),
         }],
     }
 }
