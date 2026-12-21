@@ -1029,7 +1029,14 @@ def join_check(mode):
     tap(connect)
     row = find_row(JOIN_ROW)
     if row is None:
-        if "Sync now" in dict(tappables(dump())):
+        # joined: Sync now is on the page, but on a short screen (sideways) the search for Join scrolls it out of
+        # sight, so it's looked for again from the page's top (Plenty Connect's own app is always joined here: its
+        # sideways walk was failed on a page that had Sync now, App run 50740538431)
+        joined = "Sync now" in dict(tappables(dump()))
+        if not joined:
+            scroll_to_top()
+            joined = find_row("Sync now") is not None
+        if joined:
             note("(joined already: Join Plenty Connect not checked)")
         else:
             problem(f"{mode}: Settings › Plenty Connect has no {JOIN_ROW} (Plenty Core 0.33.0's one join flow)")
