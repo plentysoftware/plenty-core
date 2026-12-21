@@ -54,6 +54,16 @@ Docs and checks:
 - README names all 21 crates and the family's app count; Check's `tools/docs_check.py` fails when the crate table, the app count or this file's top section disagree with the workspace.
 - `docs/STATUS.md` rewritten for 0.34.0. The old copies of the Standard and the layout sheet are pointers to the current ones. `trial/` (the screen toolkit trial of Phase 0) is kept as the tag `archive/trial` and gone from the tree. Licence: GPL-3.0-or-later.
 
+### Fixes before the release
+- The screen reader reads each top-bar chip once, and reads Help's opened answer.
+- `Phone::with` runs every call in its own JNI local frame, so long-running screens no longer leak local references.
+- `androidx.media:media` is an `api` dependency of the shell, so apps that use media sessions build without adding it themselves.
+- The sample app's licence is GPL-3.0-or-later.
+- A sync round with nothing to restore no longer asks the server to restore an empty list; a first join says "Nothing to bring back yet".
+- Spoken labels made of a title and a line join them with ". " only when both have words (FirstOpen's points and nine other pieces).
+- The incoming-call notification no longer drops down over the app's own ringing screen (`telecom::call_screen_shown`).
+- The screens walk turns the screen back and waits after returning from another app, before the next picture.
+
 ### What each app must do
 
 Every app:
@@ -77,6 +87,10 @@ Every app that syncs:
 - Show the status with `plenty_ui::sync_status::line` (and `fill_connect` for Settings › Plenty Connect).
 
 Talk: use `CallScreen`, `DialKey`, `CallGrid` and `PeopleRow`, and move `CallBar` below its `TopBar`. Other apps' own parts are listed per app in the 0.34.0 plan's part 9 and in the UI round's sweeps plan.
+
+Phone apps (Talk, Phone, Messages):
+- Call `plenty_shell::telecom::call_screen_shown(phone, true)` when your own call screen shows, and `false` when it closes, so the call notification stays quiet over it.
+- `CallBar` no longer pads for the status bar: put it below your `TopBar`.
 
 ## 0.33.0 (18 December 2026)
 
