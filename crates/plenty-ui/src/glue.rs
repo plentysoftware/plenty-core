@@ -71,7 +71,9 @@ macro_rules! slint_glue {
             g.set_call(plenty_colour(call));
             g.set_on_call(plenty_colour($crate::people::ink(call)));
             g.set_call_muted(plenty_colour($crate::people::CALL_MUTED));
-            g.set_on_call_muted(plenty_colour($crate::people::ink($crate::people::CALL_MUTED)));
+            g.set_on_call_muted(plenty_colour($crate::people::ink(
+                $crate::people::CALL_MUTED,
+            )));
             g.set_corner(t.corner);
             g.set_space(t.space);
             g.set_touch(t.touch);

@@ -229,6 +229,7 @@ pub fn ink(rgb: u32) -> u32 {
 }
 
 #[cfg(test)]
+#[allow(clippy::indexing_slicing)]
 mod tests {
     use super::*;
 

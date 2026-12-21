@@ -354,7 +354,11 @@ mod tests {
     #[test]
     fn a_menu_is_only_as_wide_as_its_longest_choice() {
         assert_eq!(width_for(360.0, 113.0), 113.0, "four short words");
-        assert_eq!(width_for(360.0, 2000.0), 312.0, "a long choice wraps at the screen less 48");
+        assert_eq!(
+            width_for(360.0, 2000.0),
+            312.0,
+            "a long choice wraps at the screen less 48"
+        );
         assert_eq!(width_for(800.0, 2000.0), MOST_WIDE);
         assert_eq!(width_for(20.0, 100.0), 0.0);
     }
