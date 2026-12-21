@@ -1322,7 +1322,7 @@ export component SampleWindow inherits PlentyWindow {
                     select-end: root.nt-sel-end;
                     select-serial: root.nt-sel-serial;
                 }
-                FormatRow { labels: root.nt-tools; tool(i) => { root.nt-tool(i, ed.anchor, ed.cursor); if (root.nt-message != "") { root.tried-say(root.nt-message); } } }
+                FormatRow { labels: root.nt-tools; tool(i) => { root.nt-tool(i, ed.anchor, ed.cursor); root.tried-say(root.nt-message != "" ? root.nt-message : root.nt-tools[i]); } }
             }
             if root.nt-formatted: ScrollView {
                 vertical-stretch: 1;
@@ -1623,7 +1623,7 @@ export component SampleWindow inherits PlentyWindow {
                         action-label: "Open Alerts";
                         tone: root.wx-tone;
                         on-tone: root.wx-on-tone;
-                        acted => { root.wx-message = root.wx-level + ": opens Alerts"; }
+                        acted => { root.wx-message = root.wx-level + ": opens Alerts"; root.tried-say(root.wx-message); }
                     }
                     Card {
                         VerticalLayout {
@@ -1690,7 +1690,7 @@ export component SampleWindow inherits PlentyWindow {
                     Button { label: "Rough location, once"; clicked => { root.wx-shell("location"); } }
                     Button { label: "Through Do Not Disturb"; clicked => { root.wx-shell("dnd"); } }
                     Button { label: "Add the widget to the home screen"; clicked => { root.wx-shell("pin"); } }
-                    Button { label: "What was shared in"; clicked => { root.wx-shell("shared"); } }
+                    Button { label: "What was shared in"; clicked => { root.wx-shell("shared"); root.tried-say(root.wx-message != "" ? root.wx-message : "What was shared in"); } }
                     Button { label: "A notice with Open radar"; clicked => { root.wx-shell("notice"); } }
                     if root.wx-message != "": Text { text: root.wx-message; color: PlentyTheme.text; wrap: word-wrap; accessible-live-region: polite; }
                 }
@@ -1961,7 +1961,7 @@ export component SampleWindow inherits PlentyWindow {
                             Stepper { label: "People sharing"; value: root.pay-people; stepped(by) => { root.pay-stepped(by); } }
                         }
                     }
-                    AnswersCard { rows: root.pay-rows; copied(i) => { root.pay-copied(i); } }
+                    AnswersCard { rows: root.pay-rows; copied(i) => { root.pay-copied(i); root.tried-say(root.message); } }
                     Text { text: "Before tax. A month is a year divided by 12. Tap an answer to copy it."; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; }
                 }
             }

@@ -364,6 +364,22 @@ def checked(root):
     return {label(n) for n in nodes(root) if n.get("checked") == "true" and label(n)}
 
 
+# Android's own pickers, opened over the app (DatePickerDialog, TimePickerDialog)
+ANDROID_PICKERS = ("android.widget.DatePicker", "android.widget.TimePicker", "android.widget.CalendarView")
+
+
+def android_picker(root):
+    return any((n.get("class") or "") in ANDROID_PICKERS
+               or (n.get("resource-id") or "").startswith(("android:id/date_picker", "android:id/time_picker"))
+               for n in nodes(root))
+
+
+def shape(name):
+    """A row's words with its numbers taken out ("Speed 1.25×. Tap to change." and "Speed 2×. Tap to change." are one
+    button that counts up)."""
+    return re.sub(r"\d[\d.,:]*", "#", name)
+
+
 def first_words(name):
     """A row's words up to its first comma or full stop: the thing's name ("Hatchback" of "Hatchback, Main car.
     Petrol · U91 · 50 L")."""
@@ -595,6 +611,18 @@ def open_settings(mode):
             tap(settings[0])
             return True
     return False
+
+
+def reopen_page(route, page):
+    """A page that closed under the walk, opened again from the page it was opened from, when that's the page showing:
+    no app restart (restarting and coming the whole way down from Settings each time took the sample's Tool screen:
+    Pay past two hours, Screens 50882107316). False when it isn't there or can't be opened again."""
+    if not route or not in_front():
+        return False
+    parent, row = route[-1]
+    if title(dump()) != parent:
+        return False
+    return reopen(parent, row, page) is not None
 
 
 def recover(mode, route, page):
@@ -882,7 +910,10 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
         # Watching and Archive for Settings rows and left the app); walk_tabs pictures each tab
         bar = {name for name, _ in tabs(root)} & BAR
         if title(root) == page:
-            see(mode, path, depth, [name for name, _ in tappables(root) if name not in bar])
+            # a bottom bar's tabs aren't the page's rows, the app's own tabs included (To Do's Shopping tab, shown by
+            # a switch on the page, was "seen, never walked"): walk_tabs pictures the app's tabs
+            tab_names = {name for name, _ in tabs(root)}
+            see(mode, path, depth, [name for name, _ in tappables(root) if name not in bar and name not in tab_names])
         todo = [(name, n) for name, n in tappables(root)
                 if (page, name) not in done and name not in bar and not covered(root, n)]
         # a row waiting under the bottom bar comes before the bar's own tabs: scroll it up first (Settings › Recycle
@@ -989,8 +1020,26 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                     return
                 scrolls = deferred = 0
             continue
+        if android_picker(after):
+            # Android's own date or time picker (the sample's Pick a date, Calendar's): pictured, then closed without
+            # choosing; its days aren't the app's rows (each was tapped as one, twice, Screens 50882107316)
+            shot(f"{mode}: {' › '.join(path + [name])} (Android's own picker)")
+            note(f"{name}: opened Android's own picker, then closed it")
+            for _ in range(2):
+                back()
+                time.sleep(1)
+                if not android_picker(dump()):
+                    break
+            scrolls = deferred = 0
+            continue
         now = title(after)
         fresh = set(dict(tappables(after))) - set(dict(tappables(root)))
+        if now == page and name not in dict(tappables(after)):
+            # the button tapped, still there with a new number in its words (Voice Recorder's "Speed 1.25×" became
+            # "Speed 1.5×"): the same button, not a new row to walk
+            for f in fresh:
+                if shape(f) == shape(name):
+                    rows_seen.setdefault(f"{mode}: {' › '.join(path + [f])}", "the button tapped, with its new words")
         if switch and now == page:
             shot(f"{mode}: {' › '.join(path + [name])} (switched)")
             note(f"{name}: switched {'on' if signature(after) != before else '(no change shown)'}, then back")
@@ -1061,7 +1110,7 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                 # two pages up): opened again the way the walk came, to walk the rest of it (Tool screen: Pay and
                 # Weather pieces' rows were left unwalked, Screens 50815680960); a row gone when it opens again (the
                 # self-test's row that drops out) stays seen, never walked
-                if route and reopened[0] < 10 and recover(mode, route, page):
+                if reopened[0] < 10 and reopen_page(route, page):
                     reopened[0] += 1
                     note(f"(opened {page} again to carry on)")
                     scrolls = deferred = 0
@@ -1104,7 +1153,7 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             if not settle(mode, page, above, lost):
                 # the page closed under the walk: opened again the way the walk came, to walk the rest (To Do's Pick
                 # your look, Screens 50842574201), as for a page that closed with one it opened
-                if in_front() and route and reopened[0] < 10 and recover(mode, route, page):
+                if reopened[0] < 10 and reopen_page(route, page):
                     reopened[0] += 1
                     note(f"(opened {page} again to carry on)")
                     scrolls = deferred = 0
@@ -1466,12 +1515,14 @@ def unwalked(mode):
     # a row whose words changed while the walk was on its page ("Last backup, 2 minutes ago", then "3 minutes ago")
     # is the same row: known by its page and its first words
     by_name = {(w.rsplit(" › ", 1)[0], first_words(w.rsplit(" › ", 1)[-1])) for w in rows_walked}
+
     for line, why in rows_seen.items():
         if not line.startswith(f"{mode}: ") or why is not None or line in rows_walked:
             continue
         here, name = line.rsplit(" › ", 1)
         if first_words(name) and (here, first_words(name)) in by_name:
             continue
+
         if name in GONE_WITH_IT:
             rows_seen[line] = "a dialog's or message's button, gone with it"
             continue

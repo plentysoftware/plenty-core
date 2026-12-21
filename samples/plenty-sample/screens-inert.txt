@@ -5,3 +5,9 @@ Settings › Core 0.34.0 pieces › Busy. The loading bar and the spinner › Jo
 Settings › Music pieces › Move up: Pinned | the first row can't move up: its arrow is drawn faded and takes no tap
 Settings › To Do pieces › Pick your look › Sticky notes. Each list a coloured sticky note, on charcoal and yellow. Selected | the look already chosen: choosing it again changes nothing
 Settings › Warranty pieces › Scan a receipt. The phone's camera app, then the edges found in Rust | opens the phone's camera app, which the check's emulator hasn't got (-camera-back none), as Scan the QR code
+Settings › Budget pieces › First open's steps › Both. A budget sheet that fills itself in from what you log. | the way already chosen (the sample starts on Both): choosing it again changes nothing
+Settings › Weather pieces › Canberra, showing | the place already showing: its dot does nothing until another place is showing
+Settings › Weather pieces › Cairns › Cairns, showing | the place already showing: its dot does nothing until another place is showing
+Settings › Weather pieces › London › London, showing | the place already showing: its dot does nothing until another place is showing
+Settings › Weather pieces › Pick on a map › Zoom in | the map is drawn by the shell's map view: zooming changes its picture, which the screen's words don't show
+Settings › Weather pieces › Pick on a map › Zoom out | the map is drawn by the shell's map view: zooming changes its picture, which the screen's words don't show
