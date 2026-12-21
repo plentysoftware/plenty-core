@@ -1,16 +1,19 @@
 name: Screens
 
 # The screens check (tools/screens.py) on the sample app, made only of plenty-ui pieces: first open, every tab and
-# every Settings page and button, in the six variants (normal, large text, small phone, tablet, sideways, dark), on an Android emulator. The report and
-# screenshots are kept as the run's "screens" download.
+# every Settings page and button, in the seven variants (normal, large text, small phone, small phone with large
+# text, tablet, sideways, dark), on Android emulators. Through the same shared workflow as every app
+# (app-screens.yml): the sample built once, then each variant walked by several emulators side by side, each taking
+# its share of Settings' rows, and joined again with a check that every row was walked (the whole of Settings took
+# the normal walk 118 minutes in one job, 17 Dec 2026). The joined reports and the pictures are the run's downloads.
 on:
   workflow_dispatch:
     inputs:
       selftest:
         # the check's own self-test (Plenty Core 0.33.0, every problem in one run): the sample built with its
         # `selftest` rows (never in a release), which leave the app on purpose, and screens.py run with
-        # PLENTY_SCREENS_SELFTEST=1, on the normal screen only: green only when the walk lists each planted problem
-        # as PROBLEM, comes back after each and walks every later row
+        # PLENTY_SCREENS_SELFTEST=1, on the normal screen only, as one walk: green only when the walk lists each
+        # planted problem as PROBLEM, comes back after each and walks every later row
         description: The screens check's self-test (planted problems; normal screen only)
         type: boolean
         default: false
@@ -21,95 +24,42 @@ on:
       - "crates/plenty-shell/**"
       - "samples/**"
       - "tools/screens.py"
+      - "tools/screens-merge.py"
       - ".github/workflows/screens.yml"
+      - ".github/workflows/app-screens.yml"
 
+# the shared workflow's report job may write the apps' ci-results branch, so a caller grants it (a called job can't
+# have more than its caller: without this the run didn't start, 20 Dec 2026); here it writes nothing, and the build
+# and walk jobs keep to read
+permissions:
+  contents: write
 jobs:
   screens:
-    # one job per screen, side by side: all six in one job ran past the time limit
-    strategy:
-      fail-fast: false
-      matrix:
-        # small-phone+large-text: both at once, where Wallet's Looks check found rows drawn over each other (17 Dec 2026)
-        variant: ${{ fromJSON(inputs.selftest && '["normal"]' || '["normal", "large-text", "small-phone", "small-phone+large-text", "tablet", "sideways", "dark"]') }}
-    runs-on: ubuntu-latest
-    # the whole of the sample's long Settings is walked now (0.32.0: walks that stopped early are problems), which
-    # takes the walk to about two hours (the normal screen took 118 minutes, 17 Dec 2026)
-    timeout-minutes: 180
-    steps:
-      - uses: actions/checkout@v4
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: |
-            . -> target
-            samples/plenty-sample -> target
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Slint from its one pinned source (tools/slint.sh, with the private keyboard, as every app's build)
-        run: tools/slint.sh
-
-      - name: Android's platform 36 and the emulator's KVM
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-
-      - name: Rust for Android
-        run: |
-          rustup toolchain install stable --profile minimal
-          rustup target add x86_64-linux-android
-          cargo install cargo-ndk --locked
-
-      - name: Build the sample (the emulator's x86_64)
-        working-directory: samples/plenty-sample
-        env:
-          # whisper.cpp's plain build, as every app's emulator build (Plenty Voice Recorder, Plenty Talk)
-          GGML_NATIVE: "OFF"
-        run: |
-          export ANDROID_JAR="$ANDROID_HOME/platforms/android-36/android.jar"
-          ls "$ANDROID_JAR"
-          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
-          # Android 8 (26) as the apps: ndk-sys links AAudio, which the NDK has only from 26 (cargo-ndk's own lower
-          # default stopped the link at -laaudio). whisper.cpp is C++, so libc++_shared.so goes in the APK too, as in
-          # Plenty Voice Recorder and Plenty Talk (without it Talk crashed on start)
-          # the self-test's rows only in the self-test run (the `selftest` feature: never in a release)
-          cargo ndk --platform 26 -t x86_64 --link-libcxx-shared -o jniLibs build --release ${{ inputs.selftest && '--features selftest' || '' }}
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "9.8.2"
-
-      - name: Package the sample
-        working-directory: samples/android-sample
-        run: gradle -q -p . assembleRelease
-
-      - name: The screens check on an emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          disable-animations: true
-          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: |
-            adb install -r samples/android-sample/app/build/outputs/apk/release/app-release.apk
-            adb shell settings put secure immersive_mode_confirmations confirmed
-            PLENTY_SCREENS_SELFTEST=${{ inputs.selftest && '1' || '0' }} PLENTY_SCREEN_VARIANTS=${{ matrix.variant }} PLENTY_SCREENS_ALSO="Wallet pieces" python3 -u tools/screens.py org.plentysoftware.sample screens-out
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: screens-${{ inputs.selftest && 'selftest-' || '' }}${{ matrix.variant }}
-          path: screens-out
-
-      # the sample's APK for the phone trial, once (the normal screen only): signed with the runner's debug key, never
-      # the family key, and built for the emulator (x86_64)
-      - uses: actions/upload-artifact@v4
-        if: always() && matrix.variant == 'normal'
-        with:
-          name: sample-apk
-          path: samples/android-sample/app/build/outputs/apk/release/app-release.apk
-          retention-days: 7
+    uses: ./.github/workflows/app-screens.yml
+    with:
+      apps: '[{"name": "sample", "package": "org.plentysoftware.sample"}]'
+      # small-phone+large-text: both at once, where Wallet's Looks check found rows drawn over each other (17 Dec 2026)
+      variants: '["normal", "large-text", "small-phone", "small-phone+large-text", "tablet", "sideways", "dark"]'
+      # the sample's Settings is the family's longest
+      shards: 3
+      long-shards: 4
+      # the self-test walks the whole of Settings as one shard (118 minutes on 17 Dec 2026)
+      walk-timeout: ${{ inputs.selftest == true && 180 || 120 }}
+      selftest: ${{ inputs.selftest == true }}
+      core: .
+      submodules: ''
+      rust-workspaces: |
+        . -> target
+        samples/plenty-sample -> target
+      # whisper.cpp's plain build, as every app's emulator build (Plenty Voice Recorder, Plenty Talk)
+      rust-env: GGML_NATIVE=OFF
+      # Android 8 (26) as the apps: ndk-sys links AAudio, which the NDK has only from 26. whisper.cpp is C++, so
+      # libc++_shared.so goes in the APK too, as in Plenty Voice Recorder and Plenty Talk (without it Talk crashed on
+      # start). The self-test's rows only in the self-test run (the `selftest` feature, added by the shared workflow)
+      build-lib: cd samples/plenty-sample && cargo ndk --platform 26 -t x86_64 --link-libcxx-shared -o jniLibs build --release --locked
+      build-apk: gradle -q -p samples/android-sample assembleRelease && cp samples/android-sample/app/build/outputs/apk/release/app-release.apk screens.apk
+      gradle-version: "9.8.2"
+      # as before the shared workflow: the emulator's own cameras (the Join check's Scan follows what it finds)
+      emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+      before: adb shell settings put secure immersive_mode_confirmations confirmed
+      also: Wallet pieces
