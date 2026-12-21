@@ -1012,6 +1012,28 @@ def join_camera(mode, where):
         problem(f"{mode}: Join Plenty Connect › with the camera refused (or none), Paste and Join weren't there")
 
 
+def joined_page():
+    """Settings › Plenty Connect of a joined app: Sync now, Leave … or Disconnect … (Standard §8.3: only a joined app
+    has them) anywhere on the page, looked for screen by screen from its top. Only the screen the search for Join had
+    scrolled to was looked at, and sideways (a page taller than the screen, and a swipe that flings past rows) Plenty
+    Connect's own app, always joined there, was said to have no Join Plenty Connect (App runs 50740538431,
+    50804253054)."""
+    def signs(root):
+        return any(name == "Sync now" or name.startswith(("Leave ", "Disconnect ")) for name, _ in tappables(root))
+    if signs(dump()):
+        return True
+    scroll_to_top()
+    for _ in range(20):
+        root = dump()
+        if signs(root):
+            return True
+        before = signature(root)
+        scroll()
+        if signature(dump()) == before:
+            return signs(dump())
+    return False
+
+
 def join_check(mode):
     if JOIN or join_checked[0]:
         return
@@ -1029,14 +1051,7 @@ def join_check(mode):
     tap(connect)
     row = find_row(JOIN_ROW)
     if row is None:
-        # joined: Sync now is on the page, but on a short screen (sideways) the search for Join scrolls it out of
-        # sight, so it's looked for again from the page's top (Plenty Connect's own app is always joined here: its
-        # sideways walk was failed on a page that had Sync now, App run 50740538431)
-        joined = "Sync now" in dict(tappables(dump()))
-        if not joined:
-            scroll_to_top()
-            joined = find_row("Sync now") is not None
-        if joined:
+        if joined_page():
             note("(joined already: Join Plenty Connect not checked)")
         else:
             problem(f"{mode}: Settings › Plenty Connect has no {JOIN_ROW} (Plenty Core 0.33.0's one join flow)")
