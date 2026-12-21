@@ -199,6 +199,9 @@ public final class PlentyCamera {
     private static JSONObject manualNow = new JSONObject();
     private static float[] wbGains;
     private static boolean aeLock;
+    // a photo with its own exposure is being taken (Plenty Core 0.34.1, takeExposed): once it's saved, or fails, the
+    // camera goes back to what it was set to, so the live picture is quick again
+    private static volatile boolean exposedPending;
     // what the camera used for the newest frame of the live picture (read back for Pro's numbers): the exposure time
     // (ns), ISO, the colour gains and the focus (diopters); -1 until known
     private static volatile long usedNs = -1;
@@ -827,6 +830,7 @@ public final class PlentyCamera {
         ImageCapture c = capture;
         if (c == null) {
             tell("photo-failed");
+            exposedDone();
             return;
         }
         Log.i(TIME, "take");
@@ -855,11 +859,13 @@ public final class PlentyCamera {
                         // one answer for each file: the DNG's says RAW_SENSOR, the JPEG's says JPEG
                         if (r.getImageFormat() == android.graphics.ImageFormat.RAW_SENSOR) tell("raw " + dng);
                         else tell("photo " + path);
+                        exposedDone();
                     }
 
                     @Override
                     public void onError(@NonNull ImageCaptureException e) {
                         tell("photo-failed");
+                        exposedDone();
                     }
                 });
                 return;
@@ -869,16 +875,58 @@ public final class PlentyCamera {
                 public void onImageSaved(@NonNull ImageCapture.OutputFileResults r) {
                     Log.i(TIME, "captured");
                     tell("photo " + path);
+                    exposedDone();
                 }
 
                 @Override
                 public void onError(@NonNull ImageCaptureException e) {
                     tell("photo-failed");
+                    exposedDone();
                 }
             });
         } catch (Throwable t) {
             tell("photo-failed");
+            exposedDone();
         }
+    }
+
+    /**
+     * Takes a photo with its own exposure (Plenty Core 0.34.1, CAM-03: Camera's Long exposure and Night): the
+     * sensor's exposure time {@code shutterNs} and sensitivity {@code iso} (0 or less: the ISO the live picture last
+     * used) for this photo only, with the camera's own exposure off; then the camera goes straight back to what it
+     * was set to (Auto, or Pro's settings), so the live picture is quick again. Rust keeps the times inside the
+     * sensor's range (plenty_shell::camera::long_exposure). Tells as {@link #take} does.
+     */
+    public static void takeExposed(Activity a, String path, String flash, boolean mirror, double lat, double lon,
+            long shutterNs, int iso) {
+        if (camera == null || capture == null) {
+            tell("photo-failed");
+            return;
+        }
+        JSONObject was = manualNow;
+        try {
+            JSONObject o = new JSONObject(was.toString());
+            o.put("shutter_ns", shutterNs);
+            int i = iso > 0 ? iso : usedIso;
+            if (i > 0) o.put("iso", i);
+            manualNow = o;
+            applyOptions();
+        } catch (Throwable t) {
+            manualNow = was;
+            tell("photo-failed");
+            return;
+        } finally {
+            manualNow = was;
+        }
+        exposedPending = true;
+        take(a, path, flash, mirror, lat, lon);
+    }
+
+    /** After a photo with its own exposure: the camera's settings as they were. */
+    private static void exposedDone() {
+        if (!exposedPending) return;
+        exposedPending = false;
+        applyOptions();
     }
 
     // ------------------------------------------------------------------ video

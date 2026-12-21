@@ -694,6 +694,28 @@ impl Used {
     }
 }
 
+/// How a long exposure is taken (Plenty Core 0.34.1, CAM-03): one real shutter time where the sensor allows, and a
+/// stack only beyond that. Gives (each photo's exposure in ns, how many photos to stack): `total_ns` in one photo when
+/// the sensor's longest exposure `max_ns` reaches it, otherwise photos of `max_ns` each, as few as add up to it.
+/// `max_ns` of 0 or less (the sensor didn't say) stacks photos of 1/2 s, as before.
+///
+/// ```
+/// use plenty_shell::camera::long_exposure;
+/// // a 1 s exposure on a sensor that reaches 2 s: one real 1 s photo
+/// assert_eq!(long_exposure(1_000_000_000, 2_000_000_000), (1_000_000_000, 1));
+/// // 4 s on a sensor that reaches 1 s: four 1 s photos stacked
+/// assert_eq!(long_exposure(4_000_000_000, 1_000_000_000), (1_000_000_000, 4));
+/// ```
+pub fn long_exposure(total_ns: i64, max_ns: i64) -> (i64, u32) {
+    let step = if max_ns > 0 { max_ns } else { 500_000_000 };
+    let total = total_ns.max(1);
+    if total <= step {
+        return (total, 1);
+    }
+    let count = total / step + i64::from(total % step != 0);
+    (step, u32::try_from(count).unwrap_or(u32::MAX))
+}
+
 #[cfg(target_os = "android")]
 pub use self::android::*;
 
@@ -820,6 +842,44 @@ mod android {
                     JValue::Bool(u8::from(mirror)),
                     JValue::Double(lat),
                     JValue::Double(lon),
+                ],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// Takes a photo with its own exposure (Plenty Core 0.34.1, CAM-03): `shutter_ns` and `iso` (0: the ISO the live
+    /// picture last used) for this photo only, then the camera goes back to what it was set to, so the live picture
+    /// stays quick. An [`Event::Photo`] follows, as for [`take`]. Keep `shutter_ns` inside the sensor's range
+    /// ([`super::long_exposure`] with the lens's longest exposure).
+    #[allow(clippy::too_many_arguments)]
+    pub fn take_exposed(
+        phone: &Phone,
+        path: &str,
+        flash: &str,
+        mirror: bool,
+        place: Option<(f64, f64)>,
+        shutter_ns: i64,
+        iso: i32,
+    ) -> Result<(), String> {
+        let (lat, lon) = place.unwrap_or((f64::NAN, f64::NAN));
+        phone.with_screen("the photo couldn't be taken", |env, a| {
+            let cls = class(env, a, CAMERA)?;
+            let p = env.new_string(path)?;
+            let f = env.new_string(flash)?;
+            env.call_static_method(
+                &cls,
+                "takeExposed",
+                "(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;ZDDJI)V",
+                &[
+                    JValue::Object(a),
+                    JValue::Object(&p),
+                    JValue::Object(&f),
+                    JValue::Bool(u8::from(mirror)),
+                    JValue::Double(lat),
+                    JValue::Double(lon),
+                    JValue::Long(shutter_ns),
+                    JValue::Int(iso),
                 ],
             )?;
             Ok(())
@@ -1296,6 +1356,16 @@ mod android {
 #[allow(clippy::unwrap_used, clippy::indexing_slicing)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_long_exposure_is_one_real_photo_where_the_sensor_allows() {
+        assert_eq!(long_exposure(250_000_000, 1_000_000_000), (250_000_000, 1));
+        assert_eq!(long_exposure(1_000_000_000, 1_000_000_000), (1_000_000_000, 1));
+        assert_eq!(long_exposure(1_500_000_000, 1_000_000_000), (1_000_000_000, 2));
+        // the sensor didn't say: half-second photos, as before
+        assert_eq!(long_exposure(2_000_000_000, 0), (500_000_000, 4));
+        assert_eq!(long_exposure(0, 1_000_000_000), (1, 1));
+    }
 
     #[test]
     fn lines_read_as_the_java_writes_them() {

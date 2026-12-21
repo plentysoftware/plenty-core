@@ -708,6 +708,27 @@ pub fn app_icon(phone: &Phone, pkg: &str, size: i32) -> Option<Vec<u8>> {
         .flatten()
 }
 
+/// Another installed app's version code (Android's `versionCode`, the number that rises with each release), or None
+/// when it isn't there. Plenty Connect keeps each app's drawn icon until this changes (Plenty Core 0.34.1).
+pub fn app_version(phone: &Phone, pkg: &str) -> Option<i64> {
+    phone
+        .with("the app's version couldn't be read", |env, c| {
+            let cls = crate::phone::class(env, c, "org.plentysoftware.shell.PlentyAppInfo")?;
+            let p = env.new_string(pkg)?;
+            let v = env
+                .call_static_method(
+                    &cls,
+                    "version",
+                    "(Landroid/content/Context;Ljava/lang/String;)J",
+                    &[JValue::Object(c), JValue::Object(&p)],
+                )?
+                .j()?;
+            Ok((v >= 0).then_some(v))
+        })
+        .ok()
+        .flatten()
+}
+
 /// Called by `PlentyJoinOnce` (off the main thread): checks who asked (the Kotlin `ConnectAutoJoinActivity`: a Plenty
 /// app, the same kind of build, signed with this app's key), then joins through the app's door. `null` refuses
 /// without a word; otherwise {ok, problem, already}.

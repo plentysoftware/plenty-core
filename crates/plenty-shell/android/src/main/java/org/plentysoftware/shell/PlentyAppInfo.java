@@ -6,7 +6,10 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
 
-/** Another installed app's name and icon, for Rust (plenty_shell::family::app_label and app_icon). Never throws. */
+/**
+ * Another installed app's name, icon and version code, for Rust (plenty_shell::family::app_label, app_icon and
+ * app_version). Never throws.
+ */
 public final class PlentyAppInfo {
     private PlentyAppInfo() {}
 
@@ -17,6 +20,17 @@ public final class PlentyAppInfo {
             return pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
         } catch (Throwable t) {
             return null;
+        }
+    }
+
+    /** The app's version code (the long one from Android 9), or -1 if it isn't installed (or isn't visible to this app). */
+    @SuppressWarnings("deprecation")
+    public static long version(Context c, String pkg) {
+        try {
+            android.content.pm.PackageInfo info = c.getPackageManager().getPackageInfo(pkg, 0);
+            return android.os.Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+        } catch (Throwable t) {
+            return -1;
         }
     }
 

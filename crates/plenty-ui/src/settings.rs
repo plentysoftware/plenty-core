@@ -848,7 +848,6 @@ pub fn language(choices: &region::Choices, phone_country: &str) -> Page {
                     ),
                 ],
             ),
-            section(None, vec![page("plenty_format", "format", ids::FORMAT)]),
         ],
     }
 }
@@ -3401,6 +3400,22 @@ mod tests {
             b.sections[0].rows[1].shown(),
             Some(word("plenty_backups_daily"))
         );
+    }
+
+    #[test]
+    fn format_opens_from_settings_only() {
+        // the Standard 4.7.0 §8 puts Format in Look and feel beside Language and region; a second way in from Language
+        // and region walked the same page twice (Plenty Core 0.34.1, Talk's Screens)
+        let opens_format = |p: &Page| {
+            p.sections
+                .iter()
+                .flat_map(|s| s.rows.iter())
+                .filter(|r| r.title() == word("plenty_format"))
+                .count()
+        };
+        let pages = every_page();
+        assert_eq!(pages.iter().map(opens_format).sum::<usize>(), 1);
+        assert_eq!(opens_format(&main(&app())), 1);
     }
 
     #[test]

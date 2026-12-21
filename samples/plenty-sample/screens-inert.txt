@@ -1,0 +1,7 @@
+# The sample's rows that rightly do nothing on screen when tapped, one at a time, each with its reason (tools/screens.py,
+# PLENTY_SCREENS_INERT). Any other row that does nothing twice fails the screens check as a dead button.
+Settings › Core 0.34.0 pieces › Busy. The loading bar and the spinner › Check now, Loading | a busy button takes no taps while it works, and this one shows the busy look, so it's always busy
+Settings › Core 0.34.0 pieces › Busy. The loading bar and the spinner › Join, Loading | a busy button takes no taps while it works, and this one shows the busy look, so it's always busy
+Settings › Music pieces › Move up: Pinned | the first row can't move up: its arrow is drawn faded and takes no tap
+Settings › To Do pieces › Pick your look › Sticky notes. Each list a coloured sticky note, on charcoal and yellow. Selected | the look already chosen: choosing it again changes nothing
+Settings › Warranty pieces › Scan a receipt. The phone's camera app, then the edges found in Rust | opens the phone's camera app, which the check's emulator hasn't got (-camera-back none), as Scan the QR code

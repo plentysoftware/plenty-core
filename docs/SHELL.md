@@ -102,7 +102,7 @@ Only reads the widget id and the tapped key JNI hands it, makes the `Phone` from
 
 **Which phone and which install (for Plenty Connect):** `phone::group` reads Android's ID for the signing key (`Settings.Secure.ANDROID_ID`) and hashes it as the Kotlin `Connect.group` does (`plenty_sync::identity::group_for`), so every Plenty app on a phone, Kotlin or Rust, shows as one device. `phone::install` keeps the install id in the no-backup folder under the Kotlin file name `plenty_connect_install`, so an app that replaces a Kotlin one keeps its install.
 
-**Other apps' names and icons (for Plenty Connect's list of the Plenty apps on the phone):** `family::app_label` and `family::app_icon` through the shell's `PlentyAppInfo` (Java: `PackageManager.getApplicationLabel` and the icon drawn to premultiplied RGBA pixels), only for packages the manifest's `<queries>` lists. `Pick::JoinOnce` starts another app's join-once screen for a result, through `PlentyPick`.
+**Other apps' names and icons (for Plenty Connect's list of the Plenty apps on the phone):** `family::app_label`, `family::app_icon` and `family::app_version` (Plenty Core 0.34.1: the version code, so an icon drawn once is kept until the app updates) through the shell's `PlentyAppInfo` (Java: `PackageManager.getApplicationLabel`, the icon drawn to premultiplied RGBA pixels, and `getPackageInfo`'s version code), only for packages the manifest's `<queries>` lists. `Pick::JoinOnce` starts another app's join-once screen for a result, through `PlentyPick`.
 
 
 ## Alarms and ringing: what an app adds (the `clock-shell` branch)
@@ -763,6 +763,7 @@ One missing permission at a time, each taking the person as close as Android all
 - **Map colours** (`map::recolour`, `plenty_ui::pins::map_colours`, `crates/plenty-ui/maps/plenty-dark.json`; FIND-05): the dark map's water, parks and roads coloured by rules on the style's layer ids, applied over any style and every style loaded after.
 - **Gallery's media** (`media.rs`; GAL-02, GAL-03): `can_manage`, `request_trash`, `request_restore`, `request_delete` (Android's own question, one yes for them all; `Asked::NotOnThisPhone` on Android 10 and older), `content_uri`. `storage::all_files_allowed` reads the real All files state.
 - **Camera** (`camera.rs`, `PlentyCamera`; CAM-01 and Camera's Pro): `lenses` (every lens, the lenses inside a logical camera included), `open_lens` (a lens by its camera id, through its logical camera with the physical id on Android 9 and newer), `lens_zoom`; `white_balance(Some(kelvin))` (`wb_gains`, the camera's own white balance off), `exposure_lock`, and `used` (the exposure time, ISO, colour gains with the nearest Kelvin, and focus of the newest frame). Pro's manual settings, Kelvin and the lock are sent to Camera2 together, so one never undoes another; they're cleared when the camera closes.
+- **Camera, Plenty Core 0.34.1** (CAM-03, Camera's Long exposure and Night): `take_exposed` takes one photo with its own exposure time and ISO, the camera's own exposure off for that photo only, then puts back what was set (Auto, or Pro's settings), so the live picture is quick again. `long_exposure(total, the lens's longest exposure)` says how: one real shutter time where the sensor allows (`Facts`' shutter range), a stack only beyond that.
 
 ## Plenty Core 0.34.0: sync, the door and joining (plan 1.1 to 1.6)
 

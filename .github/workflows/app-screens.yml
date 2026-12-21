@@ -78,6 +78,10 @@ on:
         description: PLENTY_SCREENS_ALSO (walked in shard 1)
         type: string
         default: ''
+      inert:
+        description: PLENTY_SCREENS_INERT, the app's file of rows that rightly do nothing when tapped, each with its reason
+        type: string
+        default: ''
       selftest:
         description: The walk's own self-test (the sample built with its selftest feature; normal screen, one shard)
         type: boolean
@@ -329,6 +333,7 @@ jobs:
           CORE: ${{ inputs.core }}
           GRANT: ${{ inputs.grant }}
           PLENTY_SCREENS_ALSO: ${{ inputs.also }}
+          PLENTY_SCREENS_INERT: ${{ inputs.inert }}
           PLENTY_SCREENS_SELFTEST: ${{ inputs.selftest && '1' || '0' }}
         with:
           api-level: ${{ inputs.api-level }}

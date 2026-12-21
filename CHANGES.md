@@ -2,6 +2,45 @@
 
 Every Plenty Core release, newest first, with what changed and the code changes an app makes when it moves past that release; an app on an older Core reads every section above its own version.
 
+## 0.34.1 (December 2026)
+
+The look's second half and the checks that hold it: Talk's pieces, the family look decided in the look book (Declan's answers, Standard 4.7.0), stricter screens checks, and two camera and family pieces. Additive: an app on 0.34.0 compiles unchanged; what each app changes to match is in `docs/UI-CHANGES.md`.
+
+**Still to come before the tag:** track E (p256 0.14 and the other library upgrades, `deny.toml` and the advisory check, seal functions returning errors, Android backup and transfer off with minimal permissions, the app template with pinned actions and its signing job, SECURITY.md); its branch is waiting to be pushed from the old laptop.
+
+The look, part 1 (Talk's pieces):
+
+- **One centred menu** for everything, the ⋮ included (`MenuPlace.anchored` and `menu::open_anchored` keep their names and open centred); rows may carry an icon (a parallel `icons` list) and a second line; a menu with a ticked row is a pick-one list with the **choice circle** on every row (`ChoiceCircle`, also in the Choice dialog, `ChooserScreen` and `RadioCard`, whose card gets a 3px accent outline). `menu::open_hold` titles a hold menu with the row's name; `menu::open_quick` is the quick chooser (a tap switches at once and closes).
+- **Unread** on `PeopleRow` and `ListRow`: `strong` with `count` and `count-spoken`, the time in the accent and the count as an accent badge under it.
+- **The top bar's picture button** (a 32px photo or initial in a 48px button, before ⋮), **`HeaderCard`** centred with up to three 48px round shortcuts, a header that scrolls away as a list's first item.
+- **The call bar as a band at the very top** in green (`#17A35B`), or the accent a person chose, and orange (`#F2994A`) while muted, the top bar under it dropping its status-bar room (`PlentyTheme.call-band`). **The sound chooser** in the shell (Phone, Speaker, Bluetooth by the device's name while connected, Wired headset while plugged in). `CallScreen`'s Silence works on a waiting call ("Ringing silenced").
+- Round keys keep one size (64px) at every text size; the small gap is 8px; new `speaker.svg`, `earpiece.svg`, `bluetooth.svg`, `headset.svg` and `photos.svg`.
+- **`PeopleRow.held`** with `has-hold` (a 550ms hold, or a screen reader's expand), for hold menus on call, conversation and contact rows.
+
+The look, part 2 (the family):
+
+- **The app's Text size on top of the phone's:** `PlentyWindow` reads the phone's size itself and multiplies it by `PlentyTheme.text-size`, which `apply_theme` sets (phone large · app large is 1.5×). No app change.
+- **Centred tiles** (`TileGrid`); **a thin line between the rows of a card** (`SettingsList`, and `RowLine` for an app's own cards) with each group its own card; › on Help and Send feedback; one "Nothing matches".
+- **JoinScreen** keeps the name box, what happened and Join in a fixed footer under the scrolling words, above the keyboard too.
+- Format opens only from Settings (Look and feel), as the Standard places it; Language and region no longer has its own Format row.
+- **From Plenty Connect** on Transfer between devices, once the app answers it: `transfer::offer_from_connect(true)`, then `Tapped::Action(transfer::FROM_CONNECT_ID)` (not a new `Move`, so apps compile).
+- `tools/app-lint.py`: an app ships no Settings icon of its own (the template's Check runs it once track E lands).
+
+Checks:
+
+- The faster checks (`ci-speed`): the shared `app-build.yml` and `app-screens.yml`, Screens walked in shards side by side and joined by `tools/screens-merge.py`.
+- **Coverage on every page:** a row seen and neither walked nor left for a stated reason fails ("seen, never walked"); a row that does nothing on screen is tapped once more after the list moves, and doing nothing twice fails as a dead button unless the app lists it, one row at a time with its reason, in its `PLENTY_SCREENS_INERT` file (the shared workflow's `inert` input). Cut-off rows wait for a scroll (`on_screen`); rows under Android's own bars are tried at a page's end; a page that closed along with one it opened is opened again to walk the rest; a list of choices is pictured once.
+- Join is scrolled to before it's tapped; `scroll_to_top()` works sideways; Back closes an open menu after a swipe.
+- The emulator's system image is kept in the Actions cache. The speed check is shared (`tools/screens-timing.sh`, app-screens.yml's `timing`), with `plenty_ui::timing` and `timing_glue!` for an app's "time: …" lines: a warm start over 1 s or a tab switch over 300 ms fails.
+- Check fails when the sample's `Cargo.lock` is out of date. Screens keeps the sample's APK 7 days as `screens-apk`.
+
+The shell:
+
+- `camera::take_exposed`: one photo with its own exposure time and ISO, then the camera goes back to what it was set to, so the live picture stays quick; `camera::long_exposure` says how a long exposure is taken (one real shutter time where the sensor allows, a stack only beyond that; CAM-03).
+- `family::app_version`: another installed app's version code (Plenty Connect keeps an app's drawn icon until it changes).
+
+What an app changes (none of it needed to compile): add `has-hold` and `held` to rows with a hold menu; call `transfer::offer_from_connect(true)` if it answers From Plenty Connect; add `plenty_ui::timing` and the shared workflow's `timing` to be timed; give the shared Screens workflow an `inert` file if some rows rightly do nothing; take its one-colour launcher icon from the drafts at its next release.
+
 ## 0.34.0 (December 2026)
 
 The trust and look release behind the UI round: one way to sync, join and show sync's state for every app; one permission at a time; and the family look's shared pieces. It breaks on purpose, so no app keeps the old way by accident. Every app moves to it together and is released as 0.23.0. Plan: Plenty Software's `20261220 Plenty Core 0.34.0 plan 1.0.0`, parts 0 to 3 and 6. Release note: `.github/release-note.md`.

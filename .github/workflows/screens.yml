@@ -47,6 +47,8 @@ jobs:
       walk-timeout: ${{ inputs.selftest == true && 180 || 120 }}
       selftest: ${{ inputs.selftest == true }}
       core: .
+      # the sample's rows that rightly do nothing when tapped, each with its reason (every other one is a dead button)
+      inert: samples/plenty-sample/screens-inert.txt
       submodules: ''
       rust-workspaces: |
         . -> target

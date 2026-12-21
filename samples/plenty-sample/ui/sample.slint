@@ -52,6 +52,33 @@ export component SampleWindow inherits PlentyWindow {
     // the call band (Plenty Core 0.34.1) is at the top of People and calls, so the top bar under it doesn't pad for
     // the status bar there
     changed screen => { PlentyTheme.call-band = root.screen == 46; }
+    // What a tap did, as a message at the bottom of any screen (Plenty Core 0.34.1): the pieces pages' answers in their
+    // line at the top (c3-said, c4-said) also show here, in sight wherever the page is scrolled, and pieces the sample
+    // only draws say what was tapped. The screens walk counts a tap that changes nothing it can see as a dead button
+    // (Screens 50815680960 found 96 such taps on the sample). The same words twice say so ("(2)"), so a tap again
+    // still shows.
+    in-out property <string> tried;
+    property <string> tried-said;
+    property <int> tried-again;
+    function tried-say(t: string) {
+        if (t == root.tried-said) {
+            root.tried-again += 1;
+        } else {
+            root.tried-again = 0;
+            root.tried-said = t;
+        }
+        root.tried = root.tried-again == 0 ? t : t + " (" + (root.tried-again + 1) + ")";
+    }
+    changed c3-said => { if (root.c3-said != "Tap a row to try it.") { root.tried-say(root.c3-said); } }
+    changed c4-said => {
+        if (root.c4-said != "Tap something to try it." && root.c4-said != "Pull the list down to check again."
+            && root.c4-said != "Drag the wheel or a slider: the page stays put."
+            && root.c4-said != "Pinch or double-tap to zoom; tap a word to copy it."
+            && root.c4-said != "Either address is enough.") {
+            root.tried-say(root.c4-said);
+        }
+    }
+    changed c4-problem => { if (root.c4-problem != "") { root.tried-say(root.c4-problem); } }
     in-out property <int> chip;
     in-out property <int> dialog; // 0 none, 1 theme, 2 add
     in-out property <int> theme-choice;
@@ -503,6 +530,9 @@ export component SampleWindow inherits PlentyWindow {
         photo-spoken: "The receipt's picture";
         go-back => { root.screen = 16; }
         card-action => { root.screen = 16; }
+        share => { root.tried-say("Share (drawn only)"); }
+        menu => { root.tried-say("More options (drawn only)"); }
+        open-elsewhere => { root.tried-say("Open in another app (drawn only)"); }
     }
     if root.screen == 19: Rectangle {
         background: PlentyTheme.page;
@@ -539,7 +569,7 @@ export component SampleWindow inherits PlentyWindow {
                     padding: 16px;
                     spacing: 12px;
                     Text { text: "Plenty Music's Plenty Core pieces with made-up music. Nothing plays: the buttons only change what's drawn."; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; }
-                    MiniPlayer { title: "Golden Hour"; line: "Mira Vale · Jellyfin"; playing: root.mu-playing; progress: root.mu-seek; play-label: "Play"; pause-label: "Pause"; next-label: "Next"; open-label: "Now playing"; toggled => { root.mu-playing = !root.mu-playing; } }
+                    MiniPlayer { title: "Golden Hour"; line: "Mira Vale · Jellyfin"; playing: root.mu-playing; progress: root.mu-seek; play-label: "Play"; pause-label: "Pause"; next-label: "Next"; open-label: "Now playing"; toggled => { root.mu-playing = !root.mu-playing; } opened => { root.tried-say("Now playing (drawn only)"); } next => { root.tried-say("Next (drawn only)"); } }
                     SeekBar { value <=> root.mu-seek; left: "1:15"; right: "3:35"; middle: "Jellyfin · FLAC · Direct play"; label: "Where in the song"; }
                     PlayerControls {
                         playing: root.mu-playing; shuffle: root.mu-shuffle; repeat: root.mu-repeat;
@@ -547,16 +577,18 @@ export component SampleWindow inherits PlentyWindow {
                         shuffle-label: root.mu-shuffle ? "Shuffle: on" : "Shuffle: off";
                         repeat-label: root.mu-repeat == 0 ? "Repeat: off" : root.mu-repeat == 1 ? "Repeat: all" : "Repeat: this song";
                         toggled => { root.mu-playing = !root.mu-playing; }
+                        previous => { root.tried-say("Previous (drawn only)"); }
+                        next => { root.tried-say("Next (drawn only)"); }
                         shuffled => { root.mu-shuffle = !root.mu-shuffle; }
                         repeated => { root.mu-repeat = mod(root.mu-repeat + 1, 3); }
                     }
                     HorizontalLayout {
                         spacing: 8px;
                         alignment: center;
-                        Pill { label: "Pixel Buds"; icon: @image-url("../../../crates/plenty-ui/ui/icons/speaker.svg"); has-icon: true; }
-                        Pill { label: "Lyrics"; icon: @image-url("../../../crates/plenty-ui/ui/icons/lyrics.svg"); has-icon: true; }
-                        Pill { label: "Up next"; icon: @image-url("../../../crates/plenty-ui/ui/icons/queue.svg"); has-icon: true; }
-                        Pill { spoken: "Sleep timer"; on: root.mu-sleep; icon: @image-url("../../../crates/plenty-ui/ui/icons/timer.svg"); has-icon: true; clicked => { root.mu-sleep = !root.mu-sleep; } }
+                        Pill { label: "Pixel Buds"; icon: @image-url("../../../crates/plenty-ui/ui/icons/speaker.svg"); has-icon: true; clicked => { root.tried-say("Pixel Buds (drawn only)"); } }
+                        Pill { label: "Lyrics"; icon: @image-url("../../../crates/plenty-ui/ui/icons/lyrics.svg"); has-icon: true; clicked => { root.tried-say("Lyrics (drawn only)"); } }
+                        Pill { label: "Up next"; icon: @image-url("../../../crates/plenty-ui/ui/icons/queue.svg"); has-icon: true; clicked => { root.tried-say("Up next (drawn only)"); } }
+                        Pill { spoken: "Sleep timer"; on: root.mu-sleep; icon: @image-url("../../../crates/plenty-ui/ui/icons/timer.svg"); has-icon: true; clicked => { root.mu-sleep = !root.mu-sleep; root.tried-say(root.mu-sleep ? "Sleep timer: on" : "Sleep timer: off"); } }
                     }
                     Card {
                         VerticalLayout {
@@ -567,8 +599,8 @@ export component SampleWindow inherits PlentyWindow {
                     }
                     Card {
                         VerticalLayout {
-                            ArrangeRow { title: "Pinned"; line: "Albums, artists and playlists you pinned"; can-up: false; has-switch: true; on <=> root.mu-pinned-on; up-label: "Move up"; down-label: "Move down"; }
-                            ArrangeRow { title: "Low Tide Lights"; line: "Album"; has-remove: true; up-label: "Move up"; down-label: "Move down"; remove-label: "Unpin"; }
+                            ArrangeRow { title: "Pinned"; line: "Albums, artists and playlists you pinned"; can-up: false; has-switch: true; on <=> root.mu-pinned-on; up-label: "Move up"; down-label: "Move down"; down => { root.tried-say("Move down: Pinned (drawn only)"); } }
+                            ArrangeRow { title: "Low Tide Lights"; line: "Album"; has-remove: true; up-label: "Move up"; down-label: "Move down"; remove-label: "Unpin"; up => { root.tried-say("Move up: Low Tide Lights (drawn only)"); } down => { root.tried-say("Move down: Low Tide Lights (drawn only)"); } removed => { root.tried-say("Unpin: Low Tide Lights (drawn only)"); } }
                         }
                     }
                     HorizontalLayout {
@@ -715,7 +747,7 @@ export component SampleWindow inherits PlentyWindow {
                             Row { label: "Zoom picture"; line: "A tall picture in a wide box keeps its shape"; opens: true; clicked => { root.c4-said = "Pinch or double-tap to zoom; tap a word to copy it."; root.screen = 44; } }
                             Row { label: "Server form"; line: "One way to type a server's details"; opens: true; clicked => { root.c4-said = "Either address is enough."; root.c4-problem = ""; root.screen = 45; } }
                             // on this page, not in Settings: a longer Settings ran the sideways walk out of scrolls
-                            Row { label: "Shell local frames"; line: "20,000 folder reads on the screen's thread"; clicked => { root.c4-tapped("frames"); } }
+                            Row { label: "Shell local frames"; line: "20,000 folder reads on the screen's thread"; clicked => { root.c4-tapped("frames"); root.tried-say(root.message != "" ? root.message : "Shell local frames"); } }
                         }
                     }
                 }
@@ -940,9 +972,9 @@ export component SampleWindow inherits PlentyWindow {
                     spacing: PlentyTheme.gap;
                     Card {
                         VerticalLayout {
-                            Row { label: "Apples"; }
-                            Row { label: "A made-up thing with a very long name that wraps onto a second line"; }
-                            Row { label: "Number"; value: "1234567890123456789"; }
+                            Row { label: "Apples"; clicked => { root.tried-say("Apples"); } }
+                            Row { label: "A made-up thing with a very long name that wraps onto a second line"; clicked => { root.tried-say("A made-up thing with a v"); } }
+                            Row { label: "Number"; value: "1234567890123456789"; clicked => { root.tried-say("Number"); } }
                         }
                     }
                     SectionTitle { text: "A text box and a bare field: the cursor, and the outline while typing"; }
@@ -972,9 +1004,9 @@ export component SampleWindow inherits PlentyWindow {
                 refresh => { root.c4-tapped("refresh"); }
                 pulled-list := CardList {
                     Text { text: root.c4-said; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-live-region: polite; }
-                    ListRow { title: "Today's first made-up story"; line: "Checked 6 min ago"; }
-                    ListRow { title: "A story with a very long headline that wraps onto two or three lines on a small phone"; line: "Made-up news"; }
-                    ListRow { title: "Story 1234567890123456789"; }
+                    ListRow { title: "Today's first made-up story"; line: "Checked 6 min ago"; tapped => { root.tried-say("Opened the first story (drawn only)"); } }
+                    ListRow { title: "A story with a very long headline that wraps onto two or three lines on a small phone"; line: "Made-up news"; tapped => { root.tried-say("Opened the long story (drawn only)"); } }
+                    ListRow { title: "Story 1234567890123456789"; tapped => { root.tried-say("Opened Story 1234567890123456789 (drawn only)"); } }
                 }
             }
         }
@@ -1026,7 +1058,7 @@ export component SampleWindow inherits PlentyWindow {
                         Text { text: root.c4-dragged == "" ? "Drag here" : root.c4-dragged; color: PlentyTheme.quiet; horizontal-alignment: center; vertical-alignment: center; }
                     }
                     for n in 8: Card {
-                        Row { label: "Made-up row " + (n + 1) + " to make the page scroll"; }
+                        Row { label: "Made-up row " + (n + 1) + " to make the page scroll"; clicked => { root.tried-say("Made-up row " + (n + 1)); } }
                     }
                 }
             }
@@ -1142,13 +1174,13 @@ export component SampleWindow inherits PlentyWindow {
                     title: "Alexandra Konstantinopoulou-Whitfield, with a name long enough to wrap"; title-danger: true;
                     line: "Missed · Mobile · Yesterday, 6:12 pm"; warning: "Likely scam";
                     has-action: true; action-icon: @image-url("../../../crates/plenty-ui/ui/icons/call.svg"); action-label: "Call Alexandra";
-                    tapped => { root.c4-said = "Tapped Alexandra's call"; } action => { root.c4-said = "Calling back (not really)"; }
+                    tapped => { root.c4-said = "Tapped Alexandra's call"; } action => { root.c4-said = "Calling Alexandra back (not really)"; }
                 }
                 PeopleRow {
                     initial: "S"; colour: #0E7490; ink: #FFFFFF;
                     title: "Sam"; line: "Outgoing · +61 412 345 678 901 234"; note: "Note: about the school pick-up on Friday";
                     has-action: true; action-icon: @image-url("../../../crates/plenty-ui/ui/icons/call.svg"); action-label: "Call Sam";
-                    tapped => { root.c4-said = "Tapped Sam's call"; } action => { root.c4-said = "Calling back (not really)"; }
+                    tapped => { root.c4-said = "Tapped Sam's call"; } action => { root.c4-said = "Calling Sam back (not really)"; }
                 }
                 SectionTitle { text: "Messages"; }
                 PeopleRow {
@@ -1276,8 +1308,8 @@ export component SampleWindow inherits PlentyWindow {
                 query <=> root.nt-query;
                 count: root.nt-count;
                 edited(q) => { root.nt-find(q); }
-                previous => { root.nt-step(false); }
-                next => { root.nt-step(true); }
+                previous => { root.nt-step(false); root.tried-say("Previous match: " + root.nt-count); }
+                next => { root.nt-step(true); root.tried-say("Next match: " + root.nt-count); }
                 close => { root.nt-finding = false; root.nt-find(""); }
             }
             if root.nt-message != "": HorizontalLayout { padding-left: 16px; padding-right: 16px; Text { text: root.nt-message; color: PlentyTheme.quiet; font-size: 0.893rem; wrap: word-wrap; accessible-role: AccessibleRole.text; } }
@@ -1290,7 +1322,7 @@ export component SampleWindow inherits PlentyWindow {
                     select-end: root.nt-sel-end;
                     select-serial: root.nt-sel-serial;
                 }
-                FormatRow { labels: root.nt-tools; tool(i) => { root.nt-tool(i, ed.anchor, ed.cursor); } }
+                FormatRow { labels: root.nt-tools; tool(i) => { root.nt-tool(i, ed.anchor, ed.cursor); if (root.nt-message != "") { root.tried-say(root.nt-message); } } }
             }
             if root.nt-formatted: ScrollView {
                 vertical-stretch: 1;
@@ -1363,7 +1395,7 @@ export component SampleWindow inherits PlentyWindow {
                     SectionTitle { text: "The quick panel"; }
                     Button { label: "Open the quick panel"; clicked => { root.cm-panel = true; } }
                     SectionTitle { text: "The action card"; }
-                    ActionCard { kind: root.cm-kind; big: root.cm-big; small: root.cm-small; warning: root.cm-warning; buttons: root.cm-buttons; pressed(i) => { root.cm-pressed(i); } closed => { root.cm-pressed(-1); } }
+                    ActionCard { kind: root.cm-kind; big: root.cm-big; small: root.cm-small; warning: root.cm-warning; buttons: root.cm-buttons; pressed(i) => { root.cm-pressed(i); root.tried-say(root.cm-buttons[i]); } closed => { root.cm-pressed(-1); root.tried-say("Closed"); } }
                     Button { label: "Warning on or off"; clicked => { root.cm-warn(); } }
                     if root.cm-said != "": Text { text: root.cm-said; color: PlentyTheme.quiet; }
                     SectionTitle { text: "Reading codes (plenty-codes)"; }
@@ -1404,21 +1436,21 @@ export component SampleWindow inherits PlentyWindow {
                     HorizontalLayout {
                         spacing: 6px;
                         alignment: start;
-                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/recipes.svg"); label: "Recipes"; }
-                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/basket.svg"); label: "Shopping list"; }
-                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/history.svg"); label: "Cooking history"; }
-                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/book.svg"); label: "Books"; }
-                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/plan.svg"); label: "Plan"; }
-                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/timer.svg"); label: "Timer"; }
+                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/recipes.svg"); label: "Recipes"; clicked => { root.tried-say("Recipes (drawn only)"); } }
+                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/basket.svg"); label: "Shopping list"; clicked => { root.tried-say("Shopping list (drawn only)"); } }
+                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/history.svg"); label: "Cooking history"; clicked => { root.tried-say("Cooking history (drawn only)"); } }
+                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/book.svg"); label: "Books"; clicked => { root.tried-say("Books (drawn only)"); } }
+                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/plan.svg"); label: "Plan"; clicked => { root.tried-say("Plan (drawn only)"); } }
+                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/timer.svg"); label: "Timer"; clicked => { root.tried-say("Timer (drawn only)"); } }
                     }
                     HorizontalLayout {
                         spacing: 6px;
                         alignment: start;
-                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/link.svg"); label: "Link"; }
-                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/heart.svg"); label: "Favourite"; }
-                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/heart-filled.svg"); label: "Favourite, on"; }
-                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/edit.svg"); label: "Edit"; }
-                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/stop.svg"); label: "Stop"; }
+                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/link.svg"); label: "Link"; clicked => { root.tried-say("Link (drawn only)"); } }
+                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/heart.svg"); label: "Favourite"; clicked => { root.tried-say("Favourite (drawn only)"); } }
+                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/heart-filled.svg"); label: "Favourite, on"; clicked => { root.tried-say("Favourite, on (drawn only)"); } }
+                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/edit.svg"); label: "Edit"; clicked => { root.tried-say("Edit (drawn only)"); } }
+                        IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/stop.svg"); label: "Stop"; clicked => { root.tried-say("Stop (drawn only)"); } }
                     }
                     if root.rp-picked != "": Text { text: root.rp-picked; color: PlentyTheme.quiet; }
                 }
@@ -1444,21 +1476,21 @@ export component SampleWindow inherits PlentyWindow {
                     SectionTitle { text: "Record five seconds"; }
                     HorizontalLayout {
                         spacing: 6px;
-                        Button { label: "WAV"; clicked => { root.vr-record(0); } }
-                        Button { label: "FLAC"; clicked => { root.vr-record(1); } }
-                        Button { label: "MP3"; clicked => { root.vr-record(2); } }
+                        Button { label: "WAV"; clicked => { root.vr-record(0); root.tried-say(root.vr-status); } }
+                        Button { label: "FLAC"; clicked => { root.vr-record(1); root.tried-say(root.vr-status); } }
+                        Button { label: "MP3"; clicked => { root.vr-record(2); root.tried-say(root.vr-status); } }
                     }
                     HorizontalLayout {
                         spacing: 6px;
-                        Button { label: "M4A"; clicked => { root.vr-record(3); } }
-                        Button { label: "3GP"; clicked => { root.vr-record(4); } }
+                        Button { label: "M4A"; clicked => { root.vr-record(3); root.tried-say(root.vr-status); } }
+                        Button { label: "3GP"; clicked => { root.vr-record(4); root.tried-say(root.vr-status); } }
                     }
                     SectionTitle { text: "Play the last one"; }
                     Card { SwitchRow { label: "Skip silence"; on <=> root.vr-skip-silence; } }
                     HorizontalLayout {
                         spacing: 6px;
                         Button { label: "Speed " + root.vr-speed; clicked => { root.vr-next-speed(); } }
-                        Button { label: "Play"; clicked => { root.vr-play(); } }
+                        Button { label: "Play"; clicked => { root.vr-play(); root.tried-say("Play: " + root.vr-time); } }
                     }
                     SectionTitle { text: "Write it down"; }
                     HorizontalLayout {
@@ -1492,9 +1524,9 @@ export component SampleWindow inherits PlentyWindow {
                     HorizontalLayout {
                         spacing: 24px;
                         alignment: center;
-                        RoundButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/close.svg"); label: "Discard"; danger: true; }
-                        RoundButton { icon: root.vr-playing ? @image-url("../../../crates/plenty-ui/ui/icons/pause.svg") : @image-url("../../../crates/plenty-ui/ui/icons/play.svg"); label: root.vr-playing ? "Pause" : "Play"; main: true; size: 80px; clicked => { root.vr-play(); } }
-                        RoundButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/flag.svg"); label: "Mark"; clicked => { root.vr-mark(); } }
+                        RoundButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/close.svg"); label: "Discard"; danger: true; clicked => { root.tried-say("Discard (drawn only)"); } }
+                        RoundButton { icon: root.vr-playing ? @image-url("../../../crates/plenty-ui/ui/icons/pause.svg") : @image-url("../../../crates/plenty-ui/ui/icons/play.svg"); label: root.vr-playing ? "Pause" : "Play"; main: true; size: 80px; clicked => { root.vr-play(); root.tried-say("Play: " + root.vr-time); } }
+                        RoundButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/flag.svg"); label: "Mark"; clicked => { root.vr-mark(); root.tried-say("Mark at " + root.vr-time); } }
                     }
                 }
             }
@@ -1507,7 +1539,8 @@ export component SampleWindow inherits PlentyWindow {
                 speed-spoken: "Speed " + root.vr-speed + ". Tap to change.";
                 play => { root.vr-play(); }
                 speed-tapped => { root.vr-next-speed(); }
-                back => { root.vr-nudge(-2); }
+                back => { root.vr-nudge(-2); root.tried-say("Back 10 seconds: " + root.vr-time); }
+                opened => { root.tried-say("The last recording"); }
             }
             BottomBar {
                 tabs: [
@@ -1519,7 +1552,7 @@ export component SampleWindow inherits PlentyWindow {
                 action-line: "● Recording";
                 action-spoken: root.vr-live ? "Recording, " + root.vr-time + ". Tap to see it." : "Record. Hold for Quick record.";
                 action-holdable: true;
-                chosen(i) => { if (i == 1) { root.vr-record(0); } }
+                chosen(i) => { if (i == 1) { root.vr-record(0); root.tried-say(root.vr-status); } }
                 held(i) => { root.vr-quick(); }
             }
         }
@@ -1801,7 +1834,7 @@ export component SampleWindow inherits PlentyWindow {
         go-back => { root.td-form-back(); }
         save => { root.td-save(); }
         throw-away => { root.td-thrown(); }
-        menu => { root.td-message = "Move to list · Share this to-do · Delete"; }
+        menu => { root.td-message = "Move to list · Share this to-do · Delete"; root.tried-say(root.td-message); }
         TextBox { label: "What needs doing"; text <=> root.td-title; problem: root.td-problem; }
         TextBox { label: "Notes"; text <=> root.td-notes; }
         SectionTitle { text: "When"; }
@@ -1813,9 +1846,9 @@ export component SampleWindow inherits PlentyWindow {
             Chip { label: "No date"; }
         }
         Card {
-            Row { label: "Time"; value: "6:00 pm"; }
-            Row { label: "Repeat"; value: "Every week"; }
-            Row { label: "Remind me"; value: "At the time"; }
+            Row { label: "Time"; value: "6:00 pm"; clicked => { root.tried-say("Time (drawn only)"); } }
+            Row { label: "Repeat"; value: "Every week"; clicked => { root.tried-say("Repeat (drawn only)"); } }
+            Row { label: "Remind me"; value: "At the time"; clicked => { root.tried-say("Remind me (drawn only)"); } }
         }
     }
 
@@ -1957,7 +1990,7 @@ export component SampleWindow inherits PlentyWindow {
                         title: "Alarms might not ring";
                         line: "Clock can't show alarms over your lock screen. Allow it so they ring when the phone is locked.";
                         more: root.cp-more;
-                        acted => { root.cp-fix(); }
+                        acted => { root.cp-fix(); root.tried-say("Fix it"); }
                     }
                     PinnedItems { items: root.cp-pinned; tapped(i) => { root.cp-pinned-tapped(i); } }
                     GroupLabel { label: "Work week"; has-switch: true; on <=> root.cp-group-on; spoken: "Work week alarms"; toggled(on) => { root.cp-group(on); } }
@@ -1991,14 +2024,14 @@ export component SampleWindow inherits PlentyWindow {
                             padding: 16px;
                             spacing: 10px;
                             Text { text: root.cp-typed; color: PlentyTheme.text; font-size: 2.571rem; horizontal-alignment: center; accessible-role: AccessibleRole.text; accessible-live-region: polite; }
-                            NumberKeypad { pressed(k) => { root.cp-key(k); } held(k) => { root.cp-key-held(k); } }
+                            NumberKeypad { pressed(k) => { root.cp-key(k); root.tried-say("Typed " + k + ": " + root.cp-typed); } held(k) => { root.cp-key-held(k); } }
                             HorizontalLayout {
                                 spacing: 10px;
-                                Button { label: "+1 min"; tonal: true; horizontal-stretch: 1; }
-                                Button { label: "Pause"; tonal: true; icon-only: true; has-icon: true; icon: @image-url("../../../crates/plenty-ui/ui/icons/clock.svg"); horizontal-stretch: 1; }
+                                Button { label: "+1 min"; tonal: true; horizontal-stretch: 1; clicked => { root.tried-say("+1 min (drawn only)"); } }
+                                Button { label: "Pause"; tonal: true; icon-only: true; has-icon: true; icon: @image-url("../../../crates/plenty-ui/ui/icons/clock.svg"); horizontal-stretch: 1; clicked => { root.tried-say("Pause (drawn only)"); } }
                                 Button { label: "Reset"; tonal: true; horizontal-stretch: 1; }
                             }
-                            Button { label: "Start"; main: true; }
+                            Button { label: "Start"; main: true; clicked => { root.tried-say("Start (drawn only)"); } }
                         }
                     }
                     HorizontalLayout {
@@ -2301,5 +2334,12 @@ export component SampleWindow inherits PlentyWindow {
         CallCard { top-line: "Incoming call"; name: "Jess"; number-line: "Mobile · 0412 345 678"; initial: "J"; }
         CallBar { title: "Jess"; time: "4:07"; mute-label: "Mute"; speaker-label: "Speaker"; end-label: "End call"; }
         DialKeys { voicemail-spoken: "1, hold for voicemail"; }
+    }
+    if root.tried != "": Message {
+        text: root.tried;
+        x: 12px;
+        width: root.width - 24px;
+        y: root.height - self.height - 12px - PlentyTheme.inset-bottom;
+        gone => { root.tried = ""; }
     }
 }

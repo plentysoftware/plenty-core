@@ -73,8 +73,10 @@ Since Plenty Core 0.34.1 (track D; faster checks 6.3 and 6.6, plan 4.2):
   are in top-walked-rows.txt). A row seen and neither walked nor left for a stated reason is a problem ("seen, never
   walked"), in screens.py itself and again in screens-merge.py, so nothing two levels deep drops out unseen.
 - A row whose tap did nothing on screen is tapped once more after the list moves up (every walk, not only shards);
-  one that does nothing twice is listed in the report's "did nothing on screen, twice" (a problem only with
-  PLENTY_SCREENS_NOTHING_FAILS=1). A list of choices pictured once leaves its choices with that reason. A page that
+  one that does nothing twice is a problem, unless the app lists it as inert, one row at a time, each with its
+  reason: PLENTY_SCREENS_INERT, a file of lines "Settings › page › row | why" (a line starting "#" is a comment; a
+  row ending in "…" stands for every row whose words start so). Inert rows that did nothing are listed in the
+  report with their reason. A list of choices pictured once leaves its choices with that reason. A page that
   closed along with one it opened is opened again the way the walk came (up to 10 times a page) to walk the rest.
 - At a page's end, rows under Android's own bars (by Android's account) are tried anyway: sideways on the
   wider-than-tall screen Android reports a navigation bar over rows that taps still reach.
@@ -127,12 +129,31 @@ shard_retried = set()
 # walked-rows.txt, and a row seen but neither walked nor left for a stated reason is a problem
 rows_seen = {}
 rows_walked = set()
-# rows whose tap did nothing on screen twice (tapped, the list moved, tapped again): listed in the report's own section;
-# a problem only with PLENTY_SCREENS_NOTHING_FAILS=1 (Plenty Core 0.34.1: the sample alone had 168 such taps a
-# screen, most of them pieces shown without an answer of their own, and a tap whose answer is off the screen, a
-# setting, a sound or Android's own toast, changes nothing the walk can see)
-did_nothing = []
-NOTHING_FAILS = os.environ.get("PLENTY_SCREENS_NOTHING_FAILS") == "1"
+# PLENTY_SCREENS_INERT (see the top): rows the app says rightly do nothing on screen, each with its reason (a busy
+# button, a choice already chosen, a thing the check's emulator hasn't got). Every other row that does nothing twice is
+# a dead button and a problem (Plenty Core 0.34.1)
+INERT = {}
+_inert_file = os.environ.get("PLENTY_SCREENS_INERT", "").strip()
+if _inert_file:
+    with open(_inert_file, encoding="utf-8") as fh:
+        for _line in fh:
+            _line = "" if _line.lstrip().startswith("#") else _line.strip()
+            if _line:
+                _row, _, _why = _line.partition(" | ")
+                if not _why.strip():
+                    print(f"PLENTY_SCREENS_INERT: {_line!r} has no reason (\"row | why\")")
+                    sys.exit(2)
+                INERT[_row.strip()] = _why.strip()
+inert_met = []
+
+
+def inert(where):
+    """The reason `where` (Settings › … › row) is listed as inert, or None."""
+    for row, why in INERT.items():
+        if where == row or (row.endswith("…") and where.startswith(row[:-1])):
+            return why
+    return None
+
 
 # Never tapped: they would wipe, leave, or send something somewhere (or send the thing out of the list it's in: Price
 # Tracker's Stop watching moved the coffee machine out of Watching, so the walk couldn't open it again, 17 Dec 2026).
@@ -988,8 +1009,10 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             continue
         if signature(after) == before:
             note(f"{name}: did nothing on screen, twice")
-            did_nothing.append(f"{mode}: {' › '.join(path + [name])}")
-            if NOTHING_FAILS:
+            why = inert(' › '.join(path + [name]))
+            if why is not None:
+                inert_met.append(f"{mode}: {' › '.join(path + [name])}: inert ({why})")
+            else:
                 problem(f"{mode}: {' › '.join(path + [name])}: did nothing twice (tapped, then the list moved and "
                         f"tapped again: nothing changed on screen either time)")
         elif now == page and len(fresh) > 8:
@@ -1233,6 +1256,28 @@ def join_camera(mode, where):
         problem(f"{mode}: Join Plenty Connect › with the camera refused (or none), Paste and Join weren't there")
 
 
+def joined_page():
+    """Settings › Plenty Connect of a joined app: Sync now, Leave … or Disconnect … (Standard §8.3: only a joined app
+    has them) anywhere on the page, looked for screen by screen from its top. Only the screen the search for Join had
+    scrolled to was looked at, and sideways (a page taller than the screen, and a swipe that flings past rows) Plenty
+    Connect's own app, always joined there, was said to have no Join Plenty Connect (App runs 50740538431,
+    50804253054)."""
+    def signs(root):
+        return any(name == "Sync now" or name.startswith(("Leave ", "Disconnect ")) for name, _ in tappables(root))
+    if signs(dump()):
+        return True
+    scroll_to_top()
+    for _ in range(20):
+        root = dump()
+        if signs(root):
+            return True
+        before = signature(root)
+        scroll()
+        if signature(dump()) == before:
+            return signs(dump())
+    return False
+
+
 def join_check(mode):
     if JOIN or join_checked[0]:
         return
@@ -1250,7 +1295,7 @@ def join_check(mode):
     tap(connect)
     row = find_row(JOIN_ROW)
     if row is None:
-        if "Sync now" in dict(tappables(dump())):
+        if joined_page():
             note("(joined already: Join Plenty Connect not checked)")
         else:
             problem(f"{mode}: Settings › Plenty Connect has no {JOIN_ROW} (Plenty Core 0.33.0's one join flow)")
@@ -1522,9 +1567,10 @@ def run(mode):
     # levels deep dropped out with nothing said, large text's Privacy and security › Close open locked notes)
     for line in unwalked(mode):
         problem(f"{line}: seen, never walked")
-    mine = [d for d in did_nothing if d.startswith(f"{mode}: ")]
-    report.append(f"\n### {mode}: did nothing on screen, twice ({len(mine)})\n")
-    report.extend(f"- {d}" for d in mine)
+    mine = [d for d in inert_met if d.startswith(f"{mode}: ")]
+    if INERT:
+        report.append(f"\n### {mode}: inert by the app's list, did nothing as listed ({len(mine)} of {len(INERT)})\n")
+        report.extend(f"- {d}" for d in mine)
 
 
 ALSO = [a.strip() for a in os.environ.get("PLENTY_SCREENS_ALSO", "").split(",") if a.strip()]
