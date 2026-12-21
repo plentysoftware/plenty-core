@@ -32,6 +32,10 @@ export component PlentyWindow inherits Window {
     changed app-text => { root.size-text(); }
     changed text-check => { root.size-text(); }
     changed width => { root.size-text(); }
+    // a menu opening takes the keys back to the window, so Back closes it (after a swipe on the page the focus was
+    // elsewhere, and Back with the People page's ⋮ menu open closed the app: Screens 50815680960, 22 Dec 2026)
+    property <bool> menu-open: PlentyMenuHost.open;
+    changed menu-open => { if (root.menu-open) { keys.focus(); } }
     background: root.see-through ? transparent : PlentyTheme.bar;
     init => {
         PlentyTheme.inset-top = self.safe-area-insets.top;

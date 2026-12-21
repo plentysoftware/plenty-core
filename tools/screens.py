@@ -73,7 +73,11 @@ Since Plenty Core 0.34.1 (track D; faster checks 6.3 and 6.6, plan 4.2):
   are in top-walked-rows.txt). A row seen and neither walked nor left for a stated reason is a problem ("seen, never
   walked"), in screens.py itself and again in screens-merge.py, so nothing two levels deep drops out unseen.
 - A row whose tap did nothing on screen is tapped once more after the list moves up (every walk, not only shards);
-  doing nothing twice is a problem.
+  one that does nothing twice is listed in the report's "did nothing on screen, twice" (a problem only with
+  PLENTY_SCREENS_NOTHING_FAILS=1). A page that closes itself before the walk reaches all its rows (a picker closed
+  by its choice) leaves them "(left: the page closed before the walk reached it)"; a page still open does not.
+- At a page's end, rows under Android's own bars (by Android's account) are tried anyway: sideways on the
+  wider-than-tall screen Android reports a navigation bar over rows that taps still reach.
 - `on_screen`: a row counts as on screen only when its middle is inside the screen, off Android's status and
   navigation bars (from `dumpsys window`) and inside every list it scrolls in; otherwise it waits for a scroll, as a
   row under the bottom bar does (Slint reports a row's whole box even when it's cut off, so taps landed on nothing).
@@ -123,6 +127,12 @@ shard_retried = set()
 # walked-rows.txt, and a row seen but neither walked nor left for a stated reason is a problem
 rows_seen = {}
 rows_walked = set()
+# rows whose tap did nothing on screen twice (tapped, the list moved, tapped again): listed in the report's own section;
+# a problem only with PLENTY_SCREENS_NOTHING_FAILS=1 (Plenty Core 0.34.1: the sample alone had 168 such taps a
+# screen, most of them pieces shown without an answer of their own, and a tap whose answer is off the screen, a
+# setting, a sound or Android's own toast, changes nothing the walk can see)
+did_nothing = []
+NOTHING_FAILS = os.environ.get("PLENTY_SCREENS_NOTHING_FAILS") == "1"
 
 # Never tapped: they would wipe, leave, or send something somewhere (or send the thing out of the list it's in: Price
 # Tracker's Stop watching moved the coffee machine out of Watching, so the walk couldn't open it again, 17 Dec 2026).
@@ -261,6 +271,12 @@ def extent(root):
     return (min(e[0] for e in boxes), min(e[1] for e in boxes), max(e[2] for e in boxes), max(e[3] for e in boxes))
 
 
+# at a page's end, rows Android's own bars cover by its account are tried anyway (sideways on the wider-than-tall
+# screen, Android reports a navigation bar the app's last rows sit under and that taps still reach: the sideways
+# shards never reached Settings' last rows, Screens 50815680960, 22 Dec 2026)
+LENIENT = [False]
+
+
 def on_screen(root, n):
     """Whether a tap on `n`'s middle lands on it (plan 4.2, CORE-09): inside the screen, off Android's status and
     navigation bars, and inside every list it scrolls in. Slint reports a row's whole box even when its list has
@@ -276,7 +292,7 @@ def on_screen(root, n):
         return True
     if not (whole[0] <= x < whole[2] and whole[1] <= y < whole[3]):
         return False
-    if any(o[0] <= x < o[2] and o[1] <= y < o[3] for o in system_bars(whole)):
+    if not LENIENT[0] and any(o[0] <= x < o[2] and o[1] <= y < o[3] for o in system_bars(whole)):
         return False
     parent = {c: p for p in root.iter("node") for c in p}
     up = parent.get(n)
@@ -794,6 +810,21 @@ def put_back(root, after, name):
 
 
 def explore(mode, path, depth, done, opener=None, above=(), route=()):
+    """walk_page (below), then: when its walk ended because the page itself closed (a picker that closes once a day is
+    chosen, a dialog whose Back went two pages up), the page's rows not walked are left for that stated reason, not
+    "seen, never walked"; a page still open with rows not walked keeps them as problems (the row that drops out)."""
+    page = title(dump())
+    try:
+        walk_page(mode, path, depth, done, opener, above, route)
+    finally:
+        if not in_front() or title(dump()) != page:
+            here = f"{mode}: {' › '.join(path)} › "
+            for line, why in list(rows_seen.items()):
+                if why is None and line.startswith(here) and " › " not in line[len(here):] and line not in rows_walked:
+                    rows_seen[line] = "the page closed before the walk reached it"
+
+
+def walk_page(mode, path, depth, done, opener=None, above=(), route=()):
     """Every button on this page, then the ones below the fold, each opened, pictured and closed again. Each is found
     afresh by its words right before it's tapped (the page may have moved since). `opener` is (the page this one was
     opened from, the words of what opened it): when a tap rightly closes this page and goes back there (a form's
@@ -867,6 +898,11 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             scroll()
             scrolls += 1
             if signature(dump()) == before:
+                if not LENIENT[0]:
+                    # the page's end: once more, with rows under Android's own bars counted as on the screen
+                    LENIENT[0] = True
+                    continue
+                LENIENT[0] = False
                 # the page's end: a row above may have been passed while the page came back scrolled differently
                 # from a page it opened, so once more from the top whenever this sweep tapped something
                 if not tapped:
@@ -875,6 +911,7 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                 scrolls = deferred = tapped = 0
             continue
         name, n = todo[0]
+        LENIENT[0] = False
         done.add((page, name))
         if skipped(name) or name in ("Back", "Search settings"):
             continue
@@ -965,8 +1002,10 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             continue
         if signature(after) == before:
             note(f"{name}: did nothing on screen, twice")
-            problem(f"{mode}: {' › '.join(path + [name])}: did nothing twice (tapped, then the list moved and tapped "
-                    f"again: nothing changed on screen either time)")
+            did_nothing.append(f"{mode}: {' › '.join(path + [name])}")
+            if NOTHING_FAILS:
+                problem(f"{mode}: {' › '.join(path + [name])}: did nothing twice (tapped, then the list moved and "
+                        f"tapped again: nothing changed on screen either time)")
         elif now == page and len(fresh) > 8:
             # a list to choose from (a region, a language): one picture, then closed without choosing
             shot(f"{mode}: {' › '.join(path + [name])} (a list of {len(fresh)})")
@@ -1482,6 +1521,9 @@ def run(mode):
     # levels deep dropped out with nothing said, large text's Privacy and security › Close open locked notes)
     for line in unwalked(mode):
         problem(f"{line}: seen, never walked")
+    mine = [d for d in did_nothing if d.startswith(f"{mode}: ")]
+    report.append(f"\n### {mode}: did nothing on screen, twice ({len(mine)})\n")
+    report.extend(f"- {d}" for d in mine)
 
 
 ALSO = [a.strip() for a in os.environ.get("PLENTY_SCREENS_ALSO", "").split(",") if a.strip()]
