@@ -51,7 +51,10 @@ export component SampleWindow inherits PlentyWindow {
     in-out property <int> screen; // 0 main, 1 settings
     // the call band (Plenty Core 0.34.1) is at the top of People and calls, so the top bar under it doesn't pad for
     // the status bar there
-    changed screen => { PlentyTheme.call-band = root.screen == 46; }
+    // and the window takes the keys back on every change of page: a page that closes holding the focus (a text box,
+    // Android's own question over the app) leaves Back nowhere to go, and the next Back closes the app (Two columns
+    // on the tablet, Screens 50995218233), as the window's take-back-focus says
+    changed screen => { PlentyTheme.call-band = root.screen == 46; root.take-back-focus(); }
     // What a tap did, as a message at the bottom of any screen (Plenty Core 0.34.1): the pieces pages' answers in their
     // line at the top (c3-said, c4-said) also show here, in sight wherever the page is scrolled, and pieces the sample
     // only draws say what was tapped. The screens walk counts a tap that changes nothing it can see as a dead button
@@ -1704,11 +1707,11 @@ export component SampleWindow inherits PlentyWindow {
                     }
                     Text { text: root.wx-zoomed ? "Zoomed in: sideways swipes stay on the picture" : "Pinch the picture, or double-tap to fit"; color: PlentyTheme.quiet; wrap: word-wrap; }
                     Button { label: "Pick on a map"; clicked => { root.screen = 14; root.wx-map-open(); } }
-                    Button { label: "Rough location, once"; clicked => { root.wx-shell("location"); } }
-                    Button { label: "Through Do Not Disturb"; clicked => { root.wx-shell("dnd"); } }
-                    Button { label: "Add the widget to the home screen"; clicked => { root.wx-shell("pin"); } }
+                    Button { label: "Rough location, once"; clicked => { root.wx-shell("location"); root.tried-say(root.wx-message != "" ? root.wx-message : "Rough location, once"); } }
+                    Button { label: "Through Do Not Disturb"; clicked => { root.wx-shell("dnd"); root.tried-say(root.wx-message != "" ? root.wx-message : "Through Do Not Disturb"); } }
+                    Button { label: "Add the widget to the home screen"; clicked => { root.wx-shell("pin"); root.tried-say(root.wx-message != "" ? root.wx-message : "Add the widget to the home screen"); } }
                     Button { label: "What was shared in"; clicked => { root.wx-shell("shared"); root.tried-say(root.wx-message != "" ? root.wx-message : "What was shared in"); } }
-                    Button { label: "A notice with Open radar"; clicked => { root.wx-shell("notice"); } }
+                    Button { label: "A notice with Open radar"; clicked => { root.wx-shell("notice"); root.tried-say(root.wx-message != "" ? root.wx-message : "A notice with Open radar"); } }
                     if root.wx-message != "": Text { text: root.wx-message; color: PlentyTheme.text; wrap: word-wrap; accessible-live-region: polite; }
                 }
             }
@@ -2016,7 +2019,7 @@ export component SampleWindow inherits PlentyWindow {
                         VerticalLayout {
                             padding: 16px;
                             spacing: 6px;
-                            Text { text: "6:00 am"; color: root.cp-group-on ? PlentyTheme.text : PlentyTheme.quiet; font-size: 2.571rem; }
+                            Text { text: "6:00 am"; color: root.cp-group-on ? PlentyTheme.text : PlentyTheme.quiet; font-size: 2.571rem; wrap: word-wrap; }
                             DayCircles { days: root.cp-days; small: true; spoken: root.cp-days-spoken; }
                         }
                     }
@@ -2032,8 +2035,8 @@ export component SampleWindow inherits PlentyWindow {
                         VerticalLayout {
                             padding: 16px;
                             spacing: 6px;
-                            Text { text: "Compare times"; color: PlentyTheme.text-accent; font-size: 1.214rem; font-weight: 700; }
-                            Text { text: root.cp-slide-text; color: PlentyTheme.quiet; font-size: 1.0rem; }
+                            Text { text: "Compare times"; color: PlentyTheme.text-accent; font-size: 1.214rem; font-weight: 700; wrap: word-wrap; }
+                            Text { text: root.cp-slide-text; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; }
                             PlentySlider { label: "Compare times"; minimum: -12; maximum: 12; step: 0.25; value <=> root.cp-slide; value-text: root.cp-slide-text; moved(v) => { root.cp-slid(v); } }
                         }
                     }
@@ -2041,7 +2044,7 @@ export component SampleWindow inherits PlentyWindow {
                         VerticalLayout {
                             padding: 16px;
                             spacing: 10px;
-                            Text { text: root.cp-typed; color: PlentyTheme.text; font-size: 2.571rem; horizontal-alignment: center; accessible-role: AccessibleRole.text; accessible-live-region: polite; }
+                            Text { text: root.cp-typed; color: PlentyTheme.text; font-size: 2.571rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: polite; }
                             NumberKeypad { pressed(k) => { root.cp-key(k); root.tried-say("Typed " + k + ": " + root.cp-typed); } held(k) => { root.cp-key-held(k); } }
                             HorizontalLayout {
                                 spacing: 10px;

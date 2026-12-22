@@ -383,12 +383,30 @@ def covered(root, n):
     while up is not None:
         mine.add(up)
         up = parent.get(up)
-    later = False
+    # the list `n` scrolls in: a piece drawn after the list and outside it sits over it, a card as much as its
+    # buttons (sideways Voice Recorder's player card covers the list's lower half; the list's own Play under it "did
+    # nothing twice", Screens 50995218233)
+    lists = [u for u in mine if u is not n and u.get("scrollable") == "true"]
+    inside = set()
+    for u in lists:
+        inside |= set(u.iter("node"))
+    later = after_list = False
     for m in nodes(root):
         if m is n:
             later = True
             continue
-        if not later or m in mine:
+        if lists and m in lists:
+            after_list = True
+        if m in mine or m in inside:
+            continue
+        if after_list and lists and any(
+                d.get("clickable") == "true" or (d.get("class") or "") in TAPPABLE for d in m.iter("node")):
+            # something to tap (or holding something to tap: a card with its buttons) over the list. Words alone over
+            # it don't count: Slint passes a tap through words with nothing to tap (the sample's "tried" line)
+            o = bounds(m)
+            if o and o[0] <= x < o[2] and o[1] <= y < o[3]:
+                return True
+        if not later:
             continue
         if m.get("clickable") != "true" and (m.get("class") or "") not in TAPPABLE:
             continue
@@ -448,7 +466,14 @@ def alive():
 
 
 def in_front():
-    return PKG in shell("dumpsys activity activities | grep -m1 topResumedActivity")
+    """The app is in front: its activity on top, and no window of Android's own over it holding the focus. Android's
+    "add this tile to Quick Settings?" question is a window of the system's over the app, not an activity: the
+    walk took it for an untitled page of the app's and walked the rows dimmed behind it (tablet, Screens
+    50995218233). The focus being nowhere for a moment (between windows) doesn't count."""
+    if PKG not in shell("dumpsys activity activities | grep -m1 topResumedActivity"):
+        return False
+    focus = shell("dumpsys window | grep -m1 mCurrentFocus")
+    return "Window{" not in focus or PKG in focus
 
 
 def tap(n):
@@ -823,6 +848,15 @@ def scroll():
     time.sleep(0.8)
 
 
+def scroll_from_higher():
+    """A scroll from higher up the screen, for when one from 70% down moved nothing: it can start on a card or bar
+    fixed over the page's lower part (sideways Voice Recorder's player and tabs cover all but the top third, and Play,
+    under them, was never brought up, Screens 50995218233)."""
+    w, h = screen()
+    shell(f"input swipe {w // 2} {int(h * 0.45)} {w // 2} {int(h * 0.15)} 250")
+    time.sleep(0.8)
+
+
 def reopen(parent, name, page):
     """Back on `parent` after a tap rightly closed `page` (a form's Save or Cancel): finds `name`, the row or button
     that opened `page`, from the parent's top and opens `page` again. A row whose words changed with the save (a car
@@ -1009,6 +1043,8 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             scroll()
             scrolls += 1
             if signature(dump()) == before:
+                scroll_from_higher()
+            if signature(dump()) == before:
                 if not LENIENT[0]:
                     # the page's end: once more, with rows under Android's own bars counted as on the screen
                     LENIENT[0] = True
@@ -1160,7 +1196,10 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             lower = (b[1] + b[3]) // 2 > screen()[1] // 2
             note(f"({name} did nothing: the list scrolled {'up' if lower else 'down'}, and it's tapped again)")
             if lower:
+                was = signature(dump())
                 scroll()
+                if signature(dump()) == was:
+                    scroll_from_higher()
             else:
                 swipe(False)
                 time.sleep(0.8)
@@ -1587,6 +1626,78 @@ def settings_rows():
     return [n for n in names if n not in ("Back", "Search settings") and n not in bar and not skipped(n)]
 
 
+def why_not_tapped(root, n):
+    """Why the walk holds `n` back from a tap, in words: None when nothing does."""
+    b = bounds(n)
+    if not b:
+        return "no box"
+    x, y = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+    whole = extent(root)
+    if whole and not (whole[0] <= x < whole[2] and whole[1] <= y < whole[3]):
+        return f"its middle ({x}, {y}) is off the app's window {whole}"
+    if whole and any(o[0] <= x < o[2] and o[1] <= y < o[3] for o in system_bars(whole)):
+        return f"its middle ({x}, {y}) is under Android's bars"
+    parent = {c: p for p in root.iter("node") for c in p}
+    up = parent.get(n)
+    while up is not None:
+        if up.get("scrollable") == "true":
+            o = bounds(up)
+            if o and not (o[0] <= x < o[2] and o[1] <= y < o[3]):
+                return f"its middle ({x}, {y}) is outside its list's box {o}"
+        up = parent.get(up)
+    if covered(root, n):
+        def over_it(m):
+            o = bounds(m) or (0, 0, 0, 0)
+            return o[0] <= x < o[2] and o[1] <= y < o[3]
+        over = [m for m in nodes(root) if m is not n and over_it(m)
+                and (m.get("clickable") == "true" or (m.get("class") or "") in TAPPABLE)]
+        return "under " + ", ".join(
+            f"{label(m) or '(no words)'} ({m.get('class')}, {m.get('bounds')})" for m in over[-3:])
+    return None
+
+
+def walk_missed(mode, page, done, name):
+    """Settings' row `name`, passed by the walk: found from Settings' top and walked as the walk would have. None when
+    walked (or gone), else why it couldn't be tapped."""
+    scroll_to_top()
+    for _ in range(40):
+        root = dump()
+        n = dict(tappables(root)).get(name)
+        if n is not None:
+            why = why_not_tapped(root, n)
+            if why is None:
+                done.add((page, name))
+                walked.append(f"{mode}: {page} › {name}")
+                rows_walked.add(walked[-1])
+                print(f"walk: {walked[-1]} (passed, walked at the end)", flush=True)
+                tap(n)
+                time.sleep(1.5)
+                if not in_front():
+                    note(f"{name}: opened another app or Android's own screen")
+                    bring_back()
+                elif title(dump()) != page:
+                    shot(f"{mode}: {page} › {name}")
+                    note(f"{name}: opened {title(dump())} (passed by the walk, walked at the end)")
+                    explore(mode, [page, name], 2, done, (page, name), (page,), ((page, name),))
+                else:
+                    shot(f"{mode}: {page} › {name} (over the page)")
+                for _ in range(4):
+                    if not in_front() or title(dump()) == page:
+                        break
+                    back()
+                return None
+            before = signature(root)
+            scroll()
+            if signature(dump()) == before:
+                return why
+            continue
+        before = signature(root)
+        scroll()
+        if signature(dump()) == before:
+            return None if (page, name) in done else "not found on Settings from its top to its end"
+    return "not reached in 40 swipes"
+
+
 def walked_to_the_end(mode, page, done):
     """After the walk: back on Settings, every row there was opened, Privacy and security and About among them. A
     walk that stopped early is a problem, never "None" (the alignment findings, 17 Dec 2026)."""
@@ -1600,6 +1711,13 @@ def walked_to_the_end(mode, page, done):
         if not recover(mode, (), page):
             return
     missed = [n for n in settings_rows() if (page, n) not in done]
+    # a row of this shard's the walk passed without tapping (sideways Settings' last rows, in sight, in every shard,
+    # Screens 50978736821 and 50995218233): found from the top and walked now, or said exactly why it can't be tapped
+    for name in [n for n in missed if owned(n)]:
+        reason = walk_missed(mode, page, done, name)
+        if reason:
+            problem(f"{mode}: {page} › {name}: passed by the walk and can't be tapped: {reason}")
+    missed = [n for n in missed if (page, n) not in done]
     for must in ("Privacy and security", "About"):
         if must in missed:
             problem(f"{mode}: {page} › {must} was never opened")

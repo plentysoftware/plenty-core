@@ -6,7 +6,12 @@ Every Plenty Core release, newest first, with what changed and the code changes 
 
 The look's second half and the checks that hold it: Talk's pieces, the family look decided in the look book (Declan's answers, Standard 4.7.0), stricter screens checks, and two camera and family pieces. Additive: an app on 0.34.0 compiles unchanged; what each app changes to match is in `docs/UI-CHANGES.md`.
 
-**Still to come before the tag:** track E (p256 0.14 and the other library upgrades, `deny.toml` and the advisory check, seal functions returning errors, Android backup and transfer off with minimal permissions, the app template with pinned actions and its signing job, SECURITY.md); its branch is waiting to be pushed from the old laptop.
+**Track E comes as 0.34.2:** p256 0.14 and the other library upgrades, `deny.toml` and the advisory check, seal functions returning errors, Android backup and transfer off with minimal permissions, the app template with pinned actions and its signing job, SECURITY.md (its branch, `core-0342-e`, is on GitHub).
+
+Fixes from the seven-variant check (Screens 50995218233):
+
+- `PinnedItems`: a pinned line is as tall as its words; at a large text size a wrapped line was drawn under the label after it.
+- `PlentyWindow` takes Back's focus back by itself after Back and after a top bar's back arrow (the new `PlentyBack` global), so every app gets it: a page that closed holding the focus left the next Back nowhere to go, and it closed the app (Two columns on the tablet; Talk's Back bug). `take-back-focus()` stays public for a page changed some other way (a form saved back to its list); the sample calls it on every change of page.
 
 The look, part 1 (Talk's pieces):
 

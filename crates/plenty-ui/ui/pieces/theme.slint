@@ -94,6 +94,12 @@ export global PlentyDrag {
     in-out property <bool> holding;
 }
 
+// Raised by one by a top bar's back arrow (Plenty Core 0.34.1): the window takes Back's focus back after the page
+// changes, so no app has to remember take-back-focus() for it.
+export global PlentyBack {
+    in-out property <int> taken;
+}
+
 export global PlentySearchFocus {
     in-out property <bool> on;
     in-out property <length> x;

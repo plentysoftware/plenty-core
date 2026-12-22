@@ -95,9 +95,11 @@ def merge(shards_dir, n):
         if LEFT.search(row) or row in deep_walked:
             continue
         line = f"{row}: seen, never walked"
+        # a shard that already said so has judged it (its exit fails the check unless the self-test planted it:
+        # the self-test's "a row that drops out" failed the join though its walk passed, self-test 50995224286)
         if not any(p.startswith(line) for p in problems):
             problems.append(line)
-        failed = True
+            failed = True
     coverage = ["\n# Coverage\n", f"{len(seen)} top-level Settings rows, walked by {n} shard{'s' if n > 1 else ''}:\n"]
     coverage += [f"- {row}: shard {', '.join(map(str, walked_by.get(row, []))) or 'none'}" for row in seen]
     pages = {}
