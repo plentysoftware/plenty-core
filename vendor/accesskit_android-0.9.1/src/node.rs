@@ -151,7 +151,9 @@ impl NodeWrapper<'_> {
             Role::CheckBox => "android.widget.CheckBox",
             Role::RadioButton => "android.widget.RadioButton",
             Role::RadioGroup => "android.widget.RadioGroup",
-            Role::Switch => "android.widget.ToggleButton",
+            // Plenty Core's second change: a switch is Android's Switch, as TalkBack names it, not a toggle
+            // button (checkable buttons, a chosen chip, stay ToggleButton)
+            Role::Switch => "android.widget.Switch",
             Role::Canvas | Role::Image | Role::SvgRoot => "android.widget.ImageView",
             Role::Meter | Role::ProgressIndicator => "android.widget.ProgressBar",
             Role::TabList => "android.widget.TabWidget",

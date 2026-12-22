@@ -227,9 +227,11 @@ export component SettingsList inherits VerticalLayout {
                     Text { text: r.title; color: PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; accessible-role: none; }
                     Text { text: r.value; color: PlentyTheme.text-accent; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
                 }
-                // a value that can't be changed here ("Always on"): read as words with its ⓘ; tapping ⓘ calls
-                // tapped(section, row) for the app to show the ⓘ words
-                if r.kind == 9: Rectangle {
+                // a value that can't be changed here ("Always on"): read as words with its ⓘ. Tapping ⓘ shows its
+                // words under the row and hides them again, here in Core (Plenty Core 0.34.1): it called tapped() for
+                // the app to show them, and an app that didn't (Plenty Connect's Encrypted link) had a dead tap
+                if r.kind == 9: fx := Rectangle {
+                    property <bool> info-open;
                     // as tall as its words need (large text on the small phone: a wrapped line overlapped the next row)
                     min-height: max(56px, 3.4rem, info-lay.min-height);
                     accessible-role: AccessibleRole.text;
@@ -246,9 +248,10 @@ export component SettingsList inherits VerticalLayout {
                             horizontal-stretch: 1;
                             Text { text: r.title; color: PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; accessible-role: none; }
                             if r.line != "": Text { text: r.line; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; accessible-role: none; }
+                            if fx.info-open: Text { text: r.info; color: PlentyTheme.text; font-size: 1.0rem; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-label: r.info; accessible-live-region: polite; }
                         }
                         Text { text: r.value; color: PlentyTheme.quiet; font-size: 1.143rem; vertical-alignment: center; horizontal-alignment: right; wrap: word-wrap; max-width: 12rem; accessible-role: none; }
-                        if r.info != "": IconButton { icon: @image-url("../icons/info.svg"); label: r.info; tint: PlentyTheme.quiet; accessible-role: none; clicked => { root.tapped(si, ri); } }
+                        if r.info != "": IconButton { icon: @image-url("../icons/info.svg"); label: r.info; tint: PlentyTheme.quiet; accessible-role: none; clicked => { fx.info-open = !fx.info-open; } }
                     }
                 }
                 if r.kind == 4: Rectangle {

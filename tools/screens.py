@@ -122,16 +122,22 @@ if SELFTEST and SHARD_N != 1:
     sys.exit(2)
 SHARD_ORDER = []
 shard_seen, shard_walked = [], []
+# rows in sight at a page's end and not tapped, with why (said with their "seen, never walked")
+held_back = {}
 # (page, row) tapped once more after doing nothing (explore)
 shard_retried = set()
 # coverage on every page (faster checks 6.6): every row seen on a page the walk opened, as "<screen>: Settings › … ›
 # row", with why it was left (None: it's to be walked), and every row walked; written to seen-rows.txt and
 # walked-rows.txt, and a row seen but neither walked nor left for a stated reason is a problem
 rows_seen = {}
-# (the page a row was on, the title of the page it opened): the first look at that page, to know it again when
-# another of the page's rows opens the same page with other words (Weather pieces' "Canberra. Your places" became
-# "Cairns. Your places" once Cairns showed: its rows were walked the first time, and seen, never walked after)
+# the title of a page the walk opened: the way it first came (path) and the first look at it, to know the page again
+# when another row opens it with the same rows: Weather pieces' "Canberra. Your places" became "Cairns. Your places"
+# once Cairns showed, and Tool screen: Pay's Change opens Mode picker's Switch to. Its rows were walked the first time
+# and were "seen, never walked" after (Screens 50959885288, self-test 50959969631). Met again, it's pictured, listed in
+# the report and closed. A page that has two ways in where the Standard places it once (Format, 0.34.1) is caught by
+# plenty-ui's own test that every Settings page opens from one row.
 opened_from = {}
+met_again = []
 
 
 def same_rows(before, after):
@@ -350,7 +356,9 @@ def on_screen(root, n):
         return False
     parent = {c: p for p in root.iter("node") for c in p}
     up = parent.get(n)
-    while up is not None:
+    while up is not None and not LENIENT[0]:
+        # (at a page's end, once more with the list's own box not counted either: the list can't move further, and
+        # sideways Settings' last rows, in sight, were never walked by any shard, Screens 50978736821)
         if up.get("scrollable") == "true":
             o = bounds(up)
             if o and not (o[0] <= x < o[2] and o[1] <= y < o[3]):
@@ -377,12 +385,30 @@ def covered(root, n):
     while up is not None:
         mine.add(up)
         up = parent.get(up)
-    later = False
+    # the list `n` scrolls in: a piece drawn after the list and outside it sits over it, a card as much as its
+    # buttons (sideways Voice Recorder's player card covers the list's lower half; the list's own Play under it "did
+    # nothing twice", Screens 50995218233)
+    lists = [u for u in mine if u is not n and u.get("scrollable") == "true"]
+    inside = set()
+    for u in lists:
+        inside |= set(u.iter("node"))
+    later = after_list = False
     for m in nodes(root):
         if m is n:
             later = True
             continue
-        if not later or m in mine:
+        if lists and m in lists:
+            after_list = True
+        if m in mine or m in inside:
+            continue
+        if after_list and lists and any(
+                d.get("clickable") == "true" or (d.get("class") or "") in TAPPABLE for d in m.iter("node")):
+            # something to tap (or holding something to tap: a card with its buttons) over the list. Words alone over
+            # it don't count: Slint passes a tap through words with nothing to tap (the sample's "tried" line)
+            o = bounds(m)
+            if o and o[0] <= x < o[2] and o[1] <= y < o[3]:
+                return True
+        if not later:
             continue
         if m.get("clickable") != "true" and (m.get("class") or "") not in TAPPABLE:
             continue
@@ -443,6 +469,14 @@ def alive():
 
 def in_front():
     return PKG in shell("dumpsys activity activities | grep -m1 topResumedActivity")
+
+
+def android_window_over(root):
+    """A window of Android's own over the app, its activity still on top: the screen shows nothing of the app's.
+    Android's "add this tile to Quick Settings?" question is such a window: the walk took it for an untitled page of
+    the app's and walked the rows dimmed behind it (tablet, Screens 50995218233). (Checking Android's focused window
+    in in_front() closed pages that were the app's own, Screens 51034702942.)"""
+    return bool(list(root.iter("node"))) and not nodes(root)
 
 
 def tap(n):
@@ -607,6 +641,27 @@ def launcher_activity():
     return lines[-1] if lines else None
 
 
+def answer_not_responding():
+    """Android's "… isn't responding" question (Close app · Wait): a problem when it's about the app under test (a
+    freeze); for a slow part of Android, not the app, Wait, then a moment (either way the walk then carries on). Back on it closed only the question, and the app wasn't brought back (small phone's Permissions ›
+    Camera: "Permission controller isn't responding", Screens 51104722719)."""
+    root = dump()
+    asked = [m.get("text") for m in root.iter("node") if "isn't responding" in (m.get("text") or "")]
+    if not asked:
+        return False
+    # the app under test itself frozen is a problem, never waved through (speed and freezes are checks of their own,
+    # the coordinator, 23 Dec 2026): Android names the frozen app's package in its question's window
+    if PKG in shell("dumpsys window | grep -m3 'Application Not Responding'") or PKG in asked[0]:
+        problem(f"the app froze: Android asked \"{asked[0]}\" (after {walked[-1] if walked else 'the start'})")
+    for m in root.iter("node"):
+        if (m.get("text") or "").strip() == "Wait" and bounds(m):
+            b = bounds(m)
+            shell(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
+            time.sleep(3)
+            return True
+    return False
+
+
 def bring_back():
     """After a tap opened another app or Android's own screen: Back, and Back again after a moment (Android's own
     dialogs, like the home screen's Pin a shortcut, are sometimes slow to take it), then, if the app still isn't in
@@ -614,6 +669,7 @@ def bring_back():
     keeps running, so it comes back on the page the walk was on (a walk that ended on the home screen's pin dialog
     failed the release branch's large-text check, 18 Dec 2026). False only when the app can't be brought back."""
     for wait in (1, 2):
+        answer_not_responding()
         back()
         time.sleep(wait)
         if in_front():
@@ -794,6 +850,11 @@ def screen():
 
 
 def swipe(up):
+    # never with the keyboard up: a swipe over it is glide typing, and words ("By", "To") went into Settings' search,
+    # which then showed only its matches (Screens 51034702942, 51055714902, self-test 51077220157)
+    if keyboard_up():
+        shell("input keyevent KEYCODE_BACK")
+        time.sleep(0.8)
     w, h = screen()
     # down from the middle: a swipe from 30% down began on the top bar's search box on the sideways screen (1080
     # high), so the list never moved and every "from the top again" sweep stayed where it was (faster checks 6.3)
@@ -814,6 +875,26 @@ def scroll_to_top():
 
 def scroll():
     swipe(True)
+    time.sleep(0.8)
+
+
+def scroll_from_higher():
+    """A scroll inside the page's list, for when one from 70% down the screen moved nothing: that can start on a card
+    or bar fixed over the page's lower part (sideways Voice Recorder's player and tabs cover all but the top third,
+    Screens 50995218233). Only inside the list's own box: a swipe from 45% to 15% of the screen ended on the top
+    bar's search box, which took the focus and the keyboard, and the walk's next swipes typed into it (Screens
+    51034702942). No list, no swipe."""
+    if keyboard_up():
+        shell("input keyevent KEYCODE_BACK")
+        time.sleep(0.8)
+    root = dump()
+    lists = [b for b in (bounds(n) for n in nodes(root) if n.get("scrollable") == "true") if b]
+    if not lists:
+        return
+    x0, y0, x1, y1 = max(lists, key=lambda b: (b[3] - b[1]) * (b[2] - b[0]))
+    if y1 - y0 < 120:
+        return
+    shell(f"input swipe {(x0 + x1) // 2} {y0 + (y1 - y0) * 3 // 4} {(x0 + x1) // 2} {y0 + (y1 - y0) // 8} 250")
     time.sleep(0.8)
 
 
@@ -926,8 +1007,28 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
     When the walk loses its place on this page (the app closed or went away), it's a problem, and the app is brought
     back to this page by that way (recover), the row that lost it skipped, and the walk carries on from the next row
     (Plenty Core 0.33.0: each lost place ended the walk, so a run found one fault at a time)."""
+    if keyboard_up():
+        # a page that opens with its text box ready to type (Send feedback): the keyboard closed first, since it
+        # covers the page's lower half and a tap there lands on its keys (sideways Email it, Screens 50978736821)
+        shell("input keyevent KEYCODE_BACK")
+        time.sleep(0.8)
     page = title(dump())
     last = ["(the page itself)"]
+    # the page as last seen here: a page whose title follows what it shows (Weather pieces' title is the place
+    # showing: Canberra, Cairns, London) is still this page when most of its rows are, and not a page it opened.
+    # Taken for another page, its walk was left early, and Open Alerts below the places was never walked (sideways,
+    # Screens 50995218233 and 51034702942). Only the page as it opened counts: a dialog over it, alike to the page
+    # as last seen, made Settings' text sizes Settings rows (Screens 51055714902)
+    known = [dump()]
+
+    def here_still(r):
+        if r is None:
+            return False
+        if title(r) == page:
+            return True
+        if title(r) in above:
+            return False
+        return alike(known[0], r)
 
     def lost(what):
         """A problem with the row last tapped here (`what` happened), then back on this page to carry on. False when
@@ -951,6 +1052,9 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
     deferred = 0
     tapped = 0
     reopened = [0]
+    brought_up = set()
+    # rows in sight at the page's end that nothing holds back (why_not_tapped), taken once past covered()
+    forced = set()
     while scrolls < 15:
         if not in_front():
             # the app went away since the last look (it closed a moment after a tap, or Back left it)
@@ -970,10 +1074,13 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             tab_names = {name for name, _ in tabs(root)}
             see(mode, path, depth, [name for name, _ in tappables(root) if name not in bar and name not in tab_names])
         todo = [(name, n) for name, n in tappables(root)
-                if (page, name) not in done and name not in bar and not covered(root, n)]
+                if (page, name) not in done and name not in bar and (name in forced or not covered(root, n))]
         # a button that closes what the last tap opened goes last: Notes' Close find was tapped before the find
         # bar's Previous match and Next match, which went with it (Screens 50933567359)
-        todo.sort(key=lambda t: closes(t[0]))
+        # and what the last taps brought up on this page comes first (a panel over part of the page, the tablet's
+        # Quick settings: the page's rows under it were walked first, then its Close, and its own rows never were,
+        # Screens 50978736821)
+        todo.sort(key=lambda t: (closes(t[0]), t[0] not in brought_up))
         # a row waiting under the bottom bar comes before the bar's own tabs: scroll it up first (Settings › Recycle
         # bin was never reached, the walk went to the Watching tab instead)
         # (only rows in the screen's lower half: a row cut off at the top was passed by a scroll, and the sweep from
@@ -994,6 +1101,8 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             scroll()
             scrolls += 1
             if signature(dump()) == before:
+                scroll_from_higher()
+            if signature(dump()) == before:
                 if not LENIENT[0]:
                     # the page's end: once more, with rows under Android's own bars counted as on the screen
                     LENIENT[0] = True
@@ -1002,6 +1111,24 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                 # the page's end: a row above may have been passed while the page came back scrolled differently
                 # from a page it opened, so once more from the top whenever this sweep tapped something
                 if not tapped:
+                    # rows in sight, not walked: why each was held back, said with its "seen, never walked" (sideways
+                    # Weather's Open Alerts, in sight and never tapped three runs running, Screens 51104722719)
+                    # A row nothing holds back is taken once more, past the covered check
+                    end = dump()
+                    again = False
+                    for nm, m in tappables(end):
+                        if (page, nm) in done or nm in bar or skipped(nm):
+                            continue
+                        why = why_not_tapped(end, m)
+                        if why is None and nm not in forced:
+                            forced.add(nm)
+                            again = True
+                            continue
+                        why = why or "nothing held it back, and tapped at the page's end it still wasn't walked"
+                        held_back[f"{mode}: {' › '.join(path + [nm])}"] = why
+                        print(f"held back: {mode}: {' › '.join(path + [nm])}: {why}", flush=True)
+                    if again:
+                        continue
                     break
                 scroll_to_top()
                 scrolls = deferred = tapped = 0
@@ -1045,7 +1172,7 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             # 50842574201)
             time.sleep(1.5)
             after = dump()
-        if not in_front():
+        if not in_front() or android_window_over(after):
             note(f"{name}: opened another app or Android's own screen")
             if not bring_back():
                 if not lost("opened another app or Android's own screen, and the app couldn't be brought back"):
@@ -1069,6 +1196,14 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                 # back in the app, but on another page: the page this one came from carries on from there
                 note(f"(came back to {title(dump())}, not {page})")
                 if title(dump()) in above:
+                    # the Back that closed the other app closed this page too (small phone's Open Plenty Maps left
+                    # Core 0.33.0 pieces' last six rows unwalked, Screens 50978736821): opened again the way the walk
+                    # came, to walk the rest
+                    if reopened[0] < 10 and reopen_page(route, page):
+                        reopened[0] += 1
+                        note(f"(opened {page} again to carry on)")
+                        scrolls = deferred = 0
+                        continue
                     return
                 # back from the other app on a page that isn't on the walk's way here (the app's start): the walk
                 # lost its place (below Settings itself, Back is tried first, as at the walk's end)
@@ -1094,6 +1229,8 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
         # the same page, changed, though its first words changed (alike)
         same_page = now == page or alike(root, after)
         fresh = set(dict(tappables(after))) - set(dict(tappables(root)))
+        if same_page:
+            brought_up |= fresh
         if same_page and name not in dict(tappables(after)):
             # the button tapped, still there with a new number in its words (Voice Recorder's "Speed 1.25×" became
             # "Speed 1.5×"): the same button, not a new row to walk
@@ -1128,8 +1265,23 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             shard_retried.add((page, name))
             done.discard((page, name))
             rows_walked.discard(walked.pop())
-            note(f"({name} did nothing: the list scrolled up, and it's tapped again)")
-            scroll()
+            # the list moved toward the screen's middle: up for a row in the lower half (cut off at the list's
+            # bottom), down for one in the upper half (scrolled up, the row went under the top bar and its second
+            # tap landed there: large text's Warranty pieces, Screens 50978736821)
+            b = bounds(n) or (0, 0, 0, 0)
+            lower = (b[1] + b[3]) // 2 > screen()[1] // 2
+            note(f"({name} did nothing: the list scrolled {'up' if lower else 'down'}, and it's tapped again)")
+            # (and a moment for the list to stop: a tap on a list still moving only stops it, sideways Backups did
+            # nothing twice at a shard's start, Screens 51055714902)
+            if lower:
+                was = signature(dump())
+                scroll()
+                if signature(dump()) == was:
+                    scroll_from_higher()
+            else:
+                swipe(False)
+                time.sleep(0.8)
+            time.sleep(1.5)
             scrolls = deferred = 0
             continue
         if signature(after) == before:
@@ -1171,22 +1323,22 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             done.add((opener[0], words))
             note(f"(opened {page} again to carry on)")
             continue
-        elif not same_page and (page, now) in opened_from and same_rows(opened_from[(page, now)][1], after):
-            # the same page as another row of this page opened, its words changed with what the page shows: walked
-            # there, pictured here and closed (only from the same page: a page reached two ways from different pages
-            # is still walked both ways, and its rows show as never walked if one way is a duplicate, as Format was)
+        elif not same_page and (mode, now) in opened_from and same_rows(opened_from[(mode, now)][1], after):
+            # a page walked already, met again by another way: pictured here, walked there
+            first = opened_from[(mode, now)][0]
             shot(f"{mode}: {' › '.join(path + [name])}")
-            note(f"{name}: opened {now}, the page {opened_from[(page, now)][0]} opened: walked there")
+            note(f"{name}: opened {now}, walked already from {first}")
+            met_again.append(f"{mode}: {' › '.join(path + [name])}: {now}, walked from {first}")
             back()
         elif not same_page:
             shot(f"{mode}: {' › '.join(path + [name])}")
             note(f"{name}: opened {now}")
-            opened_from.setdefault((page, now), (name, after))
+            opened_from.setdefault((mode, now), (' › '.join(path + [name]), after))
             if depth < 3:
                 explore(mode, path + [name], depth + 1, done, (page, name), above + (page,), route + ((page, name),))
             # back to this page, unless the page opened already came back here itself (its Save closed it and it
             # couldn't be opened again), or went further up, to a page this one was opened from
-            if title(dump()) not in (page,) + above:
+            if not here_still(dump() if in_front() else None) and title(dump()) not in above:
                 shown = title(dump()) if in_front() else None
                 back()
                 if shown is not None and not in_front():
@@ -1243,7 +1395,7 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             shell("input keyevent KEYCODE_BACK")
             time.sleep(0.8)
         here = dump() if in_front() else None
-        if here is None or (title(here) != page and not alike(root, here)):
+        if here is None or (title(here) != page and not alike(root, here) and not here_still(here)):
             note(f"(came back to {title(dump()) if in_front() else 'another app'}, not {page})")
             if not settle(mode, page, above, lost):
                 # the page closed under the walk: opened again the way the walk came, to walk the rest (To Do's Pick
@@ -1553,6 +1705,78 @@ def settings_rows():
     return [n for n in names if n not in ("Back", "Search settings") and n not in bar and not skipped(n)]
 
 
+def why_not_tapped(root, n):
+    """Why the walk holds `n` back from a tap, in words: None when nothing does."""
+    b = bounds(n)
+    if not b:
+        return "no box"
+    x, y = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+    whole = extent(root)
+    if whole and not (whole[0] <= x < whole[2] and whole[1] <= y < whole[3]):
+        return f"its middle ({x}, {y}) is off the app's window {whole}"
+    if whole and any(o[0] <= x < o[2] and o[1] <= y < o[3] for o in system_bars(whole)):
+        return f"its middle ({x}, {y}) is under Android's bars"
+    parent = {c: p for p in root.iter("node") for c in p}
+    up = parent.get(n)
+    while up is not None:
+        if up.get("scrollable") == "true":
+            o = bounds(up)
+            if o and not (o[0] <= x < o[2] and o[1] <= y < o[3]):
+                return f"its middle ({x}, {y}) is outside its list's box {o}"
+        up = parent.get(up)
+    if covered(root, n):
+        def over_it(m):
+            o = bounds(m) or (0, 0, 0, 0)
+            return o[0] <= x < o[2] and o[1] <= y < o[3]
+        over = [m for m in nodes(root) if m is not n and over_it(m)
+                and (m.get("clickable") == "true" or (m.get("class") or "") in TAPPABLE)]
+        return "under " + ", ".join(
+            f"{label(m) or '(no words)'} ({m.get('class')}, {m.get('bounds')})" for m in over[-3:])
+    return None
+
+
+def walk_missed(mode, page, done, name):
+    """Settings' row `name`, passed by the walk: found from Settings' top and walked as the walk would have. None when
+    walked (or gone), else why it couldn't be tapped."""
+    scroll_to_top()
+    for _ in range(40):
+        root = dump()
+        n = dict(tappables(root)).get(name)
+        if n is not None:
+            why = why_not_tapped(root, n)
+            if why is None:
+                done.add((page, name))
+                walked.append(f"{mode}: {page} › {name}")
+                rows_walked.add(walked[-1])
+                print(f"walk: {walked[-1]} (passed, walked at the end)", flush=True)
+                tap(n)
+                time.sleep(1.5)
+                if not in_front():
+                    note(f"{name}: opened another app or Android's own screen")
+                    bring_back()
+                elif title(dump()) != page:
+                    shot(f"{mode}: {page} › {name}")
+                    note(f"{name}: opened {title(dump())} (passed by the walk, walked at the end)")
+                    explore(mode, [page, name], 2, done, (page, name), (page,), ((page, name),))
+                else:
+                    shot(f"{mode}: {page} › {name} (over the page)")
+                for _ in range(4):
+                    if not in_front() or title(dump()) == page:
+                        break
+                    back()
+                return None
+            before = signature(root)
+            scroll()
+            if signature(dump()) == before:
+                return why
+            continue
+        before = signature(root)
+        scroll()
+        if signature(dump()) == before:
+            return None if (page, name) in done else "not found on Settings from its top to its end"
+    return "not reached in 40 swipes"
+
+
 def walked_to_the_end(mode, page, done):
     """After the walk: back on Settings, every row there was opened, Privacy and security and About among them. A
     walk that stopped early is a problem, never "None" (the alignment findings, 17 Dec 2026)."""
@@ -1566,6 +1790,17 @@ def walked_to_the_end(mode, page, done):
         if not recover(mode, (), page):
             return
     missed = [n for n in settings_rows() if (page, n) not in done]
+    # a row of this shard's the walk passed without tapping (sideways Settings' last rows, in sight, in every shard,
+    # Screens 50978736821 and 50995218233): found from the top and walked now, or said exactly why it can't be tapped
+    for name in [n for n in missed if owned(n)]:
+        reason = walk_missed(mode, page, done, name)
+        if reason:
+            problem(f"{mode}: {page} › {name}: passed by the walk and can't be tapped: {reason}")
+        elif (page, name) in done:
+            shard_owns(name)
+    # only this shard's own rows: the others' are theirs, and the joiner checks every row was walked by one (every
+    # sideways shard listed the rows past its share as never reached, Screens 51034702942)
+    missed = [n for n in missed if (page, n) not in done and owned(n)]
     for must in ("Privacy and security", "About"):
         if must in missed:
             problem(f"{mode}: {page} › {must} was never opened")
@@ -1610,12 +1845,22 @@ def unwalked(mode):
     # a row whose words changed while the walk was on its page ("Last backup, 2 minutes ago", then "3 minutes ago")
     # is the same row: known by its page and its first words
     by_name = {(w.rsplit(" › ", 1)[0], first_words(w.rsplit(" › ", 1)[-1])) for w in rows_walked}
+    # and a row whose numbers changed ("Speed 1.25×" then "Speed 1.5×", "Each person, weekly: $617.50" then
+    # "$1,235.00"): the same row, known by its page and its words with every number as # (Screens 50978736821)
+    by_shape = {(w.rsplit(" › ", 1)[0], shape(w.rsplit(" › ", 1)[-1])) for w in rows_walked}
 
     for line, why in rows_seen.items():
         if not line.startswith(f"{mode}: ") or why is not None or line in rows_walked:
             continue
         here, name = line.rsplit(" › ", 1)
         if first_words(name) and (here, first_words(name)) in by_name:
+            # said in seen-rows.txt too, so the joiner of shards agrees (Pick your look's "Planner. … Selected",
+            # Weather's "Cairns, showing": walked under their first words, "seen, never walked" when joined,
+            # Screens 50959885288)
+            rows_seen[line] = "the row walked, its words changed with what it shows"
+            continue
+        if (here, shape(name)) in by_shape:
+            rows_seen[line] = "the row walked, its number changed"
             continue
 
         if name in GONE_WITH_IT:
@@ -1721,7 +1966,12 @@ def run(mode):
     # every row seen on a page the walk opened was walked, or left for a stated reason (faster checks 6.6: a row two
     # levels deep dropped out with nothing said, large text's Privacy and security › Close open locked notes)
     for line in unwalked(mode):
-        problem(f"{line}: seen, never walked")
+        why = held_back.get(line)
+        problem(f"{line}: seen, never walked" + (f" (in sight at the page's end, held back: {why})" if why else ""))
+    again_met = [d for d in met_again if d.startswith(f"{mode}: ")]
+    if again_met:
+        report.append(f"\n### {mode}: pages met again by another way, walked the first time ({len(again_met)})\n")
+        report.extend(f"- {d}" for d in again_met)
     off = sorted(d for d in unusable if d.startswith(f"{mode}: "))
     if off:
         report.append(f"\n### {mode}: buttons that can't be used now, not tapped ({len(off)})\n")
@@ -1897,7 +2147,8 @@ def selftest_passed():
                "Recovery self-test: a button with no words",
                "Recovery self-test › Self-test: a row that drops out: seen, never walked",
                "Recovery self-test › Self-test: a button that does nothing: did nothing twice",
-               "Recovery self-test › Self-test: a switch that won't switch: did nothing twice")
+               "Recovery self-test › Self-test: a switch that won't switch: did nothing twice",
+               "Recovery self-test › Self-test: a switch stuck on: did nothing twice")
     ok = True
     for p in planted:
         if not any(p in x for x in problems):

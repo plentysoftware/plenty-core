@@ -148,10 +148,12 @@ export struct PinnedItem { text: string, icon: image, has-icon: bool, spoken: st
 component PinnedLook inherits Rectangle {
     in property <PinnedItem> item;
     in property <bool> pressed;
-    min-height: PlentyTheme.touch;
+    // as tall as its words need: at a large text size "All alarms paused until 2 January. Tap to turn them back on."
+    // wraps onto three lines, and the pill stayed one line high, under Work week's switch (Screens 50995218233)
+    min-height: max(PlentyTheme.touch, lay.min-height);
     border-radius: min(self.height / 2, 24px * PlentyTheme.corner);
     background: root.pressed ? PlentyTheme.card.mix(PlentyTheme.text, 0.85) : PlentyTheme.card;
-    HorizontalLayout {
+    lay := HorizontalLayout {
         padding-left: 16px;
         padding-right: 16px;
         padding-top: 6px;
@@ -175,13 +177,15 @@ export component PinnedItems inherits VerticalLayout {
             accessible-role: button;
             accessible-label: p.spoken != "" ? p.spoken : p.text;
             accessible-action-default => { root.tapped(i); }
-            PinnedLook { item: p; pressed: pa.pressed; accessible-role: none; }
+            min-height: tl.min-height;
+            tl := PinnedLook { item: p; pressed: pa.pressed; accessible-role: none; }
             pa := TouchArea { clicked => { root.tapped(i); } }
         }
         if !p.tappable: Rectangle {
             accessible-role: AccessibleRole.text;
             accessible-label: p.spoken != "" ? p.spoken : p.text;
-            PinnedLook { item: p; accessible-role: none; }
+            min-height: rl.min-height;
+            rl := PinnedLook { item: p; accessible-role: none; }
         }
     }
 }

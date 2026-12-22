@@ -27,7 +27,16 @@ Security and the app template (track E, with step 0.3 of the 0.34.0 plan). Nothi
 
 The look's second half and the checks that hold it: Talk's pieces, the family look decided in the look book (Declan's answers, Standard 4.7.0), stricter screens checks, and two camera and family pieces. Additive: an app on 0.34.0 compiles unchanged; what each app changes to match is in `docs/UI-CHANGES.md`.
 
-**Still to come before the tag:** track E (p256 0.14 and the other library upgrades, `deny.toml` and the advisory check, seal functions returning errors, Android backup and transfer off with minimal permissions, the app template with pinned actions and its signing job, SECURITY.md); its branch is waiting to be pushed from the old laptop.
+**Track E comes as 0.34.2:** p256 0.14 and the other library upgrades, `deny.toml` and the advisory check, seal functions returning errors, Android backup and transfer off with minimal permissions, the app template with pinned actions and its signing job, SECURITY.md (its branch, `core-0342-e`, is on GitHub).
+
+Fixes from the seven-variant check (Screens 50995218233):
+
+- Plenty Connect's "Encrypted link" is a shown value (`Row::Fixed`), not an action row with no action: it was a dead tap in every joined app (Talk's Household check).
+- A shown value's ⓘ (`Row::Fixed`) shows its words under the row itself, and hides them on a second tap; it no longer calls `tapped()` for the app to show them (Plenty Connect's Encrypted link ⓘ was a dead tap in an app that didn't).
+- The shared screens workflow's report job may take 60 minutes (Talk's 28 screens ran past 20).
+- Apps answer Core's Settings rows themselves; Talk's check found three it didn't: `folder_lock` (Lock the sync files: `Keep::set_lock`), `backup_now` (Back up now), and the backup password dialog's OK with an empty box (say why, or keep OK off until something is typed). The sample answers rows it doesn't do with "Not in the sample", so its check can't catch an app's missing answer.
+- `PinnedItems`: a pinned line is as tall as its words; at a large text size a wrapped line was drawn under the label after it.
+- Apps: when a page changes with Back's depth unchanged (a pieces page's own page, a form back to its list), call `take-back-focus()`: a page that closed holding the focus left the next Back nowhere to go, and it closed the app (Two columns on the tablet; Talk's Back bug). Taking the focus back in the window itself, on every Back or on a top bar's back arrow, was taken out while the checks were derailed (the cause turned out to be the walk's own swipe), so it waits for 0.34.2.
 
 The look, part 1 (Talk's pieces):
 
@@ -47,6 +56,9 @@ The look, part 2 (the family):
 - **From Plenty Connect** on Transfer between devices, once the app answers it: `transfer::offer_from_connect(true)`, then `Tapped::Action(transfer::FROM_CONNECT_ID)` (not a new `Move`, so apps compile).
 - **`MarkdownView` read only to Android too:** with `can-tick` false its boxes are shown ticked or not, with nothing to tap (a screen reader offered a tap that did nothing). No app change.
 - **`RoundKey`** (the call keys) tells Android when a key can't be used now (`accessible-enabled`), so a screen reader doesn't offer a tap that does nothing. No app change.
+- **`DayCircles` and `DonutChart` fit a small phone at a large text size** (the circles share the width; the donut gives way to its legend, down to half its size). No app change.
+- **`markdown::tick` ticks the box the formatted view shows** (the same parser as `markdown::blocks`). Same signature.
+- **A switch is Android's `Switch`** to TalkBack and the checks (the vendored AccessKit's second change). An app picks it up with its `[patch.crates-io]` as before.
 - `tools/app-lint.py`: an app ships no Settings icon of its own (the template's Check runs it once track E lands).
 
 Checks:

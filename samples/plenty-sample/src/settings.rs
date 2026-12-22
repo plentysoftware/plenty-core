@@ -587,6 +587,15 @@ fn selftest_page() -> Page {
             on: false,
             summary: None,
         },
+        // and one stuck on: an on/off switch that stays on is a dead switch too, never a choice
+        // already chosen (Android's Switch, Plenty Core 0.34.1)
+        Row::Toggle {
+            title: "Self-test: a switch stuck on".into(),
+            info: None,
+            key: "selftest_stuck_on",
+            on: true,
+            summary: None,
+        },
         // tapped, it makes the row under it drop out (a planted problem: seen, never walked)
         action("Self-test: the row after", "selftest_after"),
     ];
