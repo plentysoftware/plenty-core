@@ -1488,7 +1488,12 @@ export component SampleWindow inherits PlentyWindow {
         background: PlentyTheme.page;
         VerticalLayout {
             TopBar { title: "Voice Recorder pieces"; back: true; go-back => { root.screen = 1; } }
+            // the list takes the room between the top bar and the player, and no more: without a stretch it was laid
+            // out taller than that on a sideways phone, and its Speed and Play were under the player card, out of
+            // reach of any scroll (Screens 50995218233 and 51034702942)
             ScrollView {
+                vertical-stretch: 1;
+                min-height: 0px;
                 VerticalLayout {
                     padding: 14px;
                     spacing: 10px;

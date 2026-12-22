@@ -466,14 +466,15 @@ def alive():
 
 
 def in_front():
-    """The app is in front: its activity on top, and no window of Android's own over it holding the focus. Android's
-    "add this tile to Quick Settings?" question is a window of the system's over the app, not an activity: the
-    walk took it for an untitled page of the app's and walked the rows dimmed behind it (tablet, Screens
-    50995218233). The focus being nowhere for a moment (between windows) doesn't count."""
-    if PKG not in shell("dumpsys activity activities | grep -m1 topResumedActivity"):
-        return False
-    focus = shell("dumpsys window | grep -m1 mCurrentFocus")
-    return "Window{" not in focus or PKG in focus
+    return PKG in shell("dumpsys activity activities | grep -m1 topResumedActivity")
+
+
+def android_window_over(root):
+    """A window of Android's own over the app, its activity still on top: the screen shows nothing of the app's.
+    Android's "add this tile to Quick Settings?" question is such a window: the walk took it for an untitled page of
+    the app's and walked the rows dimmed behind it (tablet, Screens 50995218233). (Checking Android's focused window
+    in in_front() closed pages that were the app's own, Screens 51034702942.)"""
+    return bool(list(root.iter("node"))) and not nodes(root)
 
 
 def tap(n):
@@ -1096,7 +1097,7 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             # 50842574201)
             time.sleep(1.5)
             after = dump()
-        if not in_front():
+        if not in_front() or android_window_over(after):
             note(f"{name}: opened another app or Android's own screen")
             if not bring_back():
                 if not lost("opened another app or Android's own screen, and the app couldn't be brought back"):
@@ -1717,7 +1718,11 @@ def walked_to_the_end(mode, page, done):
         reason = walk_missed(mode, page, done, name)
         if reason:
             problem(f"{mode}: {page} › {name}: passed by the walk and can't be tapped: {reason}")
-    missed = [n for n in missed if (page, n) not in done]
+        elif (page, name) in done:
+            shard_owns(name)
+    # only this shard's own rows: the others' are theirs, and the joiner checks every row was walked by one (every
+    # sideways shard listed the rows past its share as never reached, Screens 51034702942)
+    missed = [n for n in missed if (page, n) not in done and owned(n)]
     for must in ("Privacy and security", "About"):
         if must in missed:
             problem(f"{mode}: {page} › {must} was never opened")

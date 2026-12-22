@@ -70,10 +70,6 @@ export component PlentyWindow inherits Window {
             }
             if ((event.text == Key.Back || event.text == Key.Escape) && root.depth > 0) {
                 root.go-back();
-                // the window keeps the keys whatever Back closed: a page that went with the focus (a text box on a
-                // pieces page whose Back leaves the depth unchanged) left the next Back nowhere to go, and it closed
-                // the app (Two columns on the tablet, Screens 50995218233; Talk's Back bug). Every app gets this
-                root.take-back-focus();
                 return accept;
             }
             return reject;
