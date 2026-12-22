@@ -356,6 +356,7 @@ export component SampleWindow inherits PlentyWindow {
     in property <[string]> nt-tools;
     in-out property <bool> nt-formatted;
     in property <[MdBlock]> nt-blocks;
+    in property <[MdBlock]> nt-read-blocks;
     in-out property <bool> nt-finding;
     in-out property <string> nt-query;
     in property <string> nt-count;
@@ -1125,6 +1126,9 @@ export component SampleWindow inherits PlentyWindow {
     in-out property <bool> pc-pad;
     in-out property <bool> pc-muted;
     in-out property <bool> pc-speaker;
+    in-out property <bool> pc-held;
+    // New to-do's When: Today, Tomorrow or No date (the chips were drawn only before Plenty Core 0.34.1)
+    in-out property <int> td-when;
     in-out property <string> pc-typed;
     // the ✱'s spoken words, from the words table (plenty_ui::people::mark_label)
     in property <string> pc-mark;
@@ -1226,7 +1230,7 @@ export component SampleWindow inherits PlentyWindow {
             { icon: @image-url("../../../crates/plenty-ui/ui/icons/mute.svg"), label: "Mute", on: root.pc-muted, enabled: true },
             { icon: @image-url("../../../crates/plenty-ui/ui/icons/dialpad.svg"), label: "Keypad", enabled: true },
             { icon: @image-url("../../../crates/plenty-ui/ui/icons/speaker.svg"), label: "Speaker", on: root.pc-speaker, enabled: true },
-            { icon: @image-url("../../../crates/plenty-ui/ui/icons/hold.svg"), label: "Hold", enabled: true },
+            { icon: @image-url("../../../crates/plenty-ui/ui/icons/hold.svg"), label: "Hold", on: root.pc-held, enabled: true },
             { icon: @image-url("../../../crates/plenty-ui/ui/icons/add-call.svg"), label: "Add call", enabled: true },
             { icon: @image-url("../../../crates/plenty-ui/ui/icons/merge.svg"), label: "Merge", enabled: false },
             { icon: @image-url("../../../crates/plenty-ui/ui/icons/swap.svg"), label: "Swap", enabled: false },
@@ -1251,6 +1255,8 @@ export component SampleWindow inherits PlentyWindow {
             if (i == 0) { root.pc-muted = !root.pc-muted; }
             if (i == 1) { root.pc-pad = true; }
             if (i == 2) { root.pc-speaker = !root.pc-speaker; }
+            if (i == 3) { root.pc-held = !root.pc-held; root.tried-say(root.pc-held ? "On hold (not really)" : "Off hold (not really)"); }
+            if (i == 4) { root.tried-say("Add call (not really)"); }
         }
         pad-key(d) => { root.pc-typed += d; }
         back => { root.screen = 46; root.take-back-focus(); }
@@ -1330,6 +1336,9 @@ export component SampleWindow inherits PlentyWindow {
                 VerticalLayout {
                     padding: 16px;
                     MarkdownView { blocks: root.nt-blocks; can-tick: true; link(u) => { root.nt-link(u); } tick(i) => { root.nt-tick(i); } }
+                    // a note shared to look at: its boxes read only, to the eye and to Android (Plenty Core 0.34.1)
+                    SectionTitle { text: "Shared to look at"; }
+                    MarkdownView { blocks: root.nt-read-blocks; }
                 }
             }
         }
@@ -1849,9 +1858,9 @@ export component SampleWindow inherits PlentyWindow {
         HorizontalLayout {
             spacing: 8px;
             alignment: start;
-            Chip { label: "Today"; chosen: true; }
-            Chip { label: "Tomorrow"; }
-            Chip { label: "No date"; }
+            Chip { label: "Today"; chosen: root.td-when == 0; clicked => { root.td-when = 0; } }
+            Chip { label: "Tomorrow"; chosen: root.td-when == 1; clicked => { root.td-when = 1; } }
+            Chip { label: "No date"; chosen: root.td-when == 2; clicked => { root.td-when = 2; } }
         }
         Card {
             Row { label: "Time"; value: "6:00 pm"; clicked => { root.tried-say("Time (drawn only)"); } }

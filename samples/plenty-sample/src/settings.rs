@@ -10,6 +10,8 @@ pub struct State {
     pub region: region::Choices,
     pub switch_marks: bool,
     pub hide_screens: bool,
+    /// Notifications' Things done (a switch that switched nothing before Plenty Core 0.34.1's screens check).
+    pub things_done: bool,
     pub stack: Vec<String>,
     pub query: String,
     /// Phones paired in this run.
@@ -48,6 +50,7 @@ impl State {
             region: region::Choices::default(),
             switch_marks: false,
             hide_screens: false,
+            things_done: true,
             stack: Vec::new(),
             query: String::new(),
             paired: Vec::new(),
@@ -81,6 +84,7 @@ impl State {
                     choices: self.choices.clone(),
                     switch_marks: self.switch_marks,
                     hide_screens: self.hide_screens,
+                    things_done: self.things_done,
                 };
                 all.push(s.page());
             }
@@ -215,7 +219,13 @@ impl State {
                                 "Things due now",
                                 "The sample tells you through this, so it can't be turned off here.",
                             ),
-                            settings::make::toggle("Things done", None, "sample_done", true, None),
+                            settings::make::toggle(
+                                "Things done",
+                                None,
+                                "sample_done",
+                                self.things_done,
+                                None,
+                            ),
                         ],
                     ),
                 ],
@@ -468,6 +478,7 @@ impl State {
             "plenty_long_messages" => c.long_messages = on,
             "show_checkmarks_on_switches" => self.switch_marks = on,
             "plenty_secure_screen" => self.hide_screens = on,
+            "sample_done" => self.things_done = on,
             "plenty_region_country" => self.region.country = text(v),
             "plenty_region_units" => self.region.units = text(v),
             "plenty_format_temperature" => self.region.temperature = text(v),

@@ -698,7 +698,8 @@ export component ScanScreen inherits Rectangle {
 export struct MdBlock { kind: int, level: int, depth: int, marker: string, checked: bool, text: styled-text, plain: string, cells: [styled-text], head: bool, picture: image, has-picture: bool, alt: string }
 
 // The formatted view: headings, lists, checkboxes ticked in the accent, tables, quotes, code, links (link(url) opens
-// them in the browser), pictures in place. Read only; a tap on a box calls tick(i) where the app allows changes.
+// them in the browser), pictures in place. Read only; a tap on a box calls tick(i) where the app allows changes
+// (can-tick); otherwise the boxes are read only to Android too (ticked or not, nothing to tap).
 export component MarkdownView inherits VerticalLayout {
     in property <[MdBlock]> blocks;
     in property <bool> can-tick;
@@ -729,7 +730,7 @@ export component MarkdownView inherits VerticalLayout {
             padding-left: 20px * b.depth;
             spacing: 10px;
             if b.marker != "": Text { text: b.marker; color: PlentyTheme.quiet; font-size: 1.143rem; min-width: 1.4rem; accessible-role: none; }
-            if b.marker == "": Rectangle {
+            if b.marker == "" && root.can-tick: Rectangle {
                 width: 22px;
                 height: 22px;
                 y: 2px;
@@ -741,9 +742,25 @@ export component MarkdownView inherits VerticalLayout {
                 accessible-checkable: true;
                 accessible-checked: b.checked;
                 accessible-label: b.plain;
-                accessible-action-default => { if root.can-tick { root.tick(i); } }
+                accessible-action-default => { root.tick(i); }
                 if b.checked: Image { source: @image-url("../icons/check.svg"); colorize: PlentyTheme.on-accent; width: 16px; height: 16px; accessible-role: none; }
-                TouchArea { enabled: root.can-tick; clicked => { root.tick(i); } }
+                TouchArea { clicked => { root.tick(i); } }
+            }
+            // read only (can-tick false): the same box, ticked or not for a screen reader, with no action to offer
+            // (Android shows it checkable and not clickable; a tap did nothing before Plenty Core 0.34.1)
+            if b.marker == "" && !root.can-tick: Rectangle {
+                width: 22px;
+                height: 22px;
+                y: 2px;
+                border-radius: 5px;
+                border-width: 2px;
+                border-color: b.checked ? PlentyTheme.accent : PlentyTheme.quiet;
+                background: b.checked ? PlentyTheme.accent : transparent;
+                accessible-role: checkbox;
+                accessible-checkable: true;
+                accessible-checked: b.checked;
+                accessible-label: b.plain;
+                if b.checked: Image { source: @image-url("../icons/check.svg"); colorize: PlentyTheme.on-accent; width: 16px; height: 16px; accessible-role: none; }
             }
             // a box's words are said by the box itself
             if b.marker == "": StyledText {

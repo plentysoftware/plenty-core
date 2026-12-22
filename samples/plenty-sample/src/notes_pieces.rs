@@ -194,6 +194,9 @@ fn show_blocks(w: &SampleWindow) {
     w.set_nt_blocks(ModelRc::new(VecModel::from(blocks)));
 }
 
+/// A note shared to look at, shown read only under the formatted view: its boxes can't be ticked.
+const SHARED: &str = "- [x] Tent\n- [ ] Torch\n";
+
 pub fn open(w: &SampleWindow) {
     w.set_nt_text(NOTE.into());
     w.set_nt_tools(ModelRc::new(VecModel::from(
@@ -235,6 +238,8 @@ pub fn open(w: &SampleWindow) {
         let Some(w) = weak.upgrade() else { return };
         if on {
             show_blocks(&w);
+            let shared: Vec<MdBlock> = markdown::blocks(SHARED).iter().map(block).collect();
+            w.set_nt_read_blocks(ModelRc::new(VecModel::from(shared)));
         }
         w.set_nt_formatted(on);
     });

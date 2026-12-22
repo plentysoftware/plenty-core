@@ -294,6 +294,8 @@ component RoundKey inherits Rectangle {
     accessible-label: root.label;
     accessible-checkable: root.checkable;
     accessible-checked: root.on;
+    // a key that can't be used now (Merge with one call) says so to Android, not a tap that does nothing
+    accessible-enabled: root.enabled;
     accessible-action-default => { if (root.enabled) { root.clicked(); } }
     VerticalLayout {
         alignment: start;

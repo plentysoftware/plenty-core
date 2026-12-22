@@ -162,6 +162,11 @@ if _inert_file:
                     sys.exit(2)
                 INERT[_row.strip()] = _why.strip()
 inert_met = []
+unusable = set()  # buttons Android was told can't be used now: "mode: page › button", listed in the report
+read_only = set()  # boxes read only to Android: "mode: page › box", listed in the report
+chosen_again = []  # a choice tapped while already the chosen one: nothing to change (not an on/off switch)
+# an on/off switch's classes: one that stays as it was when tapped is a dead switch, on or off
+ONOFF = ("android.widget.Switch", "android.widget.CheckBox")
 unread_switch = []  # switches whose on or off the walk couldn't read (a finding with its reason)
 
 
@@ -261,6 +266,16 @@ def tappables(root):
     out, seen = [], set()
     for n in nodes(root):
         if n.get("clickable") != "true" and (n.get("class") or "") not in TAPPABLE:
+            continue
+        if n.get("enabled") == "false" and label(n):
+            # a button that can't be used now says so to Android (a call's Merge with one call): listed, not tapped
+            unusable.add(f"{current[0]}: {title(root) or 'a page with no title'} › {label(n)}")
+            continue
+        if n.get("class") == "android.widget.CheckBox" and n.get("clickable") != "true" and label(n):
+            # a box read only to Android (MarkdownView's boxes where a note can't be changed, Plenty Core 0.34.1):
+            # ticked or not, nothing to tap; listed in the report, never walked
+            read_only.add(f"{current[0]}: {title(root) or 'a page with no title'} › {label(n)}"
+                          f"{' (ticked)' if n.get('checked') == 'true' else ''}")
             continue
         b, name = bounds(n), label(n)
         if not b or b[3] - b[1] < 20:
@@ -1097,6 +1112,13 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             unread_switch.append(f"{mode}: {' › '.join(path + [name])}: a switch whose on or off can't be read")
             note(f"{name}: a switch whose on or off can't be read, nothing changed on screen")
             continue
+        if (switch and signature(after) == before and n.get("checked") == "true"
+                and (n.get("class") or "") not in ONOFF):
+            # a choice that was already the chosen one (Budget's Month, Clock's All): tapping it again rightly changes
+            # nothing. An on/off switch (ONOFF) must still change, on or off, or it fails below
+            chosen_again.append(f"{mode}: {' › '.join(path + [name])}")
+            note(f"{name}: already the chosen one: tapped again, nothing to change")
+            continue
         if signature(after) == before and (page, name) not in shard_retried:
             # a row can sit cut off at the list's bottom where Slint still reports its whole box, so the tap lands
             # below the list (CORE-09; Privacy and security did nothing in shard 1 of normal, small phone and large
@@ -1117,7 +1139,9 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                 inert_met.append(f"{mode}: {' › '.join(path + [name])}: inert ({why})")
             else:
                 problem(f"{mode}: {' › '.join(path + [name])}: did nothing twice (tapped, then the list moved and "
-                        f"tapped again: nothing changed on screen either time)")
+                        f"tapped again: nothing changed on screen either time; Android's "
+                        f"{(n.get('class') or 'node').rsplit('.', 1)[-1]}"
+                        f"{', checked' if n.get('checked') == 'true' else ''})")
         elif same_page and len(fresh) > 8:
             # a list to choose from (a region, a language): one picture, then closed without choosing
             shot(f"{mode}: {' › '.join(path + [name])} (a list of {len(fresh)})")
@@ -1213,6 +1237,11 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                     back()
             else:
                 note(f"{name}: changed the page")
+        if in_front() and keyboard_up():
+            # a tap opened the keyboard (Notes' Find in note): closed, since it covers the page's lower rows and a
+            # tap there lands on its keys (Heading to Checkbox "did nothing", Screens 50947034974)
+            shell("input keyevent KEYCODE_BACK")
+            time.sleep(0.8)
         here = dump() if in_front() else None
         if here is None or (title(here) != page and not alike(root, here)):
             note(f"(came back to {title(dump()) if in_front() else 'another app'}, not {page})")
@@ -1693,6 +1722,18 @@ def run(mode):
     # levels deep dropped out with nothing said, large text's Privacy and security › Close open locked notes)
     for line in unwalked(mode):
         problem(f"{line}: seen, never walked")
+    off = sorted(d for d in unusable if d.startswith(f"{mode}: "))
+    if off:
+        report.append(f"\n### {mode}: buttons that can't be used now, not tapped ({len(off)})\n")
+        report.extend(f"- {d}" for d in off)
+    again = [d for d in chosen_again if d.startswith(f"{mode}: ")]
+    if again:
+        report.append(f"\n### {mode}: choices already chosen, tapped again ({len(again)})\n")
+        report.extend(f"- {d}" for d in again)
+    shown = sorted(d for d in read_only if d.startswith(f"{mode}: "))
+    if shown:
+        report.append(f"\n### {mode}: boxes read only to Android, not tapped ({len(shown)})\n")
+        report.extend(f"- {d}" for d in shown)
     unread = [d for d in unread_switch if d.startswith(f"{mode}: ")]
     if unread:
         report.append(f"\n### {mode}: switches whose on or off can't be read ({len(unread)})\n")
@@ -1870,6 +1911,10 @@ def selftest_passed():
         ok = False
     if not any(w.endswith("Recovery self-test › Self-test: the row after") for w in walked):
         print("SELFTEST: the walk never reached Recovery self-test's row after the planted one", flush=True)
+        ok = False
+    # the shared note's boxes read only to Android (Notes pieces, Show formatted: Tent and Torch), so never tapped
+    if not any(d.endswith(" › Tent (ticked)") for d in read_only) or not any(d.endswith(" › Torch") for d in read_only):
+        print("SELFTEST: the read-only note's boxes (Tent, Torch) weren't seen as read only", flush=True)
         ok = False
     # every row of the page longer than the screen walked, none by a tap below its list (plan 4.2's proof)
     cut = [f"Cut-off rows self-test › Cut-off row {i}" for i in range(1, CUT_OFF_ROWS + 1)]
