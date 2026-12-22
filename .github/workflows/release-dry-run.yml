@@ -24,7 +24,7 @@ jobs:
       core: .
       submodules: ''
       rust-workspaces: samples/plenty-sample -> target
-      build-lib: echo "The dry run's APK carries no Rust library: the release's jobs are what it checks."
+      build-lib: echo "The dry run's APK carries no Rust library, as only the release's jobs are checked"
       build-apk: gradle -q -p samples/android-sample :app:assembleRelease
       apks: samples/android-sample/app/build/outputs/apk/release/*.apk
       gradle-version: "9.8.2"

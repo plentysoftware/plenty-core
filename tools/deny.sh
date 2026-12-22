@@ -15,9 +15,9 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 bad=0
 python3 tools/deny_dates.py deny.toml templates/app/deny.toml || bad=1
-cargo deny --locked --manifest-path Cargo.toml check --config deny.toml advisories licenses bans sources || bad=1
-cargo deny --locked --manifest-path samples/plenty-sample/Cargo.toml check --config deny.toml advisories licenses bans sources || bad=1
-out=$(cargo deny --locked --manifest-path tools/test-locks/old-crypto-bigint/Cargo.toml check --config deny.toml advisories 2>&1)
+cargo deny --locked --manifest-path Cargo.toml --config deny.toml check advisories licenses bans sources || bad=1
+cargo deny --locked --manifest-path samples/plenty-sample/Cargo.toml --config deny.toml check advisories licenses bans sources || bad=1
+out=$(cargo deny --locked --manifest-path tools/test-locks/old-crypto-bigint/Cargo.toml --config deny.toml check advisories 2>&1)
 status=$?
 if [ "$status" = 0 ] || ! grep -q 'RUSTSEC-2026-0387' <<< "$out"; then
   printf '%s\n' "$out"
