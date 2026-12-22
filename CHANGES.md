@@ -26,6 +26,9 @@ The look, part 2 (the family):
 - **From Plenty Connect** on Transfer between devices, once the app answers it: `transfer::offer_from_connect(true)`, then `Tapped::Action(transfer::FROM_CONNECT_ID)` (not a new `Move`, so apps compile).
 - **`MarkdownView` read only to Android too:** with `can-tick` false its boxes are shown ticked or not, with nothing to tap (a screen reader offered a tap that did nothing). No app change.
 - **`RoundKey`** (the call keys) tells Android when a key can't be used now (`accessible-enabled`), so a screen reader doesn't offer a tap that does nothing. No app change.
+- **`DayCircles` and `DonutChart` fit a small phone at a large text size** (the circles share the width; the donut gives way to its legend, down to half its size). No app change.
+- **`markdown::tick` ticks the box the formatted view shows** (the same parser as `markdown::blocks`). Same signature.
+- **A switch is Android's `Switch`** to TalkBack and the checks (the vendored AccessKit's second change). An app picks it up with its `[patch.crates-io]` as before.
 - `tools/app-lint.py`: an app ships no Settings icon of its own (the template's Check runs it once track E lands).
 
 Checks:

@@ -385,6 +385,9 @@ export component DayCircles inherits VerticalLayout {
         spacing: 4px;
         for d in root.days: Rectangle {
             horizontal-stretch: 1;
+            // seven always fit the width (at a large text size the circles' own size made the row wider than the
+            // screen: Sunday was off its edge, and the page with it, Screens 50978736821)
+            min-width: 24px;
             height: PlentyTheme.touch;
             accessible-role: switch;
             accessible-label: d.name;

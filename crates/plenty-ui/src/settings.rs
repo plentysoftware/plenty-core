@@ -3417,6 +3417,25 @@ mod tests {
     }
 
     #[test]
+    fn every_page_opens_from_one_row() {
+        // the Standard places each page in one place; the screens walk takes a page met again by another way as
+        // walked there (Plenty Core 0.34.1), so a second way in (as Format had) is caught here
+        let mut seen: Vec<(String, String)> = Vec::new();
+        let mut twice = Vec::new();
+        for p in every_page() {
+            for r in p.sections.iter().flat_map(|s| s.rows.iter()) {
+                if let Row::Page { page, .. } = r.base() {
+                    match seen.iter().find(|(_, id)| id == page) {
+                        Some((from, _)) => twice.push(format!("{page}: from {from} and {}", p.id)),
+                        None => seen.push((p.id.clone(), page.clone())),
+                    }
+                }
+            }
+        }
+        assert!(twice.is_empty(), "{twice:?}");
+    }
+
+    #[test]
     fn search_finds_settings_on_any_page() {
         let pages = every_page();
         let found = search(&pages, "bold");

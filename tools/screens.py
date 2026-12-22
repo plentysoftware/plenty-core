@@ -128,10 +128,14 @@ shard_retried = set()
 # row", with why it was left (None: it's to be walked), and every row walked; written to seen-rows.txt and
 # walked-rows.txt, and a row seen but neither walked nor left for a stated reason is a problem
 rows_seen = {}
-# (the page a row was on, the title of the page it opened): the first look at that page, to know it again when
-# another of the page's rows opens the same page with other words (Weather pieces' "Canberra. Your places" became
-# "Cairns. Your places" once Cairns showed: its rows were walked the first time, and seen, never walked after)
+# the title of a page the walk opened: the way it first came (path) and the first look at it, to know the page again
+# when another row opens it with the same rows: Weather pieces' "Canberra. Your places" became "Cairns. Your places"
+# once Cairns showed, and Tool screen: Pay's Change opens Mode picker's Switch to. Its rows were walked the first time
+# and were "seen, never walked" after (Screens 50959885288, self-test 50959969631). Met again, it's pictured, listed in
+# the report and closed. A page that has two ways in where the Standard places it once (Format, 0.34.1) is caught by
+# plenty-ui's own test that every Settings page opens from one row.
 opened_from = {}
+met_again = []
 
 
 def same_rows(before, after):
@@ -350,7 +354,9 @@ def on_screen(root, n):
         return False
     parent = {c: p for p in root.iter("node") for c in p}
     up = parent.get(n)
-    while up is not None:
+    while up is not None and not LENIENT[0]:
+        # (at a page's end, once more with the list's own box not counted either: the list can't move further, and
+        # sideways Settings' last rows, in sight, were never walked by any shard, Screens 50978736821)
         if up.get("scrollable") == "true":
             o = bounds(up)
             if o and not (o[0] <= x < o[2] and o[1] <= y < o[3]):
@@ -926,6 +932,11 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
     When the walk loses its place on this page (the app closed or went away), it's a problem, and the app is brought
     back to this page by that way (recover), the row that lost it skipped, and the walk carries on from the next row
     (Plenty Core 0.33.0: each lost place ended the walk, so a run found one fault at a time)."""
+    if keyboard_up():
+        # a page that opens with its text box ready to type (Send feedback): the keyboard closed first, since it
+        # covers the page's lower half and a tap there lands on its keys (sideways Email it, Screens 50978736821)
+        shell("input keyevent KEYCODE_BACK")
+        time.sleep(0.8)
     page = title(dump())
     last = ["(the page itself)"]
 
@@ -951,6 +962,7 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
     deferred = 0
     tapped = 0
     reopened = [0]
+    brought_up = set()
     while scrolls < 15:
         if not in_front():
             # the app went away since the last look (it closed a moment after a tap, or Back left it)
@@ -973,7 +985,10 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                 if (page, name) not in done and name not in bar and not covered(root, n)]
         # a button that closes what the last tap opened goes last: Notes' Close find was tapped before the find
         # bar's Previous match and Next match, which went with it (Screens 50933567359)
-        todo.sort(key=lambda t: closes(t[0]))
+        # and what the last taps brought up on this page comes first (a panel over part of the page, the tablet's
+        # Quick settings: the page's rows under it were walked first, then its Close, and its own rows never were,
+        # Screens 50978736821)
+        todo.sort(key=lambda t: (closes(t[0]), t[0] not in brought_up))
         # a row waiting under the bottom bar comes before the bar's own tabs: scroll it up first (Settings › Recycle
         # bin was never reached, the walk went to the Watching tab instead)
         # (only rows in the screen's lower half: a row cut off at the top was passed by a scroll, and the sweep from
@@ -1069,6 +1084,14 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                 # back in the app, but on another page: the page this one came from carries on from there
                 note(f"(came back to {title(dump())}, not {page})")
                 if title(dump()) in above:
+                    # the Back that closed the other app closed this page too (small phone's Open Plenty Maps left
+                    # Core 0.33.0 pieces' last six rows unwalked, Screens 50978736821): opened again the way the walk
+                    # came, to walk the rest
+                    if reopened[0] < 10 and reopen_page(route, page):
+                        reopened[0] += 1
+                        note(f"(opened {page} again to carry on)")
+                        scrolls = deferred = 0
+                        continue
                     return
                 # back from the other app on a page that isn't on the walk's way here (the app's start): the walk
                 # lost its place (below Settings itself, Back is tried first, as at the walk's end)
@@ -1094,6 +1117,8 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
         # the same page, changed, though its first words changed (alike)
         same_page = now == page or alike(root, after)
         fresh = set(dict(tappables(after))) - set(dict(tappables(root)))
+        if same_page:
+            brought_up |= fresh
         if same_page and name not in dict(tappables(after)):
             # the button tapped, still there with a new number in its words (Voice Recorder's "Speed 1.25×" became
             # "Speed 1.5×"): the same button, not a new row to walk
@@ -1128,8 +1153,17 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             shard_retried.add((page, name))
             done.discard((page, name))
             rows_walked.discard(walked.pop())
-            note(f"({name} did nothing: the list scrolled up, and it's tapped again)")
-            scroll()
+            # the list moved toward the screen's middle: up for a row in the lower half (cut off at the list's
+            # bottom), down for one in the upper half (scrolled up, the row went under the top bar and its second
+            # tap landed there: large text's Warranty pieces, Screens 50978736821)
+            b = bounds(n) or (0, 0, 0, 0)
+            lower = (b[1] + b[3]) // 2 > screen()[1] // 2
+            note(f"({name} did nothing: the list scrolled {'up' if lower else 'down'}, and it's tapped again)")
+            if lower:
+                scroll()
+            else:
+                swipe(False)
+                time.sleep(0.8)
             scrolls = deferred = 0
             continue
         if signature(after) == before:
@@ -1171,17 +1205,17 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             done.add((opener[0], words))
             note(f"(opened {page} again to carry on)")
             continue
-        elif not same_page and (page, now) in opened_from and same_rows(opened_from[(page, now)][1], after):
-            # the same page as another row of this page opened, its words changed with what the page shows: walked
-            # there, pictured here and closed (only from the same page: a page reached two ways from different pages
-            # is still walked both ways, and its rows show as never walked if one way is a duplicate, as Format was)
+        elif not same_page and (mode, now) in opened_from and same_rows(opened_from[(mode, now)][1], after):
+            # a page walked already, met again by another way: pictured here, walked there
+            first = opened_from[(mode, now)][0]
             shot(f"{mode}: {' › '.join(path + [name])}")
-            note(f"{name}: opened {now}, the page {opened_from[(page, now)][0]} opened: walked there")
+            note(f"{name}: opened {now}, walked already from {first}")
+            met_again.append(f"{mode}: {' › '.join(path + [name])}: {now}, walked from {first}")
             back()
         elif not same_page:
             shot(f"{mode}: {' › '.join(path + [name])}")
             note(f"{name}: opened {now}")
-            opened_from.setdefault((page, now), (name, after))
+            opened_from.setdefault((mode, now), (' › '.join(path + [name]), after))
             if depth < 3:
                 explore(mode, path + [name], depth + 1, done, (page, name), above + (page,), route + ((page, name),))
             # back to this page, unless the page opened already came back here itself (its Save closed it and it
@@ -1610,12 +1644,22 @@ def unwalked(mode):
     # a row whose words changed while the walk was on its page ("Last backup, 2 minutes ago", then "3 minutes ago")
     # is the same row: known by its page and its first words
     by_name = {(w.rsplit(" › ", 1)[0], first_words(w.rsplit(" › ", 1)[-1])) for w in rows_walked}
+    # and a row whose numbers changed ("Speed 1.25×" then "Speed 1.5×", "Each person, weekly: $617.50" then
+    # "$1,235.00"): the same row, known by its page and its words with every number as # (Screens 50978736821)
+    by_shape = {(w.rsplit(" › ", 1)[0], shape(w.rsplit(" › ", 1)[-1])) for w in rows_walked}
 
     for line, why in rows_seen.items():
         if not line.startswith(f"{mode}: ") or why is not None or line in rows_walked:
             continue
         here, name = line.rsplit(" › ", 1)
         if first_words(name) and (here, first_words(name)) in by_name:
+            # said in seen-rows.txt too, so the joiner of shards agrees (Pick your look's "Planner. … Selected",
+            # Weather's "Cairns, showing": walked under their first words, "seen, never walked" when joined,
+            # Screens 50959885288)
+            rows_seen[line] = "the row walked, its words changed with what it shows"
+            continue
+        if (here, shape(name)) in by_shape:
+            rows_seen[line] = "the row walked, its number changed"
             continue
 
         if name in GONE_WITH_IT:
@@ -1722,6 +1766,10 @@ def run(mode):
     # levels deep dropped out with nothing said, large text's Privacy and security › Close open locked notes)
     for line in unwalked(mode):
         problem(f"{line}: seen, never walked")
+    again_met = [d for d in met_again if d.startswith(f"{mode}: ")]
+    if again_met:
+        report.append(f"\n### {mode}: pages met again by another way, walked the first time ({len(again_met)})\n")
+        report.extend(f"- {d}" for d in again_met)
     off = sorted(d for d in unusable if d.startswith(f"{mode}: "))
     if off:
         report.append(f"\n### {mode}: buttons that can't be used now, not tapped ({len(off)})\n")
@@ -1897,7 +1945,8 @@ def selftest_passed():
                "Recovery self-test: a button with no words",
                "Recovery self-test › Self-test: a row that drops out: seen, never walked",
                "Recovery self-test › Self-test: a button that does nothing: did nothing twice",
-               "Recovery self-test › Self-test: a switch that won't switch: did nothing twice")
+               "Recovery self-test › Self-test: a switch that won't switch: did nothing twice",
+               "Recovery self-test › Self-test: a switch stuck on: did nothing twice")
     ok = True
     for p in planted:
         if not any(p in x for x in problems):

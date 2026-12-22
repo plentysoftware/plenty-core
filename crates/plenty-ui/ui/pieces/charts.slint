@@ -215,14 +215,21 @@ export component DonutChart inherits HorizontalLayout {
     spacing: 20px;
     accessible-role: AccessibleRole.text;
     accessible-label: root.spoken;
+    // the donut gives way to the legend on a small phone at a large text size (at 128px the card ran past the
+    // screen's edge and took every piece below it along, Screens 50978736821): never under half its size
     Rectangle {
-        width: root.size;
+        min-width: root.size / 2;
+        preferred-width: root.size;
+        max-width: root.size;
         height: root.size;
         y: max(0px, (parent.height - self.height) / 2);
         accessible-role: none;
+        // round whatever width it's given
         for s in root.slices: Path {
-            width: parent.width;
-            height: parent.height;
+            width: min(parent.width, parent.height);
+            height: self.width;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
             viewbox-width: 100;
             viewbox-height: 100;
             commands: s.path;

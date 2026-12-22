@@ -657,55 +657,28 @@ pub fn step(at: usize, total: usize, forward: bool) -> usize {
 /// assert_eq!(tick(t, 5), t);
 /// ```
 pub fn tick(text: &str, nth: usize) -> String {
-    let mut seen = 0;
-    let mut in_code = false;
+    // the same parser as the formatted view ([blocks]), so the nth box here is always the nth box shown (a line
+    // scan of its own could count a note the formatting tools had been over differently: Book the car didn't tick
+    // on small phones, Screens 50978736821)
+    let opts = Options::ENABLE_TABLES | Options::ENABLE_TASKLISTS | Options::ENABLE_STRIKETHROUGH;
+    let found = Parser::new_ext(text, opts)
+        .into_offset_iter()
+        .filter_map(|(ev, range)| match ev {
+            Event::TaskListMarker(done) => Some((done, range)),
+            _ => None,
+        })
+        .nth(nth);
+    let Some((done, range)) = found else {
+        return text.to_string();
+    };
+    let Some(open) = text.get(range.clone()).and_then(|m| m.find('[')) else {
+        return text.to_string();
+    };
+    let at = range.start + open + 1;
     let mut out = String::with_capacity(text.len());
-    for (i, line) in text.split('\n').enumerate() {
-        if i > 0 {
-            out.push('\n');
-        }
-        let trimmed = line.trim_start();
-        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
-            in_code = !in_code;
-            out.push_str(line);
-            continue;
-        }
-        let indent = line.len() - trimmed.len();
-        let after_marker = if let Some(r) = trimmed
-            .strip_prefix("- ")
-            .or_else(|| trimmed.strip_prefix("* "))
-            .or_else(|| trimmed.strip_prefix("+ "))
-        {
-            Some(r)
-        } else {
-            let digits = trimmed.chars().take_while(char::is_ascii_digit).count();
-            if digits > 0 {
-                trimmed
-                    .get(digits..)
-                    .and_then(|r| r.strip_prefix(". ").or_else(|| r.strip_prefix(") ")))
-            } else {
-                None
-            }
-        };
-        let boxed = after_marker.filter(|r| {
-            !in_code && (r.starts_with("[ ]") || r.starts_with("[x]") || r.starts_with("[X]"))
-        });
-        match boxed {
-            Some(r) => {
-                if seen == nth {
-                    let at = indent + (trimmed.len() - r.len());
-                    let ticked = !r.starts_with("[ ]");
-                    out.push_str(line.get(..at).unwrap_or(""));
-                    out.push_str(if ticked { "[ ]" } else { "[x]" });
-                    out.push_str(line.get(at + 3..).unwrap_or(""));
-                } else {
-                    out.push_str(line);
-                }
-                seen += 1;
-            }
-            None => out.push_str(line),
-        }
-    }
+    out.push_str(&text[..at]);
+    out.push(if done { ' ' } else { 'x' });
+    out.push_str(text.get(at + 1..).unwrap_or(""));
     out
 }
 
@@ -991,6 +964,32 @@ mod tests {
             blocks: p
         })
         .is_ok());
+    }
+
+    #[test]
+    fn tick_matches_the_formatted_view() {
+        // a note the formatting tools have been over: every box the view shows ticks itself and no other
+        let t = "- [ ] ## ~~~~# Weekend\n\n~~~~\n- [ ] in code\n~~~~\n\n- [ ] Ring Sam\n- [x] Book the car\n";
+        let boxes = |s: &str| -> Vec<bool> {
+            blocks(s)
+                .iter()
+                .filter_map(|b| match b {
+                    Block::Item {
+                        marker: Marker::Check(on),
+                        ..
+                    } => Some(*on),
+                    _ => None,
+                })
+                .collect()
+        };
+        let before = boxes(t);
+        assert!(before.len() >= 2, "{before:?}");
+        for n in 0..before.len() {
+            let mut want = before.clone();
+            want[n] = !want[n];
+            assert_eq!(boxes(&tick(t, n)), want, "box {n}");
+        }
+        assert_eq!(tick(t, before.len()), t);
     }
 
     #[test]
