@@ -392,10 +392,15 @@ def signature(root):
 
 
 def title(root):
-    """The top bar's title: the first words on screen that aren't a button."""
+    """The top bar's title: the first words on screen that aren't a button, nor a box's own words (a note's text in
+    its editor, which every tool changed: Notes pieces' Bold was walked as a page of its own, and every tool under
+    it, Screens 50913129933)."""
     for n in nodes(root):
-        if (n.get("class") or "") not in TAPPABLE and label(n):
-            return label(n)
+        c = n.get("class") or ""
+        if c not in TAPPABLE and "EditText" not in c and n.get("editable") != "true" and label(n):
+            # a pager's place in its title ("My location · 2 of 3") isn't the page's name: one page, whichever place
+            # shows (Weather pieces was walked as three pages and lost its place, Screens 50913129933)
+            return re.sub(r"\s*·\s*\d+ of \d+$", "", label(n))
     return ""
 
 
