@@ -974,6 +974,20 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
         time.sleep(0.8)
     page = title(dump())
     last = ["(the page itself)"]
+    # the page as last seen here: a page whose title follows what it shows (Weather pieces' title is the place
+    # showing: Canberra, Cairns, London) is still this page when most of its rows are, and not a page it opened.
+    # Taken for another page, its walk was left early, and Open Alerts below the places was never walked (sideways,
+    # Screens 50995218233 and 51034702942)
+    known = [dump()]
+
+    def here_still(r):
+        if r is None:
+            return False
+        if title(r) == page:
+            return True
+        if title(r) in above:
+            return False
+        return alike(known[0], r)
 
     def lost(what):
         """A problem with the row last tapped here (`what` happened), then back on this page to carry on. False when
@@ -1011,7 +1025,9 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
         # the bottom bar's tabs aren't rows of this page (an app whose Settings is a tab: Price Tracker's walk took
         # Watching and Archive for Settings rows and left the app); walk_tabs pictures each tab
         bar = {name for name, _ in tabs(root)} & BAR
-        if title(root) == page:
+        if here_still(root):
+            known[0] = root
+        if here_still(root):
             # a bottom bar's tabs aren't the page's rows, the app's own tabs included (To Do's Shopping tab, shown by
             # a switch on the page, was "seen, never walked"): walk_tabs pictures the app's tabs
             tab_names = {name for name, _ in tabs(root)}
@@ -1260,7 +1276,7 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                 explore(mode, path + [name], depth + 1, done, (page, name), above + (page,), route + ((page, name),))
             # back to this page, unless the page opened already came back here itself (its Save closed it and it
             # couldn't be opened again), or went further up, to a page this one was opened from
-            if title(dump()) not in (page,) + above:
+            if not here_still(dump() if in_front() else None) and title(dump()) not in above:
                 shown = title(dump()) if in_front() else None
                 back()
                 if shown is not None and not in_front():
@@ -1317,7 +1333,7 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             shell("input keyevent KEYCODE_BACK")
             time.sleep(0.8)
         here = dump() if in_front() else None
-        if here is None or (title(here) != page and not alike(root, here)):
+        if here is None or (title(here) != page and not alike(root, here) and not here_still(here)):
             note(f"(came back to {title(dump()) if in_front() else 'another app'}, not {page})")
             if not settle(mode, page, above, lost):
                 # the page closed under the walk: opened again the way the walk came, to walk the rest (To Do's Pick
