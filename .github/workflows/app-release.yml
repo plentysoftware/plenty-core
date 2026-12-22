@@ -243,11 +243,16 @@ jobs:
             "$bt/apksigner" sign --ks "$ks" --ks-pass env:PLENTY_KS_PASS --key-pass env:PLENTY_KS_PASS \
               --ks-key-alias "$PLENTY_KEY_ALIAS" --out "$out" "$out.aligned"
             rm -f "$out.aligned" "$out.idsig"
-            got=$("$bt/apksigner" verify --print-certs "$out" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+            # every certificate digest apksigner names (its wording differs between build-tools and signing schemes):
+            # there must be at least one, and each must be the expected key's
+            "$bt/apksigner" verify --print-certs "$out" > "$out.certs" 2>&1
+            got=$( (grep -ioE 'certificate SHA-256 digest: [0-9a-f]{64}' "$out.certs" || true) | awk '{print tolower($NF)}' | sort -u | tr '\n' ' ' | sed 's/ $//')
             if [ "$got" != "$want" ]; then
-              echo "::error::$out is signed with $got, not $want"
+              grep -iv '^WARNING' "$out.certs" || true
+              echo "::error::$out is signed with '${got:-nothing apksigner could read}', not $want"
               exit 1
             fi
+            rm -f "$out.certs"
             echo "$out: SHA-256 $got"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
