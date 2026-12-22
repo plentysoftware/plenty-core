@@ -11,7 +11,7 @@ The look's second half and the checks that hold it: Talk's pieces, the family lo
 Fixes from the seven-variant check (Screens 50995218233):
 
 - `PinnedItems`: a pinned line is as tall as its words; at a large text size a wrapped line was drawn under the label after it.
-- Apps: when a page changes with Back's depth unchanged (a pieces page's own page, a form back to its list), call `take-back-focus()`: a page that closed holding the focus left the next Back nowhere to go, and it closed the app (Two columns on the tablet; Talk's Back bug). Taking the focus back in the window itself, on every Back or on a top bar's back arrow, sent the keyboard's words into Settings' search in the checks (Screens 51034702942 and 51055714902), so that waits for 0.34.2.
+- Apps: when a page changes with Back's depth unchanged (a pieces page's own page, a form back to its list), call `take-back-focus()`: a page that closed holding the focus left the next Back nowhere to go, and it closed the app (Two columns on the tablet; Talk's Back bug). Taking the focus back in the window itself, on every Back or on a top bar's back arrow, was taken out while the checks were derailed (the cause turned out to be the walk's own swipe), so it waits for 0.34.2.
 
 The look, part 1 (Talk's pieces):
 

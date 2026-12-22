@@ -826,6 +826,11 @@ def screen():
 
 
 def swipe(up):
+    # never with the keyboard up: a swipe over it is glide typing, and words ("By", "To") went into Settings' search,
+    # which then showed only its matches (Screens 51034702942, 51055714902, self-test 51077220157)
+    if keyboard_up():
+        shell("input keyevent KEYCODE_BACK")
+        time.sleep(0.8)
     w, h = screen()
     # down from the middle: a swipe from 30% down began on the top bar's search box on the sideways screen (1080
     # high), so the list never moved and every "from the top again" sweep stayed where it was (faster checks 6.3)
@@ -850,11 +855,22 @@ def scroll():
 
 
 def scroll_from_higher():
-    """A scroll from higher up the screen, for when one from 70% down moved nothing: it can start on a card or bar
-    fixed over the page's lower part (sideways Voice Recorder's player and tabs cover all but the top third, and Play,
-    under them, was never brought up, Screens 50995218233)."""
-    w, h = screen()
-    shell(f"input swipe {w // 2} {int(h * 0.45)} {w // 2} {int(h * 0.15)} 250")
+    """A scroll inside the page's list, for when one from 70% down the screen moved nothing: that can start on a card
+    or bar fixed over the page's lower part (sideways Voice Recorder's player and tabs cover all but the top third,
+    Screens 50995218233). Only inside the list's own box: a swipe from 45% to 15% of the screen ended on the top
+    bar's search box, which took the focus and the keyboard, and the walk's next swipes typed into it (Screens
+    51034702942). No list, no swipe."""
+    if keyboard_up():
+        shell("input keyevent KEYCODE_BACK")
+        time.sleep(0.8)
+    root = dump()
+    lists = [b for b in (bounds(n) for n in nodes(root) if n.get("scrollable") == "true") if b]
+    if not lists:
+        return
+    x0, y0, x1, y1 = max(lists, key=lambda b: (b[3] - b[1]) * (b[2] - b[0]))
+    if y1 - y0 < 120:
+        return
+    shell(f"input swipe {(x0 + x1) // 2} {y0 + (y1 - y0) * 3 // 4} {(x0 + x1) // 2} {y0 + (y1 - y0) // 8} 250")
     time.sleep(0.8)
 
 
