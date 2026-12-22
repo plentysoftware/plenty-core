@@ -464,7 +464,8 @@ jobs:
     needs: [prep, walk]
     if: always()
     runs-on: ${{ inputs.runner || vars.PLENTY_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 20
+    # an app with many screens (Talk's four apps, 28 screens) took longer than 20 minutes to join
+    timeout-minutes: 60
     permissions:
       contents: write
     steps:

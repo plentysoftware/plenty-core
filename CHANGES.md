@@ -10,6 +10,9 @@ The look's second half and the checks that hold it: Talk's pieces, the family lo
 
 Fixes from the seven-variant check (Screens 50995218233):
 
+- Plenty Connect's "Encrypted link" is a shown value (`Row::Fixed`), not an action row with no action: it was a dead tap in every joined app (Talk's Household check).
+- The shared screens workflow's report job may take 60 minutes (Talk's 28 screens ran past 20).
+- Apps answer Core's Settings rows themselves; Talk's check found three it didn't: `folder_lock` (Lock the sync files: `Keep::set_lock`), `backup_now` (Back up now), and the backup password dialog's OK with an empty box (say why, or keep OK off until something is typed). The sample answers rows it doesn't do with "Not in the sample", so its check can't catch an app's missing answer.
 - `PinnedItems`: a pinned line is as tall as its words; at a large text size a wrapped line was drawn under the label after it.
 - Apps: when a page changes with Back's depth unchanged (a pieces page's own page, a form back to its list), call `take-back-focus()`: a page that closed holding the focus left the next Back nowhere to go, and it closed the app (Two columns on the tablet; Talk's Back bug). Taking the focus back in the window itself, on every Back or on a top bar's back arrow, was taken out while the checks were derailed (the cause turned out to be the walk's own swipe), so it waits for 0.34.2.
 

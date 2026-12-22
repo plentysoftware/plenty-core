@@ -2426,13 +2426,12 @@ pub fn connect(c: &Connect) -> Page {
         sections.push(Section {
             label: None,
             rows: vec![
-                Row::Action {
+                // shown, not tapped: an action row with no action was a dead tap in every app joined to a server
+                // (Talk's Household check, Screens 51075453403)
+                Row::Fixed {
                     title: w("plenty_connect_encrypted"),
                     info: Some(w("plenty_connect_encrypted_info")),
-                    id: "",
-                    value: Some(enc),
-                    danger: false,
-                    icon: None,
+                    value: enc,
                 },
                 Row::Address {
                     label: w("plenty_connect_local"),
