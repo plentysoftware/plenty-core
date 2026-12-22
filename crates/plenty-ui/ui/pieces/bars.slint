@@ -1,6 +1,6 @@
 // Bars: the top bar, the bottom bar, the search and find bars, the select bar, the period switcher, the format row and the bar chips.
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
-import { PlentyTheme, PlentySearchFocus, PlentyBusy, PlentyMenuHost, MenuItem, MenuPlace } from "theme.slint";
+import { PlentyTheme, PlentySearchFocus, PlentyBusy, PlentyMenuHost, PlentyBack, MenuItem, MenuPlace } from "theme.slint";
 import { IconButton, TapToType, Chip, Spinner } from "basics.slint";
 import { LoadingBar } from "feedback.slint";
 
@@ -327,7 +327,7 @@ export component TopBar inherits Rectangle {
         HorizontalLayout {
             padding-left: root.back ? 4px : 16px;
             padding-right: 4px;
-            if root.back: IconButton { icon: @image-url("../icons/back.svg"); label: "Back"; clicked => { root.go-back(); } }
+            if root.back: IconButton { icon: @image-url("../icons/back.svg"); label: "Back"; clicked => { root.go-back(); PlentyBack.taken += 1; } }
             if !root.switcher: Text { text: root.title; color: PlentyTheme.on-bar; font-size: 1.571rem; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: AccessibleRole.text; }
             if root.switcher: HorizontalLayout {
                 horizontal-stretch: 1;

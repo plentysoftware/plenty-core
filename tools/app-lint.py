@@ -10,7 +10,7 @@ It fails (exit 1, each finding a line) when:
   every app, always last in the top bar; Camera's cam_settings.svg was the last of its own): a picture file whose name
   says settings, gear or cog, or a .slint file that loads one.
 
-Plenty Core's own folder (the plenty-core submodule) and build output are never looked at.
+Plenty Core's own folder (the plenty-core submodule), build output and `docs` (screenshots) are never looked at.
 """
 import os
 import re
@@ -19,7 +19,8 @@ import sys
 PICTURE = re.compile(r"\.(svg|png|webp|xml)$", re.I)
 SETTINGS_ICON = re.compile(r"(^|[^a-z])(settings?|gear|cog)([^a-z]|$)", re.I)
 LOADS = re.compile(r"@image-url\(\s*\"([^\"]+)\"\s*\)")
-SKIP_DIRS = {".git", "plenty-core", "target", "build", ".gradle", "node_modules", "jniLibs"}
+# `docs`: pictures of the app's own screens there (a Settings page's screenshot, "settings.png") aren't icons
+SKIP_DIRS = {".git", "plenty-core", "target", "build", ".gradle", "node_modules", "jniLibs", "docs"}
 
 
 def findings(top):
