@@ -11,6 +11,7 @@ The look's second half and the checks that hold it: Talk's pieces, the family lo
 Fixes from the seven-variant check (Screens 50995218233):
 
 - Plenty Connect's "Encrypted link" is a shown value (`Row::Fixed`), not an action row with no action: it was a dead tap in every joined app (Talk's Household check).
+- A shown value's ⓘ (`Row::Fixed`) shows its words under the row itself, and hides them on a second tap; it no longer calls `tapped()` for the app to show them (Plenty Connect's Encrypted link ⓘ was a dead tap in an app that didn't).
 - The shared screens workflow's report job may take 60 minutes (Talk's 28 screens ran past 20).
 - Apps answer Core's Settings rows themselves; Talk's check found three it didn't: `folder_lock` (Lock the sync files: `Keep::set_lock`), `backup_now` (Back up now), and the backup password dialog's OK with an empty box (say why, or keep OK off until something is typed). The sample answers rows it doesn't do with "Not in the sample", so its check can't catch an app's missing answer.
 - `PinnedItems`: a pinned line is as tall as its words; at a large text size a wrapped line was drawn under the label after it.

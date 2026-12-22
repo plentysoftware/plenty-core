@@ -122,6 +122,8 @@ if SELFTEST and SHARD_N != 1:
     sys.exit(2)
 SHARD_ORDER = []
 shard_seen, shard_walked = [], []
+# rows in sight at a page's end and not tapped, with why (said with their "seen, never walked")
+held_back = {}
 # (page, row) tapped once more after doing nothing (explore)
 shard_retried = set()
 # coverage on every page (faster checks 6.6): every row seen on a page the walk opened, as "<screen>: Settings › … ›
@@ -639,6 +641,22 @@ def launcher_activity():
     return lines[-1] if lines else None
 
 
+def answer_not_responding():
+    """Android's "… isn't responding" question (Close app · Wait), from a slow part of Android, not the app: Wait,
+    then a moment. Back on it closed only the question, and the app wasn't brought back (small phone's Permissions ›
+    Camera: "Permission controller isn't responding", Screens 51104722719)."""
+    root = dump()
+    if not any("isn't responding" in (m.get("text") or "") for m in root.iter("node")):
+        return False
+    for m in root.iter("node"):
+        if (m.get("text") or "").strip() == "Wait" and bounds(m):
+            b = bounds(m)
+            shell(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
+            time.sleep(3)
+            return True
+    return False
+
+
 def bring_back():
     """After a tap opened another app or Android's own screen: Back, and Back again after a moment (Android's own
     dialogs, like the home screen's Pin a shortcut, are sometimes slow to take it), then, if the app still isn't in
@@ -646,6 +664,7 @@ def bring_back():
     keeps running, so it comes back on the page the walk was on (a walk that ended on the home screen's pin dialog
     failed the release branch's large-text check, 18 Dec 2026). False only when the app can't be brought back."""
     for wait in (1, 2):
+        answer_not_responding()
         back()
         time.sleep(wait)
         if in_front():
@@ -1029,6 +1048,8 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
     tapped = 0
     reopened = [0]
     brought_up = set()
+    # rows in sight at the page's end that nothing holds back (why_not_tapped), taken once past covered()
+    forced = set()
     while scrolls < 15:
         if not in_front():
             # the app went away since the last look (it closed a moment after a tap, or Back left it)
@@ -1048,7 +1069,7 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             tab_names = {name for name, _ in tabs(root)}
             see(mode, path, depth, [name for name, _ in tappables(root) if name not in bar and name not in tab_names])
         todo = [(name, n) for name, n in tappables(root)
-                if (page, name) not in done and name not in bar and not covered(root, n)]
+                if (page, name) not in done and name not in bar and (name in forced or not covered(root, n))]
         # a button that closes what the last tap opened goes last: Notes' Close find was tapped before the find
         # bar's Previous match and Next match, which went with it (Screens 50933567359)
         # and what the last taps brought up on this page comes first (a panel over part of the page, the tablet's
@@ -1085,6 +1106,24 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                 # the page's end: a row above may have been passed while the page came back scrolled differently
                 # from a page it opened, so once more from the top whenever this sweep tapped something
                 if not tapped:
+                    # rows in sight, not walked: why each was held back, said with its "seen, never walked" (sideways
+                    # Weather's Open Alerts, in sight and never tapped three runs running, Screens 51104722719)
+                    # A row nothing holds back is taken once more, past the covered check
+                    end = dump()
+                    again = False
+                    for nm, m in tappables(end):
+                        if (page, nm) in done or nm in bar or skipped(nm):
+                            continue
+                        why = why_not_tapped(end, m)
+                        if why is None and nm not in forced:
+                            forced.add(nm)
+                            again = True
+                            continue
+                        why = why or "nothing held it back, and tapped at the page's end it still wasn't walked"
+                        held_back[f"{mode}: {' › '.join(path + [nm])}"] = why
+                        print(f"held back: {mode}: {' › '.join(path + [nm])}: {why}", flush=True)
+                    if again:
+                        continue
                     break
                 scroll_to_top()
                 scrolls = deferred = tapped = 0
@@ -1922,7 +1961,8 @@ def run(mode):
     # every row seen on a page the walk opened was walked, or left for a stated reason (faster checks 6.6: a row two
     # levels deep dropped out with nothing said, large text's Privacy and security › Close open locked notes)
     for line in unwalked(mode):
-        problem(f"{line}: seen, never walked")
+        why = held_back.get(line)
+        problem(f"{line}: seen, never walked" + (f" (in sight at the page's end, held back: {why})" if why else ""))
     again_met = [d for d in met_again if d.startswith(f"{mode}: ")]
     if again_met:
         report.append(f"\n### {mode}: pages met again by another way, walked the first time ({len(again_met)})\n")
