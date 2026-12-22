@@ -41,7 +41,9 @@ export component SampleWindow inherits PlentyWindow {
         else if (root.screen == 47) { root.screen = 46; root.take-back-focus(); }
         else if (root.screen == 46) { root.screen = 1; root.take-back-focus(); }
         else if (root.screen >= 36 && root.screen <= 49) { root.screen = 35; root.take-back-focus(); }
-        else if (root.screen == 31 || root.screen == 32 || root.screen == 33) { root.screen = 30; }
+        // Core 0.33.0 pieces' own pages: the window takes Back's focus back, since the depth stays the same (Back on
+        // Two columns closed the app on the tablet, Screens 50995218233)
+        else if (root.screen == 31 || root.screen == 32 || root.screen == 33) { root.screen = 30; root.take-back-focus(); }
         else if (root.screen == 26) { root.screen = 25; }
         else if (root.screen == 25) { root.pp-light(false); root.screen = 1; }
         else { root.screen = 1; }
@@ -51,10 +53,7 @@ export component SampleWindow inherits PlentyWindow {
     in-out property <int> screen; // 0 main, 1 settings
     // the call band (Plenty Core 0.34.1) is at the top of People and calls, so the top bar under it doesn't pad for
     // the status bar there
-    // and the window takes the keys back on every change of page: a page that closes holding the focus (a text box,
-    // Android's own question over the app) leaves Back nowhere to go, and the next Back closes the app (Two columns
-    // on the tablet, Screens 50995218233), as the window's take-back-focus says
-    changed screen => { PlentyTheme.call-band = root.screen == 46; root.take-back-focus(); }
+    changed screen => { PlentyTheme.call-band = root.screen == 46; }
     // What a tap did, as a message at the bottom of any screen (Plenty Core 0.34.1): the pieces pages' answers in their
     // line at the top (c3-said, c4-said) also show here, in sight wherever the page is scrolled, and pieces the sample
     // only draws say what was tapped. The screens walk counts a tap that changes nothing it can see as a dead button
@@ -1562,7 +1561,7 @@ export component SampleWindow inherits PlentyWindow {
                 playing: root.vr-playing;
                 speed: root.vr-speed;
                 speed-spoken: "Speed " + root.vr-speed + ". Tap to change.";
-                play => { root.vr-play(); }
+                play => { root.vr-play(); root.tried-say("Play: " + root.vr-time); }
                 speed-tapped => { root.vr-next-speed(); }
                 back => { root.vr-nudge(-2); root.tried-say("Back 10 seconds: " + root.vr-time); }
                 opened => { root.tried-say("The last recording"); }

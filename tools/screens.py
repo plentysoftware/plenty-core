@@ -977,7 +977,8 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
     # the page as last seen here: a page whose title follows what it shows (Weather pieces' title is the place
     # showing: Canberra, Cairns, London) is still this page when most of its rows are, and not a page it opened.
     # Taken for another page, its walk was left early, and Open Alerts below the places was never walked (sideways,
-    # Screens 50995218233 and 51034702942)
+    # Screens 50995218233 and 51034702942). Only the page as it opened counts: a dialog over it, alike to the page
+    # as last seen, made Settings' text sizes Settings rows (Screens 51055714902)
     known = [dump()]
 
     def here_still(r):
@@ -1025,9 +1026,7 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
         # the bottom bar's tabs aren't rows of this page (an app whose Settings is a tab: Price Tracker's walk took
         # Watching and Archive for Settings rows and left the app); walk_tabs pictures each tab
         bar = {name for name, _ in tabs(root)} & BAR
-        if here_still(root):
-            known[0] = root
-        if here_still(root):
+        if title(root) == page:
             # a bottom bar's tabs aren't the page's rows, the app's own tabs included (To Do's Shopping tab, shown by
             # a switch on the page, was "seen, never walked"): walk_tabs pictures the app's tabs
             tab_names = {name for name, _ in tabs(root)}
@@ -1212,6 +1211,8 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             b = bounds(n) or (0, 0, 0, 0)
             lower = (b[1] + b[3]) // 2 > screen()[1] // 2
             note(f"({name} did nothing: the list scrolled {'up' if lower else 'down'}, and it's tapped again)")
+            # (and a moment for the list to stop: a tap on a list still moving only stops it, sideways Backups did
+            # nothing twice at a shard's start, Screens 51055714902)
             if lower:
                 was = signature(dump())
                 scroll()
@@ -1220,6 +1221,7 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             else:
                 swipe(False)
                 time.sleep(0.8)
+            time.sleep(1.5)
             scrolls = deferred = 0
             continue
         if signature(after) == before:
