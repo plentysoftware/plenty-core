@@ -2,6 +2,27 @@
 
 Every Plenty Core release, newest first, with what changed and the code changes an app makes when it moves past that release; an app on an older Core reads every section above its own version.
 
+## 0.34.2 (December 2026)
+
+Security and the app template (track E, with step 0.3 of the 0.34.0 plan). Nothing a person sees changes.
+
+- **Libraries raised for RustSec advisories:** `p256` 0.14 in `plenty-crypto` and `plenty-sync` (`crypto-bigint` 0.5.5 leaves the lock: RUSTSEC-2026-0387), `rusqlite` 0.41 in `plenty-store` and `plenty-nutrition` (`libsqlite3-sys` 0.39, its bundled SQLite past RUSTSEC-2026-0459; the store's file is the same SQLite file), `quick-xml` 0.41 in `plenty-links` (RUSTSEC-2026-0194 and -0195). Every vector in `vectors/` passes unchanged.
+- **Seal functions return errors:** `boxv1::seal`, `atrest::seal` and `atrest::seal_text` give a `Result`, never empty bytes or a bare `"s1:"`. A request that can't be sealed isn't sent (`SyncError` "box"); a phone-to-phone send that can't be sealed stops.
+- **Android's own backup and device transfer off** in every app: the shell's manifest sets `allowBackup="false"`, `fullBackupContent="false"` and `dataExtractionRules="@xml/plenty_data_extraction"` (every domain left out of cloud backup and device transfer). Plenty's own Transfer between devices and Bring in are unaffected.
+- **`deny.toml` and `cargo deny`** (advisories, licences, duplicates, sources) on the workspace and the sample in Check, and every week (`advisories.yml`, which opens an issue when it fails); an ignore needs a reason and a review date (`tools/deny_dates.py`), and a made-up lock with the old `crypto-bigint` must be refused (`tools/test-locks/`).
+- **Every action pinned to a full commit id** (`tools/pins.sh`, in Check and every app's Build); Dependabot offers newer pins monthly.
+- **The app template** (`templates/app/`, with its guide): Build, Screens, Household and Release workflows, `deny.toml`, 4 GB for Gradle, the permission list and the manifest lines. **The shared release** (`app-release.yml`): built unsigned with no secrets, signed in a job of its own (the `plenty-release` environment, nothing but `zipalign` and `apksigner`, the Plenty Apps fingerprint checked), then published and F-Droid told. Its shape is held by `tools/release_check.py`, and `release-dry-run.yml` runs it on the sample with a throwaway key.
+- **The shared Build** (`app-build.yml`) also runs `cargo deny check advisories licenses`, `tools/pins.sh` on the app's workflows, the app lint, and `tools/apk_check.py` on the debug APKs: every permission in `android/permissions.txt`, backup and transfer off.
+- `SECURITY.md`: what Core holds and how it's kept. Plenty Connect over https needs a certificate from a public authority (or plain http at home, with Plenty's own encryption); the phone's own certificate store is for a later Core.
+
+**What an app changes** when it moves to 0.34.2 (the template's guide, `templates/app/README.md`):
+
+- A call to `boxv1::seal`, `atrest::seal` or `atrest::seal_text` handles the `Result` (a compile error shows each).
+- An app that uses `p256`, `rusqlite` or `quick-xml` itself raises them to the same versions (two `rusqlite` versions can't share one app: both link SQLite). `SecretKey::random` is gone with rand_core 0.10: use `plenty_crypto::keys::new_secret()`.
+- `android/permissions.txt` from the template, with the app's own permissions and why; the ones it doesn't use removed from its manifest. Its own `allowBackup` and `fullBackupContent` lines go (or stay identical).
+- Every `uses:` in its workflows pinned to a commit id; `deny.toml` with the template's `[advisories]`; the advisories it names raised in its own lock.
+- `release.yml` from the template (two names), the Gradle signing block removed, and the `plenty-release` environment made by the coordinator.
+
 ## 0.34.1 (December 2026)
 
 The look's second half and the checks that hold it: Talk's pieces, the family look decided in the look book (Declan's answers, Standard 4.7.0), stricter screens checks, and two camera and family pieces. Additive: an app on 0.34.0 compiles unchanged; what each app changes to match is in `docs/UI-CHANGES.md`.

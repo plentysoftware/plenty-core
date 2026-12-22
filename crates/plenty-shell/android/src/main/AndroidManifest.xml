@@ -122,7 +122,11 @@
             <data android:mimeType="vnd.android.cursor.dir/event" />
         </intent>
     </queries>
-    <application>
+    <!-- Nothing goes into Android's own cloud backup or device-to-device transfer (Plenty Core 0.34.2, plan 5.4): a
+         person's data leaves the phone only the family's ways (Plenty Connect, Transfer between devices, Bring in).
+         An app's own manifest leaves these out, or sets the same values (a different value stops its build) -->
+    <application android:allowBackup="false" android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/plenty_data_extraction">
         <!-- Android's pickers answer only an activity: this one hands the answer to Rust (docs/SHELL.md) -->
         <!-- a web page on screen with the app's one button (plenty_shell::webpage::show); it keeps its page when the
              phone turns -->

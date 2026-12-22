@@ -1,0 +1,25 @@
+name: Release
+# Raising VERSION_NAME in gradle.properties on main releases the app: Plenty Core's shared release (app-release.yml)
+# builds the APKs unsigned, signs them in a job of their own (the plenty-release environment; nothing there but the
+# Android SDK's zipalign and apksigner, the fingerprint checked) and publishes them on one GitHub release, then tells
+# F-Droid and the website. Pin it to the app's plenty-core commit; change the two names.
+on:
+  push:
+    tags: ['v*']
+    branches: [main]
+    paths: ['gradle.properties']
+  workflow_dispatch:
+# the publish job writes the release (a called job can't have more than its caller); build and sign keep to less
+permissions:
+  contents: write
+jobs:
+  release:
+    uses: plentysoftware/plenty-core/.github/workflows/app-release.yml@0000000000000000000000000000000000000000 # the app's plenty-core commit
+    with:
+      app-name: Plenty Example
+      apk-name: plenty-example
+    secrets:
+      PLENTY_KEYSTORE_B64: ${{ secrets.PLENTY_KEYSTORE_B64 }}
+      PLENTY_KEYSTORE_PASSWORD: ${{ secrets.PLENTY_KEYSTORE_PASSWORD }}
+      PLENTY_KEY_ALIAS: ${{ secrets.PLENTY_KEY_ALIAS }}
+      PLENTY_RELEASE_TOKEN: ${{ secrets.PLENTY_RELEASE_TOKEN }}

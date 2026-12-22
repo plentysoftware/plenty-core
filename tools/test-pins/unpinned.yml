@@ -1,0 +1,11 @@
+# Made up, for Check's test of tools/pins.sh (never run: GitHub runs only .github/workflows): each `uses:` here is one
+# pins.sh must refuse, and Check fails unless it refuses all three.
+name: Unpinned
+on: workflow_dispatch
+jobs:
+  unpinned:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - uses: actions/setup-java@main # v4

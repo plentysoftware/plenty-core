@@ -1,0 +1,41 @@
+name: Advisories
+# cargo deny every week (tools/deny.sh, as Check runs it on every push; Plenty Core 0.34.2, plan 5.2): a new RustSec
+# advisory against a crate Core already uses shows up without waiting for a push. A failed week opens an issue here
+# (or adds to the one still open), so it's seen and fixed in the next round.
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  advisories:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        with:
+          tool: cargo-deny
+      - name: Slint from its one pinned source (the sample's crates)
+        run: tools/slint.sh
+      - name: cargo deny (tools/deny.sh)
+        run: |
+          set -o pipefail
+          bash tools/deny.sh 2>&1 | tee deny.log
+      - name: An issue, when this week's check failed
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="The weekly advisory check failed"
+          body=$(printf 'cargo deny found something on %s (run %s). What it said:\n\n```\n%s\n```\n' \
+            "$(date -u +%Y-%m-%d)" "$RUN" "$(grep -E 'error|RUSTSEC|::error' deny.log | head -60)")
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          fi

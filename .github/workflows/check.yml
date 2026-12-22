@@ -8,8 +8,8 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: |
             . -> target
@@ -19,6 +19,8 @@ jobs:
       - run: python3 tools/test_screens_merge.py
       # the app template's lint (tools/app-lint.py: no app's own Settings icon), on made-up app folders
       - run: python3 tools/test_app_lint.py
+      # the shared Build's permission and backup check (tools/apk_check.py), on made-up aapt2 output
+      - run: python3 tools/test_apk_check.py
       - run: cargo fmt --all -- --check
       - name: The family list (crates/plenty-model/family.toml) and what's made from it agree
         if: ${{ !cancelled() }}
@@ -55,8 +57,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           # whisper.cpp is built for any x86-64 runner (GGML_NATIVE off below): a cached build made with one runner's
           # own CPU instructions stopped another runner with SIGILL (gallery-core, 16 Dec)
@@ -111,7 +113,7 @@ jobs:
           git diff --exit-code --stat samples/plenty-sample/Cargo.lock || {
             echo "::error::samples/plenty-sample/Cargo.lock is out of date: commit the run's sample-cargo-lock download"
             exit 1; }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ !cancelled() }}
         with:
           name: sample-cargo-lock
@@ -123,16 +125,94 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: "17"
       - name: Android's platform 36
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
           gradle-version: "9.8.2"
-      - name: The shell's Java and resources (lint off; the sample's own app isn't needed)
+      - name: The shell's Java and resources (lint off), and the sample's Android app without its Rust library
         working-directory: samples/android-sample
-        run: gradle -q -p . :shell:assembleRelease :shell-camera:assembleRelease :shell-map:assembleRelease :shell-smb:assembleRelease
+        run: gradle -q -p . :shell:assembleRelease :shell-camera:assembleRelease :shell-map:assembleRelease :shell-smb:assembleRelease :app:assembleDebug
+      # Plenty Core 0.34.2 (plan 5.4): nothing goes into Android's own backup or device transfer. The shell's manifest
+      # says so, and the sample's merged manifest carries it, read the way every app's Build reads its APKs
+      # (tools/apk_check.py, with aapt2), so that reading is proved on a real APK here first
+      - name: Backup and device transfer off, in the shell and in an app built on it
+        if: ${{ !cancelled() }}
+        run: |
+          python3 - <<'PY'
+          import glob, sys, zipfile
+          import xml.etree.ElementTree as ET
+          sys.path.insert(0, "tools")
+          import apk_check as ac
+          A = "{http://schemas.android.com/apk/res/android}"
+          wrong = []
+          aar = sorted(glob.glob("crates/plenty-shell/android/build/outputs/aar/*release.aar"))
+          if not aar:
+              sys.exit("::error::no shell AAR was built")
+          with zipfile.ZipFile(aar[0]) as z:
+              app = ET.fromstring(z.read("AndroidManifest.xml")).find("application")
+              rules = "res/xml/plenty_data_extraction.xml"
+              if rules not in z.namelist():
+                  wrong.append(f"the shell's AAR has no {rules}")
+              else:
+                  root = ET.fromstring(z.read(rules))
+                  for part in ("cloud-backup", "device-transfer"):
+                      domains = {e.get("domain") for e in root.findall(f"{part}/exclude")}
+                      for d in ("root", "file", "database", "sharedpref", "external"):
+                          if d not in domains:
+                              wrong.append(f"{rules}: {part} doesn't exclude {d}")
+          for name, want in (("allowBackup", "false"), ("fullBackupContent", "false"),
+                             ("dataExtractionRules", "@xml/plenty_data_extraction")):
+              if app is None or app.get(A + name) != want:
+                  wrong.append(f"the shell's manifest: <application android:{name}> isn't {want}")
+          apk = "samples/android-sample/app/build/outputs/apk/debug/app-debug.apk"
+          tool = ac.aapt2()
+          seen = ac.uses(ac.run(tool, "dump", "permissions", apk))
+          for p in ("android.permission.INTERNET", "android.permission.RECEIVE_BOOT_COMPLETED"):
+              if p not in seen:
+                  wrong.append(f"the sample's APK: {p} wasn't read from aapt2's permissions ({sorted(seen)})")
+          for name in ac.flags_missing(ac.run(tool, "dump", "xmltree", "--file", "AndroidManifest.xml", apk)):
+              wrong.append(f"the sample's merged manifest: no android:{name} as the shell sets it")
+          for w in wrong:
+              print(f"::error::{w}")
+          if wrong:
+              sys.exit(1)
+          print(f"Backup and transfer off in the shell and the sample; the sample's APK asks for {len(seen)} permissions.")
+          PY
+  # Plenty Core 0.34.2 (plan 5.2 and 5.3): every action pinned to a commit, the release's signing job kept apart, and
+  # cargo deny (advisories, licences, duplicates, sources) on the workspace and the sample, with its own proof that an
+  # old crypto-bigint would fail. The same cargo deny runs every week (advisories.yml), for advisories that come out
+  # between pushes
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Every action pinned to a full commit id (tools/pins.sh), and the check refusing ones that aren't
+        run: |
+          bash tools/pins.sh
+          if bash tools/pins.sh tools/test-pins > pins.log 2>&1; then
+            cat pins.log; echo "::error::tools/pins.sh passed tools/test-pins/unpinned.yml"; exit 1
+          fi
+          cat pins.log
+          [ "$(grep -c '::error' pins.log)" = 3 ] || { echo "::error::tools/pins.sh didn't refuse all three of tools/test-pins"; exit 1; }
+      - name: The release keeps the key to its signing job (tools/release_check.py), and refuses made-up leaks
+        if: ${{ !cancelled() }}
+        run: |
+          python3 tools/release_check.py
+          python3 tools/test_release_check.py
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        if: ${{ !cancelled() }}
+        with:
+          tool: cargo-deny
+      - name: Slint from its one pinned source (the sample's crates)
+        if: ${{ !cancelled() }}
+        run: tools/slint.sh
+      - name: cargo deny on the workspace and the sample, and on a lock it must refuse (tools/deny.sh)
+        if: ${{ !cancelled() }}
+        run: bash tools/deny.sh

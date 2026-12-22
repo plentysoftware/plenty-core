@@ -292,6 +292,7 @@ pub trait DeviceKey: Send + Sync {
 - Header `X-Plenty-Box: v1 <phone's new key, SPKI, base64url>`. Body = `iv (12) | tag (16) | ciphertext`. Empty bodies stay empty. Every answer, errors included, is encrypted.
 - Before joining, the phone checks `base64url(sha256(server key))` equals the `k` in the QR code.
 - Core provides both halves: `seal_request` / `open_answer` for clients, `open_request` / `seal_answer` for the server.
+- `boxv1::seal`, `atrest::seal` and `atrest::seal_text` return a `Result` (0.34.2): a seal that fails is an error, never empty bytes or a bare `"s1:"`.
 
 **Signing**
 - Header: `Authorization: PlentyConnect1 d=<device id>, t=<unix ms>, n=<16 to 48 character nonce>, s=<signature>, v=2`.
@@ -537,9 +538,9 @@ Follow the Standard's §4 first (designs, colours, the repo, signing). Then:
 9. Tests: your logic; store round trip (send, wipe, restore, compare); the screens check (seven variants); the household check.
 10. First-release checklist: Standard §16.
 
-### The app template (0.34.1)
+### The app template (0.34.2)
 
-From 0.34.1, `templates/app/` holds the workflows every app copies: `build.yml` (the advisory check, `pins.sh`, the permission list, the lint), `screens.yml` (the layout dump, pictures as artifacts), `household.yml` (Core's Household check) and `release.yml` (build and sign as separate jobs, every action pinned by commit, the signing secrets only in the `plenty-release` environment), with `deny.toml` and Gradle's settings for GitHub's runners.
+`templates/app/` holds what every app copies, with its guide (`templates/app/README.md`): `build.yml` (the shared Build: advisories and licences through `cargo deny`, every action pinned (`tools/pins.sh`), the app lint, the permission list (`android/permissions.txt`, checked on the debug APKs by `tools/apk_check.py`) and Android's backup and transfer off), `screens.yml` (the shared Screens), `household.yml` (joined to a test household, every action pinned) and `release.yml` (the shared `app-release.yml`: built unsigned, signed in a job of its own with nothing but the Android SDK's tools and the `plenty-release` environment's key, the fingerprint checked, then published), with `deny.toml` and Gradle's 4 GB for GitHub's runners.
 
 ## 17. Rewriting an existing app in Rust
 

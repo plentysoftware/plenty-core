@@ -1,0 +1,71 @@
+# cargo deny for Plenty Core (Plenty Core 0.34.2, plan 5.2), run by tools/deny.sh in Check on every push and in
+# Advisories every week, on the workspace and on the sample app (which builds everything an app does, Slint included).
+[graph]
+# the phones', the emulator's and GitHub's computers
+targets = [
+    "aarch64-linux-android",
+    "armv7-linux-androideabi",
+    "x86_64-linux-android",
+    "x86_64-unknown-linux-gnu",
+]
+# every feature: LAME, whisper.cpp, the PDF pages and the scanner are all in some app
+all-features = true
+
+[advisories]
+version = 2
+# a RustSec vulnerability always fails; so does a yanked crate, and an unmaintained one a Core crate uses directly
+# (one that comes in through another crate is that crate's to replace)
+yanked = "deny"
+unmaintained = "workspace"
+# Each ignore: { id = "RUSTSEC-YYYY-NNNN", reason = "why it can wait (review by YYYY-MM-DD)" }. tools/deny_dates.py
+# fails one without a reason and a date, or past its date.
+ignore = []
+
+[licenses]
+version = 2
+confidence-threshold = 0.8
+# the family's list (the apps' deny.toml): Plenty Core and the apps are GPL-3.0-or-later, so anything it takes in
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "0BSD",
+    "Zlib",
+    "Unlicense",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "CC0-1.0",
+    "BSL-1.0",
+    "MPL-2.0",
+    "CDLA-Permissive-2.0",
+    "OFL-1.1",
+    # LAME (mp3lame-encoder and mp3lame-sys, plenty-audio's mp3), which GPL-3.0 takes in
+    "LGPL-3.0",
+    "LGPL-3.0-only",
+    "LGPL-3.0-or-later",
+    "GPL-3.0-only",
+    "GPL-3.0-or-later",
+    "LicenseRef-Slint-Royalty-free-2.0",
+    "LicenseRef-Slint-Software-3.0",
+]
+# one list for the whole family: a licence no Core crate uses yet is no fault
+unused-allowed-license = "allow"
+
+[licenses.private]
+# the sample app (publish = false): GPL-3.0-or-later, as Core
+ignore = true
+
+[bans]
+# two versions of one crate (the RustCrypto move to 0.14 leaves some for now): seen, not a failure
+multiple-versions = "warn"
+wildcards = "allow"
+
+[sources]
+# crates.io only (Slint and Core's own crates are paths, which this doesn't count)
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

@@ -94,14 +94,21 @@ pub fn pkcs8(secret: &SecretKey) -> Result<Vec<u8>, CryptoError> {
         .map_err(|_| CryptoError::BadKey)
 }
 
-/// A new random P-256 key (a box's one-off key; a server's own key).
+/// A new random P-256 key (a box's one-off key; a server's own key): 32 bytes from the system, tried again in the
+/// rare case they aren't a valid key (zero, or not below the curve's order), so every valid key is equally likely.
 ///
 /// ```
 /// let a = plenty_crypto::keys::new_secret();
 /// assert_ne!(a.to_bytes(), plenty_crypto::keys::new_secret().to_bytes());
 /// ```
 pub fn new_secret() -> SecretKey {
-    SecretKey::random(&mut OsRng)
+    loop {
+        let mut bytes = Zeroizing::new([0u8; 32]);
+        OsRng.fill_bytes(&mut bytes[..]);
+        if let Ok(key) = SecretKey::from_slice(&bytes[..]) {
+            return key;
+        }
+    }
 }
 
 /// ECDH: the shared secret's x-coordinate, as Node's `diffieHellman` and Java's `KeyAgreement` give it.

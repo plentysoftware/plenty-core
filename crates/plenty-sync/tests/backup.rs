@@ -84,7 +84,7 @@ fn client(seen: Arc<Seen>, joined: bool) -> (tempfile::TempDir, Client) {
         group: None,
         install: "i".into(),
     };
-    let key = TestKey(p256::SecretKey::random(&mut rand_core::OsRng));
+    let key = TestKey(plenty_crypto::keys::new_secret());
     let c = Client::new(info, seen, Arc::new(key), store, Arc::new(SystemClock)).with_resolver(
         Arc::new(|_: &str| Some(vec!["192.168.1.2".parse().unwrap()])),
     );
