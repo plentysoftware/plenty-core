@@ -21,6 +21,8 @@ jobs:
       - run: python3 tools/test_app_lint.py
       # the shared Build's permission and backup check (tools/apk_check.py), on made-up aapt2 output
       - run: python3 tools/test_apk_check.py
+      # Gradle tried again only on a failed download, never on a real fault (tools/gradle-retry.sh)
+      - run: bash tools/test_gradle_retry.sh
       - run: cargo fmt --all -- --check
       - name: The family list (crates/plenty-model/family.toml) and what's made from it agree
         if: ${{ !cancelled() }}
@@ -137,7 +139,7 @@ jobs:
           gradle-version: "9.8.2"
       - name: The shell's Java and resources (lint off), and the sample's Android app without its Rust library
         working-directory: samples/android-sample
-        run: gradle -q -p . :shell:assembleRelease :shell-camera:assembleRelease :shell-map:assembleRelease :shell-smb:assembleRelease :app:assembleDebug
+        run: bash ../../tools/gradle-retry.sh "gradle -q -p . :shell:assembleRelease :shell-camera:assembleRelease :shell-map:assembleRelease :shell-smb:assembleRelease :app:assembleDebug"
       # Plenty Core 0.34.2 (plan 5.4): nothing goes into Android's own backup or device transfer. The shell's manifest
       # says so, and the sample's merged manifest carries it, read the way every app's Build reads its APKs
       # (tools/apk_check.py, with aapt2), so that reading is proved on a real APK here first

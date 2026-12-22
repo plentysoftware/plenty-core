@@ -155,6 +155,10 @@ impl Door for CoreDoor {
     fn unpair(&self, id: &str) -> bool {
         self.app.unpair(id)
     }
+
+    fn family_store(&self) -> Option<crate::family_store::Shared<'_>> {
+        self.app.family_store()
+    }
 }
 
 #[cfg(test)]

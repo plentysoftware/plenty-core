@@ -131,7 +131,7 @@ impl State {
                         .collect(),
                     running: false,
                     folder_name: None,
-                    lock: "backup".into(),
+                    lock: crate::sample_lock(),
                     folder_last: 0,
                     folder_problem: None,
                     every: 15,

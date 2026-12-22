@@ -2,6 +2,34 @@
 
 Every Plenty Core release, newest first, with what changed and the code changes an app makes when it moves past that release; an app on an older Core reads every section above its own version.
 
+## 0.34.3 (December 2026)
+
+Everything held for Talk and Plenty Connect. Additive: an app on 0.34.2 compiles unchanged.
+
+- **The family store** (Talk's TALK-05): an app's own extras (Talk's colours and call notes) by collection and key, each a JSON value with when it last changed; the newest change wins, a `null` value is a removal that travels.
+  - `plenty_model::extras::{Extra, FamilyStore}` (`get`, `put`, `all`).
+  - `plenty_store::extras::Extras::new(&store).with_person(client.person_id().as_deref())` keeps them in a `…-extras` collection (Talk's `talk-extras`), one record per key under the person's id (`here.<key>` before joining, on this phone only; `rekey` moves them, in `before_push`). `OwnedExtras` keeps its store for a door.
+  - `Store::apply` keeps the newest change in every `…-extras` collection, both ways: an older copy from the server never replaces a newer one here, which goes up again.
+  - `plenty_sync::extras::collection(&client, "talk-extras")` gives the round's collection once the server's last hello listed it (`Client::heard_collection`, and `client::collections(&hello)`); until then the extras wait on the phone.
+  - Across the family's packages on one phone: the home's `SyncApp::family_store()` gives `family_store::Shared { store, members }`. Core's door answers `store_hello`, `store_get`, `store_put` and `store_all` (200 a page) to members only, for `…-extras` collections only. The others use `plenty_shell::family::family_store(phone, package)`, a `family_store::Remote` (None: no store there).
+- **A top-bar action on `SettingsPage`:** `actions: [TopAction]` and `action(id)`, drawn in the family order before ⋮ (Plenty Connect's Rename on your own person page; a menu of one isn't a menu). `has-menu` stays.
+- **Core answers the shared Settings rows:**
+  - `ask_glue!(Window)` gives `open_confirm`, `open_password` and `close_ask`: the one dialog drawn by `PlentyWindow` over everything (`PlentyAskHost`; Back closes it).
+  - `shared_rows_glue!(Window)` gives `answer_shared_row(&w, id, phone, said)` for Lock the sync files (`folder_lock`: the pick-one menu, then the password or "Leave the sync files unlocked?") and Back up now (`backup_now`), and `toggled_shared` for the backup password switch. The app gives a `plenty_ui::shared_rows::SharedRowsPhone`.
+  - An app that answers these rows itself keeps working.
+- **OK off while nothing is typed:** `Button.enabled` (faded, taps ignored, Android told it can't be used now) and `Dialog.main-enabled`. The password dialog's OK uses it.
+- **Back's focus on every page change:** `PlentyWindow.page` (any words or number that change with the page). When it changes, the window takes the keys back unless a text box has the focus, so `take-back-focus()` isn't needed after a form saves back to its list.
+- **Maven Central's 429s:** every Gradle build in the shared Build, Screens and Release, the template's Household and Check's shell job goes through `tools/gradle-retry.sh`. It tries again after 60 s and then 120 s only when a download failed, with Gradle's own retries raised; any other failure stops at once (`tools/test_gradle_retry.sh` in Check). The shared Screens also installs the arm64 Rust target.
+- **Core's Screens keeps an arm64 sample** (plan D.12): the pass's `screens-apk` holds the phones' arm64 library beside the emulator's, for phone trials.
+- `nearby_devices` in Talk's and Phone's first-use needs (Bluetooth device names in the sound chooser).
+
+**What an app changes** (none of it needed to compile):
+
+- Talk: TALK-05 through the family store (above).
+- Plenty Connect's server: `talk-extras` in its collections.
+- Plenty Connect's app: your own person page's Rename as a `SettingsPage` action.
+- Any app: hand `folder_lock`, `backup_now` and the backup password switch to `answer_shared_row` and `toggled_shared` (its `.slint` exports `PlentyAskHost`), and bind `PlentyWindow.page`.
+
 ## 0.34.2 (December 2026)
 
 Security and the app template (track E, with step 0.3 of the 0.34.0 plan). Nothing a person sees changes.

@@ -1,8 +1,10 @@
 // Every app's window (moved here from theme.slint in Plenty Core 0.34.0, so it can draw the menu Rust opens over
 // everything; plenty.slint re-exports it as before).
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
-import { PlentyTheme, PlentySearchFocus, PlentyMenuHost, PlentyBack } from "theme.slint";
+import { PlentyTheme, PlentySearchFocus, PlentyMenuHost, PlentyAskHost, PlentyBack } from "theme.slint";
 import { Menu } from "menus.slint";
+import { Dialog } from "feedback.slint";
+import { TextBox } from "forms.slint";
 
 // Every app's window: the page colour, with the status bar's icons kept light over the app-coloured top bar (the
 // window's own background is the bar colour, which the phone reads for the icons). Keeps PlentyTheme's insets in step.
@@ -15,6 +17,14 @@ export component PlentyWindow inherits Window {
     in property <bool> see-through;
     callback go-back();
     property <int> last-depth;
+    // the page shown now, as the app names it (Plenty Core 0.34.3; any number or words that change with the page):
+    // when it changes, the window takes Back's focus back by itself unless a text box on the new page has the focus,
+    // so no app has to call take-back-focus() after a page change (a form saved back to its list). "" (the default)
+    // leaves it to the app, as before
+    in property <string> page;
+    changed page => {
+        if (!TextInputInterface.text-input-focused) { root.take-back-focus(); }
+    }
     // The app's Text size on top of the phone's (Plenty Core 0.34.1; look-book answer 5, the Standard §8.11): the
     // phone's size is Slint's own default for the window (14px times Android's font scale), read while the window's
     // own size is unset; the window's size is then that times the app's (PlentyTheme.text-size), so every piece's rem
@@ -63,7 +73,11 @@ export component PlentyWindow inherits Window {
     changed search-closes => { keys.focus(); }
     keys := FocusScope {
         key-pressed(event) => {
-            // Back first closes the menu Rust or a top bar's ⋮ opened (it's over everything, outside the app's depth)
+            // Back first closes the dialog Rust opened, then the menu (both over everything, outside the app's depth)
+            if ((event.text == Key.Back || event.text == Key.Escape) && PlentyAskHost.open) {
+                PlentyAskHost.close-with(false);
+                return accept;
+            }
             if ((event.text == Key.Back || event.text == Key.Escape) && PlentyMenuHost.open) {
                 PlentyMenuHost.close-with(-1);
                 return accept;
@@ -116,6 +130,30 @@ export component PlentyWindow inherits Window {
                     cancel-label: PlentyMenuHost.cancel-label;
                     picked(i) => { PlentyMenuHost.close-with(i); }
                     cancelled => { PlentyMenuHost.close-with(-1); }
+                }
+                // the dialog Rust opened (Plenty Core 0.34.3), over every screen and menu
+                if PlentyAskHost.open: Dialog {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: parent.height;
+                    title: PlentyAskHost.title;
+                    main-label: PlentyAskHost.main-label;
+                    cancel-label: PlentyAskHost.cancel-label;
+                    main-danger: PlentyAskHost.main-danger;
+                    // a password's OK can't be pressed while the box is empty
+                    main-enabled: !PlentyAskHost.password || PlentyAskHost.text != "";
+                    main => { PlentyAskHost.close-with(true); }
+                    cancel => { PlentyAskHost.close-with(false); }
+                    if PlentyAskHost.body != "": Text { text: PlentyAskHost.body; color: PlentyTheme.text; font-size: 1.143rem; wrap: word-wrap; }
+                    if PlentyAskHost.password: TextBox {
+                        label: PlentyAskHost.box-label;
+                        input-type: InputType.password;
+                        problem: PlentyAskHost.problem;
+                        takes-focus: true;
+                        text <=> PlentyAskHost.text;
+                        accepted => { PlentyAskHost.close-with(true); }
+                    }
                 }
             }
         }

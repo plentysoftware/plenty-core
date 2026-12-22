@@ -43,7 +43,7 @@ slug = "talk"
 syncs = true
 door = true
 setup_needs = ["role_dialer", "role_sms", "contacts", "phone", "sms"]
-first_use_needs = ["notifications", "microphone"]
+first_use_needs = ["notifications", "microphone", "nearby_devices"]
 
 [[app]]
 package = "org.plentysoftware.phone"
@@ -52,7 +52,7 @@ slug = "phone"
 syncs = true
 door = true
 setup_needs = ["role_dialer", "contacts", "phone"]
-first_use_needs = ["notifications", "microphone"]
+first_use_needs = ["notifications", "microphone", "nearby_devices"]
 
 [[app]]
 package = "org.plentysoftware.messages"

@@ -16,10 +16,14 @@ pub mod door;
 pub mod download;
 pub mod engine;
 pub mod error;
+/// A family store's collection in the round (Plenty Core 0.34.3).
+pub mod extras;
 /// A Plenty Connect server in memory, for tests (the `testkit` feature).
 #[cfg(any(test, feature = "testkit"))]
 pub mod fake;
 pub mod family;
+/// A family store shared by the apps of one family on a phone, through the door (Plenty Core 0.34.3).
+pub mod family_store;
 pub mod files;
 pub mod http;
 pub mod identity;

@@ -311,6 +311,9 @@ export component Button inherits Rectangle {
     // working on it (Plenty Core 0.34.0, plan 2.5): a Spinner before the words in place of "…", the words kept so the
     // button doesn't change size; taps do nothing until it's done, and a screen reader hears "Join, Loading"
     in property <bool> busy;
+    // whether it can be pressed now (Plenty Core 0.34.3: a dialog's OK while its box is empty): when it can't, it's
+    // drawn faded, taps do nothing, and Android is told it can't be used now
+    in property <bool> enabled: true;
     property <color> tint: PlentyTheme.card.mix(PlentyTheme.accent, 0.75);
     callback clicked;
     min-height: PlentyTheme.touch;
@@ -325,7 +328,9 @@ export component Button inherits Rectangle {
     border-color: PlentyTheme.text-accent;
     accessible-role: button;
     accessible-label: root.busy ? root.label + ", " + PlentyBusy.spoken : root.label;
-    accessible-action-default => { if (!root.busy) { root.clicked(); } }
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (!root.busy && root.enabled) { root.clicked(); } }
+    opacity: root.enabled ? 1.0 : 0.4;
     lay := HorizontalLayout {
         padding-left: 20px;
         padding-right: 20px;
@@ -338,7 +343,7 @@ export component Button inherits Rectangle {
         if root.has-icon && !root.busy: Image { source: root.icon; colorize: root.main ? PlentyTheme.on-accent : root.tonal ? PlentyTheme.text : PlentyTheme.text-accent; width: 22px; height: 22px; y: (parent.height - self.height) / 2; accessible-role: none; }
         if !root.icon-only: Text { text: root.label; color: root.main ? PlentyTheme.on-accent : root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.143rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; accessible-role: none; }
     }
-    area := TouchArea { clicked => { if (!root.busy) { root.clicked(); } } }
+    area := TouchArea { enabled: root.enabled; clicked => { if (!root.busy && root.enabled) { root.clicked(); } } }
 }
 
 // The main action: a round + in the accent, bottom right above the bar.

@@ -3,7 +3,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { PlentyTheme } from "theme.slint";
 import { IconButton, Card, Row, RowLine, SwitchRow, Button, SectionTitle } from "basics.slint";
-import { TopBar } from "bars.slint";
+import { TopBar, TopAction } from "bars.slint";
 import { Message } from "feedback.slint";
 import { TextBox } from "forms.slint";
 
@@ -25,6 +25,11 @@ export component SettingsPage inherits Rectangle {
     // ⋮ in the top bar (a page's own actions: Plenty Connect's Rename and Remove on a person's page); off by default
     in property <bool> has-menu;
     callback menu();
+    // the page's own actions in the top bar (Plenty Core 0.34.3): an action the page has only one of shows as its own
+    // icon (a menu of one isn't a menu, the Standard §5.1; Plenty Connect's Rename on your own person page), drawn in
+    // the family order before ⋮. action(id) on a tap. None by default
+    in property <[TopAction]> actions;
+    callback action(string);
     // Settings is one of the app's tabs and this is its first page (Plenty Core 0.33.0): no Back arrow, which went
     // nowhere; its own pages still have one
     in property <bool> tab;
@@ -72,6 +77,8 @@ export component SettingsPage inherits Rectangle {
             search <=> root.search;
             go-back => { root.go-back(); }
             searched(t) => { root.searched(t); }
+            actions: root.actions;
+            action(id) => { root.action(id); }
             if root.has-menu: IconButton { icon: @image-url("../icons/more.svg"); label: "More options"; clicked => { root.menu(); } }
         }
         page-scroll := ScrollView {

@@ -82,6 +82,8 @@ pub(crate) mod keys {
     pub const SIGNS_V2: &str = "connect.signs_v2";
     /// The features the server's last hello listed (Plenty Core 0.34.0; not a Kotlin key, so not in ALL).
     pub const FEATURES: &str = "connect.features";
+    /// The collections the server's last hello listed (Plenty Core 0.34.3; not a Kotlin key, so not in ALL).
+    pub const COLLECTIONS: &str = "connect.collections";
     pub const ALL: &[&str] = &[
         SERVER,
         DEVICE,
@@ -263,6 +265,25 @@ pub fn features(hello: &Value) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// The collections a hello answer lists (as names, or as `{"name": ...}`).
+///
+/// ```
+/// let h = serde_json::json!({"collections": ["notes", {"name": "talk-extras"}]});
+/// assert_eq!(plenty_sync::client::collections(&h), ["notes", "talk-extras"]);
+/// ```
+pub fn collections(hello: &Value) -> Vec<String> {
+    hello
+        .get("collections")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().or_else(|| x.get("name").and_then(Value::as_str)))
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// Every app's report in a hello answer; empty when the server doesn't have `sync-report` (then the Connect app asks
 /// each app's door, as before).
 ///
@@ -379,6 +400,7 @@ impl Client {
             self.ledger.remove(key).map_err(SyncError::store)?;
         }
         self.ledger.remove(k::FEATURES).map_err(SyncError::store)?;
+        self.ledger.remove(k::COLLECTIONS).map_err(SyncError::store)?;
         Ok(())
     }
 
@@ -1091,6 +1113,7 @@ impl Client {
                 .or_else(|| self.get(k::RESTORE)),
         )?;
         self.put(k::FEATURES, &features(&o).join(","))?;
+        self.put(k::COLLECTIONS, &collections(&o).join(","))?;
         Ok(o)
     }
 
@@ -1099,6 +1122,13 @@ impl Client {
     pub fn heard_feature(&self, feature: &str) -> bool {
         self.get(k::FEATURES)
             .is_some_and(|f| f.split(',').any(|x| x == feature))
+    }
+
+    /// Whether the server's last hello listed the collection `name` (Plenty Core 0.34.3: a family store's
+    /// `talk-extras`), without asking it again. False before any hello.
+    pub fn heard_collection(&self, name: &str) -> bool {
+        self.get(k::COLLECTIONS)
+            .is_some_and(|c| c.split(',').any(|x| x == name))
     }
 
     /// A signed, encrypted call with a JSON body; the answer's JSON. The sync paths (`/api/v1/sync`,

@@ -161,7 +161,7 @@ jobs:
       - name: Rust for Android
         run: |
           rustup toolchain install stable --profile minimal
-          rustup target add x86_64-linux-android
+          rustup target add x86_64-linux-android aarch64-linux-android
           echo "ndk=$(basename "$ANDROID_NDK_LATEST_HOME")" >> "$GITHUB_OUTPUT"
         id: rust
       # Slint before the cache: the cache reads the build's crates (cargo metadata), which needs Slint in place
@@ -215,7 +215,8 @@ jobs:
           BUILD_APK: ${{ inputs.build-apk }}
         run: |
           set -o pipefail
-          bash -c "$BUILD_APK" 2>&1 | tee -a build.log
+          # tried again only when a download failed (Maven Central's 429), never for a real fault (Plenty Core 0.34.3)
+          bash "${{ inputs.core }}/tools/gradle-retry.sh" "$BUILD_APK" build.log
           ls -l screens*.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

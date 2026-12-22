@@ -73,6 +73,11 @@ pub trait SyncApp: Send + Sync + 'static {
     /// The app left the server (from its own Settings or another app through the door): forget anything it keeps
     /// about it. Default: nothing (Core's own state is cleared by the leave).
     fn left(&self) {}
+    /// The family store this app holds for the other apps of its family on the phone, answered through Core's door
+    /// to its members only (Plenty Core 0.34.3; Talk's TALK-05). Default: none.
+    fn family_store(&self) -> Option<crate::family_store::Shared<'_>> {
+        None
+    }
 }
 
 /// Why a round runs.
