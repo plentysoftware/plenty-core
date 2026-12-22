@@ -642,12 +642,17 @@ def launcher_activity():
 
 
 def answer_not_responding():
-    """Android's "… isn't responding" question (Close app · Wait), from a slow part of Android, not the app: Wait,
-    then a moment. Back on it closed only the question, and the app wasn't brought back (small phone's Permissions ›
+    """Android's "… isn't responding" question (Close app · Wait): a problem when it's about the app under test (a
+    freeze); for a slow part of Android, not the app, Wait, then a moment (either way the walk then carries on). Back on it closed only the question, and the app wasn't brought back (small phone's Permissions ›
     Camera: "Permission controller isn't responding", Screens 51104722719)."""
     root = dump()
-    if not any("isn't responding" in (m.get("text") or "") for m in root.iter("node")):
+    asked = [m.get("text") for m in root.iter("node") if "isn't responding" in (m.get("text") or "")]
+    if not asked:
         return False
+    # the app under test itself frozen is a problem, never waved through (speed and freezes are checks of their own,
+    # the coordinator, 23 Dec 2026): Android names the frozen app's package in its question's window
+    if PKG in shell("dumpsys window | grep -m3 'Application Not Responding'") or PKG in asked[0]:
+        problem(f"the app froze: Android asked \"{asked[0]}\" (after {walked[-1] if walked else 'the start'})")
     for m in root.iter("node"):
         if (m.get("text") or "").strip() == "Wait" and bounds(m):
             b = bounds(m)
