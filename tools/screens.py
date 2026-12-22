@@ -618,6 +618,23 @@ def open_settings(mode):
     return False
 
 
+def alike(before, after):
+    """The same page, changed: most of its buttons are still there though its first words changed (a note's text
+    under a title-less top bar, a pager's place, a tool screen's number). A new page, or a dialog over the page, has few
+    of the page's buttons showing (Notes pieces' tools, Weather pieces' places and Tool screen: Pay's answers were each
+    walked as pages of their own, Screens 50913129933)."""
+    was = dict(tappables(before))
+    now = dict(tappables(after))
+    had = set(was) - {"Back"}
+    has = set(now) - {"Back"}
+    if len(had) < 3 or len(had & has) < 0.6 * len(had | has):
+        return False
+    # a panel over the page (a dialog with its own title) covers rows that were free to tap: that's a new thing to
+    # walk, not the page changed
+    hidden = [nm for nm in had & has if not covered(before, was[nm]) and covered(after, now[nm])]
+    return len(hidden) < 2
+
+
 def reopen_page(route, page):
     """A page that closed under the walk, opened again from the page it was opened from, when that's the page showing:
     no app restart (restarting and coming the whole way down from Settings each time took the sample's Tool screen:
@@ -1038,14 +1055,16 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             scrolls = deferred = 0
             continue
         now = title(after)
+        # the same page, changed, though its first words changed (alike)
+        same_page = now == page or alike(root, after)
         fresh = set(dict(tappables(after))) - set(dict(tappables(root)))
-        if now == page and name not in dict(tappables(after)):
+        if same_page and name not in dict(tappables(after)):
             # the button tapped, still there with a new number in its words (Voice Recorder's "Speed 1.25×" became
             # "Speed 1.5×"): the same button, not a new row to walk
             for f in fresh:
                 if shape(f) == shape(name):
                     rows_seen.setdefault(f"{mode}: {' › '.join(path + [f])}", "the button tapped, with its new words")
-        if switch and now == page:
+        if switch and same_page:
             shot(f"{mode}: {' › '.join(path + [name])} (switched)")
             note(f"{name}: switched {'on' if signature(after) != before else '(no change shown)'}, then back")
             put_back(root, after, name)
@@ -1071,7 +1090,7 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             else:
                 problem(f"{mode}: {' › '.join(path + [name])}: did nothing twice (tapped, then the list moved and "
                         f"tapped again: nothing changed on screen either time)")
-        elif now == page and len(fresh) > 8:
+        elif same_page and len(fresh) > 8:
             # a list to choose from (a region, a language): one picture, then closed without choosing
             shot(f"{mode}: {' › '.join(path + [name])} (a list of {len(fresh)})")
             note(f"{name}: opened a list of {len(fresh)} choices")
@@ -1100,7 +1119,7 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             done.add((opener[0], words))
             note(f"(opened {page} again to carry on)")
             continue
-        elif now != page:
+        elif not same_page:
             shot(f"{mode}: {' › '.join(path + [name])}")
             note(f"{name}: opened {now}")
             if depth < 3:
@@ -1153,7 +1172,8 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                     back()
             else:
                 note(f"{name}: changed the page")
-        if not in_front() or title(dump()) != page:
+        here = dump() if in_front() else None
+        if here is None or (title(here) != page and not alike(root, here)):
             note(f"(came back to {title(dump()) if in_front() else 'another app'}, not {page})")
             if not settle(mode, page, above, lost):
                 # the page closed under the walk: opened again the way the walk came, to walk the rest (To Do's Pick
