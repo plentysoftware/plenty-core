@@ -564,6 +564,9 @@ fn selftest_page() -> Page {
         // no words: a screen reader can't name it (a planted problem)
         action("", "selftest_nameless"),
         action("Self-test: stay away from this page too", "selftest_away"),
+        // tapped, nothing happens at all (a planted problem: did nothing twice): a tap that
+        // leaves every button in place must still fail when nothing changed (Plenty Core 0.34.1)
+        action("Self-test: a button that does nothing", "selftest_dead"),
         // tapped, it makes the row under it drop out (a planted problem: seen, never walked)
         action("Self-test: the row after", "selftest_after"),
     ];

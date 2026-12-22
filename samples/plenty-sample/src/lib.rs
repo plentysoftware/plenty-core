@@ -411,6 +411,12 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                 Some(Row::Action {
                     id: "move_scan", ..
                 }) => moving::receive(&w),
+                // the self-test's dead button: nothing at all changes on screen
+                #[cfg(feature = "selftest")]
+                Some(Row::Action {
+                    id: "selftest_dead",
+                    ..
+                }) => {}
                 Some(_) => w.set_message("Not in the sample".into()),
                 None => {}
             }

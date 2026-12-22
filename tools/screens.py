@@ -1809,7 +1809,8 @@ def selftest_passed():
     place, Recovery self-test's last row and the rest of Settings walked, and no other problem."""
     planted = ("Self-test: open Android's settings and stay away", "Self-test: stay away from this page too",
                "Recovery self-test: a button with no words",
-               "Recovery self-test › Self-test: a row that drops out: seen, never walked")
+               "Recovery self-test › Self-test: a row that drops out: seen, never walked",
+               "Recovery self-test › Self-test: a button that does nothing: did nothing twice")
     ok = True
     for p in planted:
         if not any(p in x for x in problems):
