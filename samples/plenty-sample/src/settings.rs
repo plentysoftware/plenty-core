@@ -567,6 +567,15 @@ fn selftest_page() -> Page {
         // tapped, nothing happens at all (a planted problem: did nothing twice): a tap that
         // leaves every button in place must still fail when nothing changed (Plenty Core 0.34.1)
         action("Self-test: a button that does nothing", "selftest_dead"),
+        // tapped, it stays off (a planted problem: did nothing twice): a switch that changes
+        // nothing fails like a dead button
+        Row::Toggle {
+            title: "Self-test: a switch that won't switch".into(),
+            info: None,
+            key: "selftest_stuck",
+            on: false,
+            summary: None,
+        },
         // tapped, it makes the row under it drop out (a planted problem: seen, never walked)
         action("Self-test: the row after", "selftest_after"),
     ];

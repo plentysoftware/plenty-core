@@ -368,6 +368,7 @@ export component SampleWindow inherits PlentyWindow {
     callback nt-step(bool);
     callback nt-picked(int);
     callback nt-link(string);
+    callback nt-tick(int);
 
     // Budget's pieces (screens 20 to 22, from Settings › Sample checks): the period switcher, chips in the bar, the
     // donut and bars, the progress bar, swatches; first open's two step screens
@@ -1328,7 +1329,7 @@ export component SampleWindow inherits PlentyWindow {
                 vertical-stretch: 1;
                 VerticalLayout {
                     padding: 16px;
-                    MarkdownView { blocks: root.nt-blocks; link(u) => { root.nt-link(u); } }
+                    MarkdownView { blocks: root.nt-blocks; can-tick: true; link(u) => { root.nt-link(u); } tick(i) => { root.nt-tick(i); } }
                 }
             }
         }
@@ -1421,6 +1422,8 @@ export component SampleWindow inherits PlentyWindow {
             ScrollView {
                 VerticalLayout {
                     padding: 14px;
+                    // room under the last row for Add, which floats over the page
+                    padding-bottom: 88px;
                     spacing: 10px;
                     alignment: start;
                     SectionTitle { text: "Reading a web page"; }
@@ -1439,6 +1442,11 @@ export component SampleWindow inherits PlentyWindow {
                         IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/recipes.svg"); label: "Recipes"; clicked => { root.tried-say("Recipes (drawn only)"); } }
                         IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/basket.svg"); label: "Shopping list"; clicked => { root.tried-say("Shopping list (drawn only)"); } }
                         IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/history.svg"); label: "Cooking history"; clicked => { root.tried-say("Cooking history (drawn only)"); } }
+                    }
+                    // three to a row: six in one ran past a small phone's edge (Plan under Add, Timer off the screen)
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
                         IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/book.svg"); label: "Books"; clicked => { root.tried-say("Books (drawn only)"); } }
                         IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/plan.svg"); label: "Plan"; clicked => { root.tried-say("Plan (drawn only)"); } }
                         IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/timer.svg"); label: "Timer"; clicked => { root.tried-say("Timer (drawn only)"); } }
@@ -1925,6 +1933,7 @@ export component SampleWindow inherits PlentyWindow {
         go-back => { root.screen = 1; }
         restore-label: root.bin-restore;
         empty => { root.dialog = 12; }
+        export => { root.tried-say("Export the bin: the phone's share sheet (drawn only)"); }
         chosen(i) => { root.bin-chosen = i; root.dialog = 4; }
         restored(i) => { root.bin-put-back(i); }
     }

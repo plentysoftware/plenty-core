@@ -136,19 +136,35 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
     // the recycle bin, with two things deleted a while ago
     {
         use plenty_ui::words::{fill, word};
+        // the two made-up things, as they were deleted
+        fn made_up(now: i64) -> Vec<BinItem> {
+            vec![
+                BinItem {
+                    title: "Old shopping list".into(),
+                    line: plenty_ui::bin::line(
+                        now - 3 * 86_400_000,
+                        now,
+                        660,
+                        "dd/MM/yyyy",
+                        false,
+                    )
+                    .into(),
+                },
+                BinItem {
+                    title: "Draft letter".into(),
+                    line: plenty_ui::bin::line(
+                        now - 27 * 86_400_000,
+                        now,
+                        660,
+                        "dd/MM/yyyy",
+                        false,
+                    )
+                    .into(),
+                },
+            ]
+        }
         let now = 1_797_134_700_000i64;
-        let bin = Rc::new(VecModel::from(vec![
-            BinItem {
-                title: "Old shopping list".into(),
-                line: plenty_ui::bin::line(now - 3 * 86_400_000, now, 660, "dd/MM/yyyy", false)
-                    .into(),
-            },
-            BinItem {
-                title: "Draft letter".into(),
-                line: plenty_ui::bin::line(now - 27 * 86_400_000, now, 660, "dd/MM/yyyy", false)
-                    .into(),
-            },
-        ]));
+        let bin = Rc::new(VecModel::from(made_up(now)));
         w.set_bin_items(ModelRc::from(bin.clone()));
         w.set_bin_title(word("plenty_bin").into());
         w.set_bin_explain(fill("plenty_bin_info", &["30"]).into());
@@ -163,6 +179,11 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
             move |i: i32| {
                 if (i as usize) < slint::Model::row_count(bin.as_ref()) {
                     bin.remove(i as usize);
+                }
+                // the made-up bin fills again once the last thing is brought back, so the rows the bin shows only
+                // while it has things (Export the bin) are still there to try (Screens 50933567359)
+                if slint::Model::row_count(bin.as_ref()) == 0 {
+                    bin.set_vec(made_up(now));
                 }
             }
         };
@@ -451,7 +472,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                 w.set_message(format!("Sends {kind}: {}", if on { "on" } else { "off" }).into());
             }
             if let Some(Row::Toggle { key, .. }) = row.as_ref().map(Row::base) {
-                st.borrow_mut().set(key, &Value::Bool(on));
+                // the self-test's stuck switch keeps its off, drawn again as it was
+                if !(cfg!(feature = "selftest") && *key == "selftest_stuck") {
+                    st.borrow_mut().set(key, &Value::Bool(on));
+                }
             }
             let c = st.borrow().choices.clone();
             *choices.borrow_mut() = c.clone();

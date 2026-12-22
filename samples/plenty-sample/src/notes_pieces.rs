@@ -175,6 +175,25 @@ fn lock(w: &SampleWindow) {
 }
 
 /// Opens the Notes pieces screen.
+/// A tick box (`markdown::tick` counts only these).
+fn is_box(b: &Block) -> bool {
+    matches!(
+        b,
+        Block::Item {
+            marker: Marker::Check(_),
+            ..
+        }
+    )
+}
+
+fn show_blocks(w: &SampleWindow) {
+    let blocks: Vec<MdBlock> = markdown::blocks(&w.get_nt_text())
+        .iter()
+        .map(block)
+        .collect();
+    w.set_nt_blocks(ModelRc::new(VecModel::from(blocks)));
+}
+
 pub fn open(w: &SampleWindow) {
     w.set_nt_text(NOTE.into());
     w.set_nt_tools(ModelRc::new(VecModel::from(
@@ -215,13 +234,24 @@ pub fn open(w: &SampleWindow) {
     w.on_nt_show(move |on| {
         let Some(w) = weak.upgrade() else { return };
         if on {
-            let blocks: Vec<MdBlock> = markdown::blocks(&w.get_nt_text())
-                .iter()
-                .map(block)
-                .collect();
-            w.set_nt_blocks(ModelRc::new(VecModel::from(blocks)));
+            show_blocks(&w);
         }
         w.set_nt_formatted(on);
+    });
+    // a box in the formatted view ticked or unticked, as Plenty Notes does: the note's own text changes
+    // (`markdown::tick` counts boxes; the view counts blocks)
+    let weak = w.as_weak();
+    w.on_nt_tick(move |i| {
+        let Some(w) = weak.upgrade() else { return };
+        let text = w.get_nt_text().to_string();
+        let Ok(i) = usize::try_from(i) else { return };
+        let nth = markdown::blocks(&text)
+            .iter()
+            .take(i)
+            .filter(|b| is_box(b))
+            .count();
+        w.set_nt_text(markdown::tick(&text, nth).into());
+        show_blocks(&w);
     });
     let weak = w.as_weak();
     w.on_nt_find(move |q| {

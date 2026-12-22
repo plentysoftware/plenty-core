@@ -128,6 +128,23 @@ shard_retried = set()
 # row", with why it was left (None: it's to be walked), and every row walked; written to seen-rows.txt and
 # walked-rows.txt, and a row seen but neither walked nor left for a stated reason is a problem
 rows_seen = {}
+# (the page a row was on, the title of the page it opened): the first look at that page, to know it again when
+# another of the page's rows opens the same page with other words (Weather pieces' "Canberra. Your places" became
+# "Cairns. Your places" once Cairns showed: its rows were walked the first time, and seen, never walked after)
+opened_from = {}
+
+
+def same_rows(before, after):
+    """Two looks at a page with the same rows by their first words (what a row is, not what it says now: a place's
+    ", showing" moves to the place showing)."""
+    was = {first_words(nm) for nm, _ in tappables(before)} - {"Back"}
+    now = {first_words(nm) for nm, _ in tappables(after)} - {"Back"}
+    return len(was) >= 2 and was == now
+
+
+def closes(name):
+    """True for a button that closes something on the page (Close find, Cancel), walked after the rest."""
+    return (name.split() or [""])[0] in ("Close", "Cancel", "Dismiss")
 rows_walked = set()
 # PLENTY_SCREENS_INERT (see the top): rows the app says rightly do nothing on screen, each with its reason (a busy
 # button, a choice already chosen, a thing the check's emulator hasn't got). Every other row that does nothing twice is
@@ -145,6 +162,7 @@ if _inert_file:
                     sys.exit(2)
                 INERT[_row.strip()] = _why.strip()
 inert_met = []
+unread_switch = []  # switches whose on or off the walk couldn't read (a finding with its reason)
 
 
 def inert(where):
@@ -938,6 +956,9 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             see(mode, path, depth, [name for name, _ in tappables(root) if name not in bar and name not in tab_names])
         todo = [(name, n) for name, n in tappables(root)
                 if (page, name) not in done and name not in bar and not covered(root, n)]
+        # a button that closes what the last tap opened goes last: Notes' Close find was tapped before the find
+        # bar's Previous match and Next match, which went with it (Screens 50933567359)
+        todo.sort(key=lambda t: closes(t[0]))
         # a row waiting under the bottom bar comes before the bar's own tabs: scroll it up first (Settings › Recycle
         # bin was never reached, the walk went to the Watching tab instead)
         # (only rows in the screen's lower half: a row cut off at the top was passed by a scroll, and the sweep from
@@ -1064,10 +1085,17 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             for f in fresh:
                 if shape(f) == shape(name):
                     rows_seen.setdefault(f"{mode}: {' › '.join(path + [f])}", "the button tapped, with its new words")
-        if switch and same_page:
+        if switch and same_page and signature(after) != before:
             shot(f"{mode}: {' › '.join(path + [name])} (switched)")
-            note(f"{name}: switched {'on' if signature(after) != before else '(no change shown)'}, then back")
+            note(f"{name}: switched, then back")
             put_back(root, after, name)
+            continue
+        if switch and same_page and n.get("checked") is None:
+            # a switch whose on or off the walk can't read at all (no checked state given to Android): kept as a
+            # finding with that reason, not passed and not a dead button. Any other switch that changes nothing on
+            # screen fails like a dead button below (the coordinator, Plenty Core 0.34.1)
+            unread_switch.append(f"{mode}: {' › '.join(path + [name])}: a switch whose on or off can't be read")
+            note(f"{name}: a switch whose on or off can't be read, nothing changed on screen")
             continue
         if signature(after) == before and (page, name) not in shard_retried:
             # a row can sit cut off at the list's bottom where Slint still reports its whole box, so the tap lands
@@ -1119,15 +1147,28 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             done.add((opener[0], words))
             note(f"(opened {page} again to carry on)")
             continue
+        elif not same_page and (page, now) in opened_from and same_rows(opened_from[(page, now)][1], after):
+            # the same page as another row of this page opened, its words changed with what the page shows: walked
+            # there, pictured here and closed (only from the same page: a page reached two ways from different pages
+            # is still walked both ways, and its rows show as never walked if one way is a duplicate, as Format was)
+            shot(f"{mode}: {' › '.join(path + [name])}")
+            note(f"{name}: opened {now}, the page {opened_from[(page, now)][0]} opened: walked there")
+            back()
         elif not same_page:
             shot(f"{mode}: {' › '.join(path + [name])}")
             note(f"{name}: opened {now}")
+            opened_from.setdefault((page, now), (name, after))
             if depth < 3:
                 explore(mode, path + [name], depth + 1, done, (page, name), above + (page,), route + ((page, name),))
             # back to this page, unless the page opened already came back here itself (its Save closed it and it
             # couldn't be opened again), or went further up, to a page this one was opened from
             if title(dump()) not in (page,) + above:
+                shown = title(dump()) if in_front() else None
                 back()
+                if shown is not None and not in_front():
+                    # Back on a page below this one left the app (after Music pieces' walk, Screens 50933567359):
+                    # said as it is, then the walk is brought back as for any lost place
+                    problem(f"{mode}: {' › '.join(path + [name])}: Back on {shown} closed the app, not back to {page}")
             if title(dump()) in above:
                 note(f"(came back to {title(dump())}, not {page})")
                 # this page closed with the one it opened (a pager whose page changes its title, a Back that went
@@ -1652,6 +1693,10 @@ def run(mode):
     # levels deep dropped out with nothing said, large text's Privacy and security › Close open locked notes)
     for line in unwalked(mode):
         problem(f"{line}: seen, never walked")
+    unread = [d for d in unread_switch if d.startswith(f"{mode}: ")]
+    if unread:
+        report.append(f"\n### {mode}: switches whose on or off can't be read ({len(unread)})\n")
+        report.extend(f"- {d}" for d in unread)
     mine = [d for d in inert_met if d.startswith(f"{mode}: ")]
     if INERT:
         report.append(f"\n### {mode}: inert by the app's list, did nothing as listed ({len(mine)} of {len(INERT)})\n")
@@ -1810,7 +1855,8 @@ def selftest_passed():
     planted = ("Self-test: open Android's settings and stay away", "Self-test: stay away from this page too",
                "Recovery self-test: a button with no words",
                "Recovery self-test › Self-test: a row that drops out: seen, never walked",
-               "Recovery self-test › Self-test: a button that does nothing: did nothing twice")
+               "Recovery self-test › Self-test: a button that does nothing: did nothing twice",
+               "Recovery self-test › Self-test: a switch that won't switch: did nothing twice")
     ok = True
     for p in planted:
         if not any(p in x for x in problems):
