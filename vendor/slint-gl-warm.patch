@@ -1,0 +1,31 @@
+--- a/internal/backends/android-activity/androidwindowadapter.rs
++++ b/internal/backends/android-activity/androidwindowadapter.rs
+@@ -260,6 +260,28 @@
+     }
+ 
+     pub fn new(app: AndroidApp) -> Rc<Self> {
++        // Plenty (Plenty Core 0.34.4): the GL driver loads on a thread of its own while the app's own start runs,
++        // so the first frame doesn't wait for it (about 130 ms on a Pixel 3a). eglInitialize is counted: the
++        // renderer's own call later finds the driver loaded. Nothing here is kept or ended.
++        let _ = std::thread::Builder::new().name("plenty-gl-warm".into()).spawn(|| {
++            #[link(name = "EGL")]
++            unsafe extern "C" {
++                fn eglGetDisplay(display_id: *mut core::ffi::c_void) -> *mut core::ffi::c_void;
++                fn eglInitialize(
++                    display: *mut core::ffi::c_void,
++                    major: *mut i32,
++                    minor: *mut i32,
++                ) -> u32;
++            }
++            // SAFETY: EGL_DEFAULT_DISPLAY (null) is always a valid display id; eglInitialize may be called from any
++            // thread and any number of times, and takes null for the version it would write.
++            unsafe {
++                let display = eglGetDisplay(core::ptr::null_mut());
++                if !display.is_null() {
++                    let _ = eglInitialize(display, core::ptr::null_mut(), core::ptr::null_mut());
++                }
++            }
++        });
+         // GameActivity only reports the axes that are enabled, which by default are X and Y.
+         app.enable_motion_axis(Axis::Vscroll);
+         app.enable_motion_axis(Axis::Hscroll);

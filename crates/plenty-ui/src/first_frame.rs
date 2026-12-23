@@ -114,7 +114,10 @@ mod tests {
             let tx = tx.clone();
             after_first_frame(move || tx.send(i).unwrap_or(()));
         }
-        assert!(rx.recv_timeout(Duration::from_millis(100)).is_err(), "ran before the frame");
+        assert!(
+            rx.recv_timeout(Duration::from_millis(100)).is_err(),
+            "ran before the frame"
+        );
         first_frame_drawn();
         first_frame_drawn();
         let mut got: Vec<i32> = (0..3)
@@ -122,7 +125,10 @@ mod tests {
             .collect();
         got.sort_unstable();
         assert_eq!(got, [0, 1, 2]);
-        assert!(rx.recv_timeout(Duration::from_millis(100)).is_err(), "a job ran twice");
+        assert!(
+            rx.recv_timeout(Duration::from_millis(100)).is_err(),
+            "a job ran twice"
+        );
         // after the frame, at once
         let tx2 = tx.clone();
         after_first_frame(move || tx2.send(9).unwrap_or(()));

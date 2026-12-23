@@ -16,8 +16,6 @@ pub mod actions;
 pub mod add_to_calendar;
 pub mod arrange;
 pub mod ask;
-/// Start work that waits for the app's first frame (Plenty Core 0.34.4).
-pub mod first_frame;
 pub mod band;
 pub mod bin;
 pub mod busy;
@@ -27,6 +25,8 @@ pub mod chips;
 pub mod colour;
 pub mod days;
 pub mod feedback;
+/// Start work that waits for the app's first frame (Plenty Core 0.34.4).
+pub mod first_frame;
 pub mod first_open;
 pub mod folders;
 pub mod form;
