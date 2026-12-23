@@ -405,6 +405,42 @@ def on_screen(root, n):
     return True
 
 
+def under_header(root, n):
+    """Whether `n`'s middle is under the page's own header, which its list scrolls under (sideways Weather: the rows
+    slide up under the place, the temperature and the place dots; Slint marks no list as scrollable, so the list's box
+    isn't known). Drawn before the list, the header comes first, and a tap on a row's middle under it lands on the
+    header: on the dot for the place already showing, "did nothing twice" (Screens 51360360429). Over the row: a button
+    inside the row's box that isn't part of it, or, over a row as wide as a list's, words as wide as the row that begin
+    above it (only a header's are: a panel's small chips over the page's words are walked, Screens 51386997893)."""
+    b = bounds(n)
+    whole = extent(root)
+    if not b or not whole:
+        return False
+    x, y = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+    parent = {c: p for p in root.iter("node") for c in p}
+    mine = set(n.iter("node"))
+    up = parent.get(n)
+    while up is not None:
+        mine.add(up)
+        up = parent.get(up)
+    wide = (b[2] - b[0]) >= 0.7 * (whole[2] - whole[0])
+    for m in nodes(root):
+        if m is n:
+            return False
+        if m in mine:
+            continue
+        o = bounds(m)
+        if not o or not (o[0] <= x < o[2] and o[1] <= y < o[3]):
+            continue
+        tappable = m.get("clickable") == "true" or (m.get("class") or "") in TAPPABLE
+        if tappable and b[0] <= o[0] and b[1] <= o[1] and o[2] <= b[2] and o[3] <= b[3] and o != b:
+            return True
+        if (not tappable and wide and label(m) and len(list(m.iter("node"))) == 1 and o[1] < b[1]
+                and (o[2] - o[0]) >= 0.9 * (b[2] - b[0])):
+            return True
+    return False
+
+
 def covered(root, n):
     """Whether something drawn later (the bottom bar's tabs, a floating button) sits over the middle of `n`, where a
     tap lands. A row scrolled partly out of its list still reports its whole box (Slint's boxes aren't cut to the
@@ -415,6 +451,8 @@ def covered(root, n):
         return False
     if not on_screen(root, n):
         # cut off by the list or the screen's edge: as good as covered, it waits for a scroll (plan 4.2)
+        return True
+    if under_header(root, n):
         return True
     x, y = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
     parent = {c: p for p in root.iter("node") for c in p}
@@ -638,7 +676,21 @@ def problem_picture():
     f = f"{shot_no[0]:03d}.png"
     with open(os.path.join(SHOTS, f), "wb") as fh:
         fh.write(png)
+    keep_look(f[:-4])
     return f
+
+
+def keep_look(name, root=None):
+    """The look at the screen (Android's tree of what's on it) kept beside the pictures as `name`.xml, so a fault the
+    picture can't explain can be read from what the walk saw; on the emulator only (a real phone's tree holds the
+    person's own things)."""
+    if PHONE:
+        return
+    try:
+        with open(os.path.join(SHOTS, f"{name}.xml"), "wb") as fh:
+            fh.write(ET.tostring(root if root is not None else dump()))
+    except OSError:
+        pass
 
 
 def write_report():
@@ -902,12 +954,18 @@ def swipe(up):
 def scroll_to_top():
     # as far up as the page goes (a swipe that changes nothing ends it): 8 swipes were short of the top of the
     # sample's long Settings at large text
+    # A swipe from the screen's middle that moves nothing may have begun on a tall top bar: then one inside the
+    # list's own box before the top counts as reached (sideways Weather's top bar reaches below the middle, so every
+    # sweep from the top stayed where the list was, and Open Alerts, scrolled out by a retry, was never walked: four
+    # runs, Screens 51222639234)
     for _ in range(40):
         before = signature(dump())
         swipe(False)
         wait_still(least=0.3)
         if signature(dump()) == before:
-            return
+            scroll_from_higher(up=False)
+            if signature(dump()) == before:
+                return
 
 
 def scroll():
@@ -915,7 +973,38 @@ def scroll():
     wait_still(least=0.3)
 
 
-def scroll_from_higher():
+def pull_down_a_little():
+    """The list down a fifth of the screen, slowly, from inside its lower part: a row the page's end left under the
+    page's own header (sideways Weather's place, temperature and place dots reach 61% down the screen) comes out from
+    under it. A swipe from the middle began on that header and moved nothing."""
+    if keyboard_up():
+        shell("input keyevent KEYCODE_BACK")
+        time.sleep(0.8)
+    w, h = screen()
+    shell(f"input swipe {w // 2} {int(h * 0.72)} {w // 2} {int(h * 0.92)} 600")
+    time.sleep(0.8)
+
+
+def layout(root):
+    """The words on screen and where each is: a list still gliding shows the same words in new places, which
+    signature() can't tell from a still one."""
+    return [(label(n), n.get("bounds")) for n in nodes(root) if label(n)]
+
+
+def settle_list(most=8):
+    """Until the screen stops moving (two looks alike, words and places, 0.7 s apart), at most `most` tries: a tap on
+    a list still gliding only stops it (sideways Backups "did nothing twice" at a shard's start, Screens 51055714902,
+    51179027717 and 51239919205: by words alone the gliding list looked still)."""
+    was = layout(dump())
+    for _ in range(most):
+        time.sleep(0.7)
+        now = layout(dump())
+        if now == was:
+            return
+        was = now
+
+
+def scroll_from_higher(up=True):
     """A scroll inside the page's list, for when one from 70% down the screen moved nothing: that can start on a card
     or bar fixed over the page's lower part (sideways Voice Recorder's player and tabs cover all but the top third,
     Screens 50995218233). Only inside the list's own box: a swipe from 45% to 15% of the screen ended on the top
@@ -931,8 +1020,18 @@ def scroll_from_higher():
     x0, y0, x1, y1 = max(lists, key=lambda b: (b[3] - b[1]) * (b[2] - b[0]))
     if y1 - y0 < 120:
         return
-    shell(f"input swipe {(x0 + x1) // 2} {y0 + (y1 - y0) * 3 // 4} {(x0 + x1) // 2} {y0 + (y1 - y0) // 8} 250")
+    a, b = (y0 + (y1 - y0) * 3 // 4, y0 + (y1 - y0) // 8) if up else (y0 + (y1 - y0) // 8, y0 + (y1 - y0) * 7 // 8)
+    was = layout(root)
+    shell(f"input swipe {(x0 + x1) // 2} {a} {(x0 + x1) // 2} {b} 250")
     time.sleep(0.8)
+    if layout(dump()) == was:
+        # the list's middle can be all one piece that keeps a drag to itself (sideways Weather: the square radar
+        # picture, taller than the list, and the chart that swipes sideways; every swipe there moved nothing, so the
+        # page ended early and never came back to its top, Open Alerts never walked, Screens 51104722719 to
+        # 51239919205): once more at the list's own edge, its margin beside the cards
+        x = x0 + max(6, (x1 - x0) // 80)
+        shell(f"input swipe {x} {a} {x} {b} 250")
+        time.sleep(0.8)
 
 
 def reopen(parent, name, page):
@@ -1092,7 +1191,13 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
     brought_up = set()
     # rows in sight at the page's end that nothing holds back (why_not_tapped), taken once past covered()
     forced = set()
-    while scrolls < 15:
+    # rows the page's end left under the page's own header: the list pulled down a little for them, twice at most
+    pulled = 0
+    settle_list()
+    # (15 scrolls with no new row count as the page's end too, with its last passes: a page that never stops
+    # changing, Weather's moving radar, ended at 15 without them, and Open Alerts under the navigation bar was never
+    # tried, sideways, four runs; 40 is the hard stop)
+    while scrolls < 40:
         if not in_front():
             # the app went away since the last look (it closed a moment after a tap, or Back left it)
             time.sleep(1.5)
@@ -1139,7 +1244,7 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             scrolls += 1
             if signature(dump()) == before:
                 scroll_from_higher()
-            if signature(dump()) == before:
+            if signature(dump()) == before or scrolls >= 15:
                 if not LENIENT[0]:
                     # the page's end: once more, with rows under Android's own bars counted as on the screen
                     LENIENT[0] = True
@@ -1152,6 +1257,18 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                     # Weather's Open Alerts, in sight and never tapped three runs running, Screens 51104722719)
                     # A row nothing holds back is taken once more, past the covered check
                     end = dump()
+                    # rows left under the page's own header at its end (sideways Weather's Through Do Not Disturb and
+                    # Add the widget, under the place dots: the walk only scrolls down, so they never came out)
+                    under_top = [nm for nm, m in tappables(end)
+                                 if (page, nm) not in done and nm not in bar and not skipped(nm)
+                                 and on_screen(end, m) and under_header(end, m)]
+                    if under_top and pulled < 2:
+                        pulled += 1
+                        note(f"({', '.join(under_top[:3])} under the page's header at its end: the list pulled down)")
+                        pull_down_a_little()
+                        settle_list()
+                        scrolls = deferred = 0
+                        continue
                     again = False
                     for nm, m in tappables(end):
                         if (page, nm) in done or nm in bar or skipped(nm):
@@ -1166,6 +1283,14 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                         print(f"held back: {mode}: {' › '.join(path + [nm])}: {why}", flush=True)
                     if again:
                         continue
+                    # rows seen on this page and still not walked: the page's last look kept beside the pictures, to
+                    # read why (Weather's Open Alerts, four sideways runs)
+                    here = f"{mode}: {' › '.join(path)} › "
+                    if any(w is None and ln.startswith(here) and " › " not in ln[len(here):] and ln not in rows_walked
+                           for ln, w in rows_seen.items()):
+                        name_ = re.sub(r"[^A-Za-z0-9]+", "-", f"{shot_no[0]:03d} end {page}").strip("-")
+                        keep_look(name_, end)
+                        print(f"(rows of {page} not walked: its last look kept as shots/{name_}.xml)", flush=True)
                     break
                 scroll_to_top()
                 scrolls = deferred = tapped = 0
@@ -1274,6 +1399,18 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             for f in fresh:
                 if shape(f) == shape(name):
                     rows_seen.setdefault(f"{mode}: {' › '.join(path + [f])}", "the button tapped, with its new words")
+        if switch and same_page and fresh & DIALOG_BUTTONS:
+            # a switch that asks first (the backup password: a dialog with a password box): closed without choosing,
+            # as any dialog is, so the switch stays as it was. Taken for a switch switched, it was "put back" by a tap
+            # under the dialog, the dialog stayed, and the rows under it "did nothing twice" (the tablet's Back up
+            # now, Screens 51412226329)
+            shot(f"{mode}: {' › '.join(path + [name])} (over the page)")
+            note(f"{name}: opened a dialog")
+            back()
+            if in_front() and set(dict(tappables(dump()))) & fresh:
+                back()
+            scrolls = deferred = 0
+            continue
         if switch and same_page and signature(after) != before:
             shot(f"{mode}: {' › '.join(path + [name])} (switched)")
             note(f"{name}: switched, then back")
@@ -1318,7 +1455,7 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             else:
                 swipe(False)
                 time.sleep(0.8)
-            time.sleep(1.5)
+            settle_list()
             scrolls = deferred = 0
             continue
         if signature(after) == before:
@@ -1371,6 +1508,27 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             shot(f"{mode}: {' › '.join(path + [name])}")
             note(f"{name}: opened {now}")
             opened_from.setdefault((mode, now), (' › '.join(path + [name]), after))
+            if depth == 0 and in_front():
+                # Back straight after the page changed, with no tap first (Plenty Core 0.34.4: the window takes Back's
+                # focus back on every page change, PlentyWindow.page): it must come back here, not close the app.
+                # Then the page is opened again and walked as usual
+                back()
+                if not in_front():
+                    problem(f"{mode}: {' › '.join(path + [name])}: Back straight after {now} opened closed the app")
+                    if not lost(f"Back straight after {now} opened closed the app"):
+                        return
+                    scrolls = deferred = 0
+                    continue
+                if title(dump()) != page:
+                    problem(f"{mode}: {' › '.join(path + [name])}: Back straight after {now} opened went to "
+                            f"{title(dump()) or 'a page with no title'}, not {page}")
+                again = dict(tappables(dump())).get(name)
+                if again is not None and not covered(dump(), again):
+                    tap(again)
+                if title(dump()) != now and not reopen_page(route + ((page, name),), now):
+                    note(f"(couldn't open {now} again after Back: its rows wait for the sweep from the top)")
+                    scrolls = deferred = 0
+                    continue
             if depth < 3:
                 explore(mode, path + [name], depth + 1, done, (page, name), above + (page,), route + ((page, name),))
             # back to this page, unless the page opened already came back here itself (its Save closed it and it
@@ -1424,6 +1582,11 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                 else:
                     note(f"{name}: opened a dialog")
                     back()
+                    # a dialog whose box takes the focus brings the keyboard up a moment later, and that Back only
+                    # closed it: the dialog stayed, and the page's rows under it were tapped (the backup password's
+                    # dialog on the tablet: Back up now "did nothing twice", Screens 51386997893)
+                    if in_front() and set(dict(tappables(dump()))) & new:
+                        back()
             else:
                 note(f"{name}: changed the page")
         if in_front() and keyboard_up():

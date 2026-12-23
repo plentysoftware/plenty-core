@@ -12,7 +12,7 @@ export struct Thing { name: string, line: string }
 
 export component SampleWindow inherits PlentyWindow {
     title: "Plenty sample";
-    // Back's focus comes back by itself on every page change (Plenty Core 0.34.3)
+    // Back's focus comes back by itself on every page change (Plenty Core 0.34.3, back in 0.34.4)
     page: "" + root.screen + "/" + root.settings-title;
     // Back: a dialog first, then the page (Settings goes back a page at a time)
     // Join Plenty Connect (Plenty Core 0.33.0) is over everything while it's open
@@ -1642,7 +1642,8 @@ export component SampleWindow inherits PlentyWindow {
                 switch-tapped => { root.screen = 13; }
                 dot-chosen(i) => { root.wx-dot = i; }
             }
-            // as Weather's main screen: a sideways swipe goes between places, around the page that scrolls
+            // as Weather's main screen (Plenty Core 0.34.3): a sideways swipe goes between places, around the page that
+            // scrolls, and a fast flick up or down still scrolls it (Core's Slint no longer holds the press back)
             SwipeGestureHandler {
                 vertical-stretch: 1;
                 handle-swipe-left: !root.wx-zoomed;
@@ -1651,29 +1652,13 @@ export component SampleWindow inherits PlentyWindow {
                     if (self.current-position.x < self.pressed-position.x - 60px) { root.wx-dot = min(2, root.wx-dot + 1); }
                     else if (self.current-position.x > self.pressed-position.x + 60px) { root.wx-dot = max(0, root.wx-dot - 1); }
                 }
-            ScrollView {
+            wx-scroll := ScrollView {
                 width: parent.width;
                 height: parent.height;
                 VerticalLayout {
                     alignment: start;
                     padding: PlentyTheme.gap;
                     spacing: PlentyTheme.gap;
-                    // drag tests (taken out again): only a pinch handler; the old ZoomPicture's shape
-                    Rectangle {
-                        height: self.width;
-                        background: #335533;
-                        accessible-role: image;
-                        accessible-label: "Drag test B";
-                        ScaleRotateGestureHandler { }
-                    }
-                    Rectangle {
-                        height: self.width;
-                        background: #553333;
-                        accessible-role: image;
-                        accessible-label: "Drag test C";
-                        TouchArea { enabled: false; }
-                        ScaleRotateGestureHandler { }
-                    }
                     WarningCard {
                         title: "Severe Thunderstorm Warning";
                         line: "Canberra and Herbert and Lower Burdekin · until 4:30 pm";
@@ -1718,7 +1703,9 @@ export component SampleWindow inherits PlentyWindow {
                         }
                     }
                     ZoomPicture {
-                        height: self.width;
+                        // square, at most 70% of the list (the Standard 4.7.2)
+                        height: self.fit-height;
+                        list-height: wx-scroll.visible-height;
                         below: root.wx-below;
                         frame: root.wx-frame;
                         has-frame: root.wx-count > 0;

@@ -53,11 +53,16 @@ impl Phone {
             };
             env.new_global_ref(&ctx).map_err(f)?
         };
-        Ok(Phone {
+        let phone = Phone {
             vm,
             context,
             app: std::sync::RwLock::new(Some(app.clone())),
-        })
+        };
+        // the app's package for the shared Settings pages, which hide the rows it has no use for (Plenty Core 0.34.3)
+        if let Some(p) = package(&phone) {
+            plenty_ui::settings::set_package(&p);
+        }
+        Ok(phone)
     }
 
     /// Another handle to this phone without its screen, for something kept apart from it (Other ways to sync's

@@ -35,6 +35,12 @@ export component ZoomPicture inherits Rectangle {
     in property <[WordBox]> words;
     in property <bool> show-words;
     callback word-tapped(string);
+    // the visible height of the list it's in (Plenty Core 0.34.3; the Standard 4.7.2 §5.5): fit-height is then the
+    // picture square, but never more than 70% of the list, so the page can always be dragged past it (held
+    // sideways, Weather's square radar was taller than its list). Apps write `height: self.fit-height;
+    // list-height: scroll.visible-height;`, never `height: self.width`
+    in property <length> list-height;
+    out property <length> fit-height: root.list-height > 0px ? min(root.width, root.list-height * 0.7) : root.width;
     out property <bool> zoomed: root.scale > 1.01;
     out property <float> scale: 1;
     property <length> ox;

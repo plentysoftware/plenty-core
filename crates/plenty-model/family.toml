@@ -17,6 +17,12 @@
 #                does "Use Plenty Connect?" promise "everything of yours comes straight down" (plan 1.8); default false
 # Later parts of 0.34.0 add their own keys here (setup_needs and first_use_needs, 3.2; household_seed, 1.7).
 #
+# Shared Settings rows an app has no use for are hidden (Plenty Core 0.34.3; the Standard 4.7.1). Both are optional:
+#   format_rows  the Format page's rows it shows, from units, temperature, currency, thousands, energy, date, time and
+#                first_day; left out, all of them (Plenty Talk's phone, messages and contacts never show money)
+#   hide_rows    any other shared row it hides, by its key (a switch's or a choice's key, an action's id, a page
+#                row's page); left out, none
+#
 # Plenty Phone, Plenty Messages and Plenty Contacts are the Kotlin apps Plenty Talk replaced; they stay so a phone
 # that still has them joins as before.
 #
@@ -35,6 +41,7 @@ short = "Plenty Connect"
 slug = "connect"
 syncs = false
 door = true
+format_rows = ["date", "time"]
 
 [[app]]
 package = "org.plentysoftware.talk"
@@ -44,6 +51,7 @@ syncs = true
 door = true
 setup_needs = ["role_dialer", "role_sms", "contacts", "phone", "sms"]
 first_use_needs = ["notifications", "microphone", "nearby_devices"]
+format_rows = ["date", "time"]
 
 [[app]]
 package = "org.plentysoftware.phone"
@@ -53,6 +61,7 @@ syncs = true
 door = true
 setup_needs = ["role_dialer", "contacts", "phone"]
 first_use_needs = ["notifications", "microphone", "nearby_devices"]
+format_rows = ["date", "time"]
 
 [[app]]
 package = "org.plentysoftware.messages"
@@ -62,6 +71,7 @@ syncs = true
 door = true
 setup_needs = ["role_sms", "contacts", "sms"]
 first_use_needs = ["notifications"]
+format_rows = ["date", "time"]
 
 [[app]]
 package = "org.plentysoftware.contacts"
@@ -71,6 +81,7 @@ syncs = true
 door = true
 setup_needs = ["contacts"]
 first_use_needs = ["notifications"]
+format_rows = ["date", "time"]
 
 [[app]]
 package = "org.plentysoftware.calendar"

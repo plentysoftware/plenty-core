@@ -2,7 +2,8 @@
 # Slint for Plenty Core and every Plenty app, from one pinned source (Plenty Core 0.32.0): fidderr/slint at a7e3398
 # (slint-ui/slint pull request #14976, Slint 1.20.0 in development, with Android's screen-reader changes), checked by
 # its SHA-256, with the privacy round's private keyboard (vendor/slint-private-keyboard.patch) and, from Plenty Core
-# 0.34.4, the GL and Skia contexts made on a thread of their own while the app starts (vendor/slint-gl-context-warm.patch). It goes into `slint/`
+# 0.34.3, a swipe handler that doesn't hold the press back (vendor/slint-swipe-no-delay.patch), and from 0.34.4 the GL and
+# Skia contexts made on a thread of their own while the app starts (vendor/slint-gl-context-warm.patch). It goes into `slint/`
 # beside the repository (beside the app's repository when Plenty Core is its submodule), outside any Cargo workspace:
 # inside one, Cargo took that workspace for Slint's own and couldn't read Slint's shared settings. Every Cargo.toml
 # names it by the same relative path, three folders up:
@@ -39,4 +40,4 @@ echo "$MARK" > "$tmp/slint/.plenty-slint"
 rm -rf "$dest"
 mkdir -p "$(dirname "$dest")"
 mv "$tmp/slint" "$dest"
-echo "Slint $REV with the private keyboard and the warm GL context is in $dest."
+echo "Slint $REV with the private keyboard, the swipe fix and the warm GL context is in $dest."
