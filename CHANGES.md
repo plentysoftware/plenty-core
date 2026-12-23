@@ -12,6 +12,7 @@ Faster starts, Back's focus back, and more checks. Additive: an app on 0.34.3 co
 - **Checks** (`tools/screens.py`):
   - After each tap, Back and scroll, the walk waits for a still screen (at most 4 seconds) and reuses its last look (D.9).
   - On the first shard, each tab's first list row is held and its ⋮ pressed, and text boxes are checked to stay in sight with the keyboard up (D.7).
+  - A message or a toast that came and went while the screen settled counts as a tap's answer: the walk keeps its first look after the tap. Copy's 4-second "Copied", sideways where Android shows no clipboard chip, had gone by the settled look.
   - Each page opened from Settings' main page gets a Back straight away, with no tap first: it must come back to Settings, not close the app. Then the page is opened again and walked.
 - **The sample's release APK** (`.github/workflows/sample-apk.yml`): an arm64 release build of the sample on a push to the start-speed branch, for timing on a phone (with `vendor/slint-start-times.patch` and `slint-warm-marks.patch`, used only there).
 

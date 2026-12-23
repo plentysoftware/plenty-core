@@ -200,6 +200,10 @@ TAPPABLE = ("android.widget.Button", "android.widget.CheckBox", "android.widget.
 looks = [0]
 # the look taken when the screen settled (D.9), handed to the next dump() if nothing was done on the phone since
 kept_look = [None]
+# the first look after the last tap, taken before the screen settled, and whether a toast was up then: a message
+# that came and went while it settled (Copy's 4-second "Copied") still answered the tap
+first_look = [None]
+toast_seen = [False]
 # what changes the screen: any of these through adb shell drops the kept look
 ACTS = ("input ", "am ", "monkey ", "settings put", "wm ", "cmd ")
 
@@ -259,7 +263,9 @@ def wait_still(least=0.4, most=4.0):
     fixed waits it replaces were too short on a slow emulator and too long on a quick one)."""
     time.sleep(least)
     until = time.monotonic() + most
+    toast_seen[0] = toast_up()
     before = fresh_dump()
+    first_look[0] = before
     while True:
         now = fresh_dump()
         if settled_shape(now) == settled_shape(before) or time.monotonic() > until:
@@ -267,6 +273,12 @@ def wait_still(least=0.4, most=4.0):
             return now
         before = now
         time.sleep(0.25)
+
+
+def toast_up():
+    """Whether Android shows a toast now (a window of its own, which uiautomator's look doesn't hold)."""
+    out = shell("dumpsys window windows | grep -c -E 'Window[{][0-9a-f]+ u0 Toast[}]'")
+    return out.strip() not in ("", "0")
 
 
 def fresh_dump():
@@ -1318,7 +1330,10 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             continue
         before = signature(root)
         switch = n.get("checkable") == "true"
+        first_look[0] = None
         tap(n)
+        # what showed straight after the tap, before the screen settled: a message gone by the settled look counts
+        responded = toast_seen[0] or (first_look[0] is not None and signature(first_look[0]) != before)
         tapped += 1
         scrolls = deferred = 0
         if not alive():
@@ -1422,6 +1437,13 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             # screen fails like a dead button below (the coordinator, Plenty Core 0.34.1)
             unread_switch.append(f"{mode}: {' › '.join(path + [name])}: a switch whose on or off can't be read")
             note(f"{name}: a switch whose on or off can't be read, nothing changed on screen")
+            continue
+        if signature(after) == before and responded and in_front():
+            # it answered with a message or a toast that went before the screen was still (Copy's 4-second "Copied":
+            # sideways, Android shows no clipboard chip, and the settled look came 23 s after the tap; Connect 0.35.4's
+            # About › App version, App 51456489703)
+            note(f"{name}: answered with {'a toast' if toast_seen[0] else 'a message'} that went before the screen "
+                 f"was still")
             continue
         if (switch and signature(after) == before and n.get("checked") == "true"
                 and (n.get("class") or "") not in ONOFF):
