@@ -1,0 +1,71 @@
+--- a/internal/backends/android-activity/androidwindowadapter.rs
++++ b/internal/backends/android-activity/androidwindowadapter.rs
+@@ -26,6 +26,21 @@
+ use std::rc::Rc;
+ use std::sync::Arc;
+ 
++// Plenty's start timing (the Sample APK workflow only): ms since the window adapter was made, in logcat as "slint-start".
++static PLENTY_T0: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
++static PLENTY_FRAMES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
++fn plenty_mark(what: &str) {
++    #[link(name = "log")]
++    unsafe extern "C" {
++        fn __android_log_write(prio: i32, tag: *const core::ffi::c_char, text: *const core::ffi::c_char) -> i32;
++    }
++    let ms = PLENTY_T0.get_or_init(std::time::Instant::now).elapsed().as_millis();
++    if let Ok(text) = std::ffi::CString::new(format!("{what} {ms}")) {
++        // SAFETY: both are valid NUL-ended strings for the call's length
++        unsafe { __android_log_write(4, c"slint-start".as_ptr(), text.as_ptr()) };
++    }
++}
++
+ struct LongPressDetection {
+     _timer: Timer,
+     position: LogicalPosition,
+@@ -260,6 +275,7 @@
+     }
+ 
+     pub fn new(app: AndroidApp) -> Rc<Self> {
++        plenty_mark("adapter");
+         // Plenty (Plenty Core 0.34.4): the GL driver loads on a thread of its own while the app's own start runs,
+         // so the first frame doesn't wait for it (about 130 ms on a Pixel 3a). eglInitialize is counted: the
+         // renderer's own call later finds the driver loaded. Nothing here is kept or ended.
+@@ -352,6 +368,7 @@
+         match event {
+             PollEvent::Main(MainEvent::InputAvailable) => self.process_inputs()?,
+             PollEvent::Main(MainEvent::InitWindow { .. }) => {
++                plenty_mark("init window");
+                 if let Some(w) = self.app.native_window() {
+                     let size = PhysicalSize { width: w.width() as u32, height: w.height() as u32 };
+ 
+@@ -371,7 +388,9 @@
+                         self.requested_graphics_api.borrow().clone(),
+                         false,
+                     )?;
++                    plenty_mark("surface and context");
+                     self.resize()?;
++                    plenty_mark("resized");
+                     self.request_redraw();
+ 
+                     // Fixes a problem for old Android versions: the soft input always prompt out on startup.
+@@ -771,6 +790,10 @@
+     }
+ 
+     pub fn do_render(&self) -> Result<(), PlatformError> {
++        let first = PLENTY_FRAMES.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 2;
++        if first {
++            plenty_mark("render begins");
++        }
+         if let Some(win) = self.app.native_window() {
+             let o = self.offset.get();
+             let _ = self.renderer.render_transformed(
+@@ -778,6 +801,9 @@
+                 (o.x as f32, o.y as f32),
+                 PhysicalSize { width: win.width() as _, height: win.height() as _ },
+             )?;
++        }
++        if first {
++            plenty_mark("render done");
+         }
+         Ok(())
+     }
