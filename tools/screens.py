@@ -878,6 +878,19 @@ def scroll():
     time.sleep(0.8)
 
 
+def settle_list(most=8):
+    """Until the screen stops moving (two looks alike, 0.7 s apart), at most `most` tries: a tap on a list still
+    moving only stops it (sideways Backups "did nothing twice" at a shard's start, Screens 51055714902 and
+    51179027717)."""
+    was = signature(dump())
+    for _ in range(most):
+        time.sleep(0.7)
+        now = signature(dump())
+        if now == was:
+            return
+        was = now
+
+
 def scroll_from_higher():
     """A scroll inside the page's list, for when one from 70% down the screen moved nothing: that can start on a card
     or bar fixed over the page's lower part (sideways Voice Recorder's player and tabs cover all but the top third,
@@ -1055,7 +1068,11 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
     brought_up = set()
     # rows in sight at the page's end that nothing holds back (why_not_tapped), taken once past covered()
     forced = set()
-    while scrolls < 15:
+    settle_list()
+    # (15 scrolls with no new row count as the page's end too, with its last passes: a page that never stops
+    # changing, Weather's moving radar, ended at 15 without them, and Open Alerts under the navigation bar was never
+    # tried, sideways, four runs; 40 is the hard stop)
+    while scrolls < 40:
         if not in_front():
             # the app went away since the last look (it closed a moment after a tap, or Back left it)
             time.sleep(1.5)
@@ -1102,7 +1119,7 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             scrolls += 1
             if signature(dump()) == before:
                 scroll_from_higher()
-            if signature(dump()) == before:
+            if signature(dump()) == before or scrolls >= 15:
                 if not LENIENT[0]:
                     # the page's end: once more, with rows under Android's own bars counted as on the screen
                     LENIENT[0] = True
@@ -1281,7 +1298,7 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             else:
                 swipe(False)
                 time.sleep(0.8)
-            time.sleep(1.5)
+            settle_list()
             scrolls = deferred = 0
             continue
         if signature(after) == before:
