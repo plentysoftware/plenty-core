@@ -1686,6 +1686,109 @@ def tabs(root):
 BAR = set()
 
 
+MORE = re.compile(r"^(more|more options|⋮)$", re.I)
+pressed_lists = set()
+
+
+def first_row(root, box):
+    """The first row in sight in the list `box` (top to bottom), with its words, or None."""
+    for name, n in tappables(root):
+        b = bounds(n)
+        if b and box[0] <= b[0] and b[2] <= box[2] and box[1] <= b[1] and b[3] <= box[3] and on_screen(root, n):
+            return name, n
+    return None
+
+
+def came_back(mode, where, what, root):
+    """After a hold, a ⋮ or a text box: a crash, or the app gone, is a problem; whatever it opened is closed with
+    Back. False when the walk can't carry on here (it says why)."""
+    if not alive():
+        problem(f"{mode}: {where}: {what}: the app closed")
+        launch()
+        first_open(mode)
+        return False
+    if not in_front():
+        if not bring_back():
+            problem(f"{mode}: {where}: {what}: opened another app or Android's own screen, and the app couldn't "
+                    f"be brought back")
+            return False
+        note(f"{where}: {what}: opened another app or Android's own screen")
+    now = dump()
+    if signature(now) != signature(root):
+        back()
+        if signature(dump()) != signature(root):
+            back()
+    return True
+
+
+def press_rows(mode, where):
+    """D.7 (Plenty Core 0.34.4): the first row of each list on this screen held (its hold menu, if it has one) and,
+    when the row has a ⋮ of its own, that ⋮ pressed; each closed again. A crash, or the app going away, is a problem.
+    Rows the walk never taps (the skip list) are never held either. Once per list (by screen and the row's words)."""
+    root = dump()
+    lists = [bounds(n) for n in nodes(root) if n.get("scrollable") == "true"]
+    for box in [b for b in lists if b]:
+        got = first_row(root, box)
+        if got is None:
+            continue
+        name, n = got
+        if skipped(name) or f"{where}|{name}" in pressed_lists:
+            continue
+        pressed_lists.add(f"{where}|{name}")
+        b = bounds(n)
+        x, y = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+        shell(f"input swipe {x} {y} {x} {y} 800")
+        wait_still()
+        if not came_back(mode, where, f"held {name}", root):
+            return
+        note(f"{where}: held the first row ({name})")
+        root = dump()
+        more = [(w, m) for w, m in tappables(root) if MORE.match(w) and bounds(m)
+                and b[1] <= bounds(m)[1] and bounds(m)[3] <= b[3]]
+        if more:
+            tap(more[0][1])
+            if not came_back(mode, where, f"{name}'s ⋮", root):
+                return
+            note(f"{where}: pressed the first row's ⋮ ({name})")
+            root = dump()
+
+
+def keyboard_check(mode, where):
+    """D.7's keyboard check (Standard §0b.7): each text box on this screen tapped; with the keyboard up, the box must
+    still be in sight (not under the keyboard, not scrolled away). The keyboard is closed again after each."""
+    root = dump()
+    boxes = [n for n in nodes(root) if "EditText" in (n.get("class") or "") and on_screen(root, n)]
+    for n in boxes[:3]:
+        name = label(n) or n.get("hint") or "a text box"
+        if skipped(name):
+            continue
+        tap(n)
+        if not came_back_typing(mode, where, name):
+            return
+        # a box that opened a page of its own (a search that opens Search) is closed again like any tap
+        if not came_back(mode, where, f"the text box {name}", root):
+            return
+        root = dump()
+
+
+def came_back_typing(mode, where, name):
+    if not alive():
+        problem(f"{mode}: {where}: the text box {name}: the app closed")
+        launch()
+        first_open(mode)
+        return False
+    if keyboard_up():
+        now = dump()
+        here = [m for m in nodes(now) if "EditText" in (m.get("class") or "") and m.get("focused") == "true"]
+        if not here or not on_screen(now, here[0]):
+            problem(f"{mode}: {where}: the text box {name} is hidden once the keyboard is up")
+        else:
+            note(f"{where}: {name} stays in sight with the keyboard up")
+        shell("input keyevent KEYCODE_BACK")
+        wait_still()
+    return True
+
+
 def walk_tabs(mode):
     """Every bottom-bar tab opened and pictured (the walk only ever pictured the first: the alignment findings), then
     back to the tab the app started on."""
@@ -1695,6 +1798,8 @@ def walk_tabs(mode):
     if not bar:
         return
     was = next((name for name, n in bar if n.get("checked") == "true"), bar[0][0])
+    press_rows(mode, f"the {was} tab")
+    keyboard_check(mode, f"the {was} tab")
     for name, _ in bar:
         if name == was or skipped(name):
             continue
@@ -1719,6 +1824,8 @@ def walk_tabs(mode):
             continue
         shot(f"{mode}: the {name} tab")
         note(f"{name} tab: pictured")
+        press_rows(mode, f"the {name} tab")
+        keyboard_check(mode, f"the {name} tab")
     home = dict(tabs(dump())).get(was)
     if home is not None:
         tap(home)
