@@ -1,23 +1,19 @@
 --- a/internal/core/items/input_items.rs
 +++ b/internal/core/items/input_items.rs
-@@ -863,9 +863,23 @@
+@@ -863,9 +863,19 @@
                      .apply_pin(self)
                      .set(crate::lengths::logical_position_to_api(*position));
                  self.pressed.set(true);
 -                InputEventFilterResult::DelayForwarding(
 -                    super::flickable::FORWARD_DELAY.as_millis() as _
 -                )
-+                // Plenty (Plenty Core 0.34.3): a handler that takes swipes every way holds the press back, as
-+                // before (Core's TapToType: a drag that starts on a text box is only a drag). One that leaves a way to
-+                // what's inside lets the press go straight on: held back here, a Flickable inside (a page that
-+                // scrolls, inside a swipe between places) only had it replayed, so it never held it back itself, and
-+                // a fast swipe up or down never scrolled (sideways Weather on a Pixel 3a). A swipe past the threshold
-+                // is still taken from what's under the finger, by Intercept on the moves.
-+                if self.handle_swipe_left()
-+                    && self.handle_swipe_right()
-+                    && self.handle_swipe_up()
-+                    && self.handle_swipe_down()
-+                {
++                // Plenty (Plenty Core 0.34.3): a handler that takes only sideways swipes (between places or tabs,
++                // around a page that scrolls) lets the press go straight on. Held back here, the Flickable inside only
++                // had it replayed, so it never held it back itself, and a fast swipe up or down never scrolled
++                // (sideways Weather on a Pixel 3a). A sideways swipe past the threshold is still taken, by Intercept
++                // on the moves. A handler that takes swipes up or down holds the press back as before: pull to
++                // refresh needs it, and Core's TapToType (a drag that starts on a text box is only a drag).
++                if self.handle_swipe_up() || self.handle_swipe_down() {
 +                    InputEventFilterResult::DelayForwarding(
 +                        super::flickable::FORWARD_DELAY.as_millis() as _
 +                    )
