@@ -1642,12 +1642,38 @@ export component SampleWindow inherits PlentyWindow {
                 switch-tapped => { root.screen = 13; }
                 dot-chosen(i) => { root.wx-dot = i; }
             }
-            ScrollView {
+            // as Weather's main screen: a sideways swipe goes between places, around the page that scrolls
+            SwipeGestureHandler {
                 vertical-stretch: 1;
+                handle-swipe-left: !root.wx-zoomed;
+                handle-swipe-right: !root.wx-zoomed;
+                swiped => {
+                    if (self.current-position.x < self.pressed-position.x - 60px) { root.wx-dot = min(2, root.wx-dot + 1); }
+                    else if (self.current-position.x > self.pressed-position.x + 60px) { root.wx-dot = max(0, root.wx-dot - 1); }
+                }
+            ScrollView {
+                width: parent.width;
+                height: parent.height;
                 VerticalLayout {
                     alignment: start;
                     padding: PlentyTheme.gap;
                     spacing: PlentyTheme.gap;
+                    // drag tests (taken out again): only a pinch handler; the old ZoomPicture's shape
+                    Rectangle {
+                        height: self.width;
+                        background: #335533;
+                        accessible-role: image;
+                        accessible-label: "Drag test B";
+                        ScaleRotateGestureHandler { }
+                    }
+                    Rectangle {
+                        height: self.width;
+                        background: #553333;
+                        accessible-role: image;
+                        accessible-label: "Drag test C";
+                        TouchArea { enabled: false; }
+                        ScaleRotateGestureHandler { }
+                    }
                     WarningCard {
                         title: "Severe Thunderstorm Warning";
                         line: "Canberra and Herbert and Lower Burdekin · until 4:30 pm";
@@ -1725,6 +1751,7 @@ export component SampleWindow inherits PlentyWindow {
                     Button { label: "A notice with Open radar"; clicked => { root.wx-shell("notice"); root.tried-say(root.wx-message != "" ? root.wx-message : "A notice with Open radar"); } }
                     if root.wx-message != "": Text { text: root.wx-message; color: PlentyTheme.text; wrap: word-wrap; accessible-live-region: polite; }
                 }
+            }
             }
         }
     }
