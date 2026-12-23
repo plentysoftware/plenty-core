@@ -1,0 +1,234 @@
+--- a/internal/renderers/skia/opengl_surface.rs
++++ b/internal/renderers/skia/opengl_surface.rs
+@@ -242,6 +242,17 @@
+         let window_handle = window_handle
+             .window_handle()
+             .map_err(|e| format!("error obtaining window handle for skia opengl renderer: {e}"))?;
++
++        #[cfg(target_os = "android")]
++        if requested_opengl_version.is_none()
++            && config_filter.is_none()
++            && let Some(warm) = warm::take()
++        {
++            match Self::from_warm(warm, window_handle, width, height) {
++                Ok(surface) => return Ok(surface),
++                Err(e) => i_slint_core::debug_log!("Skia OpenGL Renderer: the warm context: {e}"),
++            }
++        }
+         let display_handle = display_handle
+             .display_handle()
+             .map_err(|e| format!("error obtaining display handle for skia opengl renderer: {e}"))?;
+@@ -318,6 +329,81 @@
+             surface,
+             gr_context: RefCell::new(gr_context),
+             glutin_context: GlutinContext::new(current_glutin_context),
++            glutin_surface,
++        })
++    }
++
++    /// The surface for a window from the context [`warm`] made (Android only).
++    #[cfg(target_os = "android")]
++    fn from_warm(
++        warm: warm::Warm,
++        window_handle: raw_window_handle::WindowHandle<'_>,
++        width: NonZeroU32,
++        height: NonZeroU32,
++    ) -> Result<Self, PlatformError> {
++        let mut gr_context = warm.gr_context.into_inner();
++        let made = (|| -> Result<_, PlatformError> {
++            let config = warm.context.config();
++            let attrs = SurfaceAttributesBuilder::<WindowSurface>::new().build(
++                window_handle.as_raw(),
++                width,
++                height,
++            );
++            // SAFETY: the window handle is Android's window, alive for the surface
++            let glutin_surface = unsafe {
++                config
++                    .display()
++                    .create_window_surface(&config, &attrs)
++                    .map_err(|e| format!("Error creating OpenGL window surface: {e}"))?
++            };
++            let context = warm.context.make_current(&glutin_surface).map_err(|e| {
++                format!("Skia Renderer: Failed to make the warm OpenGL context current: {e}")
++            })?;
++            glutin_surface
++                .set_swap_interval(
++                    &context,
++                    glutin::surface::SwapInterval::Wait(NonZeroU32::new(1).unwrap()),
++                )
++                .ok();
++            glutin_surface.resize(&context, width, height);
++            Ok((context, glutin_surface))
++        })();
++        let (context, glutin_surface) = match made {
++            Ok(m) => m,
++            Err(e) => {
++                gr_context.abandon();
++                return Err(e);
++            }
++        };
++        // Skia's idea of the GL state is from the other thread's surfaceless context
++        gr_context.reset(None);
++        // SAFETY: the context is current on this thread
++        let gl = unsafe {
++            glow::Context::from_loader_function_cstr(|name| {
++                context.display().get_proc_address(name) as *const _
++            })
++        };
++        let fb_info = {
++            use glow::HasContext;
++            let fboid = unsafe { gl.get_parameter_i32(glow::FRAMEBUFFER_BINDING) };
++            skia_safe::gpu::gl::FramebufferInfo {
++                fboid: fboid.try_into().map_err(|_| {
++                    "Skia Renderer: Internal error, framebuffer binding returned signed id"
++                        .to_string()
++                })?,
++                format: skia_safe::gpu::gl::Format::RGBA8.into(),
++                ..Default::default()
++            }
++        };
++        let w: i32 = width.get().try_into().map_err(|e| format!("Window too wide: {e}"))?;
++        let h: i32 = height.get().try_into().map_err(|e| format!("Window too tall: {e}"))?;
++        let surface =
++            Self::create_internal_surface(fb_info, &context, &mut gr_context, w, h)?.into();
++        Ok(Self {
++            fb_info,
++            surface,
++            gr_context: RefCell::new(gr_context),
++            glutin_context: GlutinContext::new(context),
+             glutin_surface,
+         })
+     }
+@@ -545,6 +631,104 @@
+     }
+ }
+ 
++/// Plenty (Plenty Core 0.34.4, the start speed round): on Android, the EGL display, config and context and Skia's
++/// context are made on a thread of their own while the app starts (about 80 ms on a Pixel 3a), and the window's
++/// surface takes them when Android gives the window. Anything that fails there leaves the usual set-up to do it.
++#[cfg(target_os = "android")]
++pub(crate) mod warm {
++    use super::*;
++    use skia_safe::ConditionallySend as _;
++
++    pub(crate) struct Warm {
++        pub(crate) context: glutin::context::NotCurrentContext,
++        pub(crate) gr_context: skia_safe::Sendable<skia_safe::gpu::DirectContext>,
++    }
++
++    static WARM: std::sync::Mutex<Option<std::thread::JoinHandle<Option<Warm>>>> =
++        std::sync::Mutex::new(None);
++
++    /// Starts making the context, once.
++    pub fn start() {
++        if let Ok(mut slot) = WARM.lock()
++            && slot.is_none()
++        {
++            *slot = std::thread::Builder::new().name("slint-gl-warm".into()).spawn(make).ok();
++        }
++    }
++
++    /// The context made by [`start`], waiting for it if it isn't ready yet. None if it was never started, or failed.
++    pub(crate) fn take() -> Option<Warm> {
++        let handle = WARM.lock().ok()?.take()?;
++        handle.join().ok().flatten()
++    }
++
++    fn make() -> Option<Warm> {
++        let raw = raw_window_handle::RawDisplayHandle::Android(
++            raw_window_handle::AndroidDisplayHandle::new(),
++        );
++        // SAFETY: Android's display handle is empty: EGL's default display
++        let display = unsafe {
++            glutin::display::Display::new(raw, glutin::display::DisplayApiPreference::Egl)
++        }
++        .ok()?;
++        let template = glutin::config::ConfigTemplateBuilder::new().build();
++        // SAFETY: as in init_glutin, the same template and the same choice of config
++        let config = unsafe { display.find_configs(template) }.ok()?.reduce(|accum, config| {
++            let transparency_check = config.supports_transparency().unwrap_or(false)
++                & !accum.supports_transparency().unwrap_or(false);
++            if transparency_check || config.num_samples() < accum.num_samples() {
++                config
++            } else {
++                accum
++            }
++        })?;
++        let gles = |major, minor| {
++            ContextAttributesBuilder::new()
++                .with_context_api(ContextApi::Gles(Some(glutin::context::Version { major, minor })))
++                .build(None)
++        };
++        // SAFETY: as in init_glutin: GLES 3.0, then 2.0, then the default
++        let not_current = unsafe {
++            display
++                .create_context(&config, &gles(3, 0))
++                .or_else(|_| display.create_context(&config, &gles(2, 0)))
++                .or_else(|_| display.create_context(&config, &ContextAttributesBuilder::new().build(None)))
++        }
++        .ok()?;
++        let glutin::context::NotCurrentContext::Egl(egl) = not_current;
++        let current = egl.make_current_surfaceless().ok()?;
++        // SAFETY: the context is current on this thread
++        let gl = unsafe {
++            glow::Context::from_loader_function_cstr(|name| display.get_proc_address(name) as *const _)
++        };
++        let interface = skia_safe::gpu::gl::Interface::new_load_with_cstr(|name| {
++            display.get_proc_address(name) as *const _
++        })?;
++        let mut options = skia_safe::gpu::ContextOptions::new();
++        if resolves_multisampled_r8_on_cpu(&gl) {
++            options.internal_multisample_count = 0;
++        }
++        let mut gr_context = skia_safe::gpu::direct_contexts::make_gl(interface, Some(&options))?;
++        // everything Skia set up is done before the context leaves this thread
++        gr_context.flush_and_submit();
++        let gr_context = match gr_context.wrap_send() {
++            Ok(gr) => gr,
++            Err(mut gr) => {
++                gr.abandon();
++                return None;
++            }
++        };
++        let not_current = match current.make_not_current() {
++            Ok(c) => c,
++            Err(_) => {
++                gr_context.into_inner().abandon();
++                return None;
++            }
++        };
++        Some(Warm { context: glutin::context::NotCurrentContext::Egl(not_current), gr_context })
++    }
++}
++
+ /// NXP's i.MX8 GL drivers resolve a multisampled GL_R8 renderbuffer on the CPU,
+ /// which takes about 150 ms at 512x1024.
+ /// Skia's atlas for anti-aliased paths is such a renderbuffer, resolved every frame,
+--- a/internal/renderers/skia/lib.rs
++++ b/internal/renderers/skia/lib.rs
+@@ -44,6 +44,13 @@
+ 
+ #[cfg(any(not(target_vendor = "apple"), target_os = "macos"))]
+ pub mod opengl_surface;
++
++/// Plenty (Plenty Core 0.34.4): starts making the OpenGL context and Skia's context on a thread of their own, for the
++/// window that comes later (Android only; called by the Android back end when its window adapter is made).
++#[cfg(target_os = "android")]
++pub fn prewarm_opengl() {
++    opengl_surface::warm::start();
++}
+ 
+ #[cfg(skia_wgpu_vulkan)]
+ mod vulkan_handle;
+--- a/internal/backends/android-activity/androidwindowadapter.rs
++++ b/internal/backends/android-activity/androidwindowadapter.rs
+@@ -264,6 +264,8 @@
+         app.enable_motion_axis(Axis::Vscroll);
+         app.enable_motion_axis(Axis::Hscroll);
+         let java_helper = JavaHelper::new(&app).unwrap_or_else(|e| print_jni_error(&app, e));
++        // Plenty (Plenty Core 0.34.4): the GL and Skia contexts are made while the app starts
++        i_slint_renderer_skia::prewarm_opengl();
+         let adapter = Rc::<Self>::new_cyclic(|w| Self {
+             app,
+             window: Window::new(w.clone()),
