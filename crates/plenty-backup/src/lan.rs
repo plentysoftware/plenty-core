@@ -274,7 +274,7 @@ fn send_to(
     if size <= BIG {
         let mut plain = Vec::new();
         input.read_to_end(&mut plain)?;
-        let sealed = boxv1::seal(key, &plain);
+        let sealed = boxv1::seal(key, &plain).map_err(|_| std::io::Error::other("seal"))?;
         client.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", sealed.len()).as_bytes())?;
         client.write_all(&sealed)?;
     } else {

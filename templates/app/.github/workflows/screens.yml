@@ -1,0 +1,20 @@
+name: Screens
+# Plenty Core's screens check (app-screens.yml): first open, the tabs and every Settings page and button on the
+# family's seven screens, walked by several emulators side by side. Pin it to the app's plenty-core commit.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+concurrency:
+  group: screens-${{ github.ref }}
+  cancel-in-progress: true
+# the report job may write the ci-results branch; the build and walk jobs keep to read
+permissions:
+  contents: write
+jobs:
+  screens:
+    uses: plentysoftware/plenty-core/.github/workflows/app-screens.yml@0000000000000000000000000000000000000000 # the app's plenty-core commit
+    with:
+      apps: '[{"name": "example", "package": "org.plentysoftware.example.debug"}]'
+      variants: '["normal", "large-text", "small-phone", "small-phone+large-text", "tablet", "sideways", "dark"]'
+      result-name: ${{ github.ref_name == 'main' && 'screens' || format('screens-{0}', github.ref_name) }}

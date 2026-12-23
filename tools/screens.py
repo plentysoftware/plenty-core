@@ -601,7 +601,21 @@ def problem_picture():
     f = f"{shot_no[0]:03d}.png"
     with open(os.path.join(SHOTS, f), "wb") as fh:
         fh.write(png)
+    keep_look(f[:-4])
     return f
+
+
+def keep_look(name, root=None):
+    """The look at the screen (Android's tree of what's on it) kept beside the pictures as `name`.xml, so a fault the
+    picture can't explain can be read from what the walk saw; on the emulator only (a real phone's tree holds the
+    person's own things)."""
+    if PHONE:
+        return
+    try:
+        with open(os.path.join(SHOTS, f"{name}.xml"), "wb") as fh:
+            fh.write(ET.tostring(root if root is not None else dump()))
+    except OSError:
+        pass
 
 
 def write_report():
@@ -865,12 +879,18 @@ def swipe(up):
 def scroll_to_top():
     # as far up as the page goes (a swipe that changes nothing ends it): 8 swipes were short of the top of the
     # sample's long Settings at large text
+    # A swipe from the screen's middle that moves nothing may have begun on a tall top bar: then one inside the
+    # list's own box before the top counts as reached (sideways Weather's top bar reaches below the middle, so every
+    # sweep from the top stayed where the list was, and Open Alerts, scrolled out by a retry, was never walked: four
+    # runs, Screens 51222639234)
     for _ in range(40):
         before = signature(dump())
         swipe(False)
         time.sleep(0.6)
         if signature(dump()) == before:
-            return
+            scroll_from_higher(up=False)
+            if signature(dump()) == before:
+                return
 
 
 def scroll():
@@ -878,7 +898,26 @@ def scroll():
     time.sleep(0.8)
 
 
-def scroll_from_higher():
+def layout(root):
+    """The words on screen and where each is: a list still gliding shows the same words in new places, which
+    signature() can't tell from a still one."""
+    return [(label(n), n.get("bounds")) for n in nodes(root) if label(n)]
+
+
+def settle_list(most=8):
+    """Until the screen stops moving (two looks alike, words and places, 0.7 s apart), at most `most` tries: a tap on
+    a list still gliding only stops it (sideways Backups "did nothing twice" at a shard's start, Screens 51055714902,
+    51179027717 and 51239919205: by words alone the gliding list looked still)."""
+    was = layout(dump())
+    for _ in range(most):
+        time.sleep(0.7)
+        now = layout(dump())
+        if now == was:
+            return
+        was = now
+
+
+def scroll_from_higher(up=True):
     """A scroll inside the page's list, for when one from 70% down the screen moved nothing: that can start on a card
     or bar fixed over the page's lower part (sideways Voice Recorder's player and tabs cover all but the top third,
     Screens 50995218233). Only inside the list's own box: a swipe from 45% to 15% of the screen ended on the top
@@ -894,8 +933,18 @@ def scroll_from_higher():
     x0, y0, x1, y1 = max(lists, key=lambda b: (b[3] - b[1]) * (b[2] - b[0]))
     if y1 - y0 < 120:
         return
-    shell(f"input swipe {(x0 + x1) // 2} {y0 + (y1 - y0) * 3 // 4} {(x0 + x1) // 2} {y0 + (y1 - y0) // 8} 250")
+    a, b = (y0 + (y1 - y0) * 3 // 4, y0 + (y1 - y0) // 8) if up else (y0 + (y1 - y0) // 8, y0 + (y1 - y0) * 7 // 8)
+    was = layout(root)
+    shell(f"input swipe {(x0 + x1) // 2} {a} {(x0 + x1) // 2} {b} 250")
     time.sleep(0.8)
+    if layout(dump()) == was:
+        # the list's middle can be all one piece that keeps a drag to itself (sideways Weather: the square radar
+        # picture, taller than the list, and the chart that swipes sideways; every swipe there moved nothing, so the
+        # page ended early and never came back to its top, Open Alerts never walked, Screens 51104722719 to
+        # 51239919205): once more at the list's own edge, its margin beside the cards
+        x = x0 + max(6, (x1 - x0) // 80)
+        shell(f"input swipe {x} {a} {x} {b} 250")
+        time.sleep(0.8)
 
 
 def reopen(parent, name, page):
@@ -1055,7 +1104,11 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
     brought_up = set()
     # rows in sight at the page's end that nothing holds back (why_not_tapped), taken once past covered()
     forced = set()
-    while scrolls < 15:
+    settle_list()
+    # (15 scrolls with no new row count as the page's end too, with its last passes: a page that never stops
+    # changing, Weather's moving radar, ended at 15 without them, and Open Alerts under the navigation bar was never
+    # tried, sideways, four runs; 40 is the hard stop)
+    while scrolls < 40:
         if not in_front():
             # the app went away since the last look (it closed a moment after a tap, or Back left it)
             time.sleep(1.5)
@@ -1102,7 +1155,7 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             scrolls += 1
             if signature(dump()) == before:
                 scroll_from_higher()
-            if signature(dump()) == before:
+            if signature(dump()) == before or scrolls >= 15:
                 if not LENIENT[0]:
                     # the page's end: once more, with rows under Android's own bars counted as on the screen
                     LENIENT[0] = True
@@ -1129,6 +1182,14 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                         print(f"held back: {mode}: {' › '.join(path + [nm])}: {why}", flush=True)
                     if again:
                         continue
+                    # rows seen on this page and still not walked: the page's last look kept beside the pictures, to
+                    # read why (Weather's Open Alerts, four sideways runs)
+                    here = f"{mode}: {' › '.join(path)} › "
+                    if any(w is None and ln.startswith(here) and " › " not in ln[len(here):] and ln not in rows_walked
+                           for ln, w in rows_seen.items()):
+                        name_ = re.sub(r"[^A-Za-z0-9]+", "-", f"{shot_no[0]:03d} end {page}").strip("-")
+                        keep_look(name_, end)
+                        print(f"(rows of {page} not walked: its last look kept as shots/{name_}.xml)", flush=True)
                     break
                 scroll_to_top()
                 scrolls = deferred = tapped = 0
@@ -1281,7 +1342,7 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             else:
                 swipe(False)
                 time.sleep(0.8)
-            time.sleep(1.5)
+            settle_list()
             scrolls = deferred = 0
             continue
         if signature(after) == before:

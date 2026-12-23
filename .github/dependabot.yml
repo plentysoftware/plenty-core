@@ -1,0 +1,11 @@
+# The actions Plenty Core's workflows and the app template use are pinned to commit ids (tools/pins.sh); Dependabot
+# offers the newer ones once a month, as pull requests to check and merge (Plenty Core 0.34.2, plan 5.3). Apps take
+# the new pins with each Core release.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - "/"
+      - "/templates/app"
+    schedule:
+      interval: monthly

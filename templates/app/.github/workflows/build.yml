@@ -1,0 +1,15 @@
+name: Build
+# Plenty Core's shared Build (app-build.yml): the engine's and the app's format, clippy and tests, cargo deny
+# (advisories and licences), every action pinned (tools/pins.sh), the app lint, the Android library and the debug APKs,
+# whose permissions are held to android/permissions.txt with Android's backup and transfer off.
+# Pin it to the same Plenty Core commit as the plenty-core submodule (the build fails if the two differ).
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    uses: plentysoftware/plenty-core/.github/workflows/app-build.yml@0000000000000000000000000000000000000000 # the app's plenty-core commit
+    with:
+      artifact: plenty-example-debug

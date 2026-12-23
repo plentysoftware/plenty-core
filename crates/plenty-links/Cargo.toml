@@ -13,7 +13,7 @@ scraper = { version = "0.29", default-features = false }
 ego-tree = "0.11"
 libreadability = "0.3"
 ammonia = "4"
-quick-xml = "0.38"
+quick-xml = "0.41"
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [lints]

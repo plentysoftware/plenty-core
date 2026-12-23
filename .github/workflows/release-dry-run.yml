@@ -1,0 +1,31 @@
+name: Release dry run
+# The shared release (app-release.yml) on the sample, signed with a key made in the job and thrown away, publishing
+# nothing (Plenty Core 0.34.2, plan 5.3): proves the three jobs run as written, the sign job with nothing but the
+# runner's Android SDK, before an app releases on them. The sample's APK carries no Rust library here (its shape is
+# what's checked, not the app; Screens builds and walks the real one). By hand, and on a change to the release.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/app-release.yml"
+      - ".github/workflows/release-dry-run.yml"
+      - "tools/release_check.py"
+# the shared workflow's publish job may write releases, so a caller grants it (a called job can't have more than its
+# caller); a dry run writes nothing
+permissions:
+  contents: write
+jobs:
+  release:
+    uses: ./.github/workflows/app-release.yml
+    with:
+      app-name: Plenty Core sample
+      apk-name: plenty-sample
+      core: .
+      submodules: ''
+      rust-workspaces: samples/plenty-sample -> target
+      build-lib: echo "The dry run's APK carries no Rust library, as only the release's jobs are checked"
+      build-apk: gradle -q -p samples/android-sample :app:assembleRelease
+      apks: samples/android-sample/app/build/outputs/apk/release/*.apk
+      gradle-version: "9.8.2"
+      dry-run: true

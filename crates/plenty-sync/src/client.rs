@@ -756,7 +756,12 @@ impl Client {
                 sealed = if plain.is_empty() {
                     Vec::new()
                 } else {
-                    boxv1::seal(&b.keys.request, plain)
+                    boxv1::seal(&b.keys.request, plain).map_err(|_| {
+                        Attempt::Answer(SyncError::new(
+                            "box",
+                            "This phone couldn't lock the request, so it wasn't sent. Try again.",
+                        ))
+                    })?
                 };
                 if !sealed.is_empty() {
                     headers.push(("Content-Type", "application/octet-stream".to_string()));

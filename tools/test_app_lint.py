@@ -58,6 +58,11 @@ class AppLint(unittest.TestCase):
             make(t, {"target/x/settings.svg": "", "plenty-core/samples/settings.svg": "", "android/build/gear.png": ""})
             self.assertEqual(lint.findings(t), [])
 
+    def test_screenshots_in_docs_are_not_looked_at(self):
+        with tempfile.TemporaryDirectory() as t:
+            make(t, {"docs/screenshots/settings.png": "", "docs/settings-page.svg": ""})
+            self.assertEqual(lint.findings(t), [])
+
 
 if __name__ == "__main__":
     unittest.main()

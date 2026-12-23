@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The lines Plenty Core's template asks of an app's android/app/src/main/AndroidManifest.xml (Plenty Core 0.34.2).
+     Not a manifest of its own: copy what applies. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Backup and device transfer: Plenty Core's shell sets allowBackup="false", fullBackupContent="false" and
+         dataExtractionRules="@xml/plenty_data_extraction" on <application>. Leave them out of the app's own
+         <application> (or set exactly the same values: a different one stops the build). -->
+
+    <!-- An app that doesn't sync (family.toml syncs = false) and doesn't work in the background: WorkManager's four
+         (it comes with the shell) -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+
+    <!-- An app that never scans a code or takes a photo: the shell's camera -->
+    <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
+
+    <!-- Each line taken out here comes out of android/permissions.txt too. -->
+</manifest>

@@ -7,7 +7,7 @@
 //! ```
 //! use plenty_crypto::{atrest, keys::Key};
 //! let k = Key::from_slice(&[7; 32]).unwrap();
-//! let blob = atrest::seal(&k, b"milk", "notes/n1");
+//! let blob = atrest::seal(&k, b"milk", "notes/n1").unwrap();
 //! assert_eq!(atrest::open(&k, &blob, "notes/n1").unwrap(), b"milk");
 //! assert!(atrest::open(&k, &blob, "notes/n2").is_err());
 //! ```
@@ -40,14 +40,15 @@ pub fn seal_with_iv(
     Ok(out)
 }
 
-/// Seals with a new random IV, tied to `label`.
+/// Seals with a new random IV, tied to `label`. A seal that fails is an error, never empty bytes (Plenty Core 0.34.2).
 ///
 /// ```
 /// let k = plenty_crypto::keys::Key::from_slice(&[1; 32]).unwrap();
-/// assert_ne!(plenty_crypto::atrest::seal(&k, b"x", "log"), plenty_crypto::atrest::seal(&k, b"x", "log"));
+/// let (a, b) = (plenty_crypto::atrest::seal(&k, b"x", "log"), plenty_crypto::atrest::seal(&k, b"x", "log"));
+/// assert_ne!(a.unwrap(), b.unwrap());
 /// ```
-pub fn seal(key: &Key, plain: &[u8], label: &str) -> Vec<u8> {
-    seal_with_iv(key, &random_bytes(12), plain, label).unwrap_or_default()
+pub fn seal(key: &Key, plain: &[u8], label: &str) -> Result<Vec<u8>, CryptoError> {
+    seal_with_iv(key, &random_bytes(12), plain, label)
 }
 
 /// Opens `iv | tag | ciphertext` sealed under `label`. Anything changed, cut short, under another label or another
@@ -67,14 +68,15 @@ pub fn open(key: &Key, blob: &[u8], label: &str) -> Result<Vec<u8>, CryptoError>
     gcm_open(key, iv, &joined, label.as_bytes())
 }
 
-/// Seals text for a column: `"s1:" + base64url(blob)`.
+/// Seals text for a column: `"s1:" + base64url(blob)`. A seal that fails is an error, never a bare `"s1:"`.
 ///
 /// ```
 /// let k = plenty_crypto::keys::Key::from_slice(&[1; 32]).unwrap();
-/// assert!(plenty_crypto::atrest::seal_text(&k, "Alice", "person-name").starts_with("s1:"));
+/// assert!(plenty_crypto::atrest::seal_text(&k, "Alice", "person-name").unwrap().starts_with("s1:"));
 /// ```
-pub fn seal_text(key: &Key, text: &str, label: &str) -> String {
-    format!("{SEALED_TEXT}{}", b64u(&seal(key, text.as_bytes(), label)))
+pub fn seal_text(key: &Key, text: &str, label: &str) -> Result<String, CryptoError> {
+    let blob = seal(key, text.as_bytes(), label)?;
+    Ok(format!("{SEALED_TEXT}{}", b64u(&blob)))
 }
 
 /// Reads a text column as the server does: sealed text is opened; anything without `"s1:"` is read as it is (a
@@ -161,7 +163,7 @@ mod tests {
     fn another_key_or_a_changed_blob_never_opens() {
         let k = Key::from_slice(&[3; 32]).unwrap();
         let other = Key::from_slice(&[4; 32]).unwrap();
-        let mut blob = seal(&k, b"secret", "log");
+        let mut blob = seal(&k, b"secret", "log").unwrap();
         assert!(open(&other, &blob, "log").is_err());
         if let Some(b) = blob.last_mut() {
             *b ^= 1;
@@ -173,12 +175,26 @@ mod tests {
     #[test]
     fn text_round_trips() {
         let k = Key::from_slice(&[5; 32]).unwrap();
-        let col = seal_text(&k, "Zoë 🌏", "person-name");
+        let col = seal_text(&k, "Zoë 🌏", "person-name").unwrap();
         assert_eq!(open_text(&k, &col, "person-name"), "Zoë 🌏");
         assert_eq!(
             open_text(&k, &col, "device-name"),
             col,
             "another label: given back as it is"
         );
+    }
+
+    #[test]
+    fn a_seal_that_fails_is_an_error() {
+        let k = Key::from_slice(&[6; 32]).unwrap();
+        // the failing path seal and seal_text share: an IV that isn't 12 bytes can't seal
+        assert_eq!(
+            seal_with_iv(&k, &[0; 11], b"x", "log"),
+            Err(CryptoError::BadEncoding)
+        );
+        assert!(!seal(&k, b"", "log").unwrap().is_empty());
+        let col = seal_text(&k, "", "person-name").unwrap();
+        assert_ne!(col, SEALED_TEXT, "never a bare s1:");
+        assert_eq!(open_text(&k, &col, "person-name"), "");
     }
 }

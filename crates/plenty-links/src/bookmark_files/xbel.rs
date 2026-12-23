@@ -2,7 +2,7 @@
 //! modified>` with `<title>` and `<desc>` (the note), and `<separator/>`. Dates are ISO 8601.
 
 use quick_xml::events::{BytesStart, Event};
-use quick_xml::Reader;
+use quick_xml::{Reader, XmlVersion};
 
 use super::{escape, exportable, Folder, Item, Link, MAX_DEPTH, MAX_ITEMS, NOTE_MAX};
 
@@ -87,7 +87,9 @@ pub fn ms_iso(ms: i64) -> String {
 fn attr(e: &BytesStart, name: &str) -> Option<String> {
     e.attributes().flatten().find_map(|a| {
         if a.key.as_ref().eq_ignore_ascii_case(name.as_bytes()) {
-            a.unescape_value().ok().map(|v| v.into_owned())
+            a.normalized_value(XmlVersion::Implicit1_0)
+                .ok()
+                .map(|v| v.into_owned())
         } else {
             None
         }

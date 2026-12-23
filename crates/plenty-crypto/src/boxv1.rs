@@ -10,7 +10,7 @@
 //! let server = keys::new_secret();
 //! let server_spki = keys::spki(&server.public_key());
 //! let phone = boxv1::PhoneBox::new(&server_spki).unwrap();
-//! let sent = boxv1::seal(&phone.keys.request, b"{}");
+//! let sent = boxv1::seal(&phone.keys.request, b"{}").unwrap();
 //! let phone_key = boxv1::parse_box_header(Some(&phone.header)).unwrap().unwrap();
 //! let at_server = boxv1::server_keys(&server, &server_spki, &phone_key).unwrap();
 //! assert_eq!(boxv1::open(&at_server.request, &sent).unwrap(), b"{}");
@@ -154,14 +154,15 @@ pub fn seal_with_iv(key: &Key, iv: &[u8], plain: &[u8]) -> Result<Vec<u8>, Crypt
     Ok(out)
 }
 
-/// Seals a body with a new random IV.
+/// Seals a body with a new random IV. A seal that fails is an error, never empty bytes (Plenty Core 0.34.2).
 ///
 /// ```
 /// let k = plenty_crypto::keys::Key::from_slice(&[1; 32]).unwrap();
-/// assert_ne!(plenty_crypto::boxv1::seal(&k, b"x"), plenty_crypto::boxv1::seal(&k, b"x"));
+/// let (a, b) = (plenty_crypto::boxv1::seal(&k, b"x"), plenty_crypto::boxv1::seal(&k, b"x"));
+/// assert_ne!(a.unwrap(), b.unwrap());
 /// ```
-pub fn seal(key: &Key, plain: &[u8]) -> Vec<u8> {
-    seal_with_iv(key, &random_bytes(12), plain).unwrap_or_default()
+pub fn seal(key: &Key, plain: &[u8]) -> Result<Vec<u8>, CryptoError> {
+    seal_with_iv(key, &random_bytes(12), plain)
 }
 
 /// Opens `iv | tag | ciphertext`. Anything changed, cut short or not for this key doesn't open.
@@ -273,5 +274,18 @@ mod tests {
     #[test]
     fn the_kotlin_shared_codes_box_vectors() {
         check_file(Writer::Kotlin);
+    }
+
+    #[test]
+    fn a_seal_that_fails_is_an_error() {
+        let k = Key::from_slice(&[2; 32]).unwrap();
+        // the failing path seal shares: an IV that isn't 12 bytes can't seal
+        assert_eq!(
+            seal_with_iv(&k, &[0; 13], b"x"),
+            Err(CryptoError::BadEncoding)
+        );
+        let sealed = seal(&k, b"").unwrap();
+        assert_eq!(sealed.len(), 28, "an empty body still has its IV and tag");
+        assert_eq!(open(&k, &sealed).unwrap(), b"");
     }
 }
