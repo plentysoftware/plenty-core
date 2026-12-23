@@ -14,7 +14,7 @@
 set -euo pipefail
 REV=a7e339888d0b4067f283789df3dc60b3f446e124
 # what's in the folder: the source and Plenty's patches (a folder from before a patch is made again)
-MARK="$REV gl-context-warm"
+MARK="$REV gl-context-warm swipe-no-delay"
 SHA=db4cfb48af49db3b717be18ac5c778db4ca66bc21262413992828c5fe4abf79b
 here="$(cd "$(dirname "$0")/.." && pwd)"
 top="$(git -C "$here" rev-parse --show-superproject-working-tree 2>/dev/null || true)"
@@ -34,6 +34,7 @@ mkdir -p "$tmp/slint"
 tar -xzf "$tmp/slint.tgz" -C "$tmp/slint" --strip-components=1
 "$here/tools/slint-private-keyboard.sh" "$tmp/slint"
 (cd "$tmp/slint" && git apply -p1 "$here/vendor/slint-gl-context-warm.patch")
+(cd "$tmp/slint" && git apply -p1 "$here/vendor/slint-swipe-no-delay.patch")
 echo "$MARK" > "$tmp/slint/.plenty-slint"
 rm -rf "$dest"
 mkdir -p "$(dirname "$dest")"
