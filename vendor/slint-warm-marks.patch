@@ -26,8 +26,8 @@
 +        crate::plenty_mark("from warm: current");
          // Skia's idea of the GL state is from the other thread's surfaceless context
          gr_context.reset(None);
-         // SAFETY: the context is current on this thread
-@@ -399,6 +402,7 @@
+         // an EGL window surface draws to framebuffer 0 (asking GL would load every GL function again through glow,
+@@ -388,6 +391,7 @@
          let h: i32 = height.get().try_into().map_err(|e| format!("Window too tall: {e}"))?;
          let surface =
              Self::create_internal_surface(fb_info, &context, &mut gr_context, w, h)?.into();
@@ -35,7 +35,7 @@
          Ok(Self {
              fb_info,
              surface,
-@@ -663,6 +667,7 @@
+@@ -652,6 +656,7 @@
      }
  
      fn make() -> Option<Warm> {
@@ -43,7 +43,7 @@
          let raw = raw_window_handle::RawDisplayHandle::Android(
              raw_window_handle::AndroidDisplayHandle::new(),
          );
-@@ -671,6 +676,7 @@
+@@ -660,6 +665,7 @@
              glutin::display::Display::new(raw, glutin::display::DisplayApiPreference::Egl)
          }
          .ok()?;
@@ -51,7 +51,7 @@
          let template = glutin::config::ConfigTemplateBuilder::new().build();
          // SAFETY: as in init_glutin, the same template and the same choice of config
          let config = unsafe { display.find_configs(template) }.ok()?.reduce(|accum, config| {
-@@ -697,6 +703,7 @@
+@@ -686,6 +692,7 @@
          .ok()?;
          let glutin::context::NotCurrentContext::Egl(egl) = not_current;
          let current = egl.make_current_surfaceless().ok()?;
@@ -59,7 +59,7 @@
          // SAFETY: the context is current on this thread
          let gl = unsafe {
              glow::Context::from_loader_function_cstr(|name| display.get_proc_address(name) as *const _)
-@@ -709,6 +716,7 @@
+@@ -698,6 +705,7 @@
              options.internal_multisample_count = 0;
          }
          let mut gr_context = skia_safe::gpu::direct_contexts::make_gl(interface, Some(&options))?;
@@ -67,7 +67,7 @@
          // everything Skia set up is done before the context leaves this thread
          gr_context.flush_and_submit();
          let gr_context = match gr_context.wrap_send() {
-@@ -725,6 +733,7 @@
+@@ -714,6 +722,7 @@
                  return None;
              }
          };

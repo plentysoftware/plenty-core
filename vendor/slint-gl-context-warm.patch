@@ -18,7 +18,7 @@
          let display_handle = display_handle
              .display_handle()
              .map_err(|e| format!("error obtaining display handle for skia opengl renderer: {e}"))?;
-@@ -318,6 +329,81 @@
+@@ -318,6 +329,70 @@
              surface,
              gr_context: RefCell::new(gr_context),
              glutin_context: GlutinContext::new(current_glutin_context),
@@ -70,23 +70,12 @@
 +        };
 +        // Skia's idea of the GL state is from the other thread's surfaceless context
 +        gr_context.reset(None);
-+        // SAFETY: the context is current on this thread
-+        let gl = unsafe {
-+            glow::Context::from_loader_function_cstr(|name| {
-+                context.display().get_proc_address(name) as *const _
-+            })
-+        };
-+        let fb_info = {
-+            use glow::HasContext;
-+            let fboid = unsafe { gl.get_parameter_i32(glow::FRAMEBUFFER_BINDING) };
-+            skia_safe::gpu::gl::FramebufferInfo {
-+                fboid: fboid.try_into().map_err(|_| {
-+                    "Skia Renderer: Internal error, framebuffer binding returned signed id"
-+                        .to_string()
-+                })?,
-+                format: skia_safe::gpu::gl::Format::RGBA8.into(),
-+                ..Default::default()
-+            }
++        // an EGL window surface draws to framebuffer 0 (asking GL would load every GL function again through glow,
++        // about 60 ms on a Pixel 3a, as long as the warm-up saved)
++        let fb_info = skia_safe::gpu::gl::FramebufferInfo {
++            fboid: 0,
++            format: skia_safe::gpu::gl::Format::RGBA8.into(),
++            ..Default::default()
 +        };
 +        let w: i32 = width.get().try_into().map_err(|e| format!("Window too wide: {e}"))?;
 +        let h: i32 = height.get().try_into().map_err(|e| format!("Window too tall: {e}"))?;
@@ -100,7 +89,7 @@
              glutin_surface,
          })
      }
-@@ -545,6 +631,104 @@
+@@ -545,6 +620,104 @@
      }
  }
  
