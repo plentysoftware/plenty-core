@@ -367,6 +367,42 @@ def on_screen(root, n):
     return True
 
 
+def under_header(root, n):
+    """Whether `n`'s middle is under the page's own header, which its list scrolls under (sideways Weather: the rows
+    slide up under the place, the temperature and the place dots; Slint marks no list as scrollable, so the list's box
+    isn't known). Drawn before the list, the header comes first, and a tap on a row's middle under it lands on the
+    header: on the dot for the place already showing, "did nothing twice" (Screens 51360360429). Over the row: a button
+    inside the row's box that isn't part of it, or, over a row as wide as a list's, words as wide as the row that begin
+    above it (only a header's are: a panel's small chips over the page's words are walked, Screens 51386997893)."""
+    b = bounds(n)
+    whole = extent(root)
+    if not b or not whole:
+        return False
+    x, y = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+    parent = {c: p for p in root.iter("node") for c in p}
+    mine = set(n.iter("node"))
+    up = parent.get(n)
+    while up is not None:
+        mine.add(up)
+        up = parent.get(up)
+    wide = (b[2] - b[0]) >= 0.7 * (whole[2] - whole[0])
+    for m in nodes(root):
+        if m is n:
+            return False
+        if m in mine:
+            continue
+        o = bounds(m)
+        if not o or not (o[0] <= x < o[2] and o[1] <= y < o[3]):
+            continue
+        tappable = m.get("clickable") == "true" or (m.get("class") or "") in TAPPABLE
+        if tappable and b[0] <= o[0] and b[1] <= o[1] and o[2] <= b[2] and o[3] <= b[3] and o != b:
+            return True
+        if (not tappable and wide and label(m) and len(list(m.iter("node"))) == 1 and o[1] < b[1]
+                and (o[2] - o[0]) >= 0.9 * (b[2] - b[0])):
+            return True
+    return False
+
+
 def covered(root, n):
     """Whether something drawn later (the bottom bar's tabs, a floating button) sits over the middle of `n`, where a
     tap lands. A row scrolled partly out of its list still reports its whole box (Slint's boxes aren't cut to the
@@ -377,6 +413,8 @@ def covered(root, n):
         return False
     if not on_screen(root, n):
         # cut off by the list or the screen's edge: as good as covered, it waits for a scroll (plan 4.2)
+        return True
+    if under_header(root, n):
         return True
     x, y = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
     parent = {c: p for p in root.iter("node") for c in p}
@@ -409,19 +447,6 @@ def covered(root, n):
             if o and o[0] <= x < o[2] and o[1] <= y < o[3]:
                 return True
         if not later:
-            # a page's own header that the list scrolls under (sideways Weather: the list's rows slide up under the
-            # place, the temperature and the place dots; Slint marks no list as scrollable, so its box isn't known).
-            # Drawn before the list, the header comes first, and a row's middle under it lands on the header: on the
-            # dot for the place already showing, "did nothing twice" (Screens 51360360429). Counted as over the row:
-            # a button or switch inside the row's box that isn't part of the row, or words that begin above the row
-            o = bounds(m)
-            if not o or not (o[0] <= x < o[2] and o[1] <= y < o[3]):
-                continue
-            tappable = m.get("clickable") == "true" or (m.get("class") or "") in TAPPABLE
-            if tappable and b[0] <= o[0] and b[1] <= o[1] and o[2] <= b[2] and o[3] <= b[3] and o != b:
-                return True
-            if not tappable and label(m) and not any(True for _ in m.iter("node") if _ is not m) and o[1] < b[1]:
-                return True
             continue
         if m.get("clickable") != "true" and (m.get("class") or "") not in TAPPABLE:
             continue
@@ -1197,10 +1222,9 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                     end = dump()
                     # rows left under the page's own header at its end (sideways Weather's Through Do Not Disturb and
                     # Add the widget, under the place dots: the walk only scrolls down, so they never came out)
-                    mid_y = (whole[1] + whole[3]) // 2
                     under_top = [nm for nm, m in tappables(end)
-                                 if (page, nm) not in done and nm not in bar and not skipped(nm) and covered(end, m)
-                                 and on_screen(end, m) and (bounds(m)[1] + bounds(m)[3]) // 2 < mid_y]
+                                 if (page, nm) not in done and nm not in bar and not skipped(nm)
+                                 and on_screen(end, m) and under_header(end, m)]
                     if under_top and pulled < 2:
                         pulled += 1
                         note(f"({', '.join(under_top[:3])} under the page's header at its end: the list pulled down)")
@@ -1488,6 +1512,11 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                 else:
                     note(f"{name}: opened a dialog")
                     back()
+                    # a dialog whose box takes the focus brings the keyboard up a moment later, and that Back only
+                    # closed it: the dialog stayed, and the page's rows under it were tapped (the backup password's
+                    # dialog on the tablet: Back up now "did nothing twice", Screens 51386997893)
+                    if in_front() and set(dict(tappables(dump()))) & new:
+                        back()
             else:
                 note(f"{name}: changed the page")
         if in_front() and keyboard_up():

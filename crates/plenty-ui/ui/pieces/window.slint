@@ -60,6 +60,10 @@ export component PlentyWindow inherits Window {
     // the keyboard's Search key closes the keyboard; the window keeps the focus so Back still arrives
     property <int> search-closes: PlentySearchFocus.closes;
     changed search-closes => { keys.focus(); }
+    // the dialog Rust opened, closed: its password box had the focus, so the window takes it back, or Back would close
+    // the app (the sample's Backups after the backup password, Screens 51386997893, Plenty Core 0.34.3)
+    property <bool> ask-open: PlentyAskHost.open;
+    changed ask-open => { if (!self.ask-open) { keys.focus(); } }
     keys := FocusScope {
         key-pressed(event) => {
             // Back first closes the dialog Rust opened, then the menu (both over everything, outside the app's depth)
