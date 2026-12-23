@@ -500,7 +500,8 @@ jobs:
             cp "$3" "pub/$1/build.log"; [ -f "$4" ] && cp "$4" "pub/$1/report.md"
             # the pictures are the run's downloads now, not commits (Plenty Core 0.34.0 plan 4.4)
             printf '# Pictures\n\nIn the run'"'"'s downloads (14 days): %s\n' "$RUN_URL" > "pub/$1/shots/README.md"
-            bash plenty-apps/tools/publish_ci_result.sh "$1" "$2" "pub/$1/build.log" "pub/$1/report.md" "pub/$1/shots"
+            # Core's own report script (Plenty Core 0.34.3, plan D.10): pictures left out, stale folders tidied
+            bash "$CORE/tools/ci-result.sh" "$1" "$2" "pub/$1/build.log" "pub/$1/report.md" "pub/$1/shots"
           }
           if [ "$PREP" != success ]; then
             touch build.log

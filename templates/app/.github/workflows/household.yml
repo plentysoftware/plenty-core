@@ -102,4 +102,4 @@ jobs:
           [ -d out-reinstall/shots ] && for f in out-reinstall/shots/*; do cp "$f" "out/shots/reinstall-$(basename "$f")"; done
           [ -f server.log ] && { echo; echo '## Server log'; echo '```'; tail -50 server.log; echo '```'; } >> report.md
           kind='${{ github.ref_name == 'main' && 'household' || format('household-{0}', github.ref_name) }}'
-          bash plenty-apps/tools/publish_ci_result.sh "$kind" "${{ job.status }}" build.log report.md out/shots
+          bash plenty-core/tools/ci-result.sh "$kind" "${{ job.status }}" build.log report.md out/shots

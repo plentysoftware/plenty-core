@@ -313,6 +313,12 @@ mod tests {
         )
         .unwrap();
         assert_eq!(text(&none, "problem").as_deref(), Some("no-store"));
-        assert!(answer(Some(&shared), "status", &Bundle::new(), "org.plentysoftware.talk").is_none());
+        assert!(answer(
+            Some(&shared),
+            "status",
+            &Bundle::new(),
+            "org.plentysoftware.talk"
+        )
+        .is_none());
     }
 }

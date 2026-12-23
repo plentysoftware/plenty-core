@@ -21,13 +21,17 @@ Everything held for Talk and Plenty Connect. Additive: an app on 0.34.2 compiles
 - **Back's focus on every page change:** `PlentyWindow.page` (any words or number that change with the page). When it changes, the window takes the keys back unless a text box has the focus, so `take-back-focus()` isn't needed after a form saves back to its list.
 - **Maven Central's 429s:** every Gradle build in the shared Build, Screens and Release, the template's Household and Check's shell job goes through `tools/gradle-retry.sh`. It tries again after 60 s and then 120 s only when a download failed, with Gradle's own retries raised; any other failure stops at once (`tools/test_gradle_retry.sh` in Check). The shared Screens also installs the arm64 Rust target.
 - **Core's Screens keeps an arm64 sample** (plan D.12): the pass's `screens-apk` holds the phones' arm64 library beside the emulator's, for phone trials.
+- `HeaderCard.icon-own-colours`: with `has-icon`, the icon is an app's own icon, drawn 72px in its own colours with no tile behind it (Plenty Connect's app pages).
+- **The ci-results report is Core's** (plan D.10): `tools/ci-result.sh` replaces `plenty-apps`' `publish_ci_result.sh` in the shared Screens and the template's Household.
+  - Pictures are never committed (the run's downloads hold them).
+  - Each publish tidies away folders no workflow writes now, and those of branches that are gone (`--tidy`, `--dry-run`; tested in Check on a made-up tree).
 - `nearby_devices` in Talk's and Phone's first-use needs (Bluetooth device names in the sound chooser).
 
 **What an app changes** (none of it needed to compile):
 
 - Talk: TALK-05 through the family store (above).
 - Plenty Connect's server: `talk-extras` in its collections.
-- Plenty Connect's app: your own person page's Rename as a `SettingsPage` action.
+- Plenty Connect's app: your own person page's Rename as a `SettingsPage` action; app pages' HeaderCard with `icon-own-colours`; the icon cache keyed on `plenty_shell::family::app_version` (there since 0.34.1).
 - Any app: hand `folder_lock`, `backup_now` and the backup password switch to `answer_shared_row` and `toggled_shared` (its `.slint` exports `PlentyAskHost`), and bind `PlentyWindow.page`.
 
 ## 0.34.2 (December 2026)

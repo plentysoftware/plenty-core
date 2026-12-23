@@ -23,6 +23,8 @@ jobs:
       - run: python3 tools/test_apk_check.py
       # Gradle tried again only on a failed download, never on a real fault (tools/gradle-retry.sh)
       - run: bash tools/test_gradle_retry.sh
+      # the ci-results report's tidy (tools/ci-result.sh --tidy --dry-run), on a made-up ci-results tree
+      - run: bash tools/test_ci_result.sh
       - run: cargo fmt --all -- --check
       - name: The family list (crates/plenty-model/family.toml) and what's made from it agree
         if: ${{ !cancelled() }}
