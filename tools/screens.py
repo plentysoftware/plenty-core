@@ -1332,8 +1332,12 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
         switch = n.get("checkable") == "true"
         first_look[0] = None
         tap(n)
-        # what showed straight after the tap, before the screen settled: a message gone by the settled look counts
-        responded = toast_seen[0] or (first_look[0] is not None and signature(first_look[0]) != before)
+        # what showed straight after the tap, before the screen settled: new words (a message, "Copied") or a toast,
+        # gone by the settled look, count. Nothing else does: places, a highlight, the focus or a switch's mark alone
+        # would let a dead row that only flashes pass
+        new_words = sorted({label(m) for m in nodes(first_look[0]) if label(m)}
+                           - {label(m) for m in nodes(root) if label(m)}) if first_look[0] is not None else []
+        responded = toast_seen[0] or bool(new_words)
         tapped += 1
         scrolls = deferred = 0
         if not alive():
@@ -1442,8 +1446,9 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             # it answered with a message or a toast that went before the screen was still (Copy's 4-second "Copied":
             # sideways, Android shows no clipboard chip, and the settled look came 23 s after the tap; Connect 0.35.4's
             # About › App version, App 51456489703)
-            note(f"{name}: answered with {'a toast' if toast_seen[0] else 'a message'} that went before the screen "
-                 f"was still")
+            said = ", ".join(f"'{w}'" for w in new_words[:3]) or "a toast"
+            note(f"{name}: answered with {said}{' and a toast' if new_words and toast_seen[0] else ''}, gone before "
+                 f"the screen was still")
             continue
         if (switch and signature(after) == before and n.get("checked") == "true"
                 and (n.get("class") or "") not in ONOFF):
