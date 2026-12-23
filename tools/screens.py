@@ -1725,6 +1725,8 @@ def press_rows(mode, where):
     """D.7 (Plenty Core 0.34.4): the first row of each list on this screen held (its hold menu, if it has one) and,
     when the row has a ⋮ of its own, that ⋮ pressed; each closed again. A crash, or the app going away, is a problem.
     Rows the walk never taps (the skip list) are never held either. Once per list (by screen and the row's words)."""
+    if SHARD_K != 1:
+        return  # the tabs are the same in every shard: pressed in the first only
     root = dump()
     lists = [bounds(n) for n in nodes(root) if n.get("scrollable") == "true"]
     for box in [b for b in lists if b]:
@@ -1756,6 +1758,8 @@ def press_rows(mode, where):
 def keyboard_check(mode, where):
     """D.7's keyboard check (Standard §0b.7): each text box on this screen tapped; with the keyboard up, the box must
     still be in sight (not under the keyboard, not scrolled away). The keyboard is closed again after each."""
+    if SHARD_K != 1:
+        return  # the tabs are the same in every shard: pressed in the first only
     root = dump()
     boxes = [n for n in nodes(root) if "EditText" in (n.get("class") or "") and on_screen(root, n)]
     for n in boxes[:3]:
