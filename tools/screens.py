@@ -198,6 +198,10 @@ TAPPABLE = ("android.widget.Button", "android.widget.CheckBox", "android.widget.
 
 # looks at the screen (dump()) taken in the run, for the log's last line
 looks = [0]
+# the look taken when the screen settled (D.9), handed to the next dump() if nothing was done on the phone since
+kept_look = [None]
+# what changes the screen: any of these through adb shell drops the kept look
+ACTS = ("input ", "am ", "monkey ", "settings put", "wm ", "cmd ")
 
 
 def sh(*args, timeout=60):
@@ -208,6 +212,8 @@ def sh(*args, timeout=60):
 
 
 def shell(cmd, timeout=60):
+    if cmd.startswith(ACTS):
+        kept_look[0] = None
     return sh(ADB, "shell", cmd, timeout=timeout)
 
 
@@ -232,6 +238,38 @@ if not PKG:
 
 
 def dump():
+    if kept_look[0] is not None:
+        root, kept_look[0] = kept_look[0], None
+        return root
+    return fresh_dump()
+
+
+def settled_shape(root):
+    """What must stop changing before the screen counts as settled (D.9): the screen's turn, the app's size (the
+    keyboard coming up shrinks it), and each of the app's pieces with its words, tick and place (a list still
+    scrolling, a page still sliding in)."""
+    return ([root.get("rotation")]
+            + [(label(n), n.get("checked"), n.get("bounds")) for n in root.iter("node") if n.get("package") == PKG])
+
+
+def wait_still(least=0.4, most=4.0):
+    """After a tap, Back or a swipe: wait at least `least` seconds, then until two looks in a row agree (the turn,
+    the size, the keyboard and the lists all still), at most `most` seconds. The last look is kept for the next
+    dump(), so settling costs no extra look when the screen was already still (Plenty Core 0.34.4, plan D.9; the
+    fixed waits it replaces were too short on a slow emulator and too long on a quick one)."""
+    time.sleep(least)
+    until = time.monotonic() + most
+    before = fresh_dump()
+    while True:
+        now = fresh_dump()
+        if settled_shape(now) == settled_shape(before) or time.monotonic() > until:
+            kept_look[0] = now
+            return now
+        before = now
+        time.sleep(0.25)
+
+
+def fresh_dump():
     looks[0] += 1
     # one adb call: uiautomator writes the tree straight to adb ("UI hierchary dumped to: /dev/tty" after it)
     out = sh(ADB, "exec-out", "uiautomator", "dump", "/dev/tty")
@@ -482,7 +520,7 @@ def android_window_over(root):
 def tap(n):
     b = bounds(n)
     shell(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
-    time.sleep(1.2)
+    wait_still()
 
 
 # Back from a form the walk changed asks before leaving (the Standard's "Save your changes?": Save · Don't save, or
@@ -504,8 +542,7 @@ def back():
     root = dump()
     had, was = set(dict(tappables(root))), title(root)
     shell("input keyevent KEYCODE_BACK")
-    time.sleep(1)
-    root = dump()
+    root = wait_still()
     here = dict(tappables(root))
     # only a question that came up over the same page, never a button of the page Back went to
     go = None
@@ -868,14 +905,14 @@ def scroll_to_top():
     for _ in range(40):
         before = signature(dump())
         swipe(False)
-        time.sleep(0.6)
+        wait_still(least=0.3)
         if signature(dump()) == before:
             return
 
 
 def scroll():
     swipe(True)
-    time.sleep(0.8)
+    wait_still(least=0.3)
 
 
 def scroll_from_higher():
