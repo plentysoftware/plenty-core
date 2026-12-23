@@ -865,12 +865,18 @@ def swipe(up):
 def scroll_to_top():
     # as far up as the page goes (a swipe that changes nothing ends it): 8 swipes were short of the top of the
     # sample's long Settings at large text
+    # A swipe from the screen's middle that moves nothing may have begun on a tall top bar: then one inside the
+    # list's own box before the top counts as reached (sideways Weather's top bar reaches below the middle, so every
+    # sweep from the top stayed where the list was, and Open Alerts, scrolled out by a retry, was never walked: four
+    # runs, Screens 51222639234)
     for _ in range(40):
         before = signature(dump())
         swipe(False)
         time.sleep(0.6)
         if signature(dump()) == before:
-            return
+            scroll_from_higher(up=False)
+            if signature(dump()) == before:
+                return
 
 
 def scroll():
@@ -891,7 +897,7 @@ def settle_list(most=8):
         was = now
 
 
-def scroll_from_higher():
+def scroll_from_higher(up=True):
     """A scroll inside the page's list, for when one from 70% down the screen moved nothing: that can start on a card
     or bar fixed over the page's lower part (sideways Voice Recorder's player and tabs cover all but the top third,
     Screens 50995218233). Only inside the list's own box: a swipe from 45% to 15% of the screen ended on the top
@@ -907,7 +913,8 @@ def scroll_from_higher():
     x0, y0, x1, y1 = max(lists, key=lambda b: (b[3] - b[1]) * (b[2] - b[0]))
     if y1 - y0 < 120:
         return
-    shell(f"input swipe {(x0 + x1) // 2} {y0 + (y1 - y0) * 3 // 4} {(x0 + x1) // 2} {y0 + (y1 - y0) // 8} 250")
+    a, b = (y0 + (y1 - y0) * 3 // 4, y0 + (y1 - y0) // 8) if up else (y0 + (y1 - y0) // 8, y0 + (y1 - y0) * 7 // 8)
+    shell(f"input swipe {(x0 + x1) // 2} {a} {(x0 + x1) // 2} {b} 250")
     time.sleep(0.8)
 
 
