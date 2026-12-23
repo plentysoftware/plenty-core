@@ -1,7 +1,7 @@
 // Every app's window (moved here from theme.slint in Plenty Core 0.34.0, so it can draw the menu Rust opens over
 // everything; plenty.slint re-exports it as before).
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
-import { PlentyTheme, PlentySearchFocus, PlentyMenuHost, PlentyBack } from "theme.slint";
+import { PlentyTheme, PlentySearchFocus, PlentyMenuHost } from "theme.slint";
 import { Menu } from "menus.slint";
 
 // Every app's window: the page colour, with the status bar's icons kept light over the app-coloured top bar (the
@@ -56,9 +56,6 @@ export component PlentyWindow inherits Window {
     // box that had the focus is gone, and Back would close the app (Budget's Pixel check, 15 Dec 2026)
     public function take-back-focus() { keys.focus(); PlentySearchFocus.on = false; }
     // the keyboard's Search key closes the keyboard; the window keeps the focus so Back still arrives
-    // a top bar's back arrow changed the page: the same, so the next Back still arrives
-    property <int> back-taken: PlentyBack.taken;
-    changed back-taken => { root.take-back-focus(); }
     property <int> search-closes: PlentySearchFocus.closes;
     changed search-closes => { keys.focus(); }
     keys := FocusScope {
@@ -70,10 +67,6 @@ export component PlentyWindow inherits Window {
             }
             if ((event.text == Key.Back || event.text == Key.Escape) && root.depth > 0) {
                 root.go-back();
-                // the window keeps the keys whatever Back closed: a page that went with the focus (a text box on a
-                // pieces page whose Back leaves the depth unchanged) left the next Back nowhere to go, and it closed
-                // the app (Two columns on the tablet, Screens 50995218233; Talk's Back bug). Every app gets this (Plenty Core 0.34.2)
-                root.take-back-focus();
                 return accept;
             }
             return reject;
