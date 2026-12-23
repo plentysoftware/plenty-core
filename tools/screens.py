@@ -601,7 +601,21 @@ def problem_picture():
     f = f"{shot_no[0]:03d}.png"
     with open(os.path.join(SHOTS, f), "wb") as fh:
         fh.write(png)
+    keep_look(f[:-4])
     return f
+
+
+def keep_look(name, root=None):
+    """The look at the screen (Android's tree of what's on it) kept beside the pictures as `name`.xml, so a fault the
+    picture can't explain can be read from what the walk saw; on the emulator only (a real phone's tree holds the
+    person's own things)."""
+    if PHONE:
+        return
+    try:
+        with open(os.path.join(SHOTS, f"{name}.xml"), "wb") as fh:
+            fh.write(ET.tostring(root if root is not None else dump()))
+    except OSError:
+        pass
 
 
 def write_report():
@@ -884,14 +898,20 @@ def scroll():
     time.sleep(0.8)
 
 
+def layout(root):
+    """The words on screen and where each is: a list still gliding shows the same words in new places, which
+    signature() can't tell from a still one."""
+    return [(label(n), n.get("bounds")) for n in nodes(root) if label(n)]
+
+
 def settle_list(most=8):
-    """Until the screen stops moving (two looks alike, 0.7 s apart), at most `most` tries: a tap on a list still
-    moving only stops it (sideways Backups "did nothing twice" at a shard's start, Screens 51055714902 and
-    51179027717)."""
-    was = signature(dump())
+    """Until the screen stops moving (two looks alike, words and places, 0.7 s apart), at most `most` tries: a tap on
+    a list still gliding only stops it (sideways Backups "did nothing twice" at a shard's start, Screens 51055714902,
+    51179027717 and 51239919205: by words alone the gliding list looked still)."""
+    was = layout(dump())
     for _ in range(most):
         time.sleep(0.7)
-        now = signature(dump())
+        now = layout(dump())
         if now == was:
             return
         was = now
@@ -914,8 +934,17 @@ def scroll_from_higher(up=True):
     if y1 - y0 < 120:
         return
     a, b = (y0 + (y1 - y0) * 3 // 4, y0 + (y1 - y0) // 8) if up else (y0 + (y1 - y0) // 8, y0 + (y1 - y0) * 7 // 8)
+    was = layout(root)
     shell(f"input swipe {(x0 + x1) // 2} {a} {(x0 + x1) // 2} {b} 250")
     time.sleep(0.8)
+    if layout(dump()) == was:
+        # the list's middle can be all one piece that keeps a drag to itself (sideways Weather: the square radar
+        # picture, taller than the list, and the chart that swipes sideways; every swipe there moved nothing, so the
+        # page ended early and never came back to its top, Open Alerts never walked, Screens 51104722719 to
+        # 51239919205): once more at the list's own edge, its margin beside the cards
+        x = x0 + max(6, (x1 - x0) // 80)
+        shell(f"input swipe {x} {a} {x} {b} 250")
+        time.sleep(0.8)
 
 
 def reopen(parent, name, page):
@@ -1153,6 +1182,14 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                         print(f"held back: {mode}: {' › '.join(path + [nm])}: {why}", flush=True)
                     if again:
                         continue
+                    # rows seen on this page and still not walked: the page's last look kept beside the pictures, to
+                    # read why (Weather's Open Alerts, four sideways runs)
+                    here = f"{mode}: {' › '.join(path)} › "
+                    if any(w is None and ln.startswith(here) and " › " not in ln[len(here):] and ln not in rows_walked
+                           for ln, w in rows_seen.items()):
+                        name_ = re.sub(r"[^A-Za-z0-9]+", "-", f"{shot_no[0]:03d} end {page}").strip("-")
+                        keep_look(name_, end)
+                        print(f"(rows of {page} not walked: its last look kept as shots/{name_}.xml)", flush=True)
                     break
                 scroll_to_top()
                 scrolls = deferred = tapped = 0
