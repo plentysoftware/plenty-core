@@ -541,6 +541,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                 w.set_message(format!("Sends {kind}: {}", if on { "on" } else { "off" }).into());
             }
             if let Some(Row::Toggle { key, .. }) = row.as_ref().map(Row::base) {
+                // the backup password: Core asks for it (Plenty Core 0.34.3), and the page is drawn again when done
+                if toggled_shared(&w, key, on, sample_rows(), sample_said) {
+                    return;
+                }
                 // the self-test's stuck switch keeps its off, drawn again as it was
                 if !(cfg!(feature = "selftest") && *key == "selftest_stuck") {
                     st.borrow_mut().set(key, &Value::Bool(on));

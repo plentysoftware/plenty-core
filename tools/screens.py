@@ -409,6 +409,19 @@ def covered(root, n):
             if o and o[0] <= x < o[2] and o[1] <= y < o[3]:
                 return True
         if not later:
+            # a page's own header that the list scrolls under (sideways Weather: the list's rows slide up under the
+            # place, the temperature and the place dots; Slint marks no list as scrollable, so its box isn't known).
+            # Drawn before the list, the header comes first, and a row's middle under it lands on the header: on the
+            # dot for the place already showing, "did nothing twice" (Screens 51360360429). Counted as over the row:
+            # a button or switch inside the row's box that isn't part of the row, or words that begin above the row
+            o = bounds(m)
+            if not o or not (o[0] <= x < o[2] and o[1] <= y < o[3]):
+                continue
+            tappable = m.get("clickable") == "true" or (m.get("class") or "") in TAPPABLE
+            if tappable and b[0] <= o[0] and b[1] <= o[1] and o[2] <= b[2] and o[3] <= b[3] and o != b:
+                return True
+            if not tappable and label(m) and not any(True for _ in m.iter("node") if _ is not m) and o[1] < b[1]:
+                return True
             continue
         if m.get("clickable") != "true" and (m.get("class") or "") not in TAPPABLE:
             continue
@@ -898,6 +911,18 @@ def scroll():
     time.sleep(0.8)
 
 
+def pull_down_a_little():
+    """The list down a fifth of the screen, slowly, from inside its lower part: a row the page's end left under the
+    page's own header (sideways Weather's place, temperature and place dots reach 61% down the screen) comes out from
+    under it. A swipe from the middle began on that header and moved nothing."""
+    if keyboard_up():
+        shell("input keyevent KEYCODE_BACK")
+        time.sleep(0.8)
+    w, h = screen()
+    shell(f"input swipe {w // 2} {int(h * 0.72)} {w // 2} {int(h * 0.92)} 600")
+    time.sleep(0.8)
+
+
 def layout(root):
     """The words on screen and where each is: a list still gliding shows the same words in new places, which
     signature() can't tell from a still one."""
@@ -1104,6 +1129,8 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
     brought_up = set()
     # rows in sight at the page's end that nothing holds back (why_not_tapped), taken once past covered()
     forced = set()
+    # rows the page's end left under the page's own header: the list pulled down a little for them, twice at most
+    pulled = 0
     settle_list()
     # (15 scrolls with no new row count as the page's end too, with its last passes: a page that never stops
     # changing, Weather's moving radar, ended at 15 without them, and Open Alerts under the navigation bar was never
@@ -1168,6 +1195,19 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                     # Weather's Open Alerts, in sight and never tapped three runs running, Screens 51104722719)
                     # A row nothing holds back is taken once more, past the covered check
                     end = dump()
+                    # rows left under the page's own header at its end (sideways Weather's Through Do Not Disturb and
+                    # Add the widget, under the place dots: the walk only scrolls down, so they never came out)
+                    mid_y = (whole[1] + whole[3]) // 2
+                    under_top = [nm for nm, m in tappables(end)
+                                 if (page, nm) not in done and nm not in bar and not skipped(nm) and covered(end, m)
+                                 and on_screen(end, m) and (bounds(m)[1] + bounds(m)[3]) // 2 < mid_y]
+                    if under_top and pulled < 2:
+                        pulled += 1
+                        note(f"({', '.join(under_top[:3])} under the page's header at its end: the list pulled down)")
+                        pull_down_a_little()
+                        settle_list()
+                        scrolls = deferred = 0
+                        continue
                     again = False
                     for nm, m in tappables(end):
                         if (page, nm) in done or nm in bar or skipped(nm):
