@@ -73,6 +73,8 @@ plenty_ui::menu_glue!(SampleWindow);
 plenty_ui::ask_glue!(SampleWindow);
 // Core's answers to the shared Settings rows (Plenty Core 0.34.3): `answer_shared_row`, `toggled_shared`
 plenty_ui::shared_rows_glue!(SampleWindow);
+// the start work that waits for the first frame (Plenty Core 0.34.4)
+plenty_ui::first_frame_glue!(SampleWindow);
 
 /// What the sample does for Core's shared Settings rows: a pretend folder lock and backup, kept while it runs.
 struct SampleRows;
@@ -681,6 +683,8 @@ fn android_main(app: slint::android::AndroidApp) {
         }
     }
     if let Ok(w) = SampleWindow::new() {
+        // the start work the first screen doesn't need waits for its first frame (Plenty Core 0.34.4)
+        wire_first_frame(&w);
         w.set_key_line(line.into());
         match (scheduled, ran) {
             (Err(e), _) => w.set_message(e.into()),
@@ -701,10 +705,13 @@ fn android_main(app: slint::android::AndroidApp) {
                 }
             }
         }
-        // the sample's shortcut, set from code as the Kotlin apps do
-        if let Ok(p) = plenty_shell::phone::Phone::from_app(&app_for_client) {
-            let _ = plenty_shell::widget::set_shortcuts(&p, &[("sample_gst", "GST", "", "gst")]);
-        }
+        // the sample's shortcut, set from code as the Kotlin apps do, once the first frame is drawn
+        let for_shortcut = app_for_client.clone();
+        plenty_ui::first_frame::after_first_frame(move || {
+            if let Ok(p) = plenty_shell::phone::Phone::from_app(&for_shortcut) {
+                let _ = plenty_shell::widget::set_shortcuts(&p, &[("sample_gst", "GST", "", "gst")]);
+            }
+        });
         run(&w, phone);
     }
 }

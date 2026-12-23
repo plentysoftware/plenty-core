@@ -51,6 +51,14 @@ pub fn start(app: &slint::android::AndroidApp) -> (Result<(), String>, Option<St
     let ran = phone
         .files()
         .and_then(|d| std::fs::read_to_string(d.join("background-ran")).ok());
+    // the checks the first screen doesn't need wait for its first frame (Plenty Core 0.34.4)
+    plenty_ui::first_frame::after_first_frame(move || start_checks(phone));
+    (schedule(phone, "sample-check", When::Once(5), false), ran)
+}
+
+/// The sample's start checks, once its first frame is drawn: the family door, the time zone, links out and in (only
+/// what was found goes in the log).
+fn start_checks(phone: &'static Phone) {
     // the family door: ask the second copy of the sample, if it's here (ids and counts only in the log)
     let other = "org.plentysoftware.sample.two";
     if let Some(b) = plenty_shell::family::ask(phone, other, "status", None, None) {
@@ -118,7 +126,6 @@ pub fn start(app: &slint::android::AndroidApp) -> (Result<(), String>, Option<St
         ask("content://com.android.externalstorage.documents/document/primary%3ADownload"),
         ask("file:///sdcard/Download/a.zip"),
     ));
-    (schedule(phone, "sample-check", When::Once(5), false), ran)
 }
 
 /// The sample's door: not joined, and says what it was asked (ids and counts only).
