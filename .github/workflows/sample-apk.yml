@@ -27,7 +27,10 @@ jobs:
         run: bash tools/slint.sh
       # timing lines in Slint's Android window ("slint-start" in logcat), for this build only: no app gets them
       - name: Slint's start timing lines
-        run: cd ../slint && git apply -p1 "$GITHUB_WORKSPACE/vendor/slint-start-times.patch"
+        run: |
+          cd ../slint
+          git apply -p1 "$GITHUB_WORKSPACE/vendor/slint-start-times.patch"
+          git apply -p1 "$GITHUB_WORKSPACE/vendor/slint-warm-marks.patch"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: sample-apk-${{ steps.rust.outputs.ndk }}
