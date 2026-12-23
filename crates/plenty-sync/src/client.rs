@@ -400,7 +400,9 @@ impl Client {
             self.ledger.remove(key).map_err(SyncError::store)?;
         }
         self.ledger.remove(k::FEATURES).map_err(SyncError::store)?;
-        self.ledger.remove(k::COLLECTIONS).map_err(SyncError::store)?;
+        self.ledger
+            .remove(k::COLLECTIONS)
+            .map_err(SyncError::store)?;
         Ok(())
     }
 

@@ -86,7 +86,10 @@ fn extra_from(v: &Json) -> Option<Extra> {
 
 /// Whether `method` is one of the family store's (`store_…`).
 pub fn is_store_method(method: &str) -> bool {
-    matches!(method, "store_hello" | "store_get" | "store_put" | "store_all")
+    matches!(
+        method,
+        "store_hello" | "store_get" | "store_put" | "store_all"
+    )
 }
 
 /// The door's answer to a family store question from `caller` (a trusted package): `None` when it isn't one; a
@@ -141,7 +144,10 @@ pub fn answer(
             // store_all: a page at a time, by key, after `key` ("" for the first page)
             let mut all = shared.store.all(&coll);
             all.sort_by(|a, b| a.key.cmp(&b.key));
-            let rest: Vec<&Extra> = all.iter().filter(|e| key.is_empty() || e.key > key).collect();
+            let rest: Vec<&Extra> = all
+                .iter()
+                .filter(|e| key.is_empty() || e.key > key)
+                .collect();
             let page: Vec<Json> = rest.iter().take(PAGE).map(|e| extra_json(e)).collect();
             let mut b = ok();
             b.insert("more".into(), Value::Bool(rest.len() > PAGE));
@@ -204,7 +210,10 @@ impl FamilyStore for Remote<'_> {
             };
             let items: Vec<Extra> = text(&b, "items")
                 .and_then(|t| serde_json::from_str::<Json>(&t).ok())
-                .and_then(|j| j.as_array().map(|a| a.iter().filter_map(extra_from).collect()))
+                .and_then(|j| {
+                    j.as_array()
+                        .map(|a| a.iter().filter_map(extra_from).collect())
+                })
                 .unwrap_or_default();
             let Some(last) = items.last().map(|e| e.key.clone()) else {
                 break;
@@ -229,7 +238,12 @@ mod tests {
 
     impl FamilyStore for Mem {
         fn get(&self, _c: &str, key: &str) -> Option<Extra> {
-            self.0.lock().unwrap().iter().find(|e| e.key == key).cloned()
+            self.0
+                .lock()
+                .unwrap()
+                .iter()
+                .find(|e| e.key == key)
+                .cloned()
         }
         fn put(&self, _c: &str, key: &str, value: Json, changed: i64) -> bool {
             let mut v = self.0.lock().unwrap();
@@ -261,9 +275,7 @@ mod tests {
             store: &home,
             members: MEMBERS,
         };
-        let r = Remote::new(move |m, b| {
-            answer(Some(&shared), m, b, "org.plentysoftware.messages")
-        });
+        let r = Remote::new(move |m, b| answer(Some(&shared), m, b, "org.plentysoftware.messages"));
         assert!(r.is_there());
         assert_eq!(r.all("talk-extras").len(), 450);
         assert!(!r.put("talk-extras", "note:0001", json!("older"), 0));
@@ -282,9 +294,24 @@ mod tests {
         let notes = answer(Some(&shared), "store_get", &q, "org.plentysoftware.notes").unwrap();
         assert_eq!(text(&notes, "problem").as_deref(), Some("not-a-member"));
         let contacts = Remote::question("contacts", "k");
-        let other = answer(Some(&shared), "store_get", &contacts, "org.plentysoftware.talk").unwrap();
-        assert_eq!(text(&other, "problem").as_deref(), Some("not-a-family-store"));
-        let none = answer(None, "store_hello", &Bundle::new(), "org.plentysoftware.talk").unwrap();
+        let other = answer(
+            Some(&shared),
+            "store_get",
+            &contacts,
+            "org.plentysoftware.talk",
+        )
+        .unwrap();
+        assert_eq!(
+            text(&other, "problem").as_deref(),
+            Some("not-a-family-store")
+        );
+        let none = answer(
+            None,
+            "store_hello",
+            &Bundle::new(),
+            "org.plentysoftware.talk",
+        )
+        .unwrap();
         assert_eq!(text(&none, "problem").as_deref(), Some("no-store"));
         assert!(answer(Some(&shared), "status", &Bundle::new(), "org.plentysoftware.talk").is_none());
     }

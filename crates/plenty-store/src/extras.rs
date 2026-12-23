@@ -57,7 +57,10 @@ pub fn id_part(key: &str) -> String {
     if plain {
         key.to_string()
     } else {
-        format!("h-{}", URL_SAFE_NO_PAD.encode(Sha256::digest(key.as_bytes())))
+        format!(
+            "h-{}",
+            URL_SAFE_NO_PAD.encode(Sha256::digest(key.as_bytes()))
+        )
     }
 }
 
@@ -171,7 +174,8 @@ impl<'a> Extras<'a> {
 
     /// Every extra in `collection`; Err when the store couldn't be read.
     pub fn try_all(&self, collection: &str) -> Result<Vec<Extra>, StoreError> {
-        let mut by_key: std::collections::BTreeMap<String, Extra> = std::collections::BTreeMap::new();
+        let mut by_key: std::collections::BTreeMap<String, Extra> =
+            std::collections::BTreeMap::new();
         for e in self.store.list(collection)?.iter().filter_map(extra_of) {
             if newer(by_key.get(&e.key), e.changed) {
                 by_key.insert(e.key.clone(), e);
@@ -183,10 +187,7 @@ impl<'a> Extras<'a> {
 
 impl FamilyStore for Extras<'_> {
     fn get(&self, collection: &str, key: &str) -> Option<Extra> {
-        self.kept(collection, key)
-            .ok()?
-            .first()
-            .and_then(extra_of)
+        self.kept(collection, key).ok()?.first().and_then(extra_of)
     }
 
     fn put(&self, collection: &str, key: &str, value: Value, changed: i64) -> bool {
@@ -299,9 +300,15 @@ mod tests {
         let before = Extras::new(&s);
         assert!(before.put(C, "note:412345678:1000", json!("Call back"), 7));
         assert_eq!(s.list(C).unwrap()[0].id, "here.note:412345678:1000");
-        assert!(s.pending(C).unwrap().is_empty(), "nothing leaves before joining");
+        assert!(
+            s.pending(C).unwrap().is_empty(),
+            "nothing leaves before joining"
+        );
         let joined = Extras::new(&s).with_person(Some(ME));
-        assert_eq!(joined.get(C, "note:412345678:1000").unwrap().value, "Call back");
+        assert_eq!(
+            joined.get(C, "note:412345678:1000").unwrap().value,
+            "Call back"
+        );
         assert_eq!(joined.rekey(C).unwrap(), 1);
         let ids: Vec<String> = s.list(C).unwrap().into_iter().map(|r| r.id).collect();
         assert_eq!(ids, ["per_aaaaaaaa.note:412345678:1000"]);
@@ -349,7 +356,10 @@ mod tests {
         s.apply(&from_server(id, "colour:1", json!("#newer0"), 20, 2))
             .unwrap();
         assert_eq!(x.get(C, "colour:1").unwrap().value, "#newer0");
-        assert!(s.pending(C).unwrap().is_empty(), "the older one waiting here gave way");
+        assert!(
+            s.pending(C).unwrap().is_empty(),
+            "the older one waiting here gave way"
+        );
     }
 
     #[test]
