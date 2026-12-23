@@ -2773,19 +2773,30 @@ mod hide_tests {
 
     fn format_page() -> Page {
         let rc = region::Choices::default();
-        format(&Region::new(rc.clone(), "AU", None, None), &rc, (2026, 12, 23))
+        format(
+            &Region::new(rc.clone(), "AU", None, None),
+            &rc,
+            (2026, 12, 23),
+        )
     }
 
     #[test]
     fn every_format_row_name_is_on_the_format_page() {
         let on_page = keys(&format_page());
         for (name, key) in FORMAT_ROWS {
-            assert!(on_page.iter().any(|k| k == key), "{name}: {key} isn't on Format");
+            assert!(
+                on_page.iter().any(|k| k == key),
+                "{name}: {key} isn't on Format"
+            );
         }
         assert_eq!(on_page.len(), FORMAT_ROWS.len(), "a Format row has no name");
         for app in plenty_model::family::ROWS {
             for n in app.format.unwrap_or(&[]) {
-                assert!(FORMAT_ROWS.iter().any(|(m, _)| m == n), "{}: {n}", app.package);
+                assert!(
+                    FORMAT_ROWS.iter().any(|(m, _)| m == n),
+                    "{}: {n}",
+                    app.package
+                );
             }
         }
     }
@@ -2801,8 +2812,16 @@ mod hide_tests {
             "org.plentysoftware.connect",
         ] {
             let shown = hide_unused(page.clone(), pkg);
-            assert_eq!(keys(&shown), ["plenty_region_date", "plenty_region_hours"], "{pkg}");
-            assert_eq!(shown.sections.len(), 1, "{pkg}: Measuring, left empty, goes");
+            assert_eq!(
+                keys(&shown),
+                ["plenty_region_date", "plenty_region_hours"],
+                "{pkg}"
+            );
+            assert_eq!(
+                shown.sections.len(),
+                1,
+                "{pkg}: Measuring, left empty, goes"
+            );
         }
         assert_eq!(hide_unused(page.clone(), ""), page);
         assert_eq!(hide_unused(page.clone(), "org.plentysoftware.notes"), page);
