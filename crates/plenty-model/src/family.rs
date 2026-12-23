@@ -75,6 +75,34 @@ pub fn needs(package: &str) -> Option<&'static AppNeeds> {
     NEEDS.iter().find(|a| a.package == id)
 }
 
+/// Which of the shared Settings rows one app shows (Plenty Core 0.34.3; the Standard 4.7.1: a shared row an app has
+/// no use for is hidden), as `family.toml`'s `format_rows` and `hide_rows` give them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AppRows {
+    /// Its release package.
+    pub package: &'static str,
+    /// The Format page's rows it shows, by name (units, temperature, currency, thousands, energy, date, time,
+    /// first_day); `None`: all of them.
+    pub format: Option<&'static [&'static str]>,
+    /// Other shared rows it hides, by their key (a switch's or a choice's key, an action's id, a page row's page).
+    pub hidden: &'static [&'static str],
+}
+
+/// The shared rows of the app with this package, a debug build's included; `None` for an app not in the family
+/// list (it shows every row).
+///
+/// ```
+/// use plenty_model::family::rows;
+/// let talk = rows("org.plentysoftware.talk.debug").unwrap();
+/// assert!(talk.format.is_some_and(|f| f.contains(&"date") && !f.contains(&"currency")));
+/// assert_eq!(rows("org.plentysoftware.notes").and_then(|r| r.format), None);
+/// assert!(rows("com.example.other").is_none());
+/// ```
+pub fn rows(package: &str) -> Option<&'static AppRows> {
+    let id = package.strip_suffix(".debug").unwrap_or(package);
+    ROWS.iter().find(|a| a.package == id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

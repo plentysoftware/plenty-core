@@ -1072,6 +1072,87 @@ pub fn format(r: &Region, choices: &region::Choices, today: (i32, u32, u32)) -> 
     }
 }
 
+/// The Format page's rows by the names `family.toml`'s `format_rows` uses, with each row's key (Plenty Core 0.34.3).
+pub const FORMAT_ROWS: [(&str, &str); 8] = [
+    ("units", "plenty_region_units"),
+    ("temperature", "plenty_format_temperature"),
+    ("currency", "plenty_format_currency"),
+    ("thousands", "plenty_format_thousands"),
+    ("energy", "plenty_format_energy"),
+    ("date", "plenty_region_date"),
+    ("time", "plenty_region_hours"),
+    ("first_day", "plenty_region_week"),
+];
+
+static APP_PACKAGE: std::sync::RwLock<String> = std::sync::RwLock::new(String::new());
+
+/// This app's package, for [hide_unused] on every shared page (Plenty Core 0.34.3). The shell sets it as the app
+/// opens (`plenty_shell::phone::Phone::from_app`), so an app needn't; a test or a desktop build may.
+pub fn set_package(package: &str) {
+    if let Ok(mut p) = APP_PACKAGE.write() {
+        package.clone_into(&mut p);
+    }
+}
+
+/// The package [set_package] was given ("" before it was).
+pub fn app_package() -> String {
+    APP_PACKAGE.read().map(|p| p.clone()).unwrap_or_default()
+}
+
+/// A row's key, for hiding it: a switch's, choice's or colour's key, an action's id, a page row's page.
+pub fn row_key(row: &Row) -> Option<&str> {
+    match row.base() {
+        Row::Toggle { key, .. } | Row::Choice { key, .. } | Row::Colour { key, .. } => Some(*key),
+        Row::Action { id, .. } => Some(*id),
+        Row::Page { page, .. } => Some(page.as_str()),
+        _ => None,
+    }
+}
+
+/// `page` without the shared rows the app `package` has no use for (Plenty Core 0.34.3; the Standard 4.7.1): on
+/// Format, only the rows its `format_rows` names; on every page, none of its `hide_rows`. A section left empty goes
+/// too. An empty package, or one not in the family list, keeps every row.
+///
+/// ```
+/// use plenty_ui::region::{Choices, Region};
+/// use plenty_ui::settings::{format, hide_unused, row_key, Page};
+/// let page = format(&Region::new(Choices::default(), "AU", None, None), &Choices::default(), (2026, 12, 23));
+/// let keys = |p: &Page| -> Vec<String> {
+///     p.sections.iter().flat_map(|s| &s.rows).filter_map(|r| row_key(r).map(String::from)).collect()
+/// };
+/// let talk = hide_unused(page.clone(), "org.plentysoftware.talk");
+/// assert_eq!(keys(&talk), ["plenty_region_date", "plenty_region_hours"]);
+/// assert_eq!(keys(&hide_unused(page.clone(), "org.plentysoftware.notes")), keys(&page));
+/// ```
+pub fn hide_unused(mut page: Page, package: &str) -> Page {
+    let Some(rows) = plenty_model::family::rows(package) else {
+        return page;
+    };
+    let format_keys: Option<Vec<&str>> = if page.id == ids::FORMAT {
+        rows.format.map(|names| {
+            FORMAT_ROWS
+                .iter()
+                .filter(|(n, _)| names.contains(n))
+                .map(|(_, k)| *k)
+                .collect()
+        })
+    } else {
+        None
+    };
+    let shown = |r: &Row| match row_key(r) {
+        Some(k) if rows.hidden.contains(&k) => false,
+        Some(k) => format_keys
+            .as_ref()
+            .is_none_or(|f| f.contains(&k) || !FORMAT_ROWS.iter().any(|(_, fk)| *fk == k)),
+        None => true,
+    };
+    for sec in &mut page.sections {
+        sec.rows.retain(&shown);
+    }
+    page.sections.retain(|sec| !sec.rows.is_empty());
+    page
+}
+
 /// Privacy and security: App lock, when it locks, hiding the app's screens; then the privacy promise.
 /// Privacy and security (Standard 3.1.0 §8.12): App lock, Hide from screenshots, Going online (`online`: the app's
 /// switches for each website or service it reaches), and Our promise.
@@ -2674,6 +2755,57 @@ impl Row {
                 ..row.shown_row()
             },
         }
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+mod hide_tests {
+    use super::*;
+
+    fn keys(p: &Page) -> Vec<String> {
+        p.sections
+            .iter()
+            .flat_map(|s| &s.rows)
+            .filter_map(|r| row_key(r).map(String::from))
+            .collect()
+    }
+
+    fn format_page() -> Page {
+        let rc = region::Choices::default();
+        format(&Region::new(rc.clone(), "AU", None, None), &rc, (2026, 12, 23))
+    }
+
+    #[test]
+    fn every_format_row_name_is_on_the_format_page() {
+        let on_page = keys(&format_page());
+        for (name, key) in FORMAT_ROWS {
+            assert!(on_page.iter().any(|k| k == key), "{name}: {key} isn't on Format");
+        }
+        assert_eq!(on_page.len(), FORMAT_ROWS.len(), "a Format row has no name");
+        for app in plenty_model::family::ROWS {
+            for n in app.format.unwrap_or(&[]) {
+                assert!(FORMAT_ROWS.iter().any(|(m, _)| m == n), "{}: {n}", app.package);
+            }
+        }
+    }
+
+    #[test]
+    fn talk_shows_no_money_and_an_empty_section_goes() {
+        let page = format_page();
+        for pkg in [
+            "org.plentysoftware.talk",
+            "org.plentysoftware.phone.debug",
+            "org.plentysoftware.messages",
+            "org.plentysoftware.contacts",
+            "org.plentysoftware.connect",
+        ] {
+            let shown = hide_unused(page.clone(), pkg);
+            assert_eq!(keys(&shown), ["plenty_region_date", "plenty_region_hours"], "{pkg}");
+            assert_eq!(shown.sections.len(), 1, "{pkg}: Measuring, left empty, goes");
+        }
+        assert_eq!(hide_unused(page.clone(), ""), page);
+        assert_eq!(hide_unused(page.clone(), "org.plentysoftware.notes"), page);
     }
 }
 
