@@ -69,3 +69,100 @@
          }
          Ok(())
      }
+--- a/internal/renderers/skia/lib.rs
++++ b/internal/renderers/skia/lib.rs
+@@ -974,6 +974,7 @@
+                 }
+             }
+ 
++            plenty_mark("draw: items begin");
+             for (component, origin) in components {
+                 if let Some(component) = ItemTreeWeak::upgrade(component) {
+                     i_slint_core::item_rendering::render_component_items(
+@@ -986,6 +987,7 @@
+             }
+ 
+             post_render(item_renderer);
++            plenty_mark("draw: items done");
+ 
+             if let Some(path) = dirty_region_to_visualize {
+                 let mut paint = skia_safe::Paint::new(
+@@ -1010,6 +1012,7 @@
+         if let Some(ctx) = gr_context.as_mut() {
+             ctx.flush(None).map_err(|err| format!("Skia renderer: {err}"))?;
+         }
++        plenty_mark("draw: flushed");
+ 
+         Ok(dirty_region)
+     }
+@@ -1291,3 +1294,22 @@
+         self.partial_rendering_state = Some(Default::default());
+     }
+ }
++
++// Plenty's start timing (the Sample APK workflow only): the first marks in logcat as "slint-start".
++#[cfg(target_os = "android")]
++pub(crate) fn plenty_mark(what: &str) {
++    static COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
++    if COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed) > 40 {
++        return;
++    }
++    #[link(name = "log")]
++    unsafe extern "C" {
++        fn __android_log_write(prio: i32, tag: *const core::ffi::c_char, text: *const core::ffi::c_char) -> i32;
++    }
++    if let Ok(text) = std::ffi::CString::new(what) {
++        // SAFETY: both are valid NUL-ended strings for the call's length
++        unsafe { __android_log_write(4, c"slint-start".as_ptr(), text.as_ptr()) };
++    }
++}
++#[cfg(not(target_os = "android"))]
++pub(crate) fn plenty_mark(_what: &str) {}
+--- a/internal/renderers/skia/opengl_surface.rs
++++ b/internal/renderers/skia/opengl_surface.rs
+@@ -140,16 +140,19 @@
+         );
+         skia_canvas.restore();
+         result?;
++        crate::plenty_mark("render: drawn");
+ 
+         if let Some(pre_present_callback) = pre_present_callback.borrow_mut().as_mut() {
+             pre_present_callback();
+         }
+ 
+-        self.glutin_surface.swap_buffers(current_context).map(|_| DrawOutcome::Success).map_err(
++        let swapped = self.glutin_surface.swap_buffers(current_context).map(|_| DrawOutcome::Success).map_err(
+             |glutin_error| {
+                 format!("Skia OpenGL Renderer: Error swapping buffers: {glutin_error}").into()
+             },
+-        )
++        );
++        crate::plenty_mark("render: swapped");
++        swapped
+     }
+ 
+     fn resize_event(&self, size: PhysicalWindowSize) -> Result<(), PlatformError> {
+@@ -246,6 +249,7 @@
+             .display_handle()
+             .map_err(|e| format!("error obtaining display handle for skia opengl renderer: {e}"))?;
+ 
++        crate::plenty_mark("gl: begin");
+         let (current_glutin_context, glutin_surface) = Self::init_glutin(
+             window_handle,
+             display_handle,
+@@ -256,6 +260,7 @@
+             config_filter,
+         )?;
+ 
++        crate::plenty_mark("gl: display, config, surface and context");
+         glutin_surface.resize(&current_glutin_context, width, height);
+ 
+         let gl = unsafe {
+@@ -295,6 +300,7 @@
+                 "Skia Renderer: Internal Error: Could not create Skia Direct Context from GL interface".to_string()
+             })?;
+ 
++        crate::plenty_mark("gl: skia context");
+         let width: i32 = size.width.try_into().map_err(|e| {
+                 format!("Attempting to create window surface with width that doesn't fit into non-zero i32: {e}")
+             })?;
