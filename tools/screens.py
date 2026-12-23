@@ -1362,6 +1362,18 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             for f in fresh:
                 if shape(f) == shape(name):
                     rows_seen.setdefault(f"{mode}: {' › '.join(path + [f])}", "the button tapped, with its new words")
+        if switch and same_page and fresh & DIALOG_BUTTONS:
+            # a switch that asks first (the backup password: a dialog with a password box): closed without choosing,
+            # as any dialog is, so the switch stays as it was. Taken for a switch switched, it was "put back" by a tap
+            # under the dialog, the dialog stayed, and the rows under it "did nothing twice" (the tablet's Back up
+            # now, Screens 51412226329)
+            shot(f"{mode}: {' › '.join(path + [name])} (over the page)")
+            note(f"{name}: opened a dialog")
+            back()
+            if in_front() and set(dict(tappables(dump()))) & fresh:
+                back()
+            scrolls = deferred = 0
+            continue
         if switch and same_page and signature(after) != before:
             shot(f"{mode}: {' › '.join(path + [name])} (switched)")
             note(f"{name}: switched, then back")
