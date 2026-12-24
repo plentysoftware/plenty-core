@@ -94,6 +94,31 @@ export global PlentyDrag {
     in-out property <bool> holding;
 }
 
+// The one dialog Rust opens over everything (Plenty Core 0.34.3; plenty_ui::ask_glue!): a question with its answer
+// and Cancel, a message with only OK (cancel-label ""), or a password box whose OK stays off while nothing is typed.
+// PlentyWindow draws it; done(yes, typed) answers it.
+export global PlentyAskHost {
+    in-out property <bool> open;
+    in-out property <string> title;
+    in-out property <string> body;
+    in-out property <string> main-label: "OK";
+    in-out property <string> cancel-label: "Cancel";
+    in-out property <bool> main-danger;
+    in-out property <bool> password;
+    in-out property <string> box-label: "Password";
+    in-out property <string> problem;
+    in-out property <string> text;
+    callback done(bool, string);
+    public function close-with(yes: bool) {
+        if (yes && self.password && self.text.is-empty) {
+            return;
+        }
+        self.open = false;
+        self.done(yes, self.text);
+        self.text = "";
+    }
+}
+
 export global PlentySearchFocus {
     in-out property <bool> on;
     in-out property <length> x;

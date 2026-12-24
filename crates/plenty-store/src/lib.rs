@@ -14,6 +14,7 @@
 //! ```
 
 pub mod binfile;
+pub mod extras;
 pub mod rekey;
 pub mod takeover;
 pub mod tree;
@@ -167,6 +168,25 @@ impl Store {
 
     const COLUMNS: &'static str =
         "coll, id, rev, owner, share, deleted, deleted_at, here_only, data";
+
+    /// A change from the server applied by the store's own rule: a change still waiting here wins.
+    fn apply_plain(&self, record: &Record) -> Result<(), SourceError> {
+        let db = self.db();
+        let text = serde_json::to_string(&record.data).map_err(|_| StoreError::Damaged)?;
+        // from the server: it takes its rev, owner and share, and isn't marked to be sent back. A change still waiting
+        // to be sent from here wins (it goes on top of this rev next push), so only the rev and owner are taken then.
+        db.execute(
+            "INSERT INTO records (coll, id, rev, owner, share, deleted, deleted_at, data) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+             ON CONFLICT (coll, id) DO UPDATE SET rev = excluded.rev, owner = excluded.owner,
+               share = CASE WHEN records.changed > records.sent THEN records.share ELSE excluded.share END,
+               deleted = CASE WHEN records.changed > records.sent THEN records.deleted ELSE excluded.deleted END,
+               deleted_at = CASE WHEN records.changed > records.sent THEN records.deleted_at ELSE excluded.deleted_at END,
+               data = CASE WHEN records.changed > records.sent OR excluded.deleted = 1 THEN records.data ELSE excluded.data END",
+            params![record.c, record.id, record.rev, record.owner, record.share, i64::from(record.deleted), record.deleted.then_some(record.updated.unwrap_or(0)), text],
+        )
+        .map_err(StoreError::from)?;
+        Ok(())
+    }
 
     /// One record, in the bin or not.
     pub fn get(&self, collection: &str, id: &str) -> Result<Option<Stored>, StoreError> {
@@ -613,20 +633,32 @@ impl SyncSource for Store {
             .map_err(StoreError::from)?;
             return Ok(());
         }
-        let text = serde_json::to_string(&record.data).map_err(|_| StoreError::Damaged)?;
-        // from the server: it takes its rev, owner and share, and isn't marked to be sent back. A change still waiting
-        // to be sent from here wins (it goes on top of this rev next push), so only the rev and owner are taken then.
-        db.execute(
-            "INSERT INTO records (coll, id, rev, owner, share, deleted, deleted_at, data) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
-             ON CONFLICT (coll, id) DO UPDATE SET rev = excluded.rev, owner = excluded.owner,
-               share = CASE WHEN records.changed > records.sent THEN records.share ELSE excluded.share END,
-               deleted = CASE WHEN records.changed > records.sent THEN records.deleted ELSE excluded.deleted END,
-               deleted_at = CASE WHEN records.changed > records.sent THEN records.deleted_at ELSE excluded.deleted_at END,
-               data = CASE WHEN records.changed > records.sent OR excluded.deleted = 1 THEN records.data ELSE excluded.data END",
-            params![record.c, record.id, record.rev, record.owner, record.share, i64::from(record.deleted), record.deleted.then_some(record.updated.unwrap_or(0)), text],
-        )
-        .map_err(StoreError::from)?;
-        Ok(())
+        drop(db);
+        // a family store's extras (Plenty Core 0.34.3): the newest change wins both ways, whatever order the phones
+        // sync in. An older copy from the server is kept out and the newer one here goes up again on top of its rev;
+        // a newer one (or one as new) replaces a change waiting here.
+        if extras::is_extras(&record.c) && !record.deleted {
+            if let Some(here) = self.get(&record.c, &record.id)? {
+                let mine = extras::changed_of(&here.data);
+                let theirs = extras::changed_of(&record.data);
+                let db = self.db();
+                if mine > theirs {
+                    let mark = Self::next_mark(&db)?;
+                    db.execute(
+                        "UPDATE records SET rev = ?3, owner = ?4, changed = ?5 WHERE coll = ?1 AND id = ?2",
+                        params![record.c, record.id, record.rev, record.owner, mark],
+                    )
+                    .map_err(StoreError::from)?;
+                    return Ok(());
+                }
+                db.execute(
+                    "UPDATE records SET sent = changed WHERE coll = ?1 AND id = ?2",
+                    params![record.c, record.id],
+                )
+                .map_err(StoreError::from)?;
+            }
+        }
+        self.apply_plain(record)
     }
 
     fn take(&self, record: &Record) -> Result<(), SourceError> {

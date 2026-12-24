@@ -131,7 +131,7 @@ impl State {
                         .collect(),
                     running: false,
                     folder_name: None,
-                    lock: "backup".into(),
+                    lock: crate::sample_lock(),
                     folder_last: 0,
                     folder_problem: None,
                     every: 15,
@@ -196,6 +196,20 @@ impl State {
                     Some("The sample never asks for your location, contacts or microphone.".into()),
                 )
             }
+            // Your data › Backups (Plenty Core 0.34.3): the shared page, so its Back up now and backup password, which
+            // Core answers, can be reached; it reopened Settings' main page before, which the walk took for a tap that
+            // did nothing (sideways Backups "did nothing twice", Screens 51360360429)
+            settings::ids::BACKUPS => settings::backups(&settings::Backups {
+                folder: None,
+                every: "OFF".into(),
+                password: crate::SAMPLE_BACKUP_PASSWORD.load(std::sync::atomic::Ordering::Relaxed),
+                joined: false,
+                to_connect: false,
+                last: 0,
+                now: 0,
+                problem: None,
+                keep: 7,
+            }),
             settings::ids::NOTIFICATIONS => settings::notifications_with(
                 vec![
                     settings::make::section(

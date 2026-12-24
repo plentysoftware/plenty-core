@@ -32,6 +32,7 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 pub(crate) fn show_settings(w: &SampleWindow, st: &settings::State) {
     let p = st.page();
     w.set_settings_title(p.title.clone().into());
+    w.set_settings_rename(p.id == plenty_ui::settings::ids::ABOUT);
     let main = st.stack.is_empty();
     w.set_settings_header(if !st.query.trim().is_empty() {
         SharedString::new()
@@ -68,6 +69,67 @@ plenty_ui::join_glue!(SampleWindow);
 plenty_ui::busy_glue!(SampleWindow);
 // menus Rust opens (Plenty Core 0.34.0): `open_centred`, `open_sort`, `open_anchored`, `set_blur`
 plenty_ui::menu_glue!(SampleWindow);
+// the one dialog Rust opens (Plenty Core 0.34.3): `open_confirm`, `open_password`, `close_ask`
+plenty_ui::ask_glue!(SampleWindow);
+// Core's answers to the shared Settings rows (Plenty Core 0.34.3): `answer_shared_row`, `toggled_shared`
+plenty_ui::shared_rows_glue!(SampleWindow);
+
+/// What the sample does for Core's shared Settings rows: a pretend folder lock and backup, kept while it runs.
+struct SampleRows;
+
+static SAMPLE_LOCK: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+static SAMPLE_BACKUP_PASSWORD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// How the sample's sync files are locked now (the Sync through a folder page shows it).
+pub(crate) fn sample_lock() -> String {
+    let l = SAMPLE_LOCK.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    if l.is_empty() {
+        "backup".into()
+    } else {
+        l
+    }
+}
+
+impl plenty_ui::shared_rows::SharedRowsPhone for SampleRows {
+    fn sync_lock(&self) -> String {
+        sample_lock()
+    }
+    fn has_backup_password(&self) -> bool {
+        SAMPLE_BACKUP_PASSWORD.load(std::sync::atomic::Ordering::Relaxed)
+    }
+    fn set_sync_lock(
+        &self,
+        lock: &str,
+        _password: Option<String>,
+        done: plenty_ui::shared_rows::Done,
+    ) {
+        *SAMPLE_LOCK.lock().unwrap_or_else(|e| e.into_inner()) = lock.to_string();
+        done(format!("Sync files: {lock}"));
+    }
+    fn set_backup_password(
+        &self,
+        password: Option<String>,
+        done: plenty_ui::shared_rows::Done,
+    ) {
+        SAMPLE_BACKUP_PASSWORD.store(password.is_some(), std::sync::atomic::Ordering::Relaxed);
+        done(String::new());
+    }
+    fn back_up_now(&self, done: plenty_ui::shared_rows::Done) {
+        done(plenty_ui::words::word("plenty_backups_done").to_string());
+    }
+}
+
+fn sample_rows() -> std::sync::Arc<dyn plenty_ui::shared_rows::SharedRowsPhone + Send + Sync> {
+    std::sync::Arc::new(SampleRows)
+}
+
+/// What a shared row did: said over the page, which is drawn again (the lock's value changes).
+fn sample_said(w: &SampleWindow, words: String) {
+    if !words.is_empty() {
+        w.set_message(words.into());
+    }
+    w.invoke_settings_redraw();
+}
 
 pub(crate) fn apply(w: &SampleWindow, c: &Choices) {
     apply_theme(w, c, true, 0x0B4F6C, 0xF2994A);
@@ -438,6 +500,13 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     id: "selftest_dead",
                     ..
                 }) => {}
+                // Lock the sync files and Back up now: Core answers them (Plenty Core 0.34.3)
+                Some(Row::Action {
+                    id: id @ (plenty_ui::shared_rows::FOLDER_LOCK | plenty_ui::shared_rows::BACKUP_NOW),
+                    ..
+                }) => {
+                    answer_shared_row(&w, id, sample_rows(), sample_said);
+                }
                 Some(_) => w.set_message("Not in the sample".into()),
                 None => {}
             }
@@ -472,6 +541,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                 w.set_message(format!("Sends {kind}: {}", if on { "on" } else { "off" }).into());
             }
             if let Some(Row::Toggle { key, .. }) = row.as_ref().map(Row::base) {
+                // the backup password: Core asks for it (Plenty Core 0.34.3), and the page is drawn again when done
+                if toggled_shared(&w, key, on, sample_rows(), sample_said) {
+                    return;
+                }
                 // the self-test's stuck switch keeps its off, drawn again as it was
                 if !(cfg!(feature = "selftest") && *key == "selftest_stuck") {
                     st.borrow_mut().set(key, &Value::Bool(on));
@@ -492,6 +565,16 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
             let Some(w) = w.upgrade() else { return };
             st.borrow_mut().query = text.to_string();
             show_settings(&w, &st.borrow());
+        }
+    });
+    w.on_settings_redraw({
+        let w = w.as_weak();
+        let st = st.clone();
+        move || {
+            let Some(w) = w.upgrade() else { return };
+            if w.get_screen() == 1 {
+                show_settings(&w, &st.borrow());
+            }
         }
     });
     w.on_settings_back({

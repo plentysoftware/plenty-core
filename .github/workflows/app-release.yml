@@ -169,7 +169,8 @@ jobs:
           NAME: ${{ inputs.apk-name }}
           TAG: ${{ steps.version.outputs.tag }}
         run: |
-          bash -c "$BUILD_APK"
+          # tried again only when a download failed (Maven Central's 429), never for a real fault (Plenty Core 0.34.3)
+          bash "${{ inputs.core }}/tools/gradle-retry.sh" "$BUILD_APK"
           mkdir -p unsigned
           v="${TAG#v}"
           shopt -s nullglob

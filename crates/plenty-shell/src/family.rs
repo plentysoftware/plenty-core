@@ -474,6 +474,20 @@ pub fn ask_within(
         .flatten()
 }
 
+/// The family store another app of this app's family keeps on the phone (Plenty Core 0.34.3; Talk's TALK-05: Phone,
+/// Messages and Contacts reach Talk's), reached through its door; `None` when `pkg` isn't here, holds no store, or
+/// doesn't count this app as a member. Each call waits at most 5 seconds. Off the screen's thread.
+pub fn family_store(
+    phone: &'static Phone,
+    pkg: &str,
+) -> Option<plenty_sync::family_store::Remote<'static>> {
+    let pkg = pkg.to_string();
+    let remote = plenty_sync::family_store::Remote::new(move |method, extras| {
+        ask_within(phone, &pkg, method, None, Some(extras), 5_000)
+    });
+    remote.is_there().then_some(remote)
+}
+
 /// The apps to ask for a join code, best first (plan 1.5): every trusted Plenty app here asked for its status at
 /// once, 3 seconds each at most, then the Connect app first and the freshest after. Off the screen's thread.
 pub fn donors(phone: &'static Phone) -> Vec<(String, rules::Status)> {

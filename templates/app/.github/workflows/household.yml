@@ -59,7 +59,8 @@ jobs:
       - name: Package the app (debug)
         run: |
           set -o pipefail
-          ./gradlew --no-daemon -Dorg.gradle.jvmargs=-Xmx4g --max-workers=1 -p android assembleDebug 2>&1 | tee -a build.log
+          # tried again only when a download failed (Maven Central's 429), never for a real fault (Plenty Core 0.34.3)
+          bash plenty-core/tools/gradle-retry.sh "./gradlew --no-daemon -Dorg.gradle.jvmargs=-Xmx4g --max-workers=1 -p android assembleDebug" build.log
           cp "$(ls android/app/build/outputs/apk/debug/*x86_64*.apk | head -1)" household.apk
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -101,4 +102,4 @@ jobs:
           [ -d out-reinstall/shots ] && for f in out-reinstall/shots/*; do cp "$f" "out/shots/reinstall-$(basename "$f")"; done
           [ -f server.log ] && { echo; echo '## Server log'; echo '```'; tail -50 server.log; echo '```'; } >> report.md
           kind='${{ github.ref_name == 'main' && 'household' || format('household-{0}', github.ref_name) }}'
-          bash plenty-apps/tools/publish_ci_result.sh "$kind" "${{ job.status }}" build.log report.md out/shots
+          bash plenty-core/tools/ci-result.sh "$kind" "${{ job.status }}" build.log report.md out/shots

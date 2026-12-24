@@ -165,6 +165,9 @@ export component Dialog inherits Rectangle {
     in property <bool> cancel-filled;
     // a tap outside is Cancel (Plenty Core 0.34.0): off for forms and "Are you sure?", on for choices
     in property <bool> tap-outside: false;
+    // whether the main button can be pressed now (Plenty Core 0.34.3): off while a box it needs is empty (a password),
+    // so OK can't be pressed with nothing typed
+    in property <bool> main-enabled: true;
     // what's hidden at the bottom: the phone's own bar, or the keyboard while it's up
     property <length> bottom: max(PlentyTheme.inset-bottom, PlentyTheme.keyboard);
     callback main();
@@ -212,7 +215,7 @@ export component Dialog inherits Rectangle {
                 spacing: 12px;
                 if root.cancel-label != "": Button { label: root.cancel-label; main: root.cancel-filled; clicked => { root.cancel(); } }
                 // "" for none: a list of choices that each act (Plenty Connect's "Remove Sam?"), with only Cancel
-                if root.main-label != "": Button { label: root.main-label; main: !root.main-danger; danger: root.main-danger; clicked => { root.main(); } }
+                if root.main-label != "": Button { label: root.main-label; main: !root.main-danger; danger: root.main-danger; enabled: root.main-enabled; clicked => { root.main(); } }
             }
         }
     }

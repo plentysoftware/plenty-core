@@ -66,14 +66,16 @@ jobs:
       rust-env: GGML_NATIVE=OFF
       # Android 8 (26) as the apps: ndk-sys links AAudio, which the NDK has only from 26. whisper.cpp is C++, so
       # libc++_shared.so goes in the APK too, as in Plenty Voice Recorder and Plenty Talk (without it Talk crashed on
-      # start). The self-test's rows only in the self-test run (the `selftest` feature, added by the shared workflow)
-      build-lib: cd samples/plenty-sample && cargo ndk --platform 26 -t x86_64 --link-libcxx-shared -o jniLibs build --release --locked
+      # start). The self-test's rows only in the self-test run (the `selftest` feature, added by the shared workflow).
+      # Plenty Core 0.34.3 (plan D.12): the pass also builds the phones' arm64 library, so the kept APK (screens-apk)
+      # installs on a phone for Core's phone trials; the emulator uses the x86_64 one as before. The self-test skips it
+      build-lib: ${{ format('cd samples/plenty-sample && cargo ndk --platform 26 -t x86_64{0} --link-libcxx-shared -o jniLibs build --release --locked', inputs.selftest != true && ' -t arm64-v8a' || '') }}
       build-apk: gradle -q -p samples/android-sample assembleRelease && cp samples/android-sample/app/build/outputs/apk/release/app-release.apk screens.apk
       gradle-version: "9.8.2"
       # as before the shared workflow: the emulator's own cameras (the Join check's Scan follows what it finds)
       emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
       before: adb shell settings put secure immersive_mode_confirmations confirmed
       also: Wallet pieces
-      # the sample's APK kept for the phone trials (screens-apk, the emulator's x86_64; signed with the runner's debug
-      # key, never the family key)
+      # the sample's APK kept for the phone trials (screens-apk: the emulator's x86_64 and, outside the self-test, the
+      # phones' arm64; signed with the runner's debug key, never the family key)
       keep-apk-days: 7

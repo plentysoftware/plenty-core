@@ -1,12 +1,12 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyBusy, LoadingBar, Spinner, Icon, Field, PullToRefresh, Wheel, PlentyScroll, DragArea, ServerForm, Tile, TileGrid, CardList, ListRow, BarKind, TopAction, Menu, MenuPlace, PlentyMenuHost, PlentyBackdrop, PlentyWindow, MiniPlayer, SeekBar, PlayerControls, Pill, SliderRow, ArrangeRow, TilePalette, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, Waveform, PlayerCard, RoundButton, LineChart, QuickPanel, QuickRowData, ActionCard, PlentyJoin, JoinStart, ChoiceDialog, ListDetail, ListPane, DetailPane, HelpScreen, HelpItem, FeedbackScreen } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyBusy, PlentyAskHost, LoadingBar, Spinner, Icon, Field, PullToRefresh, Wheel, PlentyScroll, DragArea, ServerForm, Tile, TileGrid, CardList, ListRow, BarKind, TopAction, Menu, MenuPlace, PlentyMenuHost, PlentyBackdrop, PlentyWindow, MiniPlayer, SeekBar, PlayerControls, Pill, SliderRow, ArrangeRow, TilePalette, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, Waveform, PlayerCard, RoundButton, LineChart, QuickPanel, QuickRowData, ActionCard, PlentyJoin, JoinStart, ChoiceDialog, ListDetail, ListPane, DetailPane, HelpScreen, HelpItem, FeedbackScreen } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
 // Plenty Calendar's pieces (branch calendar-core), compiled here so a mistake in them shows in Check
 import { MonthGrid, TimeGrid, YearGrid, EventCard, ActionBar, CalDay, CalChip, CalHead, CalBlock, CalAllDay, CalMonth, CalEvent } from "@plenty/calendar.slint";
 // Plenty Talk's people and call pieces (branch talk-core), compiled here for the same reason
 import { Person, GroupChips, PinnedPeople, PinnedPerson, LetterStrip, RoundCallButton, CallGrid, CallKey, CallCard, CallBar, DialKey, DialKeys, PeopleRow, CallScreen, HeaderCard, HeaderShortcut } from "@plenty/people.slint";
-export { PlentyTheme, PlentyBusy, PlentyMenuHost, PlentyBackdrop, MenuItem, MenuPlace, PlentyJoin, HelpItem, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile, ReceiptTileData, MdBlock, GroupedItem, QuickRowData }
+export { PlentyTheme, PlentyBusy, PlentyMenuHost, PlentyAskHost, PlentyBackdrop, MenuItem, MenuPlace, PlentyJoin, HelpItem, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile, ReceiptTileData, MdBlock, GroupedItem, QuickRowData }
 
 export struct Thing { name: string, line: string }
 
@@ -94,6 +94,9 @@ export component SampleWindow inherits PlentyWindow {
     in property <bool> long-messages;
     in property <string> key-line: "Not checked";
     in property <string> settings-title;
+    // the top bar's own action on a Settings page (Plenty Core 0.34.3): About shows Rename, as Plenty Connect's own
+    // person page does
+    in property <bool> settings-rename;
     in property <string> settings-header;
     in property <image> settings-header-icon;
     in property <bool> settings-has-header-icon;
@@ -244,6 +247,8 @@ export component SampleWindow inherits PlentyWindow {
     callback settings-tapped(int, int);
     callback settings-toggled(int, int, bool);
     callback settings-back();
+    // the page drawn again (a shared row's answer changed a value on it)
+    callback settings-redraw();
     callback settings-searched(string);
     callback choose(int);
     callback use-theme(int);
@@ -1635,8 +1640,19 @@ export component SampleWindow inherits PlentyWindow {
                 switch-tapped => { root.screen = 13; }
                 dot-chosen(i) => { root.wx-dot = i; }
             }
-            ScrollView {
+            // as Weather's main screen (Plenty Core 0.34.3): a sideways swipe goes between places, around the page that
+            // scrolls, and a fast flick up or down still scrolls it (Core's Slint no longer holds the press back)
+            SwipeGestureHandler {
                 vertical-stretch: 1;
+                handle-swipe-left: !root.wx-zoomed;
+                handle-swipe-right: !root.wx-zoomed;
+                swiped => {
+                    if (self.current-position.x < self.pressed-position.x - 60px) { root.wx-dot = min(2, root.wx-dot + 1); }
+                    else if (self.current-position.x > self.pressed-position.x + 60px) { root.wx-dot = max(0, root.wx-dot - 1); }
+                }
+            wx-scroll := ScrollView {
+                width: parent.width;
+                height: parent.height;
                 VerticalLayout {
                     alignment: start;
                     padding: PlentyTheme.gap;
@@ -1685,7 +1701,9 @@ export component SampleWindow inherits PlentyWindow {
                         }
                     }
                     ZoomPicture {
-                        height: self.width;
+                        // square, at most 70% of the list (the Standard 4.7.2)
+                        height: self.fit-height;
+                        list-height: wx-scroll.visible-height;
                         below: root.wx-below;
                         frame: root.wx-frame;
                         has-frame: root.wx-count > 0;
@@ -1718,6 +1736,7 @@ export component SampleWindow inherits PlentyWindow {
                     Button { label: "A notice with Open radar"; clicked => { root.wx-shell("notice"); root.tried-say(root.wx-message != "" ? root.wx-message : "A notice with Open radar"); } }
                     if root.wx-message != "": Text { text: root.wx-message; color: PlentyTheme.text; wrap: word-wrap; accessible-live-region: polite; }
                 }
+            }
             }
         }
     }
@@ -2145,6 +2164,8 @@ export component SampleWindow inherits PlentyWindow {
         stays: root.long-messages ? 10s : 4s;
         go-back => { root.settings-back(); }
         searched(text) => { root.settings-searched(text); }
+        actions: root.settings-rename ? [{ kind: BarKind.own, id: "rename", icon: @image-url("../../../crates/plenty-ui/ui/icons/edit.svg"), label: "Rename" }] : [];
+        action(id) => { root.message = "Rename: the page's own top-bar action"; }
         SettingsList {
             sections: root.settings-sections;
             tapped(s, r) => { root.settings-tapped(s, r); }

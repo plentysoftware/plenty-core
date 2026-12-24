@@ -564,6 +564,8 @@ export struct HeaderShortcut { icon: image, label: string }
 // under it, the first filled in the accent and the others in the card colour with the round keys' thin edge (for a
 // call: Call, Text, Contact; for a contact: Call, Text, Email). shortcut(i) on a tap. Rarer and destructive actions go
 // in the page's ⋮, never here. Not a scroller: the first thing in the page's list, so it scrolls away with it.
+// icon-own-colours (Plenty Core 0.34.3, for Plenty Connect's app pages): the icon is an app's own icon, drawn 72px
+// in its own colours, never tinted and with no tile behind it.
 export component HeaderCard inherits Rectangle {
     in property <image> photo;
     in property <bool> has-photo;
@@ -572,6 +574,7 @@ export component HeaderCard inherits Rectangle {
     in property <color> ink: #000000;
     in property <image> icon;
     in property <bool> has-icon;
+    in property <bool> icon-own-colours;
     in property <string> name;
     in property <string> detail;
     in property <[HeaderShortcut]> shortcuts;
@@ -586,7 +589,8 @@ export component HeaderCard inherits Rectangle {
         HorizontalLayout {
             alignment: center;
             if !root.has-icon: Person { photo: root.photo; has-photo: root.has-photo; initial: root.initial; colour: root.colour; ink: root.ink; size: 72px; }
-            if root.has-icon: Rectangle {
+            if root.has-icon && root.icon-own-colours: Image { source: root.icon; width: 72px; height: 72px; image-fit: contain; accessible-role: none; }
+            if root.has-icon && !root.icon-own-colours: Rectangle {
                 width: 72px;
                 height: 72px;
                 border-radius: 20px * PlentyTheme.corner;

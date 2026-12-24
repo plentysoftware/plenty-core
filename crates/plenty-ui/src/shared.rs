@@ -418,6 +418,11 @@ impl Nav {
         if let Some(p) = own(id) {
             return p;
         }
+        // the shared rows this app has no use for, hidden (Plenty Core 0.34.3; the Standard 4.7.1)
+        settings::hide_unused(self.build_shared(id, s, cx), &settings::app_package())
+    }
+
+    fn build_shared(&self, id: &str, s: &Shared, cx: &Ctx) -> Page {
         let name = cx.app.name.as_str();
         match id {
             ids::MAKE_IT_YOURS => settings::make_it_yours(

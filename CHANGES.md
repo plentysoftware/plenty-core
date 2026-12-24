@@ -2,6 +2,44 @@
 
 Every Plenty Core release, newest first, with what changed and the code changes an app makes when it moves past that release; an app on an older Core reads every section above its own version.
 
+## 0.34.3 (December 2026)
+
+Everything held for Talk and Plenty Connect. Additive: an app on 0.34.2 compiles unchanged.
+
+- **No window-level Back focus** (as 0.34.2, core-0342 6043883): with it, a tap on sideways Settings › Backups did nothing (the row was in sight and still: the app ignored it). The window, the top bar and the theme are 0.34.1's again, and 0.34.3's `PlentyWindow.page` is gone with it (no app had bound it). `take-back-focus()` stays for a page changed some other way. Back's focus by the window waits for a later Core that finds why it swallowed the tap.
+- **The sample's Backups page**: Your data › Backups opens Core's shared Backups page (it reopened Settings' main page), with Back up now and the backup password answered by Core (`toggled_shared` for the password switch).
+- **The screens walk and a page's own header**: a list row's middle under the page's header (drawn before the list; sideways Weather's place dots and temperature) counts as covered (`under_header`): a button inside the row's box that isn't part of it, or words as wide as the row that begin above it. At a page's end the list is pulled down a little for rows left under it (twice at most). Taps there had landed on the place dots.
+- **Back after Rust's dialog**: when the dialog `ask_glue!` opens closes, the window takes the focus back from its password box. Back then reaches the app instead of closing it (the sample's Backups after the backup password).
+- **The screens walk and a dialog that brings the keyboard up**: if the dialog is still there after Back, a second Back closes it. The first Back only closed the keyboard, and rows under the dialog were tapped. A switch that opens a dialog (the backup password) is now treated as a dialog: it's closed without choosing, not "switched back" with a tap under it.
+- **`ZoomPicture.fit-height`** (the Standard 4.7.2 §5.5): the picture square, at most 70% of the list's visible height (`list-height`), so the page can always be dragged past it. An app with a ZoomPicture in a scrolling page writes `height: self.fit-height; list-height: scroll.visible-height;` in place of `height: self.width` (Plenty Weather's radar, in its next round).
+- **The family store** (Talk's TALK-05): an app's own extras (Talk's colours and call notes) by collection and key, each a JSON value with when it last changed; the newest change wins, a `null` value is a removal that travels.
+  - `plenty_model::extras::{Extra, FamilyStore}` (`get`, `put`, `all`).
+  - `plenty_store::extras::Extras::new(&store).with_person(client.person_id().as_deref())` keeps them in a `…-extras` collection (Talk's `talk-extras`), one record per key under the person's id (`here.<key>` before joining, on this phone only; `rekey` moves them, in `before_push`). `OwnedExtras` keeps its store for a door.
+  - `Store::apply` keeps the newest change in every `…-extras` collection, both ways: an older copy from the server never replaces a newer one here, which goes up again.
+  - `plenty_sync::extras::collection(&client, "talk-extras")` gives the round's collection once the server's last hello listed it (`Client::heard_collection`, and `client::collections(&hello)`); until then the extras wait on the phone.
+  - Across the family's packages on one phone: the home's `SyncApp::family_store()` gives `family_store::Shared { store, members }`. Core's door answers `store_hello`, `store_get`, `store_put` and `store_all` (200 a page) to members only, for `…-extras` collections only. The others use `plenty_shell::family::family_store(phone, package)`, a `family_store::Remote` (None: no store there).
+- **A top-bar action on `SettingsPage`:** `actions: [TopAction]` and `action(id)`, drawn in the family order before ⋮ (Plenty Connect's Rename on your own person page; a menu of one isn't a menu). `has-menu` stays.
+- **Core answers the shared Settings rows:**
+  - `ask_glue!(Window)` gives `open_confirm`, `open_password` and `close_ask`: the one dialog drawn by `PlentyWindow` over everything (`PlentyAskHost`; Back closes it).
+  - `shared_rows_glue!(Window)` gives `answer_shared_row(&w, id, phone, said)` for Lock the sync files (`folder_lock`: the pick-one menu, then the password or "Leave the sync files unlocked?") and Back up now (`backup_now`), and `toggled_shared` for the backup password switch. The app gives a `plenty_ui::shared_rows::SharedRowsPhone`.
+  - An app that answers these rows itself keeps working.
+- **OK off while nothing is typed:** `Button.enabled` (faded, taps ignored, Android told it can't be used now) and `Dialog.main-enabled`. The password dialog's OK uses it.
+- **Maven Central's 429s:** every Gradle build in the shared Build, Screens and Release, the template's Household and Check's shell job goes through `tools/gradle-retry.sh`. It tries again after 60 s and then 120 s only when a download failed, with Gradle's own retries raised; any other failure stops at once (`tools/test_gradle_retry.sh` in Check). The shared Screens also installs the arm64 Rust target.
+- **Core's Screens keeps an arm64 sample** (plan D.12): the pass's `screens-apk` holds the phones' arm64 library beside the emulator's, for phone trials.
+- **Shared rows an app has no use for are hidden** (Declan; the Standard 4.7.1): `family.toml`'s `format_rows` (the Format rows an app shows: units, temperature, currency, thousands, energy, date, time, first_day) and `hide_rows` (any other shared row, by its key), read into `plenty_model::family::rows(package)`. Every shared page `Nav` builds goes through `plenty_ui::settings::hide_unused`, Search settings too, and a section left empty goes. The shell gives plenty-ui the app's package as it opens (`settings::set_package`), so no app changes. Talk, Phone, Messages, Contacts and Plenty Connect show only date format and 12 or 24-hour on Format.
+- `HeaderCard.icon-own-colours`: with `has-icon`, the icon is an app's own icon, drawn 72px in its own colours with no tile behind it (Plenty Connect's app pages).
+- **The ci-results report is Core's** (plan D.10): `tools/ci-result.sh` replaces `plenty-apps`' `publish_ci_result.sh` in the shared Screens and the template's Household.
+  - Pictures are never committed (the run's downloads hold them).
+  - Each publish tidies away folders no workflow writes now, and those of branches that are gone (`--tidy`, `--dry-run`; tested in Check on a made-up tree).
+- `nearby_devices` in Talk's and Phone's first-use needs (Bluetooth device names in the sound chooser).
+
+**What an app changes** (none of it needed to compile):
+
+- Talk: TALK-05 through the family store (above).
+- Plenty Connect's server: `talk-extras` in its collections.
+- Plenty Connect's app: your own person page's Rename as a `SettingsPage` action; app pages' HeaderCard with `icon-own-colours`; the icon cache keyed on `plenty_shell::family::app_version` (there since 0.34.1).
+- Any app: hand `folder_lock`, `backup_now` and the backup password switch to `answer_shared_row` and `toggled_shared` (its `.slint` exports `PlentyAskHost`).
+
 ## 0.34.2 (December 2026)
 
 Security and the app template (track E, with step 0.3 of the 0.34.0 plan). Nothing a person sees changes.

@@ -1,4 +1,4 @@
-//! Writes `plenty_model::family::FAMILY`, `SYNCING` and `NEEDS` from `family.toml` (Plenty Core 0.34.0, plans 1.4 and
+//! Writes `plenty_model::family::FAMILY`, `SYNCING`, `NEEDS` and `ROWS` from `family.toml` (Plenty Core 0.34.0, plans 1.4 and
 //! 3.2), so the family's app list is typed once. Only the little TOML that file uses is read (tables `[[app]]`, strings, `true` and
 //! `false`, one-line lists of strings, `#` comments), so plenty-model gains no build dependency: the Connect server
 //! pins this crate too.
@@ -18,7 +18,22 @@ struct App {
     key: Option<String>,
     collections: Vec<String>,
     restore_checked: bool,
+    format_rows: Option<Vec<String>>,
+    hide_rows: Vec<String>,
 }
+
+/// The Format page's rows an app may list in `format_rows` (Plenty Core 0.34.3); plenty-ui's tests check each is a
+/// row of its Format page.
+const FORMAT_ROWS: [&str; 8] = [
+    "units",
+    "temperature",
+    "currency",
+    "thousands",
+    "energy",
+    "date",
+    "time",
+    "first_day",
+];
 
 /// A value on the right of `=`.
 enum Value {
@@ -120,6 +135,18 @@ fn read(source: &str) -> Result<Vec<App>, String> {
             ("door", Value::Bool(b)) => app.door = b,
             ("collections", Value::List(l)) => app.collections = l,
             ("restore_checked", Value::Bool(b)) => app.restore_checked = b,
+            ("format_rows", Value::List(l)) => {
+                for n in &l {
+                    if !FORMAT_ROWS.contains(&n.as_str()) {
+                        return Err(format!(
+                            "family.toml line {at}: {n} isn't one of Format's rows ({})",
+                            FORMAT_ROWS.join(", ")
+                        ));
+                    }
+                }
+                app.format_rows = Some(need_names(l, at)?);
+            }
+            ("hide_rows", Value::List(l)) => app.hide_rows = need_names(l, at)?,
             (other, _) => {
                 return Err(format!(
                     "family.toml line {at}: {other} isn't known here, or has the wrong kind of value (add it to \
@@ -162,6 +189,24 @@ fn needs_line(package: &str, app: &App) -> String {
     )
 }
 
+/// One app's shared rows as Rust.
+fn rows_line(package: &str, app: &App) -> String {
+    let list = |l: &[String]| {
+        l.iter()
+            .map(|n| format!("{n:?}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let format = match &app.format_rows {
+        Some(l) => format!("Some(&[{}])", list(l)),
+        None => "None".to_string(),
+    };
+    format!(
+        "    AppRows {{ package: {package:?}, format: {format}, hidden: &[{}] }},\n",
+        list(&app.hide_rows)
+    )
+}
+
 fn write(apps: &[App]) -> Result<String, String> {
     let mut out = String::from(
         "/// Every Plenty app, from `family.toml`, in the order \"Use Plenty Connect?\" may ask.\n\
@@ -174,6 +219,10 @@ fn write(apps: &[App]) -> Result<String, String> {
     let mut needs = String::from(
         "/// What each app asks for during setup and at first use (plan 3.2), in `family.toml`'s order.\n\
          pub const NEEDS: &[AppNeeds] = &[\n",
+    );
+    let mut rows = String::from(
+        "/// Which shared Settings rows each app shows (Plenty Core 0.34.3), in `family.toml`'s order.\n\
+         pub const ROWS: &[AppRows] = &[\n",
     );
     for (i, app) in apps.iter().enumerate() {
         let missing = |what: &str| format!("family.toml's app number {} has no {what}", i + 1);
@@ -200,11 +249,14 @@ fn write(apps: &[App]) -> Result<String, String> {
             writeln!(syncing, "    {package:?},").map_err(|e| e.to_string())?;
         }
         needs.push_str(&needs_line(package, app));
+        rows.push_str(&rows_line(package, app));
     }
     out.push_str("];\n");
     syncing.push_str("];\n");
     needs.push_str("];\n");
     out.push_str(&syncing);
+    rows.push_str("];\n");
     out.push_str(&needs);
+    out.push_str(&rows);
     Ok(out)
 }

@@ -308,6 +308,11 @@ pub trait Door {
     fn unpair(&self, _id: &str) -> bool {
         false
     }
+    /// The family store this app holds for the apps of its family on the phone (Plenty Core 0.34.3: Talk for
+    /// Phone, Messages and Contacts), answered through the door to its members only. None: it holds none.
+    fn family_store(&self) -> Option<crate::family_store::Shared<'_>> {
+        None
+    }
 }
 
 /// One of an app's pairings, as another Plenty app on the phone sees it (the Kotlin `PairFamily.pairsJson`).
@@ -449,6 +454,10 @@ pub fn answer(
     extras: &Bundle,
     caller: &str,
 ) -> Option<Bundle> {
+    // the family store's questions (Plenty Core 0.34.3), from its members only
+    if crate::family_store::is_store_method(method) {
+        return crate::family_store::answer(door.family_store().as_ref(), method, extras, caller);
+    }
     let joined = door.status().joined;
     Some(match method {
         "status" => {
