@@ -1,0 +1,77 @@
+--- a/internal/renderers/skia/opengl_surface.rs
++++ b/internal/renderers/skia/opengl_surface.rs
+@@ -246,8 +246,9 @@
+         #[cfg(target_os = "android")]
+         if requested_opengl_version.is_none()
+             && config_filter.is_none()
+-            && let Some(warm) = warm::take()
++            && let Some(warm) = { crate::plenty_mark("take: begins"); warm::take() }
+         {
++            crate::plenty_mark("take: done");
+             match Self::from_warm(warm, window_handle, width, height) {
+                 Ok(surface) => return Ok(surface),
+                 Err(e) => i_slint_core::debug_log!("Skia OpenGL Renderer: the warm context: {e}"),
+@@ -356,6 +357,7 @@
+                     .create_window_surface(&config, &attrs)
+                     .map_err(|e| format!("Error creating OpenGL window surface: {e}"))?
+             };
++            crate::plenty_mark("from warm: window surface");
+             let context = warm.context.make_current(&glutin_surface).map_err(|e| {
+                 format!("Skia Renderer: Failed to make the warm OpenGL context current: {e}")
+             })?;
+@@ -375,6 +377,7 @@
+                 return Err(e);
+             }
+         };
++        crate::plenty_mark("from warm: current");
+         // Skia's idea of the GL state is from the other thread's surfaceless context
+         gr_context.reset(None);
+         // an EGL window surface draws to framebuffer 0 (asking GL would load every GL function again through glow,
+@@ -388,6 +391,7 @@
+         let h: i32 = height.get().try_into().map_err(|e| format!("Window too tall: {e}"))?;
+         let surface =
+             Self::create_internal_surface(fb_info, &context, &mut gr_context, w, h)?.into();
++        crate::plenty_mark("from warm: skia surface");
+         Ok(Self {
+             fb_info,
+             surface,
+@@ -652,6 +656,7 @@
+     }
+ 
+     fn make() -> Option<Warm> {
++        crate::plenty_mark("warm: begins");
+         let raw = raw_window_handle::RawDisplayHandle::Android(
+             raw_window_handle::AndroidDisplayHandle::new(),
+         );
+@@ -660,6 +665,7 @@
+             glutin::display::Display::new(raw, glutin::display::DisplayApiPreference::Egl)
+         }
+         .ok()?;
++        crate::plenty_mark("warm: display");
+         let template = glutin::config::ConfigTemplateBuilder::new().build();
+         // SAFETY: as in init_glutin, the same template and the same choice of config
+         let config = unsafe { display.find_configs(template) }.ok()?.reduce(|accum, config| {
+@@ -686,6 +692,7 @@
+         .ok()?;
+         let glutin::context::NotCurrentContext::Egl(egl) = not_current;
+         let current = egl.make_current_surfaceless().ok()?;
++        crate::plenty_mark("warm: context current");
+         // SAFETY: the context is current on this thread
+         let gl = unsafe {
+             glow::Context::from_loader_function_cstr(|name| display.get_proc_address(name) as *const _)
+@@ -698,6 +705,7 @@
+             options.internal_multisample_count = 0;
+         }
+         let mut gr_context = skia_safe::gpu::direct_contexts::make_gl(interface, Some(&options))?;
++        crate::plenty_mark("warm: skia context");
+         // everything Skia set up is done before the context leaves this thread
+         gr_context.flush_and_submit();
+         let gr_context = match gr_context.wrap_send() {
+@@ -714,6 +722,7 @@
+                 return None;
+             }
+         };
++        crate::plenty_mark("warm: done");
+         Some(Warm { context: glutin::context::NotCurrentContext::Egl(not_current), gr_context })
+     }
+ }

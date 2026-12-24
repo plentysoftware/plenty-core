@@ -12,6 +12,8 @@ export struct Thing { name: string, line: string }
 
 export component SampleWindow inherits PlentyWindow {
     title: "Plenty sample";
+    // Back's focus comes back by itself on every page change (Plenty Core 0.34.3, back in 0.34.4)
+    page: "" + root.screen + "/" + root.settings-title;
     // Back: a dialog first, then the page (Settings goes back a page at a time)
     // Join Plenty Connect (Plenty Core 0.33.0) is over everything while it's open
     depth: (PlentyJoin.open ? 1 : 0) + (root.menu-open ? 1 : 0) + (root.c4-menu != 0 ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 25 || root.screen == 26 || root.screen == 27 || root.screen == 28 || root.screen == 29 || root.screen == 30 || root.screen == 31 || root.screen == 32 || root.screen == 33 || root.screen == 34 || (root.screen >= 35 && root.screen <= 49) ? 1 : 0) + (root.screen == 34 ? 1 : 0) + (root.screen == 28 && root.cm-panel ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0);

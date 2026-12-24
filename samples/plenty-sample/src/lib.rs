@@ -73,6 +73,8 @@ plenty_ui::menu_glue!(SampleWindow);
 plenty_ui::ask_glue!(SampleWindow);
 // Core's answers to the shared Settings rows (Plenty Core 0.34.3): `answer_shared_row`, `toggled_shared`
 plenty_ui::shared_rows_glue!(SampleWindow);
+// the start work that waits for the first frame (Plenty Core 0.34.4)
+plenty_ui::first_frame_glue!(SampleWindow);
 
 /// What the sample does for Core's shared Settings rows: a pretend folder lock and backup, kept while it runs.
 struct SampleRows;
@@ -663,20 +665,45 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
             w.set_message(SharedString::new());
         }
     });
+    #[cfg(target_os = "android")]
+    start_mark("event loop");
     let _ = w.run();
+}
+
+/// How long each part of the start took, in ms from `android_main` (Plenty Core 0.34.4, the start speed round): put in
+/// the log once the first frame is drawn, as "start: …".
+#[cfg(target_os = "android")]
+static START: std::sync::Mutex<Vec<(&str, u128)>> = std::sync::Mutex::new(Vec::new());
+#[cfg(target_os = "android")]
+static START_AT: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+#[cfg(target_os = "android")]
+fn start_mark(what: &'static str) {
+    let ms = START_AT
+        .get_or_init(std::time::Instant::now)
+        .elapsed()
+        .as_millis();
+    if let Ok(mut m) = START.lock() {
+        m.push((what, ms));
+    }
 }
 
 #[cfg(target_os = "android")]
 #[no_mangle]
 fn android_main(app: slint::android::AndroidApp) {
+    start_mark("main");
     let line = key_check(&app);
+    start_mark("key");
     let app_for_client = app.clone();
     if slint::android::init(app).is_err() {
         return;
     }
+    start_mark("slint");
     // the shell's phone: background work, notifications, permissions (src/system.rs)
     let (scheduled, ran) = system::start(&app_for_client);
+    start_mark("shell");
     let phone = connect::Phone::new(&app_for_client);
+    start_mark("connect");
     // Core's round gets the sample's data once; the repeat follows the kept choice (15 minutes)
     if let Some(p) = &phone {
         plenty_shell::sync_job::register(p.clone());
@@ -684,7 +711,18 @@ fn android_main(app: slint::android::AndroidApp) {
             let _ = plenty_shell::sync_job::ensure(shell);
         }
     }
+    start_mark("sync job");
     if let Ok(w) = SampleWindow::new() {
+        start_mark("window");
+        // the start work the first screen doesn't need waits for its first frame (Plenty Core 0.34.4)
+        wire_first_frame(&w);
+        plenty_ui::first_frame::after_first_frame(|| {
+            start_mark("first frame");
+            if let (Some(phone), Ok(m)) = (system::phone(), START.lock()) {
+                let parts: Vec<String> = m.iter().map(|(w, ms)| format!("{w} {ms}")).collect();
+                phone.log(&format!("start: {}", parts.join(", ")));
+            }
+        });
         w.set_key_line(line.into());
         match (scheduled, ran) {
             (Err(e), _) => w.set_message(e.into()),
@@ -705,10 +743,14 @@ fn android_main(app: slint::android::AndroidApp) {
                 }
             }
         }
-        // the sample's shortcut, set from code as the Kotlin apps do
-        if let Ok(p) = plenty_shell::phone::Phone::from_app(&app_for_client) {
-            let _ = plenty_shell::widget::set_shortcuts(&p, &[("sample_gst", "GST", "", "gst")]);
-        }
+        // the sample's shortcut, set from code as the Kotlin apps do, once the first frame is drawn
+        let for_shortcut = app_for_client.clone();
+        plenty_ui::first_frame::after_first_frame(move || {
+            if let Ok(p) = plenty_shell::phone::Phone::from_app(&for_shortcut) {
+                let _ = plenty_shell::widget::set_shortcuts(&p, &[("sample_gst", "GST", "", "gst")]);
+            }
+        });
+        start_mark("run");
         run(&w, phone);
     }
 }

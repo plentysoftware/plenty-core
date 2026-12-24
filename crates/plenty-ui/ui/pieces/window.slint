@@ -1,7 +1,7 @@
 // Every app's window (moved here from theme.slint in Plenty Core 0.34.0, so it can draw the menu Rust opens over
 // everything; plenty.slint re-exports it as before).
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
-import { PlentyTheme, PlentySearchFocus, PlentyMenuHost, PlentyAskHost } from "theme.slint";
+import { PlentyTheme, PlentySearchFocus, PlentyMenuHost, PlentyAskHost, PlentyBack } from "theme.slint";
 import { Menu } from "menus.slint";
 import { Dialog } from "feedback.slint";
 import { TextBox } from "forms.slint";
@@ -17,6 +17,14 @@ export component PlentyWindow inherits Window {
     in property <bool> see-through;
     callback go-back();
     property <int> last-depth;
+    // the page shown now, as the app names it (Plenty Core 0.34.3, back in 0.34.4; any number or words that change with
+    // the page): when it changes, the window takes Back's focus back by itself unless a text box on the new page has the
+    // focus, so no app has to call take-back-focus() after a page change (a form saved back to its list). "" (the
+    // default) leaves it to the app, as before
+    in property <string> page;
+    changed page => {
+        if (!TextInputInterface.text-input-focused) { root.take-back-focus(); }
+    }
     // The app's Text size on top of the phone's (Plenty Core 0.34.1; look-book answer 5, the Standard §8.11): the
     // phone's size is Slint's own default for the window (14px times Android's font scale), read while the window's
     // own size is unset; the window's size is then that times the app's (PlentyTheme.text-size), so every piece's rem
@@ -58,6 +66,9 @@ export component PlentyWindow inherits Window {
     // box that had the focus is gone, and Back would close the app (Budget's Pixel check, 15 Dec 2026)
     public function take-back-focus() { keys.focus(); PlentySearchFocus.on = false; }
     // the keyboard's Search key closes the keyboard; the window keeps the focus so Back still arrives
+    // a top bar's back arrow changed the page: the same, so the next Back still arrives
+    property <int> back-taken: PlentyBack.taken;
+    changed back-taken => { root.take-back-focus(); }
     property <int> search-closes: PlentySearchFocus.closes;
     changed search-closes => { keys.focus(); }
     // the dialog Rust opened, closed: its password box had the focus, so the window takes it back, or Back would close
@@ -77,6 +88,10 @@ export component PlentyWindow inherits Window {
             }
             if ((event.text == Key.Back || event.text == Key.Escape) && root.depth > 0) {
                 root.go-back();
+                // the window keeps the keys whatever Back closed: a page that went with the focus (a text box on a
+                // pieces page whose Back leaves the depth unchanged) left the next Back nowhere to go, and it closed
+                // the app (Two columns on the tablet, Screens 50995218233; Talk's Back bug). Every app gets this (Plenty Core 0.34.2)
+                root.take-back-focus();
                 return accept;
             }
             return reject;

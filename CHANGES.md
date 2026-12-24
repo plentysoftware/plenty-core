@@ -2,11 +2,25 @@
 
 Every Plenty Core release, newest first, with what changed and the code changes an app makes when it moves past that release; an app on an older Core reads every section above its own version.
 
+## 0.34.4 (December 2026)
+
+Faster starts, Back's focus back, and more checks. Additive: an app on 0.34.3 compiles unchanged.
+
+- **Start work after the first frame:** `plenty_ui::first_frame::after_first_frame(job)` runs `job` once the app's first frame is drawn (at most 3 seconds after it was asked for, if nothing is drawn). `plenty_ui::first_frame_glue!(Window)` gives `wire_first_frame(&w)`, which an app calls once after making its window. Start work the first screen doesn't need (checks, shortcuts, the family door) goes in `after_first_frame`. Measured on a Pixel 3a with the sample's release build, from process start to the first frame on screen: 363 ms before, 285 ms with this.
+- **The GL and Skia contexts made while the app starts** (`vendor/slint-gl-context-warm.patch`, applied by `tools/slint.sh`): on Android, Core's Slint makes the EGL context and Skia's GPU context on a thread of their own as the window is set up, and the first surface uses them. No app change. With the item above, the first frame comes at about 225 ms.
+- **Back's focus comes back on every page change, again** (`PlentyWindow.page`, and the top bar's back arrow; 0.34.3 had taken it out). The tap it was blamed for, sideways Settings › Backups doing nothing, was the sample having no Backups page: it still did nothing with the focus taken out, and it was fixed in 0.34.3. An app binds `page` to anything that changes with its page (the sample: `"" + root.screen + "/" + root.settings-title`).
+- **Checks** (`tools/screens.py`):
+  - After each tap, Back and scroll, the walk waits for a still screen (at most 4 seconds) and reuses its last look (D.9).
+  - On the first shard, each tab's first list row is held and its ⋮ pressed, and text boxes are checked to stay in sight with the keyboard up (D.7).
+  - A message or a toast that came and went while the screen settled counts as a tap's answer: the walk keeps its first look after the tap. Copy's 4-second "Copied", sideways where Android shows no clipboard chip, had gone by the settled look.
+  - Each page opened from Settings' main page gets a Back straight away, with no tap first: it must come back to Settings, not close the app. Then the page is opened again and walked.
+- **The sample's release APK** (`.github/workflows/sample-apk.yml`): an arm64 release build of the sample on a push to the start-speed branch, for timing on a phone (with `vendor/slint-start-times.patch` and `slint-warm-marks.patch`, used only there).
+
 ## 0.34.3 (December 2026)
 
 Everything held for Talk and Plenty Connect. Additive: an app on 0.34.2 compiles unchanged.
 
-- **No window-level Back focus** (as 0.34.2, core-0342 6043883): with it, a tap on sideways Settings › Backups did nothing (the row was in sight and still: the app ignored it). The window, the top bar and the theme are 0.34.1's again, and 0.34.3's `PlentyWindow.page` is gone with it (no app had bound it). `take-back-focus()` stays for a page changed some other way. Back's focus by the window waits for a later Core that finds why it swallowed the tap.
+- **No window-level Back focus** (as 0.34.2, core-0342 6043883; back in 0.34.4, see above): with it, a tap on sideways Settings › Backups did nothing (the row was in sight and still: the app ignored it). The window, the top bar and the theme are 0.34.1's again, and 0.34.3's `PlentyWindow.page` is gone with it (no app had bound it). `take-back-focus()` stays for a page changed some other way. Back's focus by the window waits for a later Core that finds why it swallowed the tap.
 - **The sample's Backups page**: Your data › Backups opens Core's shared Backups page (it reopened Settings' main page), with Back up now and the backup password answered by Core (`toggled_shared` for the password switch).
 - **The screens walk and a page's own header**: a list row's middle under the page's header (drawn before the list; sideways Weather's place dots and temperature) counts as covered (`under_header`): a button inside the row's box that isn't part of it, or words as wide as the row that begin above it. At a page's end the list is pulled down a little for rows left under it (twice at most). Taps there had landed on the place dots.
 - **Back after Rust's dialog**: when the dialog `ask_glue!` opens closes, the window takes the focus back from its password box. Back then reaches the app instead of closing it (the sample's Backups after the backup password).

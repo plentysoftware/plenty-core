@@ -198,6 +198,14 @@ TAPPABLE = ("android.widget.Button", "android.widget.CheckBox", "android.widget.
 
 # looks at the screen (dump()) taken in the run, for the log's last line
 looks = [0]
+# the look taken when the screen settled (D.9), handed to the next dump() if nothing was done on the phone since
+kept_look = [None]
+# the first look after the last tap, taken before the screen settled, and whether a toast was up then: a message
+# that came and went while it settled (Copy's 4-second "Copied") still answered the tap
+first_look = [None]
+toast_seen = [False]
+# what changes the screen: any of these through adb shell drops the kept look
+ACTS = ("input ", "am ", "monkey ", "settings put", "wm ", "cmd ")
 
 
 def sh(*args, timeout=60):
@@ -208,6 +216,8 @@ def sh(*args, timeout=60):
 
 
 def shell(cmd, timeout=60):
+    if cmd.startswith(ACTS):
+        kept_look[0] = None
     return sh(ADB, "shell", cmd, timeout=timeout)
 
 
@@ -232,6 +242,46 @@ if not PKG:
 
 
 def dump():
+    if kept_look[0] is not None:
+        root, kept_look[0] = kept_look[0], None
+        return root
+    return fresh_dump()
+
+
+def settled_shape(root):
+    """What must stop changing before the screen counts as settled (D.9): the screen's turn, the app's size (the
+    keyboard coming up shrinks it), and each of the app's pieces with its words, tick and place (a list still
+    scrolling, a page still sliding in)."""
+    return ([root.get("rotation")]
+            + [(label(n), n.get("checked"), n.get("bounds")) for n in root.iter("node") if n.get("package") == PKG])
+
+
+def wait_still(least=0.4, most=4.0):
+    """After a tap, Back or a swipe: wait at least `least` seconds, then until two looks in a row agree (the turn,
+    the size, the keyboard and the lists all still), at most `most` seconds. The last look is kept for the next
+    dump(), so settling costs no extra look when the screen was already still (Plenty Core 0.34.4, plan D.9; the
+    fixed waits it replaces were too short on a slow emulator and too long on a quick one)."""
+    time.sleep(least)
+    until = time.monotonic() + most
+    toast_seen[0] = toast_up()
+    before = fresh_dump()
+    first_look[0] = before
+    while True:
+        now = fresh_dump()
+        if settled_shape(now) == settled_shape(before) or time.monotonic() > until:
+            kept_look[0] = now
+            return now
+        before = now
+        time.sleep(0.25)
+
+
+def toast_up():
+    """Whether Android shows a toast now (a window of its own, which uiautomator's look doesn't hold)."""
+    out = shell("dumpsys window windows | grep -c -E 'Window[{][0-9a-f]+ u0 Toast[}]'")
+    return out.strip() not in ("", "0")
+
+
+def fresh_dump():
     looks[0] += 1
     # one adb call: uiautomator writes the tree straight to adb ("UI hierchary dumped to: /dev/tty" after it)
     out = sh(ADB, "exec-out", "uiautomator", "dump", "/dev/tty")
@@ -520,7 +570,7 @@ def android_window_over(root):
 def tap(n):
     b = bounds(n)
     shell(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
-    time.sleep(1.2)
+    wait_still()
 
 
 # Back from a form the walk changed asks before leaving (the Standard's "Save your changes?": Save · Don't save, or
@@ -542,8 +592,7 @@ def back():
     root = dump()
     had, was = set(dict(tappables(root))), title(root)
     shell("input keyevent KEYCODE_BACK")
-    time.sleep(1)
-    root = dump()
+    root = wait_still()
     here = dict(tappables(root))
     # only a question that came up over the same page, never a button of the page Back went to
     go = None
@@ -924,7 +973,7 @@ def scroll_to_top():
     for _ in range(40):
         before = signature(dump())
         swipe(False)
-        time.sleep(0.6)
+        wait_still(least=0.3)
         if signature(dump()) == before:
             scroll_from_higher(up=False)
             if signature(dump()) == before:
@@ -933,7 +982,7 @@ def scroll_to_top():
 
 def scroll():
     swipe(True)
-    time.sleep(0.8)
+    wait_still(least=0.3)
 
 
 def pull_down_a_little():
@@ -1281,7 +1330,14 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             continue
         before = signature(root)
         switch = n.get("checkable") == "true"
+        first_look[0] = None
         tap(n)
+        # what showed straight after the tap, before the screen settled: new words (a message, "Copied") or a toast,
+        # gone by the settled look, count. Nothing else does: places, a highlight, the focus or a switch's mark alone
+        # would let a dead row that only flashes pass
+        new_words = sorted({label(m) for m in nodes(first_look[0]) if label(m)}
+                           - {label(m) for m in nodes(root) if label(m)}) if first_look[0] is not None else []
+        responded = toast_seen[0] or bool(new_words)
         tapped += 1
         scrolls = deferred = 0
         if not alive():
@@ -1386,6 +1442,14 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             unread_switch.append(f"{mode}: {' › '.join(path + [name])}: a switch whose on or off can't be read")
             note(f"{name}: a switch whose on or off can't be read, nothing changed on screen")
             continue
+        if signature(after) == before and responded and in_front():
+            # it answered with a message or a toast that went before the screen was still (Copy's 4-second "Copied":
+            # sideways, Android shows no clipboard chip, and the settled look came 23 s after the tap; Connect 0.35.4's
+            # About › App version, App 51456489703)
+            said = ", ".join(f"'{w}'" for w in new_words[:3]) or "a toast"
+            note(f"{name}: answered with {said}{' and a toast' if new_words and toast_seen[0] else ''}, gone before "
+                 f"the screen was still")
+            continue
         if (switch and signature(after) == before and n.get("checked") == "true"
                 and (n.get("class") or "") not in ONOFF):
             # a choice that was already the chosen one (Budget's Month, Clock's All): tapping it again rightly changes
@@ -1471,6 +1535,27 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             shot(f"{mode}: {' › '.join(path + [name])}")
             note(f"{name}: opened {now}")
             opened_from.setdefault((mode, now), (' › '.join(path + [name]), after))
+            if depth == 0 and in_front():
+                # Back straight after the page changed, with no tap first (Plenty Core 0.34.4: the window takes Back's
+                # focus back on every page change, PlentyWindow.page): it must come back here, not close the app.
+                # Then the page is opened again and walked as usual
+                back()
+                if not in_front():
+                    problem(f"{mode}: {' › '.join(path + [name])}: Back straight after {now} opened closed the app")
+                    if not lost(f"Back straight after {now} opened closed the app"):
+                        return
+                    scrolls = deferred = 0
+                    continue
+                if title(dump()) != page:
+                    problem(f"{mode}: {' › '.join(path + [name])}: Back straight after {now} opened went to "
+                            f"{title(dump()) or 'a page with no title'}, not {page}")
+                again = dict(tappables(dump())).get(name)
+                if again is not None and not covered(dump(), again):
+                    tap(again)
+                if title(dump()) != now and not reopen_page(route + ((page, name),), now):
+                    note(f"(couldn't open {now} again after Back: its rows wait for the sweep from the top)")
+                    scrolls = deferred = 0
+                    continue
             if depth < 3:
                 explore(mode, path + [name], depth + 1, done, (page, name), above + (page,), route + ((page, name),))
             # back to this page, unless the page opened already came back here itself (its Save closed it and it
@@ -1791,6 +1876,113 @@ def tabs(root):
 BAR = set()
 
 
+MORE = re.compile(r"^(more|more options|⋮)$", re.I)
+pressed_lists = set()
+
+
+def first_row(root, box):
+    """The first row in sight in the list `box` (top to bottom), with its words, or None."""
+    for name, n in tappables(root):
+        b = bounds(n)
+        if b and box[0] <= b[0] and b[2] <= box[2] and box[1] <= b[1] and b[3] <= box[3] and on_screen(root, n):
+            return name, n
+    return None
+
+
+def came_back(mode, where, what, root):
+    """After a hold, a ⋮ or a text box: a crash, or the app gone, is a problem; whatever it opened is closed with
+    Back. False when the walk can't carry on here (it says why)."""
+    if not alive():
+        problem(f"{mode}: {where}: {what}: the app closed")
+        launch()
+        first_open(mode)
+        return False
+    if not in_front():
+        if not bring_back():
+            problem(f"{mode}: {where}: {what}: opened another app or Android's own screen, and the app couldn't "
+                    f"be brought back")
+            return False
+        note(f"{where}: {what}: opened another app or Android's own screen")
+    now = dump()
+    if signature(now) != signature(root):
+        back()
+        if signature(dump()) != signature(root):
+            back()
+    return True
+
+
+def press_rows(mode, where):
+    """D.7 (Plenty Core 0.34.4): the first row of each list on this screen held (its hold menu, if it has one) and,
+    when the row has a ⋮ of its own, that ⋮ pressed; each closed again. A crash, or the app going away, is a problem.
+    Rows the walk never taps (the skip list) are never held either. Once per list (by screen and the row's words)."""
+    if SHARD_K != 1:
+        return  # the tabs are the same in every shard: pressed in the first only
+    root = dump()
+    lists = [bounds(n) for n in nodes(root) if n.get("scrollable") == "true"]
+    for box in [b for b in lists if b]:
+        got = first_row(root, box)
+        if got is None:
+            continue
+        name, n = got
+        if skipped(name) or f"{where}|{name}" in pressed_lists:
+            continue
+        pressed_lists.add(f"{where}|{name}")
+        b = bounds(n)
+        x, y = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+        shell(f"input swipe {x} {y} {x} {y} 800")
+        wait_still()
+        if not came_back(mode, where, f"held {name}", root):
+            return
+        note(f"{where}: held the first row ({name})")
+        root = dump()
+        more = [(w, m) for w, m in tappables(root) if MORE.match(w) and bounds(m)
+                and b[1] <= bounds(m)[1] and bounds(m)[3] <= b[3]]
+        if more:
+            tap(more[0][1])
+            if not came_back(mode, where, f"{name}'s ⋮", root):
+                return
+            note(f"{where}: pressed the first row's ⋮ ({name})")
+            root = dump()
+
+
+def keyboard_check(mode, where):
+    """D.7's keyboard check (Standard §0b.7): each text box on this screen tapped; with the keyboard up, the box must
+    still be in sight (not under the keyboard, not scrolled away). The keyboard is closed again after each."""
+    if SHARD_K != 1:
+        return  # the tabs are the same in every shard: pressed in the first only
+    root = dump()
+    boxes = [n for n in nodes(root) if "EditText" in (n.get("class") or "") and on_screen(root, n)]
+    for n in boxes[:3]:
+        name = label(n) or n.get("hint") or "a text box"
+        if skipped(name):
+            continue
+        tap(n)
+        if not came_back_typing(mode, where, name):
+            return
+        # a box that opened a page of its own (a search that opens Search) is closed again like any tap
+        if not came_back(mode, where, f"the text box {name}", root):
+            return
+        root = dump()
+
+
+def came_back_typing(mode, where, name):
+    if not alive():
+        problem(f"{mode}: {where}: the text box {name}: the app closed")
+        launch()
+        first_open(mode)
+        return False
+    if keyboard_up():
+        now = dump()
+        here = [m for m in nodes(now) if "EditText" in (m.get("class") or "") and m.get("focused") == "true"]
+        if not here or not on_screen(now, here[0]):
+            problem(f"{mode}: {where}: the text box {name} is hidden once the keyboard is up")
+        else:
+            note(f"{where}: {name} stays in sight with the keyboard up")
+        shell("input keyevent KEYCODE_BACK")
+        wait_still()
+    return True
+
+
 def walk_tabs(mode):
     """Every bottom-bar tab opened and pictured (the walk only ever pictured the first: the alignment findings), then
     back to the tab the app started on."""
@@ -1800,6 +1992,8 @@ def walk_tabs(mode):
     if not bar:
         return
     was = next((name for name, n in bar if n.get("checked") == "true"), bar[0][0])
+    press_rows(mode, f"the {was} tab")
+    keyboard_check(mode, f"the {was} tab")
     for name, _ in bar:
         if name == was or skipped(name):
             continue
@@ -1824,6 +2018,8 @@ def walk_tabs(mode):
             continue
         shot(f"{mode}: the {name} tab")
         note(f"{name} tab: pictured")
+        press_rows(mode, f"the {name} tab")
+        keyboard_check(mode, f"the {name} tab")
     home = dict(tabs(dump())).get(was)
     if home is not None:
         tap(home)
