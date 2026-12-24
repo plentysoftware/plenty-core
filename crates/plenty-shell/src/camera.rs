@@ -460,7 +460,10 @@ pub fn faces_from(line: &str) -> Option<(u32, Option<f32>)> {
     if n < 0 {
         return None;
     }
-    Some((n as u32, (0..=1000).contains(&x).then(|| x as f32 / 1000.0)))
+    Some((
+        n as u32,
+        (0..=1000).contains(&x).then_some(x as f32 / 1000.0),
+    ))
 }
 
 /// Which way the phone points, from the shell's "azimuth pitch roll" (None before the first reading).

@@ -73,6 +73,9 @@ pub struct SyncState {
     /// The install (device id) whose first pull has finished: until it matches the joined device, `Single` and
     /// `Merged` collections never push.
     pub first_pull_for: Option<String>,
+    /// What came down but can't go into the phone yet, in the app's words (Plenty Core 0.34.6;
+    /// `round::SyncApp::waiting`).
+    pub waiting: Option<String>,
 }
 
 fn path(dir: &Path) -> PathBuf {
@@ -172,6 +175,7 @@ impl SyncState {
             adopted: v.get("adopted").and_then(Value::as_bool) == Some(true),
             first_pull_for: text(v, "firstPullFor"),
             removed: v.get("removed").and_then(Value::as_bool) == Some(true),
+            waiting: text(v, "waiting"),
         }
     }
 
@@ -193,6 +197,7 @@ impl SyncState {
             "adopted": self.adopted,
             "firstPullFor": self.first_pull_for,
             "removed": self.removed,
+            "waiting": self.waiting,
         })
     }
 
@@ -277,6 +282,7 @@ mod tests {
             adopted: true,
             first_pull_for: Some("dev_12345678".into()),
             removed: true,
+            waiting: Some("3 texts are waiting.".into()),
         };
         s.write(d.path()).unwrap();
         assert_eq!(SyncState::read(d.path()), s);

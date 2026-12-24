@@ -93,7 +93,7 @@ pub fn upce_to_upca(upce: &str) -> Option<String> {
     let d: Vec<char> = six.chars().collect();
     let g = |i: usize| d.get(i).copied().unwrap_or('0');
     let body: String = match g(5) {
-        '0' | '1' | '2' => format!("{}{}{}0000{}{}{}", g(0), g(1), g(5), g(2), g(3), g(4)),
+        '0'..='2' => format!("{}{}{}0000{}{}{}", g(0), g(1), g(5), g(2), g(3), g(4)),
         '3' => format!("{}{}{}00000{}{}", g(0), g(1), g(2), g(3), g(4)),
         '4' => format!("{}{}{}{}00000{}", g(0), g(1), g(2), g(3), g(4)),
         _ => format!("{}{}{}{}{}0000{}", g(0), g(1), g(2), g(3), g(4), g(5)),

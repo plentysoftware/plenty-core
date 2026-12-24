@@ -8,7 +8,8 @@
 //! 2. **Sends** what's waiting: [`Kind::Things`] always; [`Kind::Single`] and [`Kind::Merged`] only once this
 //!    install's first pull has finished; never [`Kind::Local`]; never a collection whose restore failed.
 //! 3. **Fetches** what's new, applying each record by its kind: a `Single` record's first pull lets the server's copy
-//!    win (or the app's merge); a `Merged` set is merged by item id, never replaced whole.
+//!    win (or the app's merge); a `Merged` set is merged by item id, never replaced whole. A first pull straight
+//!    after a restore starts from what the restore already brought down, so nothing comes down twice.
 //! 4. After the first pull, sends what `Single` and `Merged` collections still have waiting.
 //!
 //! **A failed restore** never stops the pull: the person sees what's on the server, the collections being restored
@@ -78,6 +79,27 @@ pub trait SyncApp: Send + Sync + 'static {
     fn family_store(&self) -> Option<crate::family_store::Shared<'_>> {
         None
     }
+    /// What came down but can't go into the phone yet, in the app's words (Plenty Core 0.34.6; Talk: "120 texts from
+    /// Plenty Connect are waiting. Make Talk your texting app to bring them in."). Read after every round and by
+    /// [`refresh_waiting`]; the join's Got it page and the Plenty Connect page show it until it's None. Default: none.
+    fn waiting(&self) -> Option<String> {
+        None
+    }
+    /// How many things the round has brought down so far, every [`PROGRESS_EVERY`] (Plenty Core 0.34.6), for the
+    /// join page's line while a new phone's things come down. Default: nothing.
+    fn progress(&self, _brought_down: usize) {}
+}
+
+/// How often a round tells [`SyncApp::progress`] how far it's got.
+pub const PROGRESS_EVERY: usize = 200;
+
+/// Reads [`SyncApp::waiting`] again and keeps it (Plenty Core 0.34.6): after the app was given what it needed (a
+/// default-app role, a permission) and wrote what was waiting, so the Plenty Connect page stops saying so at once.
+pub fn refresh_waiting(app: &dyn SyncApp) {
+    let waiting = app.waiting();
+    let dir = app.dir();
+    let state = SyncState::update(&dir, |s| s.waiting.clone_from(&waiting));
+    crate::state::changed(&dir, &state);
 }
 
 /// Why a round runs.
@@ -119,6 +141,8 @@ pub struct Outcome {
     pub restore_problem: Option<String>,
     /// This install's first pull has finished.
     pub first_pull_done: bool,
+    /// What came down but can't go into the phone yet ([`SyncApp::waiting`]).
+    pub waiting: Option<String>,
 }
 
 impl Outcome {
@@ -184,6 +208,7 @@ pub fn run_claimed(
                 s.last = Some(out.counts());
                 s.refused = out.report.problems.iter().map(|p| p.words()).collect();
                 s.restore_problem.clone_from(&out.restore_problem);
+                s.waiting.clone_from(&out.waiting);
                 if out.first_pull_done {
                     s.first_pull_for.clone_from(&device);
                 }
@@ -231,6 +256,7 @@ fn round(app: &dyn SyncApp, why: Why) -> Result<Outcome, SyncError> {
 
     // 1. your things back from old installs
     let mut held: Vec<String> = Vec::new();
+    let mut fetched = None;
     {
         let restore = app.restore();
         let restoring: Vec<String> = restore
@@ -243,7 +269,10 @@ fn round(app: &dyn SyncApp, why: Why) -> Result<Outcome, SyncError> {
         let result = if restoring.is_empty() {
             Ok(Restored::default())
         } else {
-            client.restore(restore.as_ref())
+            client.restore_keeping(restore.as_ref()).map(|(r, f)| {
+                fetched = f;
+                r
+            })
         };
         match result {
             Ok(r) => {
@@ -297,7 +326,24 @@ fn round(app: &dyn SyncApp, why: Why) -> Result<Outcome, SyncError> {
         }
     }
     let mut again: Vec<Pending> = Vec::new();
-    engine.pull_these(&names, &mut out.report, &mut |r: &Record| {
+    let mut brought = 0usize;
+    // removed on this phone only (Plenty Core 0.34.6): never brought down again; the server's own delete still is
+    let removed_here = crate::removed_here::all(client, &names);
+    let mut gone_here: Vec<(String, String)> = Vec::new();
+    let mut apply = |r: &Record| -> Result<(), SyncError> {
+        brought += 1;
+        if brought.is_multiple_of(PROGRESS_EVERY) {
+            app.progress(brought);
+        }
+        if removed_here
+            .get(&r.c)
+            .is_some_and(|ids| ids.contains(&r.id))
+        {
+            if !r.deleted {
+                return Ok(());
+            }
+            gone_here.push((r.c.clone(), r.id.clone()));
+        }
         let waiting = mine.get(&(r.c.clone(), r.id.clone()));
         let theirs_wins =
             |data: serde_json::Value| -> Result<Option<serde_json::Value>, SyncError> {
@@ -344,7 +390,37 @@ fn round(app: &dyn SyncApp, why: Why) -> Result<Outcome, SyncError> {
             again.push(Pending { change, mark: 0 });
         }
         Ok(())
-    })?;
+    };
+    // a first pull straight after a restore starts from what the restore brought down (Plenty Core 0.34.6): a new
+    // phone's things came down twice before, once to look through and once to keep
+    if let Some(f) = fetched {
+        let fits = f.complete && f.collections.iter().all(|c| names.contains(c));
+        if fits && engine.pull_mark(&names)? == 0 {
+            for r in &f.records {
+                apply(r)?;
+                out.report.received += 1;
+            }
+            let rest: Vec<String> = names
+                .iter()
+                .filter(|c| !f.collections.contains(c))
+                .cloned()
+                .collect();
+            let mut mark = f.until;
+            if !rest.is_empty() {
+                let (until, any, complete) =
+                    engine.pull_pages(&rest, 0, &mut out.report, &mut apply)?;
+                // nothing there yet: anything of theirs from now on comes after the restore's mark anyway
+                if any || !complete {
+                    mark = mark.min(until);
+                }
+            }
+            engine.set_pull_mark(&names, mark)?;
+        }
+    }
+    engine.pull_these(&names, &mut out.report, &mut apply)?;
+    if !gone_here.is_empty() {
+        crate::removed_here::gone(client, &gone_here)?;
+    }
     if !again.is_empty() {
         let prefix = client.prefix().ok_or_else(SyncError::not_joined)?;
         engine.send_all(&again, &prefix, &mut out.report)?;
@@ -366,6 +442,7 @@ fn round(app: &dyn SyncApp, why: Why) -> Result<Outcome, SyncError> {
         .collect();
     engine.push_these(&later, &mut out.report)?;
     app.after_pull(&out.report)?;
+    out.waiting = app.waiting();
     Ok(out)
 }
 
@@ -472,6 +549,83 @@ mod tests {
         let s = SyncState::read(new.dir.path());
         assert_eq!(s.last.unwrap().brought_down(), 2 + o.report.received);
         assert!(s.problem.is_none() && !s.syncing);
+    }
+
+    #[test]
+    fn a_new_phone_brings_things_down_once() {
+        // Declan's new phone (24 Dec 2026), with the old one still joined: nothing to move, and every record came
+        // down twice, once for the restore to look through and again for the pull
+        let server = FakeServer::new("Declan");
+        let a = joined(&server, "pixel", notes());
+        let pa = a.client.prefix().unwrap();
+        for i in 0..5 {
+            a.source.put(
+                "notes",
+                &format!("{pa}{i}"),
+                json!({"title": format!("Note {i}")}),
+            );
+        }
+        run(&a, Why::SyncNow).unwrap();
+        let b = joined(&server, "tablet", notes());
+        let before = server.sent_down();
+        let o = run(&b, Why::Joined).unwrap();
+        assert_eq!(server.sent_down() - before, 5, "{o:?}");
+        assert_eq!(o.report.received, 5);
+        assert_eq!(b.source.all("notes").len(), 5);
+        // the next round starts after them
+        let before = server.sent_down();
+        run(&b, Why::SyncNow).unwrap();
+        assert_eq!(server.sent_down(), before);
+    }
+
+    #[test]
+    fn a_first_pull_after_a_restore_still_brings_the_other_collections() {
+        let server = FakeServer::new("Declan");
+        let cols = vec![Collection::things("notes"), Collection::things("folders")];
+        let a = joined(&server, "pixel", cols.clone());
+        let pa = a.client.prefix().unwrap();
+        a.source
+            .put("notes", &format!("{pa}1"), json!({"title": "Bins"}));
+        a.source
+            .put("folders", &format!("{pa}2"), json!({"name": "Home"}));
+        run(&a, Why::SyncNow).unwrap();
+        let b = joined(&server, "tablet", cols);
+        let o = run(&b, Why::Joined).unwrap();
+        assert_eq!(o.report.received, 2, "{o:?}");
+        assert_eq!(b.source.all("notes").len(), 1);
+        assert_eq!(b.source.all("folders").len(), 1);
+    }
+
+    #[test]
+    fn a_thing_removed_here_only_never_comes_back_until_brought_back() {
+        // Declan, 24 Dec 2026: a delete on the phone stays on the phone unless the person says otherwise
+        let server = FakeServer::new("Declan");
+        let a = joined(&server, "pixel", notes());
+        let b = joined(&server, "tablet", notes());
+        let pa = a.client.prefix().unwrap();
+        a.source
+            .put("notes", &format!("{pa}1"), json!({"title": "Bins"}));
+        run(&a, Why::SyncNow).unwrap();
+        run(&b, Why::SyncNow).unwrap();
+        let id = format!("{pa}1");
+        // b takes it off itself only
+        crate::removed_here::remove_here(&b.client, "notes", std::slice::from_ref(&id)).unwrap();
+        b.source.forget("notes", &id);
+        // a changes it: b still doesn't bring it down, and the server still has it
+        a.source
+            .put("notes", &id, json!({"title": "Bins on Tuesday"}));
+        run(&a, Why::SyncNow).unwrap();
+        run(&b, Why::SyncNow).unwrap();
+        assert!(b.source.get("notes", &id).is_none());
+        assert!(server.records("notes").iter().any(|(i, _)| *i == id));
+        // brought back: the next round brings it down
+        assert!(crate::removed_here::bring_back(&b, "notes", std::slice::from_ref(&id)).unwrap());
+        run(&b, Why::SyncNow).unwrap();
+        assert_eq!(
+            b.source.get("notes", &id).unwrap()["title"],
+            "Bins on Tuesday"
+        );
+        assert!(!crate::removed_here::has(&b.client, "notes", &id));
     }
 
     #[test]

@@ -71,6 +71,8 @@ plenty_ui::busy_glue!(SampleWindow);
 plenty_ui::menu_glue!(SampleWindow);
 // the one dialog Rust opens (Plenty Core 0.34.3): `open_confirm`, `open_password`, `close_ask`
 plenty_ui::ask_glue!(SampleWindow);
+// Choose what to export or import (Plenty Core 0.34.6): `open_choose`, `close_choose`
+plenty_ui::choose_glue!(SampleWindow);
 // Core's answers to the shared Settings rows (Plenty Core 0.34.3): `answer_shared_row`, `toggled_shared`
 plenty_ui::shared_rows_glue!(SampleWindow);
 // the start work that waits for the first frame (Plenty Core 0.34.4)

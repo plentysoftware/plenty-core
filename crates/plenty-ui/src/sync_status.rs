@@ -46,6 +46,10 @@ pub fn line(state: &SyncState, now_ms: i64) -> String {
     if let Some(r) = &state.restore_problem {
         return fill("plenty_core_sync_not_synced", &[r]);
     }
+    // came down but can't go into the phone yet: the app's own words (Plenty Core 0.34.6)
+    if let Some(w) = &state.waiting {
+        return w.clone();
+    }
     if state.last_ok == 0 {
         return word("plenty_core_sync_not_yet").to_string();
     }
@@ -57,7 +61,9 @@ pub fn line(state: &SyncState, now_ms: i64) -> String {
     }
 }
 
-/// Every problem, one line each: why the last try stopped, each refused record in words, and the restore.
+/// Every problem, one line each: why the last try stopped, each refused record in words, and the restore. What's
+/// waiting to go into the phone isn't a problem (it waits on the person): it's `state.waiting`, shown as its own
+/// heading on the Plenty Connect card.
 pub fn problems(state: &SyncState) -> Vec<String> {
     let mut out = Vec::new();
     if let Some(p) = &state.problem {
@@ -72,7 +78,7 @@ pub fn problems(state: &SyncState) -> Vec<String> {
 
 /// Whether the line is good news ("Synced…"), for the card's tick.
 pub fn ok(state: &SyncState) -> bool {
-    !state.syncing && state.last_ok > 0 && problems(state).is_empty()
+    !state.syncing && state.last_ok > 0 && problems(state).is_empty() && state.waiting.is_none()
 }
 
 /// The Plenty Connect page's card fields from the kept state (plan 1.3: `last_sync`, `last_problem`, `sync_now`
@@ -81,6 +87,9 @@ pub fn fill_connect(c: &mut crate::settings::Connect, state: &SyncState, now: i6
     c.last_sync = state.last_ok;
     c.now = now;
     c.last_problem = problems(state).first().cloned();
+    if state.waiting.is_some() {
+        c.waiting_for = state.waiting.clone();
+    }
     c.sync_now = if state.syncing {
         crate::settings::SyncNow::Syncing
     } else {
@@ -107,6 +116,18 @@ mod tests {
             }),
             ..SyncState::default()
         }
+    }
+
+    #[test]
+    fn what_is_waiting_shows_until_it_goes_in() {
+        let mut s = synced(MIN, 40);
+        s.waiting = Some("40 calls are waiting.".into());
+        assert_eq!(line(&s, MIN), "40 calls are waiting.");
+        assert!(!ok(&s));
+        // waiting is not a problem
+        assert!(problems(&s).is_empty());
+        s.waiting = None;
+        assert!(ok(&s));
     }
 
     #[test]
@@ -178,5 +199,11 @@ mod tests {
         assert_eq!((c.last_sync, c.every, c.now), (5 * MIN, 60, 6 * MIN));
         assert_eq!(c.last_problem.as_deref(), Some("Too big."));
         assert_eq!(c.sync_now, crate::settings::SyncNow::Idle);
+        assert_eq!(c.waiting_for, None);
+        s.refused.clear();
+        s.waiting = Some("120 texts are waiting.".into());
+        fill_connect(&mut c, &s, 6 * MIN);
+        assert_eq!(c.last_problem, None);
+        assert_eq!(c.waiting_for.as_deref(), Some("120 texts are waiting."));
     }
 }

@@ -257,6 +257,79 @@ public final class PlentyTelecom {
         }
     }
 
+    /**
+     * Adds many calls to the call log at once (Plenty Core 0.34.6): [{number, type, start, duration}…] in, and each
+     * one's row id out, in the same order, as a JSON list: the new row's id, the id of the row already there for a
+     * call already in the log (the same digits, type and second), or "" for an entry that wasn't a call. Null when
+     * the app may not write the call log. One batch of up to 500 at a time; counts are logged, never numbers.
+     */
+    public static String addCalls(Context c, String json) {
+        try {
+            JSONArray a = new JSONArray(json);
+            java.util.Map<String, String> have = new java.util.HashMap<>();
+            try (Cursor q = c.getContentResolver().query(CallLog.Calls.CONTENT_URI,
+                    new String[] {CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE},
+                    null, null, null)) {
+                while (q != null && q.moveToNext()) {
+                    have.put(callKey(q.getString(1), q.getInt(2), q.getLong(3)), String.valueOf(q.getLong(0)));
+                }
+            }
+            String[] ids = new String[a.length()];
+            String[] keys = new String[a.length()];
+            java.util.ArrayList<Integer> at = new java.util.ArrayList<>();
+            java.util.ArrayList<android.content.ContentProviderOperation> ops = new java.util.ArrayList<>();
+            java.util.Set<String> adding = new java.util.HashSet<>();
+            for (int i = 0; i < a.length(); i++) {
+                ids[i] = "";
+                JSONObject o = a.optJSONObject(i);
+                if (o == null) continue;
+                String number = o.optString("number");
+                int type = o.optInt("type", CallLog.Calls.INCOMING_TYPE);
+                long start = o.optLong("start");
+                String key = callKey(number, type, start);
+                keys[i] = key;
+                if (have.containsKey(key) || !adding.add(key)) continue;
+                ops.add(android.content.ContentProviderOperation.newInsert(CallLog.Calls.CONTENT_URI)
+                        .withValue(CallLog.Calls.NUMBER, number)
+                        .withValue(CallLog.Calls.TYPE, type)
+                        .withValue(CallLog.Calls.DATE, start)
+                        .withValue(CallLog.Calls.DURATION, o.optLong("duration"))
+                        .withValue(CallLog.Calls.NEW, 0)
+                        .build());
+                at.add(i);
+            }
+            int added = 0;
+            for (int from = 0; from < ops.size(); from += 500) {
+                int to = Math.min(ops.size(), from + 500);
+                android.content.ContentProviderResult[] r = c.getContentResolver().applyBatch(CallLog.AUTHORITY,
+                        new java.util.ArrayList<>(ops.subList(from, to)));
+                for (int n = 0; n < r.length && from + n < to; n++) {
+                    if (r[n].uri == null) continue;
+                    int i = at.get(from + n);
+                    have.put(keys[i], r[n].uri.getLastPathSegment());
+                    added++;
+                }
+            }
+            for (int i = 0; i < ids.length; i++) {
+                if (keys[i] != null && have.containsKey(keys[i])) ids[i] = have.get(keys[i]);
+            }
+            Log.i(TAG, "calls added: " + added + " of " + a.length());
+            return new JSONArray(java.util.Arrays.asList(ids)).toString();
+        } catch (SecurityException e) {
+            Log.w(TAG, "calls couldn't be added: not allowed");
+            return null;
+        } catch (Exception e) {
+            Log.w(TAG, "calls couldn't be added: " + e.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    /** A call's key for "already there": the number's digits, its type and the second it started. */
+    static String callKey(String number, int type, long start) {
+        String digits = number == null ? "" : number.replaceAll("[^0-9+]", "");
+        return digits + "|" + type + "|" + (start / 1000);
+    }
+
     /** Deletes calls by id (comma separated): how many went. */
     public static int deleteCalls(Context c, String ids) {
         try {

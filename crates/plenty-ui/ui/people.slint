@@ -204,6 +204,10 @@ export component PeopleRow inherits Rectangle {
     // a hold on the row opens its hold menu (Plenty Core 0.34.1, Talk 0.24.0: calls, conversations, contacts): with
     // has-hold, a hold of 550ms calls held() (and the release after it is no tap); a screen reader's expand does too
     in property <bool> has-hold;
+    // chosen while the list is selecting several (Plenty Core 0.34.6; plenty_ui::select): the picture becomes a tick
+    // in the accent and the row is tinted; a screen reader hears `selected-word` before the row
+    in property <bool> selected;
+    in property <string> selected-word: "selected";
     callback tapped();
     callback action();
     callback held();
@@ -217,10 +221,10 @@ export component PeopleRow inherits Rectangle {
         y: root.above;
         width: root.width - 2 * root.side;
         height: root.height - 2 * root.above;
-        background: ta.pressed ? PlentyTheme.card.mix(PlentyTheme.text, 0.88) : PlentyTheme.card;
+        background: ta.pressed ? PlentyTheme.card.mix(PlentyTheme.text, 0.88) : root.selected ? PlentyTheme.card.mix(PlentyTheme.accent, 0.75) : PlentyTheme.card;
         border-radius: 16px * PlentyTheme.corner;
         accessible-role: button;
-        accessible-label: root.spoken != "" ? root.spoken : root.title + (root.marked && root.mark-label != "" ? ", " + root.mark-label : "") + (root.value != "" ? ", " + root.value : "") + (root.count != "" ? ", " + (root.count-spoken != "" ? root.count-spoken : root.count) : "") + (root.line != "" ? ". " + root.line : "") + (root.warning != "" ? ". " + root.warning : "") + (root.note != "" ? ". " + root.note : "");
+        accessible-label: (root.selected ? root.selected-word + ", " : "") + (root.spoken != "" ? root.spoken : root.title + (root.marked && root.mark-label != "" ? ", " + root.mark-label : "") + (root.value != "" ? ", " + root.value : "") + (root.count != "" ? ", " + (root.count-spoken != "" ? root.count-spoken : root.count) : "") + (root.line != "" ? ". " + root.line : "") + (root.warning != "" ? ". " + root.warning : "") + (root.note != "" ? ". " + root.note : ""));
         accessible-action-default => { root.tapped(); }
         accessible-action-expand => { if (root.has-hold) { root.held(); } }
         ta := TouchArea {
@@ -246,7 +250,15 @@ export component PeopleRow inherits Rectangle {
         spacing: PlentyTheme.gap;
         VerticalLayout {
             alignment: center;
-            Person { photo: root.photo; has-photo: root.has-photo; initial: root.initial; colour: root.colour; ink: root.ink; size: PlentyTheme.icon-box; }
+            if !root.selected: Person { photo: root.photo; has-photo: root.has-photo; initial: root.initial; colour: root.colour; ink: root.ink; size: PlentyTheme.icon-box; }
+            if root.selected: Rectangle {
+                width: PlentyTheme.icon-box;
+                height: PlentyTheme.icon-box;
+                border-radius: self.width / 2;
+                background: PlentyTheme.accent;
+                accessible-role: none;
+                Image { source: @image-url("icons/check.svg"); colorize: PlentyTheme.on-accent; width: 24px; height: 24px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+            }
         }
         VerticalLayout {
             alignment: center;

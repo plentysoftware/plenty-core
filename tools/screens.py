@@ -1465,6 +1465,17 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             # text, and sideways Your data › Transfer between devices, 20 Dec 2026): the list up a third, and the row
             # tapped once more. Since Plenty Core 0.34.1 in every walk, and a row that does nothing twice is a problem
             # (faster checks 6.6: it counts as walked only once it has had its one more try)
+            # First, up to 4 s more for Android's own screen that comes late, so it's never blamed on the next row
+            late = time.monotonic() + 4
+            while time.monotonic() < late and in_front() and not android_window_over(dump()):
+                time.sleep(0.5)
+            if not in_front() or android_window_over(dump()):
+                note(f"{name}: opened another app or Android's own screen (late)")
+                if not bring_back() and not lost("opened another app or Android's own screen, and the app couldn't "
+                                                 "be brought back"):
+                    return
+                scrolls = deferred = 0
+                continue
             shard_retried.add((page, name))
             done.discard((page, name))
             rows_walked.discard(walked.pop())
@@ -1485,6 +1496,18 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                 swipe(False)
                 time.sleep(0.8)
             settle_list()
+            # the list up a third can take the row out of sight under the page's own header, where it's gone from
+            # Android's tree and never comes back by the walk's scrolls down: large text's Weather pieces › Rough
+            # location, once was "seen, never walked" twice (Screens 51586217330 and 51636871422; the first time
+            # taken for a late permission question). Pulled down a little until it's in sight to be tapped again
+            for _ in range(2):
+                look = dump()
+                here = [m for nm, m in tappables(look) if nm == name]
+                if here and on_screen(look, here[0]) and not under_header(look, here[0]):
+                    break
+                note(f"({name} went out of sight: the list pulled down a little to tap it again)")
+                pull_down_a_little()
+                settle_list()
             scrolls = deferred = 0
             continue
         if signature(after) == before:

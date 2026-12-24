@@ -39,6 +39,7 @@ pub mod parcels;
 /// The household's people photos from Plenty Connect (`people-photos`; Plenty Find's own photo).
 pub mod people_photos;
 pub mod phone;
+pub mod removed_here;
 pub mod restore;
 pub mod round;
 pub mod schedule;

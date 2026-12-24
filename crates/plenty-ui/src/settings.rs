@@ -2458,7 +2458,9 @@ pub fn connect(c: &Connect) -> Page {
         } else if problem.is_some() {
             "plenty_connect_card_problem"
         } else if c.waiting_for.is_some() {
-            "plenty_connect_card_waiting"
+            // something waits on the person (a role, a permission): their step, not a fault, so its own heading
+            // and the card's normal tone (Plenty Core 0.34.6; it read "Problem" on Talk's restore)
+            "plenty_core_connect_waiting_you"
         } else if c.sync_now == SyncNow::Synced && c.last_sync > 0 {
             "plenty_connect_sync_done"
         } else if ok {
@@ -2480,7 +2482,11 @@ pub fn connect(c: &Connect) -> Page {
             ago(c.last_sync, c.now)
         };
         lines.push(fill("plenty_connect_card_last", &[&when]));
-        let extra = problem.clone().or_else(|| c.waiting_for.clone());
+        // what's waiting is one more line, never the problem line (that one is drawn in the problem tone)
+        if problem.is_none() {
+            lines.extend(c.waiting_for.clone());
+        }
+        let extra = problem.clone();
         sections.push(Section {
             label: None,
             rows: vec![Row::Status {
@@ -3346,6 +3352,26 @@ mod tests {
         );
         assert!(
             lines.iter().any(|l| l.contains("5 minutes ago")),
+            "{lines:?}"
+        );
+        let waiting = connect(&Connect {
+            waiting_for: Some("120 texts are waiting.".into()),
+            ..connect_state(true)
+        });
+        let Row::Status {
+            headline,
+            lines,
+            problem,
+            ok,
+        } = &waiting.sections[0].rows[0]
+        else {
+            panic!()
+        };
+        // waiting is not a problem: its own heading, its words as a line, no problem tone
+        assert_eq!(headline, word("plenty_core_connect_waiting_you"));
+        assert!(problem.is_none() && !*ok);
+        assert!(
+            lines.iter().any(|l| l == "120 texts are waiting."),
             "{lines:?}"
         );
         let failed = connect(&Connect {
