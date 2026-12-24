@@ -62,7 +62,9 @@ Since the faster checks (20 Dec 2026: one Screens run took two hours, half of it
   Join Plenty Connect and the tabs; the PLENTY_SCREENS_ALSO pages are walked in shard 1. A top-level row not in the
   list Settings showed at the start is walked by shard 1. Each shard writes <out>/rows.txt (every top-level row it
   saw) and <out>/walked-rows.txt (the ones it walked), and tools/screens-merge.py fails the check unless every row
-  any shard saw was walked by one of them. The self-test runs as one shard.
+  any shard saw was walked by one of them. The self-test may run in shards too (Plenty Core 0.34.5): each writes what
+  it found to <out>/selftest.json and fails only on a problem that wasn't planted, and screens-merge.py --selftest
+  judges the shards together (tools/screens_selftest.py), so every planted problem must be found by one of them.
 - A look at the screen is one adb call (uiautomator's dump straight to adb, not a file on the device read back);
   the walk's steps are the same. The log's last line says how many looks were taken.
 
@@ -95,6 +97,9 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import screens_selftest  # noqa: E402  (tools/screens_selftest.py, beside this file, even under python3 -I)
+
 TARGET, OUT = sys.argv[1], sys.argv[2]
 ADB = os.environ.get("ADB", "adb")
 SHOTS = os.path.join(OUT, "shots")
@@ -116,9 +121,6 @@ _shard = re.fullmatch(r"\s*(\d+)\s*/\s*(\d+)\s*", os.environ.get("PLENTY_SCREENS
 SHARD_K, SHARD_N = (int(_shard[1]), int(_shard[2])) if _shard else (0, 0)
 if not 1 <= SHARD_K <= SHARD_N:
     print(f"PLENTY_SCREENS_SHARD: {os.environ.get('PLENTY_SCREENS_SHARD')!r} isn't k/n with 1 ≤ k ≤ n")
-    sys.exit(2)
-if SELFTEST and SHARD_N != 1:
-    print("PLENTY_SCREENS_SELFTEST: the self-test runs as one shard (PLENTY_SCREENS_SHARD=1/1)")
     sys.exit(2)
 SHARD_ORDER = []
 shard_seen, shard_walked = [], []
@@ -2473,48 +2475,13 @@ finally:
         restore()
 
 
-# the sample's Cut-off rows self-test page (samples/plenty-sample/src/settings.rs): this many rows, longer than the
-# screen, so one sits cut off at its bottom
-CUT_OFF_ROWS = 16
-
-
 def selftest_passed():
-    """PLENTY_SCREENS_SELFTEST=1: the sample's planted problems each listed, the walk brought back after each lost
-    place, Recovery self-test's last row and the rest of Settings walked, and no other problem."""
-    planted = ("Self-test: open Android's settings and stay away", "Self-test: stay away from this page too",
-               "Recovery self-test: a button with no words",
-               "Recovery self-test › Self-test: a row that drops out: seen, never walked",
-               "Recovery self-test › Self-test: a button that does nothing: did nothing twice",
-               "Recovery self-test › Self-test: a switch that won't switch: did nothing twice",
-               "Recovery self-test › Self-test: a switch stuck on: did nothing twice")
-    ok = True
-    for p in planted:
-        if not any(p in x for x in problems):
-            print(f"SELFTEST: the planted problem \"{p}\" wasn't listed", flush=True)
-            ok = False
-    others = [x for x in problems if not any(p in x for p in planted)]
-    for x in others:
-        print(f"SELFTEST: a problem that wasn't planted: {x}", flush=True)
-    if recovered[0] < 2:
-        print(f"SELFTEST: the walk was brought back {recovered[0]} times, not 2", flush=True)
-        ok = False
-    if not any(w.endswith("Recovery self-test › Self-test: the row after") for w in walked):
-        print("SELFTEST: the walk never reached Recovery self-test's row after the planted one", flush=True)
-        ok = False
-    # the shared note's boxes read only to Android (Notes pieces, Show formatted: Tent and Torch), so never tapped
-    if not any(d.endswith(" › Tent (ticked)") for d in read_only) or not any(d.endswith(" › Torch") for d in read_only):
-        print("SELFTEST: the read-only note's boxes (Tent, Torch) weren't seen as read only", flush=True)
-        ok = False
-    # every row of the page longer than the screen walked, none by a tap below its list (plan 4.2's proof)
-    cut = [f"Cut-off rows self-test › Cut-off row {i}" for i in range(1, CUT_OFF_ROWS + 1)]
-    never = [c for c in cut if not any(w.endswith(c) for w in walked)]
-    if never:
-        print(f"SELFTEST: {len(never)} of the {CUT_OFF_ROWS} cut-off rows were never walked: {', '.join(never[:4])}",
-              flush=True)
-        ok = False
-    ok = ok and not others
-    print(f"SELFTEST: {'passed' if ok else 'FAILED'}: {len(problems)} problems listed, brought back "
-          f"{recovered[0]} times, {len(walked)} rows walked", flush=True)
+    """PLENTY_SCREENS_SELFTEST=1 as one shard: the sample's planted problems each listed, the walk brought back after
+    each lost place, Recovery self-test's last row and the rest of Settings walked, and no other problem
+    (tools/screens_selftest.py, the same judge the join uses for a self-test in shards)."""
+    ok, lines = screens_selftest.judge(problems, recovered[0], walked, read_only)
+    for line in lines:
+        print(line, flush=True)
     return ok
 
 
@@ -2528,5 +2495,16 @@ if problems:
     for i, p in enumerate(problems, 1):
         print(f"  {i}. {p}")
 if SELFTEST:
-    sys.exit(0 if selftest_passed() else 1)
+    # what this shard found, for the join (tools/screens-merge.py --selftest) to judge with the other shards'
+    screens_selftest.write(OUT, problems, recovered[0], walked, read_only)
+    if SHARD_N == 1:
+        sys.exit(0 if selftest_passed() else 1)
+    # in shards (Plenty Core 0.34.5) each finds only its share of the planted problems: the join judges them all;
+    # a shard fails here only on a problem that wasn't planted
+    others = screens_selftest.unplanted(problems)
+    for x in others:
+        print(f"SELFTEST: a problem that wasn't planted: {x}", flush=True)
+    print(f"SELFTEST: shard {SHARD_K} of {SHARD_N}: {len(problems) - len(others)} planted problems found here, "
+          f"brought back {recovered[0]} times; judged with the other shards when they're joined", flush=True)
+    sys.exit(1 if others else 0)
 sys.exit(1 if problems else 0)

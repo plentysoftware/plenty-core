@@ -22,12 +22,31 @@ import java.util.Iterator;
  * Android's content stores, row by row, for the app's Rust (docs/SHELL.md "Rows"): the contacts, the call log, the
  * SMS and MMS stores. Rust says which address, columns, rows and order; this passes them to Android's
  * ContentResolver and hands back JSON (blobs as base64). Only what the app's own permissions allow; nothing is kept
- * here or logged but the kind of failure. No logic here: the shapes of contacts, texts and calls are the app's.
+ * here or logged but the kind of failure and Android's words for it, with every digit hidden. No logic here: the shapes of contacts, texts and calls are the app's.
  */
 public final class PlentyRows {
     static final String TAG = "PlentyRows";
 
     private PlentyRows() {}
+
+    /**
+     * Why the last {@link #query} on this thread gave nothing (Plenty Core 0.34.5): "" when it read rows, "not
+     * there" when Android had no such store, else the failure's kind and Android's own words with every digit as #
+     * (so no number or row of anyone's goes into a log), at most 200 characters.
+     */
+    private static final ThreadLocal<String> WHY = ThreadLocal.withInitial(() -> "");
+
+    /** Why the last query on this thread gave nothing ("" when it didn't fail): plenty_shell::rows::query_why. */
+    public static String lastFailure() {
+        return WHY.get();
+    }
+
+    /** A failure as the log and Rust see it: its kind and its words, digits hidden, at most 200 characters. */
+    static String why(Exception e) {
+        String words = e.getMessage() == null ? "" : e.getMessage().replaceAll("[0-9]", "#");
+        String out = e.getClass().getSimpleName() + (words.isEmpty() ? "" : ": " + words);
+        return out.length() > 200 ? out.substring(0, 200) : out;
+    }
 
     private static String[] strings(JSONArray a) {
         if (a == null) return null;
@@ -60,6 +79,7 @@ public final class PlentyRows {
      * not allowed or the address isn't there.
      */
     public static String query(Context c, String json) {
+        WHY.set("");
         try {
             JSONObject q = new JSONObject(json);
             int max = q.optInt("max", 5000);
@@ -67,7 +87,10 @@ public final class PlentyRows {
             try (Cursor cur = c.getContentResolver().query(Uri.parse(q.getString("uri")), strings(q.optJSONArray("columns")),
                 q.has("where") ? q.optString("where") : null, strings(q.optJSONArray("args")),
                 q.has("order") ? q.optString("order") : null)) {
-                if (cur == null) return null;
+                if (cur == null) {
+                    WHY.set("not there");
+                    return null;
+                }
                 String[] names = cur.getColumnNames();
                 while (cur.moveToNext() && out.length() < max) {
                     JSONObject row = new JSONObject();
@@ -85,7 +108,9 @@ public final class PlentyRows {
             }
             return out.toString();
         } catch (Exception e) {
-            Log.w(TAG, "rows couldn't be read: " + e.getClass().getSimpleName());
+            String why = why(e);
+            WHY.set(why);
+            Log.w(TAG, "rows couldn't be read: " + why);
             return null;
         }
     }

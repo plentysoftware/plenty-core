@@ -184,6 +184,10 @@ pub mod phone;
 #[cfg(target_os = "android")]
 pub mod notify;
 
+/// Message notices' conversations: the sender as a person, the lines and the shortcut (plain Rust; shown by
+/// [`notify::show_message`] on Android).
+pub mod conversation;
+
 /// Permissions: one at a time, each to its own switch, and back to the app (the choosing is plain Rust; the asking is
 /// Android's).
 pub mod permission;

@@ -139,9 +139,19 @@ pub fn batch_json(authority: &str, ops: &[Op]) -> String {
         .to_string()
 }
 
+/// The words for a failed read: the Java's reason, or, with none (the call itself didn't reach Android), so.
+pub fn failure_words(why: &str) -> String {
+    let why = why.trim();
+    if why.is_empty() {
+        "the rows couldn't be read (Android wasn't reached)".to_string()
+    } else {
+        why.to_string()
+    }
+}
+
 #[cfg(target_os = "android")]
 mod android {
-    use super::{batch_json, parse_rows, Op, Query, Row};
+    use super::{batch_json, failure_words, parse_rows, Op, Query, Row};
     use crate::jcall::{self, Arg};
     use crate::phone::Phone;
 
@@ -150,6 +160,18 @@ mod android {
     /// Reads rows, or `None` when not allowed or the store isn't there.
     pub fn query(phone: &Phone, q: &Query) -> Option<Vec<Row>> {
         jcall::text(phone, ROWS, "query", true, &[Arg::S(&q.to_json())]).map(|t| parse_rows(&t))
+    }
+
+    /// Reads rows, or says why it couldn't (Plenty Core 0.34.5): "not there" when Android has no such store, else the
+    /// failure's kind and Android's own words with every digit as `#` ("SecurityException: Permission Denial: …"),
+    /// safe for the app's log. Talk's contacts read logs it before trying again.
+    pub fn query_why(phone: &Phone, q: &Query) -> Result<Vec<Row>, String> {
+        if let Some(rows) = query(phone, q) {
+            return Ok(rows);
+        }
+        // the Java keeps the reason for this thread, so it's the same call's
+        let why = jcall::text(phone, ROWS, "lastFailure", false, &[]).unwrap_or_default();
+        Err(failure_words(&why))
     }
 
     /// Adds a row: its address, or `None`.
@@ -218,7 +240,7 @@ mod android {
 }
 
 #[cfg(target_os = "android")]
-pub use android::{batch, delete, insert, query, read, update, write};
+pub use android::{batch, delete, insert, query, query_why, read, update, write};
 
 #[cfg(test)]
 #[allow(clippy::indexing_slicing)]
@@ -258,5 +280,15 @@ mod tests {
         ];
         let b = batch_json("com.android.contacts", &ops);
         assert!(b.contains(r#""back":{"raw_contact_id":0}"#));
+    }
+
+    #[test]
+    fn a_failed_read_says_why() {
+        assert_eq!(
+            failure_words(" SecurityException: Permission Denial "),
+            "SecurityException: Permission Denial"
+        );
+        assert_eq!(failure_words("not there"), "not there");
+        assert!(failure_words("").contains("wasn't reached"));
     }
 }

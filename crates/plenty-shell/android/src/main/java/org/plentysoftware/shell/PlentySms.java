@@ -129,6 +129,51 @@ public final class PlentySms {
         }
     }
 
+    /**
+     * Keeps a picture message's notice in Android's store before it's fetched (Plenty Core 0.34.5): an
+     * m-notification-ind row (m_type 130) in the inbox, unread, in the sender's thread, with its sender: {"from",
+     * "location", "transaction", "size", "expiry", "date", "sub"} → the row's address, or "" when it couldn't be kept.
+     * A failed download then still leaves an item to fetch again.
+     */
+    public static String keepNotice(Context c, String json) {
+        try {
+            JSONObject o = new JSONObject(json);
+            String from = o.optString("from");
+            Set<String> who = new HashSet<>();
+            who.add(from);
+            long thread = Telephony.Threads.getOrCreateThreadId(c, who);
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put(Telephony.Mms.THREAD_ID, thread);
+            v.put(Telephony.Mms.DATE, o.optLong("date", System.currentTimeMillis()) / 1000);
+            v.put(Telephony.Mms.MESSAGE_BOX, Telephony.Mms.MESSAGE_BOX_INBOX);
+            v.put(Telephony.Mms.READ, 0);
+            v.put(Telephony.Mms.SEEN, 0);
+            // PduHeaders.MESSAGE_TYPE_NOTIFICATION_IND, MMS 1.2
+            v.put(Telephony.Mms.MESSAGE_TYPE, 130);
+            v.put(Telephony.Mms.MMS_VERSION, 0x12);
+            v.put(Telephony.Mms.CONTENT_LOCATION, o.optString("location"));
+            v.put(Telephony.Mms.TRANSACTION_ID, o.optString("transaction"));
+            v.put(Telephony.Mms.MESSAGE_CLASS, "personal");
+            if (o.optLong("size") > 0) v.put(Telephony.Mms.MESSAGE_SIZE, o.optLong("size"));
+            if (o.optLong("expiry") > 0) v.put(Telephony.Mms.EXPIRY, o.optLong("expiry"));
+            int sub = o.optInt("sub", -1);
+            if (sub >= 0) v.put(Telephony.Mms.SUBSCRIPTION_ID, sub);
+            Uri row = c.getContentResolver().insert(Telephony.Mms.Inbox.CONTENT_URI, v);
+            if (row == null) return "";
+            // its sender: PduHeaders.FROM, UTF-8
+            android.content.ContentValues a = new android.content.ContentValues();
+            a.put(Telephony.Mms.Addr.ADDRESS, from);
+            a.put(Telephony.Mms.Addr.TYPE, 137);
+            a.put(Telephony.Mms.Addr.CHARSET, 106);
+            Uri addr = Uri.parse("content://mms/" + row.getLastPathSegment() + "/addr");
+            c.getContentResolver().insert(addr, a);
+            return row.toString();
+        } catch (Exception e) {
+            Log.w(TAG, "a picture message's notice couldn't be kept: " + e.getClass().getSimpleName());
+            return "";
+        }
+    }
+
     /** The conversation (thread) for these numbers, made if new (a JSON list of numbers); -1 when not allowed. */
     public static long thread(Context c, String json) {
         try {

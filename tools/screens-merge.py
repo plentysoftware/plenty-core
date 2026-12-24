@@ -3,7 +3,7 @@
 Joins the shards of one screens walk (tools/screens.py with PLENTY_SCREENS_SHARD=k/n) into one report, and checks
 that between them they walked all of Settings.
 
-Usage: screens-merge.py <shards dir> <n> <report.md out>
+Usage: screens-merge.py <shards dir> <n> <report.md out> [--selftest]
 
 <shards dir> holds shard-1 … shard-n, each a shard's out folder: report.md, rows.txt and top-walked-rows.txt (Settings'
 top-level rows it saw and walked), seen-rows.txt and walked-rows.txt (every row it saw on each page it walked, and
@@ -18,11 +18,16 @@ It fails (exit 1) when:
 - a row some shard saw on Settings was walked by no shard (the shards didn't agree on Settings' rows), so nothing
   can drop out of the check unseen;
 - a row seen on any page was neither walked by a shard nor left for a stated reason ("seen, never walked"; since
-  Plenty Core 0.34.1, faster checks 6.6: a row two levels deep dropped out with nothing said).
+  Plenty Core 0.34.1, faster checks 6.6: a row two levels deep dropped out with nothing said);
+- with --selftest (the screens check's self-test in shards, Plenty Core 0.34.5): the shards' selftest.json files,
+  judged together (tools/screens_selftest.py), don't list every planted problem, or list one that wasn't planted.
 """
 import os
 import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import screens_selftest  # noqa: E402  (tools/screens_selftest.py, beside this file, even under python3 -I)
 
 
 def read(path):
@@ -55,8 +60,8 @@ def split_report(text):
 LEFT = re.compile(r" \(left: [^)]*\)$")
 
 
-def merge(shards_dir, n):
-    """(report text, failed)"""
+def merge(shards_dir, n, selftest=False):
+    """(report text, failed); with `selftest`, the self-test's shards judged together too."""
     pkg, problems, bodies, failed = "", [], [], False
     seen, walked_by = [], {}
     deep_seen, deep_walked = [], set()
@@ -112,18 +117,26 @@ def merge(shards_dir, n):
     coverage += ["", f"Every page walked ({len(pages)}): rows seen, walked, left on purpose:", ""]
     coverage += [f"- {page}: {c[0]} seen, {c[1]} walked, {c[2]} left" for page, c in pages.items()]
     out = [f"# Screens check: {pkg}\n", "## Problems\n", "\n".join(f"- {p}" for p in problems) or "None.", ""]
+    if selftest:
+        passed, said = screens_selftest.join([os.path.join(shards_dir, f"shard-{k}") for k in range(1, n + 1)])
+        failed = failed or not passed
+        out += ["## Self-test\n", "\n".join(f"- {line}" for line in said), ""]
     return "\n".join(out) + "".join(bodies) + "\n".join(coverage) + "\n", failed
 
 
 def main():
-    if len(sys.argv) != 4 or not sys.argv[2].isdigit() or int(sys.argv[2]) < 1:
+    args = [a for a in sys.argv[1:] if a != "--selftest"]
+    if len(args) != 3 or not args[1].isdigit() or int(args[1]) < 1:
         print(__doc__.strip().splitlines()[3])
         return 2
-    text, failed = merge(sys.argv[1], int(sys.argv[2]))
-    with open(sys.argv[3], "w", encoding="utf-8") as fh:
+    text, failed = merge(args[0], int(args[1]), "--selftest" in sys.argv[1:])
+    with open(args[2], "w", encoding="utf-8") as fh:
         fh.write(text)
     head = text.split("\n#", 3)
     print(head[0] + ("\n#" + head[1] if len(head) > 1 else ""))
+    for line in text.splitlines():
+        if line.startswith("- SELFTEST:"):
+            print(line[2:])
     print(f"screens-merge: {'FAILED' if failed else 'passed'}")
     return 1 if failed else 0
 

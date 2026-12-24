@@ -790,3 +790,20 @@ plenty_shell::app_hooks! {
 ```
 
 and at start `plenty_shell::sync_job::register(app.clone())` and `sync_job::ensure(phone)`. An app keeps no door, sync job, join thread or interval of its own.
+
+## Plenty Core 0.34.5: calls and texts as Fossify does them
+
+From `20261224 Fossify reference for Talk 1.0.0` (Fossify's Phone and Messages are the reference for how these work).
+
+| Call | What it reaches | Why it isn't plain Rust |
+|---|---|---|
+| `notify::show_message`, `conversation::{Message, Person, Line}` | `PlentyMessages.style`: `Notification.MessagingStyle` with a `Person` per sender (`setUri` the lookup address or `tel:`, `setKey`, `setImportant` for starred), `CATEGORY_MESSAGE`, `addPerson` for everyone, the lines of the notice already showing read back from `getActiveNotifications` (`EXTRA_MESSAGES`), and a long-lived conversation shortcut (`ShortcutManager.pushDynamicShortcut`, `reportShortcutUsed`, `setShortcutId`) | Android's notifications and shortcuts |
+| `PlentySmsIn` (and `PlentyMmsIn`, `PlentySmsReport`) | One worker thread for every text, picture message notice, report and download, `PendingResult.finish()` in a `finally`; the delivered report's `status` read with `SmsMessage.createFromPdu` | A broadcast receiver runs on Android's main thread |
+| `telecom::keep_mms_notice` | `PlentySms.keepNotice`: an m-notification-ind row in `content://mms/inbox` and its sender in `…/addr` | Android's MMS store |
+| `telecom::act(…, "sim", id)` | `Call.phoneAccountSelected` for a call in `STATE_SELECT_PHONE_ACCOUNT` (`choose_sim`) | The in-call service |
+| the call notice | `PlentyInCall`: `addPerson` (the lookup address or `tel:`), Answer as an activity (`PlentyActivity` answers with `plenty_call_act`), the call screen opened when `areNotificationsEnabled` or `canUseFullScreenIntent` says the full-screen notice can't show | The in-call service and Android's notifications |
+| `ScreenAnswer::skip_log` | `CallResponse.Builder.setSkipCallLog` | The call-screening service |
+| `rows::query_why` | `PlentyRows.lastFailure()`, the reason for the last read on this thread | Android's content stores |
+
+**Rules (the Standard and the Core guide):** let Telecom ring (no `IN_CALL_SERVICE_RINGING`); receivers never work on the main thread; every text notice is a message notice; buttons that show a screen are activities; Do Not Disturb belongs to Android (no `bypass_dnd` on message or call channels).
+

@@ -160,7 +160,10 @@ public class PlentyInCall extends InCallService {
     private static String state(int s) {
         switch (s) {
             case Call.STATE_RINGING: return "ringing";
-            case Call.STATE_DIALING: case Call.STATE_CONNECTING: case Call.STATE_SELECT_PHONE_ACCOUNT: return "dialling";
+            case Call.STATE_DIALING: case Call.STATE_CONNECTING: return "dialling";
+            // a call waiting for its SIM ("ask every time" on a phone with two): the app shows a SIM picker and
+            // answers with act "sim" (Plenty Core 0.34.5; it waited at "Calling…" for ever before)
+            case Call.STATE_SELECT_PHONE_ACCOUNT: return "choose_sim";
             case Call.STATE_ACTIVE: return "active";
             case Call.STATE_HOLDING: return "holding";
             case Call.STATE_DISCONNECTING: case Call.STATE_DISCONNECTED: return "ended";
@@ -295,30 +298,111 @@ public class PlentyInCall extends InCallService {
             // the running time's updates never alert again
             .setOnlyAlertOnce(true)
             .setContentIntent(openPi);
-        if (a.optBoolean("ringing")) b.setFullScreenIntent(openPi, true);
+        boolean ringing = a.optBoolean("ringing");
+        if (ringing) b.setFullScreenIntent(openPi, true);
+        // the caller as a person (Plenty Core 0.34.5; AOSP's dialer does the same): under Do Not Disturb Android lets
+        // a call notice through by who's calling, so a starred caller's call screen isn't held back. The contact's
+        // lookup address from Rust, else the call's own tel: address
+        String who = personUri(a);
+        if (!who.isEmpty()) {
+            if (Build.VERSION.SDK_INT >= 28) {
+                b.addPerson(new android.app.Person.Builder().setName(a.optString("title")).setUri(who).build());
+            } else {
+                addPersonOld(b, who);
+            }
+        }
         JSONArray buttons = a.optJSONArray("buttons");
         if (buttons != null) {
             for (int i = 0; i < buttons.length() && i < 3; i++) {
                 JSONObject btn = buttons.optJSONObject(i);
                 if (btn == null) continue;
-                Intent bi = new Intent(this, Button.class).putExtra("action", btn.optString("action"));
-                PendingIntent pi = PendingIntent.getBroadcast(this, 10 + i, bi, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                PendingIntent pi;
+                if ("answer".equals(btn.optString("action"))) {
+                    // Answer opens the call screen and answers there (Plenty Core 0.34.5, as Fossify's): an activity,
+                    // never a broadcast that then starts one (Android 12 and later stop those)
+                    Intent ai = new Intent(open).putExtra(ANSWER, "answer");
+                    pi = PendingIntent.getActivity(this, 20 + i, ai, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                } else {
+                    Intent bi = new Intent(this, Button.class).putExtra("action", btn.optString("action"));
+                    pi = PendingIntent.getBroadcast(this, 10 + i, bi, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                }
                 b.addAction(new Notification.Action.Builder(null, btn.optString("label"), pi).build());
             }
         }
+        boolean shown = false;
         try {
             nm.notify(NOTE, b.build());
             postedQuiet = q;
+            shown = true;
         } catch (SecurityException e) {
             Log.w(TAG, "the call notification couldn't be shown");
         }
-        if (a.optBoolean("open")) {
+        // the call screen opened here too when the full-screen notice can't show it (Plenty Core 0.34.5, as
+        // Fossify's): notifications off, or no full-screen permission (Android 14 and later). Once a ringing call
+        boolean openNow = a.optBoolean("open");
+        String ringId = ringingId();
+        if (ringing && !q && ringId != null && !ringId.equals(openedFor) && (!shown || !fullScreenWorks(nm))) {
+            openNow = true;
+            openedFor = ringId;
+        }
+        if (openNow) {
             try {
                 startActivity(open);
             } catch (Exception e) {
                 Log.w(TAG, "the call screen couldn't be opened from the background");
+                // the notice again, so the call can still be answered from it
+                try {
+                    nm.notify(NOTE, b.build());
+                    postedQuiet = q;
+                } catch (SecurityException again) {
+                    Log.w(TAG, "the call notification couldn't be shown");
+                }
             }
         }
+    }
+
+    /** The extra on the call screen's intent that answers the ringing call as it opens (PlentyActivity). */
+    static final String ANSWER = "plenty_call_act";
+    /** The ringing call the call screen was last opened for here (so it opens once). */
+    private static String openedFor;
+
+    /** Whether Android can show the full-screen call notice: notifications on, and on Android 14 and later the full-screen permission. */
+    private static boolean fullScreenWorks(NotificationManager nm) {
+        if (!nm.areNotificationsEnabled()) return false;
+        return Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent();
+    }
+
+    /** The ringing call's id, or null. */
+    private String ringingId() {
+        for (Call x : getCalls()) if (x.getState() == Call.STATE_RINGING) return idOf(x);
+        return null;
+    }
+
+    /** Who to put on the call notice: Rust's "person" (a contact's lookup address), else the main call's tel: address. */
+    private String personUri(JSONObject a) {
+        String p = a.optString("person");
+        if (!p.isEmpty()) return p;
+        Call main = null;
+        for (Call x : getCalls()) if (x.getState() == Call.STATE_RINGING) main = x;
+        if (main == null) for (Call x : getCalls()) if (x.getState() == Call.STATE_ACTIVE) main = x;
+        if (main == null && !getCalls().isEmpty()) main = getCalls().get(0);
+        Call.Details d = main == null ? null : main.getDetails();
+        Uri h = d == null ? null : d.getHandle();
+        if (h == null || h.getSchemeSpecificPart() == null || h.getSchemeSpecificPart().isEmpty()) return "";
+        return "tel".equals(h.getScheme()) ? h.toString() : "";
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void addPersonOld(Notification.Builder b, String uri) {
+        b.addPerson(uri);
+    }
+
+    /** The call screen opened from the call notice's Answer: answers the ringing call (PlentyActivity). */
+    static void answerFrom(Intent intent) {
+        if (intent == null || !intent.hasExtra(ANSWER)) return;
+        String what = intent.getStringExtra(ANSWER);
+        intent.removeExtra(ANSWER);
+        if ("answer".equals(what)) act("", "answer", null);
     }
 
     @SuppressLint("WakelockTimeout")
@@ -337,7 +421,7 @@ public class PlentyInCall extends InCallService {
 
     // ---------------------------------------------------------------- what Rust (and the notification) asks for
 
-    /** Does something to a call: answer, decline, reply (a text, as `key`), end, hold, unhold, merge, swap, split, keydown (with a key), keyup, silence (the ringing). */
+    /** Does something to a call: answer, decline, reply (a text, as `key`), end, hold, unhold, merge, swap, split, keydown (with a key), keyup, silence (the ringing), sim (the SIM chosen, its phone account id as `key`). */
     public static boolean act(String id, String what, String key) {
         Call c = byId(id);
         PlentyInCall s = live;
@@ -354,6 +438,23 @@ public class PlentyInCall extends InCallService {
             case "decline": c.reject(false, null); return true;
             case "reply": c.reject(true, key); return true;
             case "end": c.disconnect(); return true;
+            case "sim": {
+                // the SIM for a call in "choose_sim": `key` is its phone account id (plenty_shell::telecom::sims)
+                if (key == null || key.isEmpty()) return false;
+                android.telecom.TelecomManager tm = s.getSystemService(android.telecom.TelecomManager.class);
+                if (tm == null) return false;
+                try {
+                    for (android.telecom.PhoneAccountHandle h : tm.getCallCapablePhoneAccounts()) {
+                        if (key.equals(h.getId())) {
+                            c.phoneAccountSelected(h, false);
+                            return true;
+                        }
+                    }
+                } catch (SecurityException e) {
+                    Log.w(TAG, "the SIMs couldn't be read");
+                }
+                return false;
+            }
             case "hold": c.hold(); return true;
             case "unhold": c.unhold(); return true;
             case "merge": {

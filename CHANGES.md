@@ -2,6 +2,29 @@
 
 Every Plenty Core release, newest first, with what changed and the code changes an app makes when it moves past that release; an app on an older Core reads every section above its own version.
 
+## 0.34.5 (December 2026)
+
+Calls and texts the way Fossify's Phone and Messages do them, the Format page's description, and the self-test in shards. Two small changes for Plenty Talk (below); every other app compiles unchanged.
+
+- **Message notices** (`plenty_shell::notify::show_message(phone, &Notice, &Message, Option<&Reply>)`, `plenty_shell::conversation::{Message, Person, Line}`): a text's notification as Android's `MessagingStyle`, with `CATEGORY_MESSAGE`, the sender as a `Person` (the contact's lookup address, else `tel:` and the number, and whether they're starred), everyone in it added to the notice, and a long-lived conversation shortcut per thread (`Message::shortcut`: pushed, reported as used and set on the notice on Android 11 and later). Do Not Disturb's and Bedtime's "messages from contacts" and "from starred contacts" then match the sender, and Android lists the notice with the conversations (priority conversations and bubbles too). With `Message::keep_earlier` the lines already showing are read back, so a second text adds to the notice; after a reply, show it again with the reply as a line from this phone (`from: None`) and the notice `silent`. A sender whose address has letters gets no Reply (`Message::can_reply`). Private notifications show only the plain words, the sender's address kept for Do Not Disturb. If Android refuses the style, the notice is shown the usual way. `show_notice` and `show_with_reply` are unchanged: an app chooses the message kind per notice.
+- **Texts are handled off Android's main thread:** `PlentySmsIn` (and `PlentyMmsIn` and `PlentySmsReport`, which extend it) hands every text, picture message notice, report and download to one worker thread, in the order they came, and finishes the broadcast in a `finally`, whatever the app's Rust does. A cold start's library load, the store, the name lookup and the notice no longer hold the main thread. Each is logged with how long it took (never a number or words).
+- **Delivery reports say what happened:** `sms_delivered` now carries the report's own `status`, `format` and `pdu`; read it as `plenty_shell::telecom::Delivery` and ask `delivered()` (`Yes`, `Pending`, `Failed`, GSM and CDMA statuses both). The result code alone was nearly always OK.
+- **A picture message is never lost:** `plenty_shell::telecom::keep_mms_notice(phone, &MmsNotice)` keeps its notice in Android's store (an m-notification-ind row, `m_type` 130, unread in the sender's thread) before it's fetched, so a failed download leaves an item to fetch again; the app deletes it or puts the fetched message in its place.
+- **Calls:**
+  - When the full-screen call notice can't show (notifications off, or no full-screen permission on Android 14 and later), the shell opens the call screen itself for a ringing call, once a call; if that fails, the notice is posted again. `telecom::full_screen_allowed` and `telecom::open_full_screen_page` (the same as `ring::`'s) are there for a Settings row.
+  - The call notice carries the caller as a person (`CallAnswer::person`, the contact's lookup address; "" uses the call's own `tel:`), as AOSP's dialer does, so Do Not Disturb lets a starred caller's call screen through.
+  - Answer on the call notice opens the call screen and answers there (an activity, not a broadcast that starts one, which Android 12 and later stop).
+  - A call waiting for its SIM ("ask every time" on a phone with two SIMs) is `choose_sim`, not `dialling`; answer with `telecom::act(phone, id, "sim", sim_id)` (the id from `telecom::sims`). It waited at "Calling…" for ever before.
+  - Call screening logs how long it took (Android allows about 5 seconds), and `ScreenAnswer::skip_log` leaves a blocked call out of the call log.
+- **`rows::query_why`** reads rows or says why it couldn't ("not there", or the failure's kind and Android's words with every digit as `#`); `PlentyRows` logs the same.
+- **Format's description names only the groups the page shows** (`settings::hide_unused`, `settings::format_description`): Talk's Format, with only date and time, says "How dates and times are written. Each starts from your region."
+- **The screens check's self-test walks in three shards** with the same coverage (`selftest-shards` in `app-screens.yml`; `screens-merge.py --selftest` and `tools/screens_selftest.py` judge every planted problem over all the shards together). Its time limit is unchanged. At 0.34.4 it took 4 h 42 m of 330 minutes as one walk.
+
+**For an app moving to 0.34.5 (Plenty Talk):**
+- `telecom::CallAnswer` has `person` and `telecom::ScreenAnswer` has `skip_log`: an app that builds them field by field adds them (or `..Default::default()`).
+- A call's `state` can be `choose_sim`: show the SIM picker and answer with `act(…, "sim", id)`.
+- Texts: `notify::show_message` in place of `show_notice`/`show_with_reply`, one `note.id` and `Message::shortcut` per thread, `keep_earlier: true`.
+
 ## 0.34.4 (December 2026)
 
 Faster starts, Back's focus back, and more checks. Additive: an app on 0.34.3 compiles unchanged.

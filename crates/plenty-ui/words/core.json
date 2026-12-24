@@ -645,6 +645,12 @@
     "plenty_sync_unpair_body": "This phone stops syncing with %1$s. Nothing is deleted on either device. %1$s is told the next time the two devices meet on the Wi-Fi, and stops looking for this one.",
     "plenty_sync_waiting": "Waiting for the other device…",
     "plenty_welcome_backup_body": "If you've used %s before, bring in a backup file or what another device sends you. You can also do this later in Settings.",
+    "plenty_core_format_desc_measuring": "How measurements are written. Each starts from your region.",
+    "plenty_core_format_desc_money": "How money is written. It starts from your region.",
+    "plenty_core_format_desc_dates": "How dates and times are written. Each starts from your region.",
+    "plenty_core_format_desc_measuring_money": "How measurements and money are written. Each starts from your region.",
+    "plenty_core_format_desc_measuring_dates": "How measurements, dates and times are written. Each starts from your region.",
+    "plenty_core_format_desc_money_dates": "How money, dates and times are written. Each starts from your region.",
     "plenty_your_data_intro": "Copies of your things, moving to another device, and what's kept on this one.",
     "plenty_your_data_note": "Your things stay on this phone. Plenty Connect keeps your devices in step by itself, and Backups keeps copies on a schedule. Use this page for everything else: a copy of your own in a folder, moving to another device, sending to someone who isn't on your server, or opening files from another app."
   }
