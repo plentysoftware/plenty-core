@@ -276,6 +276,71 @@ impl<'a> Engine<'a> {
         Ok(())
     }
 
+    /// Where the next pull of `collections` starts (0: from the beginning).
+    pub(crate) fn pull_mark(&self, collections: &[String]) -> Result<i64, SyncError> {
+        Ok(self
+            .client
+            .ledger()
+            .get(&pull_key(collections))
+            .map_err(SyncError::store)?
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0))
+    }
+
+    /// Sets where the next pull of `collections` starts.
+    pub(crate) fn set_pull_mark(
+        &self,
+        collections: &[String],
+        until: i64,
+    ) -> Result<(), SyncError> {
+        self.client
+            .ledger()
+            .put(&pull_key(collections), &until.to_string())
+            .map_err(SyncError::store)
+    }
+
+    /// Fetches `collections` from `since` and applies each record, keeping no mark (Plenty Core 0.34.6: the
+    /// collections a restore didn't bring down, on the first pull after it). Where it got to, whether anything came,
+    /// and whether every page came.
+    pub(crate) fn pull_pages(
+        &self,
+        collections: &[String],
+        mut since: i64,
+        report: &mut Report,
+        apply: &mut dyn FnMut(&Record) -> Result<(), SyncError>,
+    ) -> Result<(i64, bool, bool), SyncError> {
+        let mut any = false;
+        for _ in 0..MAX_PAGES {
+            let answer = self.client.call_sync(
+                "GET",
+                &format!(
+                    "/api/v1/sync?c={}&since={since}&limit={PAGE}",
+                    collections.join(",")
+                ),
+                None,
+            )?;
+            for change in answer
+                .get("changes")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+            {
+                let Ok(record) = serde_json::from_value::<Record>(change.clone()) else {
+                    continue;
+                };
+                apply(&record)?;
+                report.received += 1;
+                any = true;
+            }
+            let until = answer.get("until").and_then(Value::as_i64).unwrap_or(since);
+            if answer.get("more").and_then(Value::as_bool) != Some(true) || until <= since {
+                return Ok((until.max(since), any, true));
+            }
+            since = until;
+        }
+        Ok((since, any, false))
+    }
+
     /// Starts every pull of `collections` from the beginning next time (a forced resync).
     pub(crate) fn reset_pull(&self, collections: &[String]) -> Result<(), SyncError> {
         self.client

@@ -6,7 +6,7 @@
 //! Every app that syncs its own things runs it at the start of each sync, before sending: it does nothing unless
 //! there's something to take back.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use plenty_model::record::Record;
 use plenty_model::source::RestoreApp;
@@ -30,6 +30,20 @@ pub struct Restored {
     pub restored: usize,
     /// Things that couldn't be.
     pub failed: usize,
+}
+
+/// Everything the restore brought down to look through, for the round's first pull (Plenty Core 0.34.6): the pull
+/// then starts where the restore stopped, so a new phone's things come down once, not twice.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Fetched {
+    /// The newest of each record, but the ones moved onto this install's name (they come down again under it).
+    pub records: Vec<Record>,
+    /// The server's mark after the last page.
+    pub until: i64,
+    /// Every page came (none was left for later).
+    pub complete: bool,
+    /// The collections asked for.
+    pub collections: Vec<String>,
 }
 
 fn keys(client: &Client, app: &dyn RestoreApp) -> (String, String) {
@@ -130,12 +144,20 @@ impl Client {
 
     /// Takes your things back if there's anything to take.
     pub fn restore(&self, app: &dyn RestoreApp) -> Result<Restored, SyncError> {
+        self.restore_keeping(app).map(|(r, _)| r)
+    }
+
+    /// [`Client::restore`], keeping what it brought down for the round's first pull.
+    pub(crate) fn restore_keeping(
+        &self,
+        app: &dyn RestoreApp,
+    ) -> Result<(Restored, Option<Fetched>), SyncError> {
         // an app with nothing it restores asks for nothing (the server refuses an empty list of collections)
         if app.restore_collections().is_empty() || !self.restore_needed(app) {
-            return Ok(Restored::default());
+            return Ok((Restored::default(), None));
         }
         let (Some(me), Some(own)) = (self.person_id(), self.prefix()) else {
-            return Ok(Restored::default());
+            return Ok((Restored::default(), None));
         };
         let sources: HashSet<String> = self
             .restore_sources()
@@ -146,9 +168,12 @@ impl Client {
         let check_own = self.ledger().get(&own_key).ok().flatten().is_none();
         let cols = app.restore_collections();
 
-        // 1. everything of yours in this app's collections, from the start; the newest of each record
+        // 1. everything of yours in this app's collections, from the start; the newest of each record (found by a
+        // map: looking through the list for each one took minutes for a phone's twenty thousand texts)
         let mut latest: Vec<Record> = Vec::new();
+        let mut at: HashMap<(String, String), usize> = HashMap::new();
         let mut since = 0i64;
+        let mut complete = false;
         for _ in 0..200 {
             let a = self.call_sync(
                 "GET",
@@ -164,11 +189,22 @@ impl Client {
                 let Ok(r) = serde_json::from_value::<Record>(ch.clone()) else {
                     continue;
                 };
-                latest.retain(|x| !(x.c == r.c && x.id == r.id));
-                latest.push(r);
+                match at.get(&(r.c.clone(), r.id.clone())) {
+                    Some(&i) => {
+                        if let Some(slot) = latest.get_mut(i) {
+                            *slot = r;
+                        }
+                    }
+                    None => {
+                        at.insert((r.c.clone(), r.id.clone()), latest.len());
+                        latest.push(r);
+                    }
+                }
             }
             let until = a.get("until").and_then(Value::as_i64).unwrap_or(since);
             if a.get("more").and_then(Value::as_bool) != Some(true) || until <= since {
+                complete = true;
+                since = until.max(since);
                 break;
             }
             since = until;
@@ -179,7 +215,7 @@ impl Client {
                 .map(str::to_string)
         };
         let mut todo: Vec<Record> = latest
-            .into_iter()
+            .iter()
             .filter(|r| {
                 if r.deleted || !r.data.is_object() || r.owner != me {
                     return false;
@@ -192,6 +228,7 @@ impl Client {
                         .strip_prefix(&own)
                         .is_some_and(|local| !app.is_here(r, local))
             })
+            .cloned()
             .collect();
         todo.sort_by_key(|r| (order(&cols, r), r.rev));
 
@@ -292,7 +329,16 @@ impl Client {
         if result.restored > 0 {
             let _ = self.hello();
         }
-        Ok(result)
+        let fetched = Fetched {
+            records: latest
+                .into_iter()
+                .filter(|r| !moved.contains_key(&r.id))
+                .collect(),
+            until: since,
+            complete,
+            collections: cols,
+        };
+        Ok((result, Some(fetched)))
     }
 }
 

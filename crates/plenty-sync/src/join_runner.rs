@@ -31,6 +31,9 @@ pub struct Joined {
     pub brought_back: usize,
     /// Joined, but the first round didn't bring everything (its words; the next round tries again).
     pub problem: Option<String>,
+    /// What came down but can't go into the phone yet, in the app's words (Plenty Core 0.34.6;
+    /// [`SyncApp::waiting`]): the Got it page says it.
+    pub waiting: Option<String>,
 }
 
 /// Why joining didn't happen.
@@ -99,6 +102,7 @@ pub fn join_and_sync(
                 .restore_problem
                 .clone()
                 .or_else(|| o.report.problems.first().map(|p| p.words())),
+            waiting: o.waiting.clone(),
         },
         Err(e) => {
             log(&format!("join: joined, the first sync stopped: {}", e.code));
@@ -106,6 +110,7 @@ pub fn join_and_sync(
                 house,
                 brought_back: 0,
                 problem: Some(e.message),
+                waiting: app.waiting(),
             }
         }
     };

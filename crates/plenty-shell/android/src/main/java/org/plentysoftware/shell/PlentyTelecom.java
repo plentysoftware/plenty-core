@@ -257,6 +257,57 @@ public final class PlentyTelecom {
         }
     }
 
+    /**
+     * Adds many calls to the call log at once (a backup or a file brought back; Plenty Core 0.34.6): a JSON list of
+     * {number, type, start, duration}, as addCall takes one. A call already there (the same number, type and second)
+     * is left. How many went in; -1 when this app may not write the call log.
+     */
+    public static int addCalls(Context c, String json) {
+        try {
+            JSONArray a = new JSONArray(json);
+            java.util.Set<String> have = new java.util.HashSet<>();
+            try (Cursor q = c.getContentResolver().query(CallLog.Calls.CONTENT_URI,
+                    new String[] {CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE}, null, null, null)) {
+                while (q != null && q.moveToNext()) have.add(callKey(q.getString(0), q.getInt(1), q.getLong(2)));
+            }
+            java.util.ArrayList<ContentValues> rows = new java.util.ArrayList<>();
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null) continue;
+                String number = o.optString("number");
+                int type = o.optInt("type", CallLog.Calls.INCOMING_TYPE);
+                long start = o.optLong("start");
+                if (!have.add(callKey(number, type, start))) continue;
+                ContentValues v = new ContentValues();
+                v.put(CallLog.Calls.NUMBER, number);
+                v.put(CallLog.Calls.TYPE, type);
+                v.put(CallLog.Calls.DATE, start);
+                v.put(CallLog.Calls.DURATION, o.optLong("duration"));
+                v.put(CallLog.Calls.NEW, 0);
+                rows.add(v);
+            }
+            int added = 0;
+            for (int from = 0; from < rows.size(); from += 500) {
+                List<ContentValues> part = rows.subList(from, Math.min(rows.size(), from + 500));
+                added += c.getContentResolver().bulkInsert(CallLog.Calls.CONTENT_URI, part.toArray(new ContentValues[0]));
+            }
+            Log.i(TAG, "calls added: " + added + " of " + a.length());
+            return added;
+        } catch (SecurityException e) {
+            Log.w(TAG, "calls couldn't be added: not allowed");
+            return -1;
+        } catch (Exception e) {
+            Log.w(TAG, "calls couldn't be added: " + e.getClass().getSimpleName());
+            return 0;
+        }
+    }
+
+    /** A call's key for "already there": the number's digits, its type and the second it started. */
+    static String callKey(String number, int type, long start) {
+        String digits = number == null ? "" : number.replaceAll("[^0-9+]", "");
+        return digits + "|" + type + "|" + (start / 1000);
+    }
+
     /** Deletes calls by id (comma separated): how many went. */
     public static int deleteCalls(Context c, String ids) {
         try {

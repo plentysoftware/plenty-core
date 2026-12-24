@@ -420,6 +420,17 @@ mod android {
         jcall::yes(phone, TELECOM, m, true, &[])
     }
 
+    /// Whether the app's phone or texting role changed since this was last asked (Plenty Core 0.34.6; Talk's
+    /// restore): Android tells an app nothing when someone changes the default apps in Settings, so the app asks on
+    /// every resume and after a role request's answer, and writes what was waiting when this says yes. The first ask
+    /// says whether either role is held.
+    pub fn roles_changed(phone: &Phone) -> bool {
+        use std::sync::atomic::{AtomicU8, Ordering};
+        static LAST: AtomicU8 = AtomicU8::new(u8::MAX);
+        let now = super::roles_bits(holds(phone, Role::Dialer), holds(phone, Role::Sms));
+        super::roles_moved(LAST.swap(now, Ordering::Relaxed), now)
+    }
+
     /// Whether the phone has the role at all (a tablet without calls may not).
     pub fn role_available(phone: &Phone, role: Role) -> bool {
         jcall::yes(
@@ -508,6 +519,13 @@ mod android {
     /// Adds a call to the call log (`{"number", "type", "start", "duration"}`): its id, or "".
     pub fn add_call(phone: &Phone, json: &str) -> String {
         jcall::text(phone, TELECOM, "addCall", true, &[Arg::S(json)]).unwrap_or_default()
+    }
+
+    /// Adds many calls to the call log at once (Plenty Core 0.34.6; `calls_json` makes the list): one bulk insert
+    /// in place of one `add_call` each. A call already there (the same number, type and second) is left, so the same
+    /// file brought in twice doubles nothing. How many went in, or `None` when the app may not write the call log.
+    pub fn add_calls(phone: &Phone, json: &str) -> Option<i32> {
+        jcall::int(phone, TELECOM, "addCalls", true, &[Arg::S(json)]).filter(|n| *n >= 0)
     }
 
     /// Deletes calls by id: how many went.
@@ -620,11 +638,57 @@ mod android {
     }
 }
 
+/// The two roles as bits, for [`roles_moved`]: 1 the phone app, 2 the texting app.
+pub fn roles_bits(dialer: bool, sms: bool) -> u8 {
+    u8::from(dialer) | (u8::from(sms) << 1)
+}
+
+/// Whether the roles moved from `before` (`u8::MAX`: never asked, so whether either is held now) to `now`.
+pub fn roles_moved(before: u8, now: u8) -> bool {
+    if before == u8::MAX {
+        now != 0
+    } else {
+        before != now
+    }
+}
+
+/// A call for `add_calls` (Plenty Core 0.34.6).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct NewCall {
+    /// The other person's number.
+    pub number: String,
+    /// Android's call type (1 incoming, 2 outgoing, 3 missed, 5 rejected, 6 blocked).
+    pub kind: i64,
+    /// When it started (ms since 1970).
+    pub start: i64,
+    /// How long it lasted (seconds).
+    pub duration: i64,
+}
+
+/// The list `add_calls` takes.
+pub fn calls_json(calls: &[NewCall]) -> String {
+    serde_json::Value::Array(
+        calls
+            .iter()
+            .map(|c| {
+                serde_json::json!({
+                    "number": c.number,
+                    "type": c.kind,
+                    "start": c.start,
+                    "duration": c.duration,
+                })
+            })
+            .collect(),
+    )
+    .to_string()
+}
+
 #[cfg(target_os = "android")]
 pub use android::{
-    act, add_call, ask_role, block, blocked, call_log, call_screen_shown, calls, carrier,
+    act, add_call, add_calls, ask_role, block, blocked, call_log, call_screen_shown, calls, carrier,
     delete_calls, fetch_voicemail, holds, is_blocked, keep_mms_notice, missed_seen, mute,
-    open_default_apps, place_call, role_available, route, sim_country, sims, voicemail_number,
+    open_default_apps, place_call, role_available, roles_changed, route, sim_country, sims,
+    voicemail_number,
 };
 
 /// Whether Android lets the app show its call screen over the lock screen as a full-screen notice (Android 14 and
@@ -637,6 +701,33 @@ pub use crate::ring::{full_screen_allowed, open_full_screen_page};
 #[allow(clippy::unwrap_used, clippy::indexing_slicing)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_role_given_or_taken_is_noticed_once() {
+        let none = roles_bits(false, false);
+        let both = roles_bits(true, true);
+        assert!(!roles_moved(u8::MAX, none));
+        assert!(roles_moved(u8::MAX, both));
+        assert!(roles_moved(none, roles_bits(false, true)));
+        assert!(!roles_moved(both, both));
+        assert_eq!(roles_bits(true, false), 1);
+    }
+
+    #[test]
+    fn calls_for_the_bulk_insert() {
+        let one = NewCall {
+            number: "0400 000 000".into(),
+            kind: 2,
+            start: 1_766_000_000_000,
+            duration: 61,
+        };
+        let v: serde_json::Value = serde_json::from_str(&calls_json(&[one])).unwrap();
+        assert_eq!(
+            v,
+            serde_json::json!([{"number": "0400 000 000", "type": 2, "start": 1_766_000_000_000_i64, "duration": 61}])
+        );
+        assert_eq!(calls_json(&[]), "[]");
+    }
 
     #[test]
     fn calls_from_the_in_call_service() {

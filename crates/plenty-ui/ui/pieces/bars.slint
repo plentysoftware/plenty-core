@@ -473,30 +473,6 @@ export component TopBar inherits Rectangle {
     }
 }
 
-// The top bar while choosing several things in a list (Standard §5.3): close, how many are chosen, then the list's
-// actions (BarAction, as children). Shown in place of the list's TopBar.
-export component SelectBar inherits Rectangle {
-    in property <string> count;
-    in property <string> close-label: "Close";
-    callback close();
-    vertical-stretch: 0;
-    background: PlentyTheme.bar;
-    border-bottom-left-radius: PlentyTheme.bar-corner;
-    border-bottom-right-radius: PlentyTheme.bar-corner;
-    VerticalLayout {
-        padding-top: PlentyTheme.inset-top;
-        padding-bottom: 8px;
-        HorizontalLayout {
-            padding-left: 4px;
-            padding-right: 8px;
-            spacing: 4px;
-            IconButton { icon: @image-url("../icons/close.svg"); label: root.close-label; clicked => { root.close(); } }
-            Text { text: root.count; color: PlentyTheme.on-bar; font-size: 1.429rem; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; min-width: 2rem; accessible-role: AccessibleRole.text; accessible-live-region: polite; }
-            @children
-        }
-    }
-}
-
 // One action on the SelectBar (Pin, Copy, Delete): its word, on the bar's colour. With has-icon (Plenty Core 0.12.0,
 // Plenty To Do's Pin · Colour · Archive) only the icon shows, and the word is what a screen reader says.
 export component BarAction inherits Rectangle {
@@ -519,6 +495,71 @@ export component BarAction inherits Rectangle {
     }
     if root.has-icon: Image { source: root.icon; colorize: PlentyTheme.on-bar; width: 24px; height: 24px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
     ba := TouchArea { clicked => { root.clicked(); } }
+}
+
+// The top bar while choosing several things in a list (Standard §5.3): close, how many are chosen, then the list's
+// actions (BarAction, as children). Shown in place of the list's TopBar. Plenty Core 0.34.6 (plenty_ui::select):
+// with can-select-all, Select all (Select none once all are chosen) comes before the app's actions; `actions` are the
+// app's own as icons (the hold menu's, which this bar replaces), and `more` the ones that don't fit, behind ⋮.
+// action(id) for a tap: the action's id, or "more:<i>" for the ⋮'s row i.
+export component SelectBar inherits Rectangle {
+    in property <string> count;
+    in property <string> close-label: "Close";
+    in property <bool> can-select-all;
+    in property <bool> all-chosen;
+    in property <string> all-label: "Select all";
+    in property <string> none-label: "Select none";
+    in property <[TopAction]> actions;
+    in property <[MenuItem]> more;
+    in property <string> more-label: "More options";
+    callback close();
+    callback select-all();
+    callback select-none();
+    callback action(string);
+    property <bool> more-open;
+    property <int> more-answered: PlentyMenuHost.answered;
+    changed more-answered => {
+        if (root.more-open) {
+            root.more-open = false;
+            if (PlentyMenuHost.answer >= 0) { root.action("more:" + PlentyMenuHost.answer); }
+        }
+    }
+    vertical-stretch: 0;
+    background: PlentyTheme.bar;
+    border-bottom-left-radius: PlentyTheme.bar-corner;
+    border-bottom-right-radius: PlentyTheme.bar-corner;
+    VerticalLayout {
+        padding-top: PlentyTheme.inset-top;
+        padding-bottom: 8px;
+        HorizontalLayout {
+            padding-left: 4px;
+            padding-right: 8px;
+            spacing: 4px;
+            IconButton { icon: @image-url("../icons/close.svg"); label: root.close-label; clicked => { root.close(); } }
+            Text { text: root.count; color: PlentyTheme.on-bar; font-size: 1.429rem; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; min-width: 2rem; accessible-role: AccessibleRole.text; accessible-live-region: polite; }
+            if root.can-select-all && !root.all-chosen: BarAction { label: root.all-label; clicked => { root.select-all(); } }
+            if root.can-select-all && root.all-chosen: BarAction { label: root.none-label; clicked => { root.select-none(); } }
+            @children
+            for a in root.actions: BarAction { label: a.label; icon: a.icon; has-icon: true; clicked => { root.action(a.id); } }
+            if root.more.length > 0: BarAction {
+                label: root.more-label;
+                icon: @image-url("../icons/more.svg");
+                has-icon: true;
+                clicked => {
+                    PlentyMenuHost.place = MenuPlace.centred;
+                    PlentyMenuHost.title = "";
+                    PlentyMenuHost.items = root.more;
+                    PlentyMenuHost.groups = [];
+                    PlentyMenuHost.icons = [];
+                    PlentyMenuHost.pick = false;
+                    PlentyMenuHost.anchor-x = self.absolute-position.x + self.width / 2;
+                    PlentyMenuHost.anchor-y = self.absolute-position.y + self.height / 2;
+                    root.more-open = true;
+                    PlentyMenuHost.open = true;
+                }
+            }
+        }
+    }
 }
 
 // The period switcher (Budget handover §5, §12 item 3): pinned on the page just under the top bar, a card with ‹ (spoken

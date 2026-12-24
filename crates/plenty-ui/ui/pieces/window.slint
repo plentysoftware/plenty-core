@@ -1,7 +1,8 @@
 // Every app's window (moved here from theme.slint in Plenty Core 0.34.0, so it can draw the menu Rust opens over
 // everything; plenty.slint re-exports it as before).
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
-import { PlentyTheme, PlentySearchFocus, PlentyMenuHost, PlentyAskHost, PlentyBack } from "theme.slint";
+import { PlentyTheme, PlentySearchFocus, PlentyMenuHost, PlentyAskHost, PlentyChooseHost, PlentyBack } from "theme.slint";
+import { ChooseScreen } from "choose.slint";
 import { Menu } from "menus.slint";
 import { Dialog } from "feedback.slint";
 import { TextBox } from "forms.slint";
@@ -75,6 +76,12 @@ export component PlentyWindow inherits Window {
     // the app (the sample's Backups after the backup password, Screens 51386997893, Plenty Core 0.34.3)
     property <bool> ask-open: PlentyAskHost.open;
     changed ask-open => { if (!self.ask-open) { keys.focus(); } }
+    // Choose what to export or import (Plenty Core 0.34.6) opening or closing, or a kind in it: the same, so Back
+    // still arrives after its search box had the focus
+    property <bool> choose-open: PlentyChooseHost.open;
+    changed choose-open => { keys.focus(); }
+    property <bool> choose-kind: PlentyChooseHost.kind-open;
+    changed choose-kind => { keys.focus(); }
     keys := FocusScope {
         key-pressed(event) => {
             // Back first closes the dialog Rust opened, then the menu (both over everything, outside the app's depth)
@@ -84,6 +91,12 @@ export component PlentyWindow inherits Window {
             }
             if ((event.text == Key.Back || event.text == Key.Escape) && PlentyMenuHost.open) {
                 PlentyMenuHost.close-with(-1);
+                return accept;
+            }
+            // then Choose what to export or import: out of a kind, then closed
+            if ((event.text == Key.Back || event.text == Key.Escape) && PlentyChooseHost.open) {
+                PlentyChooseHost.go-back();
+                root.take-back-focus();
                 return accept;
             }
             if ((event.text == Key.Back || event.text == Key.Escape) && root.depth > 0) {
@@ -117,6 +130,13 @@ export component PlentyWindow inherits Window {
                     }
                 }
                 @children
+                // Choose what to export or import (Plenty Core 0.34.6), over every screen, under the menu and dialog
+                if PlentyChooseHost.open: ChooseScreen {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: parent.height;
+                }
                 // the menu Rust or a top bar's ⋮ opened (plan 2.1), over every screen
                 if PlentyMenuHost.open: Menu {
                     x: 0px;

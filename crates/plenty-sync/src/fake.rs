@@ -62,6 +62,7 @@ struct World {
     rev: i64,
     backups: Vec<(String, String, String, Vec<u8>)>,
     asked: Vec<String>,
+    sent_down: usize,
     next_device: u64,
 }
 
@@ -178,6 +179,11 @@ impl FakeServer {
     /// The routes asked so far (method and path without the query).
     pub fn asked(&self) -> Vec<String> {
         self.world.lock().unwrap().asked.clone()
+    }
+
+    /// How many records the sync route has sent down so far, counting each time one is sent again.
+    pub fn sent_down(&self) -> usize {
+        self.world.lock().unwrap().sent_down
     }
 
     fn device_of(r: &Request<'_>) -> Option<String> {
@@ -352,6 +358,7 @@ impl FakeServer {
                     .map(|k| json!({"c": k.c, "id": k.id, "rev": k.rev, "owner": k.owner, "share": "private",
                                     "deleted": k.deleted, "data": k.data}))
                     .collect();
+                w.sent_down += changes.len();
                 answer(
                     200,
                     json!({"changes": changes, "until": until, "more": more}),
@@ -593,6 +600,14 @@ impl MemSource {
             .unwrap()
             .get(&(c.to_string(), id.to_string()))
             .map(|t| t.data.clone())
+    }
+
+    /// Takes a thing off the phone, telling nobody (as `plenty_store::Store::forget`).
+    pub fn forget(&self, c: &str, id: &str) {
+        self.things
+            .lock()
+            .unwrap()
+            .remove(&(c.to_string(), id.to_string()));
     }
 
     /// Whether anything in `c` waits to be sent.

@@ -19,6 +19,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -184,5 +185,69 @@ public final class PlentySms {
         } catch (Exception e) {
             return -1;
         }
+    }
+
+    /**
+     * Puts texts into Android's SMS store at once (a backup or a file brought back; Plenty Core 0.34.6): a JSON list of
+     * {address, type (1 received, 2 sent), date (ms), body, read, seen, sub}. A text already there (the same number,
+     * box, time and words) is left, so bringing the same file in twice doubles nothing. How many went in; -1 when this
+     * app isn't the default texting app (Android lets only that one write).
+     */
+    public static int addTexts(Context c, String json) {
+        try {
+            if (!c.getPackageName().equals(Telephony.Sms.getDefaultSmsPackage(c))) return -1;
+            JSONArray a = new JSONArray(json);
+            Set<String> have = new HashSet<>();
+            try (android.database.Cursor q = c.getContentResolver().query(Telephony.Sms.CONTENT_URI,
+                    new String[] {Telephony.Sms.ADDRESS, Telephony.Sms.TYPE, Telephony.Sms.DATE, Telephony.Sms.BODY},
+                    null, null, null)) {
+                while (q != null && q.moveToNext()) {
+                    have.add(textKey(q.getString(0), q.getInt(1), q.getLong(2), q.getString(3)));
+                }
+            }
+            java.util.Map<String, Long> threads = new java.util.HashMap<>();
+            ArrayList<android.content.ContentValues> rows = new ArrayList<>();
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null) continue;
+                String address = o.optString("address");
+                int type = o.optInt("type", Telephony.Sms.MESSAGE_TYPE_INBOX);
+                long date = o.optLong("date");
+                String body = o.optString("body");
+                if (address.isEmpty() || !have.add(textKey(address, type, date, body))) continue;
+                Long thread = threads.get(address);
+                if (thread == null) {
+                    thread = Telephony.Threads.getOrCreateThreadId(c, address);
+                    threads.put(address, thread);
+                }
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(Telephony.Sms.ADDRESS, address);
+                v.put(Telephony.Sms.TYPE, type);
+                v.put(Telephony.Sms.DATE, date);
+                v.put(Telephony.Sms.BODY, body);
+                v.put(Telephony.Sms.READ, o.optBoolean("read", true) ? 1 : 0);
+                v.put(Telephony.Sms.SEEN, o.optBoolean("seen", true) ? 1 : 0);
+                v.put(Telephony.Sms.THREAD_ID, thread);
+                if (o.optLong("sub", -1) >= 0) v.put(Telephony.Sms.SUBSCRIPTION_ID, o.optLong("sub"));
+                rows.add(v);
+            }
+            int added = 0;
+            for (int from = 0; from < rows.size(); from += 500) {
+                List<android.content.ContentValues> part = rows.subList(from, Math.min(rows.size(), from + 500));
+                added += c.getContentResolver().bulkInsert(Telephony.Sms.CONTENT_URI,
+                        part.toArray(new android.content.ContentValues[0]));
+            }
+            Log.i(TAG, "texts added: " + added + " of " + a.length());
+            return added;
+        } catch (Exception e) {
+            Log.w(TAG, "texts couldn't be added: " + e.getClass().getSimpleName());
+            return 0;
+        }
+    }
+
+    /** A text's key for "already there": the number's digits, its box, the second and the words. */
+    static String textKey(String address, int type, long date, String body) {
+        String digits = address == null ? "" : address.replaceAll("[^0-9+]", "");
+        return digits + "|" + type + "|" + (date / 1000) + "|" + (body == null ? "" : body);
     }
 }

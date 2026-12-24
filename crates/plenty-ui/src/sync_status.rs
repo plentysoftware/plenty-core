@@ -46,6 +46,10 @@ pub fn line(state: &SyncState, now_ms: i64) -> String {
     if let Some(r) = &state.restore_problem {
         return fill("plenty_core_sync_not_synced", &[r]);
     }
+    // came down but can't go into the phone yet: the app's own words (Plenty Core 0.34.6)
+    if let Some(w) = &state.waiting {
+        return w.clone();
+    }
     if state.last_ok == 0 {
         return word("plenty_core_sync_not_yet").to_string();
     }
@@ -57,7 +61,8 @@ pub fn line(state: &SyncState, now_ms: i64) -> String {
     }
 }
 
-/// Every problem, one line each: why the last try stopped, each refused record in words, and the restore.
+/// Every problem, one line each: why the last try stopped, each refused record in words, the restore, and what's
+/// waiting to go into the phone.
 pub fn problems(state: &SyncState) -> Vec<String> {
     let mut out = Vec::new();
     if let Some(p) = &state.problem {
@@ -66,6 +71,9 @@ pub fn problems(state: &SyncState) -> Vec<String> {
     out.extend(state.refused.iter().cloned());
     if let Some(r) = &state.restore_problem {
         out.push(r.clone());
+    }
+    if let Some(w) = &state.waiting {
+        out.push(w.clone());
     }
     out
 }
@@ -107,6 +115,17 @@ mod tests {
             }),
             ..SyncState::default()
         }
+    }
+
+    #[test]
+    fn what_is_waiting_shows_until_it_goes_in() {
+        let mut s = synced(MIN, 40);
+        s.waiting = Some("40 calls are waiting.".into());
+        assert_eq!(line(&s, MIN), "40 calls are waiting.");
+        assert!(!ok(&s));
+        assert_eq!(problems(&s), vec!["40 calls are waiting.".to_string()]);
+        s.waiting = None;
+        assert!(ok(&s));
     }
 
     #[test]

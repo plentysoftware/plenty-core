@@ -523,6 +523,10 @@ impl Flow {
                     (None, 1) => w("plenty_core_join_got_one"),
                     (None, n) => fill("plenty_core_join_got_count", &[&n.to_string()]),
                 };
+                // what came down but can't go into the phone yet, in the app's words (Plenty Core 0.34.6)
+                if let Some(waiting) = j.waiting.as_deref().filter(|t| !t.trim().is_empty()) {
+                    self.got_line = format!("{}\n\n{waiting}", self.got_line);
+                }
             }
             Err(p) => self.failed(&p),
         }
@@ -1147,7 +1151,20 @@ mod tests {
             house: "Plenty Family".into(),
             brought_back: n,
             problem: problem.map(str::to_string),
+            waiting: None,
         }
+    }
+
+    #[test]
+    fn got_it_says_what_is_waiting() {
+        let mut f = Flow::start(false, None, Some(here()), false, "Plenty Talk").unwrap();
+        assert_eq!(f.tap(Tap::UseYes), Effect::UseHere);
+        let mut j = joined(14, None);
+        j.waiting = Some("120 texts are waiting.".into());
+        f.done(Ok(j));
+        let line = f.view("Talk", &[]).got_line;
+        assert!(line.starts_with(&fill("plenty_core_join_got_count", &["14"])), "{line}");
+        assert!(line.ends_with("\n\n120 texts are waiting."), "{line}");
     }
 
     #[test]

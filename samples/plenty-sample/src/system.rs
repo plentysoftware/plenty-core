@@ -264,13 +264,67 @@ fn say(weak: slint::Weak<SampleWindow>, line: String) {
     });
 }
 
-/// The files rows: choose a folder (and check it: write, list, read back, remove a test file), export everything to
-/// a file the person picks, and open it again.
+/// Choose what to export's made-up kinds (Plenty Core 0.34.6): a few notes, two dozen calls by month, the settings
+/// and the Plenty Connect details.
+fn choose_source() -> plenty_ui::choose::Lists {
+    use plenty_ui::choose::{Item, Kind, Lists};
+    let notes = ["Shopping", "Holiday plans", "Recipes to try", "Garden", "Books"]
+        .iter()
+        .enumerate()
+        .map(|(i, t)| Item::new(&format!("n{i}"), t))
+        .collect();
+    let calls = (0..24)
+        .map(|i| {
+            Item::new(&format!("c{i}"), &format!("Call {}", i + 1))
+                .line(if i % 3 == 0 { "Missed" } else { "Answered" })
+                .group(if i < 10 { "December" } else { "November" })
+        })
+        .collect();
+    Lists::new()
+        .kind(Kind::new("notes", "Notes", "note"), notes)
+        .kind(Kind::new("calls", "Calls", "call"), calls)
+        .kind(Kind::settings(), vec![])
+        .kind(Kind::connect(), vec![])
+}
+
+/// The files rows: choose a folder (and check it: write, list, read back, remove a test file), choose what to export
+/// and then a file for it, and open it again.
 pub fn files(w: &SampleWindow, id: &str) {
     use plenty_shell::files::{self, Pick, TreeFolder};
     use plenty_sync::phone::folder::Folder;
     let Some(phone) = PHONE.get() else { return };
     let weak = w.as_weak();
+    // Choose what to export (Plenty Core 0.34.6): the kinds and their single items first, then where the file goes
+    if id == "choose_export" {
+        let to = plenty_ui::choose::For::Export;
+        crate::open_choose(w, to, choose_source(), move |choice| {
+            let Some(choice) = choice else { return };
+            let what = if choice.is_everything() {
+                "everything"
+            } else {
+                "what you ticked"
+            };
+            let told = weak.clone();
+            let out = files::pick(
+                phone,
+                &Pick::Create("application/zip".into(), "Plenty sample.zip".into()),
+                move |got| {
+                    let Some(at) = got else { return };
+                    let line = match crate::moving::file() {
+                        Some(bytes) => files::write(phone, &at, &bytes)
+                            .map(|()| format!("Saved {what} ({} bytes)", bytes.len()))
+                            .unwrap_or_else(|e| e),
+                        None => "Nothing to save".into(),
+                    };
+                    say(told, line);
+                },
+            );
+            if let Err(e) = out {
+                say(weak, e);
+            }
+        });
+        return;
+    }
     let out = match id {
         "sample_share" => {
             let made = files::shared_file(phone, "Plenty sample.zip")
@@ -303,20 +357,6 @@ pub fn files(w: &SampleWindow, id: &str) {
             phone.log(&format!("folder check done: {line}"));
             say(weak, line);
         }),
-        "choose_export" => files::pick(
-            phone,
-            &Pick::Create("application/zip".into(), "Plenty sample.zip".into()),
-            move |got| {
-                let Some(at) = got else { return };
-                let line = match crate::moving::file() {
-                    Some(bytes) => files::write(phone, &at, &bytes)
-                        .map(|()| format!("Saved ({} bytes)", bytes.len()))
-                        .unwrap_or_else(|e| e),
-                    None => "Nothing to save".into(),
-                };
-                say(weak, line);
-            },
-        ),
         _ => files::pick(phone, &Pick::Open("application/zip".into()), move |got| {
             let Some(at) = got else { return };
             say(

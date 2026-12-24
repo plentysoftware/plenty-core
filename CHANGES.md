@@ -2,6 +2,23 @@
 
 Every Plenty Core release, newest first, with what changed and the code changes an app makes when it moves past that release; an app on an older Core reads every section above its own version.
 
+## 0.34.6 (December 2026)
+
+Choose exactly what to export or import, choosing several things in a list, deletes that stay on the phone, and a new phone's things brought down once. For Declan's move to a new phone (24 Dec 2026). One small change for Plenty Connect (below).
+
+- **Choose what to export or import** (`plenty_ui::choose`, `plenty_ui::choose_glue!`; the `PlentyChooseHost` page, drawn by `PlentyWindow` over every screen): the kinds, each with a tick (all, some or none), and a tap on a kind opens its single items to leave some out. Ticking or opening a kind ticks all of it. The app gives a `choose::Source` (its kinds, and each kind's items a page of 100 at a time, so twenty thousand calls cost nothing) or `choose::Lists` over lists in memory; `Kind::settings()` and `Kind::connect()` are the shared ones. `open_choose(&window, For::Export | For::Import, source, then)` hands back a `choose::Choice` (`includes(kind, id)`, `has(kind)`, `is_everything()`, `to_json()` and `from_json()`), or `None` for Back. Choose what to import works the same way over what the file holds.
+- **Choosing several things in a list** (`plenty_ui::select::Selection`, `Chosen`): a hold starts it with that row, taps add or take off, Select all and Select none, and the app's actions for all of them (`Chosen::Only` or `Chosen::AllBut`, so Select all costs nothing). `SelectBar` gains `can-select-all`, `all-chosen`, `select-all()`, `select-none()`, `actions` (icons, as `TopBar`'s) and `more` (behind ⋮), with `action(id)`. `PeopleRow` gains `selected` (a tick in place of the picture, and a tinted row) and `selected-word`. Back ends it (`Selection::end`).
+- **Deletes stay on the phone by default** (`plenty_sync::removed_here`; the Standard 4.9.0 §6.7b): an app takes a thing off the phone without telling the server and calls `removed_here::remove_here(client, collection, ids)`; the round never brings it down again, a delete from the server still goes through, and `removed_here::bring_back(app, collection, ids)` brings it back on the next round.
+- **A new phone's things come down once:** the first pull after a restore starts from what the restore already brought down (it came down twice before), and the restore finds each record's newest copy with a map (it looked through the whole list for each one).
+- **What's waiting:** `SyncApp::waiting()` (default `None`) says, in the app's words, what came down but can't go into the phone yet ("120 texts are waiting. Make Talk your texting app to bring them in."). The round keeps it (`SyncState::waiting`, `Outcome::waiting`, `Joined::waiting`); Got it and the Plenty Connect page show it; `round::refresh_waiting(app)` reads it again once the app has written them. `SyncApp::progress(n)` hears how many have come down, every `round::PROGRESS_EVERY` (200).
+- **Calls and texts in bulk:** `telecom::add_calls(phone, &calls_json(&[NewCall]))` and `texting::add_texts(phone, &texts_json(&[StoredText]))`, each one bulk insert of up to 500 at a time, leaving out one already there (the same number, type and second; texts also the words), so the same file twice doubles nothing. `add_texts` is `None` unless the app is the default texting app.
+- **`telecom::roles_changed(phone)`**: whether the phone or texting role changed since last asked (Android doesn't tell an app); ask on every resume.
+
+**For an app moving to 0.34.6:**
+- Plenty Connect builds `join_runner::Joined` itself: add `waiting: None`.
+- To use the new pages, export `PlentyChooseHost`, `PlentyChooseKind` and `PlentyChooseRow` from the app's `.slint` beside `PlentyAskHost`, and add `plenty_ui::choose_glue!(Window)`.
+- Plenty Talk: Choose what to export and import with a `choose::Source` (contacts by lookup, conversations by thread, calls by id grouped by month); texts back with `add_texts`; calls with `add_calls`; `SyncApp::waiting`; deletes on the phone through `removed_here` unless the person turned "Deletes reach Plenty Connect" on.
+
 ## 0.34.5 (December 2026)
 
 Calls and texts the way Fossify's Phone and Messages do them, the Format page's description, and the self-test in shards. Two small changes for Plenty Talk (below); every other app compiles unchanged.

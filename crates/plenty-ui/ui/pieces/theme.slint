@@ -119,6 +119,49 @@ export global PlentyAskHost {
     }
 }
 
+// Choose what to export or import (Plenty Core 0.34.6; Declan, 24 Dec 2026), drawn by PlentyWindow over every screen
+// while `open` (plenty_ui::choose_glue!'s open_choose fills it). First the kinds, each with its tick (`ticked`: 0 none,
+// 1 some, 2 all) and, when `opens`, an arrow into its single items; inside a kind, its items with their ticks, a
+// search box, Select all and Select none. Rust answers every callback and sets the rows again; Back inside a kind
+// goes back to the kinds, Back on the kinds cancels.
+export struct PlentyChooseKind { title: string, line: string, icon: image, has-icon: bool, ticked: int, opens: bool }
+export struct PlentyChooseRow { title: string, line: string, group: string, ticked: bool }
+export global PlentyChooseHost {
+    in-out property <bool> open;
+    in-out property <string> title;
+    in-out property <string> info;
+    in-out property <string> main-label;
+    in-out property <bool> main-enabled;
+    in-out property <[PlentyChooseKind]> kinds;
+    // a kind is open: its items show in place of the kinds
+    in-out property <bool> kind-open;
+    in-out property <string> kind-title;
+    in-out property <string> kind-line;
+    in-out property <[PlentyChooseRow]> rows;
+    in-out property <int> row-count;
+    in-out property <string> search;
+    in-out property <string> search-hint: "Search";
+    in-out property <string> all-label: "Select all";
+    in-out property <string> none-label: "Select none";
+    in-out property <string> empty-label: "Nothing here";
+    in-out property <string> open-label: "Open";
+    callback kind-ticked(int);
+    callback kind-opened(int);
+    callback row-ticked(int);
+    callback all();
+    callback none();
+    callback searched(string);
+    callback back();
+    callback done(bool);
+    public function go-back() {
+        if (self.kind-open) {
+            self.back();
+        } else {
+            self.done(false);
+        }
+    }
+}
+
 // Raised by one by a top bar's back arrow (Plenty Core 0.34.2): the window takes Back's focus back after the page
 // changes, so no app has to remember take-back-focus() for it.
 export global PlentyBack {
