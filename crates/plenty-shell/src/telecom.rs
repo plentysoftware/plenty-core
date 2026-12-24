@@ -527,7 +527,13 @@ mod android {
     /// in twice doubles nothing and a sync can link every call to its shared id. `None` in the list for an entry
     /// that wasn't a call; `None` overall when the app may not write the call log.
     pub fn add_calls(phone: &Phone, json: &str) -> Option<Vec<Option<String>>> {
-        super::row_ids(&jcall::text(phone, TELECOM, "addCalls", true, &[Arg::S(json)])?)
+        super::row_ids(&jcall::text(
+            phone,
+            TELECOM,
+            "addCalls",
+            true,
+            &[Arg::S(json)],
+        )?)
     }
 
     /// Deletes calls by id: how many went.
@@ -695,8 +701,8 @@ pub fn calls_json(calls: &[NewCall]) -> String {
 
 #[cfg(target_os = "android")]
 pub use android::{
-    act, add_call, add_calls, ask_role, block, blocked, call_log, call_screen_shown, calls, carrier,
-    delete_calls, fetch_voicemail, holds, is_blocked, keep_mms_notice, missed_seen, mute,
+    act, add_call, add_calls, ask_role, block, blocked, call_log, call_screen_shown, calls,
+    carrier, delete_calls, fetch_voicemail, holds, is_blocked, keep_mms_notice, missed_seen, mute,
     open_default_apps, place_call, role_available, roles_changed, route, sim_country, sims,
     voicemail_number,
 };

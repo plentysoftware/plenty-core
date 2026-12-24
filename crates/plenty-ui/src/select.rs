@@ -132,7 +132,10 @@ impl Selection {
 
     /// The bar's count: "3 selected".
     pub fn words(&self, total: usize) -> String {
-        fill("plenty_core_select_count", &[&self.count(total).to_string()])
+        fill(
+            "plenty_core_select_count",
+            &[&self.count(total).to_string()],
+        )
     }
 
     /// Rows an action removed or moved out of the list: forgotten.
@@ -151,7 +154,10 @@ mod tests {
     fn a_hold_starts_and_taps_add_or_take_off() {
         let mut s = Selection::default();
         s.toggle("a");
-        assert!(!s.active(), "a tap before a hold opens the row, it doesn't select");
+        assert!(
+            !s.active(),
+            "a tap before a hold opens the row, it doesn't select"
+        );
         s.start("a");
         s.toggle("b");
         s.toggle("a");
@@ -171,7 +177,10 @@ mod tests {
         s.toggle("c9");
         assert!(!s.has("c9") && s.has("c8"));
         assert_eq!(s.count(20_000), 19_999);
-        assert_eq!(s.chosen(), Chosen::AllBut(BTreeSet::from(["c9".to_string()])));
+        assert_eq!(
+            s.chosen(),
+            Chosen::AllBut(BTreeSet::from(["c9".to_string()]))
+        );
         assert!(!s.chosen().has("c9") && s.chosen().has("c1"));
     }
 

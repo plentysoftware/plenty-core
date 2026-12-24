@@ -103,9 +103,13 @@ impl Kind {
 
     /// The Plenty Connect details, whole, in Core's words.
     pub fn connect() -> Kind {
-        Kind::new(CONNECT, word("plenty_core_choose_connect"), "plenty-connect")
-            .line(word("plenty_core_choose_connect_line"))
-            .whole()
+        Kind::new(
+            CONNECT,
+            word("plenty_core_choose_connect"),
+            "plenty-connect",
+        )
+        .line(word("plenty_core_choose_connect_line"))
+        .whole()
     }
 }
 
@@ -401,7 +405,11 @@ impl Choice {
     pub fn from_json(text: &str) -> Choice {
         let ids = |v: &serde_json::Value| -> BTreeSet<String> {
             v.as_array()
-                .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| x.as_str().map(String::from))
+                        .collect()
+                })
                 .unwrap_or_default()
         };
         let picks = serde_json::from_str::<serde_json::Value>(text)
@@ -796,7 +804,7 @@ macro_rules! choose_glue {
             g.set_kind_open(open.is_some());
             g.set_kind_title(open.unwrap_or_default().into());
             g.set_kind_line(line.into());
-            g.set_row_count(count as i32);
+            g.set_row_count(i32::try_from(count).unwrap_or(i32::MAX));
             g.set_main_enabled(can);
             if rows {
                 PLENTY_CHOOSE_ROWS.with(|r| r.notify.reset());
@@ -813,7 +821,10 @@ macro_rules! choose_glue {
             PLENTY_CHOOSE_ROWS.with(|r| r.notify.reset());
             let then = PLENTY_CHOOSE_THEN.with(|t| t.borrow_mut().take());
             if let Some(then) = then {
-                then(ch.filter(|_| chosen).map($crate::choose::Chooser::into_choice));
+                then(
+                    ch.filter(|_| chosen)
+                        .map($crate::choose::Chooser::into_choice),
+                );
             }
         }
 
@@ -930,8 +941,11 @@ mod tests {
     fn calls(n: usize) -> Vec<Item> {
         (0..n)
             .map(|i| {
-                Item::new(&format!("c{i}"), &format!("Call {i}"))
-                    .group(if i < 3 { "December" } else { "November" })
+                Item::new(&format!("c{i}"), &format!("Call {i}")).group(if i < 3 {
+                    "December"
+                } else {
+                    "November"
+                })
             })
             .collect()
     }
@@ -1016,7 +1030,10 @@ mod tests {
         c.tick_kind("calls", 250);
         assert_eq!(c.ticked("calls", 250), Ticked::Nothing);
         c.tick_item("calls", "c7");
-        assert_eq!(c.pick("calls"), &Pick::Only(BTreeSet::from(["c7".to_string()])));
+        assert_eq!(
+            c.pick("calls"),
+            &Pick::Only(BTreeSet::from(["c7".to_string()]))
+        );
         assert_eq!(c.chosen("calls", 250), 1);
         c.tick_item("calls", "c7");
         assert_eq!(c.ticked("calls", 250), Ticked::Nothing);
@@ -1038,7 +1055,10 @@ mod tests {
         assert_eq!(ch.kind_line(1), fill("plenty_core_choose_all", &["250"]));
         ch.open_kind(1);
         ch.tick_row(0);
-        assert_eq!(ch.opened_line(), fill("plenty_core_choose_some", &["249", "250"]));
+        assert_eq!(
+            ch.opened_line(),
+            fill("plenty_core_choose_some", &["249", "250"])
+        );
         assert_eq!(ch.kind_line(2), word("plenty_core_choose_settings_line"));
     }
 
@@ -1112,7 +1132,10 @@ mod tests {
             assert!(pages.get(&source, row).is_some());
         }
         assert_eq!(asked.get(), 1);
-        assert_eq!(pages.get(&source, 19_999).map(|i| i.id), Some("c19999".into()));
+        assert_eq!(
+            pages.get(&source, 19_999).map(|i| i.id),
+            Some("c19999".into())
+        );
         assert_eq!(asked.get(), 2);
         for page in 0..(PAGES_KEPT * 2) {
             pages.get(&source, page * PAGE);

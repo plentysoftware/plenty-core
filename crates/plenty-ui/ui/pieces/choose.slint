@@ -4,9 +4,10 @@
 // fills it. The items come a page at a time from Rust (only the rows on screen are made), so thousands cost nothing.
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
 import { ListView } from "std-widgets.slint";
-import { PlentyTheme, PlentyChooseHost } from "theme.slint";
+import { PlentyTheme, PlentyChooseHost, PlentyChooseKind, PlentyChooseRow } from "theme.slint";
 import { Button, Icon, IconButton, SectionTitle } from "basics.slint";
 import { TopBar } from "bars.slint";
+import { CardList } from "lists.slint";
 
 // A tick box with three states: 0 empty, 1 some (a bar), 2 all (a tick), in the accent when anything is ticked.
 component ChooseTick inherits Rectangle {
@@ -67,20 +68,25 @@ component ChooseKindRow inherits Rectangle {
                 padding-top: 6px;
                 padding-bottom: 6px;
                 spacing: 12px;
-                if root.kind.has-icon: Icon { source: root.kind.icon; colour: PlentyTheme.text-accent; y: (parent.height - self.height) / 2; }
+                if root.kind.has-icon: VerticalLayout {
+                    alignment: center;
+                    Icon { source: root.kind.icon; colour: PlentyTheme.text-accent; }
+                }
                 VerticalLayout {
                     alignment: center;
                     horizontal-stretch: 1;
                     Text { text: root.kind.title; color: PlentyTheme.text; font-size: 1.286rem; wrap: word-wrap; accessible-role: none; }
                     if root.kind.line != "": Text { text: root.kind.line; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
                 }
-                if root.kind.opens: Image {
-                    source: @image-url("../icons/chevron.svg");
-                    colorize: PlentyTheme.quiet;
-                    width: 20px;
-                    height: 20px;
-                    y: (parent.height - self.height) / 2;
-                    accessible-role: none;
+                if root.kind.opens: VerticalLayout {
+                    alignment: center;
+                    Image {
+                        source: @image-url("../icons/chevron.svg");
+                        colorize: PlentyTheme.quiet;
+                        width: 20px;
+                        height: 20px;
+                        accessible-role: none;
+                    }
                 }
             }
             TouchArea { clicked => { if (root.kind.opens) { root.opened(); } else { root.ticked(); } } }
@@ -90,19 +96,19 @@ component ChooseKindRow inherits Rectangle {
 
 // One item inside a kind: its tick, name and line; a new group ("December", "A") gets its label above it.
 component ChooseItemRow inherits VerticalLayout {
-    in property <PlentyChooseRow> row;
+    in property <PlentyChooseRow> item;
     callback ticked();
-    if root.row.group != "": HorizontalLayout {
+    if root.item.group != "": HorizontalLayout {
         padding-left: 16px;
         padding-top: 12px;
-        SectionTitle { text: root.row.group; }
+        SectionTitle { text: root.item.group; }
     }
     Rectangle {
         min-height: max(PlentyTheme.touch + 8px, 3.4rem, item-lay.min-height);
         accessible-role: AccessibleRole.checkbox;
-        accessible-label: root.row.line == "" ? root.row.title : root.row.title + ". " + root.row.line;
+        accessible-label: root.item.line == "" ? root.item.title : root.item.title + ". " + root.item.line;
         accessible-checkable: true;
-        accessible-checked: root.row.ticked;
+        accessible-checked: root.item.ticked;
         accessible-action-default => { root.ticked(); }
         item-lay := HorizontalLayout {
             padding-left: 16px;
@@ -110,12 +116,15 @@ component ChooseItemRow inherits VerticalLayout {
             padding-top: 6px;
             padding-bottom: 6px;
             spacing: 16px;
-            ChooseTick { state: root.row.ticked ? 2 : 0; y: (parent.height - self.height) / 2; }
+            VerticalLayout {
+                alignment: center;
+                ChooseTick { state: root.item.ticked ? 2 : 0; }
+            }
             VerticalLayout {
                 alignment: center;
                 horizontal-stretch: 1;
-                Text { text: root.row.title; color: PlentyTheme.text; font-size: 1.214rem; wrap: word-wrap; accessible-role: none; }
-                if root.row.line != "": Text { text: root.row.line; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; accessible-role: none; }
+                Text { text: root.item.title; color: PlentyTheme.text; font-size: 1.214rem; wrap: word-wrap; accessible-role: none; }
+                if root.item.line != "": Text { text: root.item.line; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; accessible-role: none; }
             }
         }
         TouchArea { clicked => { root.ticked(); } }
@@ -138,29 +147,19 @@ export component ChooseScreen inherits Rectangle {
             go-back => { PlentyChooseHost.go-back(); }
             searched(t) => { PlentyChooseHost.searched(t); }
         }
-        if !PlentyChooseHost.kind-open: ListView {
+        // a handful of kinds: one scrolling page (the info scrolls with them; only the items list is made lazily)
+        if !PlentyChooseHost.kind-open: CardList {
             vertical-stretch: 1;
-            if PlentyChooseHost.info != "": HorizontalLayout {
-                padding-left: 20px;
-                padding-right: 20px;
-                padding-top: 16px;
-                padding-bottom: 8px;
-                Text { text: PlentyChooseHost.info; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; }
-            }
-            for k[i] in PlentyChooseHost.kinds: HorizontalLayout {
-                padding-left: 12px;
-                padding-right: 12px;
-                padding-top: 8px;
-                Rectangle {
-                    background: PlentyTheme.card;
-                    border-radius: 24px * PlentyTheme.corner;
-                    VerticalLayout {
-                        ChooseKindRow {
-                            kind: k;
-                            open-label: PlentyChooseHost.open-label;
-                            ticked => { PlentyChooseHost.kind-ticked(i); }
-                            opened => { PlentyChooseHost.kind-opened(i); }
-                        }
+            if PlentyChooseHost.info != "": Text { text: PlentyChooseHost.info; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; }
+            for k[i] in PlentyChooseHost.kinds: Rectangle {
+                background: PlentyTheme.card;
+                border-radius: 24px * PlentyTheme.corner;
+                VerticalLayout {
+                    ChooseKindRow {
+                        kind: k;
+                        open-label: PlentyChooseHost.open-label;
+                        ticked => { PlentyChooseHost.kind-ticked(i); }
+                        opened => { PlentyChooseHost.kind-opened(i); }
                     }
                 }
             }
@@ -183,7 +182,7 @@ export component ChooseScreen inherits Rectangle {
         if PlentyChooseHost.kind-open && PlentyChooseHost.row-count > 0: ListView {
             vertical-stretch: 1;
             for r[i] in PlentyChooseHost.rows: ChooseItemRow {
-                row: r;
+                item: r;
                 ticked => { PlentyChooseHost.row-ticked(i); }
             }
         }

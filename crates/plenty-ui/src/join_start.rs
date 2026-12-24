@@ -1188,7 +1188,10 @@ mod tests {
         j.waiting = Some("120 texts are waiting.".into());
         f.done(Ok(j));
         let line = f.view("Talk", &[]).got_line;
-        assert!(line.starts_with(&fill("plenty_core_join_got_count", &["14"])), "{line}");
+        assert!(
+            line.starts_with(&fill("plenty_core_join_got_count", &["14"])),
+            "{line}"
+        );
         assert!(line.ends_with("\n\n120 texts are waiting."), "{line}");
     }
 

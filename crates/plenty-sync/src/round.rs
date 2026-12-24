@@ -335,7 +335,10 @@ fn round(app: &dyn SyncApp, why: Why) -> Result<Outcome, SyncError> {
         if brought.is_multiple_of(PROGRESS_EVERY) {
             app.progress(brought);
         }
-        if removed_here.get(&r.c).is_some_and(|ids| ids.contains(&r.id)) {
+        if removed_here
+            .get(&r.c)
+            .is_some_and(|ids| ids.contains(&r.id))
+        {
             if !r.deleted {
                 return Ok(());
             }
@@ -556,7 +559,11 @@ mod tests {
         let a = joined(&server, "pixel", notes());
         let pa = a.client.prefix().unwrap();
         for i in 0..5 {
-            a.source.put("notes", &format!("{pa}{i}"), json!({"title": format!("Note {i}")}));
+            a.source.put(
+                "notes",
+                &format!("{pa}{i}"),
+                json!({"title": format!("Note {i}")}),
+            );
         }
         run(&a, Why::SyncNow).unwrap();
         let b = joined(&server, "tablet", notes());
@@ -577,8 +584,10 @@ mod tests {
         let cols = vec![Collection::things("notes"), Collection::things("folders")];
         let a = joined(&server, "pixel", cols.clone());
         let pa = a.client.prefix().unwrap();
-        a.source.put("notes", &format!("{pa}1"), json!({"title": "Bins"}));
-        a.source.put("folders", &format!("{pa}2"), json!({"name": "Home"}));
+        a.source
+            .put("notes", &format!("{pa}1"), json!({"title": "Bins"}));
+        a.source
+            .put("folders", &format!("{pa}2"), json!({"name": "Home"}));
         run(&a, Why::SyncNow).unwrap();
         let b = joined(&server, "tablet", cols);
         let o = run(&b, Why::Joined).unwrap();
@@ -594,7 +603,8 @@ mod tests {
         let a = joined(&server, "pixel", notes());
         let b = joined(&server, "tablet", notes());
         let pa = a.client.prefix().unwrap();
-        a.source.put("notes", &format!("{pa}1"), json!({"title": "Bins"}));
+        a.source
+            .put("notes", &format!("{pa}1"), json!({"title": "Bins"}));
         run(&a, Why::SyncNow).unwrap();
         run(&b, Why::SyncNow).unwrap();
         let id = format!("{pa}1");
@@ -602,7 +612,8 @@ mod tests {
         crate::removed_here::remove_here(&b.client, "notes", std::slice::from_ref(&id)).unwrap();
         b.source.forget("notes", &id);
         // a changes it: b still doesn't bring it down, and the server still has it
-        a.source.put("notes", &id, json!({"title": "Bins on Tuesday"}));
+        a.source
+            .put("notes", &id, json!({"title": "Bins on Tuesday"}));
         run(&a, Why::SyncNow).unwrap();
         run(&b, Why::SyncNow).unwrap();
         assert!(b.source.get("notes", &id).is_none());
@@ -610,7 +621,10 @@ mod tests {
         // brought back: the next round brings it down
         assert!(crate::removed_here::bring_back(&b, "notes", std::slice::from_ref(&id)).unwrap());
         run(&b, Why::SyncNow).unwrap();
-        assert_eq!(b.source.get("notes", &id).unwrap()["title"], "Bins on Tuesday");
+        assert_eq!(
+            b.source.get("notes", &id).unwrap()["title"],
+            "Bins on Tuesday"
+        );
         assert!(!crate::removed_here::has(&b.client, "notes", &id));
     }
 
