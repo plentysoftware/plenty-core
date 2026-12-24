@@ -19,7 +19,6 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 /**
@@ -188,60 +187,82 @@ public final class PlentySms {
     }
 
     /**
-     * Puts texts into Android's SMS store at once (a backup or a file brought back; Plenty Core 0.34.6): a JSON list of
-     * {address, type (1 received, 2 sent), date (ms), body, read, seen, sub}. A text already there (the same number,
-     * box, time and words) is left, so bringing the same file in twice doubles nothing. How many went in; -1 when this
-     * app isn't the default texting app (Android lets only that one write).
+     * Puts many texts in the phone's texts at once (Plenty Core 0.34.6), with one thread lookup per address:
+     * [{address, type, date, body, read, sub}…] in, and each one's row id out, in the same order, as a JSON list:
+     * the new row's id, the id of the row already there for a text already in (the same digits, box, second and
+     * words), or "" for an entry that wasn't a text. Null unless this app is the default texting app. One batch of
+     * up to 500 at a time; counts are logged, never numbers or words.
      */
-    public static int addTexts(Context c, String json) {
+    public static String addTexts(Context c, String json) {
         try {
-            if (!c.getPackageName().equals(Telephony.Sms.getDefaultSmsPackage(c))) return -1;
+            if (!c.getPackageName().equals(Telephony.Sms.getDefaultSmsPackage(c))) return null;
             JSONArray a = new JSONArray(json);
-            Set<String> have = new HashSet<>();
+            java.util.Map<String, String> have = new java.util.HashMap<>();
             try (android.database.Cursor q = c.getContentResolver().query(Telephony.Sms.CONTENT_URI,
-                    new String[] {Telephony.Sms.ADDRESS, Telephony.Sms.TYPE, Telephony.Sms.DATE, Telephony.Sms.BODY},
+                    new String[] {Telephony.Sms._ID, Telephony.Sms.ADDRESS, Telephony.Sms.TYPE, Telephony.Sms.DATE,
+                            Telephony.Sms.BODY},
                     null, null, null)) {
                 while (q != null && q.moveToNext()) {
-                    have.add(textKey(q.getString(0), q.getInt(1), q.getLong(2), q.getString(3)));
+                    have.put(textKey(q.getString(1), q.getInt(2), q.getLong(3), q.getString(4)),
+                            String.valueOf(q.getLong(0)));
                 }
             }
+            String[] ids = new String[a.length()];
+            String[] keys = new String[a.length()];
+            ArrayList<Integer> at = new ArrayList<>();
+            ArrayList<android.content.ContentProviderOperation> ops = new ArrayList<>();
+            Set<String> adding = new HashSet<>();
             java.util.Map<String, Long> threads = new java.util.HashMap<>();
-            ArrayList<android.content.ContentValues> rows = new ArrayList<>();
             for (int i = 0; i < a.length(); i++) {
+                ids[i] = "";
                 JSONObject o = a.optJSONObject(i);
                 if (o == null) continue;
                 String address = o.optString("address");
                 int type = o.optInt("type", Telephony.Sms.MESSAGE_TYPE_INBOX);
                 long date = o.optLong("date");
                 String body = o.optString("body");
-                if (address.isEmpty() || !have.add(textKey(address, type, date, body))) continue;
+                if (address.isEmpty()) continue;
+                String key = textKey(address, type, date, body);
+                keys[i] = key;
+                if (have.containsKey(key) || !adding.add(key)) continue;
                 Long thread = threads.get(address);
                 if (thread == null) {
                     thread = Telephony.Threads.getOrCreateThreadId(c, address);
                     threads.put(address, thread);
                 }
-                android.content.ContentValues v = new android.content.ContentValues();
-                v.put(Telephony.Sms.ADDRESS, address);
-                v.put(Telephony.Sms.TYPE, type);
-                v.put(Telephony.Sms.DATE, date);
-                v.put(Telephony.Sms.BODY, body);
-                v.put(Telephony.Sms.READ, o.optBoolean("read", true) ? 1 : 0);
-                v.put(Telephony.Sms.SEEN, o.optBoolean("seen", true) ? 1 : 0);
-                v.put(Telephony.Sms.THREAD_ID, thread);
-                if (o.optLong("sub", -1) >= 0) v.put(Telephony.Sms.SUBSCRIPTION_ID, o.optLong("sub"));
-                rows.add(v);
+                android.content.ContentProviderOperation.Builder b =
+                        android.content.ContentProviderOperation.newInsert(Telephony.Sms.CONTENT_URI)
+                                .withValue(Telephony.Sms.ADDRESS, address)
+                                .withValue(Telephony.Sms.TYPE, type)
+                                .withValue(Telephony.Sms.DATE, date)
+                                .withValue(Telephony.Sms.BODY, body)
+                                .withValue(Telephony.Sms.READ, o.optBoolean("read", true) ? 1 : 0)
+                                .withValue(Telephony.Sms.SEEN, o.optBoolean("seen", true) ? 1 : 0)
+                                .withValue(Telephony.Sms.THREAD_ID, thread);
+                if (o.optLong("sub", -1) >= 0) b.withValue(Telephony.Sms.SUBSCRIPTION_ID, o.optLong("sub"));
+                ops.add(b.build());
+                at.add(i);
             }
             int added = 0;
-            for (int from = 0; from < rows.size(); from += 500) {
-                List<android.content.ContentValues> part = rows.subList(from, Math.min(rows.size(), from + 500));
-                added += c.getContentResolver().bulkInsert(Telephony.Sms.CONTENT_URI,
-                        part.toArray(new android.content.ContentValues[0]));
+            for (int from = 0; from < ops.size(); from += 500) {
+                int to = Math.min(ops.size(), from + 500);
+                android.content.ContentProviderResult[] r = c.getContentResolver().applyBatch("sms",
+                        new ArrayList<>(ops.subList(from, to)));
+                for (int n = 0; n < r.length && from + n < to; n++) {
+                    if (r[n].uri == null) continue;
+                    int i = at.get(from + n);
+                    have.put(keys[i], r[n].uri.getLastPathSegment());
+                    added++;
+                }
+            }
+            for (int i = 0; i < ids.length; i++) {
+                if (keys[i] != null && have.containsKey(keys[i])) ids[i] = have.get(keys[i]);
             }
             Log.i(TAG, "texts added: " + added + " of " + a.length());
-            return added;
+            return new JSONArray(java.util.Arrays.asList(ids)).toString();
         } catch (Exception e) {
             Log.w(TAG, "texts couldn't be added: " + e.getClass().getSimpleName());
-            return 0;
+            return null;
         }
     }
 

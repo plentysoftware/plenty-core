@@ -521,11 +521,13 @@ mod android {
         jcall::text(phone, TELECOM, "addCall", true, &[Arg::S(json)]).unwrap_or_default()
     }
 
-    /// Adds many calls to the call log at once (Plenty Core 0.34.6; `calls_json` makes the list): one bulk insert
-    /// in place of one `add_call` each. A call already there (the same number, type and second) is left, so the same
-    /// file brought in twice doubles nothing. How many went in, or `None` when the app may not write the call log.
-    pub fn add_calls(phone: &Phone, json: &str) -> Option<i32> {
-        jcall::int(phone, TELECOM, "addCalls", true, &[Arg::S(json)]).filter(|n| *n >= 0)
+    /// Adds many calls to the call log at once (Plenty Core 0.34.6; `calls_json` makes the list), in batches of 500
+    /// in place of one `add_call` each. Gives each call's row id in the same order as the list: the new row's, or the
+    /// row already there for a call already in the log (the same number, type and second), so the same file brought
+    /// in twice doubles nothing and a sync can link every call to its shared id. `None` in the list for an entry
+    /// that wasn't a call; `None` overall when the app may not write the call log.
+    pub fn add_calls(phone: &Phone, json: &str) -> Option<Vec<Option<String>>> {
+        super::row_ids(&jcall::text(phone, TELECOM, "addCalls", true, &[Arg::S(json)])?)
     }
 
     /// Deletes calls by id: how many went.
@@ -652,6 +654,14 @@ pub fn roles_moved(before: u8, now: u8) -> bool {
     }
 }
 
+/// The row ids `add_calls` and `texting::add_texts` give back, from the Java side's list ("" for none).
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub(crate) fn row_ids(json: &str) -> Option<Vec<Option<String>>> {
+    let list: Vec<String> = serde_json::from_str(json).ok()?;
+    let some = |id: String| (!id.is_empty()).then_some(id);
+    Some(list.into_iter().map(some).collect())
+}
+
 /// A call for `add_calls` (Plenty Core 0.34.6).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct NewCall {
@@ -701,6 +711,16 @@ pub use crate::ring::{full_screen_allowed, open_full_screen_page};
 #[allow(clippy::unwrap_used, clippy::indexing_slicing)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn row_ids_in_order_with_none_for_a_bad_entry() {
+        assert_eq!(
+            row_ids(r#"["12","","7"]"#),
+            Some(vec![Some("12".to_string()), None, Some("7".to_string())])
+        );
+        assert_eq!(row_ids("[]"), Some(Vec::new()));
+        assert_eq!(row_ids("junk"), None);
+    }
 
     #[test]
     fn a_role_given_or_taken_is_noticed_once() {

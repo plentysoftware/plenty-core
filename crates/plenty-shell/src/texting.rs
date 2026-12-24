@@ -125,11 +125,13 @@ mod android {
     }
 
     /// Puts texts into Android's SMS store at once (Plenty Core 0.34.6; `texts_json` makes the list): each
-    /// in its conversation, in bulk inserts of 500. A text already there (the same number, box, second and words) is
-    /// left, so the same file brought in twice doubles nothing. How many went in, or `None` while the app isn't the
-    /// default texting app (Android lets only that one write).
-    pub fn add_texts(phone: &Phone, json: &str) -> Option<i32> {
-        jcall::int(phone, SMS, "addTexts", true, &[Arg::S(json)]).filter(|n| *n >= 0)
+    /// in its conversation, in batches of 500. Gives each text's row id in the same order as the list: the new
+    /// row's, or the row already there for a text already in (the same number, box, second and words), so the same
+    /// file brought in twice doubles nothing and a sync can link every text to its shared id. `None` in the list for
+    /// an entry that wasn't a text; `None` overall while the app isn't the default texting app (Android lets only
+    /// that one write).
+    pub fn add_texts(phone: &Phone, json: &str) -> Option<Vec<Option<String>>> {
+        crate::telecom::row_ids(&jcall::text(phone, SMS, "addTexts", true, &[Arg::S(json)])?)
     }
 
     /// The conversation for these numbers (made if new), or `None` when not allowed.

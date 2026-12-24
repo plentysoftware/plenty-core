@@ -258,47 +258,69 @@ public final class PlentyTelecom {
     }
 
     /**
-     * Adds many calls to the call log at once (a backup or a file brought back; Plenty Core 0.34.6): a JSON list of
-     * {number, type, start, duration}, as addCall takes one. A call already there (the same number, type and second)
-     * is left. How many went in; -1 when this app may not write the call log.
+     * Adds many calls to the call log at once (Plenty Core 0.34.6): [{number, type, start, duration}…] in, and each
+     * one's row id out, in the same order, as a JSON list: the new row's id, the id of the row already there for a
+     * call already in the log (the same digits, type and second), or "" for an entry that wasn't a call. Null when
+     * the app may not write the call log. One batch of up to 500 at a time; counts are logged, never numbers.
      */
-    public static int addCalls(Context c, String json) {
+    public static String addCalls(Context c, String json) {
         try {
             JSONArray a = new JSONArray(json);
-            java.util.Set<String> have = new java.util.HashSet<>();
+            java.util.Map<String, String> have = new java.util.HashMap<>();
             try (Cursor q = c.getContentResolver().query(CallLog.Calls.CONTENT_URI,
-                    new String[] {CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE}, null, null, null)) {
-                while (q != null && q.moveToNext()) have.add(callKey(q.getString(0), q.getInt(1), q.getLong(2)));
+                    new String[] {CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE},
+                    null, null, null)) {
+                while (q != null && q.moveToNext()) {
+                    have.put(callKey(q.getString(1), q.getInt(2), q.getLong(3)), String.valueOf(q.getLong(0)));
+                }
             }
-            java.util.ArrayList<ContentValues> rows = new java.util.ArrayList<>();
+            String[] ids = new String[a.length()];
+            String[] keys = new String[a.length()];
+            java.util.ArrayList<Integer> at = new java.util.ArrayList<>();
+            java.util.ArrayList<android.content.ContentProviderOperation> ops = new java.util.ArrayList<>();
+            java.util.Set<String> adding = new java.util.HashSet<>();
             for (int i = 0; i < a.length(); i++) {
+                ids[i] = "";
                 JSONObject o = a.optJSONObject(i);
                 if (o == null) continue;
                 String number = o.optString("number");
                 int type = o.optInt("type", CallLog.Calls.INCOMING_TYPE);
                 long start = o.optLong("start");
-                if (!have.add(callKey(number, type, start))) continue;
-                ContentValues v = new ContentValues();
-                v.put(CallLog.Calls.NUMBER, number);
-                v.put(CallLog.Calls.TYPE, type);
-                v.put(CallLog.Calls.DATE, start);
-                v.put(CallLog.Calls.DURATION, o.optLong("duration"));
-                v.put(CallLog.Calls.NEW, 0);
-                rows.add(v);
+                String key = callKey(number, type, start);
+                keys[i] = key;
+                if (have.containsKey(key) || !adding.add(key)) continue;
+                ops.add(android.content.ContentProviderOperation.newInsert(CallLog.Calls.CONTENT_URI)
+                        .withValue(CallLog.Calls.NUMBER, number)
+                        .withValue(CallLog.Calls.TYPE, type)
+                        .withValue(CallLog.Calls.DATE, start)
+                        .withValue(CallLog.Calls.DURATION, o.optLong("duration"))
+                        .withValue(CallLog.Calls.NEW, 0)
+                        .build());
+                at.add(i);
             }
             int added = 0;
-            for (int from = 0; from < rows.size(); from += 500) {
-                List<ContentValues> part = rows.subList(from, Math.min(rows.size(), from + 500));
-                added += c.getContentResolver().bulkInsert(CallLog.Calls.CONTENT_URI, part.toArray(new ContentValues[0]));
+            for (int from = 0; from < ops.size(); from += 500) {
+                int to = Math.min(ops.size(), from + 500);
+                android.content.ContentProviderResult[] r = c.getContentResolver().applyBatch(CallLog.AUTHORITY,
+                        new java.util.ArrayList<>(ops.subList(from, to)));
+                for (int n = 0; n < r.length && from + n < to; n++) {
+                    if (r[n].uri == null) continue;
+                    int i = at.get(from + n);
+                    have.put(keys[i], r[n].uri.getLastPathSegment());
+                    added++;
+                }
+            }
+            for (int i = 0; i < ids.length; i++) {
+                if (keys[i] != null && have.containsKey(keys[i])) ids[i] = have.get(keys[i]);
             }
             Log.i(TAG, "calls added: " + added + " of " + a.length());
-            return added;
+            return new JSONArray(java.util.Arrays.asList(ids)).toString();
         } catch (SecurityException e) {
             Log.w(TAG, "calls couldn't be added: not allowed");
-            return -1;
+            return null;
         } catch (Exception e) {
             Log.w(TAG, "calls couldn't be added: " + e.getClass().getSimpleName());
-            return 0;
+            return null;
         }
     }
 
