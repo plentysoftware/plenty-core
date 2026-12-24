@@ -33,6 +33,21 @@ use crate::words::{fill, word};
 
 pub use plenty_sync::join_runner::Joined;
 
+/// The Getting page's line while a new phone's things come down (Plenty Core 0.34.6; from `SyncApp::progress`), so a
+/// long first sync visibly moves: "Getting your things from Home… 1,240 brought in so far". The server gives no
+/// total yet, so it says how many, not how many of how many.
+pub fn getting_count(house: &str, brought_in: usize) -> String {
+    let digits = brought_in.to_string();
+    let mut grouped = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            grouped.push(',');
+        }
+        grouped.push(c);
+    }
+    fill("plenty_core_join_getting_count", &[house, &grouped])
+}
+
 /// The Settings row (Plenty Connect, when not joined or when it must join again) that opens the flow:
 /// [`crate::shared::Nav::tap`] answers it as [`crate::shared::Tapped::Join`].
 pub const JOIN_ID: &str = "plenty_join";
@@ -1153,6 +1168,16 @@ mod tests {
             problem: problem.map(str::to_string),
             waiting: None,
         }
+    }
+
+    #[test]
+    fn the_getting_line_counts_with_commas() {
+        assert_eq!(
+            getting_count("Home", 1240),
+            "Getting your things from Home… 1,240 brought in so far"
+        );
+        assert!(getting_count("Home", 7).ends_with("… 7 brought in so far"));
+        assert!(getting_count("Home", 1_234_567).contains("1,234,567"));
     }
 
     #[test]

@@ -332,7 +332,7 @@ fn round(app: &dyn SyncApp, why: Why) -> Result<Outcome, SyncError> {
     let mut gone_here: Vec<(String, String)> = Vec::new();
     let mut apply = |r: &Record| -> Result<(), SyncError> {
         brought += 1;
-        if brought % PROGRESS_EVERY == 0 {
+        if brought.is_multiple_of(PROGRESS_EVERY) {
             app.progress(brought);
         }
         if removed_here.get(&r.c).is_some_and(|ids| ids.contains(&r.id)) {

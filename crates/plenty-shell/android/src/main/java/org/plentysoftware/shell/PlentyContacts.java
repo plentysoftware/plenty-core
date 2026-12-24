@@ -41,4 +41,28 @@ public final class PlentyContacts {
         }
         return out.toString();
     }
+
+    /**
+     * Where a new contact goes (Plenty Core 0.34.6): the phone's default account for new contacts as {name, type},
+     * or "" for the phone itself (no account). Android 14 and later have one the person chooses in Contacts'
+     * settings; a contact put in with no account where that default is a Google account may be refused or hidden on
+     * Android 16, so an app puts it in this account. Read by its name, so it builds against any Android.
+     */
+    public static String defaultAccount(Context c) {
+        if (android.os.Build.VERSION.SDK_INT < 34) return "";
+        try {
+            java.lang.reflect.Method m = ContactsContract.Settings.class.getMethod("getDefaultAccount",
+                    android.content.ContentResolver.class);
+            Object a = m.invoke(null, c.getContentResolver());
+            if (!(a instanceof android.accounts.Account)) return "";
+            android.accounts.Account account = (android.accounts.Account) a;
+            JSONObject o = new JSONObject();
+            o.put("name", account.name);
+            o.put("type", account.type);
+            return o.toString();
+        } catch (Exception e) {
+            Log.w("PlentyContacts", "the default account couldn't be read: " + e.getClass().getSimpleName());
+            return "";
+        }
+    }
 }

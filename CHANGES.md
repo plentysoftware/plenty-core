@@ -13,9 +13,12 @@ Choose exactly what to export or import, choosing several things in a list, dele
 - **What's waiting:** `SyncApp::waiting()` (default `None`) says, in the app's words, what came down but can't go into the phone yet ("120 texts are waiting. Make Talk your texting app to bring them in."). The round keeps it (`SyncState::waiting`, `Outcome::waiting`, `Joined::waiting`); Got it and the Plenty Connect page show it; `round::refresh_waiting(app)` reads it again once the app has written them. `SyncApp::progress(n)` hears how many have come down, every `round::PROGRESS_EVERY` (200).
 - **Calls and texts in bulk:** `telecom::add_calls(phone, &calls_json(&[NewCall]))` and `texting::add_texts(phone, &texts_json(&[StoredText]))`, each one bulk insert of up to 500 at a time, leaving out one already there (the same number, type and second; texts also the words), so the same file twice doubles nothing. `add_texts` is `None` unless the app is the default texting app.
 - **`telecom::roles_changed(phone)`**: whether the phone or texting role changed since last asked (Android doesn't tell an app); ask on every resume.
+- **Where new contacts go:** `contacts::default_account(phone)` is the phone's default account for new contacts (Android 14 and later), or `None` for the phone itself; a contact put in with no account where the default is a Google account may be refused or hidden on Android 16.
+- **The Getting line counts:** `join_start::getting_count(house, n)` says "Getting your things from Home… 1,240 brought in so far" from `SyncApp::progress`, so a long first sync visibly moves (the server gives no total yet: "N of M" is booked for Plenty Connect 0.35.5 and a later Core).
+- **The sample** walks the new pages: Choose what to export, and choosing several messages on People and calls (hold a message, Select all, Archive, Remove, ⋮, Back).
 
 **For an app moving to 0.34.6:**
-- Plenty Connect builds `join_runner::Joined` itself: add `waiting: None`.
+- Plenty Connect builds `join_runner::Joined` itself: add `waiting: None` when it moves to 0.34.6 (it stays on 0.34.4 for now).
 - To use the new pages, export `PlentyChooseHost`, `PlentyChooseKind` and `PlentyChooseRow` from the app's `.slint` beside `PlentyAskHost`, and add `plenty_ui::choose_glue!(Window)`.
 - Plenty Talk: Choose what to export and import with a `choose::Source` (contacts by lookup, conversations by thread, calls by id grouped by month); texts back with `add_texts`; calls with `add_calls`; `SyncApp::waiting`; deletes on the phone through `removed_here` unless the person turned "Deletes reach Plenty Connect" on.
 
