@@ -356,7 +356,8 @@ jobs:
         if: always()
         run: mkdir -p out && cp build.log out/build.log 2>/dev/null || true
       # everything from out/ only, so the download holds the files themselves (with build.log from the top as well,
-      # it kept them in an out/ folder, 20 Dec 2026)
+      # it kept them in an out/ folder, 20 Dec 2026); selftest.json is what a self-test shard found, for the join
+      # (Plenty Core 0.34.5: left out at first, the join of self-test 51532023877 had nothing to judge)
       - name: Keep the shard's report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -370,6 +371,7 @@ jobs:
             out/walked-rows.txt
             out/exit.txt
             out/build.log
+            out/selftest.json
           retention-days: 14
           if-no-files-found: warn
       - name: Keep the shard's pictures
