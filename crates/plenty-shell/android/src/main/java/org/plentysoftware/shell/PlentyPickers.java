@@ -12,6 +12,21 @@ import android.util.Log;
 public final class PlentyPickers {
     private PlentyPickers() {}
 
+    private static final String TAG = "PlentyPickers";
+
+    /**
+     * The app's Rust library is loaded by NativeActivity outside the class loader's list, so the answer's native
+     * method (found by name) isn't seen from here until the class loader loads it too, as every other class here
+     * does (Plenty Core 0.34.6: the answer never reached Rust, UnsatisfiedLinkError, Talk on the Pixel 3a).
+     */
+    private static void loadRust(Activity a) {
+        try {
+            PlentyRust.load(a);
+        } catch (Throwable e) {
+            Log.w(TAG, "the Rust library didn't load", e);
+        }
+    }
+
     /** year, month (1 to 12) and day, or -1s when the person backed out. */
     private static native void datePicked(int request, int year, int month, int day);
 
@@ -19,6 +34,7 @@ public final class PlentyPickers {
     private static native void timePicked(int request, int hour, int minute);
 
     public static void date(final Activity a, final int request, final int year, final int month, final int day) {
+        loadRust(a);
         a.runOnUiThread(() -> {
             final boolean[] done = {false};
             DatePickerDialog d = new DatePickerDialog(a, (view, y, m, dd) -> {
@@ -33,6 +49,7 @@ public final class PlentyPickers {
     }
 
     public static void time(final Activity a, final int request, final int hour, final int minute, final boolean h24) {
+        loadRust(a);
         a.runOnUiThread(() -> {
             final boolean[] done = {false};
             TimePickerDialog d = new TimePickerDialog(a, (view, h, m) -> {

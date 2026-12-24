@@ -6,6 +6,7 @@ import android.content.DialogInterface;
 import android.hardware.biometrics.BiometricPrompt;
 import android.os.Build;
 import android.os.CancellationSignal;
+import android.util.Log;
 
 import java.util.concurrent.Executor;
 
@@ -18,9 +19,25 @@ import java.util.concurrent.Executor;
 public final class PlentyBiometric {
     private PlentyBiometric() {}
 
+    private static final String TAG = "PlentyBiometric";
+
+    /**
+     * The app's Rust library is loaded by NativeActivity outside the class loader's list, so the answer's native
+     * method (found by name) isn't seen from here until the class loader loads it too, as every other class here
+     * does (Plenty Core 0.34.6: the answer never reached Rust, UnsatisfiedLinkError, Talk on the Pixel 3a).
+     */
+    private static void loadRust(Activity a) {
+        try {
+            PlentyRust.load(a);
+        } catch (Throwable e) {
+            Log.w(TAG, "the Rust library didn't load", e);
+        }
+    }
+
     private static native void answered(int request, int answer);
 
     public static void ask(final Activity a, final int request, final String title, final String cancel) {
+        loadRust(a);
         if (Build.VERSION.SDK_INT < 28) {
             answered(request, -1);
             return;
@@ -73,6 +90,7 @@ public final class PlentyBiometric {
      */
     @SuppressWarnings("deprecation")
     public static void unlock(final Activity a, final int request, final String title, final String subtitle) {
+        loadRust(a);
         if (Build.VERSION.SDK_INT < 29 || !hasLock(a)) {
             answered(request, -1);
             return;
