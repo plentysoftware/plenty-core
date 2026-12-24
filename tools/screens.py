@@ -1465,6 +1465,19 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             # text, and sideways Your data › Transfer between devices, 20 Dec 2026): the list up a third, and the row
             # tapped once more. Since Plenty Core 0.34.1 in every walk, and a row that does nothing twice is a problem
             # (faster checks 6.6: it counts as walked only once it has had its one more try)
+            # First, up to 4 s more for Android's own screen that comes late: a permission question took longer than
+            # the waits above, the row "did nothing", the next row's tap landed on the question, and the row was
+            # never tapped again (large text's Weather pieces › Rough location, once, Screens 51586217330)
+            late = time.monotonic() + 4
+            while time.monotonic() < late and in_front() and not android_window_over(dump()):
+                time.sleep(0.5)
+            if not in_front() or android_window_over(dump()):
+                note(f"{name}: opened another app or Android's own screen (late)")
+                if not bring_back() and not lost("opened another app or Android's own screen, and the app couldn't "
+                                                 "be brought back"):
+                    return
+                scrolls = deferred = 0
+                continue
             shard_retried.add((page, name))
             done.discard((page, name))
             rows_walked.discard(walked.pop())

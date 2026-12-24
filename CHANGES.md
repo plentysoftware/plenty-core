@@ -15,6 +15,7 @@ Choose exactly what to export or import, choosing several things in a list, dele
 - **`telecom::roles_changed(phone)`**: whether the phone or texting role changed since last asked (Android doesn't tell an app); ask on every resume.
 - **Where new contacts go:** `contacts::default_account(phone)` is the phone's default account for new contacts (Android 14 and later), or `None` for the phone itself; a contact put in with no account where the default is a Google account may be refused or hidden on Android 16.
 - **The Getting line counts:** `join_start::getting_count(house, n)` says "Getting your things from Home… 1,240 brought in so far" from `SyncApp::progress`, so a long first sync visibly moves (the server gives no total yet: "N of M" is booked for Plenty Connect 0.35.5 and a later Core).
+- **The screens walk waits up to 4 s more for Android's own screen** before tapping a row again that did nothing: a late permission question took the next row's tap, and the row was never tapped again (large text's Weather pieces › Rough location, once).
 - **The sample** walks the new pages: Choose what to export, and choosing several messages on People and calls (hold a message, Select all, Archive, Remove, ⋮, Back).
 
 **For an app moving to 0.34.6:**
