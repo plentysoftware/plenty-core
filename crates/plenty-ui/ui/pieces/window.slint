@@ -129,7 +129,17 @@ export component PlentyWindow inherits Window {
                         PlentySearchFocus.on = false;
                     }
                 }
-                @children
+                // the app's screens, hidden while Choose what to export or import covers them: hidden, they're out of
+                // Android's accessibility tree too, so a screen reader and the screens walk read only the page on top
+                // (Talk's walk read Your data's title and rows under it and tapped them, Screens 51616309650)
+                Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: parent.height;
+                    visible: !PlentyChooseHost.open;
+                    @children
+                }
                 // Choose what to export or import (Plenty Core 0.34.6), over every screen, under the menu and dialog
                 if PlentyChooseHost.open: ChooseScreen {
                     x: 0px;

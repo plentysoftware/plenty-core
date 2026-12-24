@@ -662,6 +662,7 @@
     "plenty_core_choose_all": "All %1$s",
     "plenty_core_choose_some": "%1$s of %2$s",
     "plenty_core_choose_none": "None",
+    "plenty_core_choose_nothing": "None to choose",
     "plenty_core_choose_search": "Search",
     "plenty_core_choose_select_all": "Select all",
     "plenty_core_choose_select_none": "Select none",

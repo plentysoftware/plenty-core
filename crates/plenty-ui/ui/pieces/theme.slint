@@ -124,7 +124,7 @@ export global PlentyAskHost {
 // 1 some, 2 all) and, when `opens`, an arrow into its single items; inside a kind, its items with their ticks, a
 // search box, Select all and Select none. Rust answers every callback and sets the rows again; Back inside a kind
 // goes back to the kinds, Back on the kinds cancels.
-export struct PlentyChooseKind { title: string, line: string, icon: image, has-icon: bool, ticked: int, opens: bool }
+export struct PlentyChooseKind { title: string, line: string, icon: image, has-icon: bool, ticked: int, opens: bool, empty: bool }
 export struct PlentyChooseRow { title: string, line: string, group: string, ticked: bool }
 export global PlentyChooseHost {
     in-out property <bool> open;
@@ -143,6 +143,9 @@ export global PlentyChooseHost {
     in-out property <string> search-hint: "Search";
     in-out property <string> all-label: "Select all";
     in-out property <string> none-label: "Select none";
+    // Select all can't be pressed while everything is ticked, Select none while nothing is (0.34.6)
+    in-out property <bool> all-enabled: true;
+    in-out property <bool> none-enabled: true;
     in-out property <string> empty-label: "Nothing here";
     in-out property <string> open-label: "Open";
     callback kind-ticked(int);

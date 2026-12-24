@@ -283,6 +283,8 @@ fn choose_source() -> plenty_ui::choose::Lists {
     Lists::new()
         .kind(Kind::new("notes", "Notes", "note"), notes)
         .kind(Kind::new("calls", "Calls", "call"), calls)
+        // an empty kind: "None to choose", never ticked or opened (Talk's "Texts. All 0", 25 Dec)
+        .kind(Kind::new("texts", "Texts", "message"), vec![])
         .kind(Kind::settings(), vec![])
         .kind(Kind::connect(), vec![])
 }

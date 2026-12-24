@@ -88,6 +88,11 @@ impl Kind {
         self
     }
 
+    /// A kind with single items and none of them: shown as "None to choose", never ticked or opened.
+    pub fn is_empty(&self) -> bool {
+        self.items && self.count == 0
+    }
+
     /// Not ticked when the page opens.
     pub fn unticked(mut self) -> Kind {
         self.ticked = false;
@@ -526,6 +531,10 @@ impl Chooser {
                 if k.items && k.count == 0 {
                     k.count = source.count(&k.id, "");
                 }
+                // a kind with nothing in it: unticked, can't be ticked or opened, "None to choose"
+                if k.is_empty() {
+                    k.ticked = false;
+                }
                 k
             })
             .collect();
@@ -589,6 +598,9 @@ impl Chooser {
         if !k.items {
             return k.line.clone();
         }
+        if k.is_empty() {
+            return word("plenty_core_choose_nothing").to_string();
+        }
         let n = self.choice.chosen(&k.id, k.count);
         match self.ticked(i) {
             Ticked::All => fill("plenty_core_choose_all", &[&k.count.to_string()]),
@@ -602,7 +614,7 @@ impl Chooser {
 
     /// A kind's tick tapped.
     pub fn tick_kind(&mut self, i: usize) {
-        if let Some(k) = self.kinds.get(i) {
+        if let Some(k) = self.kinds.get(i).filter(|k| !k.is_empty()) {
             self.choice.tick_kind(&k.id, k.count);
         }
     }
@@ -612,6 +624,9 @@ impl Chooser {
         let Some(k) = self.kinds.get(i) else {
             return false;
         };
+        if k.is_empty() {
+            return false;
+        }
         if !k.items {
             self.tick_kind(i);
             return false;
@@ -699,6 +714,16 @@ impl Chooser {
         }
     }
 
+    /// Whether the open kind's Select all can be pressed: not while all of it is ticked.
+    pub fn all_enabled(&self) -> bool {
+        self.open.is_some_and(|i| self.ticked(i) != Ticked::All)
+    }
+
+    /// Whether the open kind's Select none can be pressed: not while none of it is ticked.
+    pub fn none_enabled(&self) -> bool {
+        self.open.is_some_and(|i| self.ticked(i) != Ticked::Nothing)
+    }
+
     /// Whether the main button can be pressed: something is ticked.
     pub fn can_finish(&self) -> bool {
         !self.choice.is_nothing(&self.kinds)
@@ -784,7 +809,8 @@ macro_rules! choose_glue {
                                 has_icon: icon.is_some(),
                                 icon: icon.unwrap_or_default(),
                                 ticked: ch.ticked(i).number(),
-                                opens: k.items,
+                                opens: k.items && !k.is_empty(),
+                                empty: k.is_empty(),
                             }
                         })
                         .collect();
@@ -794,10 +820,11 @@ macro_rules! choose_glue {
                         ch.opened_line(),
                         ch.row_count(),
                         ch.can_finish(),
+                        (ch.all_enabled(), ch.none_enabled()),
                     )
                 })
             });
-            let Some((kinds, open, line, count, can)) = shown else {
+            let Some((kinds, open, line, count, can, (all, none))) = shown else {
                 return;
             };
             g.set_kinds(slint::ModelRc::new(slint::VecModel::from(kinds)));
@@ -806,6 +833,8 @@ macro_rules! choose_glue {
             g.set_kind_line(line.into());
             g.set_row_count(i32::try_from(count).unwrap_or(i32::MAX));
             g.set_main_enabled(can);
+            g.set_all_enabled(all);
+            g.set_none_enabled(none);
             if rows {
                 PLENTY_CHOOSE_ROWS.with(|r| r.notify.reset());
             }
@@ -994,6 +1023,46 @@ mod tests {
         assert_eq!(ch.kinds().get(1).map(|k| k.count), Some(250));
         assert!(ch.can_finish());
         assert!(!ch.choice().is_everything());
+    }
+
+    #[test]
+    fn select_all_and_none_only_when_they_would_change_something() {
+        let mut ch = Chooser::new(For::Export, Box::new(source()));
+        assert!(!ch.all_enabled() && !ch.none_enabled());
+        ch.open_kind(0);
+        assert!(
+            !ch.all_enabled(),
+            "everything is ticked: Select all would do nothing"
+        );
+        assert!(ch.none_enabled());
+        ch.none();
+        assert!(ch.all_enabled() && !ch.none_enabled());
+        ch.tick_row(0);
+        assert!(ch.all_enabled() && ch.none_enabled());
+    }
+
+    #[test]
+    fn an_empty_kind_says_so_and_cant_be_ticked_or_opened() {
+        let src = Lists::new()
+            .kind(
+                Kind::new("notes", "Notes", "note"),
+                vec![Item::new("n1", "Shopping")],
+            )
+            .kind(Kind::new("texts", "Texts", "message"), vec![]);
+        let mut ch = Chooser::new(For::Export, Box::new(src));
+        assert!(ch.kinds().get(1).is_some_and(Kind::is_empty));
+        assert_eq!(ch.ticked(1), Ticked::Nothing);
+        assert_eq!(ch.kind_line(1), word("plenty_core_choose_nothing"));
+        ch.tick_kind(1);
+        assert_eq!(ch.ticked(1), Ticked::Nothing);
+        assert!(!ch.open_kind(1));
+        assert!(ch.opened().is_none());
+        assert!(ch.can_finish());
+        ch.tick_kind(0);
+        assert!(
+            !ch.can_finish(),
+            "only the empty kind is left, and it holds nothing"
+        );
     }
 
     #[test]

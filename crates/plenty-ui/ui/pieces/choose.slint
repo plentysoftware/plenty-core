@@ -55,15 +55,18 @@ component ChooseKindRow inherits Rectangle {
             accessible-label: root.kind.line == "" ? root.kind.title : root.kind.title + ". " + root.kind.line;
             accessible-checkable: true;
             accessible-checked: root.kind.ticked == 2;
-            accessible-action-default => { root.ticked(); }
+            accessible-enabled: !root.kind.empty;
+            accessible-action-default => { if (!root.kind.empty) { root.ticked(); } }
+            opacity: root.kind.empty ? 0.4 : 1;
             ChooseTick { state: root.kind.ticked; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
-            TouchArea { clicked => { root.ticked(); } }
+            TouchArea { enabled: !root.kind.empty; clicked => { root.ticked(); } }
         }
         Rectangle {
             horizontal-stretch: 1;
             accessible-role: AccessibleRole.button;
             accessible-label: root.kind.opens ? root.open-label + " " + root.kind.title : root.kind.title;
-            accessible-action-default => { if (root.kind.opens) { root.opened(); } else { root.ticked(); } }
+            accessible-enabled: !root.kind.empty;
+            accessible-action-default => { if (root.kind.empty) { } else if (root.kind.opens) { root.opened(); } else { root.ticked(); } }
             HorizontalLayout {
                 padding-top: 6px;
                 padding-bottom: 6px;
@@ -89,7 +92,7 @@ component ChooseKindRow inherits Rectangle {
                     }
                 }
             }
-            TouchArea { clicked => { if (root.kind.opens) { root.opened(); } else { root.ticked(); } } }
+            TouchArea { enabled: !root.kind.empty; clicked => { if (root.kind.opens) { root.opened(); } else { root.ticked(); } } }
         }
     }
 }
@@ -170,8 +173,8 @@ export component ChooseScreen inherits Rectangle {
             padding-top: 8px;
             spacing: 8px;
             alignment: start;
-            Button { label: PlentyChooseHost.all-label; tonal: true; clicked => { PlentyChooseHost.all(); } }
-            Button { label: PlentyChooseHost.none-label; tonal: true; clicked => { PlentyChooseHost.none(); } }
+            Button { label: PlentyChooseHost.all-label; tonal: true; enabled: PlentyChooseHost.all-enabled; clicked => { PlentyChooseHost.all(); } }
+            Button { label: PlentyChooseHost.none-label; tonal: true; enabled: PlentyChooseHost.none-enabled; clicked => { PlentyChooseHost.none(); } }
         }
         if PlentyChooseHost.kind-open && PlentyChooseHost.row-count == 0: VerticalLayout {
             vertical-stretch: 1;
