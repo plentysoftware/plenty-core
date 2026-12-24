@@ -481,17 +481,27 @@ export component BarAction inherits Rectangle {
     in property <bool> has-icon;
     callback clicked();
     min-height: PlentyTheme.touch;
-    min-width: PlentyTheme.touch;
+    // a text-only action is as wide as its words (Plenty Core 0.34.6: "Select all" was given 48 px and its words ran
+    // over the next icon, Talk on the Pixel 3a)
+    min-width: root.has-icon ? PlentyTheme.touch : max(PlentyTheme.touch, words.preferred-width + 20px);
     horizontal-stretch: 0;
     border-radius: 12px;
     background: ba.pressed ? #ffffff30 : transparent;
     accessible-role: button;
     accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
-    if !root.has-icon: HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 10px;
-        Text { text: root.label; color: PlentyTheme.on-bar; font-size: 1.071rem; font-weight: 700; vertical-alignment: center; accessible-role: none; }
+    words := Text {
+        visible: !root.has-icon;
+        x: 10px;
+        width: parent.width - 20px;
+        height: parent.height;
+        text: root.label;
+        color: PlentyTheme.on-bar;
+        font-size: 1.071rem;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
     }
     if root.has-icon: Image { source: root.icon; colorize: PlentyTheme.on-bar; width: 24px; height: 24px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
     ba := TouchArea { clicked => { root.clicked(); } }
@@ -502,6 +512,9 @@ export component BarAction inherits Rectangle {
 // with can-select-all, Select all (Select none once all are chosen) comes before the app's actions; `actions` are the
 // app's own as icons (the hold menu's, which this bar replaces), and `more` the ones that don't fit, behind ⋮.
 // action(id) for a tap: the action's id, or "more:<i>" for the ⋮'s row i.
+// The bar's limits (Standard §6.7b point 3): at most 2 of `actions` are shown (the rest of an app's actions go in
+// `more`); the count is never cut short (it takes two lines before it would be); and when the words don't fit, Select
+// all and Select none become one icon, still spoken with their words.
 export component SelectBar inherits Rectangle {
     in property <string> count;
     in property <string> close-label: "Close";
@@ -518,6 +531,12 @@ export component SelectBar inherits Rectangle {
     callback action(string);
     property <bool> more-open;
     property <int> more-answered: PlentyMenuHost.answered;
+    // how wide everything is with Select all in words: narrower than that, Select all is an icon
+    property <length> wanted: 4px + PlentyTheme.touch + 4px + count-words.preferred-width
+        + (root.can-select-all ? 4px + all-words.preferred-width + 20px : 0px)
+        + min(root.actions.length, 2) * (PlentyTheme.touch + 4px)
+        + (root.more.length > 0 ? PlentyTheme.touch + 4px : 0px) + 8px;
+    property <bool> narrow: root.width < root.wanted;
     changed more-answered => {
         if (root.more-open) {
             root.more-open = false;
@@ -528,6 +547,9 @@ export component SelectBar inherits Rectangle {
     background: PlentyTheme.bar;
     border-bottom-left-radius: PlentyTheme.bar-corner;
     border-bottom-right-radius: PlentyTheme.bar-corner;
+    // measured only, never drawn
+    count-words := Text { visible: false; text: root.count; font-size: 1.429rem; font-weight: 700; accessible-role: none; }
+    all-words := Text { visible: false; text: root.all-chosen ? root.none-label : root.all-label; font-size: 1.071rem; font-weight: 700; accessible-role: none; }
     VerticalLayout {
         padding-top: PlentyTheme.inset-top;
         padding-bottom: 8px;
@@ -536,11 +558,32 @@ export component SelectBar inherits Rectangle {
             padding-right: 8px;
             spacing: 4px;
             IconButton { icon: @image-url("../icons/close.svg"); label: root.close-label; clicked => { root.close(); } }
-            Text { text: root.count; color: PlentyTheme.on-bar; font-size: 1.429rem; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; min-width: 2rem; accessible-role: AccessibleRole.text; accessible-live-region: polite; }
-            if root.can-select-all && !root.all-chosen: BarAction { label: root.all-label; clicked => { root.select-all(); } }
-            if root.can-select-all && root.all-chosen: BarAction { label: root.none-label; clicked => { root.select-none(); } }
+            Text { text: root.count; color: PlentyTheme.on-bar; font-size: 1.429rem; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: polite; }
+            if root.can-select-all && !root.all-chosen: BarAction {
+                label: root.all-label;
+                has-icon: root.narrow;
+                icon: @image-url("../icons/checklist.svg");
+                clicked => { root.select-all(); }
+            }
+            if root.can-select-all && root.all-chosen: BarAction {
+                label: root.none-label;
+                has-icon: root.narrow;
+                icon: @image-url("../icons/checklist.svg");
+                clicked => { root.select-none(); }
+            }
             @children
-            for a in root.actions: BarAction { label: a.label; icon: a.icon; has-icon: true; clicked => { root.action(a.id); } }
+            if root.actions.length > 0: BarAction {
+                label: root.actions[0].label;
+                icon: root.actions[0].icon;
+                has-icon: true;
+                clicked => { root.action(root.actions[0].id); }
+            }
+            if root.actions.length > 1: BarAction {
+                label: root.actions[1].label;
+                icon: root.actions[1].icon;
+                has-icon: true;
+                clicked => { root.action(root.actions[1].id); }
+            }
             if root.more.length > 0: BarAction {
                 label: root.more-label;
                 icon: @image-url("../icons/more.svg");
