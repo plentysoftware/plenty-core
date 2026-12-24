@@ -1175,7 +1175,9 @@ pub fn hide_unused(mut page: Page, package: &str) -> Page {
 /// ```
 pub fn format_description(keys: &[&str]) -> String {
     let has = |names: &[&str]| {
-        FORMAT_ROWS.iter().any(|(n, k)| names.contains(n) && keys.contains(k))
+        FORMAT_ROWS
+            .iter()
+            .any(|(n, k)| names.contains(n) && keys.contains(k))
     };
     let measuring = has(&["units", "temperature", "thousands", "energy"]);
     let money = has(&["currency"]);
@@ -2847,7 +2849,10 @@ mod hide_tests {
         let cases = [
             (vec!["plenty_region_units"], "How measurements are written."),
             (vec!["plenty_format_currency"], "How money is written."),
-            (vec!["plenty_region_week"], "How dates and times are written."),
+            (
+                vec!["plenty_region_week"],
+                "How dates and times are written.",
+            ),
             (
                 vec!["plenty_format_energy", "plenty_format_currency"],
                 "How measurements and money are written.",
@@ -2890,8 +2895,7 @@ mod hide_tests {
                 "{pkg}: Measuring, left empty, goes"
             );
             assert_eq!(
-                shown.description,
-                "How dates and times are written. Each starts from your region.",
+                shown.description, "How dates and times are written. Each starts from your region.",
                 "{pkg}: the description names only dates and times"
             );
         }

@@ -717,7 +717,8 @@ mod tests {
         assert_eq!(old.delivered(), Delivered::Failed);
         let none: Delivery = parse(r#"{"id":"t1","ok":true,"status":-1}"#);
         assert_eq!(none.delivered(), Delivered::Yes);
-        let r: Delivery = parse(r#"{"id":"t2","ok":true,"status":64,"format":"3gpp","pdu":"AA=="}"#);
+        let r: Delivery =
+            parse(r#"{"id":"t2","ok":true,"status":64,"format":"3gpp","pdu":"AA=="}"#);
         assert_eq!(r.delivered(), Delivered::Failed);
     }
 

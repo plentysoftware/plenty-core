@@ -157,7 +157,10 @@ impl Message {
     pub fn people(&self) -> Vec<Person> {
         let mut out: Vec<Person> = Vec::new();
         let from_lines = self.lines.iter().filter_map(|l| l.from.as_ref());
-        for p in std::iter::once(&self.person).chain(self.others.iter()).chain(from_lines) {
+        for p in std::iter::once(&self.person)
+            .chain(self.others.iter())
+            .chain(from_lines)
+        {
             if p.uri().is_some() && !out.iter().any(|q| q.key() == p.key()) {
                 out.push(p.clone());
             }
