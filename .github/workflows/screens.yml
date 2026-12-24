@@ -12,8 +12,8 @@ on:
       selftest:
         # the check's own self-test (Plenty Core 0.33.0, every problem in one run): the sample built with its
         # `selftest` rows (never in a release), which leave the app on purpose, and screens.py run with
-        # PLENTY_SCREENS_SELFTEST=1, on the normal screen only, as one walk: green only when the walk lists each
-        # planted problem as PROBLEM, comes back after each and walks every later row
+        # PLENTY_SCREENS_SELFTEST=1, on the normal screen only, in three shards (Plenty Core 0.34.5): green only when
+        # the shards between them list each planted problem as PROBLEM, come back after each and walk every later row
         description: The screens check's self-test (planted problems; normal screen only)
         type: boolean
         default: false
@@ -51,10 +51,13 @@ jobs:
       # under it, and three shards ran past their two hours (Screens 50842574201)
       shards: 5
       long-shards: 6
-      # the self-test walks the whole of Settings as one shard (118 minutes on 17 Dec 2026; past 180 on 21 Dec, once
-      # the walk opened closed pages again)
+      # the self-test walked the whole of Settings as one shard (118 minutes on 17 Dec 2026; past 180 on 21 Dec, once
+      # the walk opened closed pages again; 4 h 42 m of its 330 at 0.34.4). Since Plenty Core 0.34.5 it walks in three
+      # shards with the same coverage (each a third of Settings' rows, judged together by screens-merge.py
+      # --selftest); its time limit is unchanged
       walk-timeout: ${{ inputs.selftest == true && 330 || 120 }}
       selftest: ${{ inputs.selftest == true }}
+      selftest-shards: 3
       core: .
       # the sample's rows that rightly do nothing when tapped, each with its reason (every other one is a dead button)
       inert: samples/plenty-sample/screens-inert.txt

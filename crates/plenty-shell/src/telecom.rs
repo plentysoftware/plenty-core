@@ -10,7 +10,8 @@
 //! | `role` | the roles request | `{"role": "dialer" or "sms", "held"}` | nothing |
 //! | `sms` | a text arriving | [`SmsIn`] | nothing (Rust keeps it in Android's store and shows it) |
 //! | `wap` | a picture message's notice | `{"pdu": base64, "sub"}` | nothing |
-//! | `sms_sent`, `sms_delivered`, `mms_sent` | answers to sending | [`Sent`] | nothing |
+//! | `sms_sent`, `mms_sent` | answers to sending | [`Sent`] | nothing |
+//! | `sms_delivered` | a delivery report | [`Delivery`] (also reads as [`Sent`]) | nothing |
 //! | `mms_downloaded` | a picture message fetched | `{"id", "ok", "pdu", "sub"}` | nothing |
 //! | `respond` | a quick reply from a ringing call | `{"number", "text"}` | nothing |
 //! | `home` | the family's private contacts (`<package>.family`) | `{"method", "arg"}` | the Kotlin's answer |
@@ -64,7 +65,8 @@ pub struct LiveCall {
     pub id: String,
     /// The number ("" when hidden).
     pub number: String,
-    /// `ringing`, `dialling`, `active`, `holding` or `ended`.
+    /// `ringing`, `dialling`, `choose_sim` (waiting for its SIM: "ask every time" on a phone with two; answer with
+    /// [`act`] `sim` and the SIM's id from [`sims`], Plenty Core 0.34.5), `active`, `holding` or `ended`.
     pub state: String,
     /// When it connected (ms), or 0.
     pub connected: i64,
@@ -160,6 +162,10 @@ pub struct CallAnswer {
     pub open: bool,
     /// Turn the screen off at the ear.
     pub ear: bool,
+    /// The caller's contact lookup address (`content://com.android.contacts/contacts/lookup/…`), put on the call
+    /// notice as its person so Do Not Disturb lets a starred caller's call screen through (Plenty Core 0.34.5); ""
+    /// puts the call's own `tel:` address there.
+    pub person: String,
 }
 
 impl CallAnswer {
@@ -174,6 +180,7 @@ impl CallAnswer {
             "buttons": self.buttons.iter().map(|b| json!({"label": b.label, "action": b.action})).collect::<Vec<_>>(),
             "open": self.open,
             "ear": self.ear,
+            "person": self.person,
         })
         .to_string()
     }
@@ -182,16 +189,18 @@ impl CallAnswer {
 /// Rust's answer to `screen`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ScreenAnswer {
-    /// Reject it (still in the call log).
+    /// Reject it (still in the call log unless `skip_log`).
     pub block: bool,
     /// Let it through without ringing (Android 10 and later).
     pub silence: bool,
+    /// A blocked call is left out of the call log too (Plenty Core 0.34.5; Fossify's way).
+    pub skip_log: bool,
 }
 
 impl ScreenAnswer {
     /// As the Java reads it.
     pub fn to_json(self) -> String {
-        json!({"block": self.block, "silence": self.silence}).to_string()
+        json!({"block": self.block, "silence": self.silence, "skip_log": self.skip_log}).to_string()
     }
 }
 
@@ -237,6 +246,118 @@ pub struct Sent {
     pub code: i64,
 }
 
+/// A delivery report (`sms_delivered`, Plenty Core 0.34.5): the [`Sent`] fields, and the report's own status read
+/// from its pdu, which says whether the text really arrived (the result code is almost always OK).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Delivery {
+    /// The app's id for the text.
+    pub id: String,
+    /// The last part of a long text.
+    pub last: bool,
+    /// Android's result code was OK.
+    pub ok: bool,
+    /// Android's result code.
+    pub code: i64,
+    /// The report's status (`SmsMessage.getStatus`), or -1 when it had no pdu.
+    pub status: i64,
+    /// The report's format: `3gpp` (GSM) or `3gpp2` (CDMA).
+    pub format: String,
+    /// The report's pdu, base64.
+    pub pdu: String,
+}
+
+/// What a delivery report says happened.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Delivered {
+    /// It arrived.
+    Yes,
+    /// Not yet: the network is still trying.
+    Pending,
+    /// It won't arrive.
+    Failed,
+}
+
+impl Default for Delivery {
+    fn default() -> Delivery {
+        Delivery {
+            id: String::new(),
+            last: false,
+            ok: false,
+            code: 0,
+            status: -1,
+            format: String::new(),
+            pdu: String::new(),
+        }
+    }
+}
+
+impl Delivery {
+    /// What the report says, from its status as GSM or CDMA writes it; with no status, the result code.
+    pub fn delivered(&self) -> Delivered {
+        if self.status < 0 {
+            return if self.ok {
+                Delivered::Yes
+            } else {
+                Delivered::Failed
+            };
+        }
+        if self.format == "3gpp2" {
+            // CDMA: the error class in bits 24-25, the status in bits 16-21 (2: delivered)
+            let class = (self.status >> 24) & 0x03;
+            let code = (self.status >> 16) & 0x3f;
+            return match class {
+                0 if code == 2 => Delivered::Yes,
+                0 | 2 => Delivered::Pending,
+                _ => Delivered::Failed,
+            };
+        }
+        // GSM's TP-Status: 0x00-0x1f done, 0x20-0x3f still trying, 0x40 and up failed
+        match self.status {
+            0..=0x1f => Delivered::Yes,
+            0x20..=0x3f => Delivered::Pending,
+            _ => Delivered::Failed,
+        }
+    }
+}
+
+/// A picture message's notice kept in Android's store before it's fetched (Plenty Core 0.34.5;
+/// [`keep_mms_notice`]): an m-notification-ind row (`m_type` 130) in the inbox, so a failed download still leaves an
+/// item to tap and fetch again. Its fields come from the WAP push the app read.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct MmsNotice {
+    /// Who sent it.
+    pub from: String,
+    /// The carrier's address to fetch it from (`ct_l`).
+    pub location: String,
+    /// The transaction id (`tr_id`).
+    pub transaction: String,
+    /// Its size in bytes (`m_size`), or 0.
+    pub size: i64,
+    /// When it expires (s since 1970, `exp`), or 0.
+    pub expiry: i64,
+    /// When it came (ms since 1970).
+    pub date_ms: i64,
+    /// The SIM's subscription, or -1.
+    pub sub: i64,
+}
+
+impl MmsNotice {
+    /// As the Java reads it.
+    pub fn to_json(&self) -> String {
+        json!({
+            "from": self.from,
+            "location": self.location,
+            "transaction": self.transaction,
+            "size": self.size,
+            "expiry": self.expiry,
+            "date": self.date_ms,
+            "sub": self.sub,
+        })
+        .to_string()
+    }
+}
+
 /// A SIM.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Default)]
 #[serde(default)]
@@ -277,12 +398,13 @@ mod android {
     use jni::sys::jstring;
     use jni::JNIEnv;
 
-    use super::{CallsNow, Event, Role, Sim};
+    use super::{CallsNow, Event, MmsNotice, Role, Sim};
     use crate::jcall::{self, Arg};
     use crate::phone::Phone;
 
     const TELECOM: &str = "org.plentysoftware.shell.PlentyTelecom";
     const IN_CALL: &str = "org.plentysoftware.shell.PlentyInCall";
+    const SMS: &str = "org.plentysoftware.shell.PlentySms";
 
     extern "Rust" {
         // Defined by the app, through `plenty_shell::app_hooks!`.
@@ -421,9 +543,18 @@ mod android {
         CallsNow::parse(&jcall::text(phone, IN_CALL, "calls", false, &[]).unwrap_or_default())
     }
 
+    /// Keeps a picture message's notice in Android's store before it's fetched (an m-notification-ind row in the
+    /// inbox, with its sender): the new row's address, or `None`. Delete it, or put the fetched message in its place,
+    /// once the download comes; a failed download leaves it for the app to offer "Tap to download" again.
+    pub fn keep_mms_notice(phone: &Phone, notice: &MmsNotice) -> Option<String> {
+        let j = notice.to_json();
+        jcall::text(phone, SMS, "keepNotice", true, &[Arg::S(&j)]).filter(|u| !u.is_empty())
+    }
+
     /// Does something to a call (`id` "" for the main one): `answer`, `decline`, `reply` (with `key` the words),
     /// `end`, `hold`, `unhold`, `merge`, `swap`, `split`, `keydown` (with `key` the digit), `keyup`, `silence` (the
-    /// ringing stops; the call stays).
+    /// ringing stops; the call stays), `sim` (with `key` the SIM's id from [`sims`], for a call in `choose_sim`;
+    /// Plenty Core 0.34.5).
     pub fn act(phone: &Phone, id: &str, what: &str, key: &str) -> bool {
         jcall::yes(
             phone,
@@ -492,9 +623,15 @@ mod android {
 #[cfg(target_os = "android")]
 pub use android::{
     act, add_call, ask_role, block, blocked, call_log, call_screen_shown, calls, carrier,
-    delete_calls, fetch_voicemail, holds, is_blocked, missed_seen, mute, open_default_apps,
-    place_call, role_available, route, sim_country, sims, voicemail_number,
+    delete_calls, fetch_voicemail, holds, is_blocked, keep_mms_notice, missed_seen, mute,
+    open_default_apps, place_call, role_available, route, sim_country, sims, voicemail_number,
 };
+
+/// Whether Android lets the app show its call screen over the lock screen as a full-screen notice (Android 14 and
+/// later ask; before, always), and Android's page to turn it on, for a Settings row when it's off (Plenty Core
+/// 0.34.5). When it can't, the shell opens the call screen itself for a ringing call.
+#[cfg(target_os = "android")]
+pub use crate::ring::{full_screen_allowed, open_full_screen_page};
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::indexing_slicing)]
@@ -543,14 +680,61 @@ mod tests {
         let v: Value = serde_json::from_str(&a.to_json()).unwrap();
         assert_eq!(v["buttons"][0]["action"], "end");
         assert_eq!(v["channelName"], "");
+        assert_eq!(v["person"], "");
         assert_eq!(
             ScreenAnswer {
                 block: true,
-                silence: false
+                silence: false,
+                skip_log: true,
             }
             .to_json(),
-            r#"{"block":true,"silence":false}"#
+            r#"{"block":true,"silence":false,"skip_log":true}"#
         );
+    }
+
+    #[test]
+    fn delivery_reports_say_what_happened() {
+        let gsm = |status| Delivery {
+            status,
+            ok: true,
+            format: "3gpp".into(),
+            ..Delivery::default()
+        };
+        assert_eq!(gsm(0).delivered(), Delivered::Yes);
+        assert_eq!(gsm(32).delivered(), Delivered::Pending);
+        assert_eq!(gsm(64).delivered(), Delivered::Failed);
+        let cdma = |status| Delivery {
+            status,
+            format: "3gpp2".into(),
+            ..Delivery::default()
+        };
+        assert_eq!(cdma(2 << 16).delivered(), Delivered::Yes);
+        assert_eq!(cdma(4 << 16).delivered(), Delivered::Pending);
+        assert_eq!(cdma(2 << 24).delivered(), Delivered::Pending);
+        assert_eq!(cdma(3 << 24).delivered(), Delivered::Failed);
+        let old: Delivery = parse(r#"{"id":"t1","last":true,"ok":false,"code":1}"#);
+        assert_eq!(old.status, -1);
+        assert_eq!(old.delivered(), Delivered::Failed);
+        let none: Delivery = parse(r#"{"id":"t1","ok":true,"status":-1}"#);
+        assert_eq!(none.delivered(), Delivered::Yes);
+        let r: Delivery = parse(r#"{"id":"t2","ok":true,"status":64,"format":"3gpp","pdu":"AA=="}"#);
+        assert_eq!(r.delivered(), Delivered::Failed);
+    }
+
+    #[test]
+    fn a_picture_message_notice_for_the_java() {
+        let n = MmsNotice {
+            from: "0400".into(),
+            location: "http://mms.example/1".into(),
+            transaction: "T1".into(),
+            size: 1024,
+            sub: 1,
+            ..MmsNotice::default()
+        };
+        let v: Value = serde_json::from_str(&n.to_json()).unwrap();
+        assert_eq!(v["location"], "http://mms.example/1");
+        assert_eq!(v["size"], 1024);
+        assert_eq!(v["expiry"], 0);
     }
 
     #[test]

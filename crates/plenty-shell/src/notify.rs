@@ -6,6 +6,8 @@ use jni::JNIEnv;
 
 use crate::phone::{class, Phone};
 
+pub use crate::conversation::{Line, Message, Person};
+
 extern "Rust" {
     /// The app's answer to a button on one of its notifications: `action` is the button's id, `note` the
     /// notification's number.
@@ -232,12 +234,12 @@ pub fn show_at(
 ) -> Result<(), String> {
     let mut notice = Notice::from(note);
     notice.open = tap.unwrap_or_default().to_string();
-    show_with(phone, &notice, opens, true, None, None)
+    show_with(phone, &notice, opens, true, None, None, None)
 }
 
 /// Shows a [`Notice`].
 pub fn show_notice(phone: &Phone, note: &Notice) -> Result<(), String> {
-    show_with(phone, note, &[], false, None, None)
+    show_with(phone, note, &[], false, None, None, None)
 }
 
 /// A Reply button on a notification: the words typed (or a choice tapped) right in the notification, without
@@ -258,7 +260,7 @@ pub const REPLY_KEY: &str = "plenty_reply";
 /// Shows a [`Notice`] whose first button is a [`Reply`] (up to two of `note.actions` after it). After the reply
 /// comes back, the app shows the notification again or takes it away (Android shows a spinner until then).
 pub fn show_with_reply(phone: &Phone, note: &Notice, reply: &Reply) -> Result<(), String> {
-    show_with(phone, note, &[], false, None, Some(reply))
+    show_with(phone, note, &[], false, None, Some(reply), None)
 }
 
 /// Shows a [`Notice`] with a progress bar, `done` of `total` (Plenty Music's downloads: "Downloading 12 of 40").
@@ -270,6 +272,7 @@ pub fn show_progress(phone: &Phone, note: &Notice, done: i32, total: i32) -> Res
         &[],
         false,
         Some((done.max(0), total.max(0))),
+        None,
         None,
     )
 }
@@ -283,6 +286,7 @@ fn show_with(
     fresh: bool,
     progress: Option<(i32, i32)>,
     reply: Option<&Reply>,
+    message: Option<&Message>,
 ) -> Result<(), String> {
     let sdk = crate::phone::sdk(phone);
     phone.with("the notification couldn't be shown", |env, c| {
@@ -320,9 +324,19 @@ fn show_with(
         }
         env.call_method(&b, "setContentTitle", format!("(Ljava/lang/CharSequence;){ret}"), &[JValue::Object(&title)])?;
         env.call_method(&b, "setContentText", format!("(Ljava/lang/CharSequence;){ret}"), &[JValue::Object(&text)])?;
-        let style = env.new_object("android/app/Notification$BigTextStyle", "()V", &[])?;
-        env.call_method(&style, "bigText", "(Ljava/lang/CharSequence;)Landroid/app/Notification$BigTextStyle;", &[JValue::Object(&text)])?;
-        env.call_method(&b, "setStyle", format!("(Landroid/app/Notification$Style;){ret}"), &[JValue::Object(&style)])?;
+        if let Some(m) = message {
+            // a message (Plenty Core 0.34.5): MessagingStyle, CATEGORY_MESSAGE and the sender as a Person, so Do Not
+            // Disturb's "messages from contacts / starred contacts" and Android's conversations know it; private
+            // notifications show only the plain words, the sender's address kept for Do Not Disturb
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX)).unwrap_or(0);
+            let (pt, px, _) = crate::lockscreen::shown(&note.channel, &note.title, &note.text);
+            let shown = if private { m.private(&pt, &px, now) } else { m.clone() };
+            message_style(env, c, &b, note.id, &shown.to_json(&note.text, now, &note.open))?;
+        } else {
+            let style = env.new_object("android/app/Notification$BigTextStyle", "()V", &[])?;
+            env.call_method(&style, "bigText", "(Ljava/lang/CharSequence;)Landroid/app/Notification$BigTextStyle;", &[JValue::Object(&text)])?;
+            env.call_method(&b, "setStyle", format!("(Landroid/app/Notification$Style;){ret}"), &[JValue::Object(&style)])?;
+        }
         env.call_method(&b, "setAutoCancel", format!("(Z){ret}"), &[JValue::Bool(u8::from(!note.ongoing))])?;
         if note.ongoing {
             env.call_method(&b, "setOngoing", format!("(Z){ret}"), &[JValue::Bool(1)])?;
@@ -460,6 +474,51 @@ fn show_with(
         env.call_method(&nm, "notify", "(ILandroid/app/Notification;)V", &[JValue::Int(note.id), JValue::Object(&n)])?;
         Ok(())
     })
+}
+
+/// Shows a [`Notice`] as a message (Plenty Core 0.34.5): Android's `MessagingStyle` with `message`'s lines,
+/// `CATEGORY_MESSAGE`, the sender as a `Person` (the contact's lookup address, else `tel:` and the number, and
+/// whether they're starred), everyone in it added to the notice, and the conversation's shortcut id. Do Not Disturb
+/// and Bedtime's "messages from contacts" and "from starred contacts" then match the sender, and Android 11 and
+/// later show it with the conversations. With `reply`, the Reply button comes first, as [`show_with_reply`]'s (up to
+/// two of `note.actions` after it). Private notifications ([`crate::lockscreen`]) show only the app's plain words.
+/// An app chooses this per notice; [`show_notice`] and [`show_with_reply`] stay as they were. Give each thread its
+/// own `note.id` and [`Message::shortcut`]; with [`Message::keep_earlier`] a second text adds to the notice. A
+/// sender whose address has letters gets no Reply ([`Message::can_reply`]).
+///
+/// If Android refuses the message style (an older phone missing part of it), the notice is shown the usual way
+/// instead, so a text never goes without one.
+pub fn show_message(
+    phone: &Phone,
+    note: &Notice,
+    message: &Message,
+    reply: Option<&Reply>,
+) -> Result<(), String> {
+    // no Reply for a sender whose address has letters: it can't take one
+    let reply = reply.filter(|_| message.can_reply());
+    show_with(phone, note, &[], false, None, reply, Some(message))
+        .or_else(|e| show_with(phone, note, &[], false, None, reply, None).map_err(|_| e))
+}
+
+/// The message style on `b` for notice `id` (see [`show_message`]), through the shell's `PlentyMessages.style`.
+fn message_style(
+    env: &mut JNIEnv<'_>,
+    c: &JObject<'_>,
+    b: &JObject<'_>,
+    id: i32,
+    json: &str,
+) -> jni::errors::Result<()> {
+    let cls = class(env, c, "org.plentysoftware.shell.PlentyMessages")?;
+    let j = env.new_string(json)?;
+    let sig = "(Landroid/content/Context;Landroid/app/Notification$Builder;ILjava/lang/String;)V";
+    let args = [
+        JValue::Object(c),
+        JValue::Object(b),
+        JValue::Int(id),
+        JValue::Object(&j),
+    ];
+    env.call_static_method(&cls, "style", sig, &args)?;
+    Ok(())
 }
 
 /// Takes a notification away.

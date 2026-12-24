@@ -4,6 +4,7 @@ import android.app.NativeActivity;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.content.Intent;
+import android.os.Bundle;
 import android.view.KeyEvent;
 
 /**
@@ -13,16 +14,25 @@ import android.view.KeyEvent;
  * plenty_shell::screen::volume_keys) gets each press queued for its Rust while nothing rings; at any other time
  * they're Android's. And a new intent
  * handed to the open screen (a page or files shared to an app that's already open: the screen is single-task) is kept
- * as the screen's intent, which plain NativeActivity drops, and noted for Rust (widget::took_new_intent). No logic
- * here (docs/SHELL.md "PlentyActivity").
+ * as the screen's intent, which plain NativeActivity drops, and noted for Rust (widget::took_new_intent). Opened by
+ * the call notice's Answer, it answers the ringing call (PlentyInCall.answerFrom). No logic here (docs/SHELL.md
+ * "PlentyActivity").
  */
 public class PlentyActivity extends NativeActivity {
     /** A new intent came since Rust last asked. */
     private static volatile boolean fresh;
 
     @Override
+    protected void onCreate(Bundle saved) {
+        // opened by the call notice's Answer (Plenty Core 0.34.5): the ringing call answered as the screen opens
+        if (saved == null) PlentyInCall.answerFrom(getIntent());
+        super.onCreate(saved);
+    }
+
+    @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        PlentyInCall.answerFrom(intent);
         setIntent(intent);
         fresh = true;
     }

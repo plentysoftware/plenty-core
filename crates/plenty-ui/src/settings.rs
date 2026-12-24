@@ -1150,7 +1150,45 @@ pub fn hide_unused(mut page: Page, package: &str) -> Page {
         sec.rows.retain(&shown);
     }
     page.sections.retain(|sec| !sec.rows.is_empty());
+    if format_keys.is_some() {
+        // the description names only the groups left (Plenty Core 0.34.5; Talk: "How dates and times are written")
+        let left: Vec<&str> = page
+            .sections
+            .iter()
+            .flat_map(|s| &s.rows)
+            .filter_map(row_key)
+            .collect();
+        page.description = format_description(&left);
+    }
     page
+}
+
+/// Format's description for the rows shown (by their keys): the groups they're in (measurements, money, dates and
+/// times), as one of the shared words, so it never names a group the page doesn't show (Plenty Core 0.34.5).
+///
+/// ```
+/// use plenty_ui::settings::format_description;
+/// assert_eq!(
+///     format_description(&["plenty_region_date", "plenty_region_hours"]),
+///     "How dates and times are written. Each starts from your region."
+/// );
+/// ```
+pub fn format_description(keys: &[&str]) -> String {
+    let has = |names: &[&str]| {
+        FORMAT_ROWS.iter().any(|(n, k)| names.contains(n) && keys.contains(k))
+    };
+    let measuring = has(&["units", "temperature", "thousands", "energy"]);
+    let money = has(&["currency"]);
+    let dates = has(&["date", "time", "first_day"]);
+    w(match (measuring, money, dates) {
+        (true, false, false) => "plenty_core_format_desc_measuring",
+        (false, true, false) => "plenty_core_format_desc_money",
+        (false, false, true) => "plenty_core_format_desc_dates",
+        (true, true, false) => "plenty_core_format_desc_measuring_money",
+        (true, false, true) => "plenty_core_format_desc_measuring_dates",
+        (false, true, true) => "plenty_core_format_desc_money_dates",
+        _ => "plenty_format_desc",
+    })
 }
 
 /// Privacy and security: App lock, when it locks, hiding the app's screens; then the privacy promise.
@@ -2802,6 +2840,35 @@ mod hide_tests {
     }
 
     #[test]
+    fn format_description_names_only_the_groups_shown() {
+        let all: Vec<&str> = FORMAT_ROWS.iter().map(|(_, k)| *k).collect();
+        assert_eq!(format_description(&all), w("plenty_format_desc"));
+        assert_eq!(format_description(&[]), w("plenty_format_desc"));
+        let cases = [
+            (vec!["plenty_region_units"], "How measurements are written."),
+            (vec!["plenty_format_currency"], "How money is written."),
+            (vec!["plenty_region_week"], "How dates and times are written."),
+            (
+                vec!["plenty_format_energy", "plenty_format_currency"],
+                "How measurements and money are written.",
+            ),
+            (
+                vec!["plenty_format_temperature", "plenty_region_date"],
+                "How measurements, dates and times are written.",
+            ),
+            (
+                vec!["plenty_format_currency", "plenty_region_hours"],
+                "How money, dates and times are written.",
+            ),
+        ];
+        for (keys, starts) in cases {
+            let d = format_description(&keys);
+            assert!(d.starts_with(starts), "{keys:?}: {d}");
+            assert!(!d.starts_with("plenty_"), "{keys:?}: a word is missing");
+        }
+    }
+
+    #[test]
     fn talk_shows_no_money_and_an_empty_section_goes() {
         let page = format_page();
         for pkg in [
@@ -2822,7 +2889,13 @@ mod hide_tests {
                 1,
                 "{pkg}: Measuring, left empty, goes"
             );
+            assert_eq!(
+                shown.description,
+                "How dates and times are written. Each starts from your region.",
+                "{pkg}: the description names only dates and times"
+            );
         }
+        assert_eq!(page.description, w("plenty_format_desc"));
         assert_eq!(hide_unused(page.clone(), ""), page);
         assert_eq!(hide_unused(page.clone(), "org.plentysoftware.notes"), page);
     }

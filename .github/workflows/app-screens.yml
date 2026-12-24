@@ -83,9 +83,15 @@ on:
         type: string
         default: ''
       selftest:
-        description: The walk's own self-test (the sample built with its selftest feature; normal screen, one shard)
+        description: The walk's own self-test (the sample built with its selftest feature; normal screen, selftest-shards shards)
         type: boolean
         default: false
+      selftest-shards:
+        # Plenty Core 0.34.5: the self-test split with the same coverage, each shard a share of Settings' rows; the
+        # join judges the planted problems over every shard (tools/screens-merge.py --selftest)
+        description: How many emulators walk the self-test
+        type: number
+        default: 1
       result-name:
         description: 'The ci-results folder: "screens" on main, "screens-<branch>" elsewhere; "-<app>" and "-<screen>" are added. "" keeps the reports in the run only'
         type: string
@@ -141,13 +147,15 @@ jobs:
           SHARDS: ${{ inputs.shards }}
           LONG_SHARDS: ${{ inputs.long-shards }}
           SELFTEST: ${{ inputs.selftest }}
+          SELFTEST_SHARDS: ${{ inputs.selftest-shards }}
         run: |
           python3 - <<'EOF'
           import json, os
           apps, variants, long = (json.loads(os.environ[k]) for k in ("APPS", "VARIANTS", "LONG"))
           n, ln = int(os.environ["SHARDS"]), int(os.environ["LONG_SHARDS"])
           if os.environ["SELFTEST"] == "true":
-              variants, n, ln = ["normal"], 1, 1
+              st = max(1, int(os.environ["SELFTEST_SHARDS"]))
+              variants, n, ln = ["normal"], st, st
           screens = [{"app": a["name"], "package": a["package"], "variant": v, "of": ln if v in long else n}
                      for a in apps for v in variants]
           walks = [dict(s, shard=k) for s in screens for k in range(1, s["of"] + 1)]
@@ -493,6 +501,7 @@ jobs:
           CORE: ${{ inputs.core }}
           MULTI: ${{ fromJSON(inputs.apps)[1] != null }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SELFTEST: ${{ inputs.selftest }}
         run: |
           publish() {  # kind status log report
             [ -n "$RESULT" ] || return 0
@@ -532,7 +541,10 @@ jobs:
             done
             joined=$((joined + 1))
             status=success
-            python3 "$CORE/tools/screens-merge.py" "$dir" "$of" "$dir/report.md" || { status=failure; failed=1; }
+            # the self-test's planted problems judged over all its shards (Plenty Core 0.34.5)
+            judge=""
+            [ "$SELFTEST" = true ] && judge="--selftest"
+            python3 "$CORE/tools/screens-merge.py" "$dir" "$of" "$dir/report.md" $judge || { status=failure; failed=1; }
             cp "$dir/report.md" "reports/screens-$app-$variant.md" 2>/dev/null || true
             kind="$RESULT"
             [ "$MULTI" = true ] && kind="$kind-$app"

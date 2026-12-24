@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.os.SystemClock;
 import android.provider.Telephony;
 import android.telephony.SmsMessage;
 import android.util.Base64;
@@ -13,34 +14,76 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Texts arriving and the answers to texts sent, for the default texting app (docs/SHELL.md "Calls and texts"):
  * SMS_DELIVER ("sms": the number, the words, when, the SIM), WAP_PUSH_DELIVER ("wap": a picture message's notice,
- * as base64), and the sent, delivered, MMS sent and MMS downloaded answers. Each goes to the app's Rust, which keeps
- * the text in Android's store and shows it. No logic here.
+ * as base64), and the sent, delivered (with the report's own status), MMS sent and MMS downloaded answers. Each goes
+ * to the app's Rust, which keeps the text in Android's store and shows it, on one worker thread (never Android's main
+ * thread), the broadcast finished in a finally. No logic here.
  */
 public class PlentySmsIn extends BroadcastReceiver {
     static final String SENT = "org.plentysoftware.shell.SMS_SENT";
     static final String DELIVERED = "org.plentysoftware.shell.SMS_DELIVERED";
     static final String MMS_SENT = "org.plentysoftware.shell.MMS_SENT";
     static final String MMS_DOWNLOADED = "org.plentysoftware.shell.MMS_DOWNLOADED";
+    static final String TAG = "PlentySmsIn";
+
+    /**
+     * The one worker every text and report is handled on, in the order they came (Plenty Core 0.34.5, as Fossify's
+     * SmsReceiver): loading the app's Rust on a cold start, keeping the text, the name lookup and the notice no longer
+     * hold Android's main thread, and the broadcast is finished whatever happens.
+     */
+    private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "plenty-texts-in");
+        t.setDaemon(true);
+        return t;
+    });
 
     @Override
     public void onReceive(Context context, Intent intent) {
         String action = intent.getAction();
         if (action == null) return;
         PendingResult pending = goAsync();
+        // the result code is the broadcast's own: read it here, before the work moves to the worker
+        int code = getResultCode();
+        Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
         try {
-            handle(context, intent, action);
-        } catch (Exception e) {
-            Log.w("PlentySmsIn", "a text couldn't be handed on: " + e.getClass().getSimpleName());
-        } finally {
-            pending.finish();
+            WORKER.execute(() -> {
+                long start = SystemClock.elapsedRealtime();
+                try {
+                    handle(app, intent, action, code);
+                } catch (Throwable t) {
+                    Log.w(TAG, "a text couldn't be handed on: " + t.getClass().getSimpleName());
+                } finally {
+                    pending.finish();
+                }
+                Log.i(TAG, kindOf(action) + " handled in " + (SystemClock.elapsedRealtime() - start) + " ms");
+            });
+        } catch (Throwable t) {
+            // the worker refused it (it never should): done here instead, still finished
+            Log.w(TAG, "the texts' worker refused one: " + t.getClass().getSimpleName());
+            try {
+                handle(app, intent, action, code);
+            } catch (Throwable u) {
+                Log.w(TAG, "a text couldn't be handed on: " + u.getClass().getSimpleName());
+            } finally {
+                pending.finish();
+            }
         }
     }
 
-    private void handle(Context c, Intent intent, String action) throws Exception {
+    /** The kind of broadcast, for the log (never a number or words). */
+    private static String kindOf(String action) {
+        if (Telephony.Sms.Intents.SMS_DELIVER_ACTION.equals(action)) return "a text";
+        if (Telephony.Sms.Intents.WAP_PUSH_DELIVER_ACTION.equals(action)) return "a picture message's notice";
+        if (MMS_DOWNLOADED.equals(action)) return "a fetched picture message";
+        return "a sending report";
+    }
+
+    private static void handle(Context c, Intent intent, String action, int result) throws Exception {
         int sub = intent.getIntExtra("subscription", intent.getIntExtra("android.telephony.extra.SUBSCRIPTION_INDEX", -1));
         switch (action) {
             case Telephony.Sms.Intents.SMS_DELIVER_ACTION: {
@@ -68,21 +111,39 @@ public class PlentySmsIn extends BroadcastReceiver {
             }
             case SENT: case DELIVERED: case MMS_SENT: {
                 String kind = SENT.equals(action) ? "sms_sent" : DELIVERED.equals(action) ? "sms_delivered" : "mms_sent";
-                PlentyTelecom.tell(c, kind, new JSONObject()
+                JSONObject o = new JSONObject()
                     .put("id", intent.getStringExtra("id"))
                     .put("last", intent.getIntExtra("part", 1) == 1)
-                    .put("ok", getResultCode() == Activity.RESULT_OK)
-                    .put("code", getResultCode()).toString());
+                    .put("ok", result == Activity.RESULT_OK)
+                    .put("code", result);
+                if (DELIVERED.equals(action)) {
+                    // the report itself, which says whether the text really arrived (Plenty Core 0.34.5): its status,
+                    // its format and its pdu (plenty_shell::telecom::Delivery)
+                    byte[] pdu = intent.getByteArrayExtra("pdu");
+                    String format = intent.getStringExtra("format");
+                    int status = -1;
+                    if (pdu != null) {
+                        try {
+                            SmsMessage m = SmsMessage.createFromPdu(pdu, format == null ? "3gpp" : format);
+                            if (m != null) status = m.getStatus();
+                        } catch (Exception e) {
+                            Log.w(TAG, "a delivery report couldn't be read: " + e.getClass().getSimpleName());
+                        }
+                    }
+                    o.put("status", status).put("format", format == null ? "" : format)
+                        .put("pdu", pdu == null ? "" : Base64.encodeToString(pdu, Base64.NO_WRAP));
+                }
+                PlentyTelecom.tell(c, kind, o.toString());
                 break;
             }
             case MMS_DOWNLOADED: {
                 String id = intent.getStringExtra("id");
                 File f = new File(new File(c.getCacheDir(), "plenty"), "mms-in-" + (id == null ? "" : id.replaceAll("[^A-Za-z0-9]", "")) + ".pdu");
                 String pdu = "";
-                if (getResultCode() == Activity.RESULT_OK && f.exists() && f.length() < 8 * 1024 * 1024) {
+                if (result == Activity.RESULT_OK && f.exists() && f.length() < 8 * 1024 * 1024) {
                     pdu = Base64.encodeToString(Files.readAllBytes(f.toPath()), Base64.NO_WRAP);
                 }
-                if (f.exists() && !f.delete()) Log.w("PlentySmsIn", "a downloaded picture message stayed in the cache");
+                if (f.exists() && !f.delete()) Log.w(TAG, "a downloaded picture message stayed in the cache");
                 PlentyTelecom.tell(c, "mms_downloaded", new JSONObject()
                     .put("id", id).put("ok", !pdu.isEmpty()).put("pdu", pdu).put("sub", sub).toString());
                 break;

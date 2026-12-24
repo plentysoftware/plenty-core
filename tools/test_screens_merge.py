@@ -121,5 +121,74 @@ class Merge(unittest.TestCase):
             self.assertIn("walked by 1 shard:", text)
 
 
+
+def selftest_json(root, k, problems=(), recovered=0, walked=(), read_only=()):
+    d = os.path.join(root, f"shard-{k}")
+    merge.screens_selftest.write(d, list(problems), recovered, list(walked), set(read_only))
+
+
+PLANTED = [f"normal: Settings › {p} (picture 3)" for p in merge.screens_selftest.PLANTED]
+CUT = [f"normal: Settings › Sample checks › Cut-off rows self-test › Cut-off row {i}"
+       for i in range(1, merge.screens_selftest.CUT_OFF_ROWS + 1)]
+AFTER = "normal: Settings › Recovery self-test › Self-test: the row after"
+READ_ONLY = ["normal: Notes pieces › Tent (ticked)", "normal: Notes pieces › Torch"]
+
+
+class SelfTestInShards(unittest.TestCase):
+    """The self-test split into shards (Plenty Core 0.34.5): every planted problem found by one shard or another."""
+
+    def three(self, t, drop=None, extra=None, recovered=(1, 1, 0)):
+        problems = [p for p in PLANTED if p != drop]
+        for k in (1, 2, 3):
+            shard(t, k, ROWS, ROWS[k - 1::3], problems[k - 1::3], "0")
+        selftest_json(t, 1, problems[0::3] + ([extra] if extra else []), recovered[0], CUT[:8])
+        selftest_json(t, 2, problems[1::3], recovered[1], CUT[8:] + [AFTER], READ_ONLY)
+        selftest_json(t, 3, problems[2::3], recovered[2])
+
+    def test_the_planted_problems_found_between_the_shards_pass(self):
+        with tempfile.TemporaryDirectory() as t:
+            self.three(t)
+            text, failed = merge.merge(t, 3, selftest=True)
+            self.assertFalse(failed, text)
+            self.assertIn("SELFTEST: passed", text)
+            self.assertIn(f"({len(PLANTED)} of the {len(PLANTED)} planted)", text)
+
+    def test_a_planted_problem_no_shard_found_fails(self):
+        for drop in PLANTED:
+            with tempfile.TemporaryDirectory() as t:
+                self.three(t, drop=drop)
+                text, failed = merge.merge(t, 3, selftest=True)
+                self.assertTrue(failed, drop)
+                self.assertIn("wasn't listed", text)
+
+    def test_a_problem_that_was_not_planted_fails(self):
+        with tempfile.TemporaryDirectory() as t:
+            self.three(t, extra="normal: Settings › About: no words")
+            text, failed = merge.merge(t, 3, selftest=True)
+            self.assertTrue(failed)
+            self.assertIn("a problem that wasn't planted: normal: Settings › About: no words", text)
+
+    def test_too_few_recoveries_fail(self):
+        with tempfile.TemporaryDirectory() as t:
+            self.three(t, recovered=(1, 0, 0))
+            _, failed = merge.merge(t, 3, selftest=True)
+            self.assertTrue(failed)
+
+    def test_a_shard_without_its_findings_fails(self):
+        with tempfile.TemporaryDirectory() as t:
+            self.three(t)
+            os.remove(os.path.join(t, "shard-3", merge.screens_selftest.FILE))
+            text, failed = merge.merge(t, 3, selftest=True)
+            self.assertTrue(failed)
+            self.assertIn("no selftest.json from shard-3", text)
+
+    def test_without_the_flag_the_join_is_as_before(self):
+        with tempfile.TemporaryDirectory() as t:
+            self.three(t, drop=PLANTED[0])
+            text, failed = merge.merge(t, 3)
+            self.assertFalse(failed, text)
+            self.assertNotIn("SELFTEST", text)
+
+
 if __name__ == "__main__":
     unittest.main()
