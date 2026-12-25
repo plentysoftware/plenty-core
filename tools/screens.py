@@ -57,8 +57,8 @@ walk ended there, so the next run found the next):
   of Settings were walked, and there was no other problem.
 
 Since the faster checks (20 Dec 2026: one Screens run took two hours, half of it one long Settings walk):
-- PLENTY_SCREENS_SHARD=k/n (1 ≤ k ≤ n): this run walks only its share of Settings' top-level rows, the k-th of each
-  n in Settings' own order, so n emulators walk one screen side by side. Every shard still goes through first open,
+- PLENTY_SCREENS_SHARD=k/n (1 ≤ k ≤ n): this run walks only its share of Settings' top-level rows, dealt by how
+  long each took to walk (shard_of and ROW_MINUTES, Plenty Core 0.34.7), so n emulators walk one screen side by side. Every shard still goes through first open,
   Join Plenty Connect and the tabs; the PLENTY_SCREENS_ALSO pages are walked in shard 1. A top-level row not in the
   list Settings showed at the start is walked by shard 1. Each shard writes <out>/rows.txt (every top-level row it
   saw) and <out>/walked-rows.txt (the ones it walked), and tools/screens-merge.py fails the check unless every row
@@ -99,6 +99,7 @@ import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import screens_selftest  # noqa: E402  (tools/screens_selftest.py, beside this file, even under python3 -I)
+import layout_rules  # noqa: E402  (tools/layout_rules.py: the layout dump's rules, Plenty Core 0.34.7)
 
 TARGET, OUT = sys.argv[1], sys.argv[2]
 ADB = os.environ.get("ADB", "adb")
@@ -523,6 +524,78 @@ def android_picker(root):
                for n in nodes(root))
 
 
+def picker_ok(root):
+    """The OK button of Android's own picker (android:id/button1), or None."""
+    return next((n for n in root.iter("node") if (n.get("resource-id") or "") == "android:id/button1"), None)
+
+
+# what the sample says once a date and time are picked (system::pick_date): there the answer must show
+PICKED = re.compile(r"Picked \d{4}-\d\d-\d\d")
+
+
+def answer_picker(page):
+    """Android's picker open over `page` (the look before the tap that opened it): OK pressed on it, and on each
+    picker that comes after it (a date, then its time; three at most), as a person would. The answer must reach the
+    app: the app still running, no UnsatisfiedLinkError (a shell class with a native answer that didn't load the
+    Rust library first, Plenty Core guide §12), and no picker left open. In the sample the answer must also show
+    ("Picked 2026-12-25 at 09:30"); in an app, new words or none are both fine (a date already the one shown).
+    Returns the problem's words, or None; a note says what happened."""
+    # the log from now on only (never cleared: that would lose an earlier crash the workflow prints at the end)
+    since = shell("date '+%m-%d %H:%M:%S.000'").strip()
+    kinds = []
+    seen = set()
+    for _ in range(3):
+        look = dump()
+        if not android_picker(look):
+            break
+        ok = picker_ok(look)
+        if ok is None:
+            return "Android's picker has no OK button to press"
+        kinds.append("time" if any((n.get("class") or "") == "android.widget.TimePicker"
+                                   for n in look.iter("node")) else "date")
+        first_look[0] = None
+        tap(ok)
+        if not alive():
+            return f"the app closed when OK was pressed on Android's {kinds[-1]} picker"
+        # the app's words in every look from here (a message can go by itself before the last look), and the next
+        # picker (the time after the date), which comes once the app's Rust has had the answer: a moment for it
+        for look in (first_look[0], dump()):
+            if look is not None and not android_picker(look):
+                seen |= {label(m) for m in nodes(look) if label(m)}
+        for _ in range(6):
+            look = dump()
+            if android_picker(look) or not alive():
+                break
+            seen |= {label(m) for m in nodes(look) if label(m)}
+            time.sleep(0.5)
+    else:
+        if android_picker(dump()):
+            return f"Android's picker was still open after OK was pressed {len(kinds)} times"
+    log = shell(f"logcat -d -b main,crash -t '{since}' | grep -E 'UnsatisfiedLinkError|No implementation found for' "
+                f"| tail -3") if since else ""
+    if log.strip():
+        return (f"OK on Android's {' and '.join(kinds)} picker didn't reach the app's Rust: "
+                f"{log.strip().splitlines()[-1][-200:]}")
+    if not alive():
+        return f"the app closed after Android's {' and '.join(kinds)} picker"
+    new = sorted(seen - {label(m) for m in nodes(page) if label(m)})
+    note(f"OK pressed on Android's {' and '.join(kinds) or 'picker'}"
+         f"{': the app then said ' + ', '.join(repr(w) for w in new[:3]) if new else ''}")
+    if PKG.startswith("org.plentysoftware.sample") and not any(PICKED.search(w) for w in new):
+        return (f"OK on Android's {' and '.join(kinds)} picker, and the sample never said what was picked "
+                f"(\"Picked …\")")
+    return None
+
+
+def panel_alone(page, after):
+    """A panel of Plenty Core's over the page, with the page itself out of Android's tree (Plenty Core 0.34.7: the
+    menu and the dialog drawn by PlentyWindow): dialog words the page didn't have, and none of the page's own
+    buttons left."""
+    had = set(dict(tappables(page))) - {"Back"}
+    has = set(dict(tappables(after))) - {"Back"}
+    return bool(has - had) and bool((has - had) & DIALOG_BUTTONS) and not has & had
+
+
 def shape(name):
     """A row's words with its numbers taken out ("Speed 1.25×. Tap to change." and "Speed 2×. Tap to change." are one
     button that counts up)."""
@@ -676,6 +749,26 @@ def shot(name):
         size = picture_size(png)
     if "sideways" in current[0].split("+") and size and size[0] < size[1]:
         problem(f"{current[0]}: pictures are upright ({size[0]} × {size[1]}), not sideways")
+    layout_check(name)
+
+
+# the layout dump (Plenty Core 0.34.7, plan D.8): each pictured look's drawn sizes, for layout.txt beside report.md
+layout_lines = []
+layout_seen = set()
+
+
+def layout_check(name):
+    """The layout rules (tools/layout_rules.py) on the look just pictured: a bar button's words cut short, or running
+    over the next button (Android's bounds alone never showed it: Talk's Select all on the Pixel 3a). The look is
+    kept for the walk's next one, so this costs no extra look when the walk was about to look anyway."""
+    root = kept_look[0] if kept_look[0] is not None else fresh_dump()
+    kept_look[0] = root
+    for line in layout_rules.dump(root, PKG):
+        layout_lines.append(f"{current[0]}: {name}: {line}")
+    for rule in layout_rules.problems(root, PKG):
+        if (current[0], rule) not in layout_seen:
+            layout_seen.add((current[0], rule))
+            problem(f"{current[0]}: {name}: {rule}")
 
 
 def problem_picture():
@@ -713,6 +806,8 @@ def write_report():
         fh.write(f"# Screens check: {PKG}\n\n")
         fh.write("## Problems\n\n" + ("\n".join(f"- {p}" for p in problems) or "None.") + "\n")
         fh.write("\n".join(report) + "\n")
+    with open(os.path.join(OUT, "layout.txt"), "w") as fh:
+        fh.write("".join(f"{ln}\n" for ln in layout_lines))
 
 
 def problem(text):
@@ -1163,6 +1258,8 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
         shell("input keyevent KEYCODE_BACK")
         time.sleep(0.8)
     page = title(dump())
+    if len(route) > len(deepest[0]) and page:
+        deepest[0], deepest[1] = route, page
     last = ["(the page itself)"]
     # the page as last seen here: a page whose title follows what it shows (Weather pieces' title is the place
     # showing: Canberra, Cairns, London) is still this page when most of its rows are, and not a page it opened.
@@ -1397,20 +1494,31 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                 scrolls = deferred = 0
             continue
         if android_picker(after):
-            # Android's own date or time picker (the sample's Pick a date, Calendar's): pictured, then closed without
-            # choosing; its days aren't the app's rows (each was tapped as one, twice, Screens 50882107316)
+            # Android's own date or time picker (the sample's Pick a date, Calendar's): pictured, then OK pressed on it
+            # and on the one after it (a date, then its time), and what was picked must reach the app (Plenty Core
+            # 0.34.7: Talk's Pick a date and time did nothing on the Pixel 3a, UnsatisfiedLinkError, 25 Dec 2026). Its
+            # days aren't the app's rows (each was tapped as one, twice, Screens 50882107316)
             shot(f"{mode}: {' › '.join(path + [name])} (Android's own picker)")
-            note(f"{name}: opened Android's own picker, then closed it")
-            for _ in range(2):
-                back()
-                time.sleep(1)
-                if not android_picker(dump()):
-                    break
+            fault = answer_picker(root)
+            where = f"{mode}: {' › '.join(path + [name])}"
+            if fault is not None:
+                problem(f"{where}: {fault}")
+            if not alive():
+                if not lost("the app closed after Android's picker"):
+                    return
+            elif android_picker(dump()):
+                for _ in range(2):
+                    back()
+                    time.sleep(1)
+                    if not android_picker(dump()):
+                        break
             scrolls = deferred = 0
             continue
         now = title(after)
-        # the same page, changed, though its first words changed (alike)
-        same_page = now == page or alike(root, after)
+        # the same page, changed, though its first words changed (alike), or a panel over it: since Plenty Core 0.34.7
+        # the page under Core's menu and dialog is out of Android's tree (the Standard §6.7b point 12), so the look
+        # holds only the panel, with its dialog words and none of the page's rows
+        same_page = now == page or alike(root, after) or panel_alone(root, after)
         fresh = set(dict(tappables(after))) - set(dict(tappables(root)))
         if same_page:
             brought_up |= fresh
@@ -1714,6 +1822,9 @@ def join_first(mode):
 # "No, set it up another way" goes on. An app that doesn't sync (no Plenty Connect row) or is joined is passed by.
 JOIN_ROW = "Join Plenty Connect"
 join_checked = [False]
+bulk_checked = [False]
+# the deepest page the walk reached, and the way there from Settings, for the Back check (back_out)
+deepest = [(), ""]
 
 
 def find_row(start, tries=20):
@@ -1879,6 +1990,77 @@ def join_check(mode):
         problem(f"{mode}: Android's scanner error showed after Join Plenty Connect")
     else:
         report.append(f"  - Join Plenty Connect: Scan and Paste together; backed out to {title(root)}")
+
+
+# the sample's bulk delete (Plenty Core 0.34.7; Talk closed deleting 2,500 selected contacts, Declan 25 Dec 2026)
+BULK_ROW = "Delete 3,000 made-up rows"
+
+
+def bulk_check(mode):
+    """In the sample, Settings › Delete 3,000 made-up rows: the app stays (no crash, no "isn't responding"), its log
+    counts up ("bulk: deleting 1,200 of 3,000") and ends "bulk: 3,000 deleted". Once a walk, in its last shard (the
+    first already holds the tabs, the held rows, the keyboard and the join: round 3's first shards ran 35 minutes
+    longer than the rest, and one ran out of time). Read from the app's log by the clock, not from the screen: the
+    message is gone in a few seconds, and on a slow emulator each look takes longer than that (round 3 saw no count in
+    any variant, while the Pixel 3a showed "3,000 deleted" in 3 seconds)."""
+    if not PKG.startswith("org.plentysoftware.sample") or SHARD_K != SHARD_N or bulk_checked[0]:
+        return
+    bulk_checked[0] = True
+    if not open_settings(mode):
+        return
+    row = find_row(BULK_ROW)
+    if row is None:
+        problem(f"{mode}: Settings has no {BULK_ROW} (Plenty Core 0.34.7's bulk delete check)")
+        return
+    since = shell("date '+%m-%d %H:%M:%S.000'").strip()
+    tap(row)
+    counted, until = [], time.monotonic() + 30
+    while time.monotonic() < until:
+        time.sleep(1)
+        if not alive():
+            problem(f"{mode}: {BULK_ROW}: the app closed while it deleted")
+            return
+        if answer_not_responding():
+            problem(f"{mode}: {BULK_ROW}: Android said the app wasn't responding while it deleted")
+            return
+        log = shell(f"logcat -d -b main -t '{since}' | grep -o 'bulk: .*'") if since else ""
+        lines = [ln.strip() for ln in log.splitlines() if ln.strip()]
+        counted = [ln for ln in lines if ln.startswith("bulk: deleting ")]
+        if any(ln.startswith("bulk: 3,000 deleted") for ln in lines):
+            report.append(f"  - {BULK_ROW}: {len(counted)} counts on the way, then 3,000 deleted, the app still open")
+            return
+    problem(f"{mode}: {BULK_ROW} never said \"3,000 deleted\" within 30 seconds ({len(counted)} counts seen)")
+
+
+def back_out(mode):
+    """The Back rule (Plenty Core 0.34.7; Talk's loop on the Pixel 9a, 25 Dec 2026: Back from a conversation's
+    details opened the conversation again, and its Back the details, so the app could never be left): from the
+    deepest page the walk reached, Back pressed until the app leaves. Each Back goes up (a Back the page takes for
+    itself, closing a search or a panel, leaves the title as it was), no page comes twice, and Back leaves the app
+    within the page's depth and a few more."""
+    route, page = deepest
+    if not route or not alive():
+        return
+    if not recover(mode, route, page):
+        note(f"(the Back check: {page} couldn't be opened again, so it wasn't checked)")
+        return
+    seen = [page]
+    most = len(route) + 6
+    for _ in range(most):
+        shell("input keyevent KEYCODE_BACK")
+        root = wait_still()
+        if not in_front():
+            report.append(f"  - Back from {page}: {' › '.join(seen)}, then out of the app")
+            return
+        now = title(root)
+        if not now or now == seen[-1]:
+            continue
+        if now in seen:
+            problem(f"{mode}: Back from {page} came to {now} again ({' › '.join(seen + [now])}): Back only ever goes "
+                    f"up a page (the Back rule, Plenty Core 0.34.7)")
+            return
+        seen.append(now)
+    problem(f"{mode}: Back from {page} pressed {most} times and the app never closed ({' › '.join(seen)})")
 
 
 def tabs(root):
@@ -2093,6 +2275,10 @@ def why_not_tapped(root, n):
             return o[0] <= x < o[2] and o[1] <= y < o[3]
         over = [m for m in nodes(root) if m is not n and over_it(m)
                 and (m.get("clickable") == "true" or (m.get("class") or "") in TAPPABLE)]
+        if not over:
+            # nothing of the app's over it: Android's own window was (round 3, sideways: the page's last look was the
+            # home screen, and the reason read "under " with nothing after it)
+            return "covered, with nothing of the app's over it: the app wasn't in front"
         return "under " + ", ".join(
             f"{label(m) or '(no words)'} ({m.get('class')}, {m.get('bounds')})" for m in over[-3:])
     return None
@@ -2177,10 +2363,83 @@ def walked_to_the_end(mode, page, done):
 GONE_WITH_IT = DIALOG_BUTTONS | {"Undo", "Dismiss", "Retry", "Try again"}
 
 
+# Minutes each of the sample's Settings rows took to walk (the median over the seven screens, Screens 51767956666),
+# for dealing the rows out evenly; a row not here counts as UNKNOWN_MINUTES. Dealt by count alone, one shard got
+# "Core 0.34.0 pieces" (52 minutes at large text) and others besides and ran 119 minutes of its 120.
+ROW_MINUTES = {
+    'Core 0.34.0 pieces': 42.0,
+    'Notes pieces': 20.0,
+    'People and calls': 19.5,
+    'Core 0.33.0 pieces': 19.0,
+    'Music pieces': 19.0,
+    'Weather pieces': 17.0,
+    'Mode picker': 14.0,
+    'To Do pieces': 14.0,
+    'Send once: a long recipe': 12.0,
+    'Share sheet': 12.0,
+    'Warranty pieces': 12.0,
+    'Budget pieces': 11.0,
+    'Your data': 10.5,
+    'Clock pieces': 10.0,
+    'Plants pieces': 9.5,
+    'Voice Recorder pieces': 8.5,
+    'Tool screen: Pay': 7.5,
+    'Accessibility': 6.0,
+    'Other ways to sync': 6.0,
+    'Wallet pieces': 6.0,
+    'Recipes pieces': 5.5,
+    'The screenshot notice': 5.5,
+    'Format': 4.5,
+    'Make it yours': 4.5,
+    'About': 4.0,
+    'Recycle bin': 3.5,
+    'Backups': 3.0,
+    'Permissions': 3.0,
+    'Privacy and security': 3.0,
+    'Language and region': 2.5,
+    'Notifications': 2.5,
+    'Plenty Connect': 2.0,
+    'Camera pieces': 1.5,
+    'Pick a date': 1.0,
+    'Help': 0.5,
+    'Plenty Software': 0.5,
+    'Send once: a note': 0.5,
+    'Share a contact': 0.5,
+    'Share a test file': 0.5,
+}
+UNKNOWN_MINUTES = 4
+# what a shard spends before and after its rows, beyond the others: the first walks the tabs, the held rows, the
+# keyboard check and the join; the last the bulk delete check
+FIRST_EXTRA, LAST_EXTRA = 10, 12
+_dealt = {}
+
+
+def shard_of(i):
+    """Which shard walks Settings' i-th top-level row: the longest rows first, each to the shard with the least so far
+    (counting FIRST_EXTRA and LAST_EXTRA), ties to the lower shard. Every shard deals the same SHARD_ORDER the same
+    way, so between them each row is walked once."""
+    if SHARD_N == 1:
+        return 1
+    key = tuple(SHARD_ORDER)
+    if key not in _dealt:
+        load = [0.0] * (SHARD_N + 1)
+        load[1] += FIRST_EXTRA
+        load[SHARD_N] += LAST_EXTRA
+        by_length = sorted(range(len(key)), key=lambda j: (-ROW_MINUTES.get(key[j], UNKNOWN_MINUTES), j))
+        dealt = {}
+        for j in by_length:
+            k = min(range(1, SHARD_N + 1), key=lambda n: (load[n], n))
+            dealt[j] = k
+            load[k] += ROW_MINUTES.get(key[j], UNKNOWN_MINUTES)
+        _dealt.clear()
+        _dealt[key] = dealt
+    return _dealt[key].get(i, 1)
+
+
 def owned(name):
     """Whether this shard walks Settings' top-level row `name`, without noting anything (see shard_owns)."""
     if name in SHARD_ORDER:
-        return SHARD_ORDER.index(name) % SHARD_N == SHARD_K - 1
+        return shard_of(SHARD_ORDER.index(name)) == SHARD_K
     return SHARD_K == 1
 
 
@@ -2234,13 +2493,13 @@ def unwalked(mode):
 
 
 def shard_owns(name):
-    """Whether this shard walks Settings' top-level row `name` (PLENTY_SCREENS_SHARD): the k-th of each n in
+    """Whether this shard walks Settings' top-level row `name` (PLENTY_SCREENS_SHARD): dealt by shard_of over
     SHARD_ORDER, and shard 1 for a row that wasn't there at the start. Every row asked about is noted as seen, and
     each one owned as walked."""
     if name not in shard_seen:
         shard_seen.append(name)
     if name in SHARD_ORDER:
-        owns = SHARD_ORDER.index(name) % SHARD_N == SHARD_K - 1
+        owns = shard_of(SHARD_ORDER.index(name)) == SHARD_K
     else:
         owns = SHARD_K == 1
     if owns and name not in shard_walked:
@@ -2261,7 +2520,9 @@ def write_shard_lists():
 def run(mode):
     report.append(f"\n## {mode}\n")
     current[0] = mode
+    deepest[0], deepest[1] = (), ""
     join_check(mode)
+    bulk_check(mode)
     launch()
     join_first(mode)
     first_open(mode)
@@ -2311,7 +2572,7 @@ def run(mode):
         if not at_top:
             problem(f"{mode}: shard {SHARD_K} of {SHARD_N}: Settings didn't come back to its top "
                     f"({SHARD_ORDER[0]} not on screen) before its share was walked")
-        note(f"(shard {SHARD_K} of {SHARD_N}: walks {', '.join(SHARD_ORDER[SHARD_K - 1::SHARD_N]) or 'none'} "
+        note(f"(shard {SHARD_K} of {SHARD_N}: walks {', '.join(r for i, r in enumerate(SHARD_ORDER) if shard_of(i) == SHARD_K) or 'none'} "
              f"of Settings' {len(SHARD_ORDER)} rows)")
     for attempt in range(4):
         try:
@@ -2326,6 +2587,7 @@ def run(mode):
                 break
     if alive():
         walked_to_the_end(mode, page, done)
+    back_out(mode)
     # every row seen on a page the walk opened was walked, or left for a stated reason (faster checks 6.6: a row two
     # levels deep dropped out with nothing said, large text's Privacy and security › Close open locked notes)
     for line in unwalked(mode):

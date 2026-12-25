@@ -1124,6 +1124,31 @@ export component RoundButton inherits VerticalLayout {
     if root.label != "": Text { text: root.label; color: root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 0.929rem; horizontal-alignment: center; accessible-role: none; }
 }
 
+// A contact card's actions in one row (Plenty Core 0.34.7; Declan, 25 Dec 2026): Call, Text, Email when there's an
+// address, and Share, each a round button with its word under it, spread evenly. Share opens the share menu
+// (plenty_ui::share_menu: Share with a family member, Share with a QR code, Share somewhere else).
+export component ContactActions inherits HorizontalLayout {
+    in property <string> call-label: "Call";
+    in property <string> text-label: "Text";
+    in property <string> email-label: "Email";
+    in property <string> share-label: "Share";
+    in property <bool> has-call: true;
+    in property <bool> has-text: true;
+    in property <bool> has-email;
+    in property <bool> has-share: true;
+    callback call();
+    callback text();
+    callback email();
+    callback share();
+    alignment: space-around;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    if root.has-call: RoundButton { icon: @image-url("../icons/call.svg"); label: root.call-label; size: 56px; clicked => { root.call(); } }
+    if root.has-text: RoundButton { icon: @image-url("../icons/message.svg"); label: root.text-label; size: 56px; clicked => { root.text(); } }
+    if root.has-email: RoundButton { icon: @image-url("../icons/mail.svg"); label: root.email-label; size: 56px; clicked => { root.email(); } }
+    if root.has-share: RoundButton { icon: @image-url("../icons/share.svg"); label: root.share-label; size: 56px; clicked => { root.share(); } }
+}
+
 // The player card at the foot of a list, just above the bottom bar (Voice Recorder; Music and Clock's timers can use
 // it): the name, a line ("12:04 of 42:18", or "Fetching from your server…"), a thin progress line, Back 10 seconds,
 // Play or Pause in the accent, and the speed ("1×", tap to change, the speed spoken). A tap on the words opens it.

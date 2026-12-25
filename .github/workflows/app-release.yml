@@ -4,6 +4,7 @@ name: App release
 # submodule. The signing key is only ever in a job that runs no one else's code:
 #
 #   build    the release APKs, unsigned (no secrets; contents: read). Every action pinned by commit.
+#            It stops first if .github/release-note.md is there and doesn't name the version (Plenty Core 0.34.7).
 #   sign     zipalign and apksigner from the runner's own Android SDK, with the key from the repo's plenty-release
 #            environment; no action but download and upload. Fails unless every APK carries the Plenty Apps key's
 #            SHA-256 fingerprint. The passwords reach apksigner through its environment, never a command line.
@@ -132,6 +133,24 @@ jobs:
             if [ -n "$was" ] && [ "$now" -le "$was" ]; then echo "::error::$k is $now, but $prev had $was: raise it, or app stores won't offer this update"; bad=1; fi
           done
           exit $bad
+      - name: The release note names this version
+        # Plenty Core 0.34.7 (Talk's from 0.24.6): Talk 0.24.5 went out with 0.24.2's note (25 Dec 2026). A note left
+        # from an earlier release stops the release here, before anything is built: each release writes its own
+        # .github/release-note.md, and the publish job adds it to the GitHub release. The version must stand as itself
+        # ("0.24.6", "0.24.6." or "(0.24.6)", never only inside "0.24.60" or "10.24.6")
+        if: steps.version.outputs.publish == 'true'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          v="${TAG#v}"
+          note=.github/release-note.md
+          [ -f "$note" ] || exit 0
+          ve=$(printf '%s' "$v" | sed 's/[.]/\\./g')
+          if ! grep -qE "(^|[^0-9A-Za-z.])v?$ve([^0-9A-Za-z.]|[.]([^0-9]|$)|$)" "$note"; then
+            echo "::error::$note doesn't name $v (it starts: $(head -c 120 "$note")). Write this release's note."
+            exit 1
+          fi
+          echo "$note names $v."
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
@@ -143,7 +162,7 @@ jobs:
           EXTRA_APT: ${{ inputs.extra-apt }}
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null
-          rustup toolchain install stable --profile minimal
+          rustup toolchain install $(test -f rust-toolchain.toml || echo stable) --profile minimal
           rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
           cargo install cargo-ndk --locked
           if [ -n "$EXTRA_APT" ]; then sudo apt-get update -q > /dev/null && sudo apt-get install -y -q $EXTRA_APT > /dev/null; fi

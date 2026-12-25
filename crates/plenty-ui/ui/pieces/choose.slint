@@ -101,8 +101,10 @@ component ChooseKindRow inherits Rectangle {
 component ChooseItemRow inherits VerticalLayout {
     in property <PlentyChooseRow> item;
     callback ticked();
+    // inside the page's margins on both sides (Plenty Core 0.34.7: "December" ran to the screen's right edge)
     if root.item.group != "": HorizontalLayout {
         padding-left: 16px;
+        padding-right: 16px;
         padding-top: 12px;
         SectionTitle { text: root.item.group; }
     }

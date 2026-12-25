@@ -20,7 +20,7 @@ jobs:
       - name: Rust for Android
         id: rust
         run: |
-          rustup toolchain install stable --profile minimal
+          rustup toolchain install --profile minimal
           rustup target add aarch64-linux-android
           echo "ndk=$(basename "$ANDROID_NDK_LATEST_HOME")" >> "$GITHUB_OUTPUT"
       - name: Slint from Plenty Core's one pinned source, with Plenty's patches

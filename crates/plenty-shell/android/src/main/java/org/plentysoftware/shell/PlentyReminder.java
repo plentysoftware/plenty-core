@@ -40,6 +40,8 @@ public class PlentyReminder extends BroadcastReceiver {
     static final String TAG = "PlentyReminder";
     static final String REMIND = "org.plentysoftware.shell.REMIND";
     static final String FILE = "plenty_reminders.json";
+    /** The reminders shown, by id and due time (PlentyOnce), so none is delivered twice for one time. */
+    static final String SHOWN = "plenty_reminders_shown.txt";
     /** A reminder that came due while the phone was off is still shown if it's no later than this. */
     static final long LATE = 12 * 60 * 60_000L;
     private static final Object LOCK = new Object();
@@ -87,7 +89,11 @@ public class PlentyReminder extends BroadcastReceiver {
         }
     }
 
-    /** A planned reminder came due: shows it, takes it out of the plan, tells Rust. False if it isn't planned. */
+    /**
+     * A planned reminder came due: shows it, takes it out of the plan, tells Rust, once for its due time (Plenty Core
+     * 0.34.7: an alarm going off again for one already shown, as after a clock change, is dropped). False if it was
+     * never planned or shown here (an older app's alarm).
+     */
     private static boolean due(Context c, String id) {
         JSONObject r = null;
         synchronized (LOCK) {
@@ -99,9 +105,19 @@ public class PlentyReminder extends BroadcastReceiver {
                 if (id.equals(o.optString("id"))) r = o;
                 else keep.put(o);
             }
-            if (r == null) return false;
-            show(c, r);
+            PlentyOnce once = shown(c);
+            if (r == null) {
+                if (!once.delivered(id)) return false;
+                Log.i(TAG, "a reminder's alarm went off again after it was shown: not delivered twice");
+                return true;
+            }
             write(c, keep);
+            if (!once.first(id, r.optLong("at"))) {
+                Log.i(TAG, "a reminder came again for the same time: not delivered twice");
+                return true;
+            }
+            keepShown(c, once);
+            show(c, r);
         }
         tell(c, "shown", id, 0);
         return true;
@@ -124,6 +140,14 @@ public class PlentyReminder extends BroadcastReceiver {
                 else missed.add(r);
             }
             if (!late.isEmpty() || !missed.isEmpty()) write(c, keep);
+            // their alarms are in the past now: taken away, or they'd go off at once and come a second time
+            for (JSONObject r : late) cancelOne(c, r.optString("id"));
+            for (JSONObject r : missed) cancelOne(c, r.optString("id"));
+            PlentyOnce once = shown(c);
+            List<JSONObject> again = new ArrayList<>();
+            for (JSONObject r : late) if (!once.first(r.optString("id"), r.optLong("at"))) again.add(r);
+            late.removeAll(again);
+            if (!late.isEmpty()) keepShown(c, once);
             for (JSONObject r : late) show(c, r);
             for (int i = 0; i < keep.length(); i++) setOne(c, keep.optJSONObject(i));
             Log.i(TAG, "reminders set again (" + why + "): " + keep.length() + ", late " + late.size() + ", missed " + missed.size());
@@ -343,6 +367,32 @@ public class PlentyReminder extends BroadcastReceiver {
             if (!tmp.renameTo(f)) Log.w(TAG, "the plan couldn't be put in place");
         } catch (Exception e) {
             Log.w(TAG, "the plan couldn't be written", e);
+        }
+    }
+
+    private static PlentyOnce shown(Context c) {
+        try {
+            File f = new File(file(c).getParentFile(), SHOWN);
+            if (!f.exists()) return new PlentyOnce(null);
+            return new PlentyOnce(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            Log.w(TAG, "the reminders shown couldn't be read", e);
+            return new PlentyOnce(null);
+        }
+    }
+
+    private static void keepShown(Context c, PlentyOnce once) {
+        try {
+            File dir = file(c).getParentFile();
+            if (dir != null && !dir.exists()) dir.mkdirs();
+            File tmp = new File(dir, SHOWN + ".plenty-new");
+            try (FileOutputStream out = new FileOutputStream(tmp)) {
+                out.write(once.text().getBytes(StandardCharsets.UTF_8));
+                out.getFD().sync();
+            }
+            if (!tmp.renameTo(new File(dir, SHOWN))) Log.w(TAG, "the reminders shown couldn't be put in place");
+        } catch (Exception e) {
+            Log.w(TAG, "the reminders shown couldn't be written", e);
         }
     }
 

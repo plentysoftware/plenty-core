@@ -51,6 +51,8 @@ jobs:
       # under it, and three shards ran past their two hours (Screens 50842574201)
       shards: 5
       long-shards: 6
+      # sideways is long too since Plenty Core 0.34.7 (its shards ran 92 to 116 minutes at five, against 120)
+      long-variants: '["large-text", "small-phone+large-text", "sideways"]'
       # the self-test walked the whole of Settings as one shard (118 minutes on 17 Dec 2026; past 180 on 21 Dec, once
       # the walk opened closed pages again; 4 h 42 m of its 330 at 0.34.4). Since Plenty Core 0.34.5 it walks in three
       # shards with the same coverage (each a third of Settings' rows, judged together by screens-merge.py

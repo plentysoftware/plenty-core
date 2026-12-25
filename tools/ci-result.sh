@@ -8,14 +8,14 @@
 #       files are left out, so a clone stays small.
 #   ci-result.sh --tidy [--dry-run] [<folder>]
 #       Removes every top folder of ci-results (or of <folder>, a copy of it) that the current workflows don't
-#       write: a name that isn't build, screens, household, check or release (alone or with "-<more>"), or a
+#       write: a name that isn't build, screens, household, restore, check or release (alone or with "-<more>"), or a
 #       folder whose latest.md names a branch that's gone. --dry-run prints the folders and changes nothing.
 #       The branches are the repo's own (git ls-remote), or CI_RESULTS_BRANCHES ("main core-0343 ...") when set.
 #
 # CI_RESULTS_REMOVE="old-folder other" also removes those folders (plain names only), as before.
 set -u
 
-kinds_re='^(build|screens|household|check|release)(-.*)?$'
+kinds_re='^(build|screens|household|restore|check|release)(-.*)?$'
 
 branches() {
   if [ -n "${CI_RESULTS_BRANCHES+x}" ]; then

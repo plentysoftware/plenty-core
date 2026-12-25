@@ -184,6 +184,10 @@ export component Menu inherits Rectangle {
             Flickable {
                 vertical-stretch: 1;
                 content-height: rows.preferred-height;
+                // what shows of the list, for Plenty Core's AccessKit (Plenty Core 0.34.7): a row scrolled out of it
+                // is out of sight for TalkBack and the screens walk too, not over the menu's other rows
+                accessible-role: groupbox;
+                accessible-id: "plenty-clip";
                 rows := VerticalLayout {
                     padding-top: 8px;
                     padding-bottom: 8px;
@@ -439,6 +443,9 @@ export component QuickPanel inherits Rectangle {
             }
             ScrollView {
                 vertical-stretch: 1;
+                // what shows of the panel's rows, for Plenty Core's AccessKit (Plenty Core 0.34.7)
+                accessible-role: groupbox;
+                accessible-id: "plenty-clip";
                 body := VerticalLayout {
                     padding-left: 20px;
                     padding-right: 20px;

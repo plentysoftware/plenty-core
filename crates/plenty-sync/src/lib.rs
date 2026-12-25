@@ -28,6 +28,8 @@ pub mod files;
 pub mod http;
 pub mod identity;
 pub mod join_runner;
+/// Kept on this phone after a delete from Plenty Connect only (`gone: "kept"`, Plenty Core 0.34.7).
+pub mod kept_here;
 pub mod kinds;
 pub mod link;
 pub mod live;

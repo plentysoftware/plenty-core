@@ -268,8 +268,9 @@ export component JoinScreen inherits Rectangle {
 }
 
 // Join Plenty Connect, the one way every app joins (Plenty Core 0.33.0; plenty_ui::join_start gives the rules and
-// words, plenty_ui::join_glue! fills this global). The app exports PlentyJoin from its main .slint and puts
-// `if PlentyJoin.open: JoinStart {}` over its screens.
+// words, plenty_ui::join_glue! fills this global). The app exports PlentyJoin from its main .slint; PlentyWindow draws
+// JoinStart over everything while it's open, with the app's screens hidden under it (Plenty Core 0.34.7; before, each
+// app put `if PlentyJoin.open: JoinStart {}` over its screens, which stayed in the accessibility tree).
 export global PlentyJoin {
     in-out property <bool> open;
     // 0 Use Plenty Connect?, 1 Scan and Paste, 2 the camera's why (over 1), 3 working (looking, joining, getting

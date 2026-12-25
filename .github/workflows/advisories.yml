@@ -20,6 +20,8 @@ jobs:
           tool: cargo-deny
       - name: Slint from its one pinned source (the sample's crates)
         run: tools/slint.sh
+      # the Rust rust-toolchain.toml names (Plenty Core 0.34.7: one exact version), for cargo deny's cargo metadata
+      - run: rustup toolchain install --profile minimal
       - name: cargo deny (tools/deny.sh)
         run: |
           set -o pipefail

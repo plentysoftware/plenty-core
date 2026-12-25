@@ -168,6 +168,14 @@ export component Dialog inherits Rectangle {
     // whether the main button can be pressed now (Plenty Core 0.34.3): off while a box it needs is empty (a password),
     // so OK can't be pressed with nothing typed
     in property <bool> main-enabled: true;
+    // a tick under the buttons (Plenty Core 0.34.7: the screenshot notice's Do not show again), "" for none;
+    // foot-tapped() asks for it to change
+    in property <string> foot-tick-label;
+    in property <bool> foot-ticked;
+    // the buttons one above the other, full width, the main one on top (Plenty Core 0.34.7): for labels too long
+    // to sit side by side (the screenshot notice's "Keep screenshots blocked" and "Turn screenshots on")
+    in property <bool> stacked;
+    callback foot-tapped();
     // what's hidden at the bottom: the phone's own bar, or the keyboard while it's up
     property <length> bottom: max(PlentyTheme.inset-bottom, PlentyTheme.keyboard);
     callback main();
@@ -195,9 +203,14 @@ export component Dialog inherits Rectangle {
             padding: 20px;
             spacing: 12px;
             Text { text: root.title; color: PlentyTheme.text; font-size: 1.571rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; }
-            // a long list (Calculator's 18 groups) scrolls; the title and buttons stay in view
+            // a long list (Calculator's 18 groups) scrolls; the title and buttons stay in view. What shows of it is
+            // marked for Plenty Core's AccessKit (Plenty Core 0.34.7): a row scrolled out of it is out of sight for
+            // TalkBack and the screens walk too, not over the dialog's buttons (sideways, the sound chooser's Wired
+            // headset, Screens 51788736902)
             ScrollView {
                 vertical-stretch: 1;
+                accessible-role: groupbox;
+                accessible-id: "plenty-clip";
                 // nothing inside (a dialog that's only its question): no gap
                 min-height: 0px;
                 preferred-height: inner.preferred-height;
@@ -210,12 +223,50 @@ export component Dialog inherits Rectangle {
                 alignment: start;
                 Button { label: root.other-label; danger: true; clicked => { root.other(); } }
             }
-            HorizontalLayout {
+            if root.stacked: VerticalLayout {
+                spacing: 12px;
+                if root.main-label != "": Button { label: root.main-label; main: !root.main-danger; danger: root.main-danger; enabled: root.main-enabled; clicked => { root.main(); } }
+                if root.cancel-label != "": Button { label: root.cancel-label; main: root.cancel-filled; clicked => { root.cancel(); } }
+            }
+            if !root.stacked: HorizontalLayout {
                 alignment: end;
                 spacing: 12px;
                 if root.cancel-label != "": Button { label: root.cancel-label; main: root.cancel-filled; clicked => { root.cancel(); } }
                 // "" for none: a list of choices that each act (Plenty Connect's "Remove Sam?"), with only Cancel
                 if root.main-label != "": Button { label: root.main-label; main: !root.main-danger; danger: root.main-danger; enabled: root.main-enabled; clicked => { root.main(); } }
+            }
+            if root.foot-tick-label != "": Rectangle {
+                min-height: PlentyTheme.touch;
+                accessible-role: checkbox;
+                accessible-label: root.foot-tick-label;
+                accessible-checkable: true;
+                accessible-checked: root.foot-ticked;
+                accessible-action-default => { root.foot-tapped(); }
+                HorizontalLayout {
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 24px;
+                            height: 24px;
+                            border-radius: 6px * PlentyTheme.corner;
+                            background: root.foot-ticked ? PlentyTheme.accent : transparent;
+                            border-width: root.foot-ticked ? 0px : 2px;
+                            border-color: PlentyTheme.quiet;
+                            if root.foot-ticked: Image {
+                                source: @image-url("../icons/check.svg");
+                                colorize: PlentyTheme.on-accent;
+                                width: 18px;
+                                height: 18px;
+                                x: 3px;
+                                y: 3px;
+                                accessible-role: none;
+                            }
+                        }
+                    }
+                    Text { text: root.foot-tick-label; color: PlentyTheme.text; font-size: 1.071rem; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: none; }
+                }
+                TouchArea { clicked => { root.foot-tapped(); } }
             }
         }
     }
@@ -572,7 +623,9 @@ export component ActionCard inherits Rectangle {
             Text { text: root.kind; color: PlentyTheme.text-accent; font-size: 0.929rem; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; accessible-role: AccessibleRole.text; }
             IconButton { icon: @image-url("../icons/close.svg"); label: root.close-label; tint: PlentyTheme.text; clicked => { root.closed(); } }
         }
-        Text { text: root.big; color: PlentyTheme.text; font-size: 1.429rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+        // a long word with no spaces (a web address) breaks where it must, never making the page wider than the phone
+        // (overflow elide drops Slint's longest-word rule; Plenty Core 0.34.7, Camera pieces at large text)
+        Text { text: root.big; color: PlentyTheme.text; font-size: 1.429rem; font-weight: 700; wrap: word-wrap; overflow: elide; accessible-role: AccessibleRole.text; }
         if root.small != "": Text { text: root.small; color: PlentyTheme.quiet; font-size: 1rem; wrap: word-wrap; max-height: 5rem; overflow: elide; accessible-role: AccessibleRole.text; }
         if root.warning != "": Rectangle {
             border-radius: 12px * PlentyTheme.corner;

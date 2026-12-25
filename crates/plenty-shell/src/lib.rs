@@ -23,6 +23,9 @@ pub mod alarm;
 /// Reminders: notifications at a time, with buttons, set again after a restart.
 pub mod remind;
 
+/// "Remind me every N, restarting on activity": how often, and when the next nudge is due (Plenty Core 0.34.7).
+pub mod nudge;
+
 /// A read-only table other Plenty apps read (To Do's "today" door).
 pub mod table;
 
@@ -59,6 +62,9 @@ pub mod texting;
 
 /// Android's content stores row by row: contacts, the call log, texts (Plenty Talk).
 pub mod rows;
+
+/// Removing thousands of contacts, calls or texts at once, in chunks (Plenty Core 0.34.7).
+pub mod bulk;
 
 /// Calling the shell's static Java methods with plain arguments.
 #[cfg(target_os = "android")]

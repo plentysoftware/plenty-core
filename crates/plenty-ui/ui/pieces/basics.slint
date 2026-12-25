@@ -217,12 +217,16 @@ export component Row inherits Rectangle {
         VerticalLayout {
             alignment: center;
             horizontal-stretch: 1;
+            // room kept beside a value only: a row with none (the recycle bin's, beside its Bring it back) can narrow
+            min-width: root.value != "" ? 6rem : 0px;
             Text { text: root.label; color: root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; overflow: elide; accessible-role: none; }
             if root.line != "": Text { text: root.line; color: root.line-danger ? PlentyTheme.danger : PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; overflow: elide; accessible-role: none; }
         }
         // a long value (a backup's problem) wraps within 12rem, never pushing the page wider than the screen; values
-        // line up in one quiet colour (layout sheet page 5, Standard 3.1.0 §8.2)
-        if root.value != "": Text { text: root.value; color: PlentyTheme.quiet; font-size: 1.143rem; vertical-alignment: center; horizontal-alignment: right; wrap: word-wrap; max-width: 12rem; accessible-role: none; }
+        // line up in one quiet colour (layout sheet page 5, Standard 3.1.0 §8.2). A long number breaks where it must
+        // (overflow elide, as the label), and the label keeps 6rem (Plenty Core 0.34.7: at large text
+        // "1234567890123456789" left "Number" one letter a line and pushed the page past the screen)
+        if root.value != "": Text { text: root.value; color: PlentyTheme.quiet; font-size: 1.143rem; vertical-alignment: center; horizontal-alignment: right; wrap: word-wrap; overflow: elide; max-width: 12rem; accessible-role: none; }
         if root.opens: Image { source: @image-url("../icons/chevron.svg"); colorize: PlentyTheme.quiet; width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
     }
     area := TouchArea { clicked => { root.clicked(); } }

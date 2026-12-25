@@ -10,6 +10,7 @@ mod clock_pieces;
 mod connect;
 mod core033;
 mod core034;
+mod core0347;
 mod moving;
 mod notes_pieces;
 mod pairing;
@@ -71,6 +72,10 @@ plenty_ui::busy_glue!(SampleWindow);
 plenty_ui::menu_glue!(SampleWindow);
 // the one dialog Rust opens (Plenty Core 0.34.3): `open_confirm`, `open_password`, `close_ask`
 plenty_ui::ask_glue!(SampleWindow);
+// the share menu and the QR code over everything (Plenty Core 0.34.7): `open_share`, `open_qr`
+plenty_ui::share_menu_glue!(SampleWindow);
+// selection's bulk actions off the screen's thread (Plenty Core 0.34.7): `run_bulk`
+plenty_ui::bulk_glue!(SampleWindow);
 // Choose what to export or import (Plenty Core 0.34.6): `open_choose`, `close_choose`
 plenty_ui::choose_glue!(SampleWindow);
 // Core's answers to the shared Settings rows (Plenty Core 0.34.3): `answer_shared_row`, `toggled_shared`
@@ -397,6 +402,17 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                 Some(Row::Action {
                     id: "sample_date", ..
                 }) => system::pick_date(&w),
+                Some(Row::Action {
+                    id: "sample_bulk", ..
+                }) => core0347::bulk_delete(&w),
+                Some(Row::Action {
+                    id: "sample_share_card",
+                    ..
+                }) => core0347::share_card(&w),
+                Some(Row::Action {
+                    id: "sample_screenshot_notice",
+                    ..
+                }) => core0347::screenshot_notice(&w),
                 // the screens check's self-test (the `selftest` feature only, never in a release)
                 #[cfg(feature = "selftest")]
                 Some(Row::Action {
@@ -552,6 +568,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                 // the self-test's stuck switch keeps its off, drawn again as it was
                 if !(cfg!(feature = "selftest") && *key == "selftest_stuck") {
                     st.borrow_mut().set(key, &Value::Bool(on));
+                }
+                // Hide from screenshots: FLAG_SECURE follows it, and a screenshot tried opens the notice (0.34.7)
+                if *key == "plenty_secure_screen" {
+                    core0347::hide_screens(&w, on);
                 }
             }
             let c = st.borrow().choices.clone();

@@ -1,12 +1,12 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyBusy, PlentyAskHost, PlentyChooseHost, PlentyChooseKind, PlentyChooseRow, LoadingBar, Spinner, Icon, Field, PullToRefresh, Wheel, PlentyScroll, DragArea, ServerForm, Tile, TileGrid, CardList, ListRow, BarKind, TopAction, Menu, MenuPlace, PlentyMenuHost, PlentyBackdrop, PlentyWindow, MiniPlayer, SeekBar, PlayerControls, Pill, SliderRow, ArrangeRow, TilePalette, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, Waveform, PlayerCard, RoundButton, LineChart, QuickPanel, QuickRowData, ActionCard, PlentyJoin, JoinStart, ChoiceDialog, ListDetail, ListPane, DetailPane, HelpScreen, HelpItem, FeedbackScreen } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyBusy, PlentyAskHost, PlentyQrHost, PlentyChooseHost, PlentyChooseKind, PlentyChooseRow, LoadingBar, Spinner, Icon, Field, PullToRefresh, Wheel, PlentyScroll, DragArea, ServerForm, Tile, TileGrid, CardList, ListRow, BarKind, TopAction, Menu, MenuPlace, PlentyMenuHost, PlentyBackdrop, PlentyWindow, MiniPlayer, SeekBar, PlayerControls, Pill, SliderRow, ArrangeRow, TilePalette, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, Waveform, PlayerCard, RoundButton, LineChart, QuickPanel, QuickRowData, ActionCard, PlentyJoin, JoinStart, ChoiceDialog, ListDetail, ListPane, DetailPane, HelpScreen, HelpItem, FeedbackScreen } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
 // Plenty Calendar's pieces (branch calendar-core), compiled here so a mistake in them shows in Check
 import { MonthGrid, TimeGrid, YearGrid, EventCard, ActionBar, CalDay, CalChip, CalHead, CalBlock, CalAllDay, CalMonth, CalEvent } from "@plenty/calendar.slint";
 // Plenty Talk's people and call pieces (branch talk-core), compiled here for the same reason
 import { Person, GroupChips, PinnedPeople, PinnedPerson, LetterStrip, RoundCallButton, CallGrid, CallKey, CallCard, CallBar, DialKey, DialKeys, PeopleRow, CallScreen, HeaderCard, HeaderShortcut } from "@plenty/people.slint";
-export { PlentyTheme, PlentyBusy, PlentyMenuHost, PlentyAskHost, PlentyChooseHost, PlentyChooseKind, PlentyChooseRow, PlentyBackdrop, MenuItem, MenuPlace, PlentyJoin, HelpItem, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile, ReceiptTileData, MdBlock, GroupedItem, QuickRowData }
+export { PlentyTheme, PlentyBusy, PlentyMenuHost, PlentyAskHost, PlentyQrHost, PlentyChooseHost, PlentyChooseKind, PlentyChooseRow, PlentyBackdrop, MenuItem, MenuPlace, PlentyJoin, HelpItem, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile, ReceiptTileData, MdBlock, GroupedItem, QuickRowData }
 
 export struct Thing { name: string, line: string }
 
@@ -1918,12 +1918,20 @@ export component SampleWindow inherits PlentyWindow {
         TextBox { label: "What needs doing"; text <=> root.td-title; problem: root.td-problem; }
         TextBox { label: "Notes"; text <=> root.td-notes; }
         SectionTitle { text: "When"; }
-        HorizontalLayout {
-            spacing: 8px;
-            alignment: start;
-            Chip { label: "Today"; chosen: root.td-when == 0; clicked => { root.td-when = 0; } }
-            Chip { label: "Tomorrow"; chosen: root.td-when == 1; clicked => { root.td-when = 1; } }
-            Chip { label: "No date"; chosen: root.td-when == 2; clicked => { root.td-when = 2; } }
+        // the chips in a strip that scrolls sideways, as the top bar's (Plenty Core 0.34.7): in a plain row, three chips
+        // at large text made the form wider than a small phone
+        td-when-strip := Flickable {
+            height: PlentyTheme.touch;
+            content-height: self.height;
+            content-width: max(self.width, td-when-row.preferred-width);
+            td-when-row := HorizontalLayout {
+                height: td-when-strip.height;
+                spacing: 8px;
+                alignment: start;
+                Chip { label: "Today"; chosen: root.td-when == 0; clicked => { root.td-when = 0; } }
+                Chip { label: "Tomorrow"; chosen: root.td-when == 1; clicked => { root.td-when = 1; } }
+                Chip { label: "No date"; chosen: root.td-when == 2; clicked => { root.td-when = 2; } }
+            }
         }
         Card {
             Row { label: "Time"; value: "6:00 pm"; clicked => { root.tried-say("Time (drawn only)"); } }
@@ -2394,8 +2402,8 @@ export component SampleWindow inherits PlentyWindow {
         main => { root.c4-menu = 0; root.c4-said = "Deleted (not really)"; }
         cancel => { root.c4-menu = 0; root.c4-said = "Kept"; }
     }
-    // Join Plenty Connect, the one join flow (Plenty Core 0.33.0): over everything while it's open
-    if PlentyJoin.open: JoinStart { }
+    // Join Plenty Connect, the one join flow (Plenty Core 0.33.0), is drawn by PlentyWindow over everything while it's
+    // open (Plenty Core 0.34.7), with these screens hidden under it
     // Plenty Calendar's pieces, never shown: only so Check compiles them
     in property <bool> calendar-pieces;
     if root.calendar-pieces: VerticalLayout {

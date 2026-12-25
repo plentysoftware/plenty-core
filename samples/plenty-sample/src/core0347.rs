@@ -1,0 +1,143 @@
+//! Plenty Core 0.34.7's pieces in the sample: thousands deleted off the screen's thread, the share menu, and the
+//! screenshot notice (Settings › Sample checks).
+
+use std::time::Duration;
+
+use plenty_ui::share_menu::{self, Way};
+use slint::ComponentHandle;
+
+use crate::SampleWindow;
+
+/// How long each made-up chunk takes, so the progress line shows.
+const PAUSE: Duration = Duration::from_millis(120);
+
+/// Deletes 3,000 made-up rows as Talk deletes selected contacts: chunks of 400 on a thread of its own, the message
+/// saying how far it is, then how many went. The screens walk checks the app stays and says "3,000 deleted".
+pub fn bulk_delete(w: &SampleWindow) {
+    let ids: Vec<String> = (0..3000).map(|i| format!("made-up-{i}")).collect();
+    let work = move |tell: &mut dyn FnMut(usize, usize)| {
+        let remove = |chunk: &[String]| {
+            std::thread::sleep(PAUSE);
+            Some(chunk.len())
+        };
+        let gone = plenty_shell::bulk::in_chunks(&ids, remove, tell);
+        (gone.done, gone.failed.len())
+    };
+    // each line in the phone's log too ("bulk: 3,000 deleted"): the screens walk reads it there, as the message is
+    // gone before a slow emulator's next look
+    let progress = |w: &SampleWindow, n: usize, of: usize| {
+        let said = plenty_ui::bulk::deleting(n, of);
+        phone_log(&format!("bulk: {}", said.to_lowercase()));
+        w.set_message(said.into());
+    };
+    let finished = |w: &SampleWindow, done: usize, failed: usize| {
+        let said = plenty_ui::bulk::deleted(done, failed);
+        phone_log(&format!("bulk: {said}"));
+        w.set_message(said.into());
+    };
+    crate::run_bulk(w, work, progress, finished);
+}
+
+/// A made-up contact's card.
+const CARD: (&str, &str, &str) = ("Cafe Plenty", "+61 2 5550 0100", "hello@example.org");
+
+/// The share menu for a made-up contact: the QR code of its vCard, Android's share sheet with its `.vcf`, or (when
+/// joined) the family, which an app answers with its share sheet.
+pub fn share_card(w: &SampleWindow) {
+    let weak = w.as_weak();
+    let title = format!("Share {}", CARD.0);
+    crate::open_share(w, &title, true, move |way| {
+        let Some(w) = weak.upgrade() else { return };
+        let card = share_menu::vcard(CARD.0, &[CARD.1], &[CARD.2]);
+        match way {
+            Way::Family => {
+                w.set_message("Family: an app opens its share sheet here".into());
+            }
+            Way::Qr => {
+                if !crate::open_qr(&w, CARD.0, &card, "Scan it with another phone's camera") {
+                    w.set_message("Too long for a QR code".into());
+                }
+            }
+            Way::Elsewhere => w.set_message(share_elsewhere(&card).into()),
+        }
+    });
+}
+
+/// Android's share sheet with the card as a `.vcf`: what happened, in words.
+fn share_elsewhere(card: &str) -> String {
+    let Some(phone) = crate::system::phone() else {
+        return "No phone to share from".into();
+    };
+    let name = share_menu::file_name(CARD.0, "vcf");
+    let made = plenty_shell::files::shared_file(phone, &name)
+        .and_then(|path| std::fs::write(&path, card).ok().map(|()| path));
+    match made {
+        Some(path) => plenty_shell::files::share_file(phone, &path, "text/x-vcard", "Share")
+            .map(|()| "Shared".to_string())
+            .unwrap_or_else(|e| e),
+        None => "The card couldn't be made".into(),
+    }
+}
+
+/// The screenshot notice, opened by hand (the walk can't take a screenshot): what was chosen, in words.
+pub fn screenshot_notice(w: &SampleWindow) {
+    let weak = w.as_weak();
+    crate::open_screenshot_notice(w, move |a| {
+        let Some(w) = weak.upgrade() else { return };
+        let what = if a.turn_on {
+            "Turn screenshots on"
+        } else {
+            "Keep screenshots blocked"
+        };
+        let tick = if a.never_again {
+            ", not shown again"
+        } else {
+            ""
+        };
+        w.set_message(format!("Chose {what}{tick}").into());
+    });
+}
+
+/// Hide from screenshots switched (Settings › Privacy and security): Android's FLAG_SECURE follows it, and while
+/// it's on a screenshot tried on Android 14 and newer opens the notice.
+pub fn hide_screens(w: &SampleWindow, on: bool) {
+    let Some(phone) = crate::system::phone() else {
+        return;
+    };
+    let _ = plenty_shell::files::secure_screen(phone, on);
+    if !on {
+        return;
+    }
+    let _ = plenty_shell::files::watch_screenshots(phone);
+    let tried = move || plenty_shell::files::screenshot_tried(phone);
+    crate::watch_for_screenshots(w, tried, |w| {
+        phone_log("a screenshot was tried: the notice opens");
+        let weak = w.as_weak();
+        crate::open_screenshot_notice(w, move |a| {
+            let Some(w) = weak.upgrade() else { return };
+            if a.turn_on {
+                hide_screens_off(&w);
+            }
+            let tick = if a.never_again {
+                " (not shown again)"
+            } else {
+                ""
+            };
+            w.set_message(format!("Screenshot notice answered{tick}").into());
+        });
+    });
+}
+
+/// Turn screenshots on: FLAG_SECURE off.
+fn hide_screens_off(w: &SampleWindow) {
+    if let Some(phone) = crate::system::phone() {
+        let _ = plenty_shell::files::secure_screen(phone, false);
+    }
+    w.set_message("Screenshots are on".into());
+}
+
+fn phone_log(line: &str) {
+    if let Some(phone) = crate::system::phone() {
+        phone.log(line);
+    }
+}

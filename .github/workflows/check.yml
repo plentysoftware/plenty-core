@@ -14,13 +14,17 @@ jobs:
           workspaces: |
             . -> target
             samples/plenty-sample -> target
-      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - run: rustup toolchain install --profile minimal --component rustfmt,clippy
       # the screens check's shard joiner and coverage guard (tools/screens-merge.py), on made-up shards
       - run: python3 tools/test_screens_merge.py
       # the app template's lint (tools/app-lint.py: no app's own Settings icon), on made-up app folders
       - run: python3 tools/test_app_lint.py
       # the shared Build's permission and backup check (tools/apk_check.py), on made-up aapt2 output
       - run: python3 tools/test_apk_check.py
+      # the shared Restore's check (tools/restore_check.py): rows read, records matched and counted, flags, the spec, on made-up content query output
+      - run: python3 tools/test_restore_check.py
+      # the layout dump's rules (tools/layout_rules.py, Plenty Core 0.34.7): words cut short or running over, on made-up looks
+      - run: python3 tools/test_layout_rules.py
       # Gradle tried again only on a failed download, never on a real fault (tools/gradle-retry.sh)
       - run: bash tools/test_gradle_retry.sh
       # the ci-results report's tidy (tools/ci-result.sh --tidy --dry-run), on a made-up ci-results tree
@@ -36,6 +40,13 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - if: ${{ !cancelled() }}
         run: cargo test --workspace
+      # the vendored AccessKit's box trimming (Plenty Core 0.34.7, vendor/accesskit_android-0.9.1/src/clip.rs): plain
+      # numbers, so it's tested on its own without Android
+      - name: AccessKit's box trimming
+        if: ${{ !cancelled() }}
+        run: |
+          rustc --edition 2024 --test -D warnings vendor/accesskit_android-0.9.1/src/clip.rs -o "$RUNNER_TEMP/clip-test"
+          "$RUNNER_TEMP/clip-test"
       # plenty-audio's MP3 (LAME, C) and plenty-transcribe's model download
       - if: ${{ !cancelled() }}
         run: cargo clippy -p plenty-audio --all-targets --all-features -- -D warnings
@@ -67,7 +78,7 @@ jobs:
           # whisper.cpp is built for any x86-64 runner (GGML_NATIVE off below): a cached build made with one runner's
           # own CPU instructions stopped another runner with SIGILL (gallery-core, 16 Dec)
           key: native-portable
-      - run: rustup toolchain install stable --profile minimal --component clippy
+      - run: rustup toolchain install --profile minimal --component clippy
       - name: CMake and clang for whisper.cpp
         run: sudo apt-get install -y -q cmake libclang-dev > /dev/null
       - name: FUTO's English-39 (pinned by SHA-256) and the JFK sample
@@ -142,6 +153,11 @@ jobs:
       - name: The shell's Java and resources (lint off), and the sample's Android app without its Rust library
         working-directory: samples/android-sample
         run: bash ../../tools/gradle-retry.sh "gradle -q -p . :shell:assembleRelease :shell-camera:assembleRelease :shell-map:assembleRelease :shell-smb:assembleRelease :app:assembleDebug"
+      - name: Each reminder delivered once for each time it's due (PlentyOnce, on made-up deliveries)
+        if: ${{ !cancelled() }}
+        run: |
+          javac -d "$RUNNER_TEMP/once" crates/plenty-shell/android/src/main/java/org/plentysoftware/shell/PlentyOnce.java tools/PlentyOnceTest.java
+          java -cp "$RUNNER_TEMP/once" org.plentysoftware.shell.PlentyOnceTest
       # Plenty Core 0.34.2 (plan 5.4): nothing goes into Android's own backup or device transfer. The shell's manifest
       # says so, and the sample's merged manifest carries it, read the way every app's Build reads its APKs
       # (tools/apk_check.py, with aapt2), so that reading is proved on a real APK here first
@@ -217,6 +233,9 @@ jobs:
       - name: Slint from its one pinned source (the sample's crates)
         if: ${{ !cancelled() }}
         run: tools/slint.sh
+      # the Rust rust-toolchain.toml names (Plenty Core 0.34.7: one exact version), for cargo deny's cargo metadata
+      - run: rustup toolchain install --profile minimal
+        if: ${{ !cancelled() }}
       - name: cargo deny on the workspace and the sample, and on a lock it must refuse (tools/deny.sh)
         if: ${{ !cancelled() }}
         run: bash tools/deny.sh

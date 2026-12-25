@@ -2,6 +2,247 @@
 
 Every Plenty Core release, newest first, with what changed and the code changes an app makes when it moves past that release; an app on an older Core reads every section above its own version.
 
+## 0.34.7 (December 2026)
+
+Checks and shared pieces from Talk and Plenty Connect's round: the layout dump, the date and time pickers walked to OK,
+pages under a menu or dialog out of the accessibility tree, "N of M" and deletes from Plenty Connect only, a "remind me
+every N" piece, the shared Restore and Household checks, the release note's check, and one exact Rust. One change in
+each app's `.slint` (below).
+
+- **The layout dump** (plan D.8; the Carry list's row 19): Android's bounds are a piece's box, not what's drawn (Talk's
+  Select all was given 48 px and its words ran over the next icon; the box looked right). `BarAction` now gives its
+  drawn size as its accessible id, `plenty-text:<needed>:<given>:<align>` in the screen's pixels, and Plenty Core's
+  AccessKit for Android passes it on as the view id (`resource-id`). `tools/layout_rules.py` (unit tests:
+  `tools/test_layout_rules.py`, in Check) reads it, and the screens walk applies it to every look it pictures: words
+  cut short (they need more than they're given), and words running over another piece (the next icon, the count), each
+  a problem. Each pictured look's drawn sizes go in `layout.txt` beside `report.md`.
+- **Android's date and time pickers walked to OK** (the Carry list's row 28): where a row opens Android's own picker,
+  the walk presses OK on it and on the one after it (a date, then its time), as a person would. The app must still be
+  running, the log must have no `UnsatisfiedLinkError` (a shell class with a native answer that didn't load the Rust
+  library first: Talk's Pick a date and time did nothing on the Pixel 3a), and no picker may be left open. In the
+  sample the answer must also show ("Picked 2026-12-25 at 09:30", Settings › Sample checks › Pick a date). It closed
+  the picker without choosing before.
+- **The page under the menu or Rust's dialog is out of the accessibility tree** (the Standard §6.7b point 12; the
+  Carry list's row 21): the page stays drawn, dimmed, on purpose, so it can't be hidden; `PlentyWindow` gives the
+  app's screens, the choose page, the join page and the menu an accessible id, `plenty-covered` while something is
+  over them, and Plenty Core's AccessKit for Android leaves a covered part out with everything inside it
+  (`vendor/accesskit_android-0.9.1/src/filters.rs`; `plenty-screens`, the id when nothing is over them, is left out
+  itself with its insides kept, so the tree is as before). TalkBack and the screens walk read only what's on top. The
+  walk takes a look that holds only a panel with a dialog's words for a panel over the same page, as before.
+- **Join Plenty Connect is drawn by `PlentyWindow`**, over everything while it's open, with the app's screens hidden
+  under it (as the choose page is): before, each app drew `if PlentyJoin.open: JoinStart {}` over its own screens,
+  which stayed in the accessibility tree. An app's own copy is hidden with its screens, so it does no harm, but it
+  goes (below).
+- **"N of M" and deletes from Plenty Connect only** (Plenty Connect 0.35.5's `sync-totals` and `delete-kept`; the
+  Carry list's rows 4 and 4a): every pull, and the restore's fetch, asks with `totals=1` and `kept=1`; an older server
+  ignores both.
+  - The server's `total` gives the whole pull's size (M = what came so far + `total`; `engine::page_path`,
+    `engine::page_total`, `engine::whole`, `Engine::so_far`). The round tells the app through
+    `SyncApp::progress_of(n, of)` (default: `progress(n)`), and `join_start::getting_of(house, n, of)` says "Getting
+    your things from Home… 1,240 of 5,120 brought in", or "1,240 brought in so far" from an older server.
+  - A delete made on the web page "From Plenty Connect only" comes down as `gone: "kept"`: the phone keeps its copy as
+    it is, never takes the delete's rev, and never sends it again (`plenty_sync::kept_here`: `ids`, `has`,
+    `is_kept_delete`). A send the server answers with `dropped: true` goes on the same list. A thing put back on the
+    server comes down as an ordinary change, goes off the list, and syncs as before.
+  - `Engine` keeps its counts in `Cell`s, so it can be sent to another thread but not shared between threads (no
+    Core use shares one; build one per round, as the round does).
+- **"Remind me every N, restarting on activity"** (`plenty_shell::nudge`, from Talk 0.24.7's "It's been a while"; the
+  Carry list's row 24): `Every` (every so many days or months, by an id that travels: `d7`, `d14`, `m1`, `m3`, or a
+  custom `d10`; `name()` for the usual four, `count()`) and `Nudge` (`due(last_touch, hour, offset)`: one period after
+  the newest of when it was set, the last activity and the last reminder, at the app's hour on that day, or when a Later's
+  wait is over; `is_due` is checked again as the reminder shows; `reminded` restarts the clock; `later`), with
+  `last_touches`, `moment` and `parts`. For Contacts, To Do, Plants (watering) and Health.
+  - **Later moves it by the wait alone** (the Talk helper on the Pixel 3a: a weekly nudge reminded on 8 Jan and put
+    off a day came on 15 Jan, a period after the reminder, not on 9 Jan): `Nudge` keeps when Later was pressed
+    (`later_at`), and while there's been no activity since then it's due when the wait is over (`snooze`); activity
+    after Later restarts the clock from it as ever. Tested for Later, activity after Later, and daily and weekly
+    periods.
+- **Each reminder is delivered once for each time it's due** (the Pixel 3a: after a clock change Talk heard "late" and
+  then the same reminder again about 150 ms later): when the phone's clock or zone changes, `PlentyReminder` now
+  takes away the alarms of the reminders it shows late or hands over as missed (their time had passed, so Android
+  fired them at once), and it keeps the last 200 (id, due time) it has shown (`PlentyOnce`,
+  `plenty_reminders_shown.txt` in the app's files): a second delivery of the same one is dropped, and an alarm going
+  off for one already shown is too, never handed to Rust as an older app's. A reminder planned again for a new time
+  comes as before. `tools/PlentyOnceTest.java` tests it in Check's shell-java job. An app's own guard against the
+  double (Talk's "reminded less than a minute ago") can go.
+- **One kind of reminder no longer wipes another** (the Carry list's row 23): `remind::Plan::with_kind(prefix,
+  reminders)` and, on Android, `remind::plan_kind(phone, prefix, reminders)` replace only the reminders whose id
+  starts with `prefix` (Talk's `checkin:` beside its scheduled texts) and keep every other kind's. `remind::plan` still
+  replaces the whole plan.
+- **The fresh-install restore check for every synced app** (`.github/workflows/app-restore.yml`,
+  `tools/restore_check.py`, from Plenty Talk 0.24.6; the Carry list's rows 27 and 30):
+  - the app's seed script (`tools/restore-seed.mjs`) puts another phone's made-up records on a test household on
+    plenty-connect's Node server;
+  - the app, installed fresh with no roles or permissions, joins with the link, says what's waiting on the joined
+    screen and on Settings › Plenty Connect, and writes nothing;
+  - once given its roles and permissions, it has everything in Android's stores once within one round, with its pins
+    and stars, and still once after another round;
+  - first open asks for each role in turn;
+  - the app's `tools/restore.json` says what to look for: roles, permissions, the waiting words, each store's
+    `content` URI, how a record is matched, its flags, and first open. The template's is Talk's, and
+    `tools/test_restore_check.py` tests the matching in Check;
+  - the report goes to ci-results as `restore` (`ci-result.sh --tidy` now keeps those folders), the pictures to the
+    run's downloads.
+- **The shared Household check** (`.github/workflows/app-household.yml`, plan D.11's first part): the template's
+  Household (the app joined to a test household and walked, then uninstalled, installed again, joined again with a
+  new code for the same person, `tools/household-code-again.mjs`, and walked again), as one shared workflow with the
+  Rust cache and sccache, the report through `ci-result.sh`, the pictures in the run's downloads. The template's
+  `household.yml` calls it, with `tools/screens-household.mjs`. **Held for a later Core:** the Rust Plenty Connect app
+  installed and joined first (the app joining through "Use Plenty Connect?"), and the stale-app leg (a removed app
+  that still thinks it's joined hears "removed" and asks to join again), which needs plenty-connect's Rust test
+  server (`rejoin-signed`; the Node server answers before the signature). Neither can run in Core's own CI (the
+  sample isn't in the family list), so they're made with the first family app that runs them.
+- **A release stops if its note names another version** (the Carry list's row 31): `app-release.yml`'s build starts
+  with "The release note names this version". It fails before anything is built when `.github/release-note.md` is
+  there and doesn't name the version being published (Talk 0.24.5 went out with 0.24.2's note).
+  `tools/release_check.py` keeps the step in place.
+- **One exact Rust** (`rust-toolchain.toml`: 1.101.0, the version 0.34.6's green round used): a new stable's lints can
+  no longer fail clippy in the middle of a round (they did on 0f6b647). Core's own workflows install the version it
+  names (`rustup toolchain install` with no name), and the shared ones do too when the app has a `rust-toolchain.toml`
+  (the newest stable when it doesn't). Raised on purpose, in a round of its own. The template has the same file.
+
+- **Thousands removed at once, off the screen's thread** (Declan, 25 Dec 2026: deleting 2,500 selected contacts closed
+  Talk; it deleted them one by one on the screen's thread):
+  - `plenty_shell::bulk`: `remove_contacts`, `remove_calls`, `remove_texts` (`mms:<id>` for a picture message). They
+    go in chunks of 400, each one `applyBatch`, well under the binder's limit and SQLite's 999 arguments. Each takes
+    `progress(done, of)` after every chunk and gives back `Removed { done, failed }`. A chunk that fails is noted and
+    the rest carry on. `in_chunks` is the plain rule, with unit tests.
+  - `plenty_ui::bulk_glue!`'s `run_bulk(&window, work, progress, finished)` runs the work on a thread of its own. The
+    page's message changes at most every 150 ms ("Deleting 1,240 of 2,500…", `bulk::deleting`) and ends with the count
+    ("2,500 deleted", or "2,480 deleted. 20 couldn't be: try them again", `bulk::deleted`). Selection's bulk actions
+    (Delete, Move to the bin) go through it.
+  - The sample's Settings › Delete 3,000 made-up rows does the same. The screens walk's first shard taps it and fails
+    on a crash, an "isn't responding" or no "3,000 deleted" within 30 seconds.
+- **The screenshot notice** (Declan, 25 Dec 2026): screenshots stay blocked by default (Hide from screenshots,
+  FLAG_SECURE). When someone takes one anyway, the app says why.
+  - The notice reads "Screenshot blocked. This screenshot was blocked by default for your privacy." It has **Keep
+    screenshots blocked** (the main button, and what Back does) and **Turn screenshots on**, not highlighted, with a
+    **Do not show again** tick under them, unticked.
+  - The pieces: `ask_glue!`'s `open_screenshot_notice(&window, then)` and `watch_for_screenshots(&window, tried,
+    then)`, which asks `plenty_shell::files::screenshot_tried` every second. `plenty_ui::screenshots` holds the rules:
+    `show_notice`, `answer`, `Answer`, and the shared setting `plenty_screenshot_notice_off`
+    (`Shared::screenshot_notice_off`).
+  - Rust's dialog has a tick under its buttons (`PlentyAskHost.tick-label`, `ticked`), and Back on it can be the main
+    button (`back-is-main`). `Dialog` has `foot-tick-label`, `foot-ticked` and `foot-tapped`,
+    and `stacked`: the buttons one above the other at full width, with the main one on top. The notice uses it, because
+    its labels wrapped to three lines side by side on the Pixel 3a.
+  - Android 14 and newer tell the app of a screenshot after saving the (blank) picture. Android 14's SystemUI
+    notifies every visible activity that registered (`ScreenshotDetectionController`, then
+    `WindowManagerService.notifyScreenshotListeners`), with no FLAG_SECURE check. Android 13 and older don't say.
+    Checked on the Pixel 3a (CalyxOS, Android 14) on 25 Dec: with FLAG_SECURE set, a power-button screenshot opened the
+    notice.
+  - In the sample, Hide from screenshots (Settings › Privacy and security) now sets FLAG_SECURE and watches. Settings
+    › Sample checks › The screenshot notice opens it by hand, for the walk.
+- **The Back rule** (Talk's loop on the Pixel 9a, 25 Dec 2026): Back only ever goes up a page, and opening a page
+  already open below goes back to it instead of stacking a copy.
+  - `plenty_ui::pages::Stack` (`open`, `back`, `top`, `pages`, `depth`, `to_first`) and `pages::open` for an app's own
+    list. Settings' `shared::Nav::open` keeps the rule.
+  - The screens walk presses Back from the deepest page each walk reached until the app closes. It fails when a page
+    comes twice, or when Back never leaves within the depth and six more.
+- **The share menu** (`plenty_ui::share_menu`, `share_menu_glue!`; Declan, 25 Dec 2026): the one centred menu over
+  the blurred page.
+  - Its rows: **Share with a family member (Plenty Connect)**, only when joined (the app opens its share sheet,
+    `share::Sheet`); **Share with a QR code**, the thing over everything as a QR code (`open_qr`, `PlentyQrHost`,
+    drawn by PlentyWindow with the screens hidden; Back or Done closes it); and **Share somewhere else**, Android's
+    share sheet with a file (a contact as `share_menu::vcard`, a vCard 3.0, named by `file_name`, through
+    `plenty_shell::files::shared_file` and `share_file`).
+  - `ContactActions` is a contact card's row of round buttons: Call, Text, Email (a new envelope, `mail.svg`) and
+    Share, the Standard's four header shortcuts.
+  - The sample's Settings › Sample checks › Share a contact uses all three ways.
+- **Words at the screen's edge** (D.8's margin rule; Talk's call details: "Tap a call to add or change its note"
+  started at x 0): the layout rules fail plain words (a TextView, not a button or a row) whose box touches the
+  screen's left or right edge, outside the page's margins.
+  - Its first full run (round 3, 92 problems in 27 shards) found real faults, each fixed where it starts. On every
+    page one too-wide piece made the whole page wider than the phone, so every right-hand edge was cut off:
+    - `LineBarChart`: its key and the "Swipe for 48 hours →" hint shared one row, wider than a 320-wide phone.
+      Weather was cut off at normal text. The names wrap now, and the hint has its own line.
+    - `DonutChart` (Budget at large text): the donut shrinks to a third of its size and the values wrap.
+    - Settings' Make it yours preview: "Cards, lists and text" wraps.
+    - `TextBox`: its label wraps, and its hint is elided inside the box (the server form at large text).
+    - `DatePicker`: its three parts shrink together to fit the dialog ("15 December 2026" at large text).
+    - `Row`: the label keeps 6rem beside a value, and a long value breaks (the number left "Number" one letter a line).
+    - `ActionCard`: the big line breaks a long word ("plentysoftware.org").
+    - The sample's New to-do: its When chips sit in a strip that scrolls sideways, like the top bar's.
+  - The rule also found two boxes running to the edge with the words inside them: the chooser's group label
+    ("December": it now has a right margin), and `TopBar`'s big lines (the margins were inside the spoken box; they're
+    outside it now).
+  - The rule itself is unchanged. It still fails words at x 0, like Talk's call details.
+  - The bulk delete check reads the app's log ("bulk: 3,000 deleted") by the clock, not the message, which is gone
+    before a slow emulator's next look. It runs in the walk's last shard, as the first is already the longest.
+  - Settings' rows are dealt by how long each took to walk (`shard_of` and `ROW_MINUTES`, the median minutes over the
+    seven screens): the longest first, each to the shard with the least so far, with shard 1 (the tabs, the held rows,
+    the keyboard check, the join) and the last (the bulk check, Back from the deepest page) starting a little behind. Dealt by count, one shard got
+    "Core 0.34.0 pieces" (52 minutes at large text) and more, and ran 119 of its 120 minutes. Sideways now walks in six
+    shards, like large text. The time limit is unchanged.
+  - `Row`'s label keeps 6rem only beside a value, so the recycle bin's rows still narrow beside Bring it back.
+- **A row scrolled out of a list is out of sight for TalkBack too** (Screens 51788736902, sideways): the sound
+  chooser has room for three of its four choices, and Slint gave the fourth ("Wired headset") its whole box, over
+  the menu's Cancel row. TalkBack and the walk took it for one they could tap, and the tap did nothing.
+  - The lists inside `Menu`, `QuickPanel` and `Dialog` (so `ChoiceDialog`, `ShareSheet` and Rust's dialogs) are
+    marked `accessible-id: "plenty-clip"`. Core's AccessKit (`vendor/accesskit_android-0.9.1`, its fifth change)
+    gives each node inside one only the part of its box that shows. When nothing of it shows, it isn't visible to
+    the user, so TalkBack skips it and the walk scrolls the list to reach it.
+  - The trimming is plain numbers in `src/clip.rs`, tested by Check's new "AccessKit's box trimming" step: fully in
+    sight, partly scrolled out (trimmed), right out (not shown), nested scrollers, and none.
+- **Booked for 0.34.8** (the Talk look audit, `4-Apps/Talk/20261225 Talk look audit 1.0.0.md`): the history list,
+  the timeline and Bubble, `plenty_ui::format`, DialPad, the grouped detail list, the row-actions rule, EmptyScreen and
+  the warning card.
+
+**What each app must do** (moving to 0.34.7):
+- **The join page, in the main `.slint`:** take out `if PlentyJoin.open: JoinStart { }` (PlentyWindow draws it now;
+  left in, it's a second, hidden copy). Keep exporting `PlentyJoin`, keep `(PlentyJoin.open ? 1 : 0)` in `depth` and
+  `PlentyJoin.tapped("back")` in the window's Back. `JoinStart` may go from the import line.
+- **Nothing else is needed to compile.** The menu and the dialog leave the tree by themselves (Core's AccessKit, through
+  the app's `[patch.crates-io]` line for `vendor/accesskit_android-0.9.1`, which every app already has).
+- **`rust-toolchain.toml`:** copy the template's to the repo's top (1.101.0), and fix whatever clippy 1.101 says in the
+  same round.
+- **Every synced app:** "N of M" on the Getting page (an app with `SyncApp::progress` adds `progress_of(n, of)` and
+  calls `join_start::getting_of(house, n, of)` in place of `getting_count`); deletes from Plenty Connect only need
+  nothing (the round keeps the copy).
+- **Every synced app's Restore:** copy `templates/app/.github/workflows/restore.yml` (pinned to the app's plenty-core
+  commit, with its debug package and work branches), write `tools/restore-seed.mjs` (it prints the join link and
+  writes `{"<list>": [{"id", "data"}]}` to `PLENTY_RESTORE_SENT`) and `tools/restore.json`, and have Restore green on
+  a release's commit. An app with whisper.cpp also passes `extra-apt: cmake libclang-dev`, `rust-env: GGML_NATIVE=OFF`
+  and a `build-lib` with `--link-libcxx-shared`.
+- **Every app's pages, at large text on a small phone:** no row of chips in a plain `HorizontalLayout` (use a sideways
+  strip, like the top bar's), and no long single words in a text that can't break (add `overflow: elide` to a
+  word-wrapped text, as `Row` does). The walk's margin rule fails what's left.
+- **An app's own scrolling popup** (a list in a card over the page, not one of Core's): give its scroller
+  `accessible-role: groupbox; accessible-id: "plenty-clip";` so rows scrolled out of it leave the tree.
+- **Every app's Household:** replace its own `household.yml` with the template's (the shared `app-household.yml`),
+  passing its package and the build inputs its own had; `tools/screens-household.mjs` stays.
+- **Every app that releases:** each release commit writes a new `.github/release-note.md` naming the version
+  ("Plenty Notes 0.23.1: …"), or the release stops.
+- **Every app with selection:** its bulk actions go through `run_bulk`, with `plenty_shell::bulk`'s removes (Talk:
+  Contacts, Calls and Messages' Delete in place of one delete each).
+- **Every app:**
+  - `watch_for_screenshots` and `open_screenshot_notice` once its screen starts: `plenty_shell::files::watch_screenshots`,
+    and the notice when `screenshots::show_notice` says so. Keep the answer with `screenshots::answer`, then
+    `secure_screen(!hide_screens)`.
+  - Its own pages keep their stack in `pages::Stack` (Back pops and never pushes; a page already open is gone back to).
+  - Text inside the page's margins.
+  - An app that exports `PlentyAskHost` gets the tick with no change; an app that shares exports `PlentyQrHost`.
+- **Plenty Talk:**
+  - The contact card's header: `ContactActions` (Call, Text, Email, Share) with `share_menu_glue!`'s `open_share`.
+    Family goes to its share sheet, QR to `open_qr` with the vCard, and Elsewhere to the `.vcf` through `share_file`.
+  - The loop on conversation details: open its pages through `pages::Stack`.
+  - Restore: its own `restore.yml` becomes a call to `app-restore.yml` with `package: org.plentysoftware.talk.debug`,
+    `before: bash tools/screens_seed.sh "$PKG"`, `extra-apt: cmake libclang-dev`, `rust-env: GGML_NATIVE=OFF`,
+    `build-lib: cd crates/app && cargo ndk --platform 26 -t x86_64 --link-libcxx-shared -o jniLibs build --release
+    --locked` and a `build-apk` that copies `android/app/build/outputs/apk/talk/debug/*x86_64*.apk` to `restore.apk`;
+    `templates/app/tools/restore.json` becomes its `tools/restore.json`; its own `tools/restore_check.py` goes (keep
+    `restore-seed.mjs`). Its own release-note step goes once its `release.yml` uses the shared one.
+  - It's been a while (0.24.7): `checkin::Every` becomes `plenty_shell::nudge::Every` (its words `talk_checkin_<name>`,
+    or `talk_checkin_every_days` / `_months` with `count()`; `Every::CHOICES` is the four usual ones, the custom choice
+    stays Talk's); `CheckIn::due` and `is_due` call a `Nudge { every, since, snooze, later_at }` with hour 10; `reminded` and
+    `later` use `Nudge::reminded` and `Nudge::later(now, DAY)` (a stored nudge keeps `later_at` beside `snooze`;
+    one stored before this has `later_at` 0, so a call since its Later restarts it); check-ins are set with `remind::plan_kind(phone,
+    checkin::REMINDER, …)` and scheduled texts with their own prefix, in place of one shared `remind::plan` (Talk's own
+    fix for row 23 can then go). Its guard that leaves a notice alone when reminded less than a minute ago can go
+    once it's on 0.34.7 (Core delivers each reminder once).
+- **Plenty Connect's app:** the join page as above; its own full-page overlays (if any are drawn over its screens) hide
+  what's under them the same way (the Standard §6.7b point 12).
+
 ## 0.34.6 (December 2026)
 
 Choose exactly what to export or import, choosing several things in a list, deletes that stay on the phone, and a new phone's things brought down once. For Declan's move to a new phone (24 Dec 2026). One small change for Plenty Connect (below).

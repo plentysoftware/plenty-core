@@ -17,7 +17,9 @@ mk release v0.34.3                        # a tag's run
 mk check 12/merge                         # a pull request's
 mk screenshots-kotlin                     # a name no workflow writes now
 mk household                              # no latest.md: kept
-got="$(CI_RESULTS_BRANCHES="main core-0343" bash "$here/ci-result.sh" --tidy --dry-run "$t" | LC_ALL=C sort | tr '\n' ' ')"
+mk restore main                           # the shared Restore's (Plenty Core 0.34.7): kept
+mk restore-talk-0246 talk-0246            # a work branch's: kept
+got="$(CI_RESULTS_BRANCHES="main core-0343 talk-0246" bash "$here/ci-result.sh" --tidy --dry-run "$t" | LC_ALL=C sort | tr '\n' ' ')"
 want="household-old-branch screens-rust screenshots-kotlin "
 [ "$got" = "$want" ] || { echo "tidy would remove: '$got'; wanted '$want'"; exit 1; }
 # branches that can't be read: nothing removed
@@ -26,6 +28,6 @@ got="$(CI_RESULTS_BRANCHES="" bash "$here/ci-result.sh" --tidy --dry-run "$t")"
 # the dry run changed nothing
 [ -d "$t/screens-rust" ] || { echo "the dry run removed a folder"; exit 1; }
 # for real
-CI_RESULTS_BRANCHES="main core-0343" bash "$here/ci-result.sh" --tidy "$t"
-[ ! -d "$t/screens-rust" ] && [ -d "$t/screens-core-0343-tablet" ] || { echo "the tidy removed the wrong folders"; exit 1; }
+CI_RESULTS_BRANCHES="main core-0343 talk-0246" bash "$here/ci-result.sh" --tidy "$t"
+[ ! -d "$t/screens-rust" ] && [ -d "$t/screens-core-0343-tablet" ] && [ -d "$t/restore-talk-0246" ] || { echo "the tidy removed the wrong folders"; exit 1; }
 echo "ci-result --tidy: right"

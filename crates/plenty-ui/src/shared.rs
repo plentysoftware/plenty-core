@@ -39,6 +39,9 @@ pub struct Shared {
     pub hide_screens: bool,
     /// `plenty_screenshots_asked`: the one-time "Allow screenshots in this app?" has been answered.
     pub screenshots_asked: bool,
+    /// `plenty_screenshot_notice_off`: Do not show again was ticked on the screenshot notice (Plenty Core 0.34.7,
+    /// [`crate::screenshots`]).
+    pub screenshot_notice_off: bool,
     /// `plenty_use_recycle_bin`: deleted things wait 30 days in the bin (on), or go straight away (off).
     pub use_bin: bool,
     /// `plenty_share_privately` (the privacy round; starting values are Declan's answer P4): on.
@@ -69,6 +72,7 @@ impl Default for Shared {
             switch_marks: false,
             hide_screens: true,
             screenshots_asked: false,
+            screenshot_notice_off: false,
             use_bin: true,
             share_privately: true,
             plain_names: true,
@@ -129,6 +133,7 @@ impl Shared {
             "show_checkmarks_on_switches" => self.switch_marks = on,
             "plenty_secure_screen" => self.hide_screens = on,
             "plenty_screenshots_asked" => self.screenshots_asked = on,
+            "plenty_screenshot_notice_off" => self.screenshot_notice_off = on,
             "plenty_use_recycle_bin" => self.use_bin = on,
             "plenty_share_privately" => self.share_privately = on,
             "plenty_plain_names" => self.plain_names = on,
@@ -244,6 +249,10 @@ impl Shared {
         put("show_checkmarks_on_switches", self.switch_marks.into());
         put("plenty_secure_screen", self.hide_screens.into());
         put("plenty_screenshots_asked", self.screenshots_asked.into());
+        put(
+            "plenty_screenshot_notice_off",
+            self.screenshot_notice_off.into(),
+        );
         put("plenty_use_recycle_bin", self.use_bin.into());
         put("plenty_share_privately", self.share_privately.into());
         put("plenty_plain_names", self.plain_names.into());
@@ -338,9 +347,10 @@ const SEARCHED: [&str; 8] = [
 ];
 
 impl Nav {
-    /// Opens a page on top.
+    /// Opens a page on top; a page already open below goes back to it instead (the Back rule, Plenty Core 0.34.7:
+    /// Back only ever goes up, and no page is ever stacked twice).
     pub fn open(&mut self, id: &str) {
-        self.stack.push(id.to_string());
+        crate::pages::open(&mut self.stack, id.to_string());
     }
 
     /// Back a page. False on the main page (Back leaves Settings).

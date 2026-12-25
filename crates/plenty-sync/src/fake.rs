@@ -51,6 +51,8 @@ struct Kept {
     owner: String,
     deleted: bool,
     data: Value,
+    /// Deleted from Plenty Connect only (Plenty Connect 0.35.5's `dropped` list): sent down only with `kept=1`.
+    dropped: bool,
 }
 
 #[derive(Debug, Default)]
@@ -62,6 +64,10 @@ struct World {
     rev: i64,
     backups: Vec<(String, String, String, Vec<u8>)>,
     asked: Vec<String>,
+    /// Every sync fetch's path with its query, as asked.
+    fetches: Vec<String>,
+    /// Every record id sent up, once per send.
+    sends: Vec<String>,
     sent_down: usize,
     next_device: u64,
 }
@@ -164,7 +170,38 @@ impl FakeServer {
             owner: "p_1".into(),
             deleted: false,
             data,
+            dropped: false,
         });
+    }
+
+    /// Deletes a record from Plenty Connect only, as the web page does (Plenty Connect 0.35.5): it's sent down as
+    /// `gone: "kept"` only to a phone that asks with `kept=1`, and a phone's later send of it is taken, not stored.
+    pub fn delete_here_only(&self, c: &str, id: &str) {
+        let mut w = self.world.lock().unwrap();
+        w.rev += 1;
+        let rev = w.rev;
+        if let Some(k) = w.records.iter_mut().find(|k| k.c == c && k.id == id) {
+            k.rev = rev;
+            k.deleted = true;
+            k.data = Value::Null;
+            k.dropped = true;
+        }
+    }
+
+    /// Every sync fetch's path with its query, as asked.
+    pub fn fetches(&self) -> Vec<String> {
+        self.world.lock().unwrap().fetches.clone()
+    }
+
+    /// How many times a record was sent to the server (each send of it, stored or not).
+    pub fn sends_of(&self, id: &str) -> usize {
+        self.world
+            .lock()
+            .unwrap()
+            .sends
+            .iter()
+            .filter(|s| *s == id)
+            .count()
     }
 
     /// Keeps a backup copy as `device` sent it.
@@ -305,6 +342,17 @@ impl FakeServer {
                         results.push(json!({"id": id, "ok": false, "error": "too-big"}));
                         continue;
                     }
+                    w.sends.push(id.clone());
+                    // deleted from Plenty Connect only: taken, not stored (Plenty Connect 0.35.5)
+                    if let Some(k) = w
+                        .records
+                        .iter()
+                        .find(|k| k.c == c && k.id == id && k.dropped)
+                    {
+                        let rev = k.rev;
+                        results.push(json!({"id": id, "ok": true, "rev": rev, "dropped": true}));
+                        continue;
+                    }
                     w.rev += 1;
                     let rev = w.rev;
                     w.records.retain(|k| !(k.c == c && k.id == id));
@@ -315,6 +363,7 @@ impl FakeServer {
                         owner: person.clone(),
                         deleted: ch["deleted"] == true,
                         data: ch["data"].clone(),
+                        dropped: false,
                     });
                     results.push(json!({"id": id, "ok": true, "rev": rev}));
                 }
@@ -344,25 +393,44 @@ impl FakeServer {
                 }
                 let since: i64 = q.get("since").and_then(|s| s.parse().ok()).unwrap_or(0);
                 let limit: usize = q.get("limit").and_then(|s| s.parse().ok()).unwrap_or(1000);
+                // Plenty Connect 0.35.5: a delete from Plenty Connect only goes down only with kept=1; totals=1
+                // counts every change from `since` on, this page included
+                let kept = q.get("kept").map(String::as_str) == Some("1");
                 let mut found: Vec<&Kept> = w
                     .records
                     .iter()
                     .filter(|k| k.rev > since && cols.contains(&k.c) && k.owner == person)
+                    .filter(|k| kept || !k.dropped)
                     .collect();
                 found.sort_by_key(|k| k.rev);
+                let mut totals = serde_json::Map::new();
+                for c in &cols {
+                    let n = found.iter().filter(|k| k.c == *c).count();
+                    totals.insert(c.clone(), json!(n));
+                }
+                let total = found.len();
                 let more = found.len() > limit;
                 found.truncate(limit);
                 let until = found.last().map(|k| k.rev).unwrap_or(since);
                 let changes: Vec<Value> = found
                     .iter()
-                    .map(|k| json!({"c": k.c, "id": k.id, "rev": k.rev, "owner": k.owner, "share": "private",
-                                    "deleted": k.deleted, "data": k.data}))
+                    .map(|k| {
+                        let mut v = json!({"c": k.c, "id": k.id, "rev": k.rev, "owner": k.owner,
+                                           "share": "private", "deleted": k.deleted, "data": k.data});
+                        if k.dropped {
+                            v["gone"] = json!("kept");
+                        }
+                        v
+                    })
                     .collect();
                 w.sent_down += changes.len();
-                answer(
-                    200,
-                    json!({"changes": changes, "until": until, "more": more}),
-                )
+                w.fetches.push(path.clone());
+                let mut out = json!({"changes": changes, "until": until, "more": more});
+                if q.get("totals").map(String::as_str) == Some("1") {
+                    out["totals"] = Value::Object(totals);
+                    out["total"] = json!(total);
+                }
+                answer(200, out)
             }
             ("POST", "/api/v1/move") => {
                 let mut results = Vec::new();
