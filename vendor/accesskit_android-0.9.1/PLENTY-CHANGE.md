@@ -1,8 +1,8 @@
-# accesskit_android 0.9.1, with four changes by Plenty Software
+# accesskit_android 0.9.1, with five changes by Plenty Software
 
 AccessKit's Android adapter (MIT or Apache-2.0, https://github.com/AccessKit/accesskit), exactly as published on
-crates.io at 0.9.1 (the version Slint's screen-reader branch uses), with three changes in `src/node.rs` and one in
-`src/filters.rs`:
+crates.io at 0.9.1 (the version Slint's screen-reader branch uses), with changes in `src/node.rs`, `src/filters.rs` and
+a new `src/clip.rs`:
 
 - a node that can be clicked also calls `AccessibilityNodeInfo.setClickable(true)`, so Voice Access and Switch Access
   offer Plenty apps' buttons (they read `isClickable`; AccessKit only added the click action);
@@ -17,6 +17,12 @@ crates.io at 0.9.1 (the version Slint's screen-reader branch uses), with three c
 - a node whose author id starts with `plenty-text:` (a piece's drawn size, `plenty-text:<needed>:<given>:<align>`,
   Plenty Core 0.34.7) gives it to Android as its view id (`setViewIdResourceName`), so the screens walk's layout rules
   (`tools/layout_rules.py`) see words cut short or running over the next button, which the bounds alone don't show.
+- a node inside a scroller marked `plenty-clip` (Plenty Core's menu, quick panel and dialog lists; the scroller itself
+  is left out of the tree, its insides kept) is given only the part of its box that shows, and when it's scrolled right
+  out of sight it isn't visible to the user (`setVisibleToUser(false)`; AccessKit always said visible). Slint gives a
+  row scrolled out of a list its whole box: sideways, the sound chooser's fourth choice was told to TalkBack and the
+  screens walk as on screen over the dialog's Cancel row (Plenty Core 0.34.7, Screens 51788736902). The trimming is
+  plain numbers in `src/clip.rs`, tested on its own by Plenty Core's Check (`rustc --test`).
 
 Apps use it through `[patch.crates-io]` (Plenty Core guide §6). Remove this folder once AccessKit releases the same
 fixes.

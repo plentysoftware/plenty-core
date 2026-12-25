@@ -203,9 +203,14 @@ export component Dialog inherits Rectangle {
             padding: 20px;
             spacing: 12px;
             Text { text: root.title; color: PlentyTheme.text; font-size: 1.571rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; }
-            // a long list (Calculator's 18 groups) scrolls; the title and buttons stay in view
+            // a long list (Calculator's 18 groups) scrolls; the title and buttons stay in view. What shows of it is
+            // marked for Plenty Core's AccessKit (Plenty Core 0.34.7): a row scrolled out of it is out of sight for
+            // TalkBack and the screens walk too, not over the dialog's buttons (sideways, the sound chooser's Wired
+            // headset, Screens 51788736902)
             ScrollView {
                 vertical-stretch: 1;
+                accessible-role: groupbox;
+                accessible-id: "plenty-clip";
                 // nothing inside (a dialog that's only its question): no gap
                 min-height: 0px;
                 preferred-height: inner.preferred-height;

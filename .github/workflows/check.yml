@@ -40,6 +40,13 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - if: ${{ !cancelled() }}
         run: cargo test --workspace
+      # the vendored AccessKit's box trimming (Plenty Core 0.34.7, vendor/accesskit_android-0.9.1/src/clip.rs): plain
+      # numbers, so it's tested on its own without Android
+      - name: AccessKit's box trimming
+        if: ${{ !cancelled() }}
+        run: |
+          rustc --edition 2024 --test -D warnings vendor/accesskit_android-0.9.1/src/clip.rs -o "$RUNNER_TEMP/clip-test"
+          "$RUNNER_TEMP/clip-test"
       # plenty-audio's MP3 (LAME, C) and plenty-transcribe's model download
       - if: ${{ !cancelled() }}
         run: cargo clippy -p plenty-audio --all-targets --all-features -- -D warnings

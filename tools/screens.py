@@ -2410,7 +2410,7 @@ ROW_MINUTES = {
 UNKNOWN_MINUTES = 4
 # what a shard spends before and after its rows, beyond the others: the first walks the tabs, the held rows, the
 # keyboard check and the join; the last the bulk delete check
-FIRST_EXTRA, LAST_EXTRA = 10, 5
+FIRST_EXTRA, LAST_EXTRA = 10, 12
 _dealt = {}
 
 

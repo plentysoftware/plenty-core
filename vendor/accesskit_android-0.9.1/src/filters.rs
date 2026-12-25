@@ -18,11 +18,15 @@ pub(crate) const COVERED: &str = "plenty-covered";
 /// The id of a part that isn't covered: only the part itself is left out.
 pub(crate) const UNCOVERED: &str = "plenty-screens";
 
+/// The id of a scroller whose box is what shows of its list (Plenty Core 0.34.7): left out itself, its insides
+/// kept, and each node inside given only the part of its box that shows (`crate::clip`).
+pub(crate) const CLIP: &str = "plenty-clip";
+
 pub(crate) fn filter(node: &NodeRef) -> FilterResult {
     if node.author_id() == Some(COVERED) || covered(node) {
         return FilterResult::ExcludeSubtree;
     }
-    if node.author_id() == Some(UNCOVERED) {
+    if node.author_id() == Some(UNCOVERED) || node.author_id() == Some(CLIP) {
         return FilterResult::ExcludeNode;
     }
     common_filter(node)

@@ -171,10 +171,19 @@ each app's `.slint` (below).
     before a slow emulator's next look. It runs in the walk's last shard, as the first is already the longest.
   - Settings' rows are dealt by how long each took to walk (`shard_of` and `ROW_MINUTES`, the median minutes over the
     seven screens): the longest first, each to the shard with the least so far, with shard 1 (the tabs, the held rows,
-    the keyboard check, the join) and the last (the bulk check) starting a little behind. Dealt by count, one shard got
+    the keyboard check, the join) and the last (the bulk check, Back from the deepest page) starting a little behind. Dealt by count, one shard got
     "Core 0.34.0 pieces" (52 minutes at large text) and more, and ran 119 of its 120 minutes. Sideways now walks in six
     shards, like large text. The time limit is unchanged.
   - `Row`'s label keeps 6rem only beside a value, so the recycle bin's rows still narrow beside Bring it back.
+- **A row scrolled out of a list is out of sight for TalkBack too** (Screens 51788736902, sideways): the sound
+  chooser has room for three of its four choices, and Slint gave the fourth ("Wired headset") its whole box, over
+  the menu's Cancel row. TalkBack and the walk took it for one they could tap, and the tap did nothing.
+  - The lists inside `Menu`, `QuickPanel` and `Dialog` (so `ChoiceDialog`, `ShareSheet` and Rust's dialogs) are
+    marked `accessible-id: "plenty-clip"`. Core's AccessKit (`vendor/accesskit_android-0.9.1`, its fifth change)
+    gives each node inside one only the part of its box that shows. When nothing of it shows, it isn't visible to
+    the user, so TalkBack skips it and the walk scrolls the list to reach it.
+  - The trimming is plain numbers in `src/clip.rs`, tested by Check's new "AccessKit's box trimming" step: fully in
+    sight, partly scrolled out (trimmed), right out (not shown), nested scrollers, and none.
 - **Booked for 0.34.8** (the Talk look audit, `4-Apps/Talk/20261225 Talk look audit 1.0.0.md`): the history list,
   the timeline and Bubble, `plenty_ui::format`, DialPad, the grouped detail list, the row-actions rule, EmptyScreen and
   the warning card.
@@ -198,6 +207,8 @@ each app's `.slint` (below).
 - **Every app's pages, at large text on a small phone:** no row of chips in a plain `HorizontalLayout` (use a sideways
   strip, like the top bar's), and no long single words in a text that can't break (add `overflow: elide` to a
   word-wrapped text, as `Row` does). The walk's margin rule fails what's left.
+- **An app's own scrolling popup** (a list in a card over the page, not one of Core's): give its scroller
+  `accessible-role: groupbox; accessible-id: "plenty-clip";` so rows scrolled out of it leave the tree.
 - **Every app's Household:** replace its own `household.yml` with the template's (the shared `app-household.yml`),
   passing its package and the build inputs its own had; `tools/screens-household.mjs` stays.
 - **Every app that releases:** each release commit writes a new `.github/release-note.md` naming the version

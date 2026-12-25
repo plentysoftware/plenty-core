@@ -12,7 +12,11 @@ use accesskit::{Action, Live, Role, Toggled};
 use accesskit_consumer::NodeRef;
 use jni::{JNIEnv, objects::JObject, sys::jint};
 
-use crate::{filters::filter, util::*};
+use crate::{
+    clip::clipped,
+    filters::{CLIP, filter},
+    util::*,
+};
 
 pub(crate) fn add_action(env: &mut JNIEnv, node_info: &JObject, action: jint) {
     // Note: We're using the deprecated addAction signature.
@@ -195,6 +199,25 @@ impl NodeWrapper<'_> {
             .map(|value| (value - self.0.scroll_y_min().unwrap_or(0.0)) as jint)
     }
 
+    /// The node's box and the part of it that shows (Plenty Core 0.34.7, `crate::clip`): trimmed to every
+    /// `plenty-clip` scroller it's in; the part is `None` when it's scrolled right out of one.
+    fn shown_box(&self) -> Option<(accesskit::Rect, Option<accesskit::Rect>)> {
+        let rect = self.0.bounding_box()?;
+        let mut clips = Vec::new();
+        let mut at = self.0.parent();
+        while let Some(n) = at {
+            if n.author_id() == Some(CLIP) {
+                if let Some(b) = n.bounding_box() {
+                    clips.push((b.x0, b.y0, b.x1, b.y1));
+                }
+            }
+            at = n.parent();
+        }
+        let shown = clipped((rect.x0, rect.y0, rect.x1, rect.y1), &clips)
+            .map(|(x0, y0, x1, y1)| accesskit::Rect { x0, y0, x1, y1 });
+        Some((rect, shown))
+    }
+
     pub(crate) fn populate_node_info(
         &self,
         env: &mut JNIEnv,
@@ -231,7 +254,9 @@ impl NodeWrapper<'_> {
             }
         }
 
-        if let Some(rect) = self.0.bounding_box() {
+        let boxes = self.shown_box();
+        if let Some((whole, shown)) = boxes {
+            let rect = shown.unwrap_or(whole);
             let location = env.new_int_array(2).unwrap();
             env.call_method(host, "getLocationOnScreen", "([I)V", &[(&location).into()])
                 .unwrap();
@@ -307,8 +332,10 @@ impl NodeWrapper<'_> {
             &[self.is_selected().into()],
         )
         .unwrap();
-        // TBD: When, if ever, should the visible-to-user property be false?
-        env.call_method(node_info, "setVisibleToUser", "(Z)V", &[true.into()])
+        // not visible when it's scrolled right out of a `plenty-clip` scroller (Plenty Core 0.34.7), so TalkBack and
+        // the screens walk don't take a row under a dialog's buttons for one they can tap
+        let visible = !matches!(boxes, Some((_, None)));
+        env.call_method(node_info, "setVisibleToUser", "(Z)V", &[visible.into()])
             .unwrap();
         if let Some(desc) = self.content_description() {
             let desc = env.new_string(desc).unwrap();
