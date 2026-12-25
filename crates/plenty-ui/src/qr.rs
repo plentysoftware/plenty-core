@@ -120,7 +120,10 @@ mod tests {
                 assert!(
                     found.iter().any(|f| f.code.text == text),
                     "{piece}px with the logo: read {:?}, not {text}",
-                    found.iter().map(|f| f.code.text.as_str()).collect::<Vec<_>>()
+                    found
+                        .iter()
+                        .map(|f| f.code.text.as_str())
+                        .collect::<Vec<_>>()
                 );
             }
         }
