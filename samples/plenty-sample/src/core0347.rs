@@ -23,11 +23,17 @@ pub fn bulk_delete(w: &SampleWindow) {
         let gone = plenty_shell::bulk::in_chunks(&ids, remove, tell);
         (gone.done, gone.failed.len())
     };
+    // each line in the phone's log too ("bulk: 3,000 deleted"): the screens walk reads it there, as the message is
+    // gone before a slow emulator's next look
     let progress = |w: &SampleWindow, n: usize, of: usize| {
-        w.set_message(plenty_ui::bulk::deleting(n, of).into());
+        let said = plenty_ui::bulk::deleting(n, of);
+        phone_log(&format!("bulk: {}", said.to_lowercase()));
+        w.set_message(said.into());
     };
     let finished = |w: &SampleWindow, done: usize, failed: usize| {
-        w.set_message(plenty_ui::bulk::deleted(done, failed).into());
+        let said = plenty_ui::bulk::deleted(done, failed);
+        phone_log(&format!("bulk: {said}"));
+        w.set_message(said.into());
     };
     crate::run_bulk(w, work, progress, finished);
 }

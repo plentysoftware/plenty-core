@@ -72,15 +72,18 @@ export component LineBarChart inherits VerticalLayout {
             for l in root.labels: Text { x: l.x * root.slot / 100 - 16px; y: root.plot-height + 6px; text: l.text; color: PlentyTheme.quiet; font-size: 0.929rem; accessible-role: none; }
         }
     }
+    // the key's names wrap, and the hint has a line of its own on the right (Plenty Core 0.34.7): in one row they
+    // made Weather's page wider than a 320-wide phone, so every card's right side was cut off (the screens walk's
+    // margin rule)
     HorizontalLayout {
         spacing: 6px;
         if root.line-name != "": Rectangle { width: 14px; height: 3px; y: (parent.height - self.height) / 2; background: root.line-colour; }
-        if root.line-name != "": Text { text: root.line-name; color: PlentyTheme.quiet; font-size: 0.929rem; vertical-alignment: center; accessible-role: none; }
+        if root.line-name != "": Text { text: root.line-name; color: PlentyTheme.quiet; font-size: 0.929rem; vertical-alignment: center; wrap: word-wrap; accessible-role: none; }
         if root.bar-name != "": Rectangle { width: 6px; height: 12px; y: (parent.height - self.height) / 2; background: root.bar-colour; }
-        if root.bar-name != "": Text { text: root.bar-name; color: PlentyTheme.quiet; font-size: 0.929rem; vertical-alignment: center; accessible-role: none; }
+        if root.bar-name != "": Text { text: root.bar-name; color: PlentyTheme.quiet; font-size: 0.929rem; vertical-alignment: center; wrap: word-wrap; accessible-role: none; }
         Rectangle { horizontal-stretch: 1; }
-        if root.hint != "": Text { text: root.hint; color: PlentyTheme.quiet; font-size: 0.929rem; vertical-alignment: center; accessible-role: none; }
     }
+    if root.hint != "": Text { text: root.hint; color: PlentyTheme.quiet; font-size: 0.929rem; horizontal-alignment: right; wrap: word-wrap; accessible-role: none; }
 }
 
 // Readings over time, fitted to the width (Plants' progress chart; plenty_ui::chart::over_time): a line through each
@@ -218,7 +221,8 @@ export component DonutChart inherits HorizontalLayout {
     // the donut gives way to the legend on a small phone at a large text size (at 128px the card ran past the
     // screen's edge and took every piece below it along, Screens 50978736821): never under half its size
     Rectangle {
-        min-width: root.size / 2;
+        // a third of its size at the least, so the key beside it fits a small phone at large text (Plenty Core 0.34.7)
+        min-width: root.size / 3;
         preferred-width: root.size;
         max-width: root.size;
         height: root.size;
@@ -249,7 +253,7 @@ export component DonutChart inherits HorizontalLayout {
             accessible-role: none;
             Rectangle { width: 14px; height: 14px; y: (parent.height - self.height) / 2; border-radius: 3px; background: s.colour; }
             Text { text: s.name; color: PlentyTheme.text; font-size: 1.071rem; horizontal-stretch: 1; wrap: word-wrap; vertical-alignment: center; accessible-role: none; }
-            Text { text: s.value; color: PlentyTheme.text; font-size: 1.071rem; font-weight: 700; horizontal-alignment: right; vertical-alignment: center; accessible-role: none; }
+            Text { text: s.value; color: PlentyTheme.text; font-size: 1.071rem; font-weight: 700; horizontal-alignment: right; vertical-alignment: center; wrap: word-wrap; accessible-role: none; }
         }
     }
 }

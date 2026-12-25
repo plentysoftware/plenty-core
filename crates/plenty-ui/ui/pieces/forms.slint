@@ -87,7 +87,9 @@ export component TextBox inherits VerticalLayout {
     in property <bool> takes-focus;
     property <bool> focused;
     spacing: 6px;
-    if root.label != "": Text { text: root.label; color: PlentyTheme.quiet; font-size: 1.0rem; accessible-role: none; }
+    // the label wraps (Plenty Core 0.34.7): on one line "Server address (away from home)" made the server form wider
+    // than a small phone at large text
+    if root.label != "": Text { text: root.label; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; accessible-role: none; }
     TapToType {
         typing: root.focused;
         Rectangle {
@@ -172,7 +174,7 @@ export component TextBox inherits VerticalLayout {
                     }
                 }
             }
-            if root.text == "": Text { x: 14px; text: root.hint; color: PlentyTheme.quiet; font-size: 1.214rem; vertical-alignment: center; height: parent.height; accessible-role: none; }
+            if root.text == "": Text { x: 14px; width: parent.width - 28px; text: root.hint; color: PlentyTheme.quiet; font-size: 1.214rem; vertical-alignment: center; height: parent.height; overflow: elide; accessible-role: none; }
         }
     }
     if root.problem != "": Text { text: root.problem; color: PlentyTheme.danger; font-size: 1.0rem; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: assertive; }
@@ -664,13 +666,17 @@ export component DatePicker inherits Dialog {
     in property <string> later-label: "Later";
     in property <string> earlier-label: "Earlier";
     callback stepped(int, int);
+    // the three parts made smaller together when they'd be wider than the dialog (Plenty Core 0.34.7: at large text
+    // "15 December 2026" ran off a small phone's dialog): 15.5rem of parts, the dialog's 24px sides, its 20px padding
+    // and the gaps
+    property <float> fit: clamp((root.width - 48px - 40px - 8px) / 15.5rem, 0.5, 1);
     HorizontalLayout {
         alignment: center;
         spacing: 4px;
         for p in root.order: SpinPart {
             text: p == 0 ? root.day-text : p == 1 ? root.month-text : root.year-text;
-            text-width: p == 1 ? 7.5rem : p == 2 ? 5rem : 3rem;
-            text-size: p == 1 ? 1.571rem : 2.286rem;
+            text-width: (p == 1 ? 7.5rem : p == 2 ? 5rem : 3rem) * root.fit;
+            text-size: (p == 1 ? 1.571rem : 2.286rem) * root.fit;
             label: p == 0 ? root.day-label : p == 1 ? root.month-label : root.year-label;
             value-words: root.words;
             later-label: root.later-label;

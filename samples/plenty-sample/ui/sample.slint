@@ -1918,12 +1918,20 @@ export component SampleWindow inherits PlentyWindow {
         TextBox { label: "What needs doing"; text <=> root.td-title; problem: root.td-problem; }
         TextBox { label: "Notes"; text <=> root.td-notes; }
         SectionTitle { text: "When"; }
-        HorizontalLayout {
-            spacing: 8px;
-            alignment: start;
-            Chip { label: "Today"; chosen: root.td-when == 0; clicked => { root.td-when = 0; } }
-            Chip { label: "Tomorrow"; chosen: root.td-when == 1; clicked => { root.td-when = 1; } }
-            Chip { label: "No date"; chosen: root.td-when == 2; clicked => { root.td-when = 2; } }
+        // the chips in a strip that scrolls sideways, as the top bar's (Plenty Core 0.34.7): in a plain row, three chips
+        // at large text made the form wider than a small phone
+        td-when-strip := Flickable {
+            height: PlentyTheme.touch;
+            content-height: self.height;
+            content-width: max(self.width, td-when-row.preferred-width);
+            td-when-row := HorizontalLayout {
+                height: td-when-strip.height;
+                spacing: 8px;
+                alignment: start;
+                Chip { label: "Today"; chosen: root.td-when == 0; clicked => { root.td-when = 0; } }
+                Chip { label: "Tomorrow"; chosen: root.td-when == 1; clicked => { root.td-when = 1; } }
+                Chip { label: "No date"; chosen: root.td-when == 2; clicked => { root.td-when = 2; } }
+            }
         }
         Card {
             Row { label: "Time"; value: "6:00 pm"; clicked => { root.tried-say("Time (drawn only)"); } }

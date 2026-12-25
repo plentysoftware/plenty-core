@@ -1997,9 +1997,13 @@ BULK_ROW = "Delete 3,000 made-up rows"
 
 
 def bulk_check(mode):
-    """In the sample, Settings › Delete 3,000 made-up rows: the app stays (no crash, no "isn't responding"), the
-    message counts up ("Deleting 1,200 of 3,000…") and ends "3,000 deleted". Once a walk, in its first shard."""
-    if not PKG.startswith("org.plentysoftware.sample") or SHARD_K > 1 or bulk_checked[0]:
+    """In the sample, Settings › Delete 3,000 made-up rows: the app stays (no crash, no "isn't responding"), its log
+    counts up ("bulk: deleting 1,200 of 3,000") and ends "bulk: 3,000 deleted". Once a walk, in its last shard (the
+    first already holds the tabs, the held rows, the keyboard and the join: round 3's first shards ran 35 minutes
+    longer than the rest, and one ran out of time). Read from the app's log by the clock, not from the screen: the
+    message is gone in a few seconds, and on a slow emulator each look takes longer than that (round 3 saw no count in
+    any variant, while the Pixel 3a showed "3,000 deleted" in 3 seconds)."""
+    if not PKG.startswith("org.plentysoftware.sample") or SHARD_K != SHARD_N or bulk_checked[0]:
         return
     bulk_checked[0] = True
     if not open_settings(mode):
@@ -2008,21 +2012,23 @@ def bulk_check(mode):
     if row is None:
         problem(f"{mode}: Settings has no {BULK_ROW} (Plenty Core 0.34.7's bulk delete check)")
         return
+    since = shell("date '+%m-%d %H:%M:%S.000'").strip()
     tap(row)
-    counted = []
-    for _ in range(60):
+    counted, until = [], time.monotonic() + 30
+    while time.monotonic() < until:
+        time.sleep(1)
         if not alive():
             problem(f"{mode}: {BULK_ROW}: the app closed while it deleted")
             return
         if answer_not_responding():
             problem(f"{mode}: {BULK_ROW}: Android said the app wasn't responding while it deleted")
             return
-        words = [label(n) for n in nodes(dump())]
-        counted += [w for w in words if w.startswith("Deleting ") and w not in counted]
-        if any(w.startswith("3,000 deleted") for w in words):
+        log = shell(f"logcat -d -b main -t '{since}' | grep -o 'bulk: .*'") if since else ""
+        lines = [ln.strip() for ln in log.splitlines() if ln.strip()]
+        counted = [ln for ln in lines if ln.startswith("bulk: deleting ")]
+        if any(ln.startswith("bulk: 3,000 deleted") for ln in lines):
             report.append(f"  - {BULK_ROW}: {len(counted)} counts on the way, then 3,000 deleted, the app still open")
             return
-        time.sleep(0.5)
     problem(f"{mode}: {BULK_ROW} never said \"3,000 deleted\" within 30 seconds ({len(counted)} counts seen)")
 
 
@@ -2269,6 +2275,10 @@ def why_not_tapped(root, n):
             return o[0] <= x < o[2] and o[1] <= y < o[3]
         over = [m for m in nodes(root) if m is not n and over_it(m)
                 and (m.get("clickable") == "true" or (m.get("class") or "") in TAPPABLE)]
+        if not over:
+            # nothing of the app's over it: Android's own window was (round 3, sideways: the page's last look was the
+            # home screen, and the reason read "under " with nothing after it)
+            return "covered, with nothing of the app's over it: the app wasn't in front"
         return "under " + ", ".join(
             f"{label(m) or '(no words)'} ({m.get('class')}, {m.get('bounds')})" for m in over[-3:])
     return None

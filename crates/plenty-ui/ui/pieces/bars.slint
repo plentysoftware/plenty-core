@@ -399,18 +399,22 @@ export component TopBar inherits Rectangle {
             padding-right: 16px;
             Text { text: root.subtitle; color: PlentyTheme.on-bar; opacity: 0.85; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
         }
-        if root.big != "" || root.strong-line != "" || root.plain-line != "": VerticalLayout {
+        // the margins outside the spoken box (Plenty Core 0.34.7): with them inside it, a screen reader's box (and the
+        // screens walk's margin rule) ran from the screen's left edge to its right
+        if root.big != "" || root.strong-line != "" || root.plain-line != "": HorizontalLayout {
             padding-left: root.back ? 52px : 16px;
             padding-right: 16px;
-            spacing: 2px;
-            accessible-role: AccessibleRole.text;
-            accessible-label: root.lines-spoken != "" ? root.lines-spoken : root.big + (root.big != "" ? ", " : "") + root.strong-line + (root.plain-line != "" ? ". " + root.plain-line : "");
-            if root.big != "": HorizontalLayout {
-                Text { text: root.big; color: PlentyTheme.on-bar; font-size: 5.4rem; vertical-alignment: center; horizontal-stretch: 1; accessible-role: none; }
-                if root.has-big-picture: Image { source: root.big-picture; width: 72px; height: 72px; y: (parent.height - self.height) / 2; accessible-role: none; }
+            VerticalLayout {
+                spacing: 2px;
+                accessible-role: AccessibleRole.text;
+                accessible-label: root.lines-spoken != "" ? root.lines-spoken : root.big + (root.big != "" ? ", " : "") + root.strong-line + (root.plain-line != "" ? ". " + root.plain-line : "");
+                if root.big != "": HorizontalLayout {
+                    Text { text: root.big; color: PlentyTheme.on-bar; font-size: 5.4rem; vertical-alignment: center; horizontal-stretch: 1; accessible-role: none; }
+                    if root.has-big-picture: Image { source: root.big-picture; width: 72px; height: 72px; y: (parent.height - self.height) / 2; accessible-role: none; }
+                }
+                if root.strong-line != "": Text { text: root.strong-line; color: PlentyTheme.on-bar; font-size: 1.143rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
+                if root.plain-line != "": Text { text: root.plain-line; color: PlentyTheme.on-bar; opacity: 0.9; font-size: 1.0rem; wrap: word-wrap; accessible-role: none; }
             }
-            if root.strong-line != "": Text { text: root.strong-line; color: PlentyTheme.on-bar; font-size: 1.143rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
-            if root.plain-line != "": Text { text: root.plain-line; color: PlentyTheme.on-bar; opacity: 0.9; font-size: 1.0rem; wrap: word-wrap; accessible-role: none; }
         }
         if root.dots.length > 1: HorizontalLayout {
             alignment: center;

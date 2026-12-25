@@ -172,6 +172,9 @@ export component Dialog inherits Rectangle {
     // foot-tapped() asks for it to change
     in property <string> foot-tick-label;
     in property <bool> foot-ticked;
+    // the buttons one above the other, full width, the main one on top (Plenty Core 0.34.7): for labels too long
+    // to sit side by side (the screenshot notice's "Keep screenshots blocked" and "Turn screenshots on")
+    in property <bool> stacked;
     callback foot-tapped();
     // what's hidden at the bottom: the phone's own bar, or the keyboard while it's up
     property <length> bottom: max(PlentyTheme.inset-bottom, PlentyTheme.keyboard);
@@ -215,7 +218,12 @@ export component Dialog inherits Rectangle {
                 alignment: start;
                 Button { label: root.other-label; danger: true; clicked => { root.other(); } }
             }
-            HorizontalLayout {
+            if root.stacked: VerticalLayout {
+                spacing: 12px;
+                if root.main-label != "": Button { label: root.main-label; main: !root.main-danger; danger: root.main-danger; enabled: root.main-enabled; clicked => { root.main(); } }
+                if root.cancel-label != "": Button { label: root.cancel-label; main: root.cancel-filled; clicked => { root.cancel(); } }
+            }
+            if !root.stacked: HorizontalLayout {
                 alignment: end;
                 spacing: 12px;
                 if root.cancel-label != "": Button { label: root.cancel-label; main: root.cancel-filled; clicked => { root.cancel(); } }
@@ -610,7 +618,9 @@ export component ActionCard inherits Rectangle {
             Text { text: root.kind; color: PlentyTheme.text-accent; font-size: 0.929rem; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; accessible-role: AccessibleRole.text; }
             IconButton { icon: @image-url("../icons/close.svg"); label: root.close-label; tint: PlentyTheme.text; clicked => { root.closed(); } }
         }
-        Text { text: root.big; color: PlentyTheme.text; font-size: 1.429rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+        // a long word with no spaces (a web address) breaks where it must, never making the page wider than the phone
+        // (overflow elide drops Slint's longest-word rule; Plenty Core 0.34.7, Camera pieces at large text)
+        Text { text: root.big; color: PlentyTheme.text; font-size: 1.429rem; font-weight: 700; wrap: word-wrap; overflow: elide; accessible-role: AccessibleRole.text; }
         if root.small != "": Text { text: root.small; color: PlentyTheme.quiet; font-size: 1rem; wrap: word-wrap; max-height: 5rem; overflow: elide; accessible-role: AccessibleRole.text; }
         if root.warning != "": Rectangle {
             border-radius: 12px * PlentyTheme.corner;

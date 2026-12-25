@@ -123,10 +123,14 @@ each app's `.slint` (below).
     `show_notice`, `answer`, `Answer`, and the shared setting `plenty_screenshot_notice_off`
     (`Shared::screenshot_notice_off`).
   - Rust's dialog has a tick under its buttons (`PlentyAskHost.tick-label`, `ticked`), and Back on it can be the main
-    button (`back-is-main`). `Dialog` has `foot-tick-label`, `foot-ticked` and `foot-tapped`.
+    button (`back-is-main`). `Dialog` has `foot-tick-label`, `foot-ticked` and `foot-tapped`,
+    and `stacked`: the buttons one above the other at full width, with the main one on top. The notice uses it, because
+    its labels wrapped to three lines side by side on the Pixel 3a.
   - Android 14 and newer tell the app of a screenshot after saving the (blank) picture. Android 14's SystemUI
     notifies every visible activity that registered (`ScreenshotDetectionController`, then
     `WindowManagerService.notifyScreenshotListeners`), with no FLAG_SECURE check. Android 13 and older don't say.
+    Checked on the Pixel 3a (CalyxOS, Android 14) on 25 Dec: with FLAG_SECURE set, a power-button screenshot opened the
+    notice.
   - In the sample, Hide from screenshots (Settings › Privacy and security) now sets FLAG_SECURE and watches. Settings
     › Sample checks › The screenshot notice opens it by hand, for the walk.
 - **The Back rule** (Talk's loop on the Pixel 9a, 25 Dec 2026): Back only ever goes up a page, and opening a page
@@ -148,6 +152,23 @@ each app's `.slint` (below).
 - **Words at the screen's edge** (D.8's margin rule; Talk's call details: "Tap a call to add or change its note"
   started at x 0): the layout rules fail plain words (a TextView, not a button or a row) whose box touches the
   screen's left or right edge, outside the page's margins.
+  - Its first full run (round 3, 92 problems in 27 shards) found real faults, each fixed where it starts. On every
+    page one too-wide piece made the whole page wider than the phone, so every right-hand edge was cut off:
+    - `LineBarChart`: its key and the "Swipe for 48 hours →" hint shared one row, wider than a 320-wide phone.
+      Weather was cut off at normal text. The names wrap now, and the hint has its own line.
+    - `DonutChart` (Budget at large text): the donut shrinks to a third of its size and the values wrap.
+    - Settings' Make it yours preview: "Cards, lists and text" wraps.
+    - `TextBox`: its label wraps, and its hint is elided inside the box (the server form at large text).
+    - `DatePicker`: its three parts shrink together to fit the dialog ("15 December 2026" at large text).
+    - `Row`: the value takes at most 45% of the row, and a long number breaks (it left "Number" one letter a line).
+    - `ActionCard`: the big line breaks a long word ("plentysoftware.org").
+    - The sample's New to-do: its When chips sit in a strip that scrolls sideways, like the top bar's.
+  - The rule also found two boxes running to the edge with the words inside them: the chooser's group label
+    ("December": it now has a right margin), and `TopBar`'s big lines (the margins were inside the spoken box; they're
+    outside it now).
+  - The rule itself is unchanged. It still fails words at x 0, like Talk's call details.
+  - The bulk delete check reads the app's log ("bulk: 3,000 deleted") by the clock, not the message, which is gone
+    before a slow emulator's next look. It runs in the walk's last shard, as the first is already the longest.
 - **Booked for 0.34.8** (the Talk look audit, `4-Apps/Talk/20261225 Talk look audit 1.0.0.md`): the history list,
   the timeline and Bubble, `plenty_ui::format`, DialPad, the grouped detail list, the row-actions rule, EmptyScreen and
   the warning card.
@@ -168,6 +189,9 @@ each app's `.slint` (below).
   writes `{"<list>": [{"id", "data"}]}` to `PLENTY_RESTORE_SENT`) and `tools/restore.json`, and have Restore green on
   a release's commit. An app with whisper.cpp also passes `extra-apt: cmake libclang-dev`, `rust-env: GGML_NATIVE=OFF`
   and a `build-lib` with `--link-libcxx-shared`.
+- **Every app's pages, at large text on a small phone:** no row of chips in a plain `HorizontalLayout` (use a sideways
+  strip, like the top bar's), and no long single words in a text that can't break (add `overflow: elide` to a
+  word-wrapped text, as `Row` does). The walk's margin rule fails what's left.
 - **Every app's Household:** replace its own `household.yml` with the template's (the shared `app-household.yml`),
   passing its package and the build inputs its own had; `tools/screens-household.mjs` stays.
 - **Every app that releases:** each release commit writes a new `.github/release-note.md` naming the version

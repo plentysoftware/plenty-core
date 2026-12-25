@@ -265,6 +265,7 @@ export component PlentyWindow inherits Window {
                     cancel => { PlentyAskHost.close-with(false); }
                     // the screenshot notice's Do not show again (Plenty Core 0.34.7), unticked to start
                     foot-tick-label: PlentyAskHost.tick-label;
+                    stacked: PlentyAskHost.tick-label != "";
                     foot-ticked: PlentyAskHost.ticked;
                     foot-tapped => { PlentyAskHost.ticked = !PlentyAskHost.ticked; }
                     if PlentyAskHost.body != "": Text { text: PlentyAskHost.body; color: PlentyTheme.text; font-size: 1.143rem; wrap: word-wrap; }
