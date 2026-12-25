@@ -33,6 +33,12 @@ def main():
                          "          KEY: ${{ secrets.PLENTY_KEYSTORE_B64 }}", 1),
             "the key in the build job")
     refused(head + tail.replace("FAMILY: 1a5e1a45", "FAMILY: 0a5e1a45", 1), "another fingerprint")
+    note_at = REAL.index("      - name: The release note names this version\n")
+    note_end = REAL.index("      - uses: actions/setup-java@", note_at)
+    refused(REAL[:note_at] + REAL[note_end:], "a release with no release note check")
+    refused(REAL.replace("            exit 1\n          fi\n          echo \"$note names $v.\"",
+                         "            true\n          fi\n          echo \"$note names $v.\"", 1),
+            "a release note check that never stops the release")
     print("release_check.py refuses each made-up change.")
 
 

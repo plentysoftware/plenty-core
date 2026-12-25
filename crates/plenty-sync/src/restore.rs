@@ -175,11 +175,9 @@ impl Client {
         let mut since = 0i64;
         let mut complete = false;
         for _ in 0..200 {
-            let a = self.call_sync(
-                "GET",
-                &format!("/api/v1/sync?c={}&since={since}&limit=1000", cols.join(",")),
-                None,
-            )?;
+            // as the round's pull asks (Plenty Core 0.34.7): a delete made from Plenty Connect only comes too
+            let path = crate::engine::page_path(&cols, since);
+            let a = self.call_sync("GET", &path, None)?;
             for ch in a
                 .get("changes")
                 .and_then(Value::as_array)

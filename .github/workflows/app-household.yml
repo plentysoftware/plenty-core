@@ -1,0 +1,284 @@
+name: App household
+# The Household check, shared by every Plenty app that syncs (Plenty Core 0.34.7, plan D.11; it replaces plenty-apps'
+# Kotlin-era household.yml and each app's own copy of the template's). Each app's household.yml
+# (templates/app/.github/workflows/household.yml) calls this, pinned to the same Plenty Core commit as its
+# plenty-core submodule.
+#
+#   1. the app built for the emulator (x86_64, debug), its Rust cached as in the shared Screens;
+#   2. plenty-connect's Node server with its test switch on, and the app's own household script (`household`,
+#      tools/screens-household.mjs), which makes a test household with the app turned on, keeps the web page's
+#      sign-in in PLENTY_HOUSEHOLD_STATE and prints a join link;
+#   3. on an emulator, the app installed, joined with the link and walked through every screen by Plenty Core's
+#      screens check (tools/screens.py, the normal screen); then uninstalled, installed again, joined again with a
+#      new code for the same person (tools/household-code-again.mjs) and walked again;
+#   4. the report to the ci-results branch ("household" on main, "household-<branch>" elsewhere), the pictures in the
+#      run's downloads.
+#
+# Still to come (held from 0.34.7, Plenty Core's own CI can't run them: the sample isn't in the family list, so no
+# family app asks it): the Rust Plenty Connect app installed and joined first, with the app joining through "Use Plenty
+# Connect?", and the stale-app leg (a removed app that still thinks it's joined hears "removed" and asks to join
+# again), which needs plenty-connect's Rust test server (`rejoin-signed`; the Node server answers before the
+# signature).
+on:
+  workflow_call:
+    inputs:
+      package:
+        description: The debug package the check installs (org.plentysoftware.talk.debug)
+        type: string
+        required: true
+      household:
+        description: The app's household script, from the repo's top (a Node module; PLENTY_CONNECT_DIR, PLENTY_TEST_URL and PLENTY_HOUSEHOLD_STATE are set; it prints the join link)
+        type: string
+        default: tools/screens-household.mjs
+      core:
+        description: Where Plenty Core is, from the repo's top
+        type: string
+        default: plenty-core
+      submodules:
+        description: actions/checkout's submodules ("" for none)
+        type: string
+        default: recursive
+      connect-ref:
+        description: The plenty-connect branch, tag or commit whose test server the check uses ("" for main)
+        type: string
+        default: ''
+      rust-workspaces:
+        description: rust-cache's workspaces
+        type: string
+        default: crates/app -> target
+      rust-env:
+        description: Extra environment for the build, one NAME=value a line (GGML_NATIVE=OFF for whisper.cpp)
+        type: string
+        default: ''
+      extra-apt:
+        description: Extra Ubuntu packages for the build (cmake libclang-dev for whisper.cpp)
+        type: string
+        default: ''
+      build-lib:
+        description: Builds the Rust library for the emulator (ANDROID_JAR and ANDROID_NDK_HOME are set)
+        type: string
+        default: cd crates/app && cargo ndk --platform 26 -t x86_64 -o jniLibs build --release --locked
+      build-apk:
+        description: Packages the debug app, leaving household.apk at the repo's top
+        type: string
+        default: ./gradlew --no-daemon -Dorg.gradle.jvmargs=-Xmx4g --max-workers=1 -p android assembleDebug && cp "$(ls android/app/build/outputs/apk/debug/*x86_64*.apk | head -1)" household.apk
+      gradle-version:
+        description: A Gradle version for builds without a wrapper ("" uses the repo's wrapper)
+        type: string
+        default: ''
+      before:
+        description: Run on the emulator after each install, before each walk (PKG and ADB are set; the app's screens_seed.sh, say); a failure fails the check
+        type: string
+        default: ''
+      result-name:
+        description: 'The ci-results folder: "<name>" on main, "<name>-<branch>" elsewhere; "" keeps the report in the run only'
+        type: string
+        default: household
+      api-level:
+        type: number
+        default: 35
+      emulator-options:
+        description: The emulator's options
+        type: string
+        default: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+      runner:
+        description: The runner ("" uses the organisation's PLENTY_RUNNER variable, or ubuntu-latest)
+        type: string
+        default: ''
+
+jobs:
+  household:
+    runs-on: ${{ inputs.runner || vars.PLENTY_RUNNER || 'ubuntu-latest' }}
+    # two whole walks: joined, then after a reinstall and joining again (the template's 240)
+    timeout-minutes: 240
+    # the report goes to the ci-results branch
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          submodules: ${{ inputs.submodules }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: plentysoftware/plenty-connect
+          ref: ${{ inputs.connect-ref }}
+          path: .household/plenty-connect
+      - name: Rust for Android
+        id: rust
+        run: |
+          rustup toolchain install $(test -f rust-toolchain.toml || echo stable) --profile minimal
+          rustup target add x86_64-linux-android
+          echo "ndk=$(basename "$ANDROID_NDK_LATEST_HOME")" >> "$GITHUB_OUTPUT"
+      # Slint before the cache: the cache reads the build's crates (cargo metadata), which needs Slint in place
+      - name: Slint from Plenty Core's one pinned source, with the private keyboard
+        run: bash "${{ inputs.core }}/tools/slint.sh"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: household-ndk-${{ steps.rust.outputs.ndk }}
+          workspaces: ${{ inputs.rust-workspaces }}
+      - name: cargo-ndk
+        run: cargo install cargo-ndk --locked
+      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+      - name: The build's environment (sccache for Slint and Plenty Core, the one NDK, the app's own)
+        env:
+          RUST_ENV: ${{ inputs.rust-env }}
+        run: |
+          {
+            echo "SCCACHE_GHA_ENABLED=true"
+            echo "RUSTC_WRAPPER=sccache"
+            # a cache that can't be reached builds without it, never stops the build
+            echo "SCCACHE_IGNORE_SERVER_IO_ERROR=1"
+            echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME"
+            echo "ANDROID_NDK_ROOT=$ANDROID_NDK_LATEST_HOME"
+            echo "ANDROID_JAR=$ANDROID_HOME/platforms/android-36/android.jar"
+            printf '%s\n' "$RUST_ENV" | grep -E '^[A-Za-z_][A-Za-z0-9_]*=' || true
+          } >> "$GITHUB_ENV"
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Android's platform 36 and the build's packages
+        env:
+          EXTRA_APT: ${{ inputs.extra-apt }}
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null
+          if [ -n "$EXTRA_APT" ]; then sudo apt-get update -q > /dev/null && sudo apt-get install -y -q $EXTRA_APT > /dev/null; fi
+      - name: The app's library (the emulator's x86_64)
+        env:
+          BUILD_LIB: ${{ inputs.build-lib }}
+        run: |
+          set -o pipefail
+          bash -c "$BUILD_LIB" 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          gradle-version: ${{ inputs.gradle-version }}
+      - name: Package the app (debug)
+        env:
+          BUILD_APK: ${{ inputs.build-apk }}
+        run: |
+          set -o pipefail
+          # tried again only when a download failed (Maven Central's 429), never for a real fault (Plenty Core 0.34.3)
+          bash "${{ inputs.core }}/tools/gradle-retry.sh" "$BUILD_APK" build.log
+          ls -l household.apk
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22.23'
+      - name: The test household (plenty-connect's Node server, its test switch on)
+        working-directory: .household/plenty-connect
+        env:
+          HOUSEHOLD: ${{ inputs.household }}
+        run: |
+          PLENTY_TEST_FIXTURES=1 NODE_ENV=test nohup node --disable-warning=ExperimentalWarning test/blackbox/start-node.mjs 18990 > "$GITHUB_WORKSPACE/server.log" 2>&1 &
+          for i in $(seq 1 50); do curl -sf http://127.0.0.1:18990/api/v1/health > /dev/null && break; sleep 0.5; done
+          # the web page's sign-in is kept for the walk after a reinstall, which asks for a new code (a code joins once
+          # and lasts 15 minutes)
+          echo "PLENTY_HOUSEHOLD_STATE=$GITHUB_WORKSPACE/.household-state.json" >> "$GITHUB_ENV"
+          link=$(PLENTY_HOUSEHOLD_STATE="$GITHUB_WORKSPACE/.household-state.json" PLENTY_TEST_URL=http://127.0.0.1:18990 PLENTY_CONNECT_DIR="$PWD" node "$GITHUB_WORKSPACE/$HOUSEHOLD")
+          [ -n "$link" ] && [ -s "$GITHUB_WORKSPACE/.household-state.json" ] || { echo "::error::$HOUSEHOLD gave no join link or kept no sign-in"; exit 1; }
+          echo "PLENTY_SCREENS_JOIN=$link" >> "$GITHUB_ENV"
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      # the emulator's system image from the Actions cache, as in the shared Screens (a download lost to "Premature
+      # EOF" cost Talk an hour's re-run, 20 and 21 Dec 2026)
+      - name: Where Android's SDK is
+        run: echo "SDK_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        id: image
+        with:
+          path: ${{ env.SDK_HOME }}/system-images/android-${{ inputs.api-level }}/google_apis/x86_64
+          key: system-image-${{ inputs.api-level }}-google_apis-x86_64-v1
+      - name: The emulator's system image (only when it isn't cached yet)
+        if: steps.image.outputs.cache-hit != 'true'
+        env:
+          IMAGE: system-images;android-${{ inputs.api-level }};google_apis;x86_64
+        run: |
+          for i in 1 2 3 4; do
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "$IMAGE" > /dev/null && exit 0
+            echo "try $i of 4 didn't download $IMAGE: again in 30 s"
+            sleep 30
+          done
+          exit 1
+      - name: The check's script
+        env:
+          BEFORE: ${{ inputs.before }}
+        run: |
+          printf '%s\n' "$BEFORE" > "$RUNNER_TEMP/before.sh"
+          cat > "$RUNNER_TEMP/household.sh" <<'EOF'
+          #!/usr/bin/env bash
+          # the whole check in one shell (the emulator runner runs each line of its script on its own)
+          set -u
+          export ADB=adb
+          # what was in front, and any crash, when a walk fails
+          why() {
+            echo "what was in front, and any crash:"
+            adb shell dumpsys activity activities | grep -m1 topResumedActivity
+            adb logcat -d -b crash | tail -80
+          }
+          # installed, notifications allowed, the app's own seed (screenshots allowed before the first start), then
+          # Plenty Core's screens check joined with the link (PLENTY_SCREENS_JOIN), on the normal screen
+          walk() {
+            adb install -r household.apk || return 1
+            adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
+            if [ -s "$RUNNER_TEMP/before.sh" ]; then
+              set -o pipefail
+              bash "$RUNNER_TEMP/before.sh" 2>&1 | tee -a build.log || { echo "before the walk: failed"; return 1; }
+              set +o pipefail
+            fi
+            PLENTY_SCREEN_VARIANTS=normal python3 -u "$CORE/tools/screens.py" "$PKG" "$1" 2>&1 | tee -a build.log
+            return "${PIPESTATUS[0]}"
+          }
+          walk out || { why; exit 1; }
+          # uninstalled, installed again and joined again with a new code for the same person (the server knows the
+          # phone as the same device by its group and install; its own records come back), then walked again
+          adb uninstall "$PKG"
+          PLENTY_SCREENS_JOIN="$(node "$CORE/tools/household-code-again.mjs")" || { echo "no new join code"; exit 1; }
+          export PLENTY_SCREENS_JOIN
+          walk out-reinstall || { why; exit 1; }
+          EOF
+      - name: Join it and go through every screen, then again after a reinstall
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        env:
+          PKG: ${{ inputs.package }}
+          CORE: ${{ inputs.core }}
+        with:
+          api-level: ${{ inputs.api-level }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: ${{ inputs.emulator-options }}
+          script: bash "$RUNNER_TEMP/household.sh"
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: household-pictures
+          path: |
+            out/shots
+            out-reinstall/shots
+          retention-days: 14
+          if-no-files-found: warn
+      - name: Save the report
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RESULT: ${{ inputs.result-name }}
+          REF: ${{ github.ref_name }}
+          STATUS: ${{ job.status }}
+          CORE: ${{ inputs.core }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          touch build.log
+          [ -f out/report.md ] && cp out/report.md report.md
+          touch report.md
+          [ -f out-reinstall/report.md ] && { echo; echo '# After a reinstall, joined again'; cat out-reinstall/report.md; } >> report.md
+          [ -f server.log ] && { echo; echo '## Server log'; echo '```'; tail -50 server.log; echo '```'; } >> report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          [ -n "$RESULT" ] || exit 0
+          kind="$RESULT"
+          [ "$REF" = main ] || kind="$RESULT-$REF"
+          # the pictures are the run's downloads, never commits (Plenty Core 0.34.0 plan 4.4)
+          mkdir -p shots
+          printf '# Pictures\n\nIn the run'"'"'s downloads (14 days): %s\n' "$RUN_URL" > shots/README.md
+          bash "$CORE/tools/ci-result.sh" "$kind" "$STATUS" build.log report.md shots

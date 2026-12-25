@@ -489,6 +489,11 @@ export component BarAction inherits Rectangle {
     background: ba.pressed ? #ffffff30 : transparent;
     accessible-role: button;
     accessible-label: root.label;
+    // the layout dump (Plenty Core 0.34.7, plan D.8): how wide its words are drawn and how wide they may be, in the
+    // screen's pixels, read by the screens walk's layout rules (tools/layout_rules.py: words cut short or running over
+    // the next button, which Android's bounds alone never showed)
+    accessible-id: root.has-icon ? "" : "plenty-text:" + Math.round(words.preferred-width / 1phx) + ":"
+        + Math.round(words.width / 1phx) + ":c";
     accessible-action-default => { root.clicked(); }
     words := Text {
         visible: !root.has-icon;

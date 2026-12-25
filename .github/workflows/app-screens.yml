@@ -168,7 +168,7 @@ jobs:
           submodules: recursive
       - name: Rust for Android
         run: |
-          rustup toolchain install stable --profile minimal
+          rustup toolchain install $(test -f rust-toolchain.toml || echo stable) --profile minimal
           rustup target add x86_64-linux-android aarch64-linux-android
           echo "ndk=$(basename "$ANDROID_NDK_LATEST_HOME")" >> "$GITHUB_OUTPUT"
         id: rust

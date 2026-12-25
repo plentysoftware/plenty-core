@@ -7,7 +7,11 @@ What every Plenty app copies from Plenty Core (Plenty Core 0.34.2, plan 5.3 and 
 |---|---|---|
 | `.github/workflows/build.yml` | Calls the shared Build (`app-build.yml`): tests, clippy, `cargo deny` advisories and licences, every action pinned, the app lint, the debug APKs and their permissions | The commit (the app's `plenty-core` commit) and the artifact's name |
 | `.github/workflows/screens.yml` | Calls the shared Screens (`app-screens.yml`) on the seven screens | The commit, the app's name and debug package |
-| `.github/workflows/household.yml` | Joins a test Plenty Connect household and walks every screen joined, then after a reinstall | `PKG`, and the build steps if the app needs more (whisper.cpp) |
+| `.github/workflows/household.yml` | Calls the shared Household (`app-household.yml`, Plenty Core 0.34.7): joins a test Plenty Connect household and walks every screen joined, then again after a reinstall | The commit, the package, the build inputs if the app needs more (whisper.cpp); the app's `tools/screens-household.mjs` |
+| `tools/screens-household.mjs` | Makes the Household check's test household with the app turned on, keeps the web page's sign-in, prints the join link (Plenty Talk's) | The app's key in Plenty Connect (`APP`) |
+| `rust-toolchain.toml` | One exact Rust (Plenty Core 0.34.7: 1.101.0, as Core's own), so a new stable's lints can't fail a round midway | Nothing; it's raised on purpose, in a round of its own |
+| `.github/workflows/restore.yml` | Calls the shared Restore (`app-restore.yml`, Plenty Core 0.34.7): a fresh install joined to a test household with nothing given, then its roles and permissions, everything in once with its flags, each role asked in turn on first open | The commit, the package, the work branches; the app's `tools/restore-seed.mjs` and `tools/restore.json` |
+| `tools/restore.json` | The Restore check's spec (below), here Plenty Talk's | Everything: the app's roles, permissions, waiting words and stores |
 | `.github/workflows/release.yml` | Calls the shared release (`app-release.yml`): build unsigned, sign in a job of its own, publish, tell F-Droid | The commit, `app-name` and `apk-name` |
 | `deny.toml` | `cargo deny`'s advisories and licences | Nothing; an ignore needs a reason ending "(review by YYYY-MM-DD)" |
 | `android/gradle.properties` | 4 GB for Gradle on GitHub | Nothing |
@@ -35,6 +39,31 @@ What every Plenty app copies from Plenty Core (Plenty Core 0.34.2, plan 5.3 and 
 6. **deny.toml.** Copy it (the six apps without one: Calculator, Clock, To Do, Wallet, Warranty, Weather), or add its
    `[advisories]` part to the app's own. Raise the crates the advisories name in the app's own lock (`cargo update`
    on GitHub), as Core did in 0.34.2.
+
+7. **Restore (every synced app).** Copy `.github/workflows/restore.yml` and `tools/restore.json`, and write
+   `tools/restore-seed.mjs` (Plenty Talk's is the example): it makes a household on plenty-connect's test server
+   (`test/blackbox/lib.mjs`), has another phone of the same person send made-up records with `sync`, prints the
+   emulator's join link (the server at `10.0.2.2`) and writes what it sent to `PLENTY_RESTORE_SENT` as
+   `{"<list>": [{"id", "data"}]}`. The spec says what Core's `tools/restore_check.py` looks for:
+   - `roles` and `permissions`: what the app is given after the waiting words (`[]` when it needs none);
+   - `waiting`: the words of the waiting line (`words`, all of them) and the kinds it must count (`counts`), or `null`
+     when nothing waits;
+   - `stores`: one a kind, with `sent` (its list in the seed's file), `uri` and `projection` for `content query`,
+     `match` (each `{"column", "field", "how"}`, how being `equal`, `number`, the last 9 digits, or `time`, within a
+     second), `flags` (each `{"column", "field", "on", "off"}`: pins and stars kept) and `empty_before` (nothing of it
+     may be written before the roles);
+   - `first_open`: `{"start", "step", "ask"}` (Talk: Start fresh, Make it my…, Set as default), each role asked in turn
+     on first open, or `null` for an app with no roles.
+   Fields are dotted paths into a record's data (`name.display`). A release's commit has Restore green first.
+8. **The release note.** Each release writes its own `.github/release-note.md`, naming the version being published
+   (`0.24.6`): the shared release stops before building when the note is there and names another (Talk 0.24.5 went
+   out with 0.24.2's note).
+9. **Household.** Replace the app's own `household.yml` with the template's (it calls the shared
+   `app-household.yml`), with the package and the build inputs its own had (Talk: `extra-apt: cmake libclang-dev`,
+   `rust-env: GGML_NATIVE=OFF`, `--link-libcxx-shared` in `build-lib`, its own `build-apk` leaving `household.apk`).
+   `tools/screens-household.mjs` stays the app's.
+10. **Rust.** Copy `rust-toolchain.toml` to the repo's top (the shared workflows install the version it names; without
+    it they use the newest stable).
 
 ## The rules behind it
 

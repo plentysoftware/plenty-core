@@ -33,19 +33,38 @@ use crate::words::{fill, word};
 
 pub use plenty_sync::join_runner::Joined;
 
-/// The Getting page's line while a new phone's things come down (Plenty Core 0.34.6; from `SyncApp::progress`), so a
-/// long first sync visibly moves: "Getting your things from Home… 1,240 brought in so far". The server gives no
-/// total yet, so it says how many, not how many of how many.
-pub fn getting_count(house: &str, brought_in: usize) -> String {
-    let digits = brought_in.to_string();
-    let mut grouped = String::new();
+/// A count with its thousands marked ("1,240").
+fn grouped(n: usize) -> String {
+    let digits = n.to_string();
+    let mut out = String::new();
     for (i, c) in digits.chars().enumerate() {
         if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            grouped.push(',');
+            out.push(',');
         }
-        grouped.push(c);
+        out.push(c);
     }
-    fill("plenty_core_join_getting_count", &[house, &grouped])
+    out
+}
+
+/// The Getting page's line while a new phone's things come down (Plenty Core 0.34.6; from `SyncApp::progress`), so a
+/// long first sync visibly moves: "Getting your things from Home… 1,240 brought in so far", for a server that gives
+/// no total ([`getting_of`] when it does).
+pub fn getting_count(house: &str, brought_in: usize) -> String {
+    let n = grouped(brought_in);
+    fill("plenty_core_join_getting_count", &[house, &n])
+}
+
+/// The Getting page's line with how many there are in all (Plenty Core 0.34.7; from `SyncApp::progress_of`, once
+/// Plenty Connect 0.35.5 counts them): "Getting your things from Home… 1,240 of 5,120 brought in". Without a total
+/// it's [`getting_count`]'s "1,240 brought in so far".
+pub fn getting_of(house: &str, brought_in: usize, of: Option<usize>) -> String {
+    match of {
+        Some(all) => {
+            let (n, m) = (grouped(brought_in), grouped(all.max(brought_in)));
+            fill("plenty_core_join_getting_of", &[house, &n, &m])
+        }
+        None => getting_count(house, brought_in),
+    }
 }
 
 /// The Settings row (Plenty Connect, when not joined or when it must join again) that opens the flow:
@@ -708,9 +727,10 @@ pub trait Host {
 /// Makes `join_open(&window, host)` (opens Join Plenty Connect; on a joined app, its Plenty Connect page),
 /// `join_back(&window)` (the phone's Back while it's open) and `join_close(&window)` for the app's window, over the
 /// `PlentyJoin` global and the `JoinStart` piece (Plenty Core 0.33.0; the runner, 0.34.0). The app's `.slint`
-/// exports `PlentyJoin` and puts `if PlentyJoin.open: JoinStart {}` over its screens; its Back adds one while
-/// `PlentyJoin.open` and calls `PlentyJoin.tapped("back")`. The page closes only when the runner has answered and
-/// Got it is tapped, or when the person chooses not to join now.
+/// exports `PlentyJoin` (`PlentyWindow` draws `JoinStart` over everything while it's open, with the app's
+/// screens hidden, from Plenty Core 0.34.7); its Back adds one while `PlentyJoin.open` and calls
+/// `PlentyJoin.tapped("back")`. The page closes only when the runner has answered and Got it is tapped, or when the
+/// person chooses not to join now.
 ///
 /// ```ignore
 /// slint::include_modules!();
@@ -1178,6 +1198,20 @@ mod tests {
         );
         assert!(getting_count("Home", 7).ends_with("… 7 brought in so far"));
         assert!(getting_count("Home", 1_234_567).contains("1,234,567"));
+    }
+
+    #[test]
+    fn the_getting_line_says_how_many_of_how_many_once_the_server_counts() {
+        assert_eq!(
+            getting_of("Home", 1240, Some(5120)),
+            "Getting your things from Home… 1,240 of 5,120 brought in"
+        );
+        // an older server gives no total
+        let old = getting_of("Home", 1240, None);
+        assert_eq!(old, getting_count("Home", 1240));
+        // never fewer in all than have come
+        let few = getting_of("Home", 900, Some(800));
+        assert!(few.ends_with("900 of 900 brought in"), "{few}");
     }
 
     #[test]

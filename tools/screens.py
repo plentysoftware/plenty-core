@@ -99,6 +99,7 @@ import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import screens_selftest  # noqa: E402  (tools/screens_selftest.py, beside this file, even under python3 -I)
+import layout_rules  # noqa: E402  (tools/layout_rules.py: the layout dump's rules, Plenty Core 0.34.7)
 
 TARGET, OUT = sys.argv[1], sys.argv[2]
 ADB = os.environ.get("ADB", "adb")
@@ -523,6 +524,78 @@ def android_picker(root):
                for n in nodes(root))
 
 
+def picker_ok(root):
+    """The OK button of Android's own picker (android:id/button1), or None."""
+    return next((n for n in root.iter("node") if (n.get("resource-id") or "") == "android:id/button1"), None)
+
+
+# what the sample says once a date and time are picked (system::pick_date): there the answer must show
+PICKED = re.compile(r"Picked \d{4}-\d\d-\d\d")
+
+
+def answer_picker(page):
+    """Android's picker open over `page` (the look before the tap that opened it): OK pressed on it, and on each
+    picker that comes after it (a date, then its time; three at most), as a person would. The answer must reach the
+    app: the app still running, no UnsatisfiedLinkError (a shell class with a native answer that didn't load the
+    Rust library first, Plenty Core guide §12), and no picker left open. In the sample the answer must also show
+    ("Picked 2026-12-25 at 09:30"); in an app, new words or none are both fine (a date already the one shown).
+    Returns the problem's words, or None; a note says what happened."""
+    # the log from now on only (never cleared: that would lose an earlier crash the workflow prints at the end)
+    since = shell("date '+%m-%d %H:%M:%S.000'").strip()
+    kinds = []
+    seen = set()
+    for _ in range(3):
+        look = dump()
+        if not android_picker(look):
+            break
+        ok = picker_ok(look)
+        if ok is None:
+            return "Android's picker has no OK button to press"
+        kinds.append("time" if any((n.get("class") or "") == "android.widget.TimePicker"
+                                   for n in look.iter("node")) else "date")
+        first_look[0] = None
+        tap(ok)
+        if not alive():
+            return f"the app closed when OK was pressed on Android's {kinds[-1]} picker"
+        # the app's words in every look from here (a message can go by itself before the last look), and the next
+        # picker (the time after the date), which comes once the app's Rust has had the answer: a moment for it
+        for look in (first_look[0], dump()):
+            if look is not None and not android_picker(look):
+                seen |= {label(m) for m in nodes(look) if label(m)}
+        for _ in range(6):
+            look = dump()
+            if android_picker(look) or not alive():
+                break
+            seen |= {label(m) for m in nodes(look) if label(m)}
+            time.sleep(0.5)
+    else:
+        if android_picker(dump()):
+            return f"Android's picker was still open after OK was pressed {len(kinds)} times"
+    log = shell(f"logcat -d -b main,crash -t '{since}' | grep -E 'UnsatisfiedLinkError|No implementation found for' "
+                f"| tail -3") if since else ""
+    if log.strip():
+        return (f"OK on Android's {' and '.join(kinds)} picker didn't reach the app's Rust: "
+                f"{log.strip().splitlines()[-1][-200:]}")
+    if not alive():
+        return f"the app closed after Android's {' and '.join(kinds)} picker"
+    new = sorted(seen - {label(m) for m in nodes(page) if label(m)})
+    note(f"OK pressed on Android's {' and '.join(kinds) or 'picker'}"
+         f"{': the app then said ' + ', '.join(repr(w) for w in new[:3]) if new else ''}")
+    if PKG.startswith("org.plentysoftware.sample") and not any(PICKED.search(w) for w in new):
+        return (f"OK on Android's {' and '.join(kinds)} picker, and the sample never said what was picked "
+                f"(\"Picked …\")")
+    return None
+
+
+def panel_alone(page, after):
+    """A panel of Plenty Core's over the page, with the page itself out of Android's tree (Plenty Core 0.34.7: the
+    menu and the dialog drawn by PlentyWindow): dialog words the page didn't have, and none of the page's own
+    buttons left."""
+    had = set(dict(tappables(page))) - {"Back"}
+    has = set(dict(tappables(after))) - {"Back"}
+    return bool(has - had) and bool((has - had) & DIALOG_BUTTONS) and not has & had
+
+
 def shape(name):
     """A row's words with its numbers taken out ("Speed 1.25×. Tap to change." and "Speed 2×. Tap to change." are one
     button that counts up)."""
@@ -676,6 +749,26 @@ def shot(name):
         size = picture_size(png)
     if "sideways" in current[0].split("+") and size and size[0] < size[1]:
         problem(f"{current[0]}: pictures are upright ({size[0]} × {size[1]}), not sideways")
+    layout_check(name)
+
+
+# the layout dump (Plenty Core 0.34.7, plan D.8): each pictured look's drawn sizes, for layout.txt beside report.md
+layout_lines = []
+layout_seen = set()
+
+
+def layout_check(name):
+    """The layout rules (tools/layout_rules.py) on the look just pictured: a bar button's words cut short, or running
+    over the next button (Android's bounds alone never showed it: Talk's Select all on the Pixel 3a). The look is
+    kept for the walk's next one, so this costs no extra look when the walk was about to look anyway."""
+    root = kept_look[0] if kept_look[0] is not None else fresh_dump()
+    kept_look[0] = root
+    for line in layout_rules.dump(root, PKG):
+        layout_lines.append(f"{current[0]}: {name}: {line}")
+    for rule in layout_rules.problems(root, PKG):
+        if (current[0], rule) not in layout_seen:
+            layout_seen.add((current[0], rule))
+            problem(f"{current[0]}: {name}: {rule}")
 
 
 def problem_picture():
@@ -713,6 +806,8 @@ def write_report():
         fh.write(f"# Screens check: {PKG}\n\n")
         fh.write("## Problems\n\n" + ("\n".join(f"- {p}" for p in problems) or "None.") + "\n")
         fh.write("\n".join(report) + "\n")
+    with open(os.path.join(OUT, "layout.txt"), "w") as fh:
+        fh.write("".join(f"{ln}\n" for ln in layout_lines))
 
 
 def problem(text):
@@ -1397,20 +1492,31 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                 scrolls = deferred = 0
             continue
         if android_picker(after):
-            # Android's own date or time picker (the sample's Pick a date, Calendar's): pictured, then closed without
-            # choosing; its days aren't the app's rows (each was tapped as one, twice, Screens 50882107316)
+            # Android's own date or time picker (the sample's Pick a date, Calendar's): pictured, then OK pressed on it
+            # and on the one after it (a date, then its time), and what was picked must reach the app (Plenty Core
+            # 0.34.7: Talk's Pick a date and time did nothing on the Pixel 3a, UnsatisfiedLinkError, 25 Dec 2026). Its
+            # days aren't the app's rows (each was tapped as one, twice, Screens 50882107316)
             shot(f"{mode}: {' › '.join(path + [name])} (Android's own picker)")
-            note(f"{name}: opened Android's own picker, then closed it")
-            for _ in range(2):
-                back()
-                time.sleep(1)
-                if not android_picker(dump()):
-                    break
+            fault = answer_picker(root)
+            where = f"{mode}: {' › '.join(path + [name])}"
+            if fault is not None:
+                problem(f"{where}: {fault}")
+            if not alive():
+                if not lost("the app closed after Android's picker"):
+                    return
+            elif android_picker(dump()):
+                for _ in range(2):
+                    back()
+                    time.sleep(1)
+                    if not android_picker(dump()):
+                        break
             scrolls = deferred = 0
             continue
         now = title(after)
-        # the same page, changed, though its first words changed (alike)
-        same_page = now == page or alike(root, after)
+        # the same page, changed, though its first words changed (alike), or a panel over it: since Plenty Core 0.34.7
+        # the page under Core's menu and dialog is out of Android's tree (the Standard §6.7b point 12), so the look
+        # holds only the panel, with its dialog words and none of the page's rows
+        same_page = now == page or alike(root, after) or panel_alone(root, after)
         fresh = set(dict(tappables(after))) - set(dict(tappables(root)))
         if same_page:
             brought_up |= fresh

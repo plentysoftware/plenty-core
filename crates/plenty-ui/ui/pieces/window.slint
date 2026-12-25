@@ -3,6 +3,7 @@
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
 import { PlentyTheme, PlentySearchFocus, PlentyMenuHost, PlentyAskHost, PlentyChooseHost, PlentyBack } from "theme.slint";
 import { ChooseScreen } from "choose.slint";
+import { PlentyJoin, JoinStart } from "join.slint";
 import { Menu } from "menus.slint";
 import { Dialog } from "feedback.slint";
 import { TextBox } from "forms.slint";
@@ -82,6 +83,9 @@ export component PlentyWindow inherits Window {
     changed choose-open => { keys.focus(); }
     property <bool> choose-kind: PlentyChooseHost.kind-open;
     changed choose-kind => { keys.focus(); }
+    // Join Plenty Connect opening or closing (drawn by the window from Plenty Core 0.34.7): the same
+    property <bool> join-open: PlentyJoin.open;
+    changed join-open => { keys.focus(); }
     keys := FocusScope {
         key-pressed(event) => {
             // Back first closes the dialog Rust opened, then the menu (both over everything, outside the app's depth)
@@ -129,41 +133,82 @@ export component PlentyWindow inherits Window {
                         PlentySearchFocus.on = false;
                     }
                 }
-                // the app's screens, hidden while Choose what to export or import covers them: hidden, they're out of
-                // Android's accessibility tree too, so a screen reader and the screens walk read only the page on top
-                // (Talk's walk read Your data's title and rows under it and tapped them, Screens 51616309650)
+                // the app's screens, hidden while Choose what to export or import or Join Plenty Connect covers them:
+                // hidden, they're out of Android's accessibility tree too, so a screen reader and the screens walk read
+                // only the page on top (Talk's walk read Your data's title and rows under it and tapped them, Screens
+                // 51616309650). Under the menu or Rust's dialog the page still shows, dimmed, on purpose, so it can't be
+                // hidden: it leaves the accessibility tree by its accessible-id instead ("plenty-covered", which Plenty
+                // Core's AccessKit for Android leaves out with all that's inside it; "plenty-screens" is passed through
+                // as if it weren't there; vendor/accesskit_android-0.9.1, the Standard §6.7b point 12). Slint takes an
+                // accessible-id only beside a role: the group's own node is passed through on Android all the same
                 Rectangle {
                     x: 0px;
                     y: 0px;
                     width: parent.width;
                     height: parent.height;
-                    visible: !PlentyChooseHost.open;
+                    visible: !PlentyChooseHost.open && !PlentyJoin.open;
+                    accessible-role: groupbox;
+                    accessible-id: PlentyMenuHost.open || PlentyAskHost.open ? "plenty-covered" : "plenty-screens";
                     @children
                 }
                 // Choose what to export or import (Plenty Core 0.34.6), over every screen, under the menu and dialog
-                if PlentyChooseHost.open: ChooseScreen {
+                if PlentyChooseHost.open: Rectangle {
                     x: 0px;
                     y: 0px;
                     width: parent.width;
                     height: parent.height;
+                    accessible-role: groupbox;
+                    accessible-id: PlentyMenuHost.open || PlentyAskHost.open ? "plenty-covered" : "plenty-screens";
+                    ChooseScreen {
+                        x: 0px;
+                        y: 0px;
+                        width: parent.width;
+                        height: parent.height;
+                    }
                 }
-                // the menu Rust or a top bar's ⋮ opened (plan 2.1), over every screen
-                if PlentyMenuHost.open: Menu {
+                // Join Plenty Connect (Plenty Core 0.34.7; before, each app drew `if PlentyJoin.open: JoinStart {}` over
+                // its own screens, which stayed in the accessibility tree under it), over every screen, under the menu
+                // and dialog
+                if PlentyJoin.open && !PlentyChooseHost.open: Rectangle {
                     x: 0px;
                     y: 0px;
                     width: parent.width;
                     height: parent.height;
-                    place: PlentyMenuHost.place;
-                    title: PlentyMenuHost.title;
-                    items: PlentyMenuHost.items;
-                    groups: PlentyMenuHost.groups;
-                    icons: PlentyMenuHost.icons;
-                    pick: PlentyMenuHost.pick;
-                    anchor-x: PlentyMenuHost.anchor-x;
-                    anchor-y: PlentyMenuHost.anchor-y;
-                    cancel-label: PlentyMenuHost.cancel-label;
-                    picked(i) => { PlentyMenuHost.close-with(i); }
-                    cancelled => { PlentyMenuHost.close-with(-1); }
+                    accessible-role: groupbox;
+                    accessible-id: PlentyMenuHost.open || PlentyAskHost.open ? "plenty-covered" : "plenty-screens";
+                    JoinStart {
+                        x: 0px;
+                        y: 0px;
+                        width: parent.width;
+                        height: parent.height;
+                    }
+                }
+                // the menu Rust or a top bar's ⋮ opened (plan 2.1), over every screen; out of the accessibility tree
+                // while Rust's dialog is over it
+                if PlentyMenuHost.open: Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: parent.height;
+                    accessible-role: groupbox;
+                    accessible-id: PlentyAskHost.open ? "plenty-covered" : "plenty-screens";
+                    Menu {
+                        x: 0px;
+                        y: 0px;
+                        width: parent.width;
+                        height: parent.height;
+                        place: PlentyMenuHost.place;
+                        title: PlentyMenuHost.title;
+                        items: PlentyMenuHost.items;
+                        groups: PlentyMenuHost.groups;
+                        icons: PlentyMenuHost.icons;
+                        pick: PlentyMenuHost.pick;
+                        anchor-x: PlentyMenuHost.anchor-x;
+                        anchor-y: PlentyMenuHost.anchor-y;
+                        cancel-label: PlentyMenuHost.cancel-label;
+                        picked(i) => { PlentyMenuHost.close-with(i); }
+                        cancelled => { PlentyMenuHost.close-with(-1); }
+                    }
                 }
                 // the dialog Rust opened (Plenty Core 0.34.3), over every screen and menu
                 if PlentyAskHost.open: Dialog {

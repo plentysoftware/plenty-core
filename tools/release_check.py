@@ -4,7 +4,8 @@
   python3 tools/release_check.py
 
 In .github/workflows/app-release.yml:
-- `build` has no secrets and only reads the repo;
+- `build` has no secrets and only reads the repo, and stops a release whose note names another version (its step
+  "The release note names this version", run before anything is built: Plenty Core 0.34.7);
 - `sign` needs build, runs in the plenty-release environment with no permissions, uses no action but
   actions/download-artifact and actions/upload-artifact (no cache, no setup), hands apksigner its passwords through
   the environment (never `pass:` on a command line) and checks the Plenty Apps key's fingerprint;
@@ -65,6 +66,17 @@ def check_release(text):
         wrong.append("build: its permissions must be contents: read, and nothing more")
     if "secrets." in build:
         wrong.append("build: holds a secret (it runs the app's own build and other people's actions)")
+    note = re.search(r"^      - name: The release note names this version\n(.*?)(?=^      - |\Z)", build, re.M | re.S)
+    if not note:
+        wrong.append("build: no step \"The release note names this version\" (a release must not go out with an old note)")
+    else:
+        step = note.group(1)
+        if "steps.version.outputs.publish == 'true'" not in step:
+            wrong.append("build: the release note's step must run for every release that publishes")
+        if ".github/release-note.md" not in step or "exit 1" not in step:
+            wrong.append("build: the release note's step must read .github/release-note.md and stop (exit 1)")
+        if build.index("The release note names this version") > build.find("tools/slint.sh"):
+            wrong.append("build: the release note's step must come before the build")
     if not re.search(r"^    needs: build\s*$", sign, re.M):
         wrong.append("sign: must need build")
     if not re.search(r"^    permissions: \{\}\s*$", sign, re.M):

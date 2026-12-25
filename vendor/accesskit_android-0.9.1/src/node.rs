@@ -367,6 +367,20 @@ impl NodeWrapper<'_> {
         )
         .unwrap();
 
+        // Plenty Software (Plenty Core 0.34.7): a piece's drawn size ("plenty-text:<needed>:<given>:<align>", in the
+        // screen's pixels) as its view id, for the screens walk's layout rules (Android's bounds alone didn't show
+        // words running past their button)
+        if let Some(id) = self.0.author_id().filter(|id| id.starts_with("plenty-text:")) {
+            let id = env.new_string(id).unwrap();
+            env.call_method(
+                node_info,
+                "setViewIdResourceName",
+                "(Ljava/lang/String;)V",
+                &[(&id).into()],
+            )
+            .unwrap();
+        }
+
         let can_focus = self.is_focusable() && !self.0.is_focused();
         // Without a click action, TalkBack handles a double-tap on a range
         // control by tapping its center which can be useful to quickly

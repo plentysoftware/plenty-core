@@ -2394,8 +2394,8 @@ export component SampleWindow inherits PlentyWindow {
         main => { root.c4-menu = 0; root.c4-said = "Deleted (not really)"; }
         cancel => { root.c4-menu = 0; root.c4-said = "Kept"; }
     }
-    // Join Plenty Connect, the one join flow (Plenty Core 0.33.0): over everything while it's open
-    if PlentyJoin.open: JoinStart { }
+    // Join Plenty Connect, the one join flow (Plenty Core 0.33.0), is drawn by PlentyWindow over everything while it's
+    // open (Plenty Core 0.34.7), with these screens hidden under it
     // Plenty Calendar's pieces, never shown: only so Check compiles them
     in property <bool> calendar-pieces;
     if root.calendar-pieces: VerticalLayout {

@@ -2,6 +2,128 @@
 
 Every Plenty Core release, newest first, with what changed and the code changes an app makes when it moves past that release; an app on an older Core reads every section above its own version.
 
+## 0.34.7 (December 2026)
+
+Checks and shared pieces from Talk and Plenty Connect's round: the layout dump, the date and time pickers walked to OK,
+pages under a menu or dialog out of the accessibility tree, "N of M" and deletes from Plenty Connect only, a "remind me
+every N" piece, the shared Restore and Household checks, the release note's check, and one exact Rust. One change in
+each app's `.slint` (below).
+
+- **The layout dump** (plan D.8; the Carry list's row 19): Android's bounds are a piece's box, not what's drawn (Talk's
+  Select all was given 48 px and its words ran over the next icon; the box looked right). `BarAction` now gives its
+  drawn size as its accessible id, `plenty-text:<needed>:<given>:<align>` in the screen's pixels, and Plenty Core's
+  AccessKit for Android passes it on as the view id (`resource-id`). `tools/layout_rules.py` (unit tests:
+  `tools/test_layout_rules.py`, in Check) reads it, and the screens walk applies it to every look it pictures: words
+  cut short (they need more than they're given), and words running over another piece (the next icon, the count), each
+  a problem. Each pictured look's drawn sizes go in `layout.txt` beside `report.md`.
+- **Android's date and time pickers walked to OK** (the Carry list's row 28): where a row opens Android's own picker,
+  the walk presses OK on it and on the one after it (a date, then its time), as a person would. The app must still be
+  running, the log must have no `UnsatisfiedLinkError` (a shell class with a native answer that didn't load the Rust
+  library first: Talk's Pick a date and time did nothing on the Pixel 3a), and no picker may be left open. In the
+  sample the answer must also show ("Picked 2026-12-25 at 09:30", Settings › Sample checks › Pick a date). It closed
+  the picker without choosing before.
+- **The page under the menu or Rust's dialog is out of the accessibility tree** (the Standard §6.7b point 12; the
+  Carry list's row 21): the page stays drawn, dimmed, on purpose, so it can't be hidden; `PlentyWindow` gives the
+  app's screens, the choose page, the join page and the menu an accessible id, `plenty-covered` while something is
+  over them, and Plenty Core's AccessKit for Android leaves a covered part out with everything inside it
+  (`vendor/accesskit_android-0.9.1/src/filters.rs`; `plenty-screens`, the id when nothing is over them, is left out
+  itself with its insides kept, so the tree is as before). TalkBack and the screens walk read only what's on top. The
+  walk takes a look that holds only a panel with a dialog's words for a panel over the same page, as before.
+- **Join Plenty Connect is drawn by `PlentyWindow`**, over everything while it's open, with the app's screens hidden
+  under it (as the choose page is): before, each app drew `if PlentyJoin.open: JoinStart {}` over its own screens,
+  which stayed in the accessibility tree. An app's own copy is hidden with its screens, so it does no harm, but it
+  goes (below).
+- **"N of M" and deletes from Plenty Connect only** (Plenty Connect 0.35.5's `sync-totals` and `delete-kept`; the
+  Carry list's rows 4 and 4a): every pull, and the restore's fetch, asks with `totals=1` and `kept=1`; an older server
+  ignores both.
+  - The server's `total` gives the whole pull's size (M = what came so far + `total`; `engine::page_path`,
+    `engine::page_total`, `engine::whole`, `Engine::so_far`). The round tells the app through
+    `SyncApp::progress_of(n, of)` (default: `progress(n)`), and `join_start::getting_of(house, n, of)` says "Getting
+    your things from Home… 1,240 of 5,120 brought in", or "1,240 brought in so far" from an older server.
+  - A delete made on the web page "From Plenty Connect only" comes down as `gone: "kept"`: the phone keeps its copy as
+    it is, never takes the delete's rev, and never sends it again (`plenty_sync::kept_here`: `ids`, `has`,
+    `is_kept_delete`). A send the server answers with `dropped: true` goes on the same list. A thing put back on the
+    server comes down as an ordinary change, goes off the list, and syncs as before.
+  - `Engine` keeps its counts in `Cell`s, so it can be sent to another thread but not shared between threads (no
+    Core use shares one; build one per round, as the round does).
+- **"Remind me every N, restarting on activity"** (`plenty_shell::nudge`, from Talk 0.24.7's "It's been a while"; the
+  Carry list's row 24): `Every` (every so many days or months, by an id that travels: `d7`, `d14`, `m1`, `m3`, or a
+  custom `d10`; `name()` for the usual four, `count()`) and `Nudge` (`due(last_touch, hour, offset)`: one period after
+  the newest of when it was set, the last activity and the last reminder, at the app's hour on that day, never before
+  a Later; `is_due` is checked again as the reminder shows; `reminded` restarts the clock; `later`), with
+  `last_touches`, `moment` and `parts`. For Contacts, To Do, Plants (watering) and Health.
+- **One kind of reminder no longer wipes another** (the Carry list's row 23): `remind::Plan::with_kind(prefix,
+  reminders)` and, on Android, `remind::plan_kind(phone, prefix, reminders)` replace only the reminders whose id
+  starts with `prefix` (Talk's `checkin:` beside its scheduled texts) and keep every other kind's. `remind::plan` still
+  replaces the whole plan.
+- **The fresh-install restore check for every synced app** (`.github/workflows/app-restore.yml`,
+  `tools/restore_check.py`, from Plenty Talk 0.24.6; the Carry list's rows 27 and 30):
+  - the app's seed script (`tools/restore-seed.mjs`) puts another phone's made-up records on a test household on
+    plenty-connect's Node server;
+  - the app, installed fresh with no roles or permissions, joins with the link, says what's waiting on the joined
+    screen and on Settings › Plenty Connect, and writes nothing;
+  - once given its roles and permissions, it has everything in Android's stores once within one round, with its pins
+    and stars, and still once after another round;
+  - first open asks for each role in turn;
+  - the app's `tools/restore.json` says what to look for: roles, permissions, the waiting words, each store's
+    `content` URI, how a record is matched, its flags, and first open. The template's is Talk's, and
+    `tools/test_restore_check.py` tests the matching in Check;
+  - the report goes to ci-results as `restore` (`ci-result.sh --tidy` now keeps those folders), the pictures to the
+    run's downloads.
+- **The shared Household check** (`.github/workflows/app-household.yml`, plan D.11's first part): the template's
+  Household (the app joined to a test household and walked, then uninstalled, installed again, joined again with a
+  new code for the same person, `tools/household-code-again.mjs`, and walked again), as one shared workflow with the
+  Rust cache and sccache, the report through `ci-result.sh`, the pictures in the run's downloads. The template's
+  `household.yml` calls it, with `tools/screens-household.mjs`. **Held for a later Core:** the Rust Plenty Connect app
+  installed and joined first (the app joining through "Use Plenty Connect?"), and the stale-app leg (a removed app
+  that still thinks it's joined hears "removed" and asks to join again), which needs plenty-connect's Rust test
+  server (`rejoin-signed`; the Node server answers before the signature). Neither can run in Core's own CI (the
+  sample isn't in the family list), so they're made with the first family app that runs them.
+- **A release stops if its note names another version** (the Carry list's row 31): `app-release.yml`'s build starts
+  with "The release note names this version". It fails before anything is built when `.github/release-note.md` is
+  there and doesn't name the version being published (Talk 0.24.5 went out with 0.24.2's note).
+  `tools/release_check.py` keeps the step in place.
+- **One exact Rust** (`rust-toolchain.toml`: 1.101.0, the version 0.34.6's green round used): a new stable's lints can
+  no longer fail clippy in the middle of a round (they did on 0f6b647). Core's own workflows install the version it
+  names (`rustup toolchain install` with no name), and the shared ones do too when the app has a `rust-toolchain.toml`
+  (the newest stable when it doesn't). Raised on purpose, in a round of its own. The template has the same file.
+
+**What each app must do** (moving to 0.34.7):
+- **The join page, in the main `.slint`:** take out `if PlentyJoin.open: JoinStart { }` (PlentyWindow draws it now;
+  left in, it's a second, hidden copy). Keep exporting `PlentyJoin`, keep `(PlentyJoin.open ? 1 : 0)` in `depth` and
+  `PlentyJoin.tapped("back")` in the window's Back. `JoinStart` may go from the import line.
+- **Nothing else is needed to compile.** The menu and the dialog leave the tree by themselves (Core's AccessKit, through
+  the app's `[patch.crates-io]` line for `vendor/accesskit_android-0.9.1`, which every app already has).
+- **`rust-toolchain.toml`:** copy the template's to the repo's top (1.101.0), and fix whatever clippy 1.101 says in the
+  same round.
+- **Every synced app:** "N of M" on the Getting page (an app with `SyncApp::progress` adds `progress_of(n, of)` and
+  calls `join_start::getting_of(house, n, of)` in place of `getting_count`); deletes from Plenty Connect only need
+  nothing (the round keeps the copy).
+- **Every synced app's Restore:** copy `templates/app/.github/workflows/restore.yml` (pinned to the app's plenty-core
+  commit, with its debug package and work branches), write `tools/restore-seed.mjs` (it prints the join link and
+  writes `{"<list>": [{"id", "data"}]}` to `PLENTY_RESTORE_SENT`) and `tools/restore.json`, and have Restore green on
+  a release's commit. An app with whisper.cpp also passes `extra-apt: cmake libclang-dev`, `rust-env: GGML_NATIVE=OFF`
+  and a `build-lib` with `--link-libcxx-shared`.
+- **Every app's Household:** replace its own `household.yml` with the template's (the shared `app-household.yml`),
+  passing its package and the build inputs its own had; `tools/screens-household.mjs` stays.
+- **Every app that releases:** each release commit writes a new `.github/release-note.md` naming the version
+  ("Plenty Notes 0.23.1: …"), or the release stops.
+- **Plenty Talk:**
+  - Restore: its own `restore.yml` becomes a call to `app-restore.yml` with `package: org.plentysoftware.talk.debug`,
+    `before: bash tools/screens_seed.sh "$PKG"`, `extra-apt: cmake libclang-dev`, `rust-env: GGML_NATIVE=OFF`,
+    `build-lib: cd crates/app && cargo ndk --platform 26 -t x86_64 --link-libcxx-shared -o jniLibs build --release
+    --locked` and a `build-apk` that copies `android/app/build/outputs/apk/talk/debug/*x86_64*.apk` to `restore.apk`;
+    `templates/app/tools/restore.json` becomes its `tools/restore.json`; its own `tools/restore_check.py` goes (keep
+    `restore-seed.mjs`). Its own release-note step goes once its `release.yml` uses the shared one.
+  - It's been a while (0.24.7): `checkin::Every` becomes `plenty_shell::nudge::Every` (its words `talk_checkin_<name>`,
+    or `talk_checkin_every_days` / `_months` with `count()`; `Every::CHOICES` is the four usual ones, the custom choice
+    stays Talk's); `CheckIn::due` and `is_due` call a `Nudge { every, since, snooze }` with hour 10; `reminded` and
+    `later` use `Nudge::reminded` and `Nudge::later(now, DAY)`; check-ins are set with `remind::plan_kind(phone,
+    checkin::REMINDER, …)` and scheduled texts with their own prefix, in place of one shared `remind::plan` (Talk's own
+    fix for row 23 can then go).
+- **Plenty Connect's app:** the join page as above; its own full-page overlays (if any are drawn over its screens) hide
+  what's under them the same way (the Standard §6.7b point 12).
+
 ## 0.34.6 (December 2026)
 
 Choose exactly what to export or import, choosing several things in a list, deletes that stay on the phone, and a new phone's things brought down once. For Declan's move to a new phone (24 Dec 2026). One small change for Plenty Connect (below).

@@ -14,13 +14,17 @@ jobs:
           workspaces: |
             . -> target
             samples/plenty-sample -> target
-      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - run: rustup toolchain install --profile minimal --component rustfmt,clippy
       # the screens check's shard joiner and coverage guard (tools/screens-merge.py), on made-up shards
       - run: python3 tools/test_screens_merge.py
       # the app template's lint (tools/app-lint.py: no app's own Settings icon), on made-up app folders
       - run: python3 tools/test_app_lint.py
       # the shared Build's permission and backup check (tools/apk_check.py), on made-up aapt2 output
       - run: python3 tools/test_apk_check.py
+      # the shared Restore's check (tools/restore_check.py): rows read, records matched and counted, flags, the spec, on made-up content query output
+      - run: python3 tools/test_restore_check.py
+      # the layout dump's rules (tools/layout_rules.py, Plenty Core 0.34.7): words cut short or running over, on made-up looks
+      - run: python3 tools/test_layout_rules.py
       # Gradle tried again only on a failed download, never on a real fault (tools/gradle-retry.sh)
       - run: bash tools/test_gradle_retry.sh
       # the ci-results report's tidy (tools/ci-result.sh --tidy --dry-run), on a made-up ci-results tree
@@ -67,7 +71,7 @@ jobs:
           # whisper.cpp is built for any x86-64 runner (GGML_NATIVE off below): a cached build made with one runner's
           # own CPU instructions stopped another runner with SIGILL (gallery-core, 16 Dec)
           key: native-portable
-      - run: rustup toolchain install stable --profile minimal --component clippy
+      - run: rustup toolchain install --profile minimal --component clippy
       - name: CMake and clang for whisper.cpp
         run: sudo apt-get install -y -q cmake libclang-dev > /dev/null
       - name: FUTO's English-39 (pinned by SHA-256) and the JFK sample
@@ -217,6 +221,9 @@ jobs:
       - name: Slint from its one pinned source (the sample's crates)
         if: ${{ !cancelled() }}
         run: tools/slint.sh
+      # the Rust rust-toolchain.toml names (Plenty Core 0.34.7: one exact version), for cargo deny's cargo metadata
+      - run: rustup toolchain install --profile minimal
+        if: ${{ !cancelled() }}
       - name: cargo deny on the workspace and the sample, and on a lock it must refuse (tools/deny.sh)
         if: ${{ !cancelled() }}
         run: bash tools/deny.sh

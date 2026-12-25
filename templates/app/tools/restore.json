@@ -1,0 +1,36 @@
+{
+  "about": "The fresh-install restore check's spec (Plenty Core 0.34.7, tools/restore_check.py), here Plenty Talk's: what its tools/restore-seed.mjs sends from Alex's other phone, where each lands in Android's stores, and the two roles first open must ask in turn",
+  "roles": ["android.app.role.DIALER", "android.app.role.SMS"],
+  "permissions": ["READ_CONTACTS", "WRITE_CONTACTS", "READ_CALL_LOG", "WRITE_CALL_LOG", "READ_SMS", "RECEIVE_SMS",
+                  "SEND_SMS", "READ_PHONE_STATE", "CALL_PHONE", "POST_NOTIFICATIONS"],
+  "waiting": {"words": ["from Plenty Connect", "waiting"], "counts": ["call", "text"]},
+  "round_seconds": 180,
+  "stores": [
+    {
+      "name": "contacts",
+      "sent": "contacts",
+      "uri": "content://com.android.contacts/contacts",
+      "projection": "display_name:starred",
+      "match": [{"column": "display_name", "field": "name.display", "how": "equal"}],
+      "flags": [{"column": "starred", "field": "starred", "on": "1", "off": "0"}],
+      "empty_before": false
+    },
+    {
+      "name": "calls",
+      "sent": "calls",
+      "uri": "content://call_log/calls",
+      "projection": "number:date:duration:type",
+      "match": [{"column": "number", "field": "number", "how": "number"}, {"column": "date", "field": "start", "how": "time"}],
+      "empty_before": true
+    },
+    {
+      "name": "texts",
+      "sent": "messages",
+      "uri": "content://sms",
+      "projection": "address:body:type",
+      "match": [{"column": "body", "field": "body", "how": "equal"}],
+      "empty_before": true
+    }
+  ],
+  "first_open": {"start": "Start fresh", "step": "Make it my", "ask": "set as default"}
+}

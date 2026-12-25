@@ -551,6 +551,7 @@
     "plenty_core_join_looking": "Looking for Plenty Connect on this phone…",
     "plenty_core_join_getting": "Getting your things from %1$s…",
     "plenty_core_join_getting_count": "Getting your things from %1$s… %2$s brought in so far",
+    "plenty_core_join_getting_of": "Getting your things from %1$s… %2$s of %3$s brought in",
     "plenty_core_join_joining": "Joining %1$s…",
     "plenty_core_join_joining_any": "Joining your Plenty Connect server…",
     "plenty_core_join_got_title": "You're on %1$s",

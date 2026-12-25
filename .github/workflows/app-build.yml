@@ -84,7 +84,7 @@ jobs:
         env:
           EXTRA_APT: ${{ inputs.extra-apt }}
         run: |
-          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup toolchain install $(test -f rust-toolchain.toml || echo stable) --profile minimal --component clippy,rustfmt
           sudo apt-get update -q > /dev/null
           sudo apt-get install -y -q libfontconfig1-dev libxkbcommon-dev $EXTRA_APT > /dev/null
       - name: Slint from Plenty Core's one pinned source, with the private keyboard
@@ -140,7 +140,7 @@ jobs:
       - name: Rust for Android
         id: rust
         run: |
-          rustup toolchain install stable --profile minimal --component clippy
+          rustup toolchain install $(test -f rust-toolchain.toml || echo stable) --profile minimal --component clippy
           rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
           echo "ndk=$(basename "$ANDROID_NDK_LATEST_HOME")" >> "$GITHUB_OUTPUT"
       - name: Slint from Plenty Core's one pinned source, with the private keyboard

@@ -1,0 +1,29 @@
+name: Restore
+# The fresh-install restore check (Plenty Core's shared app-restore.yml, 0.34.7; the Carry to every app list, rows 27
+# and 30): another phone's records seeded on a test Plenty Connect household by tools/restore-seed.mjs; the app
+# installed fresh, joined with nothing given, says what's waiting and writes nothing; then given its roles and
+# permissions, has everything in once within one round with its flags kept, still once after another round; and first
+# open asks each role in turn. What to look for is the app's tools/restore.json (the template's is Plenty Talk's).
+# Pin it to the app's plenty-core commit; change the package (and the build inputs if the app needs more, as
+# whisper.cpp: extra-apt "cmake libclang-dev", rust-env "GGML_NATIVE=OFF", --link-libcxx-shared in build-lib).
+# Runs on every push to main and to a work branch: a new workflow can only be started by hand once it's on main, and a
+# release's commit must have it green first.
+on:
+  workflow_dispatch:
+  push:
+    # main and the app's work branches (Talk's: talk-*)
+    branches: [main, 'example-*']
+concurrency:
+  group: restore-${{ github.ref }}
+  cancel-in-progress: true
+# the report goes to the ci-results branch (a called job can't have more than its caller)
+permissions:
+  contents: write
+jobs:
+  restore:
+    uses: plentysoftware/plenty-core/.github/workflows/app-restore.yml@0000000000000000000000000000000000000000 # the app's plenty-core commit
+    with:
+      package: org.plentysoftware.example.debug
+      seed: tools/restore-seed.mjs
+      spec: tools/restore.json
+      before: bash tools/screens_seed.sh "$PKG"

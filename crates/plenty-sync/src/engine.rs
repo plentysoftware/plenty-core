@@ -2,6 +2,23 @@
 //! is sent (up to 1000 a send, on top of the server's rev, the last change winning), then everything new on the
 //! server is fetched a page at a time and applied. Refusals come back as [`RecordProblem`]s with plain words, and
 //! stay waiting to be sent.
+//!
+//! Every page is asked with `totals=1` and `kept=1` (Plenty Core 0.34.7, Plenty Connect 0.35.5; an older server
+//! ignores both): the server's `total` gives the whole pull's size for "N of M" ([`Engine::so_far`]), and a delete
+//! made from Plenty Connect only (`gone: "kept"`) is never applied: the phone keeps its copy and never sends it again
+//! ([`crate::kept_here`]).
+//!
+//! ```
+//! use plenty_sync::engine::{page_total, whole};
+//! use serde_json::json;
+//! // 300 already in this pull, and the server counts 1,000 from this page on: 1,300 in all
+//! let t = page_total(&json!({ "changes": [], "total": 1000 }));
+//! assert_eq!(whole(300, t), Some(1300));
+//! // an older server says no total: "N so far"
+//! assert_eq!(whole(300, page_total(&json!({ "changes": [] }))), None);
+//! ```
+
+use std::cell::Cell;
 
 use plenty_model::record::{Change, Record};
 use plenty_model::source::{Pending, SyncSource};
@@ -10,6 +27,7 @@ use serde_json::{json, Value};
 
 use crate::client::Client;
 use crate::error::SyncError;
+use crate::kept_here::Found;
 
 /// The most changes in one send (the server takes 1000).
 pub const BATCH: usize = 1000;
@@ -37,6 +55,33 @@ pub struct Report {
 pub struct Engine<'a> {
     client: &'a Client,
     source: &'a dyn SyncSource,
+    /// Changes had from the server so far, by this engine's pulls.
+    seen: Cell<usize>,
+    /// The whole of them, as the server last counted (`total`); None from an older server.
+    of: Cell<Option<usize>>,
+}
+
+/// The question for one page of a pull from `since` (Plenty Core 0.34.7: `totals=1` for "N of M", `kept=1` for
+/// deletes made from Plenty Connect only; an older server ignores both).
+pub fn page_path(collections: &[String], since: i64) -> String {
+    format!(
+        "/api/v1/sync?c={}&since={since}&limit={PAGE}&totals=1&kept=1",
+        collections.join(",")
+    )
+}
+
+/// How many changes this page and every page after it hold, as the server counted them (`total`, Plenty Connect
+/// 0.35.5's `sync-totals`); None from an older server.
+pub fn page_total(answer: &Value) -> Option<usize> {
+    answer
+        .get("total")
+        .and_then(Value::as_u64)
+        .and_then(|t| usize::try_from(t).ok())
+}
+
+/// The whole pull's size: `received` already in this pull and the server's `total` from this page on (M = N + T).
+pub fn whole(received: usize, total: Option<usize>) -> Option<usize> {
+    total.map(|t| received.saturating_add(t))
 }
 
 /// Where the engine keeps how far its pull got for these collections (`connect.pull.alarms`): a takeover puts the
@@ -50,7 +95,51 @@ pub fn pull_key(collections: &[String]) -> String {
 impl<'a> Engine<'a> {
     /// The engine for an app's `source`, talking through `client`.
     pub fn new(client: &'a Client, source: &'a dyn SyncSource) -> Engine<'a> {
-        Engine { client, source }
+        Engine {
+            client,
+            source,
+            seen: Cell::new(0),
+            of: Cell::new(None),
+        }
+    }
+
+    /// How many changes this engine's pulls have had from the server, and how many there are in all when the server
+    /// counts them (M, from its `total`; None from an older server), for "N of M" (Plenty Core 0.34.7).
+    pub fn so_far(&self) -> (usize, Option<usize>) {
+        (self.seen.get(), self.of.get())
+    }
+
+    /// One page's changes: a delete made from Plenty Connect only is kept here ([`crate::kept_here`]), every other
+    /// change goes to `apply`. Whether anything came.
+    fn take_page(
+        &self,
+        answer: &Value,
+        report: &mut Report,
+        apply: &mut dyn FnMut(&Record) -> Result<(), SyncError>,
+    ) -> Result<bool, SyncError> {
+        self.of.set(whole(self.seen.get(), page_total(answer)));
+        let mut found = Found::default();
+        let mut any = false;
+        for change in answer
+            .get("changes")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            // a record this version can't read is skipped, never a crash
+            let Ok(record) = serde_json::from_value::<Record>(change.clone()) else {
+                continue;
+            };
+            self.seen.set(self.seen.get().saturating_add(1));
+            any = true;
+            if found.note(&record) {
+                continue;
+            }
+            apply(&record)?;
+            report.received += 1;
+        }
+        found.save(self.client)?;
+        Ok(any)
     }
 
     /// Sends what's waiting, then fetches what's new. For tests and test programs only: an app syncs through
@@ -115,6 +204,9 @@ impl<'a> Engine<'a> {
         report: &mut Report,
     ) -> Result<(), SyncError> {
         let prefix = self.client.prefix().ok_or_else(SyncError::not_joined)?;
+        // deleted from Plenty Connect only: kept here, never sent again (Plenty Core 0.34.7)
+        let kept = crate::kept_here::all(self.client, collections);
+        let is_kept = |c: &str, id: &str| kept.get(c).is_some_and(|ids| ids.contains(id));
         for c in collections {
             let pending: Vec<Pending> = self
                 .source
@@ -122,6 +214,7 @@ impl<'a> Engine<'a> {
                 .map_err(SyncError::store)?
                 .into_iter()
                 .filter(|p| !self.source.stays_here(&p.change))
+                .filter(|p| !is_kept(c.as_str(), p.change.id.as_str()))
                 .collect();
             self.send_all(&pending, &prefix, report)?;
         }
@@ -172,6 +265,7 @@ impl<'a> Engine<'a> {
             return Ok(Vec::new());
         };
         let mut retry = Vec::new();
+        let mut dropped: Vec<(String, String)> = Vec::new();
         for (p, result) in batch.iter().zip(results.iter()) {
             let ch = &p.change;
             if result.get("ok").and_then(Value::as_bool) == Some(true) {
@@ -179,6 +273,10 @@ impl<'a> Engine<'a> {
                 self.source
                     .sent(&ch.c, &ch.id, rev, p.mark)
                     .map_err(SyncError::store)?;
+                // deleted from Plenty Connect only (Plenty Connect 0.35.5): taken, not stored; kept here from now on
+                if result.get("dropped").and_then(Value::as_bool) == Some(true) {
+                    dropped.push((ch.c.clone(), ch.id.clone()));
+                }
                 if ch.deleted {
                     report.deleted += 1;
                 } else {
@@ -211,6 +309,7 @@ impl<'a> Engine<'a> {
         }
         // results the server left out: not kept
         report.failed += batch.len().saturating_sub(results.len());
+        crate::kept_here::keep(self.client, &dropped)?;
         Ok(retry)
     }
 
@@ -243,27 +342,9 @@ impl<'a> Engine<'a> {
             .and_then(|v| v.parse().ok())
             .unwrap_or(0);
         for _ in 0..MAX_PAGES {
-            let answer = self.client.call_sync(
-                "GET",
-                &format!(
-                    "/api/v1/sync?c={}&since={since}&limit={PAGE}",
-                    collections.join(",")
-                ),
-                None,
-            )?;
-            for change in answer
-                .get("changes")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-            {
-                // a record this version can't read is skipped, never a crash
-                let Ok(record) = serde_json::from_value::<Record>(change.clone()) else {
-                    continue;
-                };
-                apply(&record)?;
-                report.received += 1;
-            }
+            let path = page_path(collections, since);
+            let answer = self.client.call_sync("GET", &path, None)?;
+            self.take_page(&answer, report, apply)?;
             let until = answer.get("until").and_then(Value::as_i64).unwrap_or(since);
             ledger
                 .put(&key, &until.to_string())
@@ -311,27 +392,9 @@ impl<'a> Engine<'a> {
     ) -> Result<(i64, bool, bool), SyncError> {
         let mut any = false;
         for _ in 0..MAX_PAGES {
-            let answer = self.client.call_sync(
-                "GET",
-                &format!(
-                    "/api/v1/sync?c={}&since={since}&limit={PAGE}",
-                    collections.join(",")
-                ),
-                None,
-            )?;
-            for change in answer
-                .get("changes")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-            {
-                let Ok(record) = serde_json::from_value::<Record>(change.clone()) else {
-                    continue;
-                };
-                apply(&record)?;
-                report.received += 1;
-                any = true;
-            }
+            let path = page_path(collections, since);
+            let answer = self.client.call_sync("GET", &path, None)?;
+            any |= self.take_page(&answer, report, apply)?;
             let until = answer.get("until").and_then(Value::as_i64).unwrap_or(since);
             if answer.get("more").and_then(Value::as_bool) != Some(true) || until <= since {
                 return Ok((until.max(since), any, true));
@@ -347,5 +410,47 @@ impl<'a> Engine<'a> {
             .ledger()
             .remove(&pull_key(collections))
             .map_err(SyncError::store)
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_whole_pull_is_what_came_and_what_the_server_still_counts() {
+        // Plenty Connect 0.35.5's `total` counts this page and every page after it
+        let page = json!({ "changes": [], "until": 9, "more": true,
+            "totals": { "calls": 5120 }, "total": 5120 });
+        assert_eq!(page_total(&page), Some(5120));
+        assert_eq!(whole(1000, page_total(&page)), Some(6120));
+        // an older server: "N so far"
+        assert_eq!(page_total(&json!({ "changes": [], "more": false })), None);
+        assert_eq!(whole(1000, None), None);
+    }
+
+    #[test]
+    fn every_page_asks_for_totals_and_deletes_kept_here() {
+        let cols = ["contacts".to_string(), "calls".to_string()];
+        let path = page_path(&cols, 42);
+        assert_eq!(
+            path,
+            "/api/v1/sync?c=contacts,calls&since=42&limit=1000&totals=1&kept=1"
+        );
+    }
+
+    #[test]
+    fn a_kept_delete_is_told_apart() {
+        let v = json!({ "c": "notes", "id": "x", "rev": 9, "owner": "p_1", "share": "private",
+            "deleted": true, "data": null, "gone": "kept" });
+        let kept: Record = serde_json::from_value(v).unwrap();
+        assert!(crate::kept_here::is_kept_delete(&kept));
+        let mut ordinary = kept.clone();
+        ordinary.gone = None;
+        assert!(!crate::kept_here::is_kept_delete(&ordinary));
+        let mut unshared = kept;
+        unshared.gone = Some("unshared".into());
+        assert!(!crate::kept_here::is_kept_delete(&unshared));
     }
 }

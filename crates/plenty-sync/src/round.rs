@@ -88,6 +88,12 @@ pub trait SyncApp: Send + Sync + 'static {
     /// How many things the round has brought down so far, every [`PROGRESS_EVERY`] (Plenty Core 0.34.6), for the
     /// join page's line while a new phone's things come down. Default: nothing.
     fn progress(&self, _brought_down: usize) {}
+    /// The same, with how many there are in all once the server counts them (Plenty Core 0.34.7, Plenty Connect
+    /// 0.35.5's `sync-totals`; None from an older server), for "1,240 of 5,120" (`join_start::getting_of`). The
+    /// default tells [`SyncApp::progress`].
+    fn progress_of(&self, brought_down: usize, _of: Option<usize>) {
+        self.progress(brought_down);
+    }
 }
 
 /// How often a round tells [`SyncApp::progress`] how far it's got.
@@ -327,13 +333,20 @@ fn round(app: &dyn SyncApp, why: Why) -> Result<Outcome, SyncError> {
     }
     let mut again: Vec<Pending> = Vec::new();
     let mut brought = 0usize;
+    // the restore's records applied here, and how many there are in all when nothing else comes (Plenty Core 0.34.7)
+    let direct = std::cell::Cell::new(0usize);
+    let direct_of: std::cell::Cell<Option<usize>> = std::cell::Cell::new(None);
     // removed on this phone only (Plenty Core 0.34.6): never brought down again; the server's own delete still is
     let removed_here = crate::removed_here::all(client, &names);
     let mut gone_here: Vec<(String, String)> = Vec::new();
     let mut apply = |r: &Record| -> Result<(), SyncError> {
         brought += 1;
         if brought.is_multiple_of(PROGRESS_EVERY) {
-            app.progress(brought);
+            // "N of M": M is the server's count from the engine's pages, after what the restore brought down
+            let (seen, of) = engine.so_far();
+            let n = direct.get() + seen;
+            let of = of.map(|m| m + direct.get()).or(direct_of.get());
+            app.progress_of(n, of.map(|m| m.max(n)));
         }
         if removed_here
             .get(&r.c)
@@ -396,15 +409,25 @@ fn round(app: &dyn SyncApp, why: Why) -> Result<Outcome, SyncError> {
     if let Some(f) = fetched {
         let fits = f.complete && f.collections.iter().all(|c| names.contains(c));
         if fits && engine.pull_mark(&names)? == 0 {
-            for r in &f.records {
-                apply(r)?;
-                out.report.received += 1;
-            }
             let rest: Vec<String> = names
                 .iter()
                 .filter(|c| !f.collections.contains(c))
                 .cloned()
                 .collect();
+            if rest.is_empty() {
+                direct_of.set(Some(f.records.len()));
+            }
+            // a delete made from Plenty Connect only: the copy here is kept, never sent again (Plenty Core 0.34.7)
+            let mut found = crate::kept_here::Found::default();
+            for r in &f.records {
+                direct.set(direct.get() + 1);
+                if found.note(r) {
+                    continue;
+                }
+                apply(r)?;
+                out.report.received += 1;
+            }
+            found.save(client)?;
             let mut mark = f.until;
             if !rest.is_empty() {
                 let (until, any, complete) =
@@ -464,6 +487,8 @@ mod tests {
         source: MemSource,
         cols: Vec<Collection>,
         dir: tempfile::TempDir,
+        /// What the round told `progress_of`.
+        heard: std::sync::Mutex<Vec<(usize, Option<usize>)>>,
     }
 
     impl SyncApp for App {
@@ -485,6 +510,9 @@ mod tests {
         fn dir(&self) -> PathBuf {
             self.dir.path().to_path_buf()
         }
+        fn progress_of(&self, brought_down: usize, of: Option<usize>) {
+            self.heard.lock().unwrap().push((brought_down, of));
+        }
     }
 
     fn app(server: &Arc<FakeServer>, phone: &str, cols: Vec<Collection>) -> App {
@@ -498,6 +526,7 @@ mod tests {
             source: MemSource::new(&names),
             cols,
             dir: tempfile::tempdir().unwrap(),
+            heard: std::sync::Mutex::new(Vec::new()),
         }
     }
 
@@ -796,6 +825,89 @@ mod tests {
         assert_eq!(run(&a, Why::SyncNow).unwrap_err().code, "busy");
         drop(held);
         assert!(run(&a, Why::SyncNow).is_ok());
+    }
+
+    #[test]
+    fn every_pull_asks_for_totals_and_for_deletes_kept_here() {
+        // Plenty Connect 0.35.5: `totals=1` for "N of M", `kept=1` for deletes made from Plenty Connect only
+        let server = FakeServer::new("Declan");
+        let a = joined(&server, "pixel", notes());
+        run(&a, Why::SyncNow).unwrap();
+        let fetches = server.fetches();
+        assert!(!fetches.is_empty());
+        let asks = |p: &String| p.contains("&totals=1") && p.contains("&kept=1");
+        assert!(fetches.iter().all(asks), "{fetches:?}");
+    }
+
+    #[test]
+    fn a_long_first_pull_says_how_many_of_how_many() {
+        // 450 of another phone's notes: the round tells the app 200 and 400 of 450 (the Getting page's line)
+        let server = FakeServer::new("Declan");
+        for i in 0..450 {
+            server.put("notes", &format!("other.{i}"), json!({ "n": i }));
+        }
+        let a = joined(&server, "pixel", notes());
+        let o = run(&a, Why::Joined).unwrap();
+        assert_eq!(a.source.all("notes").len(), 450, "{o:?}");
+        let heard = a.heard.lock().unwrap().clone();
+        assert_eq!(heard, [(200, Some(450)), (400, Some(450))]);
+    }
+
+    #[test]
+    fn a_delete_from_plenty_connect_only_keeps_the_copy_here() {
+        // the web page's "From Plenty Connect only" (Plenty Connect 0.35.5): the phone keeps its copy, never takes
+        // the delete's rev, never sends it again; put back on the server, it syncs as before
+        let server = FakeServer::new("Declan");
+        let a = joined(&server, "pixel", notes());
+        let id = format!("{}1", a.client.prefix().unwrap());
+        a.source.put("notes", &id, json!({ "title": "Keep me" }));
+        run(&a, Why::SyncNow).unwrap();
+        assert_eq!(server.sends_of(&id), 1);
+        server.delete_here_only("notes", &id);
+        let o = run(&a, Why::SyncNow).unwrap();
+        assert_eq!(o.report.received, 0, "{o:?}");
+        let kept = a.source.get("notes", &id);
+        assert_eq!(kept, Some(json!({ "title": "Keep me" })));
+        assert_eq!(a.source.all("notes").len(), 1);
+        assert!(crate::kept_here::has(&a.client, "notes", &id));
+        // an edit here goes on the server's rev from before the delete (1), and is never sent
+        a.source.put("notes", &id, json!({ "title": "Changed here" }));
+        let base = a.source.pending("notes").unwrap()[0].change.base;
+        assert_eq!(base, Some(1));
+        run(&a, Why::SyncNow).unwrap();
+        run(&a, Why::SyncNow).unwrap();
+        assert_eq!(server.sends_of(&id), 1);
+        assert!(server.records("notes").is_empty());
+        // put back on the server: it comes down, goes off the list, and the edit here goes up next round
+        server.put("notes", &id, json!({ "title": "Put back" }));
+        run(&a, Why::SyncNow).unwrap();
+        assert!(!crate::kept_here::has(&a.client, "notes", &id));
+        run(&a, Why::SyncNow).unwrap();
+        assert_eq!(server.sends_of(&id), 2);
+        let want = [(id, json!({ "title": "Changed here" }))];
+        assert_eq!(server.records("notes"), want);
+    }
+
+    #[test]
+    fn a_send_the_server_dropped_is_never_sent_again() {
+        // changed here before the delete from Plenty Connect only came down: the server takes it (`dropped: true`)
+        // and stores nothing, and the phone keeps it from then on
+        let server = FakeServer::new("Declan");
+        let a = joined(&server, "pixel", notes());
+        let id = format!("{}1", a.client.prefix().unwrap());
+        a.source.put("notes", &id, json!({ "title": "Mine" }));
+        run(&a, Why::SyncNow).unwrap();
+        server.delete_here_only("notes", &id);
+        a.source.put("notes", &id, json!({ "title": "Changed" }));
+        run(&a, Why::SyncNow).unwrap();
+        assert_eq!(server.sends_of(&id), 2);
+        assert!(server.records("notes").is_empty());
+        assert!(crate::kept_here::has(&a.client, "notes", &id));
+        a.source.put("notes", &id, json!({ "title": "Again" }));
+        run(&a, Why::SyncNow).unwrap();
+        assert_eq!(server.sends_of(&id), 2);
+        let here = a.source.get("notes", &id);
+        assert_eq!(here, Some(json!({ "title": "Again" })));
     }
 
     #[test]

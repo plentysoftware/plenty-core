@@ -240,6 +240,25 @@ impl Plan {
     pub fn get(&self, id: &str) -> Option<&Reminder> {
         self.reminders.iter().find(|r| r.id == id)
     }
+
+    /// This plan with one kind's reminders replaced and every other kind's kept (Plenty Core 0.34.7): the kind is
+    /// every id starting with `prefix` (Talk: `checkin:` beside its scheduled texts' `text:`), and each of
+    /// `reminders` must start with it. Without this, planning one kind with `remind::plan` wiped the others.
+    pub fn with_kind(&self, prefix: &str, reminders: &[Reminder]) -> Result<Plan, String> {
+        if prefix.is_empty() {
+            return Err("a kind of reminder needs an id prefix".into());
+        }
+        if reminders.iter().any(|r| !r.id.starts_with(prefix)) {
+            return Err("each of a kind's reminders starts with its prefix".into());
+        }
+        let others = self
+            .reminders
+            .iter()
+            .filter(|r| !r.id.starts_with(prefix))
+            .cloned();
+        let all: Vec<Reminder> = others.chain(reminders.iter().cloned()).collect();
+        Plan::of(&all)
+    }
 }
 
 /// What the shell hands the app's `reminder` hook. The notification is already up when the app hears of it.
@@ -365,6 +384,13 @@ mod android {
         call(phone, "the reminder couldn't be set", "set", &json)
     }
 
+    /// Sets one kind's reminders (ids starting with `prefix`, [`Plan::with_kind`]) in place of that kind's
+    /// before, keeping every other kind's as the shell holds them (Plenty Core 0.34.7).
+    pub fn plan_kind(phone: &Phone, prefix: &str, reminders: &[Reminder]) -> Result<(), String> {
+        let json = planned(phone).with_kind(prefix, reminders)?.to_json();
+        call(phone, "the reminders couldn't be set", "replace", &json)
+    }
+
     /// Takes away the reminder with this id (a notification already showing stays; `notify::cancel` takes it).
     pub fn cancel(phone: &Phone, id: &str) -> Result<(), String> {
         call(phone, "the reminder couldn't be taken away", "cancel", id)
@@ -438,7 +464,7 @@ mod android {
 }
 
 #[cfg(target_os = "android")]
-pub use android::{cancel, exact_allowed, plan, planned, set};
+pub use android::{cancel, exact_allowed, plan, plan_kind, planned, set};
 
 #[cfg(test)]
 #[allow(
@@ -516,6 +542,23 @@ mod tests {
         assert_eq!(Plan::from_json(&json), plan);
         let many: Vec<Reminder> = (0..201).map(|i| todo(&i.to_string(), 5)).collect();
         assert!(Plan::of(&many).is_err());
+    }
+
+    #[test]
+    fn one_kind_is_planned_without_wiping_the_others() {
+        let kind = |p: &Plan, list: &[Reminder]| p.with_kind("checkin:", list).unwrap();
+        let texts = Plan::of(&[todo("text:1", 10), todo("text:2", 20)]).unwrap();
+        let with = kind(&texts, &[todo("checkin:a", 15)]);
+        assert_eq!(with.reminders.len(), 3);
+        assert_eq!(with.reminders[1].id, "checkin:a", "soonest first");
+        // the kind planned again: its old ones go, the texts stay
+        let again = kind(&with, &[todo("checkin:b", 5)]);
+        let ids: Vec<&str> = again.reminders.iter().map(|r| r.id.as_str()).collect();
+        assert_eq!(ids, ["checkin:b", "text:1", "text:2"]);
+        // none left of the kind
+        assert_eq!(kind(&again, &[]), texts);
+        assert!(texts.with_kind("checkin:", &[todo("text:3", 5)]).is_err());
+        assert!(texts.with_kind("", &[]).is_err());
     }
 
     #[test]
