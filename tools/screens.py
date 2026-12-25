@@ -57,8 +57,9 @@ walk ended there, so the next run found the next):
   of Settings were walked, and there was no other problem.
 
 Since the faster checks (20 Dec 2026: one Screens run took two hours, half of it one long Settings walk):
-- PLENTY_SCREENS_SHARD=k/n (1 ≤ k ≤ n): this run walks only its share of Settings' top-level rows, the k-th of each
-  n in Settings' own order, so n emulators walk one screen side by side. Every shard still goes through first open,
+- PLENTY_SCREENS_SHARD=k/n (1 ≤ k ≤ n): this run walks only its share of Settings' top-level rows, dealt in
+  Settings' own order with shard 1 taking half a share (shard_of, Plenty Core 0.34.7), so n emulators walk one screen
+  side by side. Every shard still goes through first open,
   Join Plenty Connect and the tabs; the PLENTY_SCREENS_ALSO pages are walked in shard 1. A top-level row not in the
   list Settings showed at the start is walked by shard 1. Each shard writes <out>/rows.txt (every top-level row it
   saw) and <out>/walked-rows.txt (the ones it walked), and tools/screens-merge.py fails the check unless every row
@@ -2363,10 +2364,21 @@ def walked_to_the_end(mode, page, done):
 GONE_WITH_IT = DIALOG_BUTTONS | {"Undo", "Dismiss", "Retry", "Try again"}
 
 
+def shard_of(i):
+    """Which shard walks Settings' i-th top-level row. Dealt round the shards with the first taking half a share
+    (2, 3 … n, 1, 2, 3 … n, again): the first also walks the tabs, the held rows, the keyboard check and the join, and
+    in round 3 its walks ran 111 to 120 minutes against the others' 63 to 93, one out of time."""
+    if SHARD_N == 1:
+        return 1
+    rest = list(range(2, SHARD_N + 1))
+    turn = rest + [1] + rest
+    return turn[i % len(turn)]
+
+
 def owned(name):
     """Whether this shard walks Settings' top-level row `name`, without noting anything (see shard_owns)."""
     if name in SHARD_ORDER:
-        return SHARD_ORDER.index(name) % SHARD_N == SHARD_K - 1
+        return shard_of(SHARD_ORDER.index(name)) == SHARD_K
     return SHARD_K == 1
 
 
@@ -2420,13 +2432,13 @@ def unwalked(mode):
 
 
 def shard_owns(name):
-    """Whether this shard walks Settings' top-level row `name` (PLENTY_SCREENS_SHARD): the k-th of each n in
+    """Whether this shard walks Settings' top-level row `name` (PLENTY_SCREENS_SHARD): dealt by shard_of over
     SHARD_ORDER, and shard 1 for a row that wasn't there at the start. Every row asked about is noted as seen, and
     each one owned as walked."""
     if name not in shard_seen:
         shard_seen.append(name)
     if name in SHARD_ORDER:
-        owns = SHARD_ORDER.index(name) % SHARD_N == SHARD_K - 1
+        owns = shard_of(SHARD_ORDER.index(name)) == SHARD_K
     else:
         owns = SHARD_K == 1
     if owns and name not in shard_walked:
@@ -2499,7 +2511,7 @@ def run(mode):
         if not at_top:
             problem(f"{mode}: shard {SHARD_K} of {SHARD_N}: Settings didn't come back to its top "
                     f"({SHARD_ORDER[0]} not on screen) before its share was walked")
-        note(f"(shard {SHARD_K} of {SHARD_N}: walks {', '.join(SHARD_ORDER[SHARD_K - 1::SHARD_N]) or 'none'} "
+        note(f"(shard {SHARD_K} of {SHARD_N}: walks {', '.join(r for i, r in enumerate(SHARD_ORDER) if shard_of(i) == SHARD_K) or 'none'} "
              f"of Settings' {len(SHARD_ORDER)} rows)")
     for attempt in range(4):
         try:

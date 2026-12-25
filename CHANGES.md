@@ -169,6 +169,9 @@ each app's `.slint` (below).
   - The rule itself is unchanged. It still fails words at x 0, like Talk's call details.
   - The bulk delete check reads the app's log ("bulk: 3,000 deleted") by the clock, not the message, which is gone
     before a slow emulator's next look. It runs in the walk's last shard, as the first is already the longest.
+  - Settings' rows are dealt with shard 1 taking half a share (`shard_of`: 2, 3 … n, 1, 2, 3 … n), as it also walks
+    the tabs, the held rows, the keyboard check and the join. Round 3's first shards ran 111 to 120 minutes against the
+    others' 63 to 93. The time limit is unchanged.
 - **Booked for 0.34.8** (the Talk look audit, `4-Apps/Talk/20261225 Talk look audit 1.0.0.md`): the history list,
   the timeline and Bubble, `plenty_ui::format`, DialPad, the grouped detail list, the row-actions rule, EmptyScreen and
   the warning card.
