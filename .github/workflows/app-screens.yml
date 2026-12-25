@@ -372,6 +372,8 @@ jobs:
             out/exit.txt
             out/build.log
             out/selftest.json
+            # each pictured look's drawn sizes (tools/layout_rules.py, Plenty Core 0.34.7)
+            out/layout.txt
           retention-days: 14
           if-no-files-found: warn
       - name: Keep the shard's pictures

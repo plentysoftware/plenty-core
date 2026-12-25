@@ -871,7 +871,8 @@ mod tests {
         assert_eq!(a.source.all("notes").len(), 1);
         assert!(crate::kept_here::has(&a.client, "notes", &id));
         // an edit here goes on the server's rev from before the delete (1), and is never sent
-        a.source.put("notes", &id, json!({ "title": "Changed here" }));
+        a.source
+            .put("notes", &id, json!({ "title": "Changed here" }));
         let base = a.source.pending("notes").unwrap()[0].change.base;
         assert_eq!(base, Some(1));
         run(&a, Why::SyncNow).unwrap();

@@ -8,7 +8,10 @@
 //!   every 3 months), by an id that travels (`d7`, `d14`, `m1`, `m3`, `d10`…).
 //! - **The clock restarts** on activity: the next nudge is due one period after the newest of when it was set, the
 //!   last activity (a call or text either way, a watering) and the last nudge ([`Nudge::reminded`] restarts it), at
-//!   the hour the app chooses on that day (never in the night), and never before a Later ([`Nudge::later`]).
+//!   the hour the app chooses on that day (never in the night).
+//! - **Later** ([`Nudge::later`]) moves it by the wait alone: it's due when the wait is over, unless there's been
+//!   activity since Later was pressed, which restarts the clock as ever (a weekly nudge reminded on 8 Jan and put
+//!   off a day is due on 9 Jan, not 15 Jan: the Pixel 3a, Talk 0.24.7).
 //! - **Checked again when it shows** ([`Nudge::is_due`]): activity since the reminder was set means it isn't due,
 //!   and the app takes the notice away and plans again.
 //! - **One phone reminds:** the app keeps which install set it, and plans only its own.
@@ -114,8 +117,10 @@ pub struct Nudge {
     pub every: Every,
     /// When it was set, changed or last reminded (ms).
     pub since: i64,
-    /// Later: not before this (ms; 0 none).
+    /// Later: due at this, unless there's been activity since Later was pressed (ms; 0 none).
     pub snooze: i64,
+    /// When Later was pressed (ms; 0 none).
+    pub later_at: i64,
 }
 
 impl Nudge {
@@ -125,16 +130,21 @@ impl Nudge {
             every,
             since: now,
             snooze: 0,
+            later_at: 0,
         }
     }
 
-    /// When it's next due: the period after the newest of `since` and `last_touch` (the newest activity; 0 for
-    /// none), at `hour` o'clock that day on the phone's clock, and never before a Later.
+    /// When it's next due: after a Later with no activity since it was pressed, when the wait is over; otherwise
+    /// the period after the newest of `since` and `last_touch` (the newest activity; 0 for none), at `hour` o'clock
+    /// that day on the phone's clock.
     pub fn due(&self, last_touch: i64, hour: u32, offset: &dyn Fn(i64) -> i64) -> i64 {
+        if self.snooze > 0 && last_touch <= self.later_at {
+            return self.snooze;
+        }
         let from = self.since.max(last_touch);
         let at = self.every.after(from, offset);
         let (day, _) = parts(at, offset(at));
-        moment(day, (hour, 0), offset).max(from).max(self.snooze)
+        moment(day, (hour, 0), offset).max(from)
     }
 
     /// Whether it's due at `now` (within a minute), checked again as its reminder shows: activity since it was
@@ -153,11 +163,13 @@ impl Nudge {
     pub fn reminded(&mut self, now: i64) {
         self.since = now;
         self.snooze = 0;
+        self.later_at = 0;
     }
 
-    /// Later: not again before `wait` from now (Talk: a day).
+    /// Later: again `wait` from now (Talk: a day), whatever the period, unless there's activity before then.
     pub fn later(&mut self, now: i64, wait: i64) {
         self.snooze = now + wait;
+        self.later_at = now;
     }
 }
 
@@ -261,6 +273,51 @@ mod tests {
         // Later: not before a day from then
         n.later(at((2027, 1, 4), (10, 0)), DAY);
         assert_eq!(local(n.due(call, 10, &aest)), ((2027, 1, 5), (10, 0)));
+    }
+
+    #[test]
+    fn later_moves_it_by_the_wait_not_by_a_period() {
+        // weekly, reminded on 8 Jan at 10, Later a day: 9 Jan at 10 (the Pixel 3a had 15 Jan)
+        let mut n = Nudge::new(Every::Days(7), at((2027, 1, 1), (10, 0)));
+        let shown = at((2027, 1, 8), (10, 0));
+        assert_eq!(n.due(0, 10, &aest), shown);
+        n.reminded(shown);
+        n.later(shown, DAY);
+        assert_eq!(local(n.due(0, 10, &aest)), ((2027, 1, 9), (10, 0)));
+        assert!(!n.is_due(0, at((2027, 1, 8), (18, 0)), 10, &aest));
+        assert!(n.is_due(0, at((2027, 1, 9), (10, 0)), 10, &aest));
+        // a call before Later doesn't undo it
+        let before = at((2027, 1, 7), (12, 0));
+        assert_eq!(local(n.due(before, 10, &aest)), ((2027, 1, 9), (10, 0)));
+    }
+
+    #[test]
+    fn activity_after_later_restarts_the_clock() {
+        let mut n = Nudge::new(Every::Days(7), at((2027, 1, 1), (10, 0)));
+        let shown = at((2027, 1, 8), (10, 0));
+        n.reminded(shown);
+        n.later(shown, DAY);
+        // texted that afternoon: a week from the text, not the Later
+        let texted = at((2027, 1, 8), (15, 0));
+        assert_eq!(local(n.due(texted, 10, &aest)), ((2027, 1, 15), (10, 0)));
+        assert!(!n.is_due(texted, at((2027, 1, 9), (10, 0)), 10, &aest));
+    }
+
+    #[test]
+    fn daily_and_weekly_periods() {
+        let mut daily = Nudge::new(Every::Days(1), at((2027, 1, 1), (8, 0)));
+        assert_eq!(local(daily.due(0, 10, &aest)), ((2027, 1, 2), (10, 0)));
+        let shown = at((2027, 1, 2), (10, 0));
+        daily.reminded(shown);
+        assert_eq!(local(daily.due(0, 10, &aest)), ((2027, 1, 3), (10, 0)));
+        // Later an hour on a daily nudge: 11 the same day
+        daily.later(shown, 3_600_000);
+        assert_eq!(local(daily.due(0, 10, &aest)), ((2027, 1, 2), (11, 0)));
+        let weekly = Nudge::new(Every::Days(7), at((2027, 1, 1), (8, 0)));
+        assert_eq!(local(weekly.due(0, 10, &aest)), ((2027, 1, 8), (10, 0)));
+        let watered = at((2027, 1, 5), (19, 0));
+        let due = weekly.due(watered, 10, &aest);
+        assert_eq!(local(due), ((2027, 1, 12), (10, 0)));
     }
 
     #[test]

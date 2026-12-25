@@ -49,9 +49,22 @@ each app's `.slint` (below).
 - **"Remind me every N, restarting on activity"** (`plenty_shell::nudge`, from Talk 0.24.7's "It's been a while"; the
   Carry list's row 24): `Every` (every so many days or months, by an id that travels: `d7`, `d14`, `m1`, `m3`, or a
   custom `d10`; `name()` for the usual four, `count()`) and `Nudge` (`due(last_touch, hour, offset)`: one period after
-  the newest of when it was set, the last activity and the last reminder, at the app's hour on that day, never before
-  a Later; `is_due` is checked again as the reminder shows; `reminded` restarts the clock; `later`), with
+  the newest of when it was set, the last activity and the last reminder, at the app's hour on that day, or when a Later's
+  wait is over; `is_due` is checked again as the reminder shows; `reminded` restarts the clock; `later`), with
   `last_touches`, `moment` and `parts`. For Contacts, To Do, Plants (watering) and Health.
+  - **Later moves it by the wait alone** (the Talk helper on the Pixel 3a: a weekly nudge reminded on 8 Jan and put
+    off a day came on 15 Jan, a period after the reminder, not on 9 Jan): `Nudge` keeps when Later was pressed
+    (`later_at`), and while there's been no activity since then it's due when the wait is over (`snooze`); activity
+    after Later restarts the clock from it as ever. Tested for Later, activity after Later, and daily and weekly
+    periods.
+- **Each reminder is delivered once for each time it's due** (the Pixel 3a: after a clock change Talk heard "late" and
+  then the same reminder again about 150 ms later): when the phone's clock or zone changes, `PlentyReminder` now
+  takes away the alarms of the reminders it shows late or hands over as missed (their time had passed, so Android
+  fired them at once), and it keeps the last 200 (id, due time) it has shown (`PlentyOnce`,
+  `plenty_reminders_shown.txt` in the app's files): a second delivery of the same one is dropped, and an alarm going
+  off for one already shown is too, never handed to Rust as an older app's. A reminder planned again for a new time
+  comes as before. `tools/PlentyOnceTest.java` tests it in Check's shell-java job. An app's own guard against the
+  double (Talk's "reminded less than a minute ago") can go.
 - **One kind of reminder no longer wipes another** (the Carry list's row 23): `remind::Plan::with_kind(prefix,
   reminders)` and, on Android, `remind::plan_kind(phone, prefix, reminders)` replace only the reminders whose id
   starts with `prefix` (Talk's `checkin:` beside its scheduled texts) and keep every other kind's. `remind::plan` still
@@ -117,10 +130,12 @@ each app's `.slint` (below).
     `restore-seed.mjs`). Its own release-note step goes once its `release.yml` uses the shared one.
   - It's been a while (0.24.7): `checkin::Every` becomes `plenty_shell::nudge::Every` (its words `talk_checkin_<name>`,
     or `talk_checkin_every_days` / `_months` with `count()`; `Every::CHOICES` is the four usual ones, the custom choice
-    stays Talk's); `CheckIn::due` and `is_due` call a `Nudge { every, since, snooze }` with hour 10; `reminded` and
-    `later` use `Nudge::reminded` and `Nudge::later(now, DAY)`; check-ins are set with `remind::plan_kind(phone,
+    stays Talk's); `CheckIn::due` and `is_due` call a `Nudge { every, since, snooze, later_at }` with hour 10; `reminded` and
+    `later` use `Nudge::reminded` and `Nudge::later(now, DAY)` (a stored nudge keeps `later_at` beside `snooze`;
+    one stored before this has `later_at` 0, so a call since its Later restarts it); check-ins are set with `remind::plan_kind(phone,
     checkin::REMINDER, …)` and scheduled texts with their own prefix, in place of one shared `remind::plan` (Talk's own
-    fix for row 23 can then go).
+    fix for row 23 can then go). Its guard that leaves a notice alone when reminded less than a minute ago can go
+    once it's on 0.34.7 (Core delivers each reminder once).
 - **Plenty Connect's app:** the join page as above; its own full-page overlays (if any are drawn over its screens) hide
   what's under them the same way (the Standard §6.7b point 12).
 
