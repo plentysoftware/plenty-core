@@ -2211,6 +2211,16 @@ def lock_check(mode):
                     f"at every text size: Plenty Core 0.34.8)")
             back()
             return
+        # the title and the digit line inside the page's 16 dp side margins at every text size (Connect's large-text
+        # Screens: "Enter PIN" and "No digits entered" ran to the right edge)
+        dp = dp_scale()
+        for n in nodes(root):
+            words = label(n)
+            b = bounds(n)
+            if b and (words == "Enter your PIN" or words.endswith("digits entered")):
+                if b[0] < 16 * dp - 2 or b[2] > wide - 16 * dp + 2:
+                    problem(f"{mode}: the app lock's {words!r} runs from x {b[0]} to {b[2]} of {wide}: outside the "
+                            f"page's 16 dp margins (Plenty Core 0.34.8)")
         since = shell("date '+%m-%d %H:%M:%S.000'").strip()
         for k in "2580":
             tap(keys[k])

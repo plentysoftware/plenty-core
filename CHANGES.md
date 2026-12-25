@@ -49,7 +49,8 @@ an app's sync, data or words changes.
   digits are read as how many ("2 digits entered", live; from the words files through `PlentyTheme`, which the
   glue sets, so apps need no new window properties), so TalkBack and the walk hear each key; the keys shrink to
   the room there is (76px at most, 44px at least) and sideways the pad sits beside the title, so 7 8 9 and C 0 ✓ are
-  always reachable. Screens enters a PIN sideways in the sample (Core 0.34.8 pieces › The app lock) and checks it
+  always reachable. The title and the digit line keep the page's 16px side margins and wrap or elide at large text
+  (Connect's large-text Screens found them touching the right edge). Screens enters a PIN sideways in the sample (Core 0.34.8 pieces › The app lock) and checks it
   unlocks.
 - **QR codes with the logo read back** (a unit test): `plenty_ui::qr` codes (error correction Q, else M) drawn as
   the QrCode piece draws them, logo over the middle, at 120, 160, 260 and 440 px, for a join link, a vCard and a long

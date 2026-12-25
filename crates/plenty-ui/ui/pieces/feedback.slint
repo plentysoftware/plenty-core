@@ -66,18 +66,21 @@ export component LockScreen inherits Rectangle {
     property <length> room-high: root.height - PlentyTheme.inset-top - PlentyTheme.inset-bottom - 48px;
     // the keys: 76px, less when the screen is short (four rows and their gaps in the room left, upright after the
     // title, the field and the buttons; sideways the whole height), never under 44px
-    property <length> key-size: clamp(min((root.beside ? root.room-high - 36px : root.room-high - 230px) / 4 - 10px, (root.beside ? root.width / 2 : root.width) / 3 - 28px), 44px, 76px);
+    // the words' column: the page's 16px side margins (Connect's large-text Screens: the title ran to the right edge),
+    // half of what's left beside the keys when sideways
+    property <length> column: max(0px, root.beside ? (root.width - 32px - 24px) / 2 : root.width - 32px);
+    property <length> key-size: clamp(min((root.beside ? root.room-high - 36px : root.room-high - 230px) / 4 - 10px, root.column / 3 - 22px), 44px, 76px);
     background: PlentyTheme.page;
     TouchArea { }
     HorizontalLayout {
         padding-top: PlentyTheme.inset-top + 24px;
         padding-bottom: PlentyTheme.inset-bottom + 24px;
-        padding-left: 24px;
-        padding-right: 24px;
+        padding-left: 16px;
+        padding-right: 16px;
         spacing: 24px;
         VerticalLayout {
             spacing: 20px;
-            horizontal-stretch: 1;
+            width: root.column;
             alignment: root.beside ? LayoutAlignment.center : LayoutAlignment.start;
             if root.can-switch: HorizontalLayout {
                 alignment: center;
@@ -88,6 +91,7 @@ export component LockScreen inherits Rectangle {
             }
             Text {
                 text: root.title;
+                width: root.column;
                 color: root.wrong ? PlentyTheme.danger : PlentyTheme.text;
                 font-size: 1.429rem;
                 horizontal-alignment: center;
@@ -98,9 +102,11 @@ export component LockScreen inherits Rectangle {
             // the typed digits as dots, read as how many there are (live, so each key says it did something)
             if root.kind == 1: Text {
                 text: root.pin-shown;
+                width: root.column;
                 color: PlentyTheme.text;
                 font-size: 2rem;
                 horizontal-alignment: center;
+                overflow: elide;
                 min-height: 3rem;
                 accessible-role: AccessibleRole.text;
                 accessible-label: root.pin-spoken;
