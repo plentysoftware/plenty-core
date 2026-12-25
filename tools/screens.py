@@ -2037,6 +2037,7 @@ def bulk_check(mode):
 # rows, the QR code's logo, and the screenshot notice's three choices with Allow screenshot once
 NOTICE_ROW = "The screenshot notice"
 SHARE_ROW = "Share a contact"
+TWICE_ROW = "The screenshot notice, twice"
 NOTICE_CHOICES = ("Keep screenshots blocked", "Allow screenshot once", "Turn screenshots on")
 look_checked = [False]
 
@@ -2146,6 +2147,26 @@ def look_check(mode):
     else:
         problem(f"{mode}: Allow screenshot once: {said or 'nothing said within 20 seconds'} (it takes the screenshot "
                 f"by itself: Declan's feedback 2)")
+    # a second screenshot while the notice is open (Plenty Core 0.34.8, found in the Plenty Connect app's round): the
+    # first notice is answered as the second opens, and must keep screenshots blocked, never turn them on
+    if not open_settings(mode):
+        return
+    row = find_row(TWICE_ROW)
+    if row is None:
+        problem(f"{mode}: Settings has no {TWICE_ROW} (Plenty Core 0.34.8's replaced notice check)")
+        return
+    since = shell("date '+%m-%d %H:%M:%S.000'").strip()
+    tap(row)
+    time.sleep(1.5)
+    log = shell(f"logcat -d -b main -t '{since}' | grep -o 'screenshot twice: .*'") if since else ""
+    lines = [ln.strip() for ln in log.splitlines() if ln.strip()]
+    if any(name in NOTICE_CHOICES for name, _ in tappables(dump())):
+        back()
+    if lines and lines[-1] == "screenshot twice: kept blocked":
+        report.append("  - the screenshot notice opened over itself: the first kept screenshots blocked")
+    else:
+        problem(f"{mode}: the screenshot notice opened over itself answered the first "
+                f"{lines[-1] if lines else 'with nothing'}; it must keep screenshots blocked (Plenty Core 0.34.8)")
 
 
 def back_out(mode):

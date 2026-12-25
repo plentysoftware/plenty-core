@@ -314,6 +314,16 @@ impl State {
                             danger: false,
                             icon: None,
                         },
+                        // a second screenshot while the notice is open (Plenty Core 0.34.8): the first notice must
+                        // be answered Keep screenshots blocked, never Turn screenshots on
+                        settings::Row::Action {
+                            title: "The screenshot notice, twice".into(),
+                            info: None,
+                            id: "sample_screenshot_twice",
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
                         settings::Row::Action {
                             title: "Mode picker".into(),
                             info: None,

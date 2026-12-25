@@ -115,6 +115,23 @@ pub fn screenshot_notice(w: &SampleWindow) {
     });
 }
 
+/// The screenshot notice opened twice, as a second screenshot while it's open does (Plenty Core 0.34.8): the first is
+/// answered when the second opens over it, and must be Keep screenshots blocked. Its line in the phone's log
+/// ("screenshot twice: kept blocked") is what the screens walk reads; the second is answered by hand.
+pub fn screenshot_notice_twice(w: &SampleWindow) {
+    crate::open_screenshot_notice(w, |a| {
+        let line = if a.turn_on {
+            "screenshot twice: turned screenshots on"
+        } else if a.once {
+            "screenshot twice: allowed once"
+        } else {
+            "screenshot twice: kept blocked"
+        };
+        phone_log(line);
+    });
+    screenshot_notice(w);
+}
+
 /// Hide from screenshots switched (Settings › Privacy and security): Android's FLAG_SECURE follows it, and while
 /// it's on a screenshot tried on Android 14 and newer opens the notice.
 pub fn hide_screens(w: &SampleWindow, on: bool) {

@@ -31,6 +31,20 @@ pub fn ok_enabled(password: bool, typed: &str) -> bool {
     !password || !typed.trim().is_empty()
 }
 
+/// How a dialog still open is answered when another opens over it (Plenty Core 0.34.8; found by the Plenty Connect
+/// app's round, the Standard 5.0.0 §8.12): with its safe choice, never one that changes anything. For a question
+/// that's Cancel (`false`). For a notice whose Back is its main button (the screenshot notice, whose other button is
+/// Turn screenshots on) it's the main one (`true`: Keep screenshots blocked), so a second screenshot while the notice
+/// is open can never turn screenshots on.
+///
+/// ```
+/// assert!(!plenty_ui::ask::replaced_answer(false), "a question: Cancel");
+/// assert!(plenty_ui::ask::replaced_answer(true), "the screenshot notice: Keep screenshots blocked");
+/// ```
+pub fn replaced_answer(back_is_main: bool) -> bool {
+    back_is_main
+}
+
 /// Makes the dialog Rust opens for the app's window type (see [`crate::ask`]).
 ///
 /// ```ignore
@@ -65,11 +79,17 @@ macro_rules! ask_glue {
         ) {
             use slint::ComponentHandle;
             use $crate::words::no_lone_word;
-            // one open already is answered as Cancel first
-            if let Some(old) = PLENTY_ASK_THEN.with(|t| t.borrow_mut().take()) {
-                old(false, String::new(), false, false);
-            }
             let g = w.global::<PlentyAskHost>();
+            // one open already is answered first with its safe choice (Plenty Core 0.34.8): Cancel for a question,
+            // Keep screenshots blocked for the screenshot notice (Cancel there is Turn screenshots on), never ticked
+            if let Some(old) = PLENTY_ASK_THEN.with(|t| t.borrow_mut().take()) {
+                old(
+                    $crate::ask::replaced_answer(g.get_back_is_main()),
+                    String::new(),
+                    false,
+                    false,
+                );
+            }
             let weak = w.as_weak();
             g.on_done(move |yes, text| {
                 let (ticked, middle) = weak.upgrade().map_or((false, false), |w| {
@@ -234,6 +254,15 @@ macro_rules! ask_glue {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_replaced_dialog_takes_its_safe_choice() {
+        assert!(!replaced_answer(false));
+        // the screenshot notice's main button keeps screenshots blocked
+        assert!(replaced_answer(true));
+        let kept = crate::screenshots::Answer::chosen(replaced_answer(true), false);
+        assert!(!kept.turn_on && !kept.never_again);
+    }
 
     #[test]
     fn ok_waits_for_a_password() {

@@ -40,6 +40,11 @@ an app's sync, data or words changes.
   on, and `tools/layout_rules.py` flags a lone last word on every look the screens walk pictures.
 - **Notices line up** (feedback 21, §0c point 13): the shell has a one-colour 24dp `plenty_notification` drawable on
   Android's grid, used when an app has none of its own (it was the launcher picture, which sat off the grid).
+- **A dialog replaced by another takes its safe choice** (the Standard 5.0.0 §8.12; found in the Plenty Connect
+  app's round): `ask_glue!` answered the open one as Cancel, which on the screenshot notice is Turn screenshots on, so
+  a second screenshot while the notice was open turned screenshots on. Now `ask::replaced_answer`: Cancel for a
+  question, Keep screenshots blocked for the notice. Screens checks it (Settings › Sample checks › The screenshot
+  notice, twice).
 - **Buttons** (§0c A6): a second button is filled with `field` and the accent's words, never outlined; danger is red
   words.
 - **New pieces** (`ui/pieces/look.slint`, `people.slint`): `HistoryList`, `HistoryRow` (`HistoryDay`, `HistoryItem`:

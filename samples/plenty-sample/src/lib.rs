@@ -413,6 +413,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     id: "sample_screenshot_notice",
                     ..
                 }) => core0347::screenshot_notice(&w),
+                Some(Row::Action {
+                    id: "sample_screenshot_twice",
+                    ..
+                }) => core0347::screenshot_notice_twice(&w),
                 // the screens check's self-test (the `selftest` feature only, never in a release)
                 #[cfg(feature = "selftest")]
                 Some(Row::Action {
