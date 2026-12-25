@@ -160,7 +160,7 @@ each app's `.slint` (below).
     - Settings' Make it yours preview: "Cards, lists and text" wraps.
     - `TextBox`: its label wraps, and its hint is elided inside the box (the server form at large text).
     - `DatePicker`: its three parts shrink together to fit the dialog ("15 December 2026" at large text).
-    - `Row`: the value takes at most 45% of the row, and a long number breaks (it left "Number" one letter a line).
+    - `Row`: the label keeps 6rem, and a long value breaks (the number left "Number" one letter a line).
     - `ActionCard`: the big line breaks a long word ("plentysoftware.org").
     - The sample's New to-do: its When chips sit in a strip that scrolls sideways, like the top bar's.
   - The rule also found two boxes running to the edge with the words inside them: the chooser's group label
