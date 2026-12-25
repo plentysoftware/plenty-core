@@ -115,6 +115,53 @@ pub fn screenshot_notice(w: &SampleWindow) {
     });
 }
 
+thread_local! {
+    static RELOCK: std::cell::RefCell<Option<slint::Timer>> = const { std::cell::RefCell::new(None) };
+}
+
+/// App lock's Lock again after, as `lock_glue!` does it (Plenty Core 0.34.8; Connect's phone check found an app
+/// that locked only at a cold start): a made-up lock, on, locking again after 2 seconds away. Leave the sample (Home)
+/// for longer and come back: the app lock's PIN pad (screen 50) is up, and the phone's log says "sample lock: locked
+/// again" (the screens walk reads it). It hears the screen's Stop and Start through the shell, as every app does.
+pub fn arm_relock(w: &SampleWindow) {
+    let mut lock = plenty_ui::lock::Lock::default();
+    lock.on = true;
+    lock.after_ms = 2_000;
+    let weak = w.as_weak();
+    let seen = std::cell::Cell::new(None::<u64>);
+    let now_ms = || {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+            .unwrap_or(0)
+    };
+    // once, within a minute of being armed, so the rest of a walk that taps the row isn't locked out
+    let armed = now_ms();
+    let fired = std::cell::Cell::new(false);
+    let timer = slint::Timer::default();
+    timer.start(slint::TimerMode::Repeated, Duration::from_millis(400), move || {
+        let now = now_ms();
+        if fired.get() || now - armed > 60_000 {
+            return;
+        }
+        let Some((starts, left)) = plenty_ui::lock::away_now() else { return };
+        let Some(w) = weak.upgrade() else { return };
+        let mut was = seen.get();
+        let showing = w.get_screen() == 50;
+        if plenty_ui::lock::came_back(&lock, &mut was, starts, left, now, showing) {
+            w.set_lk_pin("".into());
+            w.set_lk_digits("".into());
+            w.set_lk_pin_wrong(false);
+            w.set_screen(50);
+            fired.set(true);
+            phone_log("sample lock: locked again");
+        }
+        seen.set(was);
+    });
+    RELOCK.with(|t| *t.borrow_mut() = Some(timer));
+    phone_log("sample lock: armed");
+}
+
 /// The screenshot notice opened twice, as a second screenshot while it's open does (Plenty Core 0.34.8): the first is
 /// answered when the second opens over it, and must be Keep screenshots blocked. Its line in the phone's log
 /// ("screenshot twice: kept blocked") is what the screens walk reads; the second is answered by hand.

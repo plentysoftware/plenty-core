@@ -525,10 +525,35 @@ macro_rules! lock_glue {
                     put(get(), None);
                 });
             }
+            // Lock again after (Plenty Core 0.34.8; Connect's phone check): each time the screen comes back from the
+            // background (Android's Stop and Start, read through the shell) the app locks if it was away longer
+            // than the choice, whatever the app's own android_main does
+            {
+                let weak = w.as_weak();
+                let get = get.clone();
+                let seen = std::cell::Cell::new(None::<u64>);
+                let timer = slint::Timer::default();
+                timer.start(
+                    slint::TimerMode::Repeated,
+                    std::time::Duration::from_millis(400),
+                    move || {
+                        let Some((starts, left)) = $crate::lock::away_now() else { return };
+                        let Some(win) = weak.upgrade() else { return };
+                        let showing = win.get_lock_shown();
+                        let mut was = seen.get();
+                        if $crate::lock::came_back(&get(), &mut was, starts, left, now_ms(), showing) {
+                            open_lock(&win, $crate::lock::Purpose::Open, &get());
+                        }
+                        seen.set(was);
+                    },
+                );
+                PLENTY_AWAY_TIMER.with(|t| *t.borrow_mut() = Some(timer));
+            }
         }
 
         thread_local! {
             static PLENTY_FINGERPRINT: std::cell::RefCell<Option<std::rc::Rc<dyn Fn(&$window, bool)>>> = const { std::cell::RefCell::new(None) };
+            static PLENTY_AWAY_TIMER: std::cell::RefCell<Option<slint::Timer>> = const { std::cell::RefCell::new(None) };
         }
     };
 }

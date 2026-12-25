@@ -1197,6 +1197,57 @@ pub fn format_description(keys: &[&str]) -> String {
 /// Privacy and security (Standard 3.1.0 §8.12): App lock, Hide from screenshots, Going online (`online`: the app's
 /// switches for each website or service it reaches), and Our promise.
 pub fn privacy(lock_on: bool, lock_after_ms: i64, hide_screens: bool, online: &[Row]) -> Page {
+    privacy_reaching(lock_on, lock_after_ms, hide_screens, online, Reach::Never)
+}
+
+/// Where an app with no websites or services of its own still goes (Plenty Core 0.34.8; Connect's phone check): a
+/// synced app talks to its household's Plenty Connect server once joined, so "This app doesn't go online" is only for
+/// an app that never syncs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reach {
+    /// Never syncs: "This app doesn't go online."
+    Never,
+    /// Syncs, not joined yet: "Doesn't go online until you join Plenty Connect."
+    NotJoined,
+    /// Syncs and joined (and Plenty Connect itself): "Goes online only to your household's Plenty Connect server."
+    Household,
+}
+
+impl Reach {
+    /// From whether the app syncs through Plenty Connect and whether it's joined.
+    pub fn of(syncs: bool, joined: bool) -> Reach {
+        match (syncs, joined) {
+            (false, _) => Reach::Never,
+            (true, false) => Reach::NotJoined,
+            (true, true) => Reach::Household,
+        }
+    }
+
+    /// The Going online line when the app reaches nothing else.
+    ///
+    /// ```
+    /// use plenty_ui::settings::Reach;
+    /// assert_eq!(Reach::Never.line(), "This app doesn't go online.");
+    /// assert_eq!(Reach::of(true, false).line(), "Doesn't go online until you join Plenty Connect.");
+    /// assert_eq!(Reach::of(true, true).line(), "Goes online only to your household's Plenty Connect server.");
+    /// ```
+    pub fn line(self) -> String {
+        w(match self {
+            Reach::Never => "plenty_core_going_online_none",
+            Reach::NotJoined => "plenty_core_going_online_until_join",
+            Reach::Household => "plenty_core_going_online_household",
+        })
+    }
+}
+
+/// Privacy and security as [`privacy`], with Going online's line for where the app's syncing reaches ([`Reach`]).
+pub fn privacy_reaching(
+    lock_on: bool,
+    lock_after_ms: i64,
+    hide_screens: bool,
+    online: &[Row],
+    reach: Reach,
+) -> Page {
     let mut rows = vec![Row::Action {
         title: w("plenty_app_lock"),
         info: Some(w("plenty_app_lock_info")),
@@ -1241,9 +1292,7 @@ pub fn privacy(lock_on: bool, lock_after_ms: i64, hide_screens: bool, online: &[
             Section {
                 label: Some(w("plenty_core_going_online")),
                 rows: if online.is_empty() {
-                    vec![Row::Note {
-                        text: w("plenty_core_going_online_none"),
-                    }]
+                    vec![Row::Note { text: reach.line() }]
                 } else {
                     let mut r = vec![going_online_intro(online)];
                     r.extend(online.iter().cloned());

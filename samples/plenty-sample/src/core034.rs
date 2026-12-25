@@ -55,6 +55,10 @@ fn tapped(weak: &Weak<SampleWindow>, id: &str) {
         }
         // what the screens walk reads: the PIN pad sideways must still unlock
         "lock-unlocked" => crate::core0347::phone_log("sample lock: unlocked"),
+        "lock-arm" => {
+            let Some(w) = weak.upgrade() else { return };
+            crate::core0347::arm_relock(&w);
+        }
         "lock-wrong" => crate::core0347::phone_log("sample lock: wrong"),
         // the screens check's busy step: the loading bar must be in the top bar within 300 ms, and gone after
         "wait" => {

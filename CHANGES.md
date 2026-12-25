@@ -55,6 +55,16 @@ an app's sync, data or words changes.
 - **QR codes with the logo read back** (a unit test): `plenty_ui::qr` codes (error correction Q, else M) drawn as
   the QrCode piece draws them, logo over the middle, at 120, 160, 260 and 440 px, for a join link, a vCard and a long
   link, are read back with Core's own reader (plenty-codes, rxing; a dev-dependency only) and must match.
+- **Lock again after works in every app** (found on Connect's phone check): Core's shell hears Android's Stop and Start
+  (`PlentyActivity`, `plenty_shell::screen::away`, set up by `Phone::kept`) and `lock_glue!` locks the app when it
+  comes back after longer than Lock again after (`lock::came_back`). The sample's Lock again after 2 seconds row and a
+  Screens step check it.
+- **App lock's words are plain:** "App lock is on. You'll need your PIN or pattern to open the app.", "Draw your
+  pattern", "Touch the fingerprint sensor", "Too many wrong tries" and the rest.
+- **Going online says where a synced app goes:** `settings::Reach` (`privacy_reaching`): "Goes online only to your
+  household's Plenty Connect server." when it syncs and is joined, "Doesn't go online until you join Plenty Connect."
+  when it isn't, "This app doesn't go online." only when it never syncs. **`shared::Ctx` has a new `joined` field:**
+  every app building it sets it (Plenty Connect: true).
 - **No lone word, wider:** `words::MOST_KEPT` is 20 (was 16), so "Keep screenshots blocked" keeps its last two words
   together; Join Plenty Connect's title and buttons, its camera question and Send once's title go through
   `no_lone_word` too (Screens found "Scan the QR / code", "Use the / camera?" and "Send Pumpkin / soup" at large
@@ -97,7 +107,9 @@ an app's sync, data or words changes.
    app's own `Button` words are fixed by rewording or the same function.
 6. Its own icons with the names Core now has (`incoming-call.svg` and the rest) go, using Core's.
 7. Give the app its own `plenty_notification` drawable (one colour, 24dp) if the shared bell isn't right for it.
-8. Nothing else: the new tokens, widths, share menu and pieces come with the glue.
+8. Set `shared::Ctx`'s new `joined` field (whether the app is joined to Plenty Connect; the Connect app: true), and
+   drop any lifecycle code of the app's own for App lock: `Phone::kept` and `lock_glue!` now do Lock again after.
+9. Nothing else: the new tokens, widths, share menu and pieces come with the glue.
 
 ## 0.34.7 (December 2026)
 

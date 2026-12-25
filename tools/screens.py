@@ -2040,6 +2040,7 @@ SHARE_ROW = "Share a contact"
 TWICE_ROW = "The screenshot notice, twice"
 LOOK_ROW = "Core 0.34.8 pieces"
 LOCK_ROW = "The app lock"
+RELOCK_ROW = "Lock again after 2 seconds"
 LOCK_KEYS = ("1", "2", "3", "4", "5", "6", "7", "8", "9", "Delete", "0", "OK")
 NOTICE_CHOICES = ("Keep screenshots blocked", "Allow screenshot once", "Turn screenshots on")
 look_checked = [False]
@@ -2179,13 +2180,32 @@ def lock_check(mode):
     lock, turned sideways (already, in the sideways variant), every key wholly on screen, 2 5 8 0 typed with the field
     saying "4 digits entered", then OK unlocks (the sample's log: "sample lock: unlocked")."""
     turned = "sideways" not in current[0].split("+")
+    # what the variant set, put back after (the small phone's own size and density)
+    sized = (shell("wm size").split("Override size:")[-1].strip() if "Override" in shell("wm size") else "reset",
+             shell("wm density").split("Override density:")[-1].strip() if "Override" in shell("wm density") else "reset")
+    widened = False
     if turned:
         shell(TURN)
         time.sleep(2)
     try:
-        if not open_settings(mode):
-            return
-        row = find_row(LOOK_ROW)
+        if turned:
+            w0, h0 = screen()
+            probe = dump()
+            boxes = [bounds(n) for n in probe.iter("node") if bounds(n)]
+            if max((b[2] for b in boxes), default=w0) <= max((b[3] for b in boxes), default=h0):
+                # Android wouldn't turn this screen (a size set by the variant): wider than tall instead, as the
+                # sideways variant does when it won't turn
+                shell(WIDE)
+                widened = True
+                time.sleep(3)
+        row = None
+        for _ in range(2):
+            # twice: an emulator that drew nothing the first time ("bad color buffer handle") gets a second look
+            if not open_settings(mode):
+                return
+            row = find_row(LOOK_ROW)
+            if row is not None:
+                break
         if row is None:
             problem(f"{mode}: Settings has no {LOOK_ROW} (Plenty Core 0.34.8's app lock check)")
             return
@@ -2239,7 +2259,48 @@ def lock_check(mode):
     finally:
         if turned:
             shell("cmd window user-rotation lock 0; settings put system user_rotation 0")
+        if widened:
+            shell(f"wm size {sized[0]}; wm density {sized[1]}")
+        if turned or widened:
             time.sleep(2)
+    relock_check(mode)
+
+
+def relock_check(mode):
+    """Lock again after (Plenty Core 0.34.8; Connect's phone check: an app that locked only at a cold start): Core
+    0.34.8 pieces › Lock again after 2 seconds, then Home for 5 seconds and the app brought back from the launcher
+    (not started again): the PIN pad must be up and the sample's log say "sample lock: locked again"."""
+    if not open_settings(mode):
+        return
+    row = find_row(LOOK_ROW)
+    if row is None:
+        return
+    tap(row)
+    time.sleep(1)
+    row = find_row(RELOCK_ROW)
+    if row is None:
+        problem(f"{mode}: {LOOK_ROW} has no {RELOCK_ROW} row (Plenty Core 0.34.8's Lock again after check)")
+        return
+    since = shell("date '+%m-%d %H:%M:%S.000'").strip()
+    tap(row)
+    time.sleep(1)
+    shell("input keyevent KEYCODE_HOME")
+    time.sleep(5)
+    activity = launcher_activity()
+    if activity:
+        shell(f"am start -n {activity} >/dev/null 2>&1")
+    else:
+        shell(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
+    time.sleep(2.5)
+    log = shell(f"logcat -d -b main -t '{since}' | grep -o 'sample lock: .*'") if since else ""
+    lines = [ln.strip() for ln in log.splitlines() if ln.strip()]
+    keys = [name for name, _ in tappables(dump()) if name in LOCK_KEYS]
+    if "sample lock: locked again" in lines and len(keys) == len(LOCK_KEYS):
+        report.append("  - Lock again after: away 5 seconds (lock after 2), back from the launcher: locked")
+    else:
+        problem(f"{mode}: Lock again after 2 seconds, away 5: not locked when it came back "
+                f"({', '.join(lines) or 'nothing said'}; {len(keys)} PIN keys on screen)")
+    back()
 
 
 def back_out(mode):

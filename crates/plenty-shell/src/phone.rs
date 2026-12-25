@@ -19,6 +19,11 @@ pub struct Phone {
 /// The phone kept for the whole process, so answers that come later (a picker's, a background job's) can reach it.
 static KEPT: std::sync::OnceLock<Phone> = std::sync::OnceLock::new();
 
+/// The phone `Phone::kept` keeps, once it has been made.
+pub(crate) fn kept_phone() -> Option<&'static Phone> {
+    KEPT.get()
+}
+
 pub(crate) fn fail(what: &str, e: impl std::fmt::Display) -> String {
     format!("{what} ({e})")
 }
@@ -84,6 +89,9 @@ impl Phone {
     /// from Recents but its process kept). Call this at the top of `android_main`, each time it runs, instead of
     /// keeping a phone of your own.
     pub fn kept(app: &android_activity::AndroidApp) -> Result<&'static Phone, String> {
+        // App lock's Lock again after follows Android's Stop and Start (Plenty Core 0.34.8): set here, where every
+        // app's android_main starts, so none can miss it
+        plenty_ui::lock::set_away_source(crate::screen::away);
         if let Some(p) = KEPT.get() {
             p.use_app(app);
             return Ok(p);

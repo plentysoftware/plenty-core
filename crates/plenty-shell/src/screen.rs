@@ -301,6 +301,21 @@ mod dark {
             .unwrap_or(true)
     }
 
+    /// How many times the app's screen has come back from the background, and when it last left (ms since 1970, 0
+    /// never): App lock's Lock again after (Plenty Core 0.34.8), registered with plenty_ui::lock by `Phone::kept`, so
+    /// every app's lock follows Android's Stop and Start without its own android_main doing anything.
+    pub fn away() -> Option<(u64, i64)> {
+        let phone = crate::phone::kept_phone()?;
+        phone
+            .with("the screen's comings and goings couldn't be read", |env, c| {
+                let cls = class(env, c, ACTIVITY)?;
+                let starts = env.call_static_method(&cls, "starts", "()J", &[])?.j()?;
+                let left = env.call_static_method(&cls, "stoppedAt", "()J", &[])?.j()?;
+                Ok((u64::try_from(starts).unwrap_or(0), left))
+            })
+            .ok()
+    }
+
     /// When the phone's dark mode came on while the screen was open (ms since 1970), if it did.
     pub fn dark_since(phone: &Phone) -> Option<i64> {
         phone
@@ -314,4 +329,4 @@ mod dark {
 }
 
 #[cfg(target_os = "android")]
-pub use dark::{dark_since, phone_dark};
+pub use dark::{away, dark_since, phone_dark};

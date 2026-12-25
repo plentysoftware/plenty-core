@@ -1138,6 +1138,7 @@ export component SampleWindow inherits PlentyWindow {
                         VerticalLayout {
                             Row { label: "The dial pad"; line: "Compact keys, the number above them, Call below"; opens: true; clicked => { root.lk-number = ""; root.screen = 49; } }
                             Row { label: "The app lock"; line: "The PIN pad, upright or sideways; 2580 unlocks"; opens: true; clicked => { root.lk-pin = ""; root.lk-digits = ""; root.lk-pin-wrong = false; root.screen = 50; } }
+                            Row { label: "Lock again after 2 seconds"; line: "Leave the sample for longer, come back: it's locked"; clicked => { root.c4-tapped("lock-arm"); root.c4-said = "Lock again after 2 seconds: on"; } }
                             Row { label: "Reminders"; line: "A row's icon in its soft tile"; icon: @image-url("../../../crates/plenty-ui/ui/icons/bell.svg"); has-icon: true; tile: true; opens: true; clicked => { root.c4-said = "Tapped Reminders"; } }
                             Row { label: "Family"; line: "The faint line between rows"; icon: @image-url("../../../crates/plenty-ui/ui/icons/family.svg"); has-icon: true; tile: true; clicked => { root.c4-said = "Tapped Family"; } }
                         }
