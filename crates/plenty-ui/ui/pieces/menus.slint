@@ -72,13 +72,15 @@ export component ShareSheet inherits Dialog {
             }
         }
     }
+    // the information card (Plenty Core 0.34.8; Declan, 26 Dec): the plain card colour, never the accent's tint, so
+    // the blue ⓘ reads at 4.5:1 whatever the app's accent
     if root.people.length > 0: Rectangle {
         border-radius: 14px * PlentyTheme.corner;
-        background: PlentyTheme.card.mix(PlentyTheme.accent, 0.75);
+        background: PlentyTheme.card;
         HorizontalLayout {
             padding: 12px;
             spacing: 10px;
-            Text { text: "ⓘ"; color: PlentyTheme.text-accent; font-weight: 700; font-size: 1.143rem; accessible-role: none; }
+            Text { text: "ⓘ"; color: PlentyTheme.info; font-weight: 700; font-size: 1.143rem; accessible-role: none; }
             Text { text: root.rights-info; color: PlentyTheme.text; font-size: 0.929rem; wrap: word-wrap; }
         }
     }

@@ -213,7 +213,7 @@ fn hide_screens_off(w: &SampleWindow) {
     w.set_message("Screenshots are on".into());
 }
 
-fn phone_log(line: &str) {
+pub(crate) fn phone_log(line: &str) {
     if let Some(phone) = crate::system::phone() {
         phone.log(line);
     }

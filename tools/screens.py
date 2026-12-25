@@ -2038,6 +2038,9 @@ def bulk_check(mode):
 NOTICE_ROW = "The screenshot notice"
 SHARE_ROW = "Share a contact"
 TWICE_ROW = "The screenshot notice, twice"
+LOOK_ROW = "Core 0.34.8 pieces"
+LOCK_ROW = "The app lock"
+LOCK_KEYS = ("1", "2", "3", "4", "5", "6", "7", "8", "9", "Delete", "0", "OK")
 NOTICE_CHOICES = ("Keep screenshots blocked", "Allow screenshot once", "Turn screenshots on")
 look_checked = [False]
 
@@ -2167,6 +2170,66 @@ def look_check(mode):
     else:
         problem(f"{mode}: the screenshot notice opened over itself answered the first "
                 f"{lines[-1] if lines else 'with nothing'}; it must keep screenshots blocked (Plenty Core 0.34.8)")
+    lock_check(mode)
+
+
+def lock_check(mode):
+    """The app lock's PIN pad sideways (Plenty Core 0.34.8; Connect's sideways Screens found 7 8 9 cut off and 0,
+    Delete and OK out of reach, and the typed digits silent): Settings › Sample checks › Core 0.34.8 pieces › The app
+    lock, turned sideways (already, in the sideways variant), every key wholly on screen, 2 5 8 0 typed with the field
+    saying "4 digits entered", then OK unlocks (the sample's log: "sample lock: unlocked")."""
+    turned = "sideways" not in current[0].split("+")
+    if turned:
+        shell(TURN)
+        time.sleep(2)
+    try:
+        if not open_settings(mode):
+            return
+        row = find_row(LOOK_ROW)
+        if row is None:
+            problem(f"{mode}: Settings has no {LOOK_ROW} (Plenty Core 0.34.8's app lock check)")
+            return
+        tap(row)
+        time.sleep(1)
+        row = find_row(LOCK_ROW)
+        if row is None:
+            problem(f"{mode}: {LOOK_ROW} has no {LOCK_ROW} row")
+            return
+        tap(row)
+        time.sleep(1)
+        root = dump()
+        whole = [bounds(n) for n in root.iter("node") if bounds(n)]
+        wide = max((b[2] for b in whole), default=0)
+        high = max((b[3] for b in whole), default=0)
+        if wide <= high:
+            problem(f"{mode}: the app lock check couldn't turn the screen sideways ({wide}x{high})")
+        keys = dict((name, n) for name, n in tappables(root) if name in LOCK_KEYS)
+        missing = [k for k in LOCK_KEYS if k not in keys]
+        cut = [k for k, n in keys.items() if bounds(n) and (bounds(n)[1] < 0 or bounds(n)[3] > high)]
+        if missing or cut:
+            problem(f"{mode}: sideways, the PIN pad's {', '.join(missing + cut)} can't be reached (every key on screen "
+                    f"at every text size: Plenty Core 0.34.8)")
+            back()
+            return
+        since = shell("date '+%m-%d %H:%M:%S.000'").strip()
+        for k in "2580":
+            tap(keys[k])
+        said = next((w for n in nodes(dump()) for w in (n.get("text") or "", n.get("content-desc") or "")
+                     if w.endswith("digits entered")), "")
+        if said != "4 digits entered":
+            problem(f"{mode}: after 2 5 8 0 the PIN field says {said or 'nothing'}; it says \"4 digits entered\"")
+        tap(keys["OK"])
+        time.sleep(1.5)
+        log = shell(f"logcat -d -b main -t '{since}' | grep -o 'sample lock: .*'") if since else ""
+        lines = [ln.strip() for ln in log.splitlines() if ln.strip()]
+        if lines and lines[-1] == "sample lock: unlocked":
+            report.append("  - the app lock sideways: every key on screen, the digits counted, 2580 unlocked")
+        else:
+            problem(f"{mode}: the app lock sideways didn't unlock with 2580 ({lines[-1] if lines else 'nothing said'})")
+    finally:
+        if turned:
+            shell("cmd window user-rotation lock 0; settings put system user_rotation 0")
+            time.sleep(2)
 
 
 def back_out(mode):

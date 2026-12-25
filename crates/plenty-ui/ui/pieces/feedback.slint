@@ -4,10 +4,40 @@ import { ScrollView } from "std-widgets.slint";
 import { PlentyTheme, PlentyBusy, PlentyBackdrop } from "theme.slint";
 import { IconButton, Card, Row, Button, MainAction, Chip, SectionTitle, Spinner, ChoiceCircle, IconTile } from "basics.slint";
 
+// The PIN pad's keys (1 to 9, C, 0, ✓), `key` px each, 16px apart (12px when small): LockScreen's, upright or beside
+// the title when sideways (Plenty Core 0.34.8).
+component PinKeys inherits VerticalLayout {
+    in property <length> key: 76px;
+    in property <string> delete-label;
+    in property <string> ok-label;
+    callback key(string);
+    property <length> gap: root.key < 64px ? 10px : 16px;
+    spacing: root.key < 64px ? 8px : 12px;
+    alignment: center;
+    for row in [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["C", "0", "OK"]]: HorizontalLayout {
+        alignment: center;
+        spacing: root.gap;
+        for k in row: Rectangle {
+            width: root.key;
+            height: root.key;
+            border-radius: root.key / 2;
+            background: ka.pressed ? #80808040 : PlentyTheme.card;
+            accessible-role: button;
+            accessible-label: k == "C" ? root.delete-label : k == "OK" ? root.ok-label : k;
+            accessible-action-default => { root.key(k); }
+            Text { text: k == "OK" ? "✓" : k; color: k == "OK" ? PlentyTheme.text-accent : PlentyTheme.text; font-size: min(1.714rem, root.key * 0.4); accessible-role: none; }
+            ka := TouchArea { clicked => { root.key(k); } }
+        }
+    }
+}
+
 // App lock (the Kotlin apps: Fossify's lock screen): the whole screen, over everything. A title (red when it's wrong),
 // then a PIN pad (1 to 9, C, 0, ✓), a pattern on three by three dots drawn with a finger, or the fingerprint (Android's
 // own prompt, opened from Rust). While setting a new lock, tabs switch between them. Words and what each touch means
-// come from Rust (plenty_ui::lock); the pattern's dots and lines too.
+// come from Rust (plenty_ui::lock); the pattern's dots and lines too. Since Plenty Core 0.34.8 (Connect's sideways
+// Screens): the typed digits say how many there are to TalkBack and the walk ("2 digits entered", live), and every key
+// is reachable on every screen: the keys shrink to the room there is (76px at most, 44px at least), and sideways the
+// pad sits beside the title.
 export component LockScreen inherits Rectangle {
     in property <string> title;
     in property <bool> wrong;
@@ -24,103 +54,124 @@ export component LockScreen inherits Rectangle {
     in property <string> cancel-label: "Cancel";
     in property <string> delete-label: "Delete";
     in property <string> ok-label: "OK";
+    // what the typed digits are read as: "No digits entered", "1 digit entered", "2 digits entered"
+    in property <string> none-entered: "No digits entered";
+    in property <string> one-entered: "1 digit entered";
+    in property <string> many-entered: "digits entered";
     callback key(string);
     callback switch(int);
     callback dot-touch(length, length, length, bool);
     callback fingerprint();
     callback cancel();
+    property <int> typed: root.pin-shown.character-count;
+    property <string> pin-spoken: root.typed == 0 ? root.none-entered : root.typed == 1 ? root.one-entered : root.typed + " " + root.many-entered;
+    // sideways (wider than tall): the PIN pad beside the title, so 7 8 9 and C 0 ✓ stay on screen
+    property <bool> beside: root.width > root.height;
+    property <length> room-high: root.height - PlentyTheme.inset-top - PlentyTheme.inset-bottom - 48px;
+    // the keys: 76px, less when the screen is short (four rows and their gaps in the room left, upright after the
+    // title, the field and the buttons; sideways the whole height), never under 44px
+    property <length> key: clamp(min((root.beside ? root.room-high - 36px : root.room-high - 230px) / 4 - 10px, (root.beside ? root.width / 2 : root.width) / 3 - 28px), 44px, 76px);
     background: PlentyTheme.page;
     TouchArea { }
-    VerticalLayout {
+    HorizontalLayout {
         padding-top: PlentyTheme.inset-top + 24px;
         padding-bottom: PlentyTheme.inset-bottom + 24px;
         padding-left: 24px;
         padding-right: 24px;
-        spacing: 20px;
-        if root.can-switch: HorizontalLayout {
-            alignment: center;
-            spacing: 8px;
-            Chip { label: root.pattern-label; chosen: root.kind == 0; clicked => { root.switch(0); } }
-            Chip { label: root.pin-label; chosen: root.kind == 1; clicked => { root.switch(1); } }
-            Chip { label: root.fingerprint-label; chosen: root.kind == 2; clicked => { root.switch(2); } }
-        }
-        Text {
-            text: root.title;
-            color: root.wrong ? PlentyTheme.danger : PlentyTheme.text;
-            font-size: 1.429rem;
-            horizontal-alignment: center;
-            wrap: word-wrap;
-            accessible-role: AccessibleRole.text;
-            accessible-live-region: assertive;
-        }
-        if root.kind == 1: VerticalLayout {
-            spacing: 12px;
-            vertical-stretch: 1;
-            alignment: center;
-            Text { text: root.pin-shown; color: PlentyTheme.text; font-size: 2rem; horizontal-alignment: center; min-height: 3rem; accessible-role: none; }
-            for row in [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["C", "0", "OK"]]: HorizontalLayout {
+        spacing: 24px;
+        VerticalLayout {
+            spacing: 20px;
+            horizontal-stretch: 1;
+            alignment: root.beside ? LayoutAlignment.center : LayoutAlignment.start;
+            if root.can-switch: HorizontalLayout {
                 alignment: center;
-                spacing: 16px;
-                for k in row: Rectangle {
-                    width: 76px;
-                    height: 76px;
-                    border-radius: 38px;
-                    background: ka.pressed ? #80808040 : PlentyTheme.card;
-                    accessible-role: button;
-                    accessible-label: k == "C" ? root.delete-label : k == "OK" ? root.ok-label : k;
-                    accessible-action-default => { root.key(k); }
-                    Text { text: k == "OK" ? "✓" : k; color: k == "OK" ? PlentyTheme.text-accent : PlentyTheme.text; font-size: 1.714rem; accessible-role: none; }
-                    ka := TouchArea { clicked => { root.key(k); } }
-                }
+                spacing: 8px;
+                Chip { label: root.pattern-label; chosen: root.kind == 0; clicked => { root.switch(0); } }
+                Chip { label: root.pin-label; chosen: root.kind == 1; clicked => { root.switch(1); } }
+                Chip { label: root.fingerprint-label; chosen: root.kind == 2; clicked => { root.switch(2); } }
             }
-        }
-        if root.kind == 0: VerticalLayout {
-            vertical-stretch: 1;
-            alignment: center;
-            HorizontalLayout {
+            Text {
+                text: root.title;
+                color: root.wrong ? PlentyTheme.danger : PlentyTheme.text;
+                font-size: 1.429rem;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                accessible-role: AccessibleRole.text;
+                accessible-live-region: assertive;
+            }
+            // the typed digits as dots, read as how many there are (live, so each key says it did something)
+            if root.kind == 1: Text {
+                text: root.pin-shown;
+                color: PlentyTheme.text;
+                font-size: 2rem;
+                horizontal-alignment: center;
+                min-height: 3rem;
+                accessible-role: AccessibleRole.text;
+                accessible-label: root.pin-spoken;
+                accessible-live-region: polite;
+            }
+            if root.kind == 1 && !root.beside: PinKeys {
+                vertical-stretch: 1;
+                key: root.key;
+                delete-label: root.delete-label;
+                ok-label: root.ok-label;
+                key(k) => { root.key(k); }
+            }
+            if root.kind == 0: VerticalLayout {
+                vertical-stretch: 1;
                 alignment: center;
-                grid := Rectangle {
-                    width: min(300px, root.width - 48px);
-                    height: self.width;
-                    Path {
-                        width: parent.width;
-                        height: parent.height;
-                        viewbox-width: 300;
-                        viewbox-height: 300;
-                        commands: root.path;
-                        stroke: PlentyTheme.accent;
-                        stroke-width: 6px;
-                        fill: transparent;
-                    }
-                    for d[i] in root.dots: Rectangle {
-                        x: (mod(i, 3) + 0.5) * grid.width / 3 - self.width / 2;
-                        y: (floor(i / 3) + 0.5) * grid.height / 3 - self.height / 2;
-                        width: d ? 28px : 18px;
+                HorizontalLayout {
+                    alignment: center;
+                    grid := Rectangle {
+                        width: min(300px, root.width - 48px, root.room-high - 120px);
                         height: self.width;
-                        border-radius: self.width / 2;
-                        background: d ? PlentyTheme.accent : PlentyTheme.quiet;
-                    }
-                    TouchArea {
-                        moved => { if (self.pressed) { root.dot-touch(self.mouse-x, self.mouse-y, grid.width, false); } }
-                        pointer-event(e) => {
-                            if (e.kind == PointerEventKind.down) { root.dot-touch(self.mouse-x, self.mouse-y, grid.width, false); }
-                            if (e.kind == PointerEventKind.up) { root.dot-touch(self.mouse-x, self.mouse-y, grid.width, true); }
+                        Path {
+                            width: parent.width;
+                            height: parent.height;
+                            viewbox-width: 300;
+                            viewbox-height: 300;
+                            commands: root.path;
+                            stroke: PlentyTheme.accent;
+                            stroke-width: 6px;
+                            fill: transparent;
+                        }
+                        for d[i] in root.dots: Rectangle {
+                            x: (mod(i, 3) + 0.5) * grid.width / 3 - self.width / 2;
+                            y: (floor(i / 3) + 0.5) * grid.height / 3 - self.height / 2;
+                            width: d ? 28px : 18px;
+                            height: self.width;
+                            border-radius: self.width / 2;
+                            background: d ? PlentyTheme.accent : PlentyTheme.quiet;
+                        }
+                        TouchArea {
+                            moved => { if (self.pressed) { root.dot-touch(self.mouse-x, self.mouse-y, grid.width, false); } }
+                            pointer-event(e) => {
+                                if (e.kind == PointerEventKind.down) { root.dot-touch(self.mouse-x, self.mouse-y, grid.width, false); }
+                                if (e.kind == PointerEventKind.up) { root.dot-touch(self.mouse-x, self.mouse-y, grid.width, true); }
+                            }
                         }
                     }
                 }
             }
-        }
-        if root.kind == 2: VerticalLayout {
-            vertical-stretch: 1;
-            alignment: center;
-            HorizontalLayout {
+            if root.kind == 2: VerticalLayout {
+                vertical-stretch: 1;
                 alignment: center;
-                Button { label: root.fingerprint-label; main: true; clicked => { root.fingerprint(); } }
+                HorizontalLayout {
+                    alignment: center;
+                    Button { label: root.fingerprint-label; main: true; clicked => { root.fingerprint(); } }
+                }
+            }
+            if root.can-cancel: HorizontalLayout {
+                alignment: center;
+                Button { label: root.cancel-label; clicked => { root.cancel(); } }
             }
         }
-        if root.can-cancel: HorizontalLayout {
-            alignment: center;
-            Button { label: root.cancel-label; clicked => { root.cancel(); } }
+        if root.kind == 1 && root.beside: PinKeys {
+            horizontal-stretch: 1;
+            key: root.key;
+            delete-label: root.delete-label;
+            ok-label: root.ok-label;
+            key(k) => { root.key(k); }
         }
     }
 }

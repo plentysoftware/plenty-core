@@ -433,6 +433,21 @@ pub fn field_on(page: u32, dark: bool) -> u32 {
     }
 }
 
+/// The blue of every ⓘ information icon, in every app, never the accent (Plenty Core 0.34.8; Declan, 26 Dec): `#4DA3FF`
+/// on the dark themes and `#1F6FD1` on Light, each at least 4.5:1 on its page, cards and pop-ups.
+///
+/// ```
+/// assert_eq!(plenty_ui::theme::info_on(true), 0x4DA3FF);
+/// assert_eq!(plenty_ui::theme::info_on(false), 0x1F6FD1);
+/// ```
+pub fn info_on(dark: bool) -> u32 {
+    if dark {
+        0x4DA3FF
+    } else {
+        0x1F6FD1
+    }
+}
+
 /// The faint line between rows in a card (Plenty Core 0.34.8; Declan's feedback 20, the Standard 5.0.0 §0c B11), as
 /// 0xAARRGGBB: white at 5% on the dark themes, navy (Light's text) at 5% on Light.
 ///
@@ -606,6 +621,32 @@ mod tests {
                     "{accent:06x} on field {field:06x}"
                 );
                 assert_ne!(raised_on(page, dark), field);
+            }
+        }
+    }
+
+    #[test]
+    fn the_info_blue_reads_on_every_surface() {
+        for (page, dark) in [(BLACK_C, true), (DARK_PAGE, true), (LIGHT_PAGE, false)] {
+            let blue = info_on(dark);
+            for behind in [page, card_on(page, dark), raised_on(page, dark)] {
+                assert!(contrast(blue, behind) >= 4.5, "{blue:06x} on {behind:06x}");
+            }
+        }
+        // the information card is the plain card whatever the app's accent (a 16% accent tint took it to 3.86 with
+        // Connect's green on Light, 3.98 with Phone's yellow on Dark)
+        for mode in [LIGHT, DARK, BLACK] {
+            let c = Choices {
+                theme_mode: mode,
+                ..Choices::default()
+            };
+            for (accent, name) in ACCENT_COLOURS {
+                let t = Theme::for_app(&c, false, FAMILY_BAR, *accent);
+                let info_card = card_on(t.page, t.dark);
+                assert!(
+                    contrast(info_on(t.dark), info_card) >= 4.5,
+                    "the ⓘ on {name}'s information card, theme {mode}"
+                );
             }
         }
     }

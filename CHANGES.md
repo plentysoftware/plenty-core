@@ -45,6 +45,15 @@ an app's sync, data or words changes.
   a second screenshot while the notice was open turned screenshots on. Now `ask::replaced_answer`: Cancel for a
   question, Keep screenshots blocked for the notice. Screens checks it (Settings › Sample checks › The screenshot
   notice, twice).
+- **The app lock's PIN pad works sideways and speaks** (found in Plenty Connect's sideways Screens): the typed
+  digits are read as how many ("2 digits entered", live), so TalkBack and the walk hear each key; the keys shrink to
+  the room there is (76px at most, 44px at least) and sideways the pad sits beside the title, so 7 8 9 and C 0 ✓ are
+  always reachable. Screens enters a PIN sideways in the sample (Core 0.34.8 pieces › The app lock) and checks it
+  unlocks.
+- **Every ⓘ is blue** (Declan, 26 Dec): `PlentyTheme.info` (`theme::info_on`: `#4DA3FF` dark, `#1F6FD1` Light,
+  4.5:1 on every page, card and pop-up), used for Settings rows' ⓘ and the share sheet's information card, which is
+  now the plain card colour (the accent's tint took the blue under 4.5:1 with some accents); an app's own ⓘ and
+  information cards do the same, never the accent.
 - **Buttons** (§0c A6): a second button is filled with `field` and the accent's words, never outlined; danger is red
   words.
 - **New pieces** (`ui/pieces/look.slint`, `people.slint`): `HistoryList`, `HistoryRow` (`HistoryDay`, `HistoryItem`:

@@ -8,6 +8,7 @@ comment in `crates/plenty-ui/ui/`.
 
 | Name | What it is |
 |---|---|
+| `info` | Every ⓘ information icon: blue, never the accent |
 | `raised`, `field`, `field-accent`, `line`, `accent-tint` | Dialogs, menus and sheets; text boxes, second buttons and keys; the accent's words on `field`; the faint row line; an icon tile's tint |
 | `card-corner` 24, `bar-corner` 28, `popup-corner` 28, `sheet-corner` 32, `bubble-corner` 22, `field-corner` 16, `message-corner` 20, `row-corner` 20 | The corners |
 | `search-height` 52, `tab-pill-width` 64, `tab-pill-height` 32, `popup-most` 400, `popup-sides` 24 | Sizes |
@@ -48,7 +49,7 @@ comment in `crates/plenty-ui/ui/`.
 
 ## Rust
 
-`theme::{raised_on, field_on, line_on}`, `menu::width` (one width; `width_for` gives the same), `screenshots::Answer
+`theme::{raised_on, field_on, line_on, info_on}`, `menu::width` (one width; `width_for` gives the same), `screenshots::Answer
 { once }` and `Answer::once()`, `share_menu::{Way::line, Way::icon, logo_label}`, `share_menu_glue!`'s
 `set_qr_logo`, `words::no_lone_word`, `format::{duration, duration_spoken, day_month, date, time, count, plural,
 looks_raw}`, `plenty_shell::files::{screenshot_once, screenshot_once_saved}`.

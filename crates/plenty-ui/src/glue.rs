@@ -71,6 +71,8 @@ macro_rules! slint_glue {
                 field,
                 c.high_contrast,
             )));
+            // every ⓘ blue (Plenty Core 0.34.8; Declan, 26 Dec)
+            g.set_info(plenty_colour($crate::theme::info_on(t.dark)));
             let line = $crate::theme::line_on(t.dark);
             g.set_line(slint::Color::from_argb_u8(
                 (line >> 24) as u8,
