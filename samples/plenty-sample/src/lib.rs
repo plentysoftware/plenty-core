@@ -211,7 +211,7 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
         fn made_up(now: i64) -> Vec<BinItem> {
             vec![
                 BinItem {
-                    title: "Old shopping list".into(),
+                    title: plenty_ui::words::no_lone_word("Old shopping list").into(),
                     line: plenty_ui::bin::line(
                         now - 3 * 86_400_000,
                         now,
@@ -243,7 +243,7 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
         w.set_bin_nothing(word("plenty_bin_nothing").into());
         w.set_bin_empty_label(word("plenty_bin_empty").into());
         w.set_bin_choose(word("plenty_bin_choose").into());
-        w.set_bin_restore(word("plenty_bin_restore").into());
+        w.set_bin_restore(plenty_ui::words::no_lone_word(word("plenty_bin_restore")).into());
         w.set_bin_forget(word("plenty_bin_delete_forever").into());
         let gone = {
             let bin = bin.clone();
@@ -327,7 +327,8 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     chosen,
                     ..
                 }) => {
-                    w.set_choice_title(title.into());
+                    // never one word alone on the title's last line (Plenty Core 0.34.8)
+                    w.set_choice_title(plenty_ui::words::no_lone_word(&title).into());
                     w.set_choice_index(
                         options.iter().position(|(v, _)| *v == chosen).unwrap_or(0) as i32
                     );

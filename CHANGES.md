@@ -51,6 +51,13 @@ an app's sync, data or words changes.
   the room there is (76px at most, 44px at least) and sideways the pad sits beside the title, so 7 8 9 and C 0 ✓ are
   always reachable. Screens enters a PIN sideways in the sample (Core 0.34.8 pieces › The app lock) and checks it
   unlocks.
+- **QR codes with the logo read back** (a unit test): `plenty_ui::qr` codes (error correction Q, else M) drawn as
+  the QrCode piece draws them, logo over the middle, at 120, 160, 260 and 440 px, for a join link, a vCard and a long
+  link, are read back with Core's own reader (plenty-codes, rxing; a dev-dependency only) and must match.
+- **No lone word, wider:** `words::MOST_KEPT` is 20 (was 16), so "Keep screenshots blocked" keeps its last two words
+  together; Join Plenty Connect's title and buttons, its camera question and Send once's title go through
+  `no_lone_word` too (Screens found "Scan the QR / code", "Use the / camera?" and "Send Pumpkin / soup" at large
+  text).
 - **Every ⓘ is blue** (Declan, 26 Dec): `PlentyTheme.info` (`theme::info_on`: `#4DA3FF` dark, `#1F6FD1` Light,
   4.5:1 on every page, card and pop-up), used for Settings rows' ⓘ and the share sheet's information card, which is
   now the plain card colour (the accent's tint took the blue under 4.5:1 with some accents); an app's own ⓘ and

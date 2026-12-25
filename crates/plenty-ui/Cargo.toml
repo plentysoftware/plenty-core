@@ -23,6 +23,9 @@ plenty-pdf = { path = "../plenty-pdf" }
 pulldown-cmark = { version = "0.13", default-features = false }
 
 [dev-dependencies]
+# reads the QR codes back with the logo drawn over them, as a phone would (Plenty Core 0.34.8): Core's own reader,
+# rxing (Apache-2.0, pure Rust), already checked by cargo deny; tests only
+plenty-codes = { path = "../plenty-codes", default-features = false }
 plenty-testkit = { path = "../plenty-testkit" }
 tempfile = "3"
 

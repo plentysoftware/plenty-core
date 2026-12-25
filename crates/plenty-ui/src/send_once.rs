@@ -47,7 +47,8 @@ pub fn plan(title: &str, text: &str, wifi: impl FnOnce() -> Option<String>) -> S
         }
     };
     SendOnce {
-        title: fill("plenty_send_once_title", &[title]),
+        // never one word alone on its last line (Plenty Core 0.34.8; "Send Pumpkin / soup" at large text)
+        title: crate::words::no_lone_word(&fill("plenty_send_once_title", &[title])),
         qr,
         qr_label: fill("plenty_send_once_qr", &[title]),
         line,

@@ -775,25 +775,26 @@ macro_rules! join_glue {
                     .map(slint::SharedString::from)
                     .collect::<Vec<_>>(),
             )));
-            g.set_use_yes(v.use_yes.into());
-            g.set_use_no(v.use_no.into());
-            g.set_title(v.title.into());
+            // titles and buttons never end on one word alone (Plenty Core 0.34.8, §0c A6)
+            g.set_use_yes($crate::words::no_lone_word(&v.use_yes).into());
+            g.set_use_no($crate::words::no_lone_word(&v.use_no).into());
+            g.set_title($crate::words::no_lone_word(&v.title).into());
             g.set_body(v.body.into());
             g.set_where_from(v.where_from.into());
-            g.set_scan(v.scan.into());
+            g.set_scan($crate::words::no_lone_word(&v.scan).into());
             g.set_scan_info(v.scan_info.into());
             g.set_camera_line(v.camera_line.into());
             g.set_paste_label(v.paste_label.into());
             g.set_paste_hint(v.paste_hint.into());
-            g.set_paste(v.paste.into());
-            g.set_join(v.join.into());
+            g.set_paste($crate::words::no_lone_word(&v.paste).into());
+            g.set_join($crate::words::no_lone_word(&v.join).into());
             g.set_text(v.text.into());
             g.set_problem(v.problem.into());
             g.set_busy(v.busy);
-            g.set_camera_title(v.camera_title.into());
+            g.set_camera_title($crate::words::no_lone_word(&v.camera_title).into());
             g.set_camera_body(v.camera_body.into());
-            g.set_camera_go(v.camera_go.into());
-            g.set_camera_not_now(v.camera_not_now.into());
+            g.set_camera_go($crate::words::no_lone_word(&v.camera_go).into());
+            g.set_camera_not_now($crate::words::no_lone_word(&v.camera_not_now).into());
             g.set_getting_line(v.getting_line.into());
             g.set_got_title(v.got_title.into());
             g.set_got_line(v.got_line.into());

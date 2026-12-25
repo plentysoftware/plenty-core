@@ -106,8 +106,10 @@ pub fn fill(name: &str, args: &[&str]) -> String {
 }
 
 /// The longest last two words (in letters, the space between them included) that [`no_lone_word`] keeps together:
-/// longer than that, joining them could make a short line wider than a narrow phone at the largest text.
-pub const MOST_KEPT: usize = 16;
+/// longer than that, joining them could make a short line wider than a narrow phone at the largest text. 20 since
+/// Plenty Core 0.34.8's Screens round: at 16 "Keep screenshots blocked" left "blocked" alone on a small phone at
+/// large text, where "screenshots blocked" still fits one line.
+pub const MOST_KEPT: usize = 20;
 
 /// No single word alone on a line (Plenty Core 0.34.8; Declan's feedback 23, the Standard 5.0.0 §0c B12): the space
 /// before the last word becomes a no-break space, so a title, button or line that wraps carries at least two words
@@ -153,10 +155,15 @@ mod lone_words {
             no_lone_word("This screenshot was blocked by default for your privacy."),
             "This screenshot was blocked by default for your\u{a0}privacy."
         );
-        // a long last pair would make a line wider than a narrow phone at the largest text
+        // the screenshot notice's button: "screenshots blocked" (19) stays together
         assert_eq!(
             no_lone_word("Keep screenshots blocked"),
-            "Keep screenshots blocked"
+            "Keep screenshots\u{a0}blocked"
+        );
+        // a longer last pair would make a line wider than a narrow phone at the largest text
+        assert_eq!(
+            no_lone_word("Delete 1234567890123456789 things?"),
+            "Delete 1234567890123456789 things?"
         );
         // already kept, or over several lines: left alone
         assert_eq!(no_lone_word("a b\u{a0}c"), "a b\u{a0}c");

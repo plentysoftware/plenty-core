@@ -787,7 +787,7 @@ export component SampleWindow inherits PlentyWindow {
                     padding: 16px;
                     spacing: 12px;
                     Text { text: root.c4-said; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-live-region: polite; }
-                    Button { label: "Wait 3 s"; main: true; busy: PlentyBusy.count > 0; clicked => { root.c4-tapped("wait"); } }
+                    Button { label: "Wait 3\u{a0}s"; main: true; busy: PlentyBusy.count > 0; clicked => { root.c4-tapped("wait"); } }
                     SectionTitle { text: "A busy button keeps its size"; }
                     Button { label: "Join"; busy: true; }
                     Button { label: "Check now"; tonal: true; busy: true; }
@@ -827,9 +827,9 @@ export component SampleWindow inherits PlentyWindow {
                     padding: 16px;
                     spacing: 12px;
                     Text { text: root.c4-said; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-live-region: polite; }
-                    Button { label: "Sort (from Rust)"; clicked => { root.c4-tapped("sort"); } }
-                    Button { label: "Add (from Rust)"; clicked => { root.c4-tapped("add"); } }
-                    Button { label: "Share (in Slint)"; clicked => { root.c4-menu = 1; } }
+                    Button { label: "Sort (from\u{a0}Rust)"; clicked => { root.c4-tapped("sort"); } }
+                    Button { label: "Add (from\u{a0}Rust)"; clicked => { root.c4-tapped("add"); } }
+                    Button { label: "Share (in\u{a0}Slint)"; clicked => { root.c4-menu = 1; } }
                     Card {
                         HorizontalLayout {
                             padding-left: 16px;
@@ -847,8 +847,8 @@ export component SampleWindow inherits PlentyWindow {
                             }
                         }
                     }
-                    Button { label: "Choose one (a tap outside cancels)"; clicked => { root.c4-menu = 3; } }
-                    Button { label: "Are you sure? (a tap outside does nothing)"; clicked => { root.c4-menu = 4; } }
+                    Button { label: "Choose one (a tap outside\u{a0}cancels)"; clicked => { root.c4-menu = 3; } }
+                    Button { label: "Are you sure? (a tap outside does\u{a0}nothing)"; clicked => { root.c4-menu = 4; } }
                     Card {
                         SwitchRow { label: "Blur behind"; line: "Off: a plain dim, for phones where the blur is slow"; on: root.c4-blur; toggled(on) => { root.c4-blur = on; root.c4-tapped(on ? "blur_on" : "blur_off"); } }
                     }
@@ -1158,7 +1158,7 @@ export component SampleWindow inherits PlentyWindow {
                     }
                     HorizontalLayout {
                         spacing: 8px;
-                        Button { label: "Open a sheet"; main: true; clicked => { root.lk-sheet = true; } }
+                        Button { label: "Open a\u{a0}sheet"; main: true; clicked => { root.lk-sheet = true; } }
                         Button { label: "Cancel"; clicked => { root.c4-said = "Cancel: a second button"; } }
                     }
                     HistoryList {
@@ -1330,12 +1330,12 @@ export component SampleWindow inherits PlentyWindow {
                     ];
                     shortcut(i) => { root.c4-said = "Shortcut " + i; }
                 }
-                Button { label: "Hold a row"; clicked => { root.c4-tapped("hold"); } }
+                Button { label: "Hold a\u{a0}row"; clicked => { root.c4-tapped("hold"); } }
                 // no "call" as a word in these: the screens walk never presses anything named call
                 SectionTitle { text: "The call screen"; }
                 Button { label: "Ringing screen"; clicked => { root.pc-ringing = true; root.pc-pad = false; root.screen = 47; } }
                 Button { label: "Answered screen"; clicked => { root.pc-ringing = false; root.pc-pad = false; root.screen = 47; } }
-                Button { label: "Answered, with the keypad"; clicked => { root.pc-ringing = false; root.pc-pad = true; root.pc-typed = "12#"; root.screen = 47; } }
+                Button { label: "Answered, with the\u{a0}keypad"; clicked => { root.pc-ringing = false; root.pc-pad = true; root.pc-typed = "12#"; root.screen = 47; } }
                 SectionTitle { text: "Calls"; }
                 PeopleRow {
                     initial: "A"; colour: #7C3AED; ink: #FFFFFF;
@@ -1448,7 +1448,7 @@ export component SampleWindow inherits PlentyWindow {
                     padding: 16px;
                     spacing: 12px;
                     Text { text: "Each piece tries one of Plenty Plants' Plenty Core pieces with made-up plants."; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; }
-                    Button { label: "Switch to: homes"; clicked => { root.pp-homes(); } }
+                    Button { label: "Switch to:\u{a0}homes"; clicked => { root.pp-homes(); } }
                     Card {
                         VerticalLayout {
                             padding: 12px;
@@ -1459,8 +1459,8 @@ export component SampleWindow inherits PlentyWindow {
                     }
                     Text { text: root.pp-lux; color: PlentyTheme.text; font-size: 1.0rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
                     Button { label: root.pp-light-on ? "Stop the light sensor" : "Start the light sensor"; clicked => { root.pp-light-on = !root.pp-light-on; root.pp-light(root.pp-light-on); } }
-                    Button { label: "Pot labels (PDF)"; clicked => { root.pp-pdf(0); } }
-                    Button { label: "A report page (PDF)"; clicked => { root.pp-pdf(1); } }
+                    Button { label: "Pot labels\u{a0}(PDF)"; clicked => { root.pp-pdf(0); } }
+                    Button { label: "A report page\u{a0}(PDF)"; clicked => { root.pp-pdf(1); } }
                     if root.pp-message != "": Text { text: root.pp-message; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
                 }
             }
@@ -1563,7 +1563,7 @@ export component SampleWindow inherits PlentyWindow {
                     Card { HorizontalLayout { padding: 18px; BarRows { rows: root.bg-bars; } } }
                     SectionTitle { text: "Colour"; }
                     SwatchPicker { colours: root.bg-swatches; spoken: root.bg-swatch-spoken; chosen <=> root.bg-swatch; picked(i) => { root.bg-swatch-picked(i); } }
-                    Button { label: "First open's steps"; clicked => { root.screen = 21; } }
+                    Button { label: "First open's\u{a0}steps"; clicked => { root.screen = 21; } }
                     if root.bg-message != "": Text { text: root.bg-message; color: PlentyTheme.quiet; wrap: word-wrap; }
                 }
             }
@@ -1579,13 +1579,13 @@ export component SampleWindow inherits PlentyWindow {
                     spacing: 10px;
                     alignment: start;
                     SectionTitle { text: "The quick panel"; }
-                    Button { label: "Open the quick panel"; clicked => { root.cm-panel = true; } }
+                    Button { label: "Open the quick\u{a0}panel"; clicked => { root.cm-panel = true; } }
                     SectionTitle { text: "The action card"; }
                     ActionCard { kind: root.cm-kind; big: root.cm-big; small: root.cm-small; warning: root.cm-warning; buttons: root.cm-buttons; pressed(i) => { root.cm-pressed(i); root.tried-say(root.cm-buttons[i]); } closed => { root.cm-pressed(-1); root.tried-say("Closed"); } }
-                    Button { label: "Warning on or off"; clicked => { root.cm-warn(); } }
+                    Button { label: "Warning on or\u{a0}off"; clicked => { root.cm-warn(); } }
                     if root.cm-said != "": Text { text: root.cm-said; color: PlentyTheme.quiet; }
                     SectionTitle { text: "Reading codes (plenty-codes)"; }
-                    Button { label: "Read a made-up QR code"; clicked => { root.cm-read-code(); } }
+                    Button { label: "Read a made-up QR\u{a0}code"; clicked => { root.cm-read-code(); } }
                     if root.cm-read != "": Text { text: root.cm-read; color: PlentyTheme.text; wrap: word-wrap; }
                 }
             }
@@ -1612,13 +1612,13 @@ export component SampleWindow inherits PlentyWindow {
                     spacing: 10px;
                     alignment: start;
                     SectionTitle { text: "Reading a web page"; }
-                    Button { label: "Read a made-up recipe page"; clicked => { root.rp-read-page(); } }
+                    Button { label: "Read a made-up recipe\u{a0}page"; clicked => { root.rp-read-page(); } }
                     if root.rp-web != "": Text { text: root.rp-web; color: PlentyTheme.text; wrap: word-wrap; }
                     SectionTitle { text: "Volume keys"; }
                     Card { SwitchRow { label: "Hand the volume keys to this screen"; on <=> root.rp-keys-on; toggled(v) => { root.rp-keys(v); } } }
                     if root.rp-key != "": Text { text: root.rp-key; color: PlentyTheme.quiet; wrap: word-wrap; }
                     SectionTitle { text: "A long job"; }
-                    Button { label: "Start a 5-page job"; clicked => { root.rp-start-job(); } }
+                    Button { label: "Start a 5-page\u{a0}job"; clicked => { root.rp-start-job(); } }
                     if root.rp-job != "": Text { text: root.rp-job; color: PlentyTheme.quiet; wrap: word-wrap; }
                     SectionTitle { text: "Icons"; }
                     HorizontalLayout {
@@ -1897,12 +1897,12 @@ export component SampleWindow inherits PlentyWindow {
                         moved(i) => { root.wx-seek(i); }
                     }
                     Text { text: root.wx-zoomed ? "Zoomed in: sideways swipes stay on the picture" : "Pinch the picture, or double-tap to fit"; color: PlentyTheme.quiet; wrap: word-wrap; }
-                    Button { label: "Pick on a map"; clicked => { root.screen = 14; root.wx-map-open(); } }
-                    Button { label: "Rough location, once"; clicked => { root.wx-shell("location"); root.tried-say(root.wx-message != "" ? root.wx-message : "Rough location, once"); } }
-                    Button { label: "Through Do Not Disturb"; clicked => { root.wx-shell("dnd"); root.tried-say(root.wx-message != "" ? root.wx-message : "Through Do Not Disturb"); } }
-                    Button { label: "Add the widget to the home screen"; clicked => { root.wx-shell("pin"); root.tried-say(root.wx-message != "" ? root.wx-message : "Add the widget to the home screen"); } }
-                    Button { label: "What was shared in"; clicked => { root.wx-shell("shared"); root.tried-say(root.wx-message != "" ? root.wx-message : "What was shared in"); } }
-                    Button { label: "A notice with Open radar"; clicked => { root.wx-shell("notice"); root.tried-say(root.wx-message != "" ? root.wx-message : "A notice with Open radar"); } }
+                    Button { label: "Pick on a\u{a0}map"; clicked => { root.screen = 14; root.wx-map-open(); } }
+                    Button { label: "Rough location,\u{a0}once"; clicked => { root.wx-shell("location"); root.tried-say(root.wx-message != "" ? root.wx-message : "Rough location, once"); } }
+                    Button { label: "Through Do Not\u{a0}Disturb"; clicked => { root.wx-shell("dnd"); root.tried-say(root.wx-message != "" ? root.wx-message : "Through Do Not Disturb"); } }
+                    Button { label: "Add the widget to the home\u{a0}screen"; clicked => { root.wx-shell("pin"); root.tried-say(root.wx-message != "" ? root.wx-message : "Add the widget to the home screen"); } }
+                    Button { label: "What was shared\u{a0}in"; clicked => { root.wx-shell("shared"); root.tried-say(root.wx-message != "" ? root.wx-message : "What was shared in"); } }
+                    Button { label: "A notice with Open\u{a0}radar"; clicked => { root.wx-shell("notice"); root.tried-say(root.wx-message != "" ? root.wx-message : "A notice with Open radar"); } }
                     if root.wx-message != "": Text { text: root.wx-message; color: PlentyTheme.text; wrap: word-wrap; accessible-live-region: polite; }
                 }
             }
@@ -2257,8 +2257,8 @@ export component SampleWindow inherits PlentyWindow {
                     }
                     HorizontalLayout {
                         spacing: 10px;
-                        Button { label: "Pick a time"; tonal: true; horizontal-stretch: 1; clicked => { root.dialog = 13; } }
-                        Button { label: "Pick a date"; tonal: true; horizontal-stretch: 1; clicked => { root.dialog = 14; } }
+                        Button { label: "Pick a\u{a0}time"; tonal: true; horizontal-stretch: 1; clicked => { root.dialog = 13; } }
+                        Button { label: "Pick a\u{a0}date"; tonal: true; horizontal-stretch: 1; clicked => { root.dialog = 14; } }
                     }
                 }
             }
@@ -2272,7 +2272,7 @@ export component SampleWindow inherits PlentyWindow {
         }
     }
     if root.dialog == 13: TimePicker {
-        title: "Pick a time";
+        title: "Pick a\u{a0}time";
         main-label: "Use";
         hour-text: root.cp-hour;
         minute-text: root.cp-minute;
@@ -2285,7 +2285,7 @@ export component SampleWindow inherits PlentyWindow {
         cancel => { root.dialog = 0; }
     }
     if root.dialog == 14: DatePicker {
-        title: "Pick a date";
+        title: "Pick a\u{a0}date";
         main-label: "Use";
         day-text: root.cp-day;
         month-text: root.cp-month;
@@ -2527,7 +2527,9 @@ export component SampleWindow inherits PlentyWindow {
         cancel => { root.c4-menu = 0; root.c4-said = "Choice cancelled"; }
     }
     if root.c4-menu == 4: Dialog {
-        title: "Delete 1234567890123456789 things?";
+        // a long number and the word after it kept together (the app's own words: plenty_ui::words::no_lone_word
+        // leaves a pair this long to wrap, so the app joins it itself)
+        title: "Delete 1234567890123456789\u{a0}things?";
         main-label: "Delete";
         main-danger: true;
         Text { text: "They go to the recycle bin for 30 days."; color: PlentyTheme.text; wrap: word-wrap; }
