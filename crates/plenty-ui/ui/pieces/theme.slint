@@ -25,6 +25,12 @@ export global PlentyTheme {
     // every ⓘ information icon, in every app: blue, never the accent (Plenty Core 0.34.8; Declan, 26 Dec, the
     // Standard 5.0.0): #4DA3FF on the dark themes, #1F6FD1 on Light, each 4.5:1 on its page, cards and pop-ups
     in-out property <color> info: #4DA3FF;
+    // what the app lock's typed digits are read as (Plenty Core 0.34.8), from the words files: set with the theme, so
+    // every app has them without new window properties; "many" is the words either side of the count
+    in-out property <string> lock-none-entered: "No digits entered";
+    in-out property <string> lock-one-entered: "1 digit entered";
+    in-out property <string> lock-many-before: "";
+    in-out property <string> lock-many-after: " digits entered";
     // "over" (overspent: always with ⚠ and the word) and money in (with a +), each 4.5:1 on the cards (Budget §4 #19)
     in-out property <color> over: #F5A07A;
     in-out property <color> money-in: #5FD08F;

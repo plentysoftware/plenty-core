@@ -73,6 +73,16 @@ macro_rules! slint_glue {
             )));
             // every ⓘ blue (Plenty Core 0.34.8; Declan, 26 Dec)
             g.set_info(plenty_colour($crate::theme::info_on(t.dark)));
+            // the app lock's typed digits, read as how many (Plenty Core 0.34.8): words, never English in the piece
+            {
+                use $crate::words::word;
+                g.set_lock_none_entered(word("plenty_core_lock_none_entered").into());
+                g.set_lock_one_entered(word("plenty_core_lock_one_entered").into());
+                let many = word("plenty_core_lock_many_entered");
+                let (before, after) = many.split_once("%d").unwrap_or(("", many));
+                g.set_lock_many_before(before.into());
+                g.set_lock_many_after(after.into());
+            }
             let line = $crate::theme::line_on(t.dark);
             g.set_line(slint::Color::from_argb_u8(
                 (line >> 24) as u8,
