@@ -57,9 +57,8 @@ walk ended there, so the next run found the next):
   of Settings were walked, and there was no other problem.
 
 Since the faster checks (20 Dec 2026: one Screens run took two hours, half of it one long Settings walk):
-- PLENTY_SCREENS_SHARD=k/n (1 ≤ k ≤ n): this run walks only its share of Settings' top-level rows, dealt in
-  Settings' own order with shard 1 taking half a share (shard_of, Plenty Core 0.34.7), so n emulators walk one screen
-  side by side. Every shard still goes through first open,
+- PLENTY_SCREENS_SHARD=k/n (1 ≤ k ≤ n): this run walks only its share of Settings' top-level rows, dealt by how
+  long each took to walk (shard_of and ROW_MINUTES, Plenty Core 0.34.7), so n emulators walk one screen side by side. Every shard still goes through first open,
   Join Plenty Connect and the tabs; the PLENTY_SCREENS_ALSO pages are walked in shard 1. A top-level row not in the
   list Settings showed at the start is walked by shard 1. Each shard writes <out>/rows.txt (every top-level row it
   saw) and <out>/walked-rows.txt (the ones it walked), and tools/screens-merge.py fails the check unless every row
@@ -2364,15 +2363,77 @@ def walked_to_the_end(mode, page, done):
 GONE_WITH_IT = DIALOG_BUTTONS | {"Undo", "Dismiss", "Retry", "Try again"}
 
 
+# Minutes each of the sample's Settings rows took to walk (the median over the seven screens, Screens 51767956666),
+# for dealing the rows out evenly; a row not here counts as UNKNOWN_MINUTES. Dealt by count alone, one shard got
+# "Core 0.34.0 pieces" (52 minutes at large text) and others besides and ran 119 minutes of its 120.
+ROW_MINUTES = {
+    'Core 0.34.0 pieces': 42.0,
+    'Notes pieces': 20.0,
+    'People and calls': 19.5,
+    'Core 0.33.0 pieces': 19.0,
+    'Music pieces': 19.0,
+    'Weather pieces': 17.0,
+    'Mode picker': 14.0,
+    'To Do pieces': 14.0,
+    'Send once: a long recipe': 12.0,
+    'Share sheet': 12.0,
+    'Warranty pieces': 12.0,
+    'Budget pieces': 11.0,
+    'Your data': 10.5,
+    'Clock pieces': 10.0,
+    'Plants pieces': 9.5,
+    'Voice Recorder pieces': 8.5,
+    'Tool screen: Pay': 7.5,
+    'Accessibility': 6.0,
+    'Other ways to sync': 6.0,
+    'Wallet pieces': 6.0,
+    'Recipes pieces': 5.5,
+    'The screenshot notice': 5.5,
+    'Format': 4.5,
+    'Make it yours': 4.5,
+    'About': 4.0,
+    'Recycle bin': 3.5,
+    'Backups': 3.0,
+    'Permissions': 3.0,
+    'Privacy and security': 3.0,
+    'Language and region': 2.5,
+    'Notifications': 2.5,
+    'Plenty Connect': 2.0,
+    'Camera pieces': 1.5,
+    'Pick a date': 1.0,
+    'Help': 0.5,
+    'Plenty Software': 0.5,
+    'Send once: a note': 0.5,
+    'Share a contact': 0.5,
+    'Share a test file': 0.5,
+}
+UNKNOWN_MINUTES = 4
+# what a shard spends before and after its rows, beyond the others: the first walks the tabs, the held rows, the
+# keyboard check and the join; the last the bulk delete check
+FIRST_EXTRA, LAST_EXTRA = 10, 5
+_dealt = {}
+
+
 def shard_of(i):
-    """Which shard walks Settings' i-th top-level row. Dealt round the shards with the first taking half a share
-    (2, 3 … n, 1, 2, 3 … n, again): the first also walks the tabs, the held rows, the keyboard check and the join, and
-    in round 3 its walks ran 111 to 120 minutes against the others' 63 to 93, one out of time."""
+    """Which shard walks Settings' i-th top-level row: the longest rows first, each to the shard with the least so far
+    (counting FIRST_EXTRA and LAST_EXTRA), ties to the lower shard. Every shard deals the same SHARD_ORDER the same
+    way, so between them each row is walked once."""
     if SHARD_N == 1:
         return 1
-    rest = list(range(2, SHARD_N + 1))
-    turn = rest + [1] + rest
-    return turn[i % len(turn)]
+    key = tuple(SHARD_ORDER)
+    if key not in _dealt:
+        load = [0.0] * (SHARD_N + 1)
+        load[1] += FIRST_EXTRA
+        load[SHARD_N] += LAST_EXTRA
+        by_length = sorted(range(len(key)), key=lambda j: (-ROW_MINUTES.get(key[j], UNKNOWN_MINUTES), j))
+        dealt = {}
+        for j in by_length:
+            k = min(range(1, SHARD_N + 1), key=lambda n: (load[n], n))
+            dealt[j] = k
+            load[k] += ROW_MINUTES.get(key[j], UNKNOWN_MINUTES)
+        _dealt.clear()
+        _dealt[key] = dealt
+    return _dealt[key].get(i, 1)
 
 
 def owned(name):

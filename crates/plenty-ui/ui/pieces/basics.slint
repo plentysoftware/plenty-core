@@ -217,7 +217,8 @@ export component Row inherits Rectangle {
         VerticalLayout {
             alignment: center;
             horizontal-stretch: 1;
-            min-width: 6rem;
+            // room kept beside a value only: a row with none (the recycle bin's, beside its Bring it back) can narrow
+            min-width: root.value != "" ? 6rem : 0px;
             Text { text: root.label; color: root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; overflow: elide; accessible-role: none; }
             if root.line != "": Text { text: root.line; color: root.line-danger ? PlentyTheme.danger : PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; overflow: elide; accessible-role: none; }
         }

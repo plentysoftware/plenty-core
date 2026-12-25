@@ -160,7 +160,7 @@ each app's `.slint` (below).
     - Settings' Make it yours preview: "Cards, lists and text" wraps.
     - `TextBox`: its label wraps, and its hint is elided inside the box (the server form at large text).
     - `DatePicker`: its three parts shrink together to fit the dialog ("15 December 2026" at large text).
-    - `Row`: the label keeps 6rem, and a long value breaks (the number left "Number" one letter a line).
+    - `Row`: the label keeps 6rem beside a value, and a long value breaks (the number left "Number" one letter a line).
     - `ActionCard`: the big line breaks a long word ("plentysoftware.org").
     - The sample's New to-do: its When chips sit in a strip that scrolls sideways, like the top bar's.
   - The rule also found two boxes running to the edge with the words inside them: the chooser's group label
@@ -169,9 +169,12 @@ each app's `.slint` (below).
   - The rule itself is unchanged. It still fails words at x 0, like Talk's call details.
   - The bulk delete check reads the app's log ("bulk: 3,000 deleted") by the clock, not the message, which is gone
     before a slow emulator's next look. It runs in the walk's last shard, as the first is already the longest.
-  - Settings' rows are dealt with shard 1 taking half a share (`shard_of`: 2, 3 … n, 1, 2, 3 … n), as it also walks
-    the tabs, the held rows, the keyboard check and the join. Round 3's first shards ran 111 to 120 minutes against the
-    others' 63 to 93. The time limit is unchanged.
+  - Settings' rows are dealt by how long each took to walk (`shard_of` and `ROW_MINUTES`, the median minutes over the
+    seven screens): the longest first, each to the shard with the least so far, with shard 1 (the tabs, the held rows,
+    the keyboard check, the join) and the last (the bulk check) starting a little behind. Dealt by count, one shard got
+    "Core 0.34.0 pieces" (52 minutes at large text) and more, and ran 119 of its 120 minutes. Sideways now walks in six
+    shards, like large text. The time limit is unchanged.
+  - `Row`'s label keeps 6rem only beside a value, so the recycle bin's rows still narrow beside Bring it back.
 - **Booked for 0.34.8** (the Talk look audit, `4-Apps/Talk/20261225 Talk look audit 1.0.0.md`): the history list,
   the timeline and Bubble, `plenty_ui::format`, DialPad, the grouped detail list, the row-actions rule, EmptyScreen and
   the warning card.
