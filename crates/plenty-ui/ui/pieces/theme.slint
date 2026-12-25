@@ -108,6 +108,11 @@ export global PlentyAskHost {
     in-out property <string> box-label: "Password";
     in-out property <string> problem;
     in-out property <string> text;
+    // a tick under the buttons ("" for none: Plenty Core 0.34.7's screenshot notice, Do not show again), and
+    // whether Back answers with the main button (the notice's Keep screenshots blocked) rather than the other one
+    in-out property <string> tick-label;
+    in-out property <bool> ticked;
+    in-out property <bool> back-is-main;
     callback done(bool, string);
     public function close-with(yes: bool) {
         if (yes && self.password && self.text.is-empty) {
@@ -117,6 +122,17 @@ export global PlentyAskHost {
         self.done(yes, self.text);
         self.text = "";
     }
+}
+
+// A QR code over everything (Plenty Core 0.34.7, the share menu's Share with a QR code): the title, the code as big as
+// the screen allows, the line under it and Done. plenty_ui::share_menu_glue!'s open_qr fills it; Back or Done closes.
+export global PlentyQrHost {
+    in-out property <bool> open;
+    in-out property <string> title;
+    in-out property <image> code;
+    in-out property <string> code-label;
+    in-out property <string> line;
+    in-out property <string> done-label: "Done";
 }
 
 // Choose what to export or import (Plenty Core 0.34.6; Declan, 24 Dec 2026), drawn by PlentyWindow over every screen

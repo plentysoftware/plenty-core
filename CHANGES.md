@@ -101,6 +101,57 @@ each app's `.slint` (below).
   names (`rustup toolchain install` with no name), and the shared ones do too when the app has a `rust-toolchain.toml`
   (the newest stable when it doesn't). Raised on purpose, in a round of its own. The template has the same file.
 
+- **Thousands removed at once, off the screen's thread** (Declan, 25 Dec 2026: deleting 2,500 selected contacts closed
+  Talk; it deleted them one by one on the screen's thread):
+  - `plenty_shell::bulk`: `remove_contacts`, `remove_calls`, `remove_texts` (`mms:<id>` for a picture message). They
+    go in chunks of 400, each one `applyBatch`, well under the binder's limit and SQLite's 999 arguments. Each takes
+    `progress(done, of)` after every chunk and gives back `Removed { done, failed }`. A chunk that fails is noted and
+    the rest carry on. `in_chunks` is the plain rule, with unit tests.
+  - `plenty_ui::bulk_glue!`'s `run_bulk(&window, work, progress, finished)` runs the work on a thread of its own. The
+    page's message changes at most every 150 ms ("Deleting 1,240 of 2,500…", `bulk::deleting`) and ends with the count
+    ("2,500 deleted", or "2,480 deleted. 20 couldn't be: try them again", `bulk::deleted`). Selection's bulk actions
+    (Delete, Move to the bin) go through it.
+  - The sample's Settings › Delete 3,000 made-up rows does the same. The screens walk's first shard taps it and fails
+    on a crash, an "isn't responding" or no "3,000 deleted" within 30 seconds.
+- **The screenshot notice** (Declan, 25 Dec 2026): screenshots stay blocked by default (Hide from screenshots,
+  FLAG_SECURE). When someone takes one anyway, the app says why.
+  - The notice reads "Screenshot blocked. This screenshot was blocked by default for your privacy." It has **Keep
+    screenshots blocked** (the main button, and what Back does) and **Turn screenshots on**, not highlighted, with a
+    **Do not show again** tick under them, unticked.
+  - The pieces: `ask_glue!`'s `open_screenshot_notice(&window, then)` and `watch_for_screenshots(&window, tried,
+    then)`, which asks `plenty_shell::files::screenshot_tried` every second. `plenty_ui::screenshots` holds the rules:
+    `show_notice`, `answer`, `Answer`, and the shared setting `plenty_screenshot_notice_off`
+    (`Shared::screenshot_notice_off`).
+  - Rust's dialog has a tick under its buttons (`PlentyAskHost.tick-label`, `ticked`), and Back on it can be the main
+    button (`back-is-main`). `Dialog` has `foot-tick-label`, `foot-ticked` and `foot-tapped`.
+  - Android 14 and newer tell the app of a screenshot after saving the (blank) picture. Android 14's SystemUI
+    notifies every visible activity that registered (`ScreenshotDetectionController`, then
+    `WindowManagerService.notifyScreenshotListeners`), with no FLAG_SECURE check. Android 13 and older don't say.
+  - In the sample, Hide from screenshots (Settings › Privacy and security) now sets FLAG_SECURE and watches. Settings
+    › Sample checks › The screenshot notice opens it by hand, for the walk.
+- **The Back rule** (Talk's loop on the Pixel 9a, 25 Dec 2026): Back only ever goes up a page, and opening a page
+  already open below goes back to it instead of stacking a copy.
+  - `plenty_ui::pages::Stack` (`open`, `back`, `top`, `pages`, `depth`, `to_first`) and `pages::open` for an app's own
+    list. Settings' `shared::Nav::open` keeps the rule.
+  - The screens walk presses Back from the deepest page each walk reached until the app closes. It fails when a page
+    comes twice, or when Back never leaves within the depth and six more.
+- **The share menu** (`plenty_ui::share_menu`, `share_menu_glue!`; Declan, 25 Dec 2026): the one centred menu over
+  the blurred page.
+  - Its rows: **Share with a family member (Plenty Connect)**, only when joined (the app opens its share sheet,
+    `share::Sheet`); **Share with a QR code**, the thing over everything as a QR code (`open_qr`, `PlentyQrHost`,
+    drawn by PlentyWindow with the screens hidden; Back or Done closes it); and **Share somewhere else**, Android's
+    share sheet with a file (a contact as `share_menu::vcard`, a vCard 3.0, named by `file_name`, through
+    `plenty_shell::files::shared_file` and `share_file`).
+  - `ContactActions` is a contact card's row of round buttons: Call, Text, Email (a new envelope, `mail.svg`) and
+    Share, the Standard's four header shortcuts.
+  - The sample's Settings › Sample checks › Share a contact uses all three ways.
+- **Words at the screen's edge** (D.8's margin rule; Talk's call details: "Tap a call to add or change its note"
+  started at x 0): the layout rules fail plain words (a TextView, not a button or a row) whose box touches the
+  screen's left or right edge, outside the page's margins.
+- **Booked for 0.34.8** (the Talk look audit, `4-Apps/Talk/20261225 Talk look audit 1.0.0.md`): the history list,
+  the timeline and Bubble, `plenty_ui::format`, DialPad, the grouped detail list, the row-actions rule, EmptyScreen and
+  the warning card.
+
 **What each app must do** (moving to 0.34.7):
 - **The join page, in the main `.slint`:** take out `if PlentyJoin.open: JoinStart { }` (PlentyWindow draws it now;
   left in, it's a second, hidden copy). Keep exporting `PlentyJoin`, keep `(PlentyJoin.open ? 1 : 0)` in `depth` and
@@ -121,7 +172,19 @@ each app's `.slint` (below).
   passing its package and the build inputs its own had; `tools/screens-household.mjs` stays.
 - **Every app that releases:** each release commit writes a new `.github/release-note.md` naming the version
   ("Plenty Notes 0.23.1: …"), or the release stops.
+- **Every app with selection:** its bulk actions go through `run_bulk`, with `plenty_shell::bulk`'s removes (Talk:
+  Contacts, Calls and Messages' Delete in place of one delete each).
+- **Every app:**
+  - `watch_for_screenshots` and `open_screenshot_notice` once its screen starts: `plenty_shell::files::watch_screenshots`,
+    and the notice when `screenshots::show_notice` says so. Keep the answer with `screenshots::answer`, then
+    `secure_screen(!hide_screens)`.
+  - Its own pages keep their stack in `pages::Stack` (Back pops and never pushes; a page already open is gone back to).
+  - Text inside the page's margins.
+  - An app that exports `PlentyAskHost` gets the tick with no change; an app that shares exports `PlentyQrHost`.
 - **Plenty Talk:**
+  - The contact card's header: `ContactActions` (Call, Text, Email, Share) with `share_menu_glue!`'s `open_share`.
+    Family goes to its share sheet, QR to `open_qr` with the vCard, and Elsewhere to the `.vcf` through `share_file`.
+  - The loop on conversation details: open its pages through `pages::Stack`.
   - Restore: its own `restore.yml` becomes a call to `app-restore.yml` with `package: org.plentysoftware.talk.debug`,
     `before: bash tools/screens_seed.sh "$PKG"`, `extra-apt: cmake libclang-dev`, `rust-env: GGML_NATIVE=OFF`,
     `build-lib: cd crates/app && cargo ndk --platform 26 -t x86_64 --link-libcxx-shared -o jniLibs build --release

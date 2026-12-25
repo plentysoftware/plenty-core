@@ -8,6 +8,11 @@
 //!   (Cancel, Back); `no` "" shows only `yes` (a message's OK);
 //! - `open_password(&window, title, body, problem, then)`: `then(Some(password))` for OK, `then(None)` for Cancel or
 //!   Back; OK stays off while the box is empty;
+//! - `open_screenshot_notice(&window, then)`: the screenshot notice (Plenty Core 0.34.7, [`crate::screenshots`]):
+//!   Keep screenshots blocked (the main button, and Back) or Turn screenshots on, with Do not show again under them;
+//!   `then` gets the [`crate::screenshots::Answer`];
+//! - `watch_for_screenshots(&window, tried, then)`: asks `tried()` every second (the app's
+//!   `plenty_shell::files::screenshot_tried`) and calls `then(&window)` when a screenshot was tried;
 //! - `close_ask(&window)`: closes the one open as Cancel.
 //!
 //! The app's `.slint` exports `PlentyAskHost` beside `PlentyTheme`.
@@ -35,7 +40,9 @@ pub fn ok_enabled(password: bool, typed: &str) -> bool {
 macro_rules! ask_glue {
     ($window:ty) => {
         thread_local! {
-            static PLENTY_ASK_THEN: std::cell::RefCell<Option<Box<dyn FnOnce(bool, String)>>> =
+            static PLENTY_ASK_THEN: std::cell::RefCell<Option<Box<dyn FnOnce(bool, String, bool)>>> =
+                const { std::cell::RefCell::new(None) };
+            static PLENTY_SCREENSHOT_WATCH: std::cell::RefCell<Option<slint::Timer>> =
                 const { std::cell::RefCell::new(None) };
         }
 
@@ -49,19 +56,29 @@ macro_rules! ask_glue {
             no: &str,
             danger: bool,
             password: Option<&str>,
-            then: Box<dyn FnOnce(bool, String)>,
+            tick: &str,
+            then: Box<dyn FnOnce(bool, String, bool)>,
         ) {
             use slint::ComponentHandle;
             // one open already is answered as Cancel first
             if let Some(old) = PLENTY_ASK_THEN.with(|t| t.borrow_mut().take()) {
-                old(false, String::new());
+                old(false, String::new(), false);
             }
             let g = w.global::<PlentyAskHost>();
-            g.on_done(|yes, text| {
+            let weak = w.as_weak();
+            g.on_done(move |yes, text| {
+                let ticked = weak
+                    .upgrade()
+                    .is_some_and(|w| w.global::<PlentyAskHost>().get_ticked());
                 if let Some(then) = PLENTY_ASK_THEN.with(|t| t.borrow_mut().take()) {
-                    then(yes, text.to_string());
+                    then(yes, text.to_string(), ticked);
                 }
             });
+            // a notice with a tick (Do not show again): Back is its main button (Keep screenshots blocked), never
+            // the other one
+            g.set_tick_label(tick.into());
+            g.set_ticked(false);
+            g.set_back_is_main(!tick.is_empty());
             g.set_title(title.into());
             g.set_body(body.into());
             g.set_main_label(yes.into());
@@ -94,7 +111,8 @@ macro_rules! ask_glue {
                 no,
                 danger,
                 None,
-                Box::new(move |yes, _| then(yes)),
+                "",
+                Box::new(move |yes, _, _| then(yes)),
             );
         }
 
@@ -116,10 +134,62 @@ macro_rules! ask_glue {
                 $crate::words::word("cancel"),
                 false,
                 Some(problem),
-                Box::new(move |yes, text| {
+                "",
+                Box::new(move |yes, text, _| {
                     then((yes && $crate::ask::ok_enabled(true, &text)).then_some(text))
                 }),
             );
+        }
+
+        /// Opens the screenshot notice (Plenty Core 0.34.7; Declan, 25 Dec 2026): "This screenshot was blocked by
+        /// default for your privacy.", Keep screenshots blocked (the main button; Back too) and Turn screenshots on,
+        /// with Do not show again under them, unticked. `then` gets what was chosen; the app keeps it with
+        /// [`$crate::screenshots::answer`] and turns Hide from screenshots off when asked to.
+        #[allow(dead_code)]
+        pub(crate) fn open_screenshot_notice(
+            w: &$window,
+            then: impl FnOnce($crate::screenshots::Answer) + 'static,
+        ) {
+            use $crate::words::word;
+            plenty_ask_open(
+                w,
+                word("plenty_core_screenshot_notice_title"),
+                word("plenty_core_screenshot_notice_body"),
+                word("plenty_core_screenshot_notice_keep"),
+                word("plenty_core_screenshot_notice_turn_on"),
+                false,
+                None,
+                word("plenty_core_screenshot_notice_tick"),
+                Box::new(move |keep, _, ticked| {
+                    then($crate::screenshots::Answer::chosen(keep, ticked))
+                }),
+            );
+        }
+
+        /// Asks `tried()` every second (the app's `plenty_shell::files::screenshot_tried`, after
+        /// `plenty_shell::files::watch_screenshots` when its screen starts) and calls `then(&window)` when someone
+        /// tried a screenshot: the app shows the notice when [`$crate::screenshots::show_notice`] says so.
+        #[allow(dead_code)]
+        pub(crate) fn watch_for_screenshots(
+            w: &$window,
+            tried: impl Fn() -> bool + 'static,
+            then: impl Fn(&$window) + 'static,
+        ) {
+            use slint::ComponentHandle;
+            let weak = w.as_weak();
+            let timer = slint::Timer::default();
+            timer.start(
+                slint::TimerMode::Repeated,
+                std::time::Duration::from_secs(1),
+                move || {
+                    if let Some(w) = weak.upgrade() {
+                        if tried() {
+                            then(&w);
+                        }
+                    }
+                },
+            );
+            PLENTY_SCREENSHOT_WATCH.with(|t| *t.borrow_mut() = Some(timer));
         }
 
         /// Closes the dialog Rust opened, as Cancel, if one is open.

@@ -60,6 +60,27 @@ other = ET.fromstring('<hierarchy><node package="com.other" content-desc="Select
 check("another app", layout_rules.problems(other, PKG), [])
 check("no size given", layout_rules.dump(look(("Row", "[0,0][10,10]", "android:id/title")), PKG), [])
 
+# words at the screen's edge: Talk's call details' hint started at x 0 (Declan, 25 Dec 2026); a row that's clickable,
+# and words inside the margins, are left alone
+def page(*texts):
+    inner = "".join(f'<node package="{PKG}" class="android.widget.TextView" text="{w}" bounds="{b}" '
+                    f'clickable="{c}"/>' for w, b, c in texts)
+    return ET.fromstring(f'<hierarchy><node package="{PKG}" bounds="[0,0][1080,2400]">{inner}</node></hierarchy>')
+
+
+hint = page(("Tap a call to add or change its note", "[0,900][1080,960]", "false"),
+            ("Calls", "[44,700][1036,760]", "false"),
+            ("Ann, mobile", "[0,1000][1080,1150]", "true"))
+got = layout_rules.problems(hint, PKG)
+check("the hint at the edge is one problem", got,
+      ["Tap a call to add or change its note: its words touch the screen's left and right edges (x 0 to 1080), "
+       "outside the page's margins"])
+check("one edge", layout_rules.problems(page(("Total", "[600,10][1080,60]", "false")), PKG),
+      ["Total: its words touch the screen's right edge (x 600 to 1080), outside the page's margins"])
+long = "A very long line of words that goes on and on past fifty letters"
+check("long words are shortened", layout_rules.problems(page((long, "[0,10][500,60]", "false")), PKG)[0][:50],
+      "A very long line of words that goes on and on pas…")
+
 if failed:
     print("\n".join(failed))
     sys.exit(1)

@@ -1,9 +1,10 @@
 // Every app's window (moved here from theme.slint in Plenty Core 0.34.0, so it can draw the menu Rust opens over
 // everything; plenty.slint re-exports it as before).
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
-import { PlentyTheme, PlentySearchFocus, PlentyMenuHost, PlentyAskHost, PlentyChooseHost, PlentyBack } from "theme.slint";
+import { PlentyTheme, PlentySearchFocus, PlentyMenuHost, PlentyAskHost, PlentyChooseHost, PlentyBack, PlentyQrHost } from "theme.slint";
 import { ChooseScreen } from "choose.slint";
-import { PlentyJoin, JoinStart } from "join.slint";
+import { PlentyJoin, JoinStart, QrCode } from "join.slint";
+import { Button } from "basics.slint";
 import { Menu } from "menus.slint";
 import { Dialog } from "feedback.slint";
 import { TextBox } from "forms.slint";
@@ -83,6 +84,9 @@ export component PlentyWindow inherits Window {
     changed choose-open => { keys.focus(); }
     property <bool> choose-kind: PlentyChooseHost.kind-open;
     changed choose-kind => { keys.focus(); }
+    // the QR code over everything (Plenty Core 0.34.7) opening or closing: the same
+    property <bool> qr-open: PlentyQrHost.open;
+    changed qr-open => { keys.focus(); }
     // Join Plenty Connect opening or closing (drawn by the window from Plenty Core 0.34.7): the same
     property <bool> join-open: PlentyJoin.open;
     changed join-open => { keys.focus(); }
@@ -90,11 +94,17 @@ export component PlentyWindow inherits Window {
         key-pressed(event) => {
             // Back first closes the dialog Rust opened, then the menu (both over everything, outside the app's depth)
             if ((event.text == Key.Back || event.text == Key.Escape) && PlentyAskHost.open) {
-                PlentyAskHost.close-with(false);
+                // a notice's Back is its main button (the screenshot notice's Keep screenshots blocked)
+                PlentyAskHost.close-with(PlentyAskHost.back-is-main);
                 return accept;
             }
             if ((event.text == Key.Back || event.text == Key.Escape) && PlentyMenuHost.open) {
                 PlentyMenuHost.close-with(-1);
+                return accept;
+            }
+            // then the QR code over everything (Share with a QR code)
+            if ((event.text == Key.Back || event.text == Key.Escape) && PlentyQrHost.open) {
+                PlentyQrHost.open = false;
                 return accept;
             }
             // then Choose what to export or import: out of a kind, then closed
@@ -146,7 +156,7 @@ export component PlentyWindow inherits Window {
                     y: 0px;
                     width: parent.width;
                     height: parent.height;
-                    visible: !PlentyChooseHost.open && !PlentyJoin.open;
+                    visible: !PlentyChooseHost.open && !PlentyJoin.open && !PlentyQrHost.open;
                     accessible-role: groupbox;
                     accessible-id: PlentyMenuHost.open || PlentyAskHost.open ? "plenty-covered" : "plenty-screens";
                     @children
@@ -181,6 +191,35 @@ export component PlentyWindow inherits Window {
                         y: 0px;
                         width: parent.width;
                         height: parent.height;
+                    }
+                }
+                // Share with a QR code (Plenty Core 0.34.7, plenty_ui::share_menu_glue!'s open_qr): the code as big as
+                // the screen allows, over every screen (hidden under it), under the menu and dialog
+                if PlentyQrHost.open: Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: parent.height;
+                    background: PlentyTheme.page;
+                    accessible-role: groupbox;
+                    accessible-id: PlentyMenuHost.open || PlentyAskHost.open ? "plenty-covered" : "plenty-screens";
+                    VerticalLayout {
+                        padding-top: PlentyTheme.inset-top + 24px;
+                        padding-bottom: PlentyTheme.inset-bottom + 16px;
+                        padding-left: 20px;
+                        padding-right: 20px;
+                        spacing: 16px;
+                        Text { text: PlentyQrHost.title; color: PlentyTheme.text; font-size: 1.571rem; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                        Rectangle {
+                            vertical-stretch: 1;
+                            QrCode {
+                                code: PlentyQrHost.code;
+                                label: PlentyQrHost.code-label;
+                                size: max(120px, min(min(root.width - 40px, root.height - 280px), 440px));
+                            }
+                        }
+                        if PlentyQrHost.line != "": Text { text: PlentyQrHost.line; color: PlentyTheme.quiet; font-size: 1.071rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                        Button { label: PlentyQrHost.done-label; main: true; clicked => { PlentyQrHost.open = false; } }
                     }
                 }
                 // the menu Rust or a top bar's ⋮ opened (plan 2.1), over every screen; out of the accessibility tree
@@ -224,6 +263,10 @@ export component PlentyWindow inherits Window {
                     main-enabled: !PlentyAskHost.password || PlentyAskHost.text != "";
                     main => { PlentyAskHost.close-with(true); }
                     cancel => { PlentyAskHost.close-with(false); }
+                    // the screenshot notice's Do not show again (Plenty Core 0.34.7), unticked to start
+                    foot-tick-label: PlentyAskHost.tick-label;
+                    foot-ticked: PlentyAskHost.ticked;
+                    foot-tapped => { PlentyAskHost.ticked = !PlentyAskHost.ticked; }
                     if PlentyAskHost.body != "": Text { text: PlentyAskHost.body; color: PlentyTheme.text; font-size: 1.143rem; wrap: word-wrap; }
                     if PlentyAskHost.password: TextBox {
                         label: PlentyAskHost.box-label;

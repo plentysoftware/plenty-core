@@ -1258,6 +1258,8 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
         shell("input keyevent KEYCODE_BACK")
         time.sleep(0.8)
     page = title(dump())
+    if len(route) > len(deepest[0]) and page:
+        deepest[0], deepest[1] = route, page
     last = ["(the page itself)"]
     # the page as last seen here: a page whose title follows what it shows (Weather pieces' title is the place
     # showing: Canberra, Cairns, London) is still this page when most of its rows are, and not a page it opened.
@@ -1820,6 +1822,9 @@ def join_first(mode):
 # "No, set it up another way" goes on. An app that doesn't sync (no Plenty Connect row) or is joined is passed by.
 JOIN_ROW = "Join Plenty Connect"
 join_checked = [False]
+bulk_checked = [False]
+# the deepest page the walk reached, and the way there from Settings, for the Back check (back_out)
+deepest = [(), ""]
 
 
 def find_row(start, tries=20):
@@ -1985,6 +1990,71 @@ def join_check(mode):
         problem(f"{mode}: Android's scanner error showed after Join Plenty Connect")
     else:
         report.append(f"  - Join Plenty Connect: Scan and Paste together; backed out to {title(root)}")
+
+
+# the sample's bulk delete (Plenty Core 0.34.7; Talk closed deleting 2,500 selected contacts, Declan 25 Dec 2026)
+BULK_ROW = "Delete 3,000 made-up rows"
+
+
+def bulk_check(mode):
+    """In the sample, Settings › Delete 3,000 made-up rows: the app stays (no crash, no "isn't responding"), the
+    message counts up ("Deleting 1,200 of 3,000…") and ends "3,000 deleted". Once a walk, in its first shard."""
+    if not PKG.startswith("org.plentysoftware.sample") or SHARD_K > 1 or bulk_checked[0]:
+        return
+    bulk_checked[0] = True
+    if not open_settings(mode):
+        return
+    row = find_row(BULK_ROW)
+    if row is None:
+        problem(f"{mode}: Settings has no {BULK_ROW} (Plenty Core 0.34.7's bulk delete check)")
+        return
+    tap(row)
+    counted = []
+    for _ in range(60):
+        if not alive():
+            problem(f"{mode}: {BULK_ROW}: the app closed while it deleted")
+            return
+        if answer_not_responding():
+            problem(f"{mode}: {BULK_ROW}: Android said the app wasn't responding while it deleted")
+            return
+        words = [label(n) for n in nodes(dump())]
+        counted += [w for w in words if w.startswith("Deleting ") and w not in counted]
+        if any(w.startswith("3,000 deleted") for w in words):
+            report.append(f"  - {BULK_ROW}: {len(counted)} counts on the way, then 3,000 deleted, the app still open")
+            return
+        time.sleep(0.5)
+    problem(f"{mode}: {BULK_ROW} never said \"3,000 deleted\" within 30 seconds ({len(counted)} counts seen)")
+
+
+def back_out(mode):
+    """The Back rule (Plenty Core 0.34.7; Talk's loop on the Pixel 9a, 25 Dec 2026: Back from a conversation's
+    details opened the conversation again, and its Back the details, so the app could never be left): from the
+    deepest page the walk reached, Back pressed until the app leaves. Each Back goes up (a Back the page takes for
+    itself, closing a search or a panel, leaves the title as it was), no page comes twice, and Back leaves the app
+    within the page's depth and a few more."""
+    route, page = deepest
+    if not route or not alive():
+        return
+    if not recover(mode, route, page):
+        note(f"(the Back check: {page} couldn't be opened again, so it wasn't checked)")
+        return
+    seen = [page]
+    most = len(route) + 6
+    for _ in range(most):
+        shell("input keyevent KEYCODE_BACK")
+        root = wait_still()
+        if not in_front():
+            report.append(f"  - Back from {page}: {' › '.join(seen)}, then out of the app")
+            return
+        now = title(root)
+        if not now or now == seen[-1]:
+            continue
+        if now in seen:
+            problem(f"{mode}: Back from {page} came to {now} again ({' › '.join(seen + [now])}): Back only ever goes "
+                    f"up a page (the Back rule, Plenty Core 0.34.7)")
+            return
+        seen.append(now)
+    problem(f"{mode}: Back from {page} pressed {most} times and the app never closed ({' › '.join(seen)})")
 
 
 def tabs(root):
@@ -2367,7 +2437,9 @@ def write_shard_lists():
 def run(mode):
     report.append(f"\n## {mode}\n")
     current[0] = mode
+    deepest[0], deepest[1] = (), ""
     join_check(mode)
+    bulk_check(mode)
     launch()
     join_first(mode)
     first_open(mode)
@@ -2432,6 +2504,7 @@ def run(mode):
                 break
     if alive():
         walked_to_the_end(mode, page, done)
+    back_out(mode)
     # every row seen on a page the walk opened was walked, or left for a stated reason (faster checks 6.6: a row two
     # levels deep dropped out with nothing said, large text's Privacy and security › Close open locked notes)
     for line in unwalked(mode):

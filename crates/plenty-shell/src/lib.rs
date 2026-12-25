@@ -63,6 +63,9 @@ pub mod texting;
 /// Android's content stores row by row: contacts, the call log, texts (Plenty Talk).
 pub mod rows;
 
+/// Removing thousands of contacts, calls or texts at once, in chunks (Plenty Core 0.34.7).
+pub mod bulk;
+
 /// Calling the shell's static Java methods with plain arguments.
 #[cfg(target_os = "android")]
 pub(crate) mod jcall;

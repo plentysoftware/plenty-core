@@ -168,6 +168,11 @@ export component Dialog inherits Rectangle {
     // whether the main button can be pressed now (Plenty Core 0.34.3): off while a box it needs is empty (a password),
     // so OK can't be pressed with nothing typed
     in property <bool> main-enabled: true;
+    // a tick under the buttons (Plenty Core 0.34.7: the screenshot notice's Do not show again), "" for none;
+    // foot-tapped() asks for it to change
+    in property <string> foot-tick-label;
+    in property <bool> foot-ticked;
+    callback foot-tapped();
     // what's hidden at the bottom: the phone's own bar, or the keyboard while it's up
     property <length> bottom: max(PlentyTheme.inset-bottom, PlentyTheme.keyboard);
     callback main();
@@ -216,6 +221,39 @@ export component Dialog inherits Rectangle {
                 if root.cancel-label != "": Button { label: root.cancel-label; main: root.cancel-filled; clicked => { root.cancel(); } }
                 // "" for none: a list of choices that each act (Plenty Connect's "Remove Sam?"), with only Cancel
                 if root.main-label != "": Button { label: root.main-label; main: !root.main-danger; danger: root.main-danger; enabled: root.main-enabled; clicked => { root.main(); } }
+            }
+            if root.foot-tick-label != "": Rectangle {
+                min-height: PlentyTheme.touch;
+                accessible-role: checkbox;
+                accessible-label: root.foot-tick-label;
+                accessible-checkable: true;
+                accessible-checked: root.foot-ticked;
+                accessible-action-default => { root.foot-tapped(); }
+                HorizontalLayout {
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 24px;
+                            height: 24px;
+                            border-radius: 6px * PlentyTheme.corner;
+                            background: root.foot-ticked ? PlentyTheme.accent : transparent;
+                            border-width: root.foot-ticked ? 0px : 2px;
+                            border-color: PlentyTheme.quiet;
+                            if root.foot-ticked: Image {
+                                source: @image-url("../icons/check.svg");
+                                colorize: PlentyTheme.on-accent;
+                                width: 18px;
+                                height: 18px;
+                                x: 3px;
+                                y: 3px;
+                                accessible-role: none;
+                            }
+                        }
+                    }
+                    Text { text: root.foot-tick-label; color: PlentyTheme.text; font-size: 1.071rem; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: none; }
+                }
+                TouchArea { clicked => { root.foot-tapped(); } }
             }
         }
     }

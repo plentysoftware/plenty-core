@@ -11,6 +11,9 @@ they're given, and how they sit (l, c or r). Plenty Core's AccessKit for Android
 The rules, for every look the screens walk pictures (tools/screens.py):
 - **Cut short:** words that need more than they're given (by more than 2 px) are cut to "…" or run past their box.
 - **Running over:** words drawn past their own box onto another piece with words (the next icon, the count).
+- **At the screen's edge:** words (Android's TextView, a Slint Text) whose box touches the screen's left or right edge,
+  outside the page's margins (Talk's call details: "Tap a call to add or change its note" started at x 0; Declan,
+  25 Dec 2026). A button's or a row's words are inside their own padding, so only plain words are read.
 
 `dump(root, pkg)` gives each sized piece's line for the run's layout.txt (the drawn sizes); `problems(root, pkg)`
 gives each rule broken, in words. Unit tests: tools/test_layout_rules.py (run by Check), on made-up looks.
@@ -21,6 +24,8 @@ import re
 SIZED = re.compile(r"^plenty-text:(\d+):(\d+):([lcr])$")
 # rounding: Slint's words and boxes are rounded to whole pixels each
 SLACK = 2
+# words this close to the screen's edge touch it (px)
+EDGE = 2
 
 
 def bounds(n):
@@ -86,7 +91,37 @@ def problems(root, pkg):
                             or (right > box[2] and b[0] < right and box[2] < b[2]))})
         if over:
             out.append(f"{name}: its words run over {', '.join(repr(o) for o in over)}")
+    for words, b, sides in at_edge(root, pkg):
+        out.append(f"{short(words)}: its words touch the screen's {sides} (x {b[0]} to {b[2]}), outside the "
+                   f"page's margins")
     return out
+
+
+def screen_width(root):
+    """The screen's width: the widest box on the look."""
+    return max((b[2] for b in (bounds(n) for n in root.iter("node")) if b), default=0)
+
+
+def at_edge(root, pkg):
+    """Plain words touching the screen's left or right edge: (words, box, which edge)."""
+    width = screen_width(root)
+    out = []
+    for n in root.iter("node"):
+        if pkg and n.get("package") != pkg:
+            continue
+        if n.get("class") != "android.widget.TextView" or n.get("clickable") == "true":
+            continue
+        b, words = bounds(n), label(n)
+        if not words or not b or b[2] <= b[0] or b[3] <= b[1]:
+            continue
+        sides = [side for side, near in (("left", b[0] <= EDGE), ("right", b[2] >= width - EDGE)) if near]
+        if sides and width:
+            out.append((words, b, "left and right edges" if len(sides) == 2 else f"{sides[0]} edge"))
+    return out
+
+
+def short(words, most=50):
+    return words if len(words) <= most else words[:most - 1].rstrip() + "…"
 
 
 def dump(root, pkg):
