@@ -1281,7 +1281,10 @@ pub fn privacy_reaching(
             "plenty_lock_after",
             "plenty_lock_after_info",
             "unlock_timeout_duration_ms",
-            options.into_iter().map(|(v, t)| (Value::Int(v), t)).collect(),
+            options
+                .into_iter()
+                .map(|(v, t)| (Value::Int(v), t))
+                .collect(),
             Value::Int(lock_after_ms),
         ));
     }
@@ -3016,10 +3019,16 @@ mod tests {
     fn every_default_is_one_of_its_choices() {
         // App lock's default Lock again after is on its page, and the page shows it as it is
         let after = crate::lock::Lock::default().after_ms;
-        assert!(lock_after_choices().iter().any(|(v, _)| *v == after), "{after} ms");
+        assert!(
+            lock_after_choices().iter().any(|(v, _)| *v == after),
+            "{after} ms"
+        );
         // the clipboard's default (Privacy and security's Clear the clipboard) is one of its choices too
         let clear = crate::shared::Shared::default().clipboard_clear_ms;
-        assert!([0, 30_000, 60_000, 120_000, 300_000].contains(&clear), "{clear} ms");
+        assert!(
+            [0, 30_000, 60_000, 120_000, 300_000].contains(&clear),
+            "{clear} ms"
+        );
         let shown = |page: &Page| {
             page.sections[0]
                 .rows

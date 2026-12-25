@@ -648,7 +648,8 @@ pub fn with_privacy(mut page: Page, extra: Vec<Section>) -> Page {
                     crate::words::word("plenty_core_going_online_info_fixed").to_string(),
                 ];
                 let dropped = |t: &String| nothing.contains(t) || intro.contains(t);
-                own.rows.retain(|r| !matches!(r, Row::Note { text } if dropped(text)));
+                own.rows
+                    .retain(|r| !matches!(r, Row::Note { text } if dropped(text)));
                 own.rows.extend(sec.rows);
                 // the first line again, for all the rows now there (a switch may have come with the privacy round's)
                 let first = settings::going_online_intro(&own.rows);

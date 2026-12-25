@@ -166,10 +166,13 @@ pub enum Purpose {
 /// Where App lock hears the screen's comings and goings: how many times it has come back from the background, and
 /// when it last left (ms since 1970). The shell sets it (`plenty_shell::phone::Phone::kept`, Plenty Core 0.34.8), so
 /// Lock again after follows Android's Stop and Start in every app; off the phone it's never set.
-static AWAY: std::sync::OnceLock<fn() -> Option<(u64, i64)>> = std::sync::OnceLock::new();
+static AWAY: std::sync::OnceLock<AwaySource> = std::sync::OnceLock::new();
+
+/// What the shell gives App lock: comebacks so far, and when the screen last left.
+pub type AwaySource = fn() -> Option<(u64, i64)>;
 
 /// Sets where App lock hears the screen come and go (the shell does this; once is enough, later calls do nothing).
-pub fn set_away_source(read: fn() -> Option<(u64, i64)>) {
+pub fn set_away_source(read: AwaySource) {
     let _ = AWAY.set(read);
 }
 
@@ -185,9 +188,7 @@ pub fn away_now() -> Option<(u64, i64)> {
 ///
 /// ```
 /// use plenty_ui::lock::{came_back, Lock};
-/// let mut lock = Lock::default();
-/// lock.on = true;
-/// lock.after_ms = 60_000;
+/// let lock = Lock { on: true, after_ms: 60_000, ..Lock::default() };
 /// let mut seen = None;
 /// assert!(!came_back(&lock, &mut seen, 0, 0, 1_000, false), "the first look only notes the count");
 /// assert!(came_back(&lock, &mut seen, 1, 1_000, 200_000, false), "away 199 s, Lock again after 1 minute");
@@ -403,9 +404,11 @@ mod tests {
 
     #[test]
     fn a_comeback_locks_after_the_wait() {
-        let mut lock = Lock::default();
-        lock.on = true;
-        lock.after_ms = 5 * 60_000;
+        let mut lock = Lock {
+            on: true,
+            after_ms: 5 * 60_000,
+            ..Lock::default()
+        };
         let mut seen = None;
         assert!(!came_back(&lock, &mut seen, 3, 0, 10_000, false));
         // back after 2 minutes: still open

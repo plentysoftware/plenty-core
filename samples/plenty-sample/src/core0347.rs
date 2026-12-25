@@ -124,9 +124,11 @@ thread_local! {
 /// for longer and come back: the app lock's PIN pad (screen 50) is up, and the phone's log says "sample lock: locked
 /// again" (the screens walk reads it). It hears the screen's Stop and Start through the shell, as every app does.
 pub fn arm_relock(w: &SampleWindow) {
-    let mut lock = plenty_ui::lock::Lock::default();
-    lock.on = true;
-    lock.after_ms = 2_000;
+    let lock = plenty_ui::lock::Lock {
+        on: true,
+        after_ms: 2_000,
+        ..plenty_ui::lock::Lock::default()
+    };
     let weak = w.as_weak();
     let seen = std::cell::Cell::new(None::<u64>);
     let now_ms = || {
