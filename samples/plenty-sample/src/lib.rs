@@ -493,6 +493,9 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     id: "sample_034", ..
                 }) => core034::open(&w),
                 Some(Row::Action {
+                    id: "sample_0348", ..
+                }) => core0347::open_look(&w),
+                Some(Row::Action {
                     id: "sample_people",
                     ..
                 }) => core034::open_people(&w),

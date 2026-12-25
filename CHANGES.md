@@ -2,6 +2,80 @@
 
 Every Plenty Core release, newest first, with what changed and the code changes an app makes when it moves past that release; an app on an older Core reads every section above its own version.
 
+## 0.34.8 (December 2026)
+
+The new look (the approved redesign, the Standard 5.0.0 §0b and §0c; Declan's feedback 1 to 23): Edition 5's
+surfaces and corners, one width for every dialog and menu, the roomier share menu, Allow screenshot once, the QR
+code's logo, icons in soft tiles, fainter row lines, no word alone on a line, and the redesign's new pieces. Nothing in
+an app's sync, data or words changes.
+
+- **Edition 5's tokens** (§0c A3 to A5): `PlentyTheme` gains `raised` (dialogs, menus, sheets: `#26272A` True black,
+  `#232E40` Dark, white Light), `field` (text boxes, second buttons, dial keys: `#303135`, `#2D394D`, `#E9EDF2`),
+  `field-accent` (the accent's words readable on `field`), `line` (white or navy at 5%), `accent-tint`, and the
+  corners `card-corner` 24, `bar-corner` 28, `popup-corner` 28, `sheet-corner` 32, `bubble-corner` 22,
+  `field-corner` 16, `message-corner` 20; `search-height` 52, `tab-pill-width` 64 by `tab-pill-height` 32,
+  `popup-most` 400, `popup-sides` 24. The glue sets them all (`theme::raised_on`, `field_on`, `line_on`). The switch
+  is 52 by 32.
+- **One width for every dialog and menu** (feedback 1 and 15, §0c B8): the screen less 24 each side, at most 400
+  (312 on a 360 phone), centred, on the raised colour with a 28 corner over a 10 px blur; Cancel bottom right. A menu
+  is no longer only as wide as its longest choice (look-book answer 12, reversed): `menu::width_for` now gives
+  `menu::width`, and `MOST_WIDE` is 400.
+- **The share menu is roomier** (feedback 3, §0c B9): 72 px rows, each with its icon and a line saying what it does,
+  a faint line between them (`PlentyMenuHost.roomy`, `MenuRow.roomy`; `share_menu::Way::line`, `Way::icon`).
+- **Allow screenshot once** (feedback 2, §0c C14): the screenshot notice has three stacked choices, Keep screenshots
+  blocked, Allow screenshot once, Turn screenshots on, with the screenshot icon above its title.
+  `screenshots::Answer` has `once` (`Answer::once()`): the notice closes, `plenty_shell::files::screenshot_once`
+  takes the one screenshot by itself and saves it with the phone's screenshots (`screenshot_once_saved` says how it
+  went), nothing else changes, the tick is ignored, and the notice shows again next time. Dialogs take a third choice
+  (`PlentyAskHost.middle-label`, `chose-middle`, `close-middle()`) and an icon (`icon`, `has-icon`).
+- **The QR code carries the sharing app's logo** (feedback 4, §0c C15): `share_menu_glue!`'s `set_qr_logo(&w, svg,
+  app)`; `QrCode` takes `logo`, `has-logo`, `logo-label` ("Contacts logo" for screen readers). The code mends a quarter
+  of itself where the text allows (error correction Q), so the logo never stops a phone reading it.
+- **Icons in soft tiles** (§0c B10): `IconTile` (40 px, or 48 with `big`, the accent's soft tint), and `Row { tile:
+  true }` puts a row's icon in one. The old pill icons go.
+- **Fainter row lines** (feedback 20, §0c B11): `RowLine`, `AnswersCard` and `TickList` draw `PlentyTheme.line`.
+- **No word alone on a line** (feedback 23, §0c B12): `words::no_lone_word` keeps the last two words together with a
+  no-break space; Core's dialogs, menus and share menu use it. `Button`, a dialog's and a menu's title, `Message` and
+  `EmptyScreen`'s line give `plenty-wrap:<needed>:<given>` as their accessible id, the vendored AccessKit passes it
+  on, and `tools/layout_rules.py` flags a lone last word on every look the screens walk pictures.
+- **Notices line up** (feedback 21, §0c point 13): the shell has a one-colour 24dp `plenty_notification` drawable on
+  Android's grid, used when an app has none of its own (it was the launcher picture, which sat off the grid).
+- **Buttons** (§0c A6): a second button is filled with `field` and the accent's words, never outlined; danger is red
+  words.
+- **New pieces** (`ui/pieces/look.slint`, `people.slint`): `HistoryList`, `HistoryRow` (`HistoryDay`, `HistoryItem`:
+  in, out, missed, blocked), `TimelineList`, `Bubble`, `DayPill` (`TimelineItem`), `Sheet` (from the bottom, as tall
+  as its rows up to two thirds, swipe down or ✕ to close), `ProgressCard`, `DialPad` (`DialMatch`: the T9 matches,
+  the number field, the compact keys, Call at the foot). `DialKeys` and `DialKey` take `key-size`: 72 on the pad, 26
+  apart (268 wide), 64 on a call; on `field` with no edge. `HeaderCard` takes up to four shortcuts and a
+  `danger-line`. `EmptyScreen` takes a `second-button` (`second()`) and an icon. `WarningCard` is the soft tone with
+  no edge. `TopBar` takes `large` and `scrolled` (the 32 px title on a main screen). `SearchBar` is 52 high.
+- **`plenty_ui::format`**: `duration` ("2 h 18 min", "4 min 5 s"), `duration_spoken`, `day_month` ("29 August"),
+  `date` (with or without the year), `time` (12 or 24 hours), `count` ("2,500"), `plural` ("1 person"), and
+  `looks_raw`, the check an app's tests run on what it shows.
+- **36 icons** (the redesign's 31 and 8 more; `ui/icons/README.md`), among them `incoming-call`, `outgoing-call`,
+  `missed-call`, `screenshot`, `qr-code`, `eye`, `eye-off`, `warning`, `family`, `sparkle`.
+- **The screens walk** checks in the sample (Settings › Sample checks): the share menu's rows 72 high and one width,
+  the QR code's logo, the screenshot notice's three choices one width wide, and Allow screenshot once closing it and
+  saving the screenshot; Settings › Sample checks › Core 0.34.8 pieces shows the new pieces for every mode's walk.
+  Screens walks in six shards, eight for the long variants (0.34.7's longest ran 93 to 98 of their 120 minutes).
+
+### What each app must do
+
+1. Anywhere the app builds a `screenshots::Answer` itself, add `once: false` (or use `Answer::chosen`). Where it
+   answers the screenshot notice, handle `a.once` first: call `plenty_shell::files::screenshot_once(phone,
+   "<the app's name>")` and change nothing else.
+2. Call `set_qr_logo(&w, <the app's launcher picture as SVG>, "<the app's name>")` once at start (an app with several
+   faces sets the one showing before each QR code).
+3. Lines the app draws itself between rows (`PlentyTheme.quiet.with-alpha(…)`) become `PlentyTheme.line`; cards it
+   draws itself take `PlentyTheme.card-corner`, and its own pop-ups `PlentyTheme.raised` and `popup-corner`.
+4. An app using `DialKeys` on a call passes `key-size: 64px` (Core's `CallScreen` does); a dial pad page moves to
+   `DialPad`.
+5. Titles, buttons and short lines set from Rust go through `words::no_lone_word`; Screens' lone-word problems on the
+   app's own `Button` words are fixed by rewording or the same function.
+6. Its own icons with the names Core now has (`incoming-call.svg` and the rest) go, using Core's.
+7. Give the app its own `plenty_notification` drawable (one colour, 24dp) if the shared bell isn't right for it.
+8. Nothing else: the new tokens, widths, share menu and pieces come with the glue.
+
 ## 0.34.7 (December 2026)
 
 Checks and shared pieces from Talk and Plenty Connect's round: the layout dump, the date and time pickers walked to OK,

@@ -312,7 +312,8 @@ def nodes(root):
 
 
 def label(n):
-    return (n.get("text") or n.get("content-desc") or "").strip()
+    # a no-break space (plenty_ui::words::no_lone_word, Plenty Core 0.34.8) reads as a space
+    return (n.get("text") or n.get("content-desc") or "").replace("\u00a0", " ").strip()
 
 
 def bounds(n):
@@ -2032,6 +2033,121 @@ def bulk_check(mode):
     problem(f"{mode}: {BULK_ROW} never said \"3,000 deleted\" within 30 seconds ({len(counted)} counts seen)")
 
 
+# Plenty Core 0.34.8's new look, checked in the sample: one width for every dialog and menu, the share menu's roomy
+# rows, the QR code's logo, and the screenshot notice's three choices with Allow screenshot once
+NOTICE_ROW = "The screenshot notice"
+SHARE_ROW = "Share a contact"
+NOTICE_CHOICES = ("Keep screenshots blocked", "Allow screenshot once", "Turn screenshots on")
+look_checked = [False]
+
+
+def dp_scale():
+    """The screen's pixels per dp, from Android's density (the override when there is one)."""
+    m = re.search(r"(\d+)", shell("wm density").split("Override density:")[-1])
+    return int(m.group(1)) / 160 if m else 2.625
+
+
+def one_width(mode, what, box, root, inside=0):
+    """Whether a dialog's or menu's piece `box` is the one width (Plenty Core 0.34.8; Declan's feedback 1 and 15):
+    the screen less 24 dp each side, at most 400 dp, less `inside` dp of its own padding, centred."""
+    ext, dp = extent(root), dp_scale()
+    if not ext or not box:
+        return
+    screen = (ext[2] - ext[0]) / dp
+    want = min(screen - 48, 400) - inside
+    got = (box[2] - box[0]) / dp
+    middle = ((box[0] + box[2]) / 2 - (ext[0] + ext[2]) / 2) / dp
+    if abs(got - want) > 4 or abs(middle) > 4:
+        problem(f"{mode}: {what} is {got:.0f} dp wide, {middle:+.0f} dp from the middle; every dialog and menu is "
+                f"{want + inside:.0f} dp on this {screen:.0f} dp screen, centred (Plenty Core 0.34.8)")
+    else:
+        report.append(f"  - {what}: {got:.0f} dp wide, centred (the one width)")
+
+
+def look_check(mode):
+    """In the sample, Settings › Sample checks (Plenty Core 0.34.8): Share a contact opens the share menu one width
+    wide with rows at least 72 dp high (Declan's feedback 3) and Share with a QR code shows the code with the
+    sample's logo in it (feedback 4); The screenshot notice shows Keep screenshots blocked, Allow screenshot once and
+    Turn screenshots on, one width, and Allow screenshot once closes it and saves a screenshot (feedback 2: the
+    sample's log says "screenshot once: saved"). Once a walk, in its last shard, as the bulk delete."""
+    if not PKG.startswith("org.plentysoftware.sample") or SHARD_K != SHARD_N or look_checked[0]:
+        return
+    look_checked[0] = True
+    if not open_settings(mode):
+        return
+    row = find_row(SHARE_ROW)
+    if row is None:
+        problem(f"{mode}: Settings has no {SHARE_ROW} (Plenty Core 0.34.8's share menu check)")
+    else:
+        tap(row)
+        time.sleep(1)
+        root = dump()
+        qr = next((n for name, n in tappables(root) if name.startswith("Share with a QR code")), None)
+        if qr is None:
+            problem(f"{mode}: {SHARE_ROW} opened no share menu with Share with a QR code")
+        else:
+            box, dp = bounds(qr), dp_scale()
+            high = (box[3] - box[1]) / dp if box else 0
+            if high < 70:
+                problem(f"{mode}: the share menu's rows are {high:.0f} dp high; they're 72 (Declan's feedback 3)")
+            else:
+                report.append(f"  - the share menu's rows: {high:.0f} dp high")
+            cancel = next((n for name, n in tappables(root) if name == "Cancel"), None)
+            if box:
+                width = (box[2] - box[0]) / dp
+                ext = extent(root)
+                most = min((ext[2] - ext[0]) / dp - 48, 400) if ext else width
+                if width > most + 2 or width < most - 32:
+                    problem(f"{mode}: the share menu's rows are {width:.0f} dp wide in a {most:.0f} dp menu")
+            if cancel is None:
+                problem(f"{mode}: the share menu has no Cancel")
+            tap(qr)
+            time.sleep(1.5)
+            root = dump()
+            logo = [label(n) for n in root.iter("node") if n.get("package") == PKG and "Plenty Sample logo" in label(n)]
+            if not logo:
+                problem(f"{mode}: the QR code has no logo (it carries the sharing app's: Declan's feedback 4)")
+            else:
+                report.append("  - the QR code: the sample's logo in it")
+            back()
+            time.sleep(1)
+    if not open_settings(mode):
+        return
+    row = find_row(NOTICE_ROW)
+    if row is None:
+        problem(f"{mode}: Settings has no {NOTICE_ROW} (Plenty Core 0.34.8's screenshot notice check)")
+        return
+    tap(row)
+    time.sleep(1)
+    root = dump()
+    found = {name: n for name, n in tappables(root) if name in NOTICE_CHOICES}
+    missing = [c for c in NOTICE_CHOICES if c not in found]
+    if missing:
+        problem(f"{mode}: the screenshot notice has no {', '.join(missing)} (three choices: Declan's feedback 2)")
+        back()
+        return
+    # stacked, full width inside the dialog's 24 dp sides
+    one_width(mode, "the screenshot notice", bounds(found["Allow screenshot once"]), root, inside=48)
+    since = shell("date '+%m-%d %H:%M:%S.000'").strip()
+    tap(found["Allow screenshot once"])
+    said, until = "", time.monotonic() + 20
+    while time.monotonic() < until:
+        time.sleep(1)
+        log = shell(f"logcat -d -b main -t '{since}' | grep -o 'screenshot once: .*'") if since else ""
+        lines = [ln.strip() for ln in log.splitlines() if ln.strip()]
+        if lines:
+            said = lines[-1]
+            break
+    still = [name for name, _ in tappables(dump()) if name in NOTICE_CHOICES]
+    if still:
+        problem(f"{mode}: Allow screenshot once left the notice open")
+    if said == "screenshot once: saved":
+        report.append("  - Allow screenshot once: the notice closed and the screenshot was saved")
+    else:
+        problem(f"{mode}: Allow screenshot once: {said or 'nothing said within 20 seconds'} (it takes the screenshot "
+                f"by itself: Declan's feedback 2)")
+
+
 def back_out(mode):
     """The Back rule (Plenty Core 0.34.7; Talk's loop on the Pixel 9a, 25 Dec 2026: Back from a conversation's
     details opened the conversation again, and its Back the details, so the app could never be left): from the
@@ -2368,6 +2484,8 @@ GONE_WITH_IT = DIALOG_BUTTONS | {"Undo", "Dismiss", "Retry", "Try again"}
 # "Core 0.34.0 pieces" (52 minutes at large text) and others besides and ran 119 minutes of its 120.
 ROW_MINUTES = {
     'Core 0.34.0 pieces': 42.0,
+    # Plenty Core 0.34.8's new look and its dial pad (a guess until a run times it)
+    'Core 0.34.8 pieces': 9.0,
     'Notes pieces': 20.0,
     'People and calls': 19.5,
     'Core 0.33.0 pieces': 19.0,
@@ -2409,8 +2527,8 @@ ROW_MINUTES = {
 }
 UNKNOWN_MINUTES = 4
 # what a shard spends before and after its rows, beyond the others: the first walks the tabs, the held rows, the
-# keyboard check and the join; the last the bulk delete check
-FIRST_EXTRA, LAST_EXTRA = 10, 12
+# keyboard check and the join; the last the bulk delete check and (Plenty Core 0.34.8) the look check
+FIRST_EXTRA, LAST_EXTRA = 10, 16
 _dealt = {}
 
 
@@ -2523,6 +2641,7 @@ def run(mode):
     deepest[0], deepest[1] = (), ""
     join_check(mode)
     bulk_check(mode)
+    look_check(mode)
     launch()
     join_first(mode)
     first_open(mode)

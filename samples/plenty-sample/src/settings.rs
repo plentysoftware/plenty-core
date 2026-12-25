@@ -444,6 +444,16 @@ impl State {
                             danger: false,
                             icon: None,
                         },
+                        // Plenty Core 0.34.8's new look: its own row, so the walk's shards share it apart from the
+                        // 0.34.0 pieces (already the longest)
+                        Row::Action {
+                            title: "Core 0.34.8 pieces".into(),
+                            info: None,
+                            id: "sample_0348",
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
                         Row::Action {
                             title: "Music pieces".into(),
                             info: None,

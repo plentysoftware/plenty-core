@@ -4,13 +4,17 @@
 use qrcode::{Color, EcLevel, QrCode};
 
 /// The code's squares (true is dark), `size` × `size`, with a 4-square quiet border. `None` if the text won't fit.
+/// Since Plenty Core 0.34.8 the code mends a quarter of itself where the text allows (error correction Q, else M as
+/// before), so the sharing app's logo in its middle never stops a phone reading it.
 ///
 /// ```
 /// let (size, squares) = plenty_ui::qr::squares("plentysend://v1?h=192.168.1.9:4000").unwrap();
 /// assert_eq!(squares.len(), size * size);
 /// ```
 pub fn squares(text: &str) -> Option<(usize, Vec<bool>)> {
-    let code = QrCode::with_error_correction_level(text.as_bytes(), EcLevel::M).ok()?;
+    let code = QrCode::with_error_correction_level(text.as_bytes(), EcLevel::Q)
+        .or_else(|_| QrCode::with_error_correction_level(text.as_bytes(), EcLevel::M))
+        .ok()?;
     let inner = code.width();
     let colours = code.to_colors();
     let size = inner + 8;

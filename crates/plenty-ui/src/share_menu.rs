@@ -9,6 +9,11 @@
 //!
 //! [`crate::share_menu_glue!`] opens it and the QR code; this holds the choices and the vCard.
 //!
+//! **Plenty Core 0.34.8 (Declan's feedback 3 and 4, the Standard 5.0.0 §0c B9 and C15):** the menu is roomier (72px
+//! rows, each with its icon and a line saying what it does, a faint line between them), and the QR code carries the
+//! logo of the app it's shared from, never another app's: the app sets its own with `set_qr_logo` (Contacts' logo
+//! while Contacts shows, Talk's in Talk), and with none set the code has no logo.
+//!
 //! ```
 //! use plenty_ui::share_menu::{file_name, vcard, ways, Way};
 //! assert_eq!(ways(true), [Way::Family, Way::Qr, Way::Elsewhere]);
@@ -40,6 +45,33 @@ impl Way {
             Way::Elsewhere => word("plenty_core_share_elsewhere"),
         }
     }
+
+    /// The line under its words, saying what it does (Plenty Core 0.34.8, the redesign's page 17).
+    pub fn line(self) -> &'static str {
+        match self {
+            Way::Family => word("plenty_core_share_family_line"),
+            Way::Qr => word("plenty_core_share_qr_line"),
+            Way::Elsewhere => word("plenty_core_share_elsewhere_line"),
+        }
+    }
+
+    /// Its row's icon's name ([`crate::icons::svg`]).
+    pub fn icon(self) -> &'static str {
+        match self {
+            Way::Family => "plenty-connect",
+            Way::Qr => "qr-code",
+            Way::Elsewhere => "share",
+        }
+    }
+}
+
+/// What a screen reader hears for the logo in a QR code's middle: "Contacts logo".
+///
+/// ```
+/// assert_eq!(plenty_ui::share_menu::logo_label("Contacts"), "Contacts logo");
+/// ```
+pub fn logo_label(app: &str) -> String {
+    crate::words::fill("plenty_core_qr_logo", &[app])
 }
 
 /// The rows, in order: the family first when the app is joined to Plenty Connect.
@@ -110,8 +142,13 @@ pub fn file_name(name: &str, ext: &str) -> String {
 /// Opens the share menu and the QR code for the app's window type (see [`crate::share_menu`]); the app also uses
 /// [`crate::menu_glue!`], whose `open_centred` this opens, and exports `PlentyQrHost` beside `PlentyTheme`.
 ///
-/// - `open_share(&window, title, joined, then)`: the menu; `then` gets the [`Way`] picked (nothing when cancelled);
-/// - `open_qr(&window, title, text, line)`: `text` as a QR code over everything (false when it's too long for one).
+/// - `open_share(&window, title, joined, then)`: the roomy menu; `then` gets the [`Way`] picked (nothing when
+///   cancelled);
+/// - `open_qr(&window, title, text, line)`: `text` as a QR code over everything (false when it's too long for one),
+///   with the logo `set_qr_logo` last set in its middle;
+/// - `set_qr_logo(&window, svg, app)` (Plenty Core 0.34.8): the sharing app's own logo (its launcher picture as SVG)
+///   and its name for screen readers ("Contacts"); an app with several faces (Talk's Phone, Messages and Contacts)
+///   sets the one showing; `svg` empty takes the logo away.
 ///
 /// ```ignore
 /// plenty_ui::menu_glue!(TalkWindow);
@@ -129,14 +166,23 @@ macro_rules! share_menu_glue {
             joined: bool,
             then: impl FnOnce($crate::share_menu::Way) + 'static,
         ) {
+            use slint::ComponentHandle;
             let ways = $crate::share_menu::ways(joined);
             let items: Vec<MenuItem> = ways
                 .iter()
                 .map(|way| MenuItem {
                     title: way.label().into(),
-                    line: slint::SharedString::new(),
+                    line: way.line().into(),
                     ticked: false,
                     danger: false,
+                })
+                .collect();
+            let icons: Vec<slint::Image> = ways
+                .iter()
+                .map(|way| {
+                    $crate::icons::svg(way.icon())
+                        .and_then(|b| slint::Image::load_from_svg_data(b).ok())
+                        .unwrap_or_default()
                 })
                 .collect();
             open_centred(w, title, items, move |row| {
@@ -144,6 +190,26 @@ macro_rules! share_menu_glue {
                     then(way);
                 }
             });
+            // the roomier menu with its icons (Plenty Core 0.34.8, Declan's feedback 3)
+            let g = w.global::<PlentyMenuHost>();
+            g.set_icons(slint::ModelRc::new(slint::VecModel::from(icons)));
+            g.set_roomy(true);
+        }
+
+        /// The sharing app's own logo in the middle of every QR code it shows (Plenty Core 0.34.8, Declan's
+        /// feedback 4): `svg` its launcher picture, `app` its name for screen readers; `svg` empty for none.
+        #[allow(dead_code)]
+        pub(crate) fn set_qr_logo(w: &$window, svg: &[u8], app: &str) {
+            use slint::ComponentHandle;
+            let g = w.global::<PlentyQrHost>();
+            let logo = if svg.is_empty() {
+                None
+            } else {
+                slint::Image::load_from_svg_data(svg).ok()
+            };
+            g.set_has_logo(logo.is_some());
+            g.set_logo(logo.unwrap_or_default());
+            g.set_logo_label($crate::share_menu::logo_label(app).into());
         }
 
         /// Shows `text` as a QR code over everything, with `title` above and `line` under it; false when it's too
@@ -158,7 +224,7 @@ macro_rules! share_menu_glue {
                 slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(&px, pw, ph),
             );
             let g = w.global::<PlentyQrHost>();
-            g.set_title(title.into());
+            g.set_title($crate::words::no_lone_word(title).into());
             g.set_code(code);
             g.set_code_label(title.into());
             g.set_line(line.into());
@@ -188,6 +254,12 @@ mod tests {
         let family = "Share with a family member (Plenty Connect)";
         assert_eq!(Way::Family.label(), family);
         assert_eq!(Way::Elsewhere.label(), "Share somewhere else");
+        // every row says what it does and has an icon Core has (Plenty Core 0.34.8)
+        for way in ways(true) {
+            assert!(!way.line().is_empty() && !way.line().starts_with("plenty_core_"));
+            assert!(crate::icons::svg(way.icon()).is_some(), "{}", way.icon());
+        }
+        assert_eq!(logo_label("Talk"), "Talk logo");
     }
 
     #[test]

@@ -435,20 +435,37 @@ export component JoinStart inherits Rectangle {
 }
 
 // A QR code to scan (the app gives the picture, made by plenty_ui::qr): dark on light with its border, whatever the
-// theme, as big as fits, and a spoken label saying what it's for.
+// theme, as big as fits, and a spoken label saying what it's for. With has-logo (Plenty Core 0.34.8; Declan's
+// feedback 4, the Standard 5.0.0 §0c C15) the sharing app's own logo sits in its middle on a white rounded square, a
+// fifth of the code wide at most (the code's error correction reads straight through it); logo-label is what a screen
+// reader hears for it, after the code's own label.
 export component QrCode inherits HorizontalLayout {
     in property <image> code;
     in property <string> label;
     in property <length> size: 260px;
+    in property <image> logo;
+    in property <bool> has-logo;
+    in property <string> logo-label;
     alignment: center;
     Rectangle {
         width: root.size;
         height: root.size;
         background: white;
-        border-radius: 12px;
+        border-radius: 24px;
         accessible-role: AccessibleRole.image;
-        accessible-label: root.label;
+        accessible-label: root.has-logo && root.logo-label != "" ? root.label + ". " + root.logo-label : root.label;
         Image { x: 8px; y: 8px; source: root.code; width: root.size - 16px; height: root.size - 16px; image-rendering: pixelated; accessible-role: none; }
+        if root.has-logo: logo-box := Rectangle {
+            property <length> side: min(56px, root.size * 0.2);
+            width: self.side;
+            height: self.side;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: self.side * 0.27;
+            background: white;
+            accessible-role: none;
+            Image { x: logo-box.side * 0.08; y: logo-box.side * 0.08; width: logo-box.side * 0.84; height: logo-box.side * 0.84; source: root.logo; image-fit: contain; accessible-role: none; }
+        }
     }
 }
 

@@ -1,5 +1,6 @@
 //! Plenty Core 0.34.7's pieces in the sample: thousands deleted off the screen's thread, the share menu, and the
-//! screenshot notice (Settings › Sample checks).
+//! screenshot notice (Settings › Sample checks). Plenty Core 0.34.8: the share menu's roomy rows, the QR code with
+//! the sharing app's logo, and the notice's Allow screenshot once.
 
 use std::time::Duration;
 
@@ -38,6 +39,15 @@ pub fn bulk_delete(w: &SampleWindow) {
     crate::run_bulk(w, work, progress, finished);
 }
 
+/// Opens Settings › Sample checks › Core 0.34.8 pieces: the redesign's pieces with made-up data (the dial pad on a
+/// page of its own under it).
+pub fn open_look(w: &SampleWindow) {
+    w.set_c4_said("Tap something to try it.".into());
+    w.set_lk_sheet(false);
+    w.set_lk_number("".into());
+    w.set_screen(48);
+}
+
 /// A made-up contact's card.
 const CARD: (&str, &str, &str) = ("Cafe Plenty", "+61 2 5550 0100", "hello@example.org");
 
@@ -54,6 +64,9 @@ pub fn share_card(w: &SampleWindow) {
                 w.set_message("Family: an app opens its share sheet here".into());
             }
             Way::Qr => {
+                // the sharing app's own logo in the code's middle (Plenty Core 0.34.8): the sample's is the family's
+                let logo = plenty_ui::icons::svg("plenty-software").unwrap_or_default();
+                crate::set_qr_logo(&w, logo, "Plenty Sample");
                 if !crate::open_qr(&w, CARD.0, &card, "Scan it with another phone's camera") {
                     w.set_message("Too long for a QR code".into());
                 }
@@ -84,6 +97,10 @@ pub fn screenshot_notice(w: &SampleWindow) {
     let weak = w.as_weak();
     crate::open_screenshot_notice(w, move |a| {
         let Some(w) = weak.upgrade() else { return };
+        if a.once {
+            allow_once(&w);
+            return;
+        }
         let what = if a.turn_on {
             "Turn screenshots on"
         } else {
@@ -115,6 +132,10 @@ pub fn hide_screens(w: &SampleWindow, on: bool) {
         let weak = w.as_weak();
         crate::open_screenshot_notice(w, move |a| {
             let Some(w) = weak.upgrade() else { return };
+            if a.once {
+                allow_once(&w);
+                return;
+            }
             if a.turn_on {
                 hide_screens_off(&w);
             }
@@ -126,6 +147,45 @@ pub fn hide_screens(w: &SampleWindow, on: bool) {
             w.set_message(format!("Screenshot notice answered{tick}").into());
         });
     });
+}
+
+/// Allow screenshot once (Plenty Core 0.34.8): the one screenshot taken and saved, nothing else changed. Its line in
+/// the phone's log ("screenshot once: saved") is what the screens walk reads.
+fn allow_once(w: &SampleWindow) {
+    w.set_message("Chose Allow screenshot once".into());
+    let Some(phone) = crate::system::phone() else {
+        return;
+    };
+    if let Err(e) = plenty_shell::files::screenshot_once(phone, "Plenty Sample") {
+        phone_log(&format!("screenshot once: not taken ({e})"));
+        return;
+    }
+    // how it went, a moment later (the picture waits for the notice to close)
+    let weak = w.as_weak();
+    let tries = std::rc::Rc::new(std::cell::Cell::new(0u8));
+    let timer = std::rc::Rc::new(slint::Timer::default());
+    let keep = timer.clone();
+    timer.start(
+        slint::TimerMode::Repeated,
+        Duration::from_millis(250),
+        move || {
+            tries.set(tries.get().saturating_add(1));
+            let said = plenty_shell::files::screenshot_once_saved(phone);
+            if said.is_none() && tries.get() < 40 {
+                return;
+            }
+            keep.stop();
+            let line = match said {
+                Some(true) => "screenshot once: saved",
+                Some(false) => "screenshot once: not taken",
+                None => "screenshot once: no answer",
+            };
+            phone_log(line);
+            if let Some(w) = weak.upgrade() {
+                w.set_message(line.replace("screenshot once: ", "Screenshot ").into());
+            }
+        },
+    );
 }
 
 /// Turn screenshots on: FLAG_SECURE off.

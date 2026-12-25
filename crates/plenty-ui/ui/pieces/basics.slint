@@ -144,14 +144,48 @@ export component Icon inherits Rectangle {
     }
 }
 
-// The thin line between two rows in a card (Plenty Core 0.34.1; look-book answer 15, the Standard §5.10): 1px in the
-// quiet colour, 16px in from each side of the card. Put it before every row but the first; groups of different things
-// are cards of their own, the normal gap apart. SettingsList draws it itself.
+// The thin line between two rows in a card (Plenty Core 0.34.1; look-book answer 15, the Standard §5.10): 1px, 16px in
+// from each side of the card; much fainter since Plenty Core 0.34.8 (Declan's feedback 20, the Standard 5.0.0 §0c B11:
+// PlentyTheme.line, white at 5% on the dark themes and navy at 5% on Light). Put it before every row but the first;
+// groups of different things are cards of their own, the normal gap apart. SettingsList draws it itself.
 export component RowLine inherits HorizontalLayout {
     padding-left: 16px;
     padding-right: 16px;
     accessible-role: none;
-    Rectangle { height: 1px; background: PlentyTheme.quiet; accessible-role: none; }
+    Rectangle { height: 1px; background: PlentyTheme.line; accessible-role: none; }
+}
+
+// The icon tile (Plenty Core 0.34.8; Declan's feedback 5, 10 and 19, the Standard 5.0.0 §0c B10): the one way to put
+// an icon on a tile, a rounded square that never stretches into a pill: 40px with 12px corners (48px with 14px when
+// `big`), the accent's soft tint behind a 24px icon in the accent's words colour (26px when big). What's new items,
+// the data map, media lists and every lead icon on a tile use it; people's pictures stay round (Person). Only the
+// look: the row it's in says what it is.
+export component IconTile inherits Rectangle {
+    in property <image> icon;
+    in property <bool> big;
+    in property <color> tint: PlentyTheme.text-accent;
+    in property <color> fill: PlentyTheme.accent-tint;
+    width: root.big ? 48px : 40px;
+    height: root.big ? 48px : 40px;
+    min-width: self.width;
+    max-width: self.width;
+    min-height: self.height;
+    max-height: self.height;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: (root.big ? 14px : 12px) * min(1.2, PlentyTheme.corner);
+    background: root.fill;
+    accessible-role: none;
+    Image {
+        source: root.icon;
+        colorize: root.tint;
+        width: root.big ? 26px : 24px;
+        height: self.width;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        image-fit: contain;
+        accessible-role: none;
+    }
 }
 
 // A rounded card on the page.
@@ -172,6 +206,8 @@ export component Row inherits Rectangle {
     in property <bool> icon-own-colours;
     // a person's initial in a circle in place of an icon (Plenty Connect's People); "" for none
     in property <string> initial;
+    // the icon on its rounded-square tile (IconTile, Plenty Core 0.34.8) rather than plain in its 36px column
+    in property <bool> tile;
     in property <string> label;
     in property <string> line;
     in property <string> value;
@@ -196,7 +232,11 @@ export component Row inherits Rectangle {
         // one 36px column for the icon, centred in it, whatever kind it is (Plenty Core 0.34.0, CORE-23: the Plenty
         // Software logo at the foot of Settings sat out of line with the icons above it): a tinted icon 24px, an icon
         // in its own colours (another app's, the logo) 30px
-        if root.has-icon: Rectangle {
+        if root.has-icon && root.tile && !root.icon-own-colours: VerticalLayout {
+            alignment: center;
+            IconTile { icon: root.icon; }
+        }
+        if root.has-icon && !(root.tile && !root.icon-own-colours): Rectangle {
             width: 36px;
             accessible-role: none;
             if !root.icon-own-colours: Image { source: root.icon; colorize: PlentyTheme.text-accent; width: 24px; height: 24px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
@@ -244,19 +284,20 @@ export component Switch inherits Rectangle {
     accessible-checkable: true;
     accessible-checked: on;
     accessible-action-default => { on = !on; toggled(on); }
+    // 52 by 32 (Plenty Core 0.34.8; the Standard 5.0.0 §0c A4; it was 52 by 30)
     Rectangle {
         width: 52px;
-        height: 30px;
+        height: 32px;
         y: (parent.height - self.height) / 2;
-        border-radius: 15px;
+        border-radius: 16px;
         background: root.on ? PlentyTheme.accent : transparent;
         border-width: root.on ? 0 : 2px;
         border-color: PlentyTheme.quiet;
         Rectangle {
-            width: root.on ? 22px : 16px;
+            width: root.on ? 24px : 16px;
             height: self.width;
             border-radius: self.width / 2;
-            x: root.on ? parent.width - self.width - 4px : 7px;
+            x: root.on ? parent.width - self.width - 4px : 8px;
             y: (parent.height - self.height) / 2;
             background: root.on ? PlentyTheme.on-accent : PlentyTheme.quiet;
             animate x { duration: PlentyTheme.reduce-motion ? 0ms : 120ms; }
@@ -299,9 +340,11 @@ export component SwitchRow inherits Rectangle {
     TouchArea { clicked => { root.on = !root.on; root.toggled(root.on); } }
 }
 
-// A button. Main: filled in the accent. Otherwise outlined. Danger: red words, never a red filled button. Tonal:
-// filled with a soft tint of the accent, for the everyday buttons beside a main one (Clock's +1 min · Pause · Reset,
-// Add a name · Repeat · Save).
+// A button. Main: filled in the accent. Otherwise (Cancel, Export, Not now) a tonal pill since Plenty Core 0.34.8 (the
+// Standard 5.0.0 §0c A6; it was outlined): filled one step lighter than what it sits on (PlentyTheme.field), in the
+// accent's words, never outlined. Danger: red words, never a red filled button. Tonal: filled with a soft tint of the
+// accent, for the everyday buttons beside a main one (Clock's +1 min · Pause · Reset, Add a name · Repeat · Save).
+// Its words are balanced (plenty-wrap, the lone-word check: tools/layout_rules.py).
 export component Button inherits Rectangle {
     in property <string> label;
     in property <bool> main;
@@ -327,25 +370,28 @@ export component Button inherits Rectangle {
     max-height: max(PlentyTheme.touch + 16px, lay.preferred-height);
     min-width: root.icon-only ? PlentyTheme.touch : 96px;
     border-radius: self.height / 2;
-    background: main ? (area.pressed ? PlentyTheme.accent.darker(0.15) : PlentyTheme.accent) : tonal ? (area.pressed ? root.tint.mix(PlentyTheme.text, 0.85) : root.tint) : (area.pressed ? #80808030 : transparent);
-    border-width: main || danger || tonal ? 0 : 1.5px;
-    border-color: PlentyTheme.text-accent;
+    background: main ? (area.pressed ? PlentyTheme.accent.darker(0.15) : PlentyTheme.accent) : tonal ? (area.pressed ? root.tint.mix(PlentyTheme.text, 0.85) : root.tint) : danger ? (area.pressed ? #80808030 : transparent) : (area.pressed ? PlentyTheme.field.mix(PlentyTheme.text, 0.85) : PlentyTheme.field);
+    border-width: 0px;
     accessible-role: button;
     accessible-label: root.busy ? root.label + ", " + PlentyBusy.spoken : root.label;
+    // the lone-word check's sizes (Plenty Core 0.34.8, the Standard 5.0.0 §0c B12): the width its words need on one
+    // line and the width they're given, in the screen's pixels (tools/layout_rules.py)
+    accessible-id: root.icon-only ? "" : "plenty-wrap:" + Math.round(words.preferred-width / 1phx) + ":" + Math.round(words.width / 1phx);
     accessible-enabled: root.enabled;
     accessible-action-default => { if (!root.busy && root.enabled) { root.clicked(); } }
     opacity: root.enabled ? 1.0 : 0.4;
     lay := HorizontalLayout {
         padding-left: 20px;
         padding-right: 20px;
-        spacing: 8px;
+        spacing: root.icon-only ? 0px : 8px;
         alignment: center;
         if root.busy: VerticalLayout {
             alignment: center;
-            Spinner { size: 20px; colour: root.main ? PlentyTheme.on-accent : root.tonal ? PlentyTheme.text : PlentyTheme.text-accent; }
+            Spinner { size: 20px; colour: root.main ? PlentyTheme.on-accent : root.tonal ? PlentyTheme.text : PlentyTheme.field-accent; }
         }
-        if root.has-icon && !root.busy: Image { source: root.icon; colorize: root.main ? PlentyTheme.on-accent : root.tonal ? PlentyTheme.text : PlentyTheme.text-accent; width: 22px; height: 22px; y: (parent.height - self.height) / 2; accessible-role: none; }
-        if !root.icon-only: Text { text: root.label; color: root.main ? PlentyTheme.on-accent : root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.143rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; accessible-role: none; }
+        if root.has-icon && !root.busy: Image { source: root.icon; colorize: root.main ? PlentyTheme.on-accent : root.tonal ? PlentyTheme.text : root.danger ? PlentyTheme.danger : PlentyTheme.field-accent; width: 22px; height: 22px; y: (parent.height - self.height) / 2; accessible-role: none; }
+        // always there, empty when only the icon shows, so the check can read its size
+        words := Text { text: root.icon-only ? "" : root.label; color: root.main ? PlentyTheme.on-accent : root.danger ? PlentyTheme.danger : root.tonal ? PlentyTheme.text : PlentyTheme.field-accent; font-size: 1.143rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; accessible-role: none; }
     }
     area := TouchArea { enabled: root.enabled; clicked => { if (!root.busy && root.enabled) { root.clicked(); } } }
 }

@@ -19,7 +19,8 @@ export component SearchBar inherits Rectangle {
     in property <string> clear-label: "Clear search";
     callback edited(string);
     callback cleared();
-    height: PlentyTheme.touch;
+    // 52px high (Plenty Core 0.34.8; the Standard 5.0.0 §0c A4; it was the touch size, 48)
+    height: max(PlentyTheme.touch, PlentyTheme.search-height);
     border-radius: self.height / 2;
     background: PlentyTheme.bar.mix(#000000, 0.7);
     border-width: input.has-focus ? 2px : 0px;
@@ -118,10 +119,11 @@ export component BottomBar inherits Rectangle {
                 spacing: 4px;
                 HorizontalLayout {
                     alignment: center;
+                    // the pill 64 by 32 (Plenty Core 0.34.8; the Standard 5.0.0 §0c A4; it was 56 by 30)
                     Rectangle {
-                        width: cell.words ? max(56px, tw.preferred-width + 20px) : 56px;
-                        height: 30px;
-                        border-radius: 15px;
+                        width: cell.words ? max(PlentyTheme.tab-pill-width, tw.preferred-width + 20px) : PlentyTheme.tab-pill-width;
+                        height: PlentyTheme.tab-pill-height;
+                        border-radius: self.height / 2;
                         background: t.action ? PlentyTheme.accent : (root.current == i ? PlentyTheme.on-bar.with-alpha(0.24) : transparent);
                         if !cell.words: Image { source: t.icon; width: 22px; height: 22px; colorize: t.action ? PlentyTheme.on-accent : PlentyTheme.on-bar; accessible-role: none; }
                         tw := Text { visible: cell.words; text: root.action-text; color: PlentyTheme.on-accent; font-size: 1.071rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
@@ -259,6 +261,13 @@ export component TopBar inherits Rectangle {
     in property <string> switcher-label: "Change";
     // a line under the title (Plenty Connect's "Home · you're Alice, an admin"); "" for none, as every other app
     in property <string> subtitle;
+    // the large title on a main screen (Plenty Core 0.34.8; the Standard 5.0.0 §0c A5, the redesign's page 13): the
+    // tab's name at 32px under the bar's buttons, shrinking into the bar once the list under it has scrolled
+    // (`scrolled`, how far: the app gives its list's -viewport-y); the words don't change. Sub-screens keep the normal
+    // bar (large false, the default)
+    in property <bool> large;
+    in property <length> scrolled;
+    property <bool> big-title: root.large && !root.back && !root.switcher && root.scrolled < 24px;
     // filter chips under the title and search bar (layout sheet page 2 item 5; Clock's All · Work week · Night
     // shift): the chosen one filled white, the rest outlined; they scroll sideways when they don't all fit. None by
     // default. chip-chosen(i) on a tap; with chips-hold, a hold calls chip-held(i) (Clock: Rename · Remove group),
@@ -328,7 +337,9 @@ export component TopBar inherits Rectangle {
             padding-left: root.back ? 4px : 16px;
             padding-right: 4px;
             if root.back: IconButton { icon: @image-url("../icons/back.svg"); label: "Back"; clicked => { root.go-back(); PlentyBack.taken += 1; } }
-            if !root.switcher: Text { text: root.title; color: PlentyTheme.on-bar; font-size: 1.571rem; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            if !root.switcher && !root.big-title: Text { text: root.title; color: PlentyTheme.on-bar; font-size: 1.571rem; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            // the large title's room in the row while it shows under it
+            if root.big-title: Rectangle { horizontal-stretch: 1; min-height: PlentyTheme.touch; accessible-role: none; }
             if root.switcher: HorizontalLayout {
                 horizontal-stretch: 1;
                 alignment: start;
@@ -393,6 +404,12 @@ export component TopBar inherits Rectangle {
                 horizontal-stretch: 0;
                 if a.kind == BarKind.settings: TopBarAction { action: a; clicked => { root.action(a.id); } }
             }
+        }
+        if root.big-title: HorizontalLayout {
+            padding-left: 20px;
+            padding-right: 16px;
+            padding-top: 4px;
+            Text { text: root.title; color: PlentyTheme.on-bar; font-size: 2.286rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; }
         }
         if root.subtitle != "": HorizontalLayout {
             padding-left: root.back ? 52px : 16px;

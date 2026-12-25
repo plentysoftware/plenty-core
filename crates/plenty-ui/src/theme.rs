@@ -393,6 +393,58 @@ pub fn card_on(page: u32, dark: bool) -> u32 {
     }
 }
 
+/// Edition 5's raised surface (Plenty Core 0.34.8; the Standard 5.0.0 §0c A3): dialogs, menus and sheets, one step
+/// above the cards (True black `#26272A`, Dark `#232E40`, Light white with a shadow), as the glue sets it.
+///
+/// ```
+/// use plenty_ui::theme::raised_on;
+/// assert_eq!(raised_on(0x000000, true), 0x26272A);
+/// assert_eq!(raised_on(0xF4F6F9, false), 0xFFFFFF);
+/// ```
+pub fn raised_on(page: u32, dark: bool) -> u32 {
+    if dark {
+        if page & 0xFFFFFF == 0 {
+            0x26272A
+        } else {
+            0x232E40
+        }
+    } else {
+        WHITE
+    }
+}
+
+/// Edition 5's field and key surface (Plenty Core 0.34.8; the Standard 5.0.0 §0c A3): text boxes inside content,
+/// second buttons and dial keys (True black `#303135`, Dark `#2D394D`, Light `#E9EDF2`), as the glue sets it.
+///
+/// ```
+/// use plenty_ui::theme::field_on;
+/// assert_eq!(field_on(0x000000, true), 0x303135);
+/// assert_eq!(field_on(0xF4F6F9, false), 0xE9EDF2);
+/// ```
+pub fn field_on(page: u32, dark: bool) -> u32 {
+    if dark {
+        if page & 0xFFFFFF == 0 {
+            0x303135
+        } else {
+            0x2D394D
+        }
+    } else {
+        0xE9EDF2
+    }
+}
+
+/// The faint line between rows in a card (Plenty Core 0.34.8; Declan's feedback 20, the Standard 5.0.0 §0c B11), as
+/// 0xAARRGGBB: white at 5% on the dark themes, navy (Light's text) at 5% on Light.
+///
+/// ```
+/// assert_eq!(plenty_ui::theme::line_on(true), 0x0DFF_FFFF);
+/// assert_eq!(plenty_ui::theme::line_on(false), 0x0D13_233F);
+/// ```
+pub fn line_on(dark: bool) -> u32 {
+    let base = if dark { WHITE } else { LIGHT_TEXT };
+    (0x0D << 24) | base
+}
+
 /// The accent as text (values, links, outlined buttons, section words) on both the page and its cards: lightened or
 /// darkened until it reads at 4.5:1 on each (7:1 with high contrast), Standard 3.1.0 §5.3 (Plenty Core 0.11.0).
 /// Filled buttons keep the accent itself.
@@ -538,6 +590,21 @@ mod tests {
         let t = Theme::for_app(&Choices::default(), true, 0x8A5A14, 0x1E6B47);
         assert!(contrast(t.text_accent, t.page) >= 4.5);
         assert_eq!(t.accent, 0x1E6B47, "the filled buttons keep the accent");
+    }
+
+    #[test]
+    fn a_second_buttons_words_read_on_the_field() {
+        // the tonal Cancel's words (Plenty Core 0.34.8): the text accent made readable on the field colour too
+        for accent in [FAMILY_ACCENT, 0x17A35B, 0xFFD166, 0x0B6E4F, 0xE3B341] {
+            for (page, dark) in [(BLACK_C, true), (DARK_PAGE, true), (LIGHT_PAGE, false)] {
+                let card = card_on(page, dark);
+                let field = field_on(page, dark);
+                let t = readable_text_accent(accent, page, card, false);
+                let on_field = readable_text_accent(t, field, field, false);
+                assert!(contrast(on_field, field) >= 4.5, "{accent:06x} on field {field:06x}");
+                assert_ne!(raised_on(page, dark), field);
+            }
+        }
     }
 
     #[test]

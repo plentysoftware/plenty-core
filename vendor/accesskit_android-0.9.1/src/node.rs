@@ -396,8 +396,13 @@ impl NodeWrapper<'_> {
 
         // Plenty Software (Plenty Core 0.34.7): a piece's drawn size ("plenty-text:<needed>:<given>:<align>", in the
         // screen's pixels) as its view id, for the screens walk's layout rules (Android's bounds alone didn't show
-        // words running past their button)
-        if let Some(id) = self.0.author_id().filter(|id| id.starts_with("plenty-text:")) {
+        // words running past their button). Plenty Core 0.34.8: also the words' sizes for the lone-word check
+        // ("plenty-wrap:<needed>:<given>": the width on one line and the width given)
+        if let Some(id) = self
+            .0
+            .author_id()
+            .filter(|id| id.starts_with("plenty-text:") || id.starts_with("plenty-wrap:"))
+        {
             let id = env.new_string(id).unwrap();
             env.call_method(
                 node_info,

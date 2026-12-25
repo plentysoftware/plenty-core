@@ -49,8 +49,11 @@ jobs:
       # the sample's Settings is the family's longest
       # five shards (six for the long variants) since Plenty Core 0.34.1: the walk now opens a page again when it closed
       # under it, and three shards ran past their two hours (Screens 50842574201)
-      shards: 5
-      long-shards: 6
+      # Plenty Core 0.34.8: six and eight (0.34.7's round 6 had four shards at 93 to 98 minutes of their 120, and
+      # 0.34.8 adds the new-look pages and the look check), so every shard stays well under 90 minutes; the limit is
+      # unchanged
+      shards: 6
+      long-shards: 8
       # sideways is long too since Plenty Core 0.34.7 (its shards ran 92 to 116 minutes at five, against 120)
       long-variants: '["large-text", "small-phone+large-text", "sideways"]'
       # the self-test walked the whole of Settings as one shard (118 minutes on 17 Dec 2026; past 180 on 21 Dec, once

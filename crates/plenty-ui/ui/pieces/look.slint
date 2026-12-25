@@ -1,0 +1,345 @@
+// Edition 5's new pieces (Plenty Core 0.34.8, "the new look"; the Standard 5.0.0 §0c, the Core guide 1.8.0 §12 and the
+// approved redesign's pages 14, 15, 17 and 18): the history list, the timeline and its bubbles, the sheet and the
+// progress card. Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not
+// this file). Every app uses these and never draws its own.
+import { ScrollView } from "std-widgets.slint";
+import { PlentyTheme } from "theme.slint";
+import { IconButton, Button, RowLine } from "basics.slint";
+import { Backdrop } from "feedback.slint";
+
+// One row of a history list (a call): `kind` 0 incoming, 1 outgoing, 2 missed (its icon and title in red), 3 blocked
+// (quiet); its title ("Missed call"), when (from plenty_ui::format: "3:32 pm"), the note on it ("" for none), how long
+// ("2 h 18 min", "" for none) and what a screen reader hears for it ("" reads the words as they are).
+export struct HistoryItem { kind: int, title: string, time: string, note: string, duration: string, spoken: string }
+
+// One day of a history list: its heading ("Today", "Monday 21 December") and its rows.
+export struct HistoryDay { label: string, rows: [HistoryItem] }
+
+// The direction icon on its round tile (36px): in the accent on the field colour, red on a red tint when missed,
+// quiet when blocked.
+component HistoryDirection inherits Rectangle {
+    in property <int> kind;
+    width: 36px;
+    height: 36px;
+    border-radius: 18px;
+    background: root.kind == 2 ? PlentyTheme.danger.with-alpha(0.16) : PlentyTheme.field;
+    accessible-role: none;
+    Image {
+        source: root.kind == 0 ? @image-url("../icons/incoming-call.svg") : root.kind == 1 ? @image-url("../icons/outgoing-call.svg") : root.kind == 2 ? @image-url("../icons/missed-call.svg") : @image-url("../icons/block.svg");
+        colorize: root.kind == 2 ? PlentyTheme.danger : root.kind == 3 ? PlentyTheme.quiet : PlentyTheme.text-accent;
+        width: 20px;
+        height: 20px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        accessible-role: none;
+    }
+}
+
+// One call in a history list or a timeline (the redesign's page 14, `.hrow`): the direction icon, the title and when
+// under it, the note with its icon, and how long at the end. Spoken as one button; tapped() on a tap (add or change
+// the note, or open the call).
+export component HistoryRow inherits Rectangle {
+    in property <HistoryItem> item;
+    callback tapped();
+    min-height: max(64px, 4rem, lay.min-height);
+    background: ta.pressed ? #80808020 : transparent;
+    accessible-role: button;
+    accessible-label: root.item.spoken != "" ? root.item.spoken : root.item.title + ", " + root.item.time + (root.item.duration != "" ? ", " + root.item.duration : "") + (root.item.note != "" ? ". " + root.item.note : "");
+    accessible-action-default => { root.tapped(); }
+    lay := HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 14px;
+        VerticalLayout {
+            alignment: center;
+            HistoryDirection { kind: root.item.kind; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Text { text: root.item.title; color: root.item.kind == 2 ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.107rem; font-weight: root.item.kind == 2 ? 600 : 500; wrap: word-wrap; overflow: elide; accessible-role: none; }
+            Text { text: root.item.time; color: PlentyTheme.quiet; font-size: 0.964rem; wrap: word-wrap; overflow: elide; accessible-role: none; }
+            if root.item.note != "": HorizontalLayout {
+                spacing: 6px;
+                VerticalLayout {
+                    alignment: center;
+                    Image { source: @image-url("../icons/note.svg"); colorize: PlentyTheme.quiet; width: 16px; height: 16px; accessible-role: none; }
+                }
+                Text { text: root.item.note; color: PlentyTheme.quiet; font-size: 0.964rem; horizontal-stretch: 1; wrap: word-wrap; overflow: elide; accessible-role: none; }
+            }
+        }
+        if root.item.duration != "": Text { text: root.item.duration; color: PlentyTheme.quiet; font-size: 0.964rem; vertical-alignment: center; horizontal-alignment: right; accessible-role: none; }
+    }
+    ta := TouchArea { clicked => { root.tapped(); } }
+}
+
+// The history list (the redesign's page 14, `.hist`; the look audit's rows 10 to 13): calls grouped by day, each day's
+// heading in small quiet words above a card of its rows with the faint line between them. Not a scroller: put it in
+// the page's. tapped(day, row) on a tap.
+export component HistoryList inherits VerticalLayout {
+    in property <[HistoryDay]> days;
+    callback tapped(int, int);
+    spacing: PlentyTheme.gap-small;
+    for d[di] in root.days: VerticalLayout {
+        spacing: PlentyTheme.gap-small;
+        if d.label != "": HorizontalLayout {
+            padding-left: 4px;
+            padding-right: 4px;
+            padding-top: di > 0 ? 8px : 0px;
+            Text { text: d.label; color: PlentyTheme.quiet; font-size: 0.964rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+        }
+        Rectangle {
+            background: PlentyTheme.card;
+            border-radius: PlentyTheme.card-corner;
+            clip: true;
+            VerticalLayout {
+                for r[ri] in d.rows: VerticalLayout {
+                    if ri > 0: RowLine { }
+                    HistoryRow { item: r; tapped => { root.tapped(di, ri); } }
+                }
+            }
+        }
+    }
+}
+
+// A day's heading in a timeline (`.day`): a small pill in the middle, quiet words on the card colour.
+export component DayPill inherits HorizontalLayout {
+    in property <string> label;
+    alignment: center;
+    padding-top: 8px;
+    padding-bottom: 4px;
+    Rectangle {
+        background: PlentyTheme.card;
+        border-radius: self.height / 2;
+        accessible-role: AccessibleRole.text;
+        accessible-label: root.label;
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            Text { text: root.label; color: PlentyTheme.quiet; font-size: 0.893rem; font-weight: 700; accessible-role: none; }
+        }
+    }
+}
+
+// One message bubble (the redesign's pages 14 and 56, `.bubble`; the look audit's row 41): at most 75% of the width,
+// theirs on the left on a tint of their colour (`ink`, the theme's mix, never a fixed white), mine on the right in the
+// accent (or a soft tint of it with `soft`), 22px corners with the tail corner 8px. `tag` is a small label above the
+// words (Voicemail, Starred, Reminder, Scheduled, Auto-reply; "" for none); `scheduled` outlines it instead of filling
+// it; `time` sits under the words ("3:20 pm · Delivered"). Spoken as one line: `spoken`, or the tag, words and time.
+export component Bubble inherits Rectangle {
+    in property <string> text;
+    in property <string> time;
+    in property <bool> mine;
+    in property <bool> soft;
+    in property <color> ink: #8FB8FF;
+    in property <string> tag;
+    in property <bool> scheduled;
+    in property <string> spoken;
+    callback tapped();
+    callback held();
+    property <length> most: max(0px, root.width * 0.75);
+    property <length> wide: min(root.most, max(words.preferred-width, tagw.preferred-width, timew.preferred-width) + 28px);
+    property <bool> filled-mine: root.mine && !root.soft && !root.scheduled;
+    property <bool> was-held;
+    property <color> words-colour: root.filled-mine ? PlentyTheme.on-accent : PlentyTheme.text;
+    height: card.height;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.spoken != "" ? root.spoken : (root.tag != "" ? root.tag + ". " : "") + root.text + (root.time != "" ? ". " + root.time : "");
+    card := Rectangle {
+        x: root.mine ? root.width - root.wide : 0px;
+        y: 0px;
+        width: root.wide;
+        height: lay.preferred-height;
+        background: root.scheduled ? transparent : root.mine ? (root.soft ? PlentyTheme.card.mix(PlentyTheme.accent, 0.7) : PlentyTheme.accent) : PlentyTheme.card.mix(root.ink, 0.78);
+        border-width: root.scheduled ? 1.5px : 0px;
+        border-color: PlentyTheme.text-accent;
+        border-top-left-radius: PlentyTheme.bubble-corner;
+        border-top-right-radius: PlentyTheme.bubble-corner;
+        border-bottom-left-radius: root.mine ? PlentyTheme.bubble-corner : 8px;
+        border-bottom-right-radius: root.mine ? 8px : PlentyTheme.bubble-corner;
+        accessible-role: none;
+        lay := VerticalLayout {
+            padding-left: 14px;
+            padding-right: 14px;
+            padding-top: 10px;
+            padding-bottom: 8px;
+            spacing: 3px;
+            tagw := Text { visible: root.tag != ""; height: root.tag != "" ? self.preferred-height : 0px; text: root.tag; color: root.words-colour; opacity: 0.8; font-size: 0.821rem; font-weight: 700; accessible-role: none; }
+            words := Text { text: root.text; color: root.words-colour; font-size: 1.107rem; wrap: word-wrap; accessible-role: none; }
+            timew := Text { visible: root.time != ""; height: root.time != "" ? self.preferred-height : 0px; text: root.time; color: root.words-colour; opacity: 0.72; font-size: 0.821rem; horizontal-alignment: right; accessible-role: none; }
+        }
+        // a hold is held() (select, react), and the tap that ends it doesn't also tap
+        bta := TouchArea {
+            clicked => {
+                if (!root.was-held) { root.tapped(); }
+                root.was-held = false;
+            }
+        }
+        Timer {
+            interval: 550ms;
+            running: bta.pressed && !root.was-held;
+            triggered => { root.was-held = true; root.held(); }
+        }
+    }
+}
+
+// One thing in a timeline: `kind` 0 a day's heading (`text` is its label), 1 their message, 2 mine, 3 a call (`call`).
+// `ink` is their colour; `tag`, `scheduled` and `time` as a Bubble's; `spoken` as each piece's.
+export struct TimelineItem { kind: int, text: string, time: string, ink: color, tag: string, scheduled: bool, soft: bool, call: HistoryItem, spoken: string }
+
+// A timeline (the redesign's page 14, "Everything with"; the look audit's rows 20 and 21): one day heading per day,
+// texts as bubbles and calls as history rows on their own card, 6px apart. Not a scroller (an app loads a page at a
+// time into its own list). tapped(i) and held(i) on a bubble or a call.
+export component TimelineList inherits VerticalLayout {
+    in property <[TimelineItem]> items;
+    callback tapped(int);
+    callback held(int);
+    spacing: 6px;
+    for it[i] in root.items: VerticalLayout {
+        if it.kind == 0: DayPill { label: it.text; }
+        if it.kind == 1 || it.kind == 2: Bubble {
+            text: it.text;
+            time: it.time;
+            mine: it.kind == 2;
+            soft: it.soft;
+            ink: it.ink;
+            tag: it.tag;
+            scheduled: it.scheduled;
+            spoken: it.spoken;
+            tapped => { root.tapped(i); }
+            held => { root.held(i); }
+        }
+        if it.kind == 3: Rectangle {
+            background: PlentyTheme.card;
+            border-radius: PlentyTheme.row-corner;
+            HistoryRow { item: it.call; tapped => { root.tapped(i); } }
+        }
+    }
+}
+
+// The sheet (Plenty Core 0.34.8; the redesign's pages 15 and 17, `.sheet`; the Standard 5.0.0 §0c and §6.6): the
+// quick panel redrawn, from the bottom over the blurred page, 32px top corners and a grab line, at most two thirds of
+// the screen high (what's inside scrolls), its title with ✕, an optional line under it, then the children, and one
+// full-width main button at the foot where the thumb is ("Send to 1 person"; "" for none). It closes on ✕, a tap
+// outside or a pull down on its top (closed()); Back is the app's (its depth), as for a dialog. For a longer pick with
+// one main action ("Send to", Remind me, Add to Calendar, any emoji); the share menu stays the centred menu.
+export component Sheet inherits Rectangle {
+    in property <string> title;
+    in property <string> line;
+    in property <string> main-label;
+    in property <bool> main-enabled: true;
+    in property <string> close-label: "Close";
+    callback main();
+    callback closed();
+    property <length> bottom: max(PlentyTheme.inset-bottom, PlentyTheme.keyboard);
+    property <length> most: max(0px, (root.height - PlentyTheme.inset-top) * 2 / 3);
+    Backdrop {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        tapped => { root.closed(); }
+    }
+    card := Rectangle {
+        x: 0px;
+        width: root.width;
+        height: min(box.preferred-height, root.most + root.bottom);
+        y: root.height - self.height;
+        background: PlentyTheme.raised;
+        border-top-left-radius: PlentyTheme.sheet-corner;
+        border-top-right-radius: PlentyTheme.sheet-corner;
+        drop-shadow-blur: 32px;
+        drop-shadow-offset-y: -6px;
+        drop-shadow-color: #00000055;
+        // a tap on the sheet itself isn't a tap outside
+        TouchArea { }
+        box := VerticalLayout {
+            padding-left: 20px;
+            padding-right: 20px;
+            padding-top: 12px;
+            padding-bottom: 20px + root.bottom;
+            spacing: 12px;
+            // the grab line and the title (a pull down on them closes it: the handler over them, below)
+            head := VerticalLayout {
+                spacing: 8px;
+                HorizontalLayout {
+                    alignment: center;
+                    Rectangle { width: 40px; height: 5px; border-radius: 3px; background: PlentyTheme.quiet.with-alpha(0.5); accessible-role: none; }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text { text: root.title; color: PlentyTheme.text; font-size: 1.429rem; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                    IconButton { icon: @image-url("../icons/close.svg"); label: root.close-label; tint: PlentyTheme.text; clicked => { root.closed(); } }
+                }
+            }
+            if root.line != "": Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            ScrollView {
+                vertical-stretch: 1;
+                accessible-role: groupbox;
+                accessible-id: "plenty-clip";
+                min-height: 0px;
+                preferred-height: inner.preferred-height;
+                inner := VerticalLayout {
+                    spacing: 8px;
+                    @children
+                }
+            }
+            if root.main-label != "": Button { label: root.main-label; main: true; enabled: root.main-enabled; clicked => { root.main(); } }
+        }
+        // a pull down on the grab line or the title closes it (not over the ✕, which keeps its own taps)
+        SwipeGestureHandler {
+            x: 0px;
+            y: 0px;
+            width: max(0px, card.width - 76px);
+            height: 12px + head.height;
+            handle-swipe-down: true;
+            swiped => { root.closed(); }
+        }
+    }
+}
+
+// The progress card for a bulk action (Plenty Core 0.34.8; the redesign's page 18, `.progress`; Declan: "looks
+// great"): what's happening ("Deleting 1,240 of 2,500…"), its bar, a quiet line under it on each side ("1,240 of
+// 2,500", "About 20 s left"), and Stop ("" for none). `fraction` is 0 to 1; the bar says it to a screen reader.
+export component ProgressCard inherits Rectangle {
+    in property <string> title;
+    in property <float> fraction;
+    in property <string> left-line;
+    in property <string> right-line;
+    in property <string> stop-label;
+    callback stop();
+    background: PlentyTheme.card;
+    border-radius: PlentyTheme.card-corner;
+    min-height: lay.min-height;
+    lay := VerticalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 18px;
+        padding-bottom: 18px;
+        spacing: 10px;
+        Text { text: root.title; color: PlentyTheme.text; font-size: 1.143rem; font-weight: 600; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: polite; }
+        Rectangle {
+            height: 8px;
+            border-radius: 4px;
+            background: PlentyTheme.quiet.with-alpha(0.25);
+            accessible-role: AccessibleRole.progress-indicator;
+            accessible-label: root.title;
+            accessible-value: round(clamp(root.fraction, 0, 1) * 100) + "%";
+            Rectangle { x: 0px; width: parent.width * clamp(root.fraction, 0, 1); height: parent.height; border-radius: 4px; background: PlentyTheme.accent; }
+        }
+        if root.left-line != "" || root.right-line != "": HorizontalLayout {
+            spacing: 12px;
+            Text { text: root.left-line; color: PlentyTheme.quiet; font-size: 0.929rem; horizontal-stretch: 1; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            Text { text: root.right-line; color: PlentyTheme.quiet; font-size: 0.929rem; horizontal-alignment: right; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+        }
+        if root.stop-label != "": HorizontalLayout {
+            alignment: end;
+            Button { label: root.stop-label; clicked => { root.stop(); } }
+        }
+    }
+}

@@ -61,6 +61,23 @@ macro_rules! slint_glue {
             g.set_accent(plenty_colour(t.accent));
             g.set_on_accent(plenty_colour(t.on_accent));
             g.set_text_accent(plenty_colour(t.text_accent));
+            // Edition 5's surfaces and the faint row line (Plenty Core 0.34.8; the Standard 5.0.0 §0c A3, B11)
+            let field = $crate::theme::field_on(t.page, t.dark);
+            g.set_raised(plenty_colour($crate::theme::raised_on(t.page, t.dark)));
+            g.set_field(plenty_colour(field));
+            g.set_field_accent(plenty_colour($crate::theme::readable_text_accent(
+                t.text_accent,
+                field,
+                field,
+                c.high_contrast,
+            )));
+            let line = $crate::theme::line_on(t.dark);
+            g.set_line(slint::Color::from_argb_u8(
+                (line >> 24) as u8,
+                (line >> 16) as u8,
+                (line >> 8) as u8,
+                line as u8,
+            ));
             g.set_danger(plenty_colour(if t.dark { 0xFF6B6B } else { 0xD93A3A }));
             g.set_over(plenty_colour($crate::chart::over_colour(t.dark)));
             g.set_money_in(plenty_colour($crate::chart::money_in_colour(t.dark)));

@@ -36,6 +36,13 @@ pub fn wire(w: &SampleWindow) {
 
 fn tapped(weak: &Weak<SampleWindow>, id: &str) {
     match id {
+        // the dial pad's backspace (Plenty Core 0.34.8): the last digit off
+        "dial-back" => {
+            let Some(w) = weak.upgrade() else { return };
+            let mut number = w.get_lk_number().to_string();
+            number.pop();
+            w.set_lk_number(number.into());
+        }
         // the screens check's busy step: the loading bar must be in the top bar within 300 ms, and gone after
         "wait" => {
             say(weak, "Waiting 3 seconds…");

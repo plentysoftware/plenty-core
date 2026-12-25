@@ -7,9 +7,12 @@
 //!   bottom right.
 //! - **Plenty Core 0.34.1: every menu is the one centred menu** (the Standard 4.7.0 §6.6; Declan, 21 Dec: "there's
 //!   no corner or anchored menus … keep kind of the same menu regardless of where you click"): the top bar's ⋮, a
-//!   row's own ⋮ and a hold on a row open centred too, with the backdrop and Cancel. A menu is only as wide as its
-//!   longest choice ([`width_for`]), never wider than [`width`]. `open_anchored` and [`Screen::anchored`] are kept so
-//!   apps still compile; the piece no longer draws at the anchor.
+//!   row's own ⋮ and a hold on a row open centred too, with the backdrop and Cancel. `open_anchored` and
+//!   [`Screen::anchored`] are kept so apps still compile; the piece no longer draws at the anchor.
+//! - **Plenty Core 0.34.8: every menu and dialog is one width** (Declan's feedback 1 and 15, the Standard 5.0.0 §0c
+//!   B8; it was as wide as its longest choice, look-book answer 12, now reversed): [`width`], the screen less 24 each
+//!   side (312 on a 360 phone), at most 400, centred, never edge to edge. `roomy` (the share menu, feedback 3) gives
+//!   72-high rows with a faint line between them.
 //! - A pick-one list (sort, filter, a setting's value, the quick chooser) shows the family's choice circle on every
 //!   row, filled on the current one; rows may have an icon before the name (the quick chooser).
 //! - A tap outside cancels it; Back does too.
@@ -21,15 +24,16 @@
 //!
 //! ```
 //! use plenty_ui::menu::{width, Screen};
-//! assert_eq!(width(411.0), 360.0);
+//! assert_eq!(width(411.0), 363.0);
 //! assert_eq!(width(360.0), 312.0);
+//! assert_eq!(width(900.0), 400.0);
 //! let s = Screen { width: 360.0, height: 760.0, top: 24.0, bottom: 48.0 };
 //! let r = s.centred(200.0);
 //! assert_eq!(r.x + r.width / 2.0, 180.0);
 //! ```
 
-/// The widest a menu gets.
-pub const MOST_WIDE: f32 = 360.0;
+/// The widest a menu or dialog gets (400 since Plenty Core 0.34.8; it was 360).
+pub const MOST_WIDE: f32 = 400.0;
 /// What a menu leaves at the sides together (24 each side).
 pub const SIDES: f32 = 48.0;
 /// The most of the screen's height a menu takes before its rows scroll.
@@ -39,20 +43,21 @@ pub const FROM_ANCHOR: f32 = 20.0;
 /// The least a menu keeps from the screen's edges.
 pub const EDGE: f32 = 8.0;
 
-/// A menu's width on a screen this wide: `min(screen − 48, 360)`, never below 0.
+/// Every menu's and dialog's width on a screen this wide: `min(screen − 48, 400)`, never below 0.
 pub fn width(screen_width: f32) -> f32 {
     (screen_width - SIDES).clamp(0.0, MOST_WIDE)
 }
 
-/// A menu's width for rows whose widest wants `wanted` (its longest choice with its padding, or the Cancel row):
-/// only as wide as that, and never wider than [`width`] (Plenty Core 0.34.1; Declan's look-book answer 12).
+/// A menu's width for rows whose widest wants `wanted`: since Plenty Core 0.34.8 always [`width`], whatever its rows
+/// want (one width for every menu and dialog: Declan's feedback 1 and 15; 0.34.1 to 0.34.7 made it only as wide as
+/// its longest choice). Kept so apps still compile.
 ///
 /// ```
-/// assert_eq!(plenty_ui::menu::width_for(360.0, 150.0), 150.0);
+/// assert_eq!(plenty_ui::menu::width_for(360.0, 150.0), 312.0);
 /// assert_eq!(plenty_ui::menu::width_for(360.0, 900.0), 312.0);
 /// ```
-pub fn width_for(screen_width: f32, wanted: f32) -> f32 {
-    wanted.clamp(0.0, width(screen_width))
+pub fn width_for(screen_width: f32, _wanted: f32) -> f32 {
+    width(screen_width)
 }
 
 /// The screen a menu opens on, in logical pixels: its size, the status bar's height (`top`) and what's hidden at the
@@ -181,12 +186,32 @@ macro_rules! menu_glue {
                     then(usize::try_from(i).ok());
                 }
             });
+            // no word alone on a row's last line (Plenty Core 0.34.8, the Standard 5.0.0 §0c B12)
+            use $crate::words::no_lone_word;
+            let items: Vec<MenuItem> = items
+                .into_iter()
+                .map(|mut i| {
+                    i.title = no_lone_word(&i.title).into();
+                    i.line = no_lone_word(&i.line).into();
+                    i
+                })
+                .collect();
+            let groups: Vec<GroupedItem> = groups
+                .into_iter()
+                .map(|mut i| {
+                    i.title = no_lone_word(&i.title).into();
+                    i.line = no_lone_word(&i.line).into();
+                    i
+                })
+                .collect();
             g.set_place(place);
-            g.set_title(title.into());
+            g.set_title(no_lone_word(title).into());
             g.set_items(slint::ModelRc::new(slint::VecModel::from(items)));
             g.set_groups(slint::ModelRc::new(slint::VecModel::from(groups)));
             g.set_icons(slint::ModelRc::new(slint::VecModel::from(icons)));
             g.set_pick(pick);
+            // every menu but the share menu has the normal rows (share_menu_glue! makes its own roomy)
+            g.set_roomy(false);
             g.set_anchor_x(at.0);
             g.set_anchor_y(at.1);
             g.set_cancel_label($crate::words::word("cancel").into());
@@ -338,7 +363,7 @@ mod tests {
     };
 
     #[test]
-    fn a_menu_is_never_wider_than_360_nor_the_screen_less_48() {
+    fn a_menu_is_never_wider_than_400_nor_the_screen_less_48() {
         for w in [
             0.0, 20.0, 48.0, 200.0, 320.0, 360.0, 393.0, 411.0, 600.0, 1280.0,
         ] {
@@ -348,12 +373,14 @@ mod tests {
             assert!(m >= 0.0);
         }
         assert_eq!(width(360.0), 312.0, "the Pixel 3a, upright");
-        assert_eq!(width(800.0), 360.0);
+        assert_eq!(width(411.0), 363.0, "a bigger phone: proportional");
+        assert_eq!(width(800.0), 400.0, "capped, so it never sprawls");
     }
 
     #[test]
-    fn a_menu_is_only_as_wide_as_its_longest_choice() {
-        assert_eq!(width_for(360.0, 113.0), 113.0, "four short words");
+    fn every_menu_is_one_width_whatever_its_choices() {
+        // Declan's feedback 1 and 15 (Plenty Core 0.34.8): four short words and a long choice, the same width
+        assert_eq!(width_for(360.0, 113.0), 312.0, "four short words");
         assert_eq!(
             width_for(360.0, 2000.0),
             312.0,

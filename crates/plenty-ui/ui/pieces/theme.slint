@@ -4,6 +4,16 @@
 export global PlentyTheme {
     in-out property <color> page: #000000;
     in-out property <color> card: #1C1C1E;
+    // Edition 5's two surface steps (Plenty Core 0.34.8; the Standard 5.0.0 §0c A3, set from Rust by apply_theme):
+    // raised, for dialogs, menus and sheets (True black #26272A, Dark #232E40, Light #FFFFFF with a shadow); field,
+    // for text boxes inside content, second buttons and dial keys (#303135, #2D394D, #E9EDF2); field-accent, the
+    // accent's words on a field at 4.5:1 (a second button's words)
+    in-out property <color> raised: #26272A;
+    in-out property <color> field: #303135;
+    in-out property <color> field-accent: #2FBF71;
+    // the faint line between rows in a card (Plenty Core 0.34.8; Declan's feedback 20, the Standard 5.0.0 §0c B11):
+    // white at 5% on the dark themes, navy at 5% on Light
+    in-out property <color> line: #FFFFFF0D;
     in-out property <color> text: #F2F5F9;
     in-out property <color> quiet: #A8B0BD;
     in-out property <color> bar: #0F1F3A;
@@ -50,8 +60,29 @@ export global PlentyTheme {
     in-out property <length> inset-bottom: 0px;
     // how much of the screen's bottom the on-screen keyboard covers (0 when it's hidden), from PlentyWindow
     in-out property <length> keyboard: 0px;
-    out property <length> bar-corner: 24px * corner;
-    out property <length> card-corner: 20px * corner;
+    // Edition 5's corners (Plenty Core 0.34.8; the Standard 5.0.0 §0c A2): cards 24, top and bottom bars 28, dialogs
+    // and menus 28, sheets 32, the short message with Undo 20, rows inside a card 20, bubbles 22, fields 16 (each
+    // times the person's Corners choice; the round + stays round)
+    out property <length> bar-corner: 28px * corner;
+    out property <length> card-corner: 24px * corner;
+    out property <length> popup-corner: 28px * corner;
+    out property <length> sheet-corner: 32px * corner;
+    out property <length> message-corner: 20px * corner;
+    out property <length> row-corner: 20px * corner;
+    out property <length> bubble-corner: 22px * corner;
+    out property <length> field-corner: 16px * corner;
+    // the accent's soft tint behind an icon tile (IconTile) and a chosen row: 16% of the accent over the card
+    out property <color> accent-tint: card.mix(accent, 0.84);
+    // Edition 5's controls (Plenty Core 0.34.8; the Standard 5.0.0 §0c A4): the search bar 52 high, the bottom tab's
+    // pill 64 by 32, the switch 52 by 32
+    out property <length> search-height: 52px;
+    out property <length> tab-pill-width: 64px;
+    out property <length> tab-pill-height: 32px;
+    // every pop-up menu and dialog is one width (Plenty Core 0.34.8; Declan's feedback 1 and 15, the Standard 5.0.0
+    // §0c B8): the screen less 24px each side (312px on a 360px phone), at most 400px. Menu and Dialog work it out
+    // from the room they're given with this cap (plenty_ui::menu::width, tested there)
+    out property <length> popup-most: 400px;
+    out property <length> popup-sides: 24px;
     out property <length> gap: 12px * space;
     // the spacing scale (Plenty Core 0.34.0, plan 2.3): every gap in Core and the apps is one of these, never a
     // number typed by hand (the small gap is 8, Declan's look-book answer 6, Plenty Core 0.34.1; it was 6). gap-small
@@ -113,13 +144,27 @@ export global PlentyAskHost {
     in-out property <string> tick-label;
     in-out property <bool> ticked;
     in-out property <bool> back-is-main;
+    // a third choice between the main one and the other (Plenty Core 0.34.8: the screenshot notice's Allow screenshot
+    // once), "" for none, and an icon in a round tile above the title (the notice's screenshot icon)
+    in-out property <string> middle-label;
+    in-out property <bool> chose-middle;
+    in-out property <image> icon;
+    in-out property <bool> has-icon;
     callback done(bool, string);
     public function close-with(yes: bool) {
         if (yes && self.password && self.text.is-empty) {
             return;
         }
         self.open = false;
+        self.chose-middle = false;
         self.done(yes, self.text);
+        self.text = "";
+    }
+    // the middle choice: done(false, …) with chose-middle set, which the Rust side reads
+    public function close-middle() {
+        self.open = false;
+        self.chose-middle = true;
+        self.done(false, self.text);
         self.text = "";
     }
 }
@@ -133,6 +178,12 @@ export global PlentyQrHost {
     in-out property <string> code-label;
     in-out property <string> line;
     in-out property <string> done-label: "Done";
+    // the logo in the code's middle (Plenty Core 0.34.8; Declan's feedback 4, the Standard 5.0.0 §0c C15): always the
+    // logo of the app it's shared from, set by that app (plenty_ui::share_menu_glue!'s set_qr_logo), never another
+    // app's; none until it's set. logo-label is what a screen reader hears for it ("Contacts logo")
+    in-out property <image> logo;
+    in-out property <bool> has-logo;
+    in-out property <string> logo-label;
 }
 
 // Choose what to export or import (Plenty Core 0.34.6; Declan, 24 Dec 2026), drawn by PlentyWindow over every screen
@@ -229,6 +280,9 @@ export global PlentyMenuHost {
     // a pick-one list: every row shows the choice circle, filled on the ticked one (sort, filter, a setting's value,
     // the quick chooser); a menu of actions shows none
     in-out property <bool> pick;
+    // the roomier menu (Plenty Core 0.34.8; Declan's feedback 3): 72px rows with a faint line between them, for the
+    // share menu's three choices
+    in-out property <bool> roomy;
     in-out property <length> anchor-x;
     in-out property <length> anchor-y;
     in-out property <string> cancel-label: "Cancel";
