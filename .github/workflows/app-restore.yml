@@ -1,6 +1,6 @@
 name: App restore
 # The fresh-install restore check, shared by every synced app (Plenty Core 0.34.7, from Plenty Talk 0.24.6's
-# restore.yml; the Carry to every app list, rows 27 and 30; Standard 4.9.1 §6.7b points 5 and 7). Each app's
+# restore.yml; the Carry to every app list, rows 27 and 30; Standard 5.0.0 §6.7b points 5 and 7). Each app's
 # restore.yml (templates/app/.github/workflows/restore.yml) calls this, pinned to the same Plenty Core commit as its
 # plenty-core submodule.
 #
