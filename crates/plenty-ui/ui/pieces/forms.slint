@@ -668,8 +668,9 @@ export component DatePicker inherits Dialog {
     callback stepped(int, int);
     // the three parts made smaller together when they'd be wider than the dialog (Plenty Core 0.34.7: at large text
     // "15 December 2026" ran off a small phone's dialog): 15.5rem of parts, the dialog's 24px sides, its 20px padding
-    // and the gaps
-    property <float> fit: clamp((root.width - 48px - 40px - 8px) / 15.5rem, 0.5, 1);
+    // and the gaps (no clamp: Slint's Rust for clamp over a rem division mixed f64 and f32)
+    property <length> room: root.width - 48px - 40px - 8px;
+    property <float> fit: root.room >= 15.5rem ? 1 : root.room <= 7.75rem ? 0.5 : root.room / 15.5rem;
     HorizontalLayout {
         alignment: center;
         spacing: 4px;
