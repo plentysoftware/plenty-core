@@ -59,6 +59,9 @@ an app's sync, data or words changes.
   (`PlentyActivity`, `plenty_shell::screen::away`, set up by `Phone::kept`) and `lock_glue!` locks the app when it
   comes back after longer than Lock again after (`lock::came_back`). The sample's Lock again after 2 seconds row and a
   Screens step check it.
+- **Lock again after shows what's kept:** a new "After 30 seconds" choice (App lock's default, which showed as
+  Straight away through a nearest match); the page shows the stored value exactly (`settings::lock_after_choices`),
+  and a test checks every default is one of its page's choices.
 - **App lock's words are plain:** "App lock is on. You'll need your PIN or pattern to open the app.", "Draw your
   pattern", "Touch the fingerprint sensor", "Too many wrong tries" and the rest.
 - **Going online says where a synced app goes:** `settings::Reach` (`privacy_reaching`): "Goes online only to your

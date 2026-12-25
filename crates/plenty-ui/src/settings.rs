@@ -1200,6 +1200,18 @@ pub fn privacy(lock_on: bool, lock_after_ms: i64, hide_screens: bool, online: &[
     privacy_reaching(lock_on, lock_after_ms, hide_screens, online, Reach::Never)
 }
 
+/// Lock again after's choices, in ms with their words: straight away, 30 seconds (App lock's default), 1, 5 and 30
+/// minutes.
+pub fn lock_after_choices() -> Vec<(i64, String)> {
+    vec![
+        (0, w("plenty_lock_straight_away")),
+        (30_000, w("plenty_core_priv_30_sec")),
+        (60_000, w("plenty_lock_1_min")),
+        (300_000, w("plenty_lock_5_min")),
+        (1_800_000, w("plenty_lock_30_min")),
+    ]
+}
+
 /// Where an app with no websites or services of its own still goes (Plenty Core 0.34.8; Connect's phone check): a
 /// synced app talks to its household's Plenty Connect server once joined, so "This app doesn't go online" is only for
 /// an app that never syncs.
@@ -1257,23 +1269,20 @@ pub fn privacy_reaching(
         icon: None,
     }];
     if lock_on {
-        let options: Vec<i64> = vec![0, 60_000, 300_000, 1_800_000];
-        let nearest = options
-            .iter()
-            .copied()
-            .min_by_key(|o| (o - lock_after_ms).abs())
-            .unwrap_or(0);
+        // the stored value exactly, never a nearest match (Plenty Core 0.34.8: the 30-second default showed as
+        // Straight away); a value from elsewhere (a Kotlin app's) is shown as itself, as one more choice
+        let mut options = lock_after_choices();
+        if !options.iter().any(|(v, _)| *v == lock_after_ms) {
+            let secs = u64::try_from(lock_after_ms.max(0) / 1_000).unwrap_or(0);
+            options.push((lock_after_ms, crate::format::duration(secs)));
+            options.sort_by_key(|(v, _)| *v);
+        }
         rows.push(choice(
             "plenty_lock_after",
             "plenty_lock_after_info",
             "unlock_timeout_duration_ms",
-            vec![
-                (Value::Int(0), w("plenty_lock_straight_away")),
-                (Value::Int(60_000), w("plenty_lock_1_min")),
-                (Value::Int(300_000), w("plenty_lock_5_min")),
-                (Value::Int(1_800_000), w("plenty_lock_30_min")),
-            ],
-            Value::Int(nearest),
+            options.into_iter().map(|(v, t)| (Value::Int(v), t)).collect(),
+            Value::Int(lock_after_ms),
         ));
     }
     rows.push(toggle(
@@ -3001,6 +3010,32 @@ mod tests {
             about(&app(), "GPL-3.0", &["Slint"]),
             your_data(vec![]),
         ]
+    }
+
+    #[test]
+    fn every_default_is_one_of_its_choices() {
+        // App lock's default Lock again after is on its page, and the page shows it as it is
+        let after = crate::lock::Lock::default().after_ms;
+        assert!(lock_after_choices().iter().any(|(v, _)| *v == after), "{after} ms");
+        // the clipboard's default (Privacy and security's Clear the clipboard) is one of its choices too
+        let clear = crate::shared::Shared::default().clipboard_clear_ms;
+        assert!([0, 30_000, 60_000, 120_000, 300_000].contains(&clear), "{clear} ms");
+        let shown = |page: &Page| {
+            page.sections[0]
+                .rows
+                .iter()
+                .find(|r| matches!(r, Row::Choice { .. }))
+                .and_then(|r| r.shown().map(str::to_string))
+        };
+        assert_eq!(
+            shown(&privacy(true, after, false, &[])).as_deref(),
+            Some("After 30 seconds")
+        );
+        // a stored value that isn't a choice is shown as itself, never the nearest
+        assert_eq!(
+            shown(&privacy(true, 50_000, false, &[])).as_deref(),
+            Some("50 s")
+        );
     }
 
     #[test]
