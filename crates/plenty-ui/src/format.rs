@@ -100,12 +100,14 @@ pub fn plural(n: u64, one: &str, many: &str) -> String {
 /// assert!(!looks_raw("2 h 18 min · 29 August · 2,500 contacts · 0400 222 333 · 1990"));
 /// ```
 pub fn looks_raw(text: &str) -> bool {
-    let words: Vec<&str> = text.split(|c: char| c.is_whitespace() || c == '·').collect();
+    let words: Vec<&str> = text
+        .split(|c: char| c.is_whitespace() || c == '·')
+        .collect();
     for (i, w) in words.iter().enumerate() {
         let w = w.trim_matches(|c: char| matches!(c, ',' | '.' | ';' | ':' | '(' | ')'));
         let digits = w.chars().take_while(char::is_ascii_digit).count();
         let rest = w.get(digits..).unwrap_or("");
-        // seconds glued on, or a lone number followed by "sec"
+        // seconds glued on, or a number followed by "sec" ("4 minutes 5 seconds" is in words, and fine)
         if digits > 0 && matches!(rest, "s" | "sec" | "secs" | "ms") {
             return true;
         }
@@ -113,8 +115,7 @@ pub fn looks_raw(text: &str) -> bool {
             && rest.is_empty()
             && words
                 .get(i + 1)
-                .is_some_and(|n| matches!(*n, "sec" | "secs" | "seconds"))
-            && w.len() > 2
+                .is_some_and(|n| matches!(*n, "sec" | "secs"))
         {
             return true;
         }
@@ -191,6 +192,7 @@ mod tests {
         }
         for fine in [
             "4 min 5 s",
+            "4 minutes 5 seconds",
             "25 December",
             "3:32 pm",
             "12,500 deleted",

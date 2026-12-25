@@ -601,7 +601,10 @@ mod tests {
                 let field = field_on(page, dark);
                 let t = readable_text_accent(accent, page, card, false);
                 let on_field = readable_text_accent(t, field, field, false);
-                assert!(contrast(on_field, field) >= 4.5, "{accent:06x} on field {field:06x}");
+                assert!(
+                    contrast(on_field, field) >= 4.5,
+                    "{accent:06x} on field {field:06x}"
+                );
                 assert_ne!(raised_on(page, dark), field);
             }
         }
