@@ -105,6 +105,74 @@ pub fn fill(name: &str, args: &[&str]) -> String {
     out
 }
 
+/// The longest last two words (in letters, the space between them included) that [`no_lone_word`] keeps together:
+/// longer than that, joining them could make a short line wider than a narrow phone at the largest text. 20 since
+/// Plenty Core 0.34.8's Screens round: at 16 "Keep screenshots blocked" left "blocked" alone on a small phone at
+/// large text, where "screenshots blocked" still fits one line.
+pub const MOST_KEPT: usize = 20;
+
+/// No single word alone on a line (Plenty Core 0.34.8; Declan's feedback 23, the Standard 5.0.0 §0c B12): the space
+/// before the last word becomes a no-break space, so a title, button or line that wraps carries at least two words
+/// onto its last line ("Bring in from / another app", never "Bring in from another / app"). Only for words of three
+/// or more whose last two are short ([`MOST_KEPT`]); one or two words, and text over several lines, are left as they
+/// are. A screen reader reads it as before. Core's dialogs, menus and notices use it; an app uses it for its own
+/// titles, buttons and short lines set from Rust (Screens' lone-word check, `tools/layout_rules.py`, finds the rest).
+///
+/// ```
+/// use plenty_ui::words::no_lone_word;
+/// assert_eq!(no_lone_word("Bring in from another app"), "Bring in from another\u{a0}app");
+/// assert_eq!(no_lone_word("Turn screenshots on"), "Turn screenshots\u{a0}on");
+/// assert_eq!(no_lone_word("Cancel"), "Cancel");
+/// assert_eq!(no_lone_word("Keep blocked"), "Keep blocked", "two words stay free to wrap");
+/// ```
+pub fn no_lone_word(text: &str) -> String {
+    let trimmed = text.trim_end();
+    if trimmed.contains('\n') || trimmed.matches(' ').count() < 2 {
+        return text.to_string();
+    }
+    let Some((head, last)) = trimmed.rsplit_once(' ') else {
+        return text.to_string();
+    };
+    let before = head.rsplit_once(' ').map_or(head, |(_, w)| w);
+    if before.chars().count() + 1 + last.chars().count() > MOST_KEPT {
+        return text.to_string();
+    }
+    let rest = text.get(trimmed.len()..).unwrap_or("");
+    format!("{head}\u{a0}{last}{rest}")
+}
+
+#[cfg(test)]
+mod lone_words {
+    use super::*;
+
+    #[test]
+    fn the_last_two_words_stay_together() {
+        assert_eq!(
+            no_lone_word("Allow screenshot once"),
+            "Allow screenshot\u{a0}once"
+        );
+        assert_eq!(
+            no_lone_word("This screenshot was blocked by default for your privacy."),
+            "This screenshot was blocked by default for your\u{a0}privacy."
+        );
+        // the screenshot notice's button: "screenshots blocked" (19) stays together
+        assert_eq!(
+            no_lone_word("Keep screenshots blocked"),
+            "Keep screenshots\u{a0}blocked"
+        );
+        // a longer last pair would make a line wider than a narrow phone at the largest text
+        assert_eq!(
+            no_lone_word("Delete 1234567890123456789 things?"),
+            "Delete 1234567890123456789 things?"
+        );
+        // already kept, or over several lines: left alone
+        assert_eq!(no_lone_word("a b\u{a0}c"), "a b\u{a0}c");
+        assert_eq!(no_lone_word("one two\nthree four"), "one two\nthree four");
+        assert_eq!(no_lone_word(""), "");
+        assert_eq!(no_lone_word("Share Mia's card "), "Share Mia's\u{a0}card ");
+    }
+}
+
 #[cfg(test)]
 mod device_words {
     use super::*;

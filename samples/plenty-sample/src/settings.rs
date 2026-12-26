@@ -314,6 +314,16 @@ impl State {
                             danger: false,
                             icon: None,
                         },
+                        // a second screenshot while the notice is open (Plenty Core 0.34.8): the first notice must
+                        // be answered Keep screenshots blocked, never Turn screenshots on
+                        settings::Row::Action {
+                            title: "The screenshot notice, twice".into(),
+                            info: None,
+                            id: "sample_screenshot_twice",
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
                         settings::Row::Action {
                             title: "Mode picker".into(),
                             info: None,
@@ -440,6 +450,16 @@ impl State {
                             title: "Core 0.34.0 pieces".into(),
                             info: None,
                             id: "sample_034",
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
+                        // Plenty Core 0.34.8's new look: its own row, so the walk's shards share it apart from the
+                        // 0.34.0 pieces (already the longest)
+                        Row::Action {
+                            title: "Core 0.34.8 pieces".into(),
+                            info: None,
+                            id: "sample_0348",
                             value: None,
                             danger: false,
                             icon: None,

@@ -51,6 +51,11 @@ the Plenty icon set (STATUS, Open questions).
 | `code-scan.svg` | Scanning a code: Plenty Code Scanner's Scan tab and tile, Camera's Scan | Plenty Code Scanner handover §12.1 item 9 (branch `codes-core`): scanner corners with the scan line |
 | `mail.svg` | Email (a contact card's `ContactActions`, beside Call, Text and Share) | An envelope: a rounded 18 × 14 box at 3,5 with its flap meeting at 12,13.5 (Plenty Core 0.34.7; Declan, 25 Dec 2026: Email had the send arrow) |
 | `bolt.svg`, `my-location.svg` | Charging (a chip's bolt, `ChipsWithMore`), Go to my location (the shared map) | Plenty Refuel (handover §5.1, §5.2), branch `refuel-core`; Find uses the map's too |
+| `incoming-call.svg`, `outgoing-call.svg`, `missed-call.svg` | A call's direction in `HistoryList` and a timeline's call row (missed in red, blocked with `block`) | Plenty Core 0.34.8: the redesign's call history (page 14), arrows in the line style |
+| `screenshot.svg`, `qr-code.svg` | The screenshot notice's icon; Share with a QR code in the share menu | Plenty Core 0.34.8: Declan's feedback 2 and 3 (the redesign's pages 16 and 17) |
+| `eye`, `eye-off`, `eye-log`, `wifi`, `mobile-data`, `charging`, `undo`, `restore`, `upload`, `reset`, `copy-to`, `device` | Show and hide a password, the activity log, sync over Wi-Fi or mobile data, only while charging, undo, restore, back up, reset, copy to, a device | Plenty Core 0.34.8: the redesign's 31 new icons (the look audit, row 44), in the same line style |
+| `child`, `sos`, `warning`, `consent`, `family`, `gift`, `calendar-time`, `hourglass`, `map`, `email`, `apps`, `guide` | Child accounts, emergency, a warning card, consent, the family, birthdays, a reminder's time, time left, a place, email, every app, the guide | Plenty Core 0.34.8, the same set; `guide` moved up 1 px to fit its box |
+| `text-size`, `motion`, `touch`, `simple`, `sparkle`, `tile`, `shortcut` | Accessibility's text size, motion, touch and Simple mode; what's new; Quick Settings tiles; home screen shortcuts | Plenty Core 0.34.8, the same set and the 8 more; `sparkle` moved 1 px left into the middle |
 
 ## Plenty Core 0.34.0: every icon fits its box
 

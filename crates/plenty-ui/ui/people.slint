@@ -572,9 +572,11 @@ export struct HeaderShortcut { icon: image, label: string }
 // The header card at the top of a detail page (Plenty Core 0.34.1; the Standard 4.7.0 §0b point 3 and §5.10;
 // Declan's look-book answer 16): everything centred on a card (corner 20, 16px inside); the picture 72px (the person's
 // photo, or their initial on their colour; or a thing's icon on the app colour with has-icon); the name (20px bold),
-// then the main detail (15px, quiet); then at most three 48px round shortcuts, each with a 24px icon and a 13px word
-// under it, the first filled in the accent and the others in the card colour with the round keys' thin edge (for a
-// call: Call, Text, Contact; for a contact: Call, Text, Email). shortcut(i) on a tap. Rarer and destructive actions go
+// then the main detail (15px, quiet); then at most four 48px round shortcuts (Plenty Core 0.34.8, the Standard 5.0.0
+// §0b point 3 and §6.7b point 15; three before), each with a 24px icon and a 13px word under it, the first (the likely
+// job) filled in the accent and the others on the field colour (for a call: Call, Text, Contact, Share; for a
+// contact: Call, Text, Email, Share). Corner 24 since 0.34.8. `danger-line` (a scam number's "Reported as a scam")
+// shows in red under the detail; "" for none. shortcut(i) on a tap. Rarer and destructive actions go
 // in the page's ⋮, never here. Not a scroller: the first thing in the page's list, so it scrolls away with it.
 // icon-own-colours (Plenty Core 0.34.3, for Plenty Connect's app pages): the icon is an app's own icon, drawn 72px
 // in its own colours, never tinted and with no tile behind it.
@@ -590,9 +592,10 @@ export component HeaderCard inherits Rectangle {
     in property <string> name;
     in property <string> detail;
     in property <[HeaderShortcut]> shortcuts;
+    in property <string> danger-line;
     callback shortcut(int);
     background: PlentyTheme.card;
-    border-radius: 20px * PlentyTheme.corner;
+    border-radius: PlentyTheme.card-corner;
     min-height: lay.min-height;
     lay := VerticalLayout {
         padding: 16px;
@@ -614,16 +617,18 @@ export component HeaderCard inherits Rectangle {
         VerticalLayout {
             spacing: 2px;
             accessible-role: AccessibleRole.text;
-            accessible-label: root.detail == "" ? root.name : root.name + ". " + root.detail;
+            accessible-label: (root.detail == "" ? root.name : root.name + ". " + root.detail) + (root.danger-line != "" ? ". " + root.danger-line : "");
             Text { text: root.name; color: PlentyTheme.text; font-size: 1.429rem; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }
             if root.detail != "": Text { text: root.detail; color: PlentyTheme.quiet; font-size: 1.071rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }
+            if root.danger-line != "": Text { text: root.danger-line; color: PlentyTheme.danger; font-size: 1.071rem; font-weight: 600; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }
         }
         if root.shortcuts.length > 0: HorizontalLayout {
             alignment: center;
-            spacing: PlentyTheme.gap-large;
+            // four fit a 312px card at 20px apart; 16px when there are four
+            spacing: root.shortcuts.length > 3 ? 16px : PlentyTheme.gap-large;
             for k[i] in root.shortcuts: VerticalLayout {
-                // three at most (the Standard): the rest belong in the page's ⋮
-                if i < 3: VerticalLayout {
+                // four at most (the Standard 5.0.0): the rest belong in the page's ⋮
+                if i < 4: VerticalLayout {
                     spacing: 4px;
                     accessible-role: button;
                     accessible-label: k.label;
@@ -634,11 +639,9 @@ export component HeaderCard inherits Rectangle {
                             width: 48px;
                             height: 48px;
                             border-radius: self.width / 2;
-                            background: i == 0 ? (sta.pressed ? PlentyTheme.accent.darker(0.2) : PlentyTheme.accent) : (sta.pressed ? PlentyTheme.card.mix(PlentyTheme.text, 0.8) : PlentyTheme.card);
-                            border-width: i == 0 ? 0px : 1px;
-                            border-color: PlentyTheme.text.with-alpha(0.15);
+                            background: i == 0 ? (sta.pressed ? PlentyTheme.accent.darker(0.2) : PlentyTheme.accent) : (sta.pressed ? PlentyTheme.field.mix(PlentyTheme.text, 0.8) : PlentyTheme.field);
                             accessible-role: none;
-                            Image { source: k.icon; colorize: i == 0 ? PlentyTheme.on-accent : PlentyTheme.text; width: PlentyTheme.icon; height: PlentyTheme.icon; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+                            Image { source: k.icon; colorize: i == 0 ? PlentyTheme.on-accent : PlentyTheme.field-accent; width: PlentyTheme.icon; height: PlentyTheme.icon; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
                             sta := TouchArea { clicked => { root.shortcut(i); } }
                         }
                     }
@@ -653,9 +656,10 @@ export component HeaderCard inherits Rectangle {
 // and its letters small under it. Hold calls held(digit) (1 voicemail, 0 for +, 2 to 9 speed dial: the app decides),
 // and the tap that ends a hold doesn't also press.
 export component DialKey inherits Rectangle {
-    // the one size of every round key (the dial keys, the in-call keys, Silence and Reply): 64px at every text size, so
-    // everything fits on a small phone (Plenty Core 0.34.1; Talk's approved in-call keypad, part 2)
-    property <length> key-size: 64px;
+    // the key's size at every text size: 64px as every round key (the in-call keys, Silence and Reply; Plenty Core
+    // 0.34.1), 72px on the dial pad (Plenty Core 0.34.8; the Standard 5.0.0 §0c A7, decision D5: DialKeys and DialPad
+    // give it). On the field colour with no edge since 0.34.8 (the redesign's page 14, `.key`)
+    in property <length> key-size: 64px;
     in property <string> digit;
     in property <string> letters;
     in property <string> spoken;
@@ -665,20 +669,15 @@ export component DialKey inherits Rectangle {
     width: root.key-size;
     height: root.key-size;
     border-radius: self.width / 2;
-    background: ta.pressed ? PlentyTheme.card.mix(PlentyTheme.text, 0.8) : PlentyTheme.card;
-    border-width: 1px;
-    border-color: PlentyTheme.text.with-alpha(0.1);
-    drop-shadow-blur: ta.pressed ? 2px : 6px;
-    drop-shadow-offset-y: ta.pressed ? 1px : 2px;
-    drop-shadow-color: PlentyTheme.shadow;
+    background: ta.pressed ? PlentyTheme.field.mix(PlentyTheme.text, 0.8) : PlentyTheme.field;
     accessible-role: button;
     accessible-label: root.spoken != "" ? root.spoken : root.digit;
     accessible-action-default => { root.pressed(root.digit); }
     accessible-action-expand => { root.held(root.digit); }
     VerticalLayout {
         alignment: center;
-        Text { text: root.digit; color: PlentyTheme.text; font-size: 1.857rem; horizontal-alignment: center; accessible-role: none; }
-        Text { text: root.letters; color: PlentyTheme.quiet; font-size: 0.714rem; horizontal-alignment: center; accessible-role: none; }
+        Text { text: root.digit; color: PlentyTheme.text; font-size: 2rem; font-weight: 500; horizontal-alignment: center; accessible-role: none; }
+        Text { text: root.letters; color: PlentyTheme.quiet; font-size: 0.714rem; font-weight: 600; letter-spacing: 1.4px; horizontal-alignment: center; accessible-role: none; }
     }
     ta := TouchArea {
         clicked => {
@@ -693,19 +692,135 @@ export component DialKey inherits Rectangle {
     }
 }
 
-// The phone's dialpad: 4 x 3 round keys of one size, each centred in its third of the width, with their letters
-// (hold 1 for voicemail, hold 0 for +, hold 2 to 9 for speed dial: the app decides). `voicemail-spoken` names 1's
-// hold for screen readers.
+// The phone's dialpad: 4 x 3 round keys of one size with their letters (hold 1 for voicemail, hold 0 for +, hold 2 to
+// 9 for speed dial: the app decides). `voicemail-spoken` names 1's hold for screen readers. Since Plenty Core 0.34.8
+// (the Standard 5.0.0 §0c A7; decision D5) a compact pad in the middle: 72px keys 26px apart and 14px between rows
+// (3 x 72 + 2 x 26 = 268px, under the 300px limit), the same on a call and sideways; `key-size` 64px on a call.
 export component DialKeys inherits VerticalLayout {
     in property <string> voicemail-spoken;
+    in property <length> key-size: 72px;
     callback pressed(string);
     callback held(string);
-    spacing: PlentyTheme.gap;
+    spacing: 14px;
     for row in [["1", "", "2", "ABC", "3", "DEF"], ["4", "GHI", "5", "JKL", "6", "MNO"], ["7", "PQRS", "8", "TUV", "9", "WXYZ"], ["*", "", "0", "+", "#", ""]]: HorizontalLayout {
-        alignment: space-around;
-        DialKey { digit: row[0]; letters: row[1]; spoken: row[0] == "1" ? root.voicemail-spoken : ""; pressed(d) => { root.pressed(d); } held(d) => { root.held(d); } }
-        DialKey { digit: row[2]; letters: row[3]; pressed(d) => { root.pressed(d); } held(d) => { root.held(d); } }
-        DialKey { digit: row[4]; letters: row[5]; pressed(d) => { root.pressed(d); } held(d) => { root.held(d); } }
+        alignment: center;
+        spacing: 26px;
+        DialKey { key-size: root.key-size; digit: row[0]; letters: row[1]; spoken: row[0] == "1" ? root.voicemail-spoken : ""; pressed(d) => { root.pressed(d); } held(d) => { root.held(d); } }
+        DialKey { key-size: root.key-size; digit: row[2]; letters: row[3]; pressed(d) => { root.pressed(d); } held(d) => { root.held(d); } }
+        DialKey { key-size: root.key-size; digit: row[4]; letters: row[5]; pressed(d) => { root.pressed(d); } held(d) => { root.held(d); } }
+    }
+}
+
+// A person matching what's typed on the dial pad (T9): their picture, name and number, and what a screen reader hears.
+export struct DialMatch { name: string, number: string, initial: string, colour: color, ink: color, photo: image, has-photo: bool, spoken: string }
+
+// The dial pad page's pieces (Plenty Core 0.34.8; the redesign's pages 14 and 73, `.dialfield`, `.keypad`; the look
+// audit's rows 31 to 35): the people matching what's typed (T9) as rows above, then the number field just above the
+// keys (the number large in the middle, or the hint in quiet words; backspace at its end, held to clear), the compact
+// keys, and Call at the foot in thumb reach. The app keeps `number` and answers every callback: pressed(digit),
+// held(digit), backspace(), cleared() (backspace held), call(), match-chosen(i). On a call (`in-call`) there's no
+// Call and no matches, and the keys are 64px.
+export component DialPad inherits VerticalLayout {
+    in property <string> number;
+    in property <string> hint: "Enter a number";
+    in property <[DialMatch]> matches;
+    in property <string> call-label: "Call";
+    in property <string> backspace-label: "Delete";
+    in property <string> voicemail-spoken;
+    in property <bool> in-call;
+    callback pressed(string);
+    callback held(string);
+    callback backspace();
+    callback cleared();
+    callback call();
+    callback match-chosen(int);
+    property <bool> bs-held;
+    spacing: PlentyTheme.gap;
+    alignment: end;
+    if !root.in-call: VerticalLayout {
+        for m[i] in root.matches: Rectangle {
+            min-height: max(56px, mlay.min-height);
+            background: mta.pressed ? #80808020 : transparent;
+            accessible-role: button;
+            accessible-label: m.spoken != "" ? m.spoken : m.name + ", " + m.number;
+            accessible-action-default => { root.match-chosen(i); }
+            mlay := HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 6px;
+                padding-bottom: 6px;
+                spacing: 14px;
+                VerticalLayout {
+                    alignment: center;
+                    Person { photo: m.photo; has-photo: m.has-photo; initial: m.initial; colour: m.colour; ink: m.ink; size: 40px; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Text { text: m.name; color: PlentyTheme.text; font-size: 1.143rem; font-weight: 500; wrap: word-wrap; overflow: elide; accessible-role: none; }
+                    Text { text: m.number; color: PlentyTheme.quiet; font-size: 0.964rem; wrap: word-wrap; overflow: elide; accessible-role: none; }
+                }
+            }
+            mta := TouchArea { clicked => { root.match-chosen(i); } }
+        }
+    }
+    // the number field: the number in the middle (48px kept on the left to balance backspace on the right)
+    HorizontalLayout {
+        padding-left: 56px;
+        padding-right: 8px;
+        min-height: 72px;
+        spacing: 8px;
+        Text {
+            text: root.number == "" ? root.hint : root.number;
+            color: root.number == "" ? PlentyTheme.quiet : PlentyTheme.text;
+            font-size: root.number == "" ? 1.429rem : 2.286rem;
+            font-weight: root.number == "" ? 400 : 500;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+            accessible-role: AccessibleRole.text;
+            accessible-label: root.number == "" ? root.hint : root.number;
+        }
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 48px;
+                height: 48px;
+                border-radius: 24px;
+                opacity: root.number == "" ? 0 : 1;
+                background: bta.pressed ? #80808030 : transparent;
+                accessible-role: button;
+                accessible-label: root.backspace-label;
+                accessible-enabled: root.number != "";
+                accessible-action-default => { if (root.number != "") { root.backspace(); } }
+                Image { source: @image-url("icons/backspace.svg"); colorize: PlentyTheme.quiet; width: 24px; height: 24px; x: 12px; y: 12px; accessible-role: none; }
+                bta := TouchArea {
+                    enabled: root.number != "";
+                    clicked => {
+                        if (!root.bs-held) { root.backspace(); }
+                        root.bs-held = false;
+                    }
+                }
+                Timer {
+                    interval: 550ms;
+                    running: bta.pressed && !root.bs-held;
+                    triggered => { root.bs-held = true; root.cleared(); }
+                }
+            }
+        }
+    }
+    DialKeys {
+        key-size: root.in-call ? 64px : 72px;
+        voicemail-spoken: root.voicemail-spoken;
+        pressed(d) => { root.pressed(d); }
+        held(d) => { root.held(d); }
+    }
+    if !root.in-call: HorizontalLayout {
+        alignment: center;
+        padding-top: PlentyTheme.gap-small;
+        padding-bottom: PlentyTheme.gap;
+        RoundCallButton { icon: @image-url("icons/call.svg"); label: root.call-label; kind: "answer"; size: 64px; clicked => { root.call(); } }
     }
 }
 
@@ -802,7 +917,7 @@ export component CallScreen inherits Rectangle {
             if root.pad: VerticalLayout {
                 spacing: PlentyTheme.gap;
                 Text { text: root.pad-typed; color: PlentyTheme.text; font-size: 1.571rem; horizontal-alignment: center; min-height: 2.2rem; overflow: elide; accessible-role: text; accessible-label: root.pad-typed; }
-                DialKeys { pressed(d) => { root.pad-key(d); } }
+                DialKeys { key-size: 64px; pressed(d) => { root.pad-key(d); } }
             }
             Rectangle {
                 height: 72px + PlentyTheme.gap-small + 2.4rem;

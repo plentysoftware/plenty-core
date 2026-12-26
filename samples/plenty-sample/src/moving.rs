@@ -68,7 +68,7 @@ pub fn send(w: &SampleWindow) {
         let buf = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&px, wd, ht);
         w.set_qr(Image::from_rgba8(buf));
     }
-    w.set_qr_title(word("plenty_move_nearby").into());
+    w.set_qr_title(plenty_ui::words::no_lone_word(word("plenty_move_nearby")).into());
     w.set_qr_label(word("plenty_move_nearby_qr").into());
     w.set_qr_hint(fill("plenty_move_nearby_hint", &["Plenty sample"]).into());
     w.set_dialog(6);

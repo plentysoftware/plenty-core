@@ -258,7 +258,7 @@ export component SettingsList inherits VerticalLayout {
                             if fx.info-open: Text { text: r.info; color: PlentyTheme.text; font-size: 1.0rem; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-label: r.info; accessible-live-region: polite; }
                         }
                         Text { text: r.value; color: PlentyTheme.quiet; font-size: 1.143rem; vertical-alignment: center; horizontal-alignment: right; wrap: word-wrap; max-width: 12rem; accessible-role: none; }
-                        if r.info != "": IconButton { icon: @image-url("../icons/info.svg"); label: r.info; tint: PlentyTheme.quiet; accessible-role: none; clicked => { fx.info-open = !fx.info-open; } }
+                        if r.info != "": IconButton { icon: @image-url("../icons/info.svg"); label: r.info; tint: PlentyTheme.info; accessible-role: none; clicked => { fx.info-open = !fx.info-open; } }
                     }
                 }
                 if r.kind == 4: Rectangle {

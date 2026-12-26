@@ -94,6 +94,97 @@ public final class PlentyScreen {
         });
     }
 
+    /** Where the last Allow screenshot once got to: 0 not yet, 1 saved, -1 not taken (plenty_shell::files). */
+    private static volatile int snapped;
+
+    /**
+     * Allow screenshot once (Plenty Core 0.34.8; Declan's feedback 2): lets this one picture of the screen through
+     * Hide from screenshots and saves it with the phone's screenshots (Pictures/Screenshots; the app's own Pictures
+     * folder before Android 10, which needs no permission), then blocks screenshots again. Nothing is taken while a
+     * screen is held out of them (PlentyShield). The notice has closed by then: the picture waits a moment for it.
+     */
+    public static void snapOnce(final Activity a, final String name) {
+        snapped = 0;
+        a.runOnUiThread(() -> {
+            if (shielded) {
+                snapped = -1;
+                return;
+            }
+            final android.view.Window w = a.getWindow();
+            w.clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+            h.postDelayed(() -> {
+                android.view.View v = w.getDecorView();
+                if (v.getWidth() <= 0 || v.getHeight() <= 0) {
+                    snapped = -1;
+                    apply(a);
+                    return;
+                }
+                final android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(v.getWidth(), v.getHeight(),
+                        android.graphics.Bitmap.Config.ARGB_8888);
+                try {
+                    android.view.PixelCopy.request(w, b, result -> {
+                        apply(a);
+                        if (result == android.view.PixelCopy.SUCCESS) {
+                            new Thread(() -> save(a, b, name)).start();
+                        } else {
+                            snapped = -1;
+                            android.util.Log.w("PlentyScreen", "Allowed screenshot once: not taken (" + result + ")");
+                        }
+                    }, h);
+                } catch (RuntimeException e) {
+                    snapped = -1;
+                    apply(a);
+                }
+            }, 450);
+        });
+    }
+
+    /** Where the last {@link #snapOnce} got to: 0 not yet, 1 saved, -1 not taken. */
+    public static int snapState() {
+        return snapped;
+    }
+
+    private static void save(Activity a, android.graphics.Bitmap b, String name) {
+        String file = (name == null || name.isEmpty() ? "Screenshot" : name) + "_" + System.currentTimeMillis() + ".png";
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                android.content.ContentResolver r = a.getContentResolver();
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, file);
+                v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/png");
+                v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
+                        android.os.Environment.DIRECTORY_PICTURES + "/Screenshots");
+                v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+                android.net.Uri u = r.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                if (u == null) throw new java.io.IOException("no room for it");
+                try (java.io.OutputStream o = r.openOutputStream(u)) {
+                    if (o == null || !b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o)) {
+                        throw new java.io.IOException("not written");
+                    }
+                }
+                v.clear();
+                v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+                r.update(u, v, null, null);
+            } else {
+                java.io.File dir = a.getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);
+                if (dir == null) throw new java.io.IOException("no pictures folder");
+                try (java.io.OutputStream o = new java.io.FileOutputStream(new java.io.File(dir, file))) {
+                    if (!b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o)) {
+                        throw new java.io.IOException("not written");
+                    }
+                }
+            }
+            snapped = 1;
+            android.util.Log.i("PlentyScreen", "Allowed screenshot once: saved " + file);
+        } catch (java.io.IOException | RuntimeException e) {
+            snapped = -1;
+            android.util.Log.w("PlentyScreen", "Allowed screenshot once: not saved");
+        } finally {
+            b.recycle();
+        }
+    }
+
     /** Hides the status and navigation bars (a swipe shows them for a moment), or shows them again (screen::bars). */
     @SuppressWarnings("deprecation")
     public static void bars(final Activity a, final boolean hidden) {

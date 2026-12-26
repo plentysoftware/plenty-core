@@ -301,6 +301,41 @@ mod dark {
             .unwrap_or(true)
     }
 
+    /// The shell's count of the app going to the background and back (`PlentyAway`, any activity the manifest names).
+    const AWAY: &str = "org.plentysoftware.shell.PlentyAway";
+
+    /// Starts counting the app's comings and goings (`Phone::kept` does this once per process).
+    pub fn count_away(phone: &Phone) {
+        let _ = phone.with(
+            "the app's comings and goings couldn't be counted",
+            |env, c| {
+                let cls = class(env, c, AWAY)?;
+                env.call_static_method(
+                    &cls,
+                    "register",
+                    "(Landroid/content/Context;)V",
+                    &[JValue::Object(c)],
+                )?;
+                Ok(())
+            },
+        );
+    }
+
+    /// How many times the app has come back from the background, and when it last left (ms since 1970, 0 never):
+    /// App lock's Lock again after (Plenty Core 0.34.8), registered with plenty_ui::lock by `Phone::kept`, so every
+    /// app's lock follows Android's Stop and Start without its own android_main doing anything.
+    pub fn away() -> Option<(u64, i64)> {
+        let phone = crate::phone::kept_phone()?;
+        phone
+            .with("the app's comings and goings couldn't be read", |env, c| {
+                let cls = class(env, c, AWAY)?;
+                let back = env.call_static_method(&cls, "comebacks", "()J", &[])?.j()?;
+                let left = env.call_static_method(&cls, "stoppedAt", "()J", &[])?.j()?;
+                Ok((u64::try_from(back).unwrap_or(0), left))
+            })
+            .ok()
+    }
+
     /// When the phone's dark mode came on while the screen was open (ms since 1970), if it did.
     pub fn dark_since(phone: &Phone) -> Option<i64> {
         phone
@@ -314,4 +349,4 @@ mod dark {
 }
 
 #[cfg(target_os = "android")]
-pub use dark::{dark_since, phone_dark};
+pub use dark::{away, count_away, dark_since, phone_dark};

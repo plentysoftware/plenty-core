@@ -125,7 +125,7 @@ export component AnswersCard inherits VerticalLayout {
             accessible-label: r.label + ": " + r.value;
             accessible-description: root.copy-hint;
             accessible-action-default => { root.copied(i); }
-            if i > 0: Rectangle { y: 0; x: 16px; width: parent.width - 32px; height: 1px; background: PlentyTheme.quiet.with-alpha(0.25); }
+            if i > 0: Rectangle { y: 0; x: 16px; width: parent.width - 32px; height: 1px; background: PlentyTheme.line; }
             HorizontalLayout {
                 padding-left: 16px;
                 padding-right: 16px;

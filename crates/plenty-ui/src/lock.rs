@@ -163,6 +163,54 @@ pub enum Purpose {
     TurnOff,
 }
 
+/// Where App lock hears the screen's comings and goings: how many times it has come back from the background, and
+/// when it last left (ms since 1970). The shell sets it (`plenty_shell::phone::Phone::kept`, Plenty Core 0.34.8), so
+/// Lock again after follows Android's Stop and Start in every app; off the phone it's never set.
+static AWAY: std::sync::OnceLock<AwaySource> = std::sync::OnceLock::new();
+
+/// What the shell gives App lock: comebacks so far, and when the screen last left.
+pub type AwaySource = fn() -> Option<(u64, i64)>;
+
+/// Sets where App lock hears the screen come and go (the shell does this; once is enough, later calls do nothing).
+pub fn set_away_source(read: AwaySource) {
+    let _ = AWAY.set(read);
+}
+
+/// How many times the screen has come back, and when it last left, if the shell has said.
+pub fn away_now() -> Option<(u64, i64)> {
+    AWAY.get().and_then(|read| read())
+}
+
+/// Whether the app locks now because its screen came back (Plenty Core 0.34.8): `seen` is the count of comebacks
+/// already handled (`None` the first time, which only notes it, as a cold start locks by itself), `starts` the count
+/// now, `left` when the screen last went away. True once per comeback, when App lock is on, the lock screen isn't up
+/// already and the app was away longer than Lock again after.
+///
+/// ```
+/// use plenty_ui::lock::{came_back, Lock};
+/// let lock = Lock { on: true, after_ms: 60_000, ..Lock::default() };
+/// let mut seen = None;
+/// assert!(!came_back(&lock, &mut seen, 0, 0, 1_000, false), "the first look only notes the count");
+/// assert!(came_back(&lock, &mut seen, 1, 1_000, 200_000, false), "away 199 s, Lock again after 1 minute");
+/// assert!(!came_back(&lock, &mut seen, 1, 1_000, 200_500, false), "once per comeback");
+/// ```
+pub fn came_back(
+    lock: &Lock,
+    seen: &mut Option<u64>,
+    starts: u64,
+    left: i64,
+    now: i64,
+    showing: bool,
+) -> bool {
+    let first = seen.is_none();
+    let new = seen.is_some_and(|s| starts > s);
+    *seen = Some(starts);
+    if first || !new || showing || !lock.on {
+        return false;
+    }
+    now - left > lock.after_ms
+}
+
 /// A PIN pad or pattern on screen.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Asking {
@@ -353,6 +401,26 @@ pub fn pattern_add(dots: &mut Vec<u8>, d: u8) {
 #[allow(clippy::unwrap_used, clippy::panic)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_comeback_locks_after_the_wait() {
+        let mut lock = Lock {
+            on: true,
+            after_ms: 5 * 60_000,
+            ..Lock::default()
+        };
+        let mut seen = None;
+        assert!(!came_back(&lock, &mut seen, 3, 0, 10_000, false));
+        // back after 2 minutes: still open
+        assert!(!came_back(&lock, &mut seen, 4, 10_000, 130_000, false));
+        // back after 6 minutes: locked, once
+        assert!(came_back(&lock, &mut seen, 5, 130_000, 490_000, false));
+        assert!(!came_back(&lock, &mut seen, 5, 130_000, 491_000, false));
+        // the lock screen already up, or App lock off: nothing
+        assert!(!came_back(&lock, &mut seen, 6, 0, 900_000, true));
+        lock.on = false;
+        assert!(!came_back(&lock, &mut seen, 7, 0, 990_000, false));
+    }
 
     #[test]
     fn the_pattern_grid() {

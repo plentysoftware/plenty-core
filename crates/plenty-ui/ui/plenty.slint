@@ -8,7 +8,7 @@
 export { PlentyTheme, TilePalette, PlentyBusy, MenuItem, GroupedItem, MenuPlace, PlentyBackdrop, PlentyMenuHost, PlentyAskHost, PlentyChooseHost, PlentyChooseKind, PlentyChooseRow, PlentyDrag, PlentyQrHost } from "pieces/theme.slint";
 export { PlentyWindow } from "pieces/window.slint";
 export { ChooseScreen } from "pieces/choose.slint";
-export { IconButton, Card, Row, Switch, SwitchRow, Button, MainAction, Chip, SectionTitle, Spinner, Icon, DragArea, PlentyScroll, ChoiceCircle, CountBadge, RowLine } from "pieces/basics.slint";
+export { IconButton, Card, Row, Switch, SwitchRow, Button, MainAction, Chip, SectionTitle, Spinner, Icon, DragArea, PlentyScroll, ChoiceCircle, CountBadge, RowLine, IconTile } from "pieces/basics.slint";
 export { SearchBar, Tab, BottomBar, TopBar, BarKind, TopAction, SelectBar, BarAction, PeriodSwitcher, FormatRow, FindBar, MoreChip, ChipsWithMore } from "pieces/bars.slint";
 export { SharePlace, SharePerson, ShareSheet, Menu, PlentyMenu, PickerChip, PickerTile, PickerLine, ModePicker, GroupedMenu, QuickRowData, QuickPanel, ChipsMenu } from "pieces/menus.slint";
 export { LockScreen, Dialog, Choice, ChoiceDialog, Message, EmptyScreen, NeedRow, NeedsYou, BigChoices, ActionAndMessage, ScreenshotBlocked, WarningCard, ProgressBar, ActionCard, ProgressRow, LoadingBar, Backdrop, PullToRefresh } from "pieces/feedback.slint";
@@ -20,5 +20,8 @@ export { ZoomPicture, WordBox, Timeline, MapTile, MapPicker, ReceiptTileData, Re
 export { ChartBar, ChartMark, LineBarChart, LineChart, RangeBar, Meter, ColumnBars, DonutSlice, DonutChart, BarRowData, BarRows, BandChart } from "pieces/charts.slint";
 export { NeedCard, NeedsPage } from "pieces/needs.slint";
 export { AddToCalendarSheet } from "pieces/add_to_calendar.slint";
+// Edition 5's new pieces (Plenty Core 0.34.8, the new look): the history list, the timeline and its bubbles, the sheet
+// and the progress card
+export { HistoryItem, HistoryDay, HistoryRow, HistoryList, DayPill, Bubble, TimelineItem, TimelineList, Sheet, ProgressCard } from "pieces/look.slint";
 // the people and call pieces (Plenty Core 0.34.0 plan 2.10): also importable from "@plenty/people.slint" as before
-export { Person, GroupChips, PinnedPerson, PinnedPeople, LetterStrip, PeopleRow, RoundCallButton, CallKey, CallGrid, CallCard, CallBar, DialKey, DialKeys, CallScreen, HeaderShortcut, HeaderCard } from "people.slint";
+export { Person, GroupChips, PinnedPerson, PinnedPeople, LetterStrip, PeopleRow, RoundCallButton, CallKey, CallGrid, CallCard, CallBar, DialKey, DialKeys, DialMatch, DialPad, CallScreen, HeaderShortcut, HeaderCard } from "people.slint";

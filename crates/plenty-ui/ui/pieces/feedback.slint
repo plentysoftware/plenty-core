@@ -2,12 +2,42 @@
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
 import { ScrollView } from "std-widgets.slint";
 import { PlentyTheme, PlentyBusy, PlentyBackdrop } from "theme.slint";
-import { IconButton, Card, Row, Button, MainAction, Chip, SectionTitle, Spinner, ChoiceCircle } from "basics.slint";
+import { IconButton, Card, Row, Button, MainAction, Chip, SectionTitle, Spinner, ChoiceCircle, IconTile } from "basics.slint";
+
+// The PIN pad's keys (1 to 9, C, 0, ✓), `key` px each, 16px apart (12px when small): LockScreen's, upright or beside
+// the title when sideways (Plenty Core 0.34.8).
+component PinKeys inherits VerticalLayout {
+    in property <length> key-size: 76px;
+    in property <string> delete-label;
+    in property <string> ok-label;
+    callback key(string);
+    property <length> gap: root.key-size < 64px ? 10px : 16px;
+    spacing: root.key-size < 64px ? 8px : 12px;
+    alignment: center;
+    for row in [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["C", "0", "OK"]]: HorizontalLayout {
+        alignment: center;
+        spacing: root.gap;
+        for k in row: Rectangle {
+            width: root.key-size;
+            height: root.key-size;
+            border-radius: root.key-size / 2;
+            background: ka.pressed ? #80808040 : PlentyTheme.card;
+            accessible-role: button;
+            accessible-label: k == "C" ? root.delete-label : k == "OK" ? root.ok-label : k;
+            accessible-action-default => { root.key(k); }
+            Text { text: k == "OK" ? "✓" : k; color: k == "OK" ? PlentyTheme.text-accent : PlentyTheme.text; font-size: min(1.714rem, root.key-size * 0.4); accessible-role: none; }
+            ka := TouchArea { clicked => { root.key(k); } }
+        }
+    }
+}
 
 // App lock (the Kotlin apps: Fossify's lock screen): the whole screen, over everything. A title (red when it's wrong),
 // then a PIN pad (1 to 9, C, 0, ✓), a pattern on three by three dots drawn with a finger, or the fingerprint (Android's
 // own prompt, opened from Rust). While setting a new lock, tabs switch between them. Words and what each touch means
-// come from Rust (plenty_ui::lock); the pattern's dots and lines too.
+// come from Rust (plenty_ui::lock); the pattern's dots and lines too. Since Plenty Core 0.34.8 (Connect's sideways
+// Screens): the typed digits say how many there are to TalkBack and the walk ("2 digits entered", live), and every key
+// is reachable on every screen: the keys shrink to the room there is (76px at most, 44px at least), and sideways the
+// pad sits beside the title.
 export component LockScreen inherits Rectangle {
     in property <string> title;
     in property <bool> wrong;
@@ -29,104 +59,128 @@ export component LockScreen inherits Rectangle {
     callback dot-touch(length, length, length, bool);
     callback fingerprint();
     callback cancel();
+    property <int> typed: root.pin-shown.character-count;
+    property <string> pin-spoken: root.typed == 0 ? PlentyTheme.lock-none-entered : root.typed == 1 ? PlentyTheme.lock-one-entered : PlentyTheme.lock-many-before + root.typed + PlentyTheme.lock-many-after;
+    // sideways (wider than tall): the PIN pad beside the title, so 7 8 9 and C 0 ✓ stay on screen
+    property <bool> beside: root.width > root.height;
+    property <length> room-high: root.height - PlentyTheme.inset-top - PlentyTheme.inset-bottom - 48px;
+    // the keys: 76px, less when the screen is short (four rows and their gaps in the room left, upright after the
+    // title, the field and the buttons; sideways the whole height), never under 44px
+    // the words' column: the page's 16px side margins (Connect's large-text Screens: the title ran to the right edge),
+    // half of what's left beside the keys when sideways
+    property <length> column: max(0px, root.beside ? (root.width - 32px - 24px) / 2 : root.width - 32px);
+    property <length> key-size: clamp(min((root.beside ? root.room-high - 36px : root.room-high - 230px) / 4 - 10px, root.column / 3 - 22px), 44px, 76px);
     background: PlentyTheme.page;
     TouchArea { }
-    VerticalLayout {
+    HorizontalLayout {
         padding-top: PlentyTheme.inset-top + 24px;
         padding-bottom: PlentyTheme.inset-bottom + 24px;
-        padding-left: 24px;
-        padding-right: 24px;
-        spacing: 20px;
-        if root.can-switch: HorizontalLayout {
-            alignment: center;
-            spacing: 8px;
-            Chip { label: root.pattern-label; chosen: root.kind == 0; clicked => { root.switch(0); } }
-            Chip { label: root.pin-label; chosen: root.kind == 1; clicked => { root.switch(1); } }
-            Chip { label: root.fingerprint-label; chosen: root.kind == 2; clicked => { root.switch(2); } }
-        }
-        Text {
-            text: root.title;
-            color: root.wrong ? PlentyTheme.danger : PlentyTheme.text;
-            font-size: 1.429rem;
-            horizontal-alignment: center;
-            wrap: word-wrap;
-            accessible-role: AccessibleRole.text;
-            accessible-live-region: assertive;
-        }
-        if root.kind == 1: VerticalLayout {
-            spacing: 12px;
-            vertical-stretch: 1;
-            alignment: center;
-            Text { text: root.pin-shown; color: PlentyTheme.text; font-size: 2rem; horizontal-alignment: center; min-height: 3rem; accessible-role: none; }
-            for row in [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["C", "0", "OK"]]: HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 24px;
+        VerticalLayout {
+            spacing: 20px;
+            width: root.column;
+            alignment: root.beside ? LayoutAlignment.center : LayoutAlignment.start;
+            if root.can-switch: HorizontalLayout {
                 alignment: center;
-                spacing: 16px;
-                for k in row: Rectangle {
-                    width: 76px;
-                    height: 76px;
-                    border-radius: 38px;
-                    background: ka.pressed ? #80808040 : PlentyTheme.card;
-                    accessible-role: button;
-                    accessible-label: k == "C" ? root.delete-label : k == "OK" ? root.ok-label : k;
-                    accessible-action-default => { root.key(k); }
-                    Text { text: k == "OK" ? "✓" : k; color: k == "OK" ? PlentyTheme.text-accent : PlentyTheme.text; font-size: 1.714rem; accessible-role: none; }
-                    ka := TouchArea { clicked => { root.key(k); } }
-                }
+                spacing: 8px;
+                Chip { label: root.pattern-label; chosen: root.kind == 0; clicked => { root.switch(0); } }
+                Chip { label: root.pin-label; chosen: root.kind == 1; clicked => { root.switch(1); } }
+                Chip { label: root.fingerprint-label; chosen: root.kind == 2; clicked => { root.switch(2); } }
             }
-        }
-        if root.kind == 0: VerticalLayout {
-            vertical-stretch: 1;
-            alignment: center;
-            HorizontalLayout {
+            Text {
+                text: root.title;
+                width: root.column;
+                color: root.wrong ? PlentyTheme.danger : PlentyTheme.text;
+                font-size: 1.429rem;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                accessible-role: AccessibleRole.text;
+                accessible-live-region: assertive;
+            }
+            // the typed digits as dots, read as how many there are (live, so each key says it did something)
+            if root.kind == 1: Text {
+                text: root.pin-shown;
+                width: root.column;
+                color: PlentyTheme.text;
+                font-size: 2rem;
+                horizontal-alignment: center;
+                overflow: elide;
+                min-height: 3rem;
+                accessible-role: AccessibleRole.text;
+                accessible-label: root.pin-spoken;
+                accessible-live-region: polite;
+            }
+            if root.kind == 1 && !root.beside: PinKeys {
+                vertical-stretch: 1;
+                key-size: root.key-size;
+                delete-label: root.delete-label;
+                ok-label: root.ok-label;
+                key(k) => { root.key(k); }
+            }
+            if root.kind == 0: VerticalLayout {
+                vertical-stretch: 1;
                 alignment: center;
-                grid := Rectangle {
-                    width: min(300px, root.width - 48px);
-                    height: self.width;
-                    Path {
-                        width: parent.width;
-                        height: parent.height;
-                        viewbox-width: 300;
-                        viewbox-height: 300;
-                        commands: root.path;
-                        stroke: PlentyTheme.accent;
-                        stroke-width: 6px;
-                        fill: transparent;
-                    }
-                    for d[i] in root.dots: Rectangle {
-                        x: (mod(i, 3) + 0.5) * grid.width / 3 - self.width / 2;
-                        y: (floor(i / 3) + 0.5) * grid.height / 3 - self.height / 2;
-                        width: d ? 28px : 18px;
+                HorizontalLayout {
+                    alignment: center;
+                    grid := Rectangle {
+                        width: min(300px, root.width - 48px, root.room-high - 120px);
                         height: self.width;
-                        border-radius: self.width / 2;
-                        background: d ? PlentyTheme.accent : PlentyTheme.quiet;
-                    }
-                    TouchArea {
-                        moved => { if (self.pressed) { root.dot-touch(self.mouse-x, self.mouse-y, grid.width, false); } }
-                        pointer-event(e) => {
-                            if (e.kind == PointerEventKind.down) { root.dot-touch(self.mouse-x, self.mouse-y, grid.width, false); }
-                            if (e.kind == PointerEventKind.up) { root.dot-touch(self.mouse-x, self.mouse-y, grid.width, true); }
+                        Path {
+                            width: parent.width;
+                            height: parent.height;
+                            viewbox-width: 300;
+                            viewbox-height: 300;
+                            commands: root.path;
+                            stroke: PlentyTheme.accent;
+                            stroke-width: 6px;
+                            fill: transparent;
+                        }
+                        for d[i] in root.dots: Rectangle {
+                            x: (mod(i, 3) + 0.5) * grid.width / 3 - self.width / 2;
+                            y: (floor(i / 3) + 0.5) * grid.height / 3 - self.height / 2;
+                            width: d ? 28px : 18px;
+                            height: self.width;
+                            border-radius: self.width / 2;
+                            background: d ? PlentyTheme.accent : PlentyTheme.quiet;
+                        }
+                        TouchArea {
+                            moved => { if (self.pressed) { root.dot-touch(self.mouse-x, self.mouse-y, grid.width, false); } }
+                            pointer-event(e) => {
+                                if (e.kind == PointerEventKind.down) { root.dot-touch(self.mouse-x, self.mouse-y, grid.width, false); }
+                                if (e.kind == PointerEventKind.up) { root.dot-touch(self.mouse-x, self.mouse-y, grid.width, true); }
+                            }
                         }
                     }
                 }
             }
-        }
-        if root.kind == 2: VerticalLayout {
-            vertical-stretch: 1;
-            alignment: center;
-            HorizontalLayout {
+            if root.kind == 2: VerticalLayout {
+                vertical-stretch: 1;
                 alignment: center;
-                Button { label: root.fingerprint-label; main: true; clicked => { root.fingerprint(); } }
+                HorizontalLayout {
+                    alignment: center;
+                    Button { label: root.fingerprint-label; main: true; clicked => { root.fingerprint(); } }
+                }
+            }
+            if root.can-cancel: HorizontalLayout {
+                alignment: center;
+                Button { label: root.cancel-label; clicked => { root.cancel(); } }
             }
         }
-        if root.can-cancel: HorizontalLayout {
-            alignment: center;
-            Button { label: root.cancel-label; clicked => { root.cancel(); } }
+        if root.kind == 1 && root.beside: PinKeys {
+            horizontal-stretch: 1;
+            key-size: root.key-size;
+            delete-label: root.delete-label;
+            ok-label: root.ok-label;
+            key(k) => { root.key(k); }
         }
     }
 }
 
 // What's behind a centred menu, a dialog or a sheet (Plenty Core 0.34.0, plan 2.1; Declan: "a light blur over
-// what's behind"): Slint's own backdrop blur with a 20% dark tint, or a 40% dim when PlentyBackdrop.blurred is off.
+// what's behind"; every pop-up, feedback 15): Slint's own backdrop blur (10px since Plenty Core 0.34.8, as the
+// redesign's page 15) with a 30% dark tint, or a 40% dim when PlentyBackdrop.blurred is off.
 // Nothing behind can be touched; a tap on it calls tapped() when tap-closes (menus), and does nothing when it's off
 // (forms and "Are you sure?", so a stray tap can't lose typing).
 export component Backdrop inherits Rectangle {
@@ -138,8 +192,8 @@ export component Backdrop inherits Rectangle {
         y: 0px;
         width: root.width;
         height: root.height;
-        backdrop-blur: PlentyBackdrop.blurred ? 8px : 0px;
-        background: PlentyBackdrop.blurred ? #00000033 : #00000066;
+        backdrop-blur: PlentyBackdrop.blurred ? 10px : 0px;
+        background: PlentyBackdrop.blurred ? #0000004D : #00000066;
         accessible-role: none;
     }
     TouchArea {
@@ -151,9 +205,12 @@ export component Backdrop inherits Rectangle {
     }
 }
 
-// A Plenty dialog: a title, what's in it (children), and its buttons at the bottom right: Cancel outlined, the main
+// A Plenty dialog: a title, what's in it (children), and its buttons at the bottom right: Cancel a tonal pill, the main
 // one filled. The page behind is blurred (the Backdrop) and can't be touched; a tap on it does nothing, unless
-// tap-outside (a dialog of choices: ChoiceDialog), when it's Cancel.
+// tap-outside (a dialog of choices: ChoiceDialog), when it's Cancel. Since Plenty Core 0.34.8 (Declan's feedback 1
+// and 15, the Standard 5.0.0 §0c B8) every dialog is the one width, centred: the room less 24px each side (312px on a
+// 360px phone), at most 400px, on the raised surface with 28px corners; an icon in a round tile can sit above the
+// title (the screenshot notice's), and a third choice between the main one and Cancel (middle-label).
 export component Dialog inherits Rectangle {
     in property <string> title;
     in property <string> main-label: "OK";
@@ -175,7 +232,14 @@ export component Dialog inherits Rectangle {
     // the buttons one above the other, full width, the main one on top (Plenty Core 0.34.7): for labels too long
     // to sit side by side (the screenshot notice's "Keep screenshots blocked" and "Turn screenshots on")
     in property <bool> stacked;
+    // a third choice (Plenty Core 0.34.8: the screenshot notice's Allow screenshot once), "" for none: under the main
+    // one when stacked, else left of Cancel; middle() when it's pressed
+    in property <string> middle-label;
+    // an icon in a round tile above the title, centred (the screenshot notice's), when has-icon
+    in property <image> icon;
+    in property <bool> has-icon;
     callback foot-tapped();
+    callback middle();
     // what's hidden at the bottom: the phone's own bar, or the keyboard while it's up
     property <length> bottom: max(PlentyTheme.inset-bottom, PlentyTheme.keyboard);
     callback main();
@@ -189,20 +253,49 @@ export component Dialog inherits Rectangle {
         tap-closes: root.tap-outside;
         tapped => { root.cancel(); }
     }
+    // the one width (plenty_ui::menu::width): the room less 24px each side, at most 400px
+    property <length> wide: max(0px, min(root.width - 2 * PlentyTheme.popup-sides, PlentyTheme.popup-most));
     Rectangle {
-        x: 24px;
-        width: parent.width - 48px;
+        x: (parent.width - self.width) / 2;
+        width: root.wide;
         // above the on-screen keyboard while it's up (a password typed twice), what's inside scrolling if need be
         y: PlentyTheme.inset-top + (parent.height - PlentyTheme.inset-top - root.bottom - self.height) / 2;
         height: min(box.preferred-height, parent.height - 48px - PlentyTheme.inset-top - root.bottom);
-        background: PlentyTheme.card;
-        border-radius: 24px * PlentyTheme.corner;
+        background: PlentyTheme.raised;
+        border-radius: PlentyTheme.popup-corner;
+        drop-shadow-blur: 24px;
+        drop-shadow-offset-y: 8px;
+        drop-shadow-color: #00000059;
         // a tap on the card itself isn't a tap outside
         TouchArea { }
         box := VerticalLayout {
-            padding: 20px;
-            spacing: 12px;
-            Text { text: root.title; color: PlentyTheme.text; font-size: 1.571rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            padding-left: 24px;
+            padding-right: 24px;
+            padding-top: 24px;
+            padding-bottom: 20px;
+            spacing: 14px;
+            if root.has-icon: HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 52px;
+                    height: 52px;
+                    border-radius: 26px;
+                    background: PlentyTheme.raised.mix(PlentyTheme.accent, 0.84);
+                    accessible-role: none;
+                    Image { source: root.icon; colorize: PlentyTheme.text-accent; width: 26px; height: 26px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+                }
+            }
+            // the lone-word check's sizes (the Standard 5.0.0 §0c B12, tools/layout_rules.py)
+            title-words := Text {
+                text: root.title;
+                color: PlentyTheme.text;
+                font-size: 1.571rem;
+                font-weight: 700;
+                horizontal-alignment: root.has-icon ? TextHorizontalAlignment.center : TextHorizontalAlignment.left;
+                wrap: word-wrap;
+                accessible-role: AccessibleRole.text;
+                accessible-id: "plenty-wrap:" + Math.round(self.preferred-width / 1phx) + ":" + Math.round(self.width / 1phx);
+            }
             // a long list (Calculator's 18 groups) scrolls; the title and buttons stay in view. What shows of it is
             // marked for Plenty Core's AccessKit (Plenty Core 0.34.7): a row scrolled out of it is out of sight for
             // TalkBack and the screens walk too, not over the dialog's buttons (sideways, the sound chooser's Wired
@@ -224,13 +317,15 @@ export component Dialog inherits Rectangle {
                 Button { label: root.other-label; danger: true; clicked => { root.other(); } }
             }
             if root.stacked: VerticalLayout {
-                spacing: 12px;
+                spacing: 10px;
                 if root.main-label != "": Button { label: root.main-label; main: !root.main-danger; danger: root.main-danger; enabled: root.main-enabled; clicked => { root.main(); } }
+                if root.middle-label != "": Button { label: root.middle-label; clicked => { root.middle(); } }
                 if root.cancel-label != "": Button { label: root.cancel-label; main: root.cancel-filled; clicked => { root.cancel(); } }
             }
             if !root.stacked: HorizontalLayout {
                 alignment: end;
-                spacing: 12px;
+                spacing: 8px;
+                if root.middle-label != "": Button { label: root.middle-label; clicked => { root.middle(); } }
                 if root.cancel-label != "": Button { label: root.cancel-label; main: root.cancel-filled; clicked => { root.cancel(); } }
                 // "" for none: a list of choices that each act (Plenty Connect's "Remove Sam?"), with only Cancel
                 if root.main-label != "": Button { label: root.main-label; main: !root.main-danger; danger: root.main-danger; enabled: root.main-enabled; clicked => { root.main(); } }
@@ -317,8 +412,9 @@ export component Message inherits Rectangle {
     callback undo();
     callback gone();
     background: PlentyTheme.text;
-    border-radius: 14px * PlentyTheme.corner;
-    height: max(PlentyTheme.touch, line.preferred-height);
+    // 20px corners (Plenty Core 0.34.8; the Standard 5.0.0 §0c A2), 56px high at least
+    border-radius: PlentyTheme.message-corner;
+    height: max(56px, line.preferred-height);
     accessible-role: AccessibleRole.text;
     accessible-label: text;
     accessible-live-region: polite;
@@ -348,24 +444,56 @@ export component Message inherits Rectangle {
 // An empty screen, the one way every app shows one (Plenty Core 0.34.0, EXT-U11): what goes there in one line, and
 // one button to add it ("" for none). With matches-nothing (a search that found nothing), the line says so and the
 // button is Clear search (clear-label), which calls clear(): a way back from "Nothing matches" (Declan, PT-01).
+// Since Plenty Core 0.34.8 (the redesign's pages 14 and 69, the Standard 5.0.0 §0c H38): an icon in a 72px round
+// tile above the line when has-icon, and a second button (second-button, "" for none: "Bring in contacts" beside
+// "Add contact"), a tonal pill under the main one; second() when it's pressed. The line is balanced (the lone-word
+// check, tools/layout_rules.py).
 export component EmptyScreen inherits VerticalLayout {
     in property <string> line;
     in property <string> button;
+    in property <string> second-button;
+    in property <image> icon;
+    in property <bool> has-icon;
     in property <bool> matches-nothing;
     in property <string> clear-label: "Clear search";
     callback add();
+    callback second();
     callback clear();
     alignment: center;
-    spacing: 16px;
+    spacing: 20px;
     padding: 24px;
-    Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.214rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-live-region: polite; }
+    if root.has-icon: HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            width: 72px;
+            height: 72px;
+            border-radius: 36px;
+            background: PlentyTheme.card;
+            accessible-role: none;
+            Image { source: root.icon; colorize: PlentyTheme.quiet; width: 32px; height: 32px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+        }
+    }
+    Text {
+        text: root.line;
+        color: PlentyTheme.quiet;
+        font-size: 1.214rem;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+        accessible-role: AccessibleRole.text;
+        accessible-live-region: polite;
+        accessible-id: "plenty-wrap:" + Math.round(self.preferred-width / 1phx) + ":" + Math.round(self.width / 1phx);
+    }
     if root.matches-nothing: HorizontalLayout {
         alignment: center;
         Button { label: root.clear-label; clicked => { root.clear(); } }
     }
-    if !root.matches-nothing && root.button != "": HorizontalLayout {
+    if !root.matches-nothing && (root.button != "" || root.second-button != ""): HorizontalLayout {
         alignment: center;
-        Button { label: root.button; main: true; clicked => { root.add(); } }
+        VerticalLayout {
+            spacing: 10px;
+            if root.button != "": Button { label: root.button; main: true; clicked => { root.add(); } }
+            if root.second-button != "": Button { label: root.second-button; clicked => { root.second(); } }
+        }
     }
 }
 
@@ -526,10 +654,12 @@ export component ScreenshotBlocked inherits Rectangle {
 }
 
 // A warning card (the Standard 3.1.0 §6.8; Clock's "Alarms might not ring"): when something stops the app's main job
-// working. An icon in an accent tile, the title, one plain line for the worst problem, "1 more thing to fix" when
-// there are others (plenty_ui::warning::more_line; "" for none), and one action (Fix it). A 2dp border in the same
-// colour. The words and the icon carry the meaning, never the colour alone. `tone` is the accent unless the app
-// shows a warning's level (Weather) in its own colour.
+// working. An icon, the title, one plain line for the worst problem, "1 more thing to fix" when there are others
+// (plenty_ui::warning::more_line; "" for none), and one action (Fix it). The words and the icon carry the meaning,
+// never the colour alone. `tone` is the accent unless the app shows a warning's level (Weather) in its own colour.
+// Since Plenty Core 0.34.8 (the redesign's page 14, the Standard 5.0.0 §6.8): the card is tinted with its tone (14%
+// over the card) with no border, the icon in the tone beside the title, the words and the button under them on the
+// left, inside the page's 16px margins.
 export component WarningCard inherits Rectangle {
     in property <image> icon: @image-url("../icons/bell.svg");
     in property <string> title;
@@ -539,24 +669,17 @@ export component WarningCard inherits Rectangle {
     in property <color> tone: PlentyTheme.accent;
     in property <color> on-tone: PlentyTheme.on-accent;
     callback acted();
-    background: PlentyTheme.card;
+    background: PlentyTheme.card.mix(root.tone, 0.86);
     border-radius: PlentyTheme.card-corner;
-    border-width: 2px;
-    border-color: root.tone;
     VerticalLayout {
         padding: 16px;
-        spacing: 12px;
+        spacing: 10px;
         HorizontalLayout {
             spacing: 14px;
             VerticalLayout {
                 alignment: start;
-                Rectangle {
-                    width: 48px;
-                    height: 48px;
-                    border-radius: 14px * PlentyTheme.corner;
-                    background: root.tone;
-                    Image { source: root.icon; colorize: root.on-tone; width: 26px; height: 26px; accessible-role: none; }
-                }
+                padding-top: 2px;
+                Image { source: root.icon; colorize: root.tone == PlentyTheme.accent ? PlentyTheme.text-accent : root.tone; width: 24px; height: 24px; accessible-role: none; }
             }
             VerticalLayout {
                 spacing: 4px;
@@ -570,9 +693,11 @@ export component WarningCard inherits Rectangle {
             }
         }
         HorizontalLayout {
+            padding-left: 38px;
             spacing: 12px;
+            alignment: start;
+            if root.action-label != "": Button { label: root.action-label; main: true; clicked => { root.acted(); } }
             Text { text: root.more; color: PlentyTheme.quiet; font-size: 1.071rem; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: none; }
-            Button { label: root.action-label; main: true; clicked => { root.acted(); } }
         }
     }
 }

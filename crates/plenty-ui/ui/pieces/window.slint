@@ -215,6 +215,10 @@ export component PlentyWindow inherits Window {
                             QrCode {
                                 code: PlentyQrHost.code;
                                 label: PlentyQrHost.code-label;
+                                // the sharing app's own logo in the middle (Plenty Core 0.34.8, feedback 4)
+                                logo: PlentyQrHost.logo;
+                                has-logo: PlentyQrHost.has-logo;
+                                logo-label: PlentyQrHost.logo-label;
                                 size: max(120px, min(min(root.width - 40px, root.height - 280px), 440px));
                             }
                         }
@@ -242,6 +246,7 @@ export component PlentyWindow inherits Window {
                         groups: PlentyMenuHost.groups;
                         icons: PlentyMenuHost.icons;
                         pick: PlentyMenuHost.pick;
+                        roomy: PlentyMenuHost.roomy;
                         anchor-x: PlentyMenuHost.anchor-x;
                         anchor-y: PlentyMenuHost.anchor-y;
                         cancel-label: PlentyMenuHost.cancel-label;
@@ -265,10 +270,15 @@ export component PlentyWindow inherits Window {
                     cancel => { PlentyAskHost.close-with(false); }
                     // the screenshot notice's Do not show again (Plenty Core 0.34.7), unticked to start
                     foot-tick-label: PlentyAskHost.tick-label;
-                    stacked: PlentyAskHost.tick-label != "";
+                    stacked: PlentyAskHost.tick-label != "" || PlentyAskHost.middle-label != "";
+                    // Allow screenshot once (Plenty Core 0.34.8, feedback 2), and the notice's icon
+                    middle-label: PlentyAskHost.middle-label;
+                    middle => { PlentyAskHost.close-middle(); }
+                    icon: PlentyAskHost.icon;
+                    has-icon: PlentyAskHost.has-icon;
                     foot-ticked: PlentyAskHost.ticked;
                     foot-tapped => { PlentyAskHost.ticked = !PlentyAskHost.ticked; }
-                    if PlentyAskHost.body != "": Text { text: PlentyAskHost.body; color: PlentyTheme.text; font-size: 1.143rem; wrap: word-wrap; }
+                    if PlentyAskHost.body != "": Text { text: PlentyAskHost.body; color: PlentyTheme.text; font-size: 1.143rem; horizontal-alignment: PlentyAskHost.has-icon ? TextHorizontalAlignment.center : TextHorizontalAlignment.left; wrap: word-wrap; }
                     if PlentyAskHost.password: TextBox {
                         label: PlentyAskHost.box-label;
                         input-type: InputType.password;

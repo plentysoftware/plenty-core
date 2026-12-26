@@ -32,6 +32,7 @@ pub mod first_frame;
 pub mod first_open;
 pub mod folders;
 pub mod form;
+pub mod format;
 pub mod frames;
 pub mod glue;
 pub mod help;

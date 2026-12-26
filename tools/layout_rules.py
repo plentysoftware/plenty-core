@@ -14,6 +14,12 @@ The rules, for every look the screens walk pictures (tools/screens.py):
 - **At the screen's edge:** words (Android's TextView, a Slint Text) whose box touches the screen's left or right edge,
   outside the page's margins (Talk's call details: "Tap a call to add or change its note" started at x 0; Declan,
   25 Dec 2026). A button's or a row's words are inside their own padding, so only plain words are read.
+- **A word alone on a line** (Plenty Core 0.34.8; Declan's feedback 23, the Standard 5.0.0 §0c B12): a title, button
+  or line of three words or more whose last line would hold one word. Core's pieces that wrap (a dialog's title, a
+  menu's title, a button, a message) give "plenty-wrap:<needed>:<given>", the width their words need on one line and
+  the width they're given; the lines are worked out from those, word by word, and only a lone word at every nearby
+  letter width counts. `plenty_ui::words::no_lone_word` keeps the last two words together (a no-break space), which
+  this reads as one.
 
 `dump(root, pkg)` gives each sized piece's line for the run's layout.txt (the drawn sizes); `problems(root, pkg)`
 gives each rule broken, in words. Unit tests: tools/test_layout_rules.py (run by Check), on made-up looks.
@@ -22,6 +28,9 @@ gives each rule broken, in words. Unit tests: tools/test_layout_rules.py (run by
 import re
 
 SIZED = re.compile(r"^plenty-text:(\d+):(\d+):([lcr])$")
+WRAPS = re.compile(r"^plenty-wrap:(\d+):(\d+)$")
+# a no-break space: plenty_ui::words::no_lone_word's glue between the last two words
+NBSP = "\u00a0"
 # rounding: Slint's words and boxes are rounded to whole pixels each
 SLACK = 2
 # words this close to the screen's edge touch it (px)
@@ -34,7 +43,56 @@ def bounds(n):
 
 
 def label(n):
+    return (n.get("text") or n.get("content-desc") or "").replace(NBSP, " ").strip()
+
+
+def raw_label(n):
+    """The words as drawn, the no-break spaces kept."""
     return (n.get("text") or n.get("content-desc") or "").strip()
+
+
+def lines(words, needed, given, scale=1.0):
+    """The words' lines, worked out from the width they need on one line and the width they're given: each letter
+    (and space) taken as needed / letters wide, times `scale`. A no-break space keeps its words on one line."""
+    if not words or needed <= given + SLACK:
+        return [words.split(" ")] if words else []
+    each = needed / len(words) * scale
+    out, line, width = [], [], 0.0
+    for token in words.split(" "):
+        if not token:
+            continue
+        wide = len(token) * each
+        if line and width + each + wide > given:
+            out.append(line)
+            line, width = [], 0.0
+        width = wide if not line else width + each + wide
+        line.append(token)
+    if line:
+        out.append(line)
+    return out
+
+
+def lone_word(words, needed, given):
+    """Whether these words wrap with one word alone on their last line, at every nearby letter width."""
+    if "\n" in words or len(words.replace(NBSP, " ").split()) < 3 or needed <= given + SLACK:
+        return False
+    for scale in (0.94, 1.0, 1.06):
+        got = lines(words, needed, given, scale)
+        if len(got) < 2 or len(got[-1]) != 1 or NBSP in got[-1][0]:
+            return False
+    return True
+
+
+def wrapping(root, pkg):
+    """Every piece that gives its words' sizes for the lone-word check: (words as drawn, needed, given)."""
+    out = []
+    for n in root.iter("node"):
+        if pkg and n.get("package") != pkg:
+            continue
+        m = WRAPS.match(n.get("resource-id") or "")
+        if m:
+            out.append((raw_label(n), int(m.group(1)), int(m.group(2))))
+    return out
 
 
 def sized(root, pkg):
@@ -91,6 +149,11 @@ def problems(root, pkg):
                             or (right > box[2] and b[0] < right and box[2] < b[2]))})
         if over:
             out.append(f"{name}: its words run over {', '.join(repr(o) for o in over)}")
+    for words, needed, given in wrapping(root, pkg):
+        if lone_word(words, needed, given):
+            last = words.split(" ")[-1]
+            out.append(f"{short(words.replace(NBSP, ' '))}: its last line is one word alone ({last!r}); keep the last "
+                       f"two words together (plenty_ui::words::no_lone_word) or reword it")
     for words, b, sides in at_edge(root, pkg):
         out.append(f"{short(words)}: its words touch the screen's {sides} (x {b[0]} to {b[2]}), outside the "
                    f"page's margins")

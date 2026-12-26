@@ -2,7 +2,7 @@
 
 The Rust workspace every [Plenty Software](https://plentysoftware.org) app and the Plenty Connect server are built on: sync, the encrypted link, backups, the shared data shapes, storage on the phone and the Plenty look. We write each of these once and use it on Android, iPhone and the server.
 
-**Status: 0.34.7 (beta): every app's screens are checked for cut or overlapping words, screen readers read only what's on top, progress shows "N of M" from Plenty Connect, and one reminder plan for every kind of reminder. Next, 0.34.8: the new look.**
+**Status: 0.34.8 (beta): the new look (Edition 5's surfaces and corners, one width for every dialog and menu, the roomier share menu, Allow screenshot once, the QR code's logo, icons in soft tiles, no word alone on a line, every ⓘ blue), App lock's Lock again after in every app, and plain lock words. Next, 0.34.9: the page under App lock out of the screen reader's reach, and App lock locking on Android's Start.**
 
 There are 32 apps in the family list (`crates/plenty-model/family.toml`), counting the three Kotlin apps Plenty Talk replaced. 0.32.0's work came out as 0.33.0 (there is no `v0.32.0` tag). Each app keeps its app ID, its data and everything it did; they all line up at 1.0, when the apps leave beta.
 

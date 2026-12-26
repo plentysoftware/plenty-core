@@ -61,6 +61,35 @@ macro_rules! slint_glue {
             g.set_accent(plenty_colour(t.accent));
             g.set_on_accent(plenty_colour(t.on_accent));
             g.set_text_accent(plenty_colour(t.text_accent));
+            // Edition 5's surfaces and the faint row line (Plenty Core 0.34.8; the Standard 5.0.0 §0c A3, B11)
+            let field = $crate::theme::field_on(t.page, t.dark);
+            g.set_raised(plenty_colour($crate::theme::raised_on(t.page, t.dark)));
+            g.set_field(plenty_colour(field));
+            g.set_field_accent(plenty_colour($crate::theme::readable_text_accent(
+                t.text_accent,
+                field,
+                field,
+                c.high_contrast,
+            )));
+            // every ⓘ blue (Plenty Core 0.34.8; Declan, 26 Dec)
+            g.set_info(plenty_colour($crate::theme::info_on(t.dark)));
+            // the app lock's typed digits, read as how many (Plenty Core 0.34.8): words, never English in the piece
+            {
+                use $crate::words::word;
+                g.set_lock_none_entered(word("plenty_core_lock_none_entered").into());
+                g.set_lock_one_entered(word("plenty_core_lock_one_entered").into());
+                let many = word("plenty_core_lock_many_entered");
+                let (before, after) = many.split_once("%d").unwrap_or(("", many));
+                g.set_lock_many_before(before.into());
+                g.set_lock_many_after(after.into());
+            }
+            let line = $crate::theme::line_on(t.dark);
+            g.set_line(slint::Color::from_argb_u8(
+                (line >> 24) as u8,
+                (line >> 16) as u8,
+                (line >> 8) as u8,
+                line as u8,
+            ));
             g.set_danger(plenty_colour(if t.dark { 0xFF6B6B } else { 0xD93A3A }));
             g.set_over(plenty_colour($crate::chart::over_colour(t.dark)));
             g.set_money_in(plenty_colour($crate::chart::money_in_colour(t.dark)));
@@ -496,10 +525,35 @@ macro_rules! lock_glue {
                     put(get(), None);
                 });
             }
+            // Lock again after (Plenty Core 0.34.8; Connect's phone check): each time the screen comes back from the
+            // background (Android's Stop and Start, read through the shell) the app locks if it was away longer
+            // than the choice, whatever the app's own android_main does
+            {
+                let weak = w.as_weak();
+                let get = get.clone();
+                let seen = std::cell::Cell::new(None::<u64>);
+                let timer = slint::Timer::default();
+                timer.start(
+                    slint::TimerMode::Repeated,
+                    std::time::Duration::from_millis(400),
+                    move || {
+                        let Some((starts, left)) = $crate::lock::away_now() else { return };
+                        let Some(win) = weak.upgrade() else { return };
+                        let showing = win.get_lock_shown();
+                        let mut was = seen.get();
+                        if $crate::lock::came_back(&get(), &mut was, starts, left, now_ms(), showing) {
+                            open_lock(&win, $crate::lock::Purpose::Open, &get());
+                        }
+                        seen.set(was);
+                    },
+                );
+                PLENTY_AWAY_TIMER.with(|t| *t.borrow_mut() = Some(timer));
+            }
         }
 
         thread_local! {
             static PLENTY_FINGERPRINT: std::cell::RefCell<Option<std::rc::Rc<dyn Fn(&$window, bool)>>> = const { std::cell::RefCell::new(None) };
+            static PLENTY_AWAY_TIMER: std::cell::RefCell<Option<slint::Timer>> = const { std::cell::RefCell::new(None) };
         }
     };
 }

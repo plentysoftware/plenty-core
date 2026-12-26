@@ -1323,6 +1323,40 @@ pub fn screenshot_tried(phone: &Phone) -> bool {
         .unwrap_or(false)
 }
 
+/// Allow screenshot once (Plenty Core 0.34.8; Declan's feedback 2, the Standard 5.0.0 §0c C14): when the screenshot
+/// notice's Allow screenshot once is chosen, takes the one screenshot by itself (the notice has closed), lets it
+/// through Hide from screenshots and saves it with the phone's screenshots as `<name>_<time>.png`, then blocks
+/// screenshots again. Nothing is taken while a screen is held out of screenshots ([`crate::screen::secure_while`]).
+/// [`screenshot_once_saved`] says how it went.
+pub fn screenshot_once(phone: &Phone, name: &str) -> Result<(), String> {
+    phone.with_screen("The screenshot couldn't be taken", |env, a| {
+        let cls = class(env, a, "org.plentysoftware.shell.PlentyScreen")?;
+        let name = env.new_string(name)?;
+        env.call_static_method(
+            &cls,
+            "snapOnce",
+            "(Landroid/app/Activity;Ljava/lang/String;)V",
+            &[JValue::Object(a), JValue::Object(&name)],
+        )?;
+        Ok(())
+    })
+}
+
+/// How the last [`screenshot_once`] went: `None` while it's being taken, `Some(true)` saved, `Some(false)` not taken
+/// (no room, or a screen held out of screenshots).
+pub fn screenshot_once_saved(phone: &Phone) -> Option<bool> {
+    phone
+        .with_screen("The screenshot couldn't be checked", |env, a| {
+            let cls = class(env, a, "org.plentysoftware.shell.PlentyScreen")?;
+            env.call_static_method(&cls, "snapState", "()I", &[])?.i()
+        })
+        .ok()
+        .and_then(|state| match state {
+            0 => None,
+            s => Some(s > 0),
+        })
+}
+
 /// Whether this phone says when a screenshot is tried (Android 14 and newer). When it doesn't, the app asks the
 /// screenshot question once, the first time Privacy and security opens.
 pub fn can_notice_screenshots(phone: &Phone) -> bool {

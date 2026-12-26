@@ -315,6 +315,9 @@ pub struct Ctx {
     /// Going online (Plenty Core 0.11.0): every website or service the app reaches, each a switch row (its key the
     /// app's own setting) with what it's for; empty for an app that never goes online.
     pub online: Vec<Row>,
+    /// Joined to a Plenty Connect server (Plenty Core 0.34.8): with `app.connect`, what Going online says when the
+    /// app reaches nothing else ([`settings::Reach`]). The Plenty Connect app itself sets it true.
+    pub joined: bool,
     /// The privacy round (docs/PRIVACY-ROUND.md): which pieces the app turns on, Is this app genuine?, and What this
     /// app sent. `Default::default()` for none.
     pub privacy: crate::privacy::Privacy,
@@ -450,7 +453,13 @@ impl Nav {
                 cx.today,
             ),
             ids::PRIVACY => with_privacy(
-                settings::privacy(cx.lock.0, cx.lock.1, s.hide_screens, &cx.online),
+                settings::privacy_reaching(
+                    cx.lock.0,
+                    cx.lock.1,
+                    s.hide_screens,
+                    &cx.online,
+                    settings::Reach::of(cx.app.connect, cx.joined),
+                ),
                 crate::privacy::sections(&cx.privacy, s),
             ),
             crate::privacy::SENT_PAGE => crate::privacy::sent_page(&cx.privacy),
@@ -621,7 +630,12 @@ pub enum Tapped {
 /// `with_privacy(settings::privacy(…), privacy::sections(&privacy, &shared))`.
 pub fn with_privacy(mut page: Page, extra: Vec<Section>) -> Page {
     let online = crate::words::word("plenty_core_going_online").to_string();
-    let none = crate::words::word("plenty_core_going_online_none").to_string();
+    // the line for an app that reaches nothing else, whichever it is (Plenty Core 0.34.8: three)
+    let nothing = [
+        settings::Reach::Never.line(),
+        settings::Reach::NotJoined.line(),
+        settings::Reach::Household.line(),
+    ];
     for sec in extra {
         if sec.label.as_deref() == Some(online.as_str()) {
             if let Some(own) = page
@@ -633,9 +647,9 @@ pub fn with_privacy(mut page: Page, extra: Vec<Section>) -> Page {
                     crate::words::word("plenty_core_going_online_info").to_string(),
                     crate::words::word("plenty_core_going_online_info_fixed").to_string(),
                 ];
-                own.rows.retain(
-                    |r| !matches!(r, Row::Note { text } if *text == none || intro.contains(text)),
-                );
+                let dropped = |t: &String| nothing.contains(t) || intro.contains(t);
+                own.rows
+                    .retain(|r| !matches!(r, Row::Note { text } if dropped(text)));
                 own.rows.extend(sec.rows);
                 // the first line again, for all the rows now there (a switch may have come with the privacy round's)
                 let first = settings::going_online_intro(&own.rows);
@@ -709,6 +723,7 @@ mod tests {
             your_data: vec![],
             lock: (false, 0),
             online: vec![],
+            joined: false,
             privacy: Default::default(),
         }
     }

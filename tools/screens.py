@@ -312,7 +312,8 @@ def nodes(root):
 
 
 def label(n):
-    return (n.get("text") or n.get("content-desc") or "").strip()
+    # a no-break space (plenty_ui::words::no_lone_word, Plenty Core 0.34.8) reads as a space
+    return (n.get("text") or n.get("content-desc") or "").replace("\u00a0", " ").strip()
 
 
 def bounds(n):
@@ -1836,8 +1837,11 @@ def find_row(start, tries=20):
             return row
         before = signature(root)
         scroll()
-        if signature(dump()) == before:
-            return None
+        after = dump()
+        if signature(after) == before:
+            # the page's end: a last short scroll keeps the same words but can bring a cut-off last row wholly on
+            # screen (wide large text's "Core 0.34.8 pieces", Screens 51886662565), so it gets one more look
+            return next((n for name, n in tappables(after) if name.startswith(start) and not covered(after, n)), None)
     return None
 
 
@@ -1851,8 +1855,10 @@ def find_named(name, tries=20):
             return row
         before = signature(root)
         scroll()
-        if signature(dump()) == before:
-            return None
+        after = dump()
+        if signature(after) == before:
+            # the page's end, with one more look (find_row)
+            return next((n for label_, n in tappables(after) if label_ == name and not covered(after, n)), None)
     return None
 
 
@@ -1891,7 +1897,8 @@ def join_camera(mode, where):
         return
     tap(here["Continue"])
     said = False
-    for _ in range(8):
+    denied = 0
+    for _ in range(12):
         time.sleep(1.5)
         root = dump()
         if scanner_error(root):
@@ -1899,11 +1906,25 @@ def join_camera(mode, where):
             problem(f"{mode}: Join Plenty Connect › Scan the QR code showed Android's scanner error")
             shell("input keyevent KEYCODE_BACK")
             return
+        # Android's own permission app hung (normal 2/6, Screens 51867704996, picture 015: "Permission controller
+        # isn't responding" after Don't allow took no tap): answered as everywhere else (the app itself frozen is
+        # still a problem there); the app must still say the camera was refused below
+        if answer_not_responding():
+            note("(Android's permission controller wasn't responding: Wait)")
+            continue
         # Android's own question: refused, as a person who says no
         deny = next((n for n in root.iter("node") if re.match(r"^(Don.t allow|Deny)$", label(n), re.I)), None)
         if deny is not None:
-            note("(Android asked for the camera: Don't allow)")
-            tap(deny)
+            # Android's question that won't take the tap (normal 2/6, Screens 51867704996: Don't allow tapped 8
+            # times and the question still up, its window ignoring the taps): after 3 taps, Back answers it the same
+            # way (refused); the app must still say so below
+            denied += 1
+            if denied <= 3:
+                note("(Android asked for the camera: Don't allow)")
+                tap(deny)
+            else:
+                note("(Android's camera question took no tap: Back, which refuses it)")
+                shell("input keyevent KEYCODE_BACK")
             continue
         if any("zxing" in (n.get("resource-id") or "") for n in nodes(root)):
             # this emulator has a camera and it was allowed: the scanner itself opened; back out of it
@@ -2030,6 +2051,272 @@ def bulk_check(mode):
             report.append(f"  - {BULK_ROW}: {len(counted)} counts on the way, then 3,000 deleted, the app still open")
             return
     problem(f"{mode}: {BULK_ROW} never said \"3,000 deleted\" within 30 seconds ({len(counted)} counts seen)")
+
+
+# Plenty Core 0.34.8's new look, checked in the sample: one width for every dialog and menu, the share menu's roomy
+# rows, the QR code's logo, and the screenshot notice's three choices with Allow screenshot once
+NOTICE_ROW = "The screenshot notice"
+SHARE_ROW = "Share a contact"
+TWICE_ROW = "The screenshot notice, twice"
+LOOK_ROW = "Core 0.34.8 pieces"
+LOCK_ROW = "The app lock"
+RELOCK_ROW = "Lock again after 2 seconds"
+LOCK_KEYS = ("1", "2", "3", "4", "5", "6", "7", "8", "9", "Delete", "0", "OK")
+NOTICE_CHOICES = ("Keep screenshots blocked", "Allow screenshot once", "Turn screenshots on")
+look_checked = [False]
+
+
+def dp_scale():
+    """The screen's pixels per dp, from Android's density (the override when there is one)."""
+    m = re.search(r"(\d+)", shell("wm density").split("Override density:")[-1])
+    return int(m.group(1)) / 160 if m else 2.625
+
+
+def one_width(mode, what, box, root, inside=0):
+    """Whether a dialog's or menu's piece `box` is the one width (Plenty Core 0.34.8; Declan's feedback 1 and 15):
+    the screen less 24 dp each side, at most 400 dp, less `inside` dp of its own padding, centred."""
+    ext, dp = extent(root), dp_scale()
+    if not ext or not box:
+        return
+    screen = (ext[2] - ext[0]) / dp
+    want = min(screen - 48, 400) - inside
+    got = (box[2] - box[0]) / dp
+    middle = ((box[0] + box[2]) / 2 - (ext[0] + ext[2]) / 2) / dp
+    if abs(got - want) > 4 or abs(middle) > 4:
+        problem(f"{mode}: {what} is {got:.0f} dp wide, {middle:+.0f} dp from the middle; every dialog and menu is "
+                f"{want + inside:.0f} dp on this {screen:.0f} dp screen, centred (Plenty Core 0.34.8)")
+    else:
+        report.append(f"  - {what}: {got:.0f} dp wide, centred (the one width)")
+
+
+def look_check(mode):
+    """In the sample, Settings › Sample checks (Plenty Core 0.34.8): Share a contact opens the share menu one width
+    wide with rows at least 72 dp high (Declan's feedback 3) and Share with a QR code shows the code with the
+    sample's logo in it (feedback 4); The screenshot notice shows Keep screenshots blocked, Allow screenshot once and
+    Turn screenshots on, one width, and Allow screenshot once closes it and saves a screenshot (feedback 2: the
+    sample's log says "screenshot once: saved"). Once a walk, in its last shard, as the bulk delete."""
+    if not PKG.startswith("org.plentysoftware.sample") or SHARD_K != SHARD_N or look_checked[0]:
+        return
+    look_checked[0] = True
+    if not open_settings(mode):
+        return
+    row = find_row(SHARE_ROW)
+    if row is None:
+        problem(f"{mode}: Settings has no {SHARE_ROW} (Plenty Core 0.34.8's share menu check)")
+    else:
+        tap(row)
+        time.sleep(1)
+        root = dump()
+        qr = next((n for name, n in tappables(root) if name.startswith("Share with a QR code")), None)
+        if qr is None:
+            problem(f"{mode}: {SHARE_ROW} opened no share menu with Share with a QR code")
+        else:
+            box, dp = bounds(qr), dp_scale()
+            high = (box[3] - box[1]) / dp if box else 0
+            if high < 70:
+                problem(f"{mode}: the share menu's rows are {high:.0f} dp high; they're 72 (Declan's feedback 3)")
+            else:
+                report.append(f"  - the share menu's rows: {high:.0f} dp high")
+            cancel = next((n for name, n in tappables(root) if name == "Cancel"), None)
+            if box:
+                width = (box[2] - box[0]) / dp
+                ext = extent(root)
+                most = min((ext[2] - ext[0]) / dp - 48, 400) if ext else width
+                if width > most + 2 or width < most - 32:
+                    problem(f"{mode}: the share menu's rows are {width:.0f} dp wide in a {most:.0f} dp menu")
+            if cancel is None:
+                problem(f"{mode}: the share menu has no Cancel")
+            tap(qr)
+            time.sleep(1.5)
+            root = dump()
+            logo = [label(n) for n in root.iter("node") if n.get("package") == PKG and "Plenty Sample logo" in label(n)]
+            if not logo:
+                problem(f"{mode}: the QR code has no logo (it carries the sharing app's: Declan's feedback 4)")
+            else:
+                report.append("  - the QR code: the sample's logo in it")
+            back()
+            time.sleep(1)
+    if not open_settings(mode):
+        return
+    row = find_row(NOTICE_ROW)
+    if row is None:
+        problem(f"{mode}: Settings has no {NOTICE_ROW} (Plenty Core 0.34.8's screenshot notice check)")
+        return
+    tap(row)
+    time.sleep(1)
+    root = dump()
+    found = {name: n for name, n in tappables(root) if name in NOTICE_CHOICES}
+    missing = [c for c in NOTICE_CHOICES if c not in found]
+    if missing:
+        problem(f"{mode}: the screenshot notice has no {', '.join(missing)} (three choices: Declan's feedback 2)")
+        back()
+        return
+    # stacked, full width inside the dialog's 24 dp sides
+    one_width(mode, "the screenshot notice", bounds(found["Allow screenshot once"]), root, inside=48)
+    since = shell("date '+%m-%d %H:%M:%S.000'").strip()
+    tap(found["Allow screenshot once"])
+    said, until = "", time.monotonic() + 20
+    while time.monotonic() < until:
+        time.sleep(1)
+        log = shell(f"logcat -d -b main -t '{since}' | grep -o 'screenshot once: .*'") if since else ""
+        lines = [ln.strip() for ln in log.splitlines() if ln.strip()]
+        if lines:
+            said = lines[-1]
+            break
+    still = [name for name, _ in tappables(dump()) if name in NOTICE_CHOICES]
+    if still:
+        problem(f"{mode}: Allow screenshot once left the notice open")
+    if said == "screenshot once: saved":
+        report.append("  - Allow screenshot once: the notice closed and the screenshot was saved")
+    else:
+        problem(f"{mode}: Allow screenshot once: {said or 'nothing said within 20 seconds'} (it takes the screenshot "
+                f"by itself: Declan's feedback 2)")
+    # a second screenshot while the notice is open (Plenty Core 0.34.8, found in the Plenty Connect app's round): the
+    # first notice is answered as the second opens, and must keep screenshots blocked, never turn them on
+    if not open_settings(mode):
+        return
+    row = find_row(TWICE_ROW)
+    if row is None:
+        problem(f"{mode}: Settings has no {TWICE_ROW} (Plenty Core 0.34.8's replaced notice check)")
+        return
+    since = shell("date '+%m-%d %H:%M:%S.000'").strip()
+    tap(row)
+    time.sleep(1.5)
+    log = shell(f"logcat -d -b main -t '{since}' | grep -o 'screenshot twice: .*'") if since else ""
+    lines = [ln.strip() for ln in log.splitlines() if ln.strip()]
+    if any(name in NOTICE_CHOICES for name, _ in tappables(dump())):
+        back()
+    if lines and lines[-1] == "screenshot twice: kept blocked":
+        report.append("  - the screenshot notice opened over itself: the first kept screenshots blocked")
+    else:
+        problem(f"{mode}: the screenshot notice opened over itself answered the first "
+                f"{lines[-1] if lines else 'with nothing'}; it must keep screenshots blocked (Plenty Core 0.34.8)")
+    lock_check(mode)
+
+
+def lock_check(mode):
+    """The app lock's PIN pad sideways (Plenty Core 0.34.8; Connect's sideways Screens found 7 8 9 cut off and 0,
+    Delete and OK out of reach, and the typed digits silent): Settings › Sample checks › Core 0.34.8 pieces › The app
+    lock, turned sideways (already, in the sideways variant), every key wholly on screen, 2 5 8 0 typed with the field
+    saying "4 digits entered", then OK unlocks (the sample's log: "sample lock: unlocked")."""
+    turned = "sideways" not in current[0].split("+")
+    # what the variant set, put back after (the small phone's own size and density)
+    sized = (shell("wm size").split("Override size:")[-1].strip() if "Override" in shell("wm size") else "reset",
+             shell("wm density").split("Override density:")[-1].strip() if "Override" in shell("wm density") else "reset")
+    # wider than tall, as the sideways variant does when Android won't turn the screen (CI's emulators mostly
+    # wouldn't turn for this step: Screens 51850574877, self-test 51867708831)
+    widened = turned
+    if turned:
+        shell(WIDE)
+        time.sleep(3)
+    try:
+        row = None
+        for _ in range(2):
+            # twice: an emulator that drew nothing the first time ("bad color buffer handle") gets a second look
+            if not open_settings(mode):
+                return
+            # Settings' last row: on the wide screen at large text a swipe moves about two of its 41 rows, so 20
+            # swipes stopped short of it (Screens 51900797324, large-text 8/8)
+            row = find_row(LOOK_ROW, tries=60)
+            if row is not None:
+                break
+        if row is None:
+            problem(f"{mode}: Settings has no {LOOK_ROW} (Plenty Core 0.34.8's app lock check)")
+            return
+        tap(row)
+        time.sleep(1)
+        row = find_row(LOCK_ROW)
+        if row is None:
+            problem(f"{mode}: {LOOK_ROW} has no {LOCK_ROW} row")
+            return
+        tap(row)
+        time.sleep(1)
+        root = dump()
+        whole = [bounds(n) for n in root.iter("node") if bounds(n)]
+        wide = max((b[2] for b in whole), default=0)
+        high = max((b[3] for b in whole), default=0)
+        if wide <= high:
+            problem(f"{mode}: the app lock check couldn't turn the screen sideways ({wide}x{high})")
+        keys = dict((name, n) for name, n in tappables(root) if name in LOCK_KEYS)
+        missing = [k for k in LOCK_KEYS if k not in keys]
+        cut = [k for k, n in keys.items() if bounds(n) and (bounds(n)[1] < 0 or bounds(n)[3] > high)]
+        if missing or cut:
+            problem(f"{mode}: sideways, the PIN pad's {', '.join(missing + cut)} can't be reached (every key on screen "
+                    f"at every text size: Plenty Core 0.34.8)")
+            back()
+            return
+        # the title and the digit line inside the page's 16 dp side margins at every text size (Connect's large-text
+        # Screens: "Enter PIN" and "No digits entered" ran to the right edge)
+        dp = dp_scale()
+        for n in nodes(root):
+            words = label(n)
+            b = bounds(n)
+            if b and (words == "Enter your PIN" or words.endswith("digits entered")):
+                if b[0] < 16 * dp - 2 or b[2] > wide - 16 * dp + 2:
+                    problem(f"{mode}: the app lock's {words!r} runs from x {b[0]} to {b[2]} of {wide}: outside the "
+                            f"page's 16 dp margins (Plenty Core 0.34.8)")
+        since = shell("date '+%m-%d %H:%M:%S.000'").strip()
+        for k in "2580":
+            tap(keys[k])
+        said = next((w for n in nodes(dump()) for w in (n.get("text") or "", n.get("content-desc") or "")
+                     if w.endswith("digits entered")), "")
+        if said != "4 digits entered":
+            problem(f"{mode}: after 2 5 8 0 the PIN field says {said or 'nothing'}; it says \"4 digits entered\"")
+        tap(keys["OK"])
+        time.sleep(1.5)
+        log = shell(f"logcat -d -b main -t '{since}' | grep -o 'sample lock: .*'") if since else ""
+        lines = [ln.strip() for ln in log.splitlines() if ln.strip()]
+        if lines and lines[-1] == "sample lock: unlocked":
+            report.append("  - the app lock sideways: every key on screen, the digits counted, 2580 unlocked")
+        else:
+            problem(f"{mode}: the app lock sideways didn't unlock with 2580 ({lines[-1] if lines else 'nothing said'})")
+    finally:
+        if widened:
+            shell(f"wm size {sized[0]}; wm density {sized[1]}")
+        if widened:
+            time.sleep(2)
+    relock_check(mode)
+
+
+def relock_check(mode):
+    """Lock again after (Plenty Core 0.34.8; Connect's phone check: an app that locked only at a cold start): Core
+    0.34.8 pieces › Lock again after 2 seconds, then Home for 5 seconds and the app brought back from the launcher
+    (not started again): the PIN pad must be up and the sample's log say "sample lock: locked again"."""
+    if not open_settings(mode):
+        return
+    row = find_row(LOOK_ROW, tries=60)
+    if row is None:
+        return
+    tap(row)
+    time.sleep(1)
+    row = find_row(RELOCK_ROW)
+    if row is None:
+        problem(f"{mode}: {LOOK_ROW} has no {RELOCK_ROW} row (Plenty Core 0.34.8's Lock again after check)")
+        return
+    since = shell("date '+%m-%d %H:%M:%S.000'").strip()
+    tap(row)
+    time.sleep(1)
+    shell("input keyevent KEYCODE_HOME")
+    time.sleep(5)
+    activity = launcher_activity()
+    if activity:
+        # the launcher's own intent (MAIN, LAUNCHER, new task and reset if needed), which brings the app's task
+        # forward; a bare `am start -n` started a second screen over it on the tablet, showing Welcome over the
+        # lock (Screens 51886662565, tablet 6/6, picture 074)
+        shell(f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 "
+              f"-n {activity} >/dev/null 2>&1")
+    else:
+        shell(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
+    time.sleep(2.5)
+    log = shell(f"logcat -d -b main -t '{since}' | grep -o 'sample lock: .*'") if since else ""
+    lines = [ln.strip() for ln in log.splitlines() if ln.strip()]
+    keys = [name for name, _ in tappables(dump()) if name in LOCK_KEYS]
+    if "sample lock: locked again" in lines and len(keys) == len(LOCK_KEYS):
+        report.append("  - Lock again after: away 5 seconds (lock after 2), back from the launcher: locked")
+    else:
+        problem(f"{mode}: Lock again after 2 seconds, away 5: not locked when it came back "
+                f"({', '.join(lines) or 'nothing said'}; {len(keys)} PIN keys on screen)")
+    back()
 
 
 def back_out(mode):
@@ -2368,6 +2655,8 @@ GONE_WITH_IT = DIALOG_BUTTONS | {"Undo", "Dismiss", "Retry", "Try again"}
 # "Core 0.34.0 pieces" (52 minutes at large text) and others besides and ran 119 minutes of its 120.
 ROW_MINUTES = {
     'Core 0.34.0 pieces': 42.0,
+    # Plenty Core 0.34.8's new look and its dial pad (a guess until a run times it)
+    'Core 0.34.8 pieces': 9.0,
     'Notes pieces': 20.0,
     'People and calls': 19.5,
     'Core 0.33.0 pieces': 19.0,
@@ -2409,8 +2698,8 @@ ROW_MINUTES = {
 }
 UNKNOWN_MINUTES = 4
 # what a shard spends before and after its rows, beyond the others: the first walks the tabs, the held rows, the
-# keyboard check and the join; the last the bulk delete check
-FIRST_EXTRA, LAST_EXTRA = 10, 12
+# keyboard check and the join; the last the bulk delete check and (Plenty Core 0.34.8) the look check
+FIRST_EXTRA, LAST_EXTRA = 10, 16
 _dealt = {}
 
 
@@ -2523,6 +2812,7 @@ def run(mode):
     deepest[0], deepest[1] = (), ""
     join_check(mode)
     bulk_check(mode)
+    look_check(mode)
     launch()
     join_first(mode)
     first_open(mode)

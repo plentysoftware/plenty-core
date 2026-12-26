@@ -81,6 +81,26 @@ long = "A very long line of words that goes on and on past fifty letters"
 check("long words are shortened", layout_rules.problems(page((long, "[0,10][500,60]", "false")), PKG)[0][:50],
       "A very long line of words that goes on and on pas…")
 
+# a word alone on a line (Plenty Core 0.34.8; Declan's feedback 23): "Bring in from another app" given a little less
+# than it needs on one line wraps as "Bring in from another / app"; kept together with a no-break space it's fine
+def wraps(words, rid):
+    return ET.fromstring(f'<hierarchy><node package="{PKG}" bounds="[0,0][1080,2400]"><node package="{PKG}" '
+                         f'class="android.widget.TextView" text="{words}" bounds="[100,100][700,200]" '
+                         f'resource-id="{rid}" clickable="false"/></node></hierarchy>')
+
+
+lone = layout_rules.problems(wraps("Bring in from another app", "plenty-wrap:625:580"), PKG)
+check("a lone word is one problem", len(lone), 1)
+check("its words", lone[0][:60] if lone else "", "Bring in from another app: its last line is one word alone (")
+check("kept together", layout_rules.problems(wraps("Bring in from another\u00a0app", "plenty-wrap:625:580"), PKG),
+      [])
+check("one line", layout_rules.problems(wraps("Bring in from another app", "plenty-wrap:625:640"), PKG), [])
+check("two words may wrap", layout_rules.problems(wraps("Keep blocked", "plenty-wrap:300:200"), PKG), [])
+check("an even wrap", layout_rules.problems(wraps("Turn screenshots on for this app", "plenty-wrap:800:500"), PKG), [])
+check("the lines", layout_rules.lines("aa bb cc", 80, 50), [["aa", "bb"], ["cc"]])
+check("the label reads a no-break space as a space",
+      layout_rules.label(ET.fromstring('<node text="Allow screenshot\u00a0once"/>')), "Allow screenshot once")
+
 if failed:
     print("\n".join(failed))
     sys.exit(1)
