@@ -327,6 +327,10 @@ jobs:
             set +o pipefail
           fi
           for p in $GRANT; do adb shell pm grant "$PKG" "android.permission.$p" || true; done
+          # the walk's own limit, 20 minutes inside the job's, so a shard that runs long stops by name and keeps its
+          # report (Plenty Core 0.34.9)
+          PLENTY_SCREENS_BUDGET_MIN=$(( ${{ inputs.walk-timeout }} - 20 ))
+          export PLENTY_SCREENS_BUDGET_MIN
           PLENTY_SCREEN_VARIANTS="$VARIANT" PLENTY_SCREENS_SHARD="$SHARD" python3 -u "$CORE/tools/screens.py" "$PKG" out 2>&1 | tee -a build.log
           code=${PIPESTATUS[0]}
           echo "$code" > out/exit.txt

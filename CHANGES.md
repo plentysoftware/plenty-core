@@ -32,9 +32,15 @@ everywhere; and a server's home and away addresses, either one enough.
   press Back, since Back never passes it.
 - **Screens' shards stay short:** the sample's own checks (the look and App lock, the bulk delete, Lock again after
   with the reminder, the big bin) each run in a shard of their own from the last back, counted in the dealing (all in
-  the last shard ran it 110 to 119 minutes of 120). A shard past `PLENTY_SCREENS_BUDGET_MIN` (100 if unset) stops
-  before its next top-level row and names it, so the report and pictures are kept instead of GitHub ending the job.
-  An app whose Screens shard runs over 100 minutes now fails there, by name.
+  the last shard ran it 110 to 119 minutes of 120). A shard past `PLENTY_SCREENS_BUDGET_MIN` (set by
+  `app-screens.yml` 20 minutes inside the job's `walk-timeout`, so 100 for 120 and 310 for the self-test's 330; 100
+  if unset) stops before its next top-level row and names it, so the report and pictures are kept instead of GitHub
+  ending the job. An app whose Screens shard runs within 20 minutes of its limit now fails there, by name.
+- **`ModePicker`'s Recent chips scroll sideways in a strip of their own** and never widen the page: a Recent row
+  wider than the screen stretched every heading past the right edge and pushed the tiles off it, so they couldn't be
+  tapped (the sample's Switch to after a walk filled Recent). Chips scrolled out of sight aren't read
+  (`plenty-clip`). Nothing for apps to change.
+- **The big bin check scrolls to Empty bin:** sideways, it sits below the screen under the bin's card.
 - **One sync, deletes everywhere** (Declan, 26 Dec 2026; the Standard 5.0.0 §6.7 and §6.7b; the Carry list's row
   91): a delete always reaches the household, through the store (`delete`, to the bin, sent with the next round).
   The "Deletes reach Plenty Connect" switch is gone, and with it `removed_here::remove_here`: an app can no longer

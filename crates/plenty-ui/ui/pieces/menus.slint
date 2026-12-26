@@ -359,10 +359,26 @@ export component ModePicker inherits Rectangle {
                 padding-bottom: PlentyTheme.gap;
                 spacing: PlentyTheme.gap;
                 if root.recent.length > 0: Text { text: root.recent-label; color: PlentyTheme.quiet; font-size: 1.0rem; font-weight: 700; }
-                if root.recent.length > 0: HorizontalLayout {
-                    alignment: start;
-                    spacing: 8px;
-                    for c in root.recent: Chip { label: c.name; chosen: false; clicked => { root.picked(c.id); } }
+                // the recent chips scroll sideways in their own strip, never widening the page: one row wider than
+                // the screen stretched every heading past its right edge and pushed the tiles off it (the sample's
+                // Switch to at large text after a walk filled Recent, Plenty Core 0.34.9's Screens). The strip is
+                // "plenty-clip", so chips scrolled out of sight aren't read
+                if root.recent.length > 0: Rectangle {
+                    height: chips.preferred-height;
+                    min-width: 0px;
+                    accessible-role: groupbox;
+                    accessible-id: "plenty-clip";
+                    Flickable {
+                        width: parent.width;
+                        height: parent.height;
+                        viewport-width: max(self.width, chips.preferred-width);
+                        viewport-height: self.height;
+                        chips := HorizontalLayout {
+                            alignment: start;
+                            spacing: 8px;
+                            for c in root.recent: Chip { label: c.name; chosen: false; clicked => { root.picked(c.id); } }
+                        }
+                    }
                 }
                 for l in root.lines: VerticalLayout {
                     if l.label != "": Text { text: l.label; color: PlentyTheme.quiet; font-size: 1.0rem; font-weight: 700; accessible-role: AccessibleRole.text; }

@@ -61,8 +61,9 @@ Since the faster checks (20 Dec 2026: one Screens run took two hours, half of it
   long each took to walk (shard_of and ROW_MINUTES, Plenty Core 0.34.7), so n emulators walk one screen side by side. Every shard still goes through first open,
   Join Plenty Connect and the tabs; the PLENTY_SCREENS_ALSO pages are walked in shard 1. The sample's own checks
   (the look and App lock, the bulk delete, Lock again after with the reminder, the big bin) each run in a shard of
-  their own, from the last back (special_shard). PLENTY_SCREENS_BUDGET_MIN (100 if unset): past it, a shard stops
-  before its next top-level row and names it, so its report is kept (Plenty Core 0.34.9). A top-level row not in the
+  their own, from the last back (special_shard). PLENTY_SCREENS_BUDGET_MIN (app-screens.yml sets it 20 minutes
+  inside the job's limit; 100 if unset): past it, a shard stops before its next top-level row and names it, so its
+  report is kept (Plenty Core 0.34.9). A top-level row not in the
   list Settings showed at the start is walked by shard 1. Each shard writes <out>/rows.txt (every top-level row it
   saw) and <out>/walked-rows.txt (the ones it walked), and tools/screens-merge.py fails the check unless every row
   any shard saw was walked by one of them. The self-test may run in shards too (Plenty Core 0.34.5): each writes what
@@ -2464,7 +2465,11 @@ def big_bin_check(mode):
     if not open_big_bin(mode):
         return
     since = shell("date '+%m-%d %H:%M:%S.000'").strip()
-    if not tap_named("Empty bin") or not tap_named("Delete for good", last=True):
+    # scrolled to: sideways, Empty bin sits under the bin's card, below the screen (Screens 52000318436, sideways 5/8)
+    empty = find_named("Empty bin")
+    if empty is not None:
+        tap(empty)
+    if empty is None or not tap_named("Delete for good", last=True):
         problem(f"{mode}: {BIG_BIN_ROW}: Empty bin, at the top of a full bin, didn't ask and empty it")
         return
     if wait_bin_log(mode, since, "emptying the bin"):
