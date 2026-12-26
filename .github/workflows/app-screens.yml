@@ -271,7 +271,7 @@ jobs:
       # (the runner's own ANDROID_HOME isn't in the env context, so it's put there first)
       - name: Where Android's SDK is
         run: echo "SDK_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: image
         with:
           path: ${{ env.SDK_HOME }}/system-images/android-${{ inputs.api-level }}/google_apis/x86_64
@@ -289,7 +289,7 @@ jobs:
           exit 1
       # a clean emulator, booted once and kept as a snapshot (nothing installed): each walk starts from it and never
       # saves over it (-no-snapshot-save), so every walk starts the same
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: avd
         with:
           path: |
@@ -419,7 +419,7 @@ jobs:
       # (the runner's own ANDROID_HOME isn't in the env context, so it's put there first)
       - name: Where Android's SDK is
         run: echo "SDK_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: image
         with:
           path: ${{ env.SDK_HOME }}/system-images/android-${{ inputs.api-level }}/google_apis/x86_64
