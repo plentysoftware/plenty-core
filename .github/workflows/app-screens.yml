@@ -226,7 +226,7 @@ jobs:
           # tried again only when a download failed (Maven Central's 429), never for a real fault (Plenty Core 0.34.3)
           bash "${{ inputs.core }}/tools/gradle-retry.sh" "$BUILD_APK" build.log
           ls -l screens*.apk
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screens-apk
           path: |
@@ -235,7 +235,7 @@ jobs:
           retention-days: ${{ inputs.keep-apk-days }}
       - name: Keep the build log (only when the build failed)
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screens-build-log
           path: build.log
@@ -360,7 +360,7 @@ jobs:
       # (Plenty Core 0.34.5: left out at first, the join of self-test 51532023877 had nothing to judge)
       - name: Keep the shard's report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screens-${{ matrix.app }}-${{ matrix.variant }}-${{ matrix.shard }}-text
           path: |
@@ -378,7 +378,7 @@ jobs:
           if-no-files-found: warn
       - name: Keep the shard's pictures
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screens-${{ matrix.app }}-${{ matrix.variant }}-${{ matrix.shard }}-pictures
           path: out/shots
@@ -561,7 +561,7 @@ jobs:
           exit $failed
       - name: Keep the joined reports
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screens-reports
           path: reports
