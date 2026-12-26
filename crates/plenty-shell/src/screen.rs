@@ -327,15 +327,12 @@ mod dark {
     pub fn away() -> Option<(u64, i64)> {
         let phone = crate::phone::kept_phone()?;
         phone
-            .with(
-                "the app's comings and goings couldn't be read",
-                |env, c| {
-                    let cls = class(env, c, AWAY)?;
-                    let back = env.call_static_method(&cls, "comebacks", "()J", &[])?.j()?;
-                    let left = env.call_static_method(&cls, "stoppedAt", "()J", &[])?.j()?;
-                    Ok((u64::try_from(back).unwrap_or(0), left))
-                },
-            )
+            .with("the app's comings and goings couldn't be read", |env, c| {
+                let cls = class(env, c, AWAY)?;
+                let back = env.call_static_method(&cls, "comebacks", "()J", &[])?.j()?;
+                let left = env.call_static_method(&cls, "stoppedAt", "()J", &[])?.j()?;
+                Ok((u64::try_from(back).unwrap_or(0), left))
+            })
             .ok()
     }
 

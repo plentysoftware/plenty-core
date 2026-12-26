@@ -1892,7 +1892,8 @@ def join_camera(mode, where):
         return
     tap(here["Continue"])
     said = False
-    for _ in range(8):
+    denied = 0
+    for _ in range(12):
         time.sleep(1.5)
         root = dump()
         if scanner_error(root):
@@ -1900,11 +1901,25 @@ def join_camera(mode, where):
             problem(f"{mode}: Join Plenty Connect › Scan the QR code showed Android's scanner error")
             shell("input keyevent KEYCODE_BACK")
             return
+        # Android's own permission app hung (normal 2/6, Screens 51867704996, picture 015: "Permission controller
+        # isn't responding" after Don't allow took no tap): answered as everywhere else (the app itself frozen is
+        # still a problem there); the app must still say the camera was refused below
+        if answer_not_responding():
+            note("(Android's permission controller wasn't responding: Wait)")
+            continue
         # Android's own question: refused, as a person who says no
         deny = next((n for n in root.iter("node") if re.match(r"^(Don.t allow|Deny)$", label(n), re.I)), None)
         if deny is not None:
-            note("(Android asked for the camera: Don't allow)")
-            tap(deny)
+            # Android's question that won't take the tap (normal 2/6, Screens 51867704996: Don't allow tapped 8
+            # times and the question still up, its window ignoring the taps): after 3 taps, Back answers it the same
+            # way (refused); the app must still say so below
+            denied += 1
+            if denied <= 3:
+                note("(Android asked for the camera: Don't allow)")
+                tap(deny)
+            else:
+                note("(Android's camera question took no tap: Back, which refuses it)")
+                shell("input keyevent KEYCODE_BACK")
             continue
         if any("zxing" in (n.get("resource-id") or "") for n in nodes(root)):
             # this emulator has a camera and it was allowed: the scanner itself opened; back out of it
