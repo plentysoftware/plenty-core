@@ -117,36 +117,45 @@ public final class PlentyRows {
 
     /** Adds a row: {"uri", "values": {...}} → the new row's address, or "". */
     public static String insert(Context c, String json) {
+        WHY.set("");
         try {
             JSONObject q = new JSONObject(json);
             Uri u = c.getContentResolver().insert(Uri.parse(q.getString("uri")), values(q.optJSONObject("values")));
             return u == null ? "" : u.toString();
         } catch (Exception e) {
-            Log.w(TAG, "a row couldn't be added: " + e.getClass().getSimpleName());
+            String why = why(e);
+            WHY.set(why);
+            Log.w(TAG, "a row couldn't be added: " + why);
             return "";
         }
     }
 
     /** Changes rows: {"uri", "values", "where", "args"} → how many, or -1. */
     public static int update(Context c, String json) {
+        WHY.set("");
         try {
             JSONObject q = new JSONObject(json);
             return c.getContentResolver().update(Uri.parse(q.getString("uri")), values(q.optJSONObject("values")),
                 q.has("where") ? q.optString("where") : null, strings(q.optJSONArray("args")));
         } catch (Exception e) {
-            Log.w(TAG, "rows couldn't be changed: " + e.getClass().getSimpleName());
+            String why = why(e);
+            WHY.set(why);
+            Log.w(TAG, "rows couldn't be changed: " + why);
             return -1;
         }
     }
 
     /** Deletes rows: {"uri", "where", "args"} → how many, or -1. */
     public static int delete(Context c, String json) {
+        WHY.set("");
         try {
             JSONObject q = new JSONObject(json);
             return c.getContentResolver().delete(Uri.parse(q.getString("uri")),
                 q.has("where") ? q.optString("where") : null, strings(q.optJSONArray("args")));
         } catch (Exception e) {
-            Log.w(TAG, "rows couldn't be deleted: " + e.getClass().getSimpleName());
+            String why = why(e);
+            WHY.set(why);
+            Log.w(TAG, "rows couldn't be deleted: " + why);
             return -1;
         }
     }
@@ -157,6 +166,7 @@ public final class PlentyRows {
      * (one per op, "" for changes), or null when it didn't go through. Used for contacts (a contact and its rows).
      */
     public static String batch(Context c, String json) {
+        WHY.set("");
         try {
             JSONObject q = new JSONObject(json);
             JSONArray ops = q.getJSONArray("ops");
@@ -184,7 +194,11 @@ public final class PlentyRows {
             for (ContentProviderResult x : r) out.put(x.uri == null ? "" : x.uri.toString());
             return out.toString();
         } catch (Exception e) {
-            Log.w(TAG, "a batch didn't go through: " + e.getClass().getSimpleName());
+            // why, as query says it (Plenty Core 0.34.9; Talk's contact writes blamed the permission when it was
+            // something else): rows::batch_why reads it
+            String why = why(e);
+            WHY.set(why);
+            Log.w(TAG, "a batch didn't go through: " + why);
             return null;
         }
     }

@@ -2316,9 +2316,10 @@ def lock_check(mode):
             time.sleep(2)
     relock_check(mode)
     notice_lock_check(mode)
+    big_bin_check(mode)
 
 
-def bring_back():
+def from_launcher():
     """The app brought forward from the launcher, as the home screen does (not started again)."""
     activity = launcher_activity()
     if activity:
@@ -2329,6 +2330,99 @@ def bring_back():
               f"-n {activity} >/dev/null 2>&1")
     else:
         shell(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
+
+
+BIG_BIN_ROW = "Empty a big recycle bin"
+# "empty" keeps the walk from tapping it (SKIP): only big_bin_check opens it, as the bulk delete row
+
+
+def tap_named(name, last=False):
+    """Taps the button or row with these words (the last one on screen with `last`); False when there's none."""
+    found = [n for words, n in tappables(dump()) if words == name]
+    if not found:
+        return False
+    tap(found[-1] if last else found[0])
+    time.sleep(1)
+    return True
+
+
+def wait_bin_log(mode, since, what):
+    """Waits up to 30 seconds for the sample's "bin: 3,000 deleted", the app staying and answering all the while."""
+    until = time.monotonic() + 30
+    while time.monotonic() < until:
+        time.sleep(1)
+        if not alive():
+            problem(f"{mode}: {BIG_BIN_ROW}: the app closed while {what} (Plenty Core 0.34.9)")
+            return False
+        if answer_not_responding():
+            problem(f"{mode}: {BIG_BIN_ROW}: Android said the app wasn't responding while {what} (Plenty Core 0.34.9)")
+            return False
+        log = shell(f"logcat -d -b main -t '{since}' | grep -o 'bin: .*'") if since else ""
+        if any(ln.strip().startswith("bin: 3,000 deleted") for ln in log.splitlines()):
+            return True
+    problem(f"{mode}: {BIG_BIN_ROW}: {what} never said \"3,000 deleted\" within 30 seconds")
+    return False
+
+
+def open_big_bin(mode):
+    """Settings › Sample checks › Core 0.34.8 pieces › A big recycle bin; False when it isn't there."""
+    if not open_settings(mode):
+        return False
+    row = find_row(LOOK_ROW, tries=60)
+    if row is None:
+        return False
+    tap(row)
+    time.sleep(1)
+    row = find_row(BIG_BIN_ROW)
+    if row is None:
+        problem(f"{mode}: {LOOK_ROW} has no {BIG_BIN_ROW} row (Plenty Core 0.34.9's recycle bin check)")
+        return False
+    tap(row)
+    time.sleep(2)
+    return True
+
+
+def big_bin_check(mode):
+    """A recycle bin of 3,000 (Plenty Core 0.34.9; Declan's phone, 26 Dec 2026: a big bin froze the app, and there was
+    no way to select or empty it): the bin opens with the app answering, ⋮ › Select, Select all says "3,000
+    selected", Delete for good asks "Delete 3,000 items for good?" and deletes them off the screen's thread; then the
+    bin filled again and Empty bin does the same."""
+    if not open_big_bin(mode):
+        return
+    if not alive() or answer_not_responding():
+        problem(f"{mode}: {BIG_BIN_ROW}: the app didn't open a bin of 3,000 (Plenty Core 0.34.9)")
+        return
+    if not tap_named("More options") or not tap_named("Select"):
+        problem(f"{mode}: {BIG_BIN_ROW}: no ⋮ › Select on the recycle bin (Plenty Core 0.34.9)")
+        return
+    if not tap_named("Select all"):
+        problem(f"{mode}: {BIG_BIN_ROW}: selecting, the bar has no Select all")
+        return
+    words = {label(n) for n in nodes(dump())}
+    if "3,000 selected" not in words:
+        problem(f"{mode}: {BIG_BIN_ROW}: Select all didn't say \"3,000 selected\"")
+    if not tap_named("Delete for good"):
+        problem(f"{mode}: {BIG_BIN_ROW}: selecting, the bar has no Delete for good")
+        return
+    asked = " ".join(label(n) for n in nodes(dump()))
+    if "Delete 3,000 items for good?" not in asked:
+        problem(f"{mode}: {BIG_BIN_ROW}: Delete for good didn't ask with the count (\"Delete 3,000 items for good? "
+                f"You can't bring them back.\")")
+    since = shell("date '+%m-%d %H:%M:%S.000'").strip()
+    if not tap_named("Delete for good", last=True):
+        problem(f"{mode}: {BIG_BIN_ROW}: the question has no Delete for good")
+        return
+    if not wait_bin_log(mode, since, "deleting the 3,000 chosen"):
+        return
+    if not open_big_bin(mode):
+        return
+    since = shell("date '+%m-%d %H:%M:%S.000'").strip()
+    if not tap_named("Empty bin") or not tap_named("Delete for good", last=True):
+        problem(f"{mode}: {BIG_BIN_ROW}: Empty bin, at the top of a full bin, didn't ask and empty it")
+        return
+    if wait_bin_log(mode, since, "emptying the bin"):
+        report.append("  - a recycle bin of 3,000: opened at once, ⋮ › Select, Select all, Delete for good asked with "
+                      "the count and deleted them; Empty bin did the same")
 
 
 def notice_lock_check(mode):
@@ -2365,7 +2459,7 @@ def notice_lock_check(mode):
         problem(f"{mode}: {NOTICE_LOCK_ROW}: the reminder wasn't in Android's shade "
                 f"({', '.join(ln.strip() for ln in log.splitlines() if ln.strip()) or 'nothing said'})")
         shell("cmd statusbar collapse")
-        bring_back()
+        from_launcher()
         return
     tap(note)
     time.sleep(2.5)
@@ -2386,7 +2480,7 @@ def notice_lock_check(mode):
                 f"Back leaves the app or stays on the lock, never past it (Plenty Core 0.34.9)")
         return
     if not in_front():
-        bring_back()
+        from_launcher()
         time.sleep(2.5)
         after = dump()
     since = shell("date '+%m-%d %H:%M:%S.000'").strip()
@@ -2422,7 +2516,7 @@ def relock_check(mode):
     time.sleep(1)
     shell("input keyevent KEYCODE_HOME")
     time.sleep(5)
-    bring_back()
+    from_launcher()
     time.sleep(2.5)
     root = dump()
     keys = [name for name, _ in tappables(root) if name in LOCK_KEYS]

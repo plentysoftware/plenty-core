@@ -44,6 +44,32 @@ everywhere; and a server's home and away addresses, either one enough.
   "Server address (at home, optional)" and "Server address (away from home)", with a quiet line under them: "Using
   the home address now" or "Using the away-from-home address now" (`settings::Connect`'s new `in_use`). Unit tests:
   home only, away only, both, home failing, Wi-Fi to mobile data.
+- **A big recycle bin no longer freezes, and can be selected and emptied** (Declan's phone through Talk, 26 Dec
+  2026): `RecycleBin` draws its things in a `ListView`, so only the rows on screen are made. Selecting: a hold on a
+  row or ⋮ › Select (`select-start(i)`, -1 from the menu), the app sets `selecting` and `picked` (one per item) and
+  `count-label`, and the bar's Select all, Select none, Bring back and Delete for good come back as `select-all`,
+  `select-none`, `restore-chosen`, `delete-chosen`; Back while selecting is `select-close`. Empty bin sits at the top
+  (red, under Export the bin) while the bin has anything. `bin::empty_sure(n)` gives the family confirm with its count
+  ("Delete 3,000 items for good? You can't bring them back."), `bin::restoring` and `bin::restored` the progress
+  words. The sample's Settings › Sample checks › Core 0.34.8 pieces › Empty a big recycle bin fills it with 3,000;
+  Screens selects all, deletes them (asked with the count, off the screen's thread through `run_bulk`, "Deleting 400
+  of 3,000…"), fills it again and empties it, with the app answering throughout.
+- **A failed write says why** (Talk's contact writes blamed the permission): `PlentyRows.batch`, `insert`, `update`
+  and `delete` keep the failure's kind and Android's words (digits hidden), as `query` does, and
+  `plenty_shell::rows::batch_why` gives them (`Result<Vec<String>, String>`).
+- **What's waiting is checked again, not remembered** (Declan's Pixel 9a: Talk's Plenty Connect page asked to allow
+  contacts that were allowed): `sync_status::fill_connect_live(&mut c, &state, now, &app)` asks the app's
+  `SyncApp::waiting` now (and keeps it), and `lock::on_comeback(hook)` runs each time the app comes back from the
+  background, so the page is built again after the person changed a permission in Android's settings.
+- **New contacts go where Android 16 wants them** (Talk): `contacts::default_account` reads Android 16's public
+  `RawContacts.DefaultAccount.getDefaultAccountForNewContacts` (the hidden `Settings.getDefaultAccount`, still used
+  on Android 14 and 15, is blocked there, so the default came back empty and Talk's writes into the phone itself
+  were refused), and logs why when it can't.
+- **The Plenty account** (Talk): the shell declares an account authenticator (`PlentyAuthService`,
+  `PlentyAuthenticator`, type `org.plentysoftware.account`), and `plenty_shell::accounts::ensure_plenty_account`
+  makes the one local "Plenty" account (or gives Android's reason). An app may keep its copy of contacts under it:
+  the cloud rule doesn't touch it, and the person removes it, with everything under it, in Settings › Accounts.
+  `accounts::plenty()` gives it as a `contacts::Account`.
 - Not in this round: Screens' Household check stays one job (`app-household.yml` runs one app script on one
   emulator; splitting it needs each app's script split first).
 
@@ -60,7 +86,20 @@ everywhere; and a server's home and away addresses, either one enough.
    the phone stays off.
 4. **Addresses:** set `settings::Connect`'s new `in_use` from `client.last_worked()` (or `None`). An app that built
    its own address labels takes Core's (`plenty_core_server_home`, `plenty_core_server_away`).
-5. An app whose manifest removes `ACCESS_NETWORK_STATE` (an app that never syncs) needs nothing: it has no server.
+5. **Recycle bin:** wire the new callbacks (`select-start`, `toggled`, `select-all`, `select-none`, `select-close`,
+   `restore-chosen`, `delete-chosen`), set `selecting`, `picked` and `count-label` (`select::Selection::words`), count
+   selecting in the app's Back depth, ask Empty bin and Delete for good with `bin::empty_sure(n)` through
+   `open_confirm`, and run anything over a few hundred through `run_bulk` in chunks of 400. The app's own Empty bin
+   at the foot goes (Core's is at the top).
+6. **Contact and other row writes:** use `rows::batch_why` and show or log its words, never a permission guess; name
+   the permission only when it's really missing.
+7. **What's waiting:** `SyncApp::waiting` checks the permission or role it names as it's asked; build Settings ›
+   Plenty Connect with `fill_connect_live`, and build it again from `lock::on_comeback` while it's open.
+8. **Contacts (Talk, Contacts):** take `contacts::default_account` as before (it now works on Android 16); an app
+   that keeps its own copy of contacts calls `accounts::ensure_plenty_account` and writes them under that account.
+   An app that never touches contacts can leave the authenticator out (`tools:node="remove"` on
+   `org.plentysoftware.shell.PlentyAuthService`).
+9. An app whose manifest removes `ACCESS_NETWORK_STATE` (an app that never syncs) needs nothing: it has no server.
 
 ## 0.34.8 (December 2026)
 

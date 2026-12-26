@@ -150,6 +150,50 @@ pub fn for_good(name: &str) -> Ask {
     )
 }
 
+/// Empty bin's question with its count (Plenty Core 0.34.9; Declan's phone, 26 Dec 2026): (title, words, the red
+/// button, Cancel). The same family confirm for deleting what's chosen in the bin for good.
+///
+/// ```
+/// let (title, body, yes, _) = plenty_ui::bin::empty_sure(3000);
+/// assert_eq!(title, "Empty bin");
+/// assert_eq!(body, "Delete 3,000 items for good? You can't bring them back.");
+/// assert_eq!(yes, "Delete for good");
+/// assert_eq!(plenty_ui::bin::empty_sure(1).1, "Delete 1 item for good? You can't bring it back.");
+/// ```
+pub fn empty_sure(count: usize) -> Ask {
+    let body = if count == 1 {
+        crate::words::word("plenty_core_bin_empty_one").to_string()
+    } else {
+        fill(
+            "plenty_core_bin_empty_many",
+            &[&crate::bulk::grouped(count)],
+        )
+    };
+    (
+        crate::words::word("plenty_bin_empty").to_string(),
+        body,
+        crate::words::word("plenty_core_bin_delete_chosen").to_string(),
+        crate::words::word("cancel").to_string(),
+    )
+}
+
+/// The message while chosen things come back: "Bringing back 400 of 3,000…".
+///
+/// ```
+/// assert_eq!(plenty_ui::bin::restoring(400, 3000), "Bringing back 400 of 3,000…");
+/// assert_eq!(plenty_ui::bin::restored(3000), "3,000 brought back");
+/// ```
+pub fn restoring(done: usize, of: usize) -> String {
+    let n = crate::bulk::grouped(done);
+    let m = crate::bulk::grouped(of.max(done));
+    fill("plenty_core_bin_restoring", &[&n, &m])
+}
+
+/// The message once they're back: "3,000 brought back".
+pub fn restored(done: usize) -> String {
+    fill("plenty_core_bin_restored", &[&crate::bulk::grouped(done)])
+}
+
 /// Something another service holds (a Jellyfin playlist, a file in a cloud, a Home Assistant list item, an event in
 /// a phone account's calendar): where it lives, that deleting it affects everyone using it there, and that the app
 /// can't bring it back.

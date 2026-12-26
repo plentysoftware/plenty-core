@@ -4,6 +4,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 mod alarms;
+mod bin_pieces;
 mod budget_pieces;
 mod camera_pieces;
 mod clock_pieces;
@@ -263,7 +264,8 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
         };
         w.on_bin_put_back(gone.clone());
         w.on_bin_delete(gone);
-        w.on_bin_empty(move || bin.set_vec(Vec::new()));
+        // Empty bin, selecting and the big jobs (Plenty Core 0.34.9)
+        bin_pieces::wire(w);
     }
     w.on_fo_next({
         let step = step.clone();

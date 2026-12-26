@@ -50,19 +50,47 @@ public final class PlentyContacts {
      */
     public static String defaultAccount(Context c) {
         if (android.os.Build.VERSION.SDK_INT < 34) return "";
+        Object a = null;
+        // Android 16 (API 36) and later: the public RawContacts.DefaultAccount (Plenty Core 0.34.9; the hidden
+        // Settings.getDefaultAccount is blocked there, so Talk put contacts in the phone itself, which Android 16
+        // refuses when the default is a cloud account). Read by name, so it builds against any Android.
+        if (android.os.Build.VERSION.SDK_INT >= 36) {
+            try {
+                Class<?> k = Class.forName("android.provider.ContactsContract$RawContacts$DefaultAccount");
+                Object state = k.getMethod("getDefaultAccountForNewContacts", android.content.ContentResolver.class)
+                    .invoke(null, c.getContentResolver());
+                if (state != null) a = state.getClass().getMethod("getAccount").invoke(state);
+            } catch (Throwable e) {
+                Log.w("PlentyContacts", "the default account couldn't be read (Android 16's way): " + why(e));
+            }
+        }
+        // Android 14 and 15: Settings.getDefaultAccount
+        if (a == null && android.os.Build.VERSION.SDK_INT < 36) {
+            try {
+                java.lang.reflect.Method m = ContactsContract.Settings.class.getMethod("getDefaultAccount",
+                        android.content.ContentResolver.class);
+                a = m.invoke(null, c.getContentResolver());
+            } catch (Throwable e) {
+                Log.w("PlentyContacts", "the default account couldn't be read: " + why(e));
+            }
+        }
+        if (!(a instanceof android.accounts.Account)) return "";
         try {
-            java.lang.reflect.Method m = ContactsContract.Settings.class.getMethod("getDefaultAccount",
-                    android.content.ContentResolver.class);
-            Object a = m.invoke(null, c.getContentResolver());
-            if (!(a instanceof android.accounts.Account)) return "";
             android.accounts.Account account = (android.accounts.Account) a;
             JSONObject o = new JSONObject();
             o.put("name", account.name);
             o.put("type", account.type);
             return o.toString();
         } catch (Exception e) {
-            Log.w("PlentyContacts", "the default account couldn't be read: " + e.getClass().getSimpleName());
             return "";
         }
+    }
+
+    /** A failure's kind and words, digits hidden (an account's name is an address: never logged whole). */
+    static String why(Throwable e) {
+        Throwable t = e instanceof java.lang.reflect.InvocationTargetException && e.getCause() != null ? e.getCause() : e;
+        String words = t.getMessage() == null ? "" : t.getMessage().replaceAll("[0-9]", "#").replaceAll("\\S+@\\S+", "…");
+        String out = t.getClass().getSimpleName() + (words.isEmpty() ? "" : ": " + words);
+        return out.length() > 200 ? out.substring(0, 200) : out;
     }
 }

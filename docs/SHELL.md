@@ -806,6 +806,9 @@ From `20261224 Fossify reference for Talk 1.0.0` (Fossify's Phone and Messages a
 | the call notice | `PlentyInCall`: `addPerson` (the lookup address or `tel:`), Answer as an activity (`PlentyActivity` answers with `plenty_call_act`), the call screen opened when `areNotificationsEnabled` or `canUseFullScreenIntent` says the full-screen notice can't show | The in-call service and Android's notifications |
 | `ScreenAnswer::skip_log` | `CallResponse.Builder.setSkipCallLog` | The call-screening service |
 | `rows::query_why` | `PlentyRows.lastFailure()`, the reason for the last read on this thread | Android's content stores |
+| `rows::batch_why` | `PlentyRows.lastFailure()` after `batch` (and `insert`, `update`, `delete` keep it too; Plenty Core 0.34.9) | Android's content stores |
+| `contacts::default_account` | `RawContacts.DefaultAccount.getDefaultAccountForNewContacts` on Android 16 and later (read by name), `Settings.getDefaultAccount` on 14 and 15; the reason logged (Plenty Core 0.34.9) | The contacts store |
+| `accounts::ensure_plenty_account`, `accounts::plenty` | `PlentyAccounts.ensure` (AccountManager.addAccountExplicitly), `PlentyAuthenticator` and `PlentyAuthService` (the authenticator the shell's manifest declares, type `org.plentysoftware.account`, `res/xml/plenty_authenticator.xml`): one local Plenty account, no password, nothing synced (Plenty Core 0.34.9) | AccountManager |
 
 **Rules (the Standard and the Core guide):** let Telecom ring (no `IN_CALL_SERVICE_RINGING`); receivers never work on the main thread; every text notice is a message notice; buttons that show a screen are activities; Do Not Disturb belongs to Android (no `bypass_dnd` on message or call channels).
 

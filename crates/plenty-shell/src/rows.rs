@@ -215,6 +215,21 @@ mod android {
         serde_json::from_str(&t).ok()
     }
 
+    /// Several changes, all or none, or says why they didn't go through (Plenty Core 0.34.9; Talk's contact writes
+    /// told the person to allow contacts when the permission was there and something else had failed): the failure's
+    /// kind and Android's own words with every digit as `#`, as [`query_why`] says them, safe for the app's log and
+    /// for the words the app shows ("OperationApplicationException: …").
+    pub fn batch_why(phone: &Phone, authority: &str, ops: &[Op]) -> Result<Vec<String>, String> {
+        if let Some(done) = batch(phone, authority, ops) {
+            return Ok(done);
+        }
+        let why = jcall::text(phone, ROWS, "lastFailure", false, &[]).unwrap_or_default();
+        if why.trim().is_empty() {
+            return Err("the changes didn't go through (Android gave no reason)".to_string());
+        }
+        Err(failure_words(&why))
+    }
+
     /// A stream's bytes (base64), at most `max` bytes.
     pub fn read(phone: &Phone, uri: &str, max: i32) -> Option<String> {
         jcall::call(
@@ -240,7 +255,7 @@ mod android {
 }
 
 #[cfg(target_os = "android")]
-pub use android::{batch, delete, insert, query, query_why, read, update, write};
+pub use android::{batch, batch_why, delete, insert, query, query_why, read, update, write};
 
 #[cfg(test)]
 #[allow(clippy::indexing_slicing)]

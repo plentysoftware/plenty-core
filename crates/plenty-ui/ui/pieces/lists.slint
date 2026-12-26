@@ -1,17 +1,144 @@
 // Lists and grids: list and detail panes, the list picker, the arrange grid and rows, pinned items, group labels, the recycle bin and answer cards.
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
-import { ScrollView } from "std-widgets.slint";
+import { ScrollView, ListView } from "std-widgets.slint";
 import { PlentyTheme, PlentyDrag } from "theme.slint";
 import { IconButton, Card, Row, Switch, SwitchRow, Button, SectionTitle, Icon, PlentyScroll, CountBadge } from "basics.slint";
-import { TopBar } from "bars.slint";
+import { TopBar, SelectBar, BarKind } from "bars.slint";
 
 export struct BinItem { title: string, line: string }
 
-// The recycle bin: the top bar (back, Empty bin), what the bin is in one line, then what's in it, each with when it
-// was deleted and the days left. Tapping one asks what to do with it (the app shows that dialog).
+// One thing in the bin as a row (Plenty Core 0.34.9): its name and when it went, with Bring it back; while selecting,
+// a tick in front and a tap ticks it. A hold starts selecting with it ticked.
+component BinRow inherits Rectangle {
+    in property <BinItem> item;
+    in property <string> restore-label;
+    in property <bool> selecting;
+    in property <bool> picked;
+    // the first and last rows round the card's corners; the last has no line under it
+    in property <bool> first;
+    in property <bool> last;
+    callback chosen();
+    callback restored();
+    callback held();
+    callback toggled();
+    property <bool> was-held;
+    min-height: max(PlentyTheme.touch + 8px, row-lay.min-height);
+    background: PlentyTheme.card;
+    border-top-left-radius: root.first ? PlentyTheme.card-corner : 0px;
+    border-top-right-radius: root.first ? PlentyTheme.card-corner : 0px;
+    border-bottom-left-radius: root.last ? PlentyTheme.card-corner : 0px;
+    border-bottom-right-radius: root.last ? PlentyTheme.card-corner : 0px;
+    accessible-role: button;
+    accessible-label: root.item.line == "" ? root.item.title : root.item.title + ". " + root.item.line;
+    accessible-checkable: root.selecting;
+    accessible-checked: root.picked;
+    accessible-action-default => { if (root.selecting) { root.toggled(); } else { root.chosen(); } }
+    accessible-action-expand => { if (!root.selecting) { root.held(); } }
+    ta := TouchArea {
+        clicked => {
+            if (!root.was-held) {
+                if (root.selecting) { root.toggled(); } else { root.chosen(); }
+            }
+            root.was-held = false;
+        }
+    }
+    Timer {
+        interval: 550ms;
+        running: !root.selecting && ta.pressed && !root.was-held;
+        triggered => { root.was-held = true; root.held(); }
+    }
+    row-lay := HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 8px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        spacing: 12px;
+        if root.selecting: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 28px;
+                height: 28px;
+                border-radius: 7px * PlentyTheme.corner;
+                background: root.picked ? PlentyTheme.accent : transparent;
+                border-width: root.picked ? 0px : 2.5px;
+                border-color: PlentyTheme.quiet;
+                accessible-role: none;
+                if root.picked: Image {
+                    source: @image-url("../icons/check.svg");
+                    colorize: PlentyTheme.on-accent;
+                    width: 20px;
+                    height: 20px;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    accessible-role: none;
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: root.item.title; color: PlentyTheme.text; font-size: 1.214rem; wrap: word-wrap; accessible-role: none; }
+            if root.item.line != "": Text { text: root.item.line; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; accessible-role: none; }
+        }
+        if !root.selecting: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                min-height: PlentyTheme.touch;
+                min-width: restore.preferred-width + 24px;
+                accessible-role: button;
+                accessible-label: root.restore-label + ": " + root.item.title;
+                accessible-action-default => { root.restored(); }
+                restore := Text { text: root.restore-label; color: PlentyTheme.text-accent; font-weight: 700; font-size: 1.071rem; vertical-alignment: center; horizontal-alignment: center; accessible-role: none; }
+                TouchArea { clicked => { root.restored(); } }
+            }
+        }
+    }
+    if !root.last: Rectangle { y: parent.height - 1px; x: 16px; width: parent.width - 32px; height: 1px; background: PlentyTheme.line; }
+}
+
+// The bin's header card and its switch.
+component BinHeader inherits VerticalLayout {
+    in property <string> title;
+    in property <string> explain;
+    in property <image> icon;
+    in property <string> use-label;
+    in property <string> use-info;
+    in-out property <bool> use-bin;
+    callback use-toggled(bool);
+    spacing: PlentyTheme.gap;
+    Card {
+        VerticalLayout {
+            padding: 16px;
+            spacing: 6px;
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 52px;
+                    height: 52px;
+                    border-radius: 16px;
+                    background: PlentyTheme.bar;
+                    Image { source: root.icon; colorize: PlentyTheme.on-bar; width: 28px; height: 28px; accessible-role: none; }
+                }
+            }
+            Text { text: root.title; color: PlentyTheme.text; font-size: 1.429rem; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; }
+            Text { text: root.explain; color: PlentyTheme.quiet; font-size: 1.071rem; horizontal-alignment: center; wrap: word-wrap; }
+        }
+    }
+    Card {
+        SwitchRow { label: root.use-label; line: root.use-info; on <=> root.use-bin; toggled(on) => { root.use-toggled(on); } }
+    }
+}
+
 // The Recycle bin page, in the same style as every Settings sub-page (Calculator handover §4 #10): the top bar, a
-// header card saying how long things are kept, each deleted thing with Bring it back, tapping one for the choice
-// (bring it back or delete it for good), and Empty bin in red at the bottom (the app asks first, in a Plenty dialog).
+// header card saying how long things are kept, the bin's switch, Export the bin and Empty bin (red, at the top, while
+// the bin has anything; the app asks first with the count, plenty_ui::bin::empty_sure), then each deleted thing with
+// Bring it back; tapping one asks what to do with it (the app shows that dialog).
+// Plenty Core 0.34.9 (Declan's phone, 26 Dec 2026: a big bin froze the app): the things are a ListView, so only the
+// rows on screen are made, whatever the bin holds. Selecting: a hold on a row (select-start(i)) or ⋮ › Select
+// (select-start(-1)); the app sets `selecting` and `picked` (one per item), and the bar's Select all, Bring back and
+// Delete for good come back as select-all, restore-chosen and delete-chosen. The app runs a big Empty bin or a big
+// selection off the screen's thread (bulk_glue!'s run_bulk, "Deleting 400 of 3,000…"). Back while selecting is
+// select-close (the app counts it in its depth).
 export component RecycleBin inherits Rectangle {
     in property <string> title;
     in property <string> explain;
@@ -26,81 +153,128 @@ export component RecycleBin inherits Rectangle {
     in property <string> use-info;
     in property <string> export-label: "Export the bin";
     in property <image> icon: @image-url("../icons/bin.svg");
+    // selecting (Plenty Core 0.34.9)
+    in property <bool> selecting;
+    in property <[bool]> picked;
+    in property <string> count-label;
+    in property <bool> all-chosen;
+    in property <string> select-label: "Select";
+    in property <string> restore-chosen-label: "Bring back";
+    in property <string> delete-chosen-label: "Delete for good";
+    in property <string> close-label: "Close";
+    in property <string> all-label: "Select all";
+    in property <string> none-label: "Select none";
+    // something big going on (emptying, bringing back thousands): the loading bar in the top bar
+    in property <bool> busy;
     callback use-toggled(bool);
     callback export();
     callback go-back();
     callback empty();
     callback chosen(int);
     callback restored(int);
+    callback select-start(int);
+    callback toggled(int);
+    callback select-all();
+    callback select-none();
+    callback select-close();
+    callback restore-chosen();
+    callback delete-chosen();
     background: PlentyTheme.page;
     VerticalLayout {
         // the gesture bar's room, taken once here, outside the scroll: the list stops above the bar, so nothing sits
         // under it (Wallet's Looks check on the small phone at large text, 17 Dec 2026)
         padding-bottom: PlentyTheme.inset-bottom;
-        TopBar {
+        if !root.selecting: TopBar {
             title: root.title;
             back: true;
+            busy: root.busy;
+            more: [{ title: root.select-label, line: "", ticked: false, danger: false }];
+            action(id) => { if (id == "more:0") { root.select-start(-1); } }
             go-back => { root.go-back(); }
         }
-        ScrollView {
+        if root.selecting: SelectBar {
+            count: root.count-label;
+            close-label: root.close-label;
+            can-select-all: true;
+            all-chosen: root.all-chosen;
+            all-label: root.all-label;
+            none-label: root.none-label;
+            actions: [
+                { kind: BarKind.own, id: "restore", icon: @image-url("../icons/restore.svg"), label: root.restore-chosen-label, on: false, busy: false },
+                { kind: BarKind.own, id: "delete", icon: @image-url("../icons/bin.svg"), label: root.delete-chosen-label, on: false, busy: false }
+            ];
+            close => { root.select-close(); }
+            select-all => { root.select-all(); }
+            select-none => { root.select-none(); }
+            action(id) => {
+                if (id == "restore") { root.restore-chosen(); }
+                if (id == "delete") { root.delete-chosen(); }
+            }
+        }
+        if root.items.length == 0: ScrollView {
             vertical-stretch: 1;
             VerticalLayout {
                 alignment: start;
                 padding: PlentyTheme.gap;
-                padding-bottom: PlentyTheme.gap;
                 spacing: PlentyTheme.gap;
-                Card {
-                    VerticalLayout {
-                        padding: 16px;
-                        spacing: 6px;
-                        HorizontalLayout {
-                            alignment: center;
-                            Rectangle {
-                                width: 52px;
-                                height: 52px;
-                                border-radius: 16px;
-                                background: PlentyTheme.bar;
-                                Image { source: root.icon; colorize: PlentyTheme.on-bar; width: 28px; height: 28px; accessible-role: none; }
-                            }
-                        }
-                        Text { text: root.title; color: PlentyTheme.text; font-size: 1.429rem; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; }
-                        Text { text: root.explain; color: PlentyTheme.quiet; font-size: 1.071rem; horizontal-alignment: center; wrap: word-wrap; }
-                    }
+                BinHeader {
+                    title: root.title;
+                    explain: root.explain;
+                    icon: root.icon;
+                    use-label: root.use-label;
+                    use-info: root.use-info;
+                    use-bin <=> root.use-bin;
+                    use-toggled(on) => { root.use-toggled(on); }
                 }
                 Card {
-                    SwitchRow { label: root.use-label; line: root.use-info; on <=> root.use-bin; toggled(on) => { root.use-toggled(on); } }
-                }
-                if root.items.length == 0: Card {
                     VerticalLayout {
                         padding: 16px;
                         Text { text: root.nothing; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
                     }
                 }
-                if root.items.length > 0: Card {
-                    for it[i] in root.items: HorizontalLayout {
-                        spacing: 8px;
-                        Row { label: it.title; line: it.line; horizontal-stretch: 1; clicked => { root.chosen(i); } }
+            }
+        }
+        // only the rows on screen are made (a ListView), so a bin of thousands opens and scrolls at once
+        if root.items.length > 0: ListView {
+            vertical-stretch: 1;
+            for it[i] in root.items: VerticalLayout {
+                if i == 0: VerticalLayout {
+                    padding: PlentyTheme.gap;
+                    spacing: PlentyTheme.gap;
+                    BinHeader {
+                        title: root.title;
+                        explain: root.explain;
+                        icon: root.icon;
+                        use-label: root.use-label;
+                        use-info: root.use-info;
+                        use-bin <=> root.use-bin;
+                        use-toggled(on) => { root.use-toggled(on); }
+                    }
+                    if !root.selecting: Card {
                         VerticalLayout {
-                            alignment: center;
-                            padding-right: 8px;
-                            Rectangle {
-                                min-height: PlentyTheme.touch;
-                                min-width: restore.preferred-width + 24px;
-                                accessible-role: button;
-                                accessible-label: root.restore-label + ": " + it.title;
-                                accessible-action-default => { root.restored(i); }
-                                restore := Text { text: root.restore-label; color: PlentyTheme.text-accent; font-weight: 700; font-size: 1.071rem; vertical-alignment: center; horizontal-alignment: center; accessible-role: none; }
-                                TouchArea { clicked => { root.restored(i); } }
-                            }
+                            Row { label: root.export-label; opens: false; clicked => { root.export(); } }
+                            Row { label: root.empty-label; danger: true; clicked => { root.empty(); } }
                         }
                     }
                 }
-                if root.items.length > 0: Card {
-                    Row { label: root.export-label; opens: false; clicked => { root.export(); } }
+                HorizontalLayout {
+                    padding-left: PlentyTheme.gap;
+                    padding-right: PlentyTheme.gap;
+                    BinRow {
+                        horizontal-stretch: 1;
+                        item: it;
+                        first: i == 0;
+                        last: i == root.items.length - 1;
+                        restore-label: root.restore-label;
+                        selecting: root.selecting;
+                        picked: root.picked[i];
+                        chosen => { root.chosen(i); }
+                        restored => { root.restored(i); }
+                        held => { root.select-start(i); }
+                        toggled => { root.toggled(i); }
+                    }
                 }
-                if root.items.length > 0: Card {
-                    Row { label: root.empty-label; danger: true; clicked => { root.empty(); } }
-                }
+                if i == root.items.length - 1: Rectangle { height: PlentyTheme.gap; }
             }
         }
     }

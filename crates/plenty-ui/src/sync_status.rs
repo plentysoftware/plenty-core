@@ -76,6 +76,25 @@ pub fn problems(state: &SyncState) -> Vec<String> {
     out
 }
 
+/// [`fill_connect`], with what's waiting asked of the app now rather than read from the last round (Plenty Core
+/// 0.34.9; Declan's Pixel 9a, 26 Dec 2026: Talk's page said "Allow Plenty Talk to change your contacts" with contacts
+/// allowed). The app's [`plenty_sync::round::SyncApp::waiting`] checks what it needs as it's asked (the permission,
+/// the default-app role) and names a permission only when it's missing; this keeps the answer, so the next round
+/// and the join page agree. Build the Plenty Connect page with it each time the page is shown and when the app comes
+/// back to the front ([`crate::lock::on_comeback`]).
+pub fn fill_connect_live(
+    c: &mut crate::settings::Connect,
+    state: &SyncState,
+    now: i64,
+    app: &dyn plenty_sync::round::SyncApp,
+) {
+    plenty_sync::round::refresh_waiting(app);
+    let mut state = state.clone();
+    state.waiting = app.waiting();
+    fill_connect(c, &state, now);
+    c.waiting_for = state.waiting;
+}
+
 /// Whether the line is good news ("Synced…"), for the card's tick.
 pub fn ok(state: &SyncState) -> bool {
     !state.syncing && state.last_ok > 0 && problems(state).is_empty() && state.waiting.is_none()

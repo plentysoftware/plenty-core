@@ -54,6 +54,11 @@ fn tapped(weak: &Weak<SampleWindow>, id: &str) {
             crate::core0347::arm_relock(&w);
             crate::core0347::locked_notice();
         }
+        // a bin of 3,000 (Plenty Core 0.34.9)
+        "big-bin" => {
+            let Some(w) = weak.upgrade() else { return };
+            crate::bin_pieces::open_big(&w);
+        }
         "lock-arm" => {
             let Some(w) = weak.upgrade() else { return };
             crate::core0347::arm_relock(&w);

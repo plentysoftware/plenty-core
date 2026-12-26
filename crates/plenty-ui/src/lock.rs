@@ -252,11 +252,28 @@ pub fn on_return(hook: impl Fn(i64) + Send + Sync + 'static) {
     *ON_RETURN.lock().unwrap_or_else(|e| e.into_inner()) = Some(Box::new(hook));
 }
 
+/// Everything else that runs as the app comes back (Plenty Core 0.34.9): a page that shows what may have changed
+/// while the app was away (a permission given in Android's settings), checked again.
+static ON_COMEBACK: std::sync::Mutex<Vec<ReturnHook>> = std::sync::Mutex::new(Vec::new());
+
+/// Adds something to run each time the app comes back from the background, after App lock's own (the Plenty Connect
+/// page checking again whether a permission it names is still missing). Each one added runs; add it once.
+pub fn on_comeback(hook: impl Fn(i64) + Send + Sync + 'static) {
+    let mut all = ON_COMEBACK.lock().unwrap_or_else(|e| e.into_inner());
+    all.push(Box::new(hook));
+}
+
 /// The app came back from the background, which it left at `left` (ms since 1970): the shell's `PlentyAway` calls
 /// this on Android's Start, before the screen is drawn again, so the lock is up before anything under it shows.
 pub fn came_back_now(left: i64) {
-    let kept = ON_RETURN.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(hook) = kept.as_ref() {
+    {
+        let kept = ON_RETURN.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(hook) = kept.as_ref() {
+            hook(left);
+        }
+    }
+    let all = ON_COMEBACK.lock().unwrap_or_else(|e| e.into_inner());
+    for hook in all.iter() {
         hook(left);
     }
 }
@@ -484,8 +501,12 @@ mod tests {
         let heard = std::sync::Arc::new(AtomicI64::new(0));
         let h = heard.clone();
         on_return(move |left| h.store(left, Ordering::SeqCst));
+        let also = std::sync::Arc::new(AtomicI64::new(0));
+        let a = also.clone();
+        on_comeback(move |left| a.store(left + 1, Ordering::SeqCst));
         came_back_now(42_000);
         assert_eq!(heard.load(Ordering::SeqCst), 42_000);
+        assert_eq!(also.load(Ordering::SeqCst), 42_001);
     }
 
     #[test]

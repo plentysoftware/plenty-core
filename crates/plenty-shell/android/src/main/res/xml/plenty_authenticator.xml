@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Plenty account (Plenty Core 0.34.9, PlentyAccounts): one local account every Plenty app may keep its contacts
+     under; the same type in every app, so the phone has one Plenty account -->
+<account-authenticator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accountType="org.plentysoftware.account"
+    android:icon="@drawable/plenty_notification"
+    android:smallIcon="@drawable/plenty_notification"
+    android:label="@string/plenty_account_label" />

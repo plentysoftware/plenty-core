@@ -50,6 +50,9 @@ pub mod calendar;
 /// Android's calendar store both ways: phone accounts' calendars and an app's own read-only account (Calendar).
 pub mod calstore;
 
+/// The Plenty account: one local Android account the Plenty apps keep their contacts under (Plenty Core 0.34.9).
+pub mod accounts;
+
 /// Contacts' birthdays and anniversaries, read only (Calendar); and the permissions to read and write contacts
 /// (Talk, whose contacts go through [`rows`]).
 pub mod contacts;

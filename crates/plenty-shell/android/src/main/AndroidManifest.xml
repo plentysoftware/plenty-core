@@ -167,6 +167,15 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <!-- the Plenty account (Plenty Core 0.34.9, plenty_shell::accounts): Android asks this for the local account
+             a Plenty app may keep its contacts under; it has no password and syncs nothing -->
+        <service android:name="org.plentysoftware.shell.PlentyAuthService" android:exported="true">
+            <intent-filter>
+                <action android:name="android.accounts.AccountAuthenticator" />
+            </intent-filter>
+            <meta-data android:name="android.accounts.AccountAuthenticator"
+                android:resource="@xml/plenty_authenticator" />
+        </service>
         <!-- pair once for the whole phone, at the Kotlin apps' address: only Plenty apps with SHARE_PAIR, and Rust
              checks the caller's key again -->
         <provider android:name="org.plentysoftware.shell.PlentyPair"

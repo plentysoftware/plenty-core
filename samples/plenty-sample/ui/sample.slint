@@ -16,7 +16,7 @@ export component SampleWindow inherits PlentyWindow {
     page: "" + root.screen + "/" + root.settings-title;
     // Back: a dialog first, then the page (Settings goes back a page at a time)
     // Join Plenty Connect (Plenty Core 0.33.0) is over everything while it's open
-    depth: (PlentyJoin.open ? 1 : 0) + (root.menu-open ? 1 : 0) + (root.c4-menu != 0 ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 25 || root.screen == 26 || root.screen == 27 || root.screen == 28 || root.screen == 29 || root.screen == 30 || root.screen == 31 || root.screen == 32 || root.screen == 33 || root.screen == 34 || (root.screen >= 35 && root.screen <= 49) ? 1 : 0) + (root.screen == 34 ? 1 : 0) + (root.screen == 28 && root.cm-panel ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 46 && root.pc-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0) + (root.screen == 49 ? 1 : 0) + (root.screen == 48 && root.lk-sheet ? 1 : 0);
+    depth: (PlentyJoin.open ? 1 : 0) + (root.menu-open ? 1 : 0) + (root.c4-menu != 0 ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 25 || root.screen == 26 || root.screen == 27 || root.screen == 28 || root.screen == 29 || root.screen == 30 || root.screen == 31 || root.screen == 32 || root.screen == 33 || root.screen == 34 || (root.screen >= 35 && root.screen <= 49) ? 1 : 0) + (root.screen == 34 ? 1 : 0) + (root.screen == 28 && root.cm-panel ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 3 && root.bin-selecting ? 1 : 0) + (root.screen == 46 && root.pc-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0) + (root.screen == 49 ? 1 : 0) + (root.screen == 48 && root.lk-sheet ? 1 : 0);
     go-back => {
         if (PlentyJoin.open) { PlentyJoin.tapped("back"); }
         else if (root.menu-open) { root.menu-open = false; }
@@ -26,6 +26,7 @@ export component SampleWindow inherits PlentyWindow {
         else if (root.screen == 1) { root.settings-back(); }
         else if (root.screen == 5) { root.settings-tapped(-1, -1); }
         else if (root.screen == 9 && root.td-selecting) { root.td-close(); }
+        else if (root.screen == 3 && root.bin-selecting) { root.bin-select-close(); }
         else if (root.screen == 11 && root.td-asking) { root.td-asking = false; }
         else if (root.screen == 11) { root.td-form-back(); }
         else if (root.screen == 10) { root.screen = 9; }
@@ -136,6 +137,19 @@ export component SampleWindow inherits PlentyWindow {
     in property <string> bin-empty-sure;
     callback bin-delete(int);
     callback bin-empty();
+    // the bin's selecting and its big jobs (Plenty Core 0.34.9)
+    in-out property <bool> bin-selecting;
+    in property <[bool]> bin-picked;
+    in property <string> bin-count;
+    in property <bool> bin-all;
+    in property <bool> bin-busy;
+    callback bin-select-start(int);
+    callback bin-toggled(int);
+    callback bin-select-all();
+    callback bin-select-none();
+    callback bin-select-close();
+    callback bin-restore-chosen();
+    callback bin-delete-chosen();
     in-out property <string> link-text;
     in property <string> link-problem;
     callback link-pasted(string);
@@ -1133,6 +1147,7 @@ export component SampleWindow inherits PlentyWindow {
                         VerticalLayout {
                             Row { label: "The dial pad"; line: "Compact keys, the number above them, Call below"; opens: true; clicked => { root.lk-number = ""; root.screen = 49; } }
                             Row { label: "The app lock"; line: "Core's own App lock, upright or sideways; 2580 unlocks"; opens: true; clicked => { root.c4-tapped("lock-open"); } }
+                            Row { label: "Empty a big recycle bin"; line: "3,000 made-up things: select all, delete, then empty"; opens: true; clicked => { root.c4-tapped("big-bin"); } }
                             Row { label: "A reminder while locked"; line: "Lock again after 2 seconds, and a reminder to tap from outside"; clicked => { root.c4-tapped("lock-notice"); root.c4-said = "Reminder posted, lock armed"; } }
                             Row { label: "Lock again after 2 seconds"; line: "Leave the sample for longer, come back: it's locked"; clicked => { root.c4-tapped("lock-arm"); root.c4-said = "Lock again after 2 seconds: on"; } }
                             Row { label: "Reminders"; line: "A row's icon in its soft tile"; icon: @image-url("../../../crates/plenty-ui/ui/icons/bell.svg"); has-icon: true; tile: true; opens: true; clicked => { root.c4-said = "Tapped Reminders"; } }
@@ -2123,8 +2138,20 @@ export component SampleWindow inherits PlentyWindow {
         items: root.bin-items;
         go-back => { root.screen = 1; }
         restore-label: root.bin-restore;
-        empty => { root.dialog = 12; }
+        empty => { root.bin-empty(); }
         export => { root.tried-say("Export the bin: the phone's share sheet (drawn only)"); }
+        selecting: root.bin-selecting;
+        picked: root.bin-picked;
+        count-label: root.bin-count;
+        all-chosen: root.bin-all;
+        busy: root.bin-busy;
+        select-start(i) => { root.bin-select-start(i); }
+        toggled(i) => { root.bin-toggled(i); }
+        select-all => { root.bin-select-all(); }
+        select-none => { root.bin-select-none(); }
+        select-close => { root.bin-select-close(); }
+        restore-chosen => { root.bin-restore-chosen(); }
+        delete-chosen => { root.bin-delete-chosen(); }
         chosen(i) => { root.bin-chosen = i; root.dialog = 4; }
         restored(i) => { root.bin-put-back(i); }
     }

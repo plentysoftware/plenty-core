@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings › Accounts' name for the Plenty account (Plenty Core 0.34.9) -->
+    <string name="plenty_account_label">Plenty</string>
+</resources>
