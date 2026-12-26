@@ -578,11 +578,18 @@ impl Client {
     }
 
     fn order(&self) -> Vec<String> {
-        address_order(
-            self.home().as_deref(),
-            self.away().as_deref(),
-            self.last_worked().as_deref(),
-        )
+        // on the phone, by the connection (Plenty Core 0.34.9, `addresses`): home first on Wi-Fi, away only on
+        // mobile data; chosen again on every call, so a network change or a failed call is followed at once
+        match crate::addresses::network_now() {
+            crate::addresses::Network::Unknown => address_order(
+                self.home().as_deref(),
+                self.away().as_deref(),
+                self.last_worked().as_deref(),
+            ),
+            network => {
+                crate::addresses::order(self.home().as_deref(), self.away().as_deref(), network)
+            }
+        }
     }
 
     fn fetch_box_key(

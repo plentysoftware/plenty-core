@@ -301,6 +301,35 @@ mod dark {
             .unwrap_or(true)
     }
 
+    /// The shell's reading of the phone's connection (`PlentyNetwork`).
+    const NETWORK: &str = "org.plentysoftware.shell.PlentyNetwork";
+
+    /// The phone's connection now, for choosing a server's home or away address (Plenty Core 0.34.9,
+    /// `plenty_sync::addresses`), registered by `Phone::kept`.
+    pub fn network_kind() -> plenty_sync::addresses::Network {
+        use plenty_sync::addresses::Network;
+        let Some(phone) = crate::phone::kept_phone() else {
+            return Network::Unknown;
+        };
+        let kind = phone
+            .with("the phone's connection couldn't be read", |env, c| {
+                let cls = class(env, c, NETWORK)?;
+                env.call_static_method(
+                    &cls,
+                    "kind",
+                    "(Landroid/content/Context;)I",
+                    &[JValue::Object(c)],
+                )?
+                .i()
+            })
+            .unwrap_or(0);
+        match kind {
+            1 => Network::Wifi,
+            2 => Network::Mobile,
+            _ => Network::Unknown,
+        }
+    }
+
     /// The shell's count of the app going to the background and back (`PlentyAway`, any activity the manifest names).
     const AWAY: &str = "org.plentysoftware.shell.PlentyAway";
 
@@ -349,4 +378,18 @@ mod dark {
 }
 
 #[cfg(target_os = "android")]
-pub use dark::{away, count_away, dark_since, phone_dark};
+pub use dark::{away, count_away, dark_since, network_kind, phone_dark};
+
+/// Called by the shell's `PlentyAway` on Android's Start as the app comes back from the background, which it left at
+/// `left` (ms since 1970): App lock locks then, before the screen is drawn again (Plenty Core 0.34.9).
+// The name Android's JNI looks for. Reviewed (docs/SHELL.md "PlentyAway.cameBack"): only reads the number JNI hands it.
+#[cfg(target_os = "android")]
+#[allow(unsafe_code)]
+#[no_mangle]
+pub extern "system" fn Java_org_plentysoftware_shell_PlentyAway_cameBack<'a>(
+    _env: jni::JNIEnv<'a>,
+    _class: jni::objects::JClass<'a>,
+    left: i64,
+) {
+    plenty_ui::lock::came_back_now(left);
+}

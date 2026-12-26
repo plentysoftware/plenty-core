@@ -626,8 +626,28 @@ mod tests {
     }
 
     #[test]
-    fn a_thing_removed_here_only_never_comes_back_until_brought_back() {
-        // Declan, 24 Dec 2026: a delete on the phone stays on the phone unless the person says otherwise
+    fn a_delete_on_one_device_is_gone_on_the_other() {
+        // Declan, 26 Dec 2026: it's all one big sync; a delete reaches every device (the Standard 5.0.0 §6.7b point 4)
+        let server = FakeServer::new("Declan");
+        let a = joined(&server, "pixel", notes());
+        let b = joined(&server, "tablet", notes());
+        let pa = a.client.prefix().unwrap();
+        let id = format!("{pa}1");
+        a.source.put("notes", &id, json!({"title": "Bins"}));
+        run(&a, Why::SyncNow).unwrap();
+        run(&b, Why::SyncNow).unwrap();
+        assert!(b.source.all("notes").iter().any(|(i, _)| *i == id));
+        // deleted on the tablet, not where it was made: it goes from the server and the pixel too
+        b.source.delete("notes", &id);
+        run(&b, Why::SyncNow).unwrap();
+        run(&a, Why::SyncNow).unwrap();
+        assert!(server.records("notes").iter().all(|(i, _)| *i != id));
+        assert!(a.source.all("notes").iter().all(|(i, _)| *i != id));
+    }
+
+    #[test]
+    fn a_thing_removed_here_by_an_older_version_stays_away_until_brought_back() {
+        // Plenty Core 0.34.6 to 0.34.8 kept a delete on the phone; what it kept away stays away after 0.34.9
         let server = FakeServer::new("Declan");
         let a = joined(&server, "pixel", notes());
         let b = joined(&server, "tablet", notes());

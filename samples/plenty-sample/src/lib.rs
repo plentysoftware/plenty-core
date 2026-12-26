@@ -80,6 +80,8 @@ plenty_ui::bulk_glue!(SampleWindow);
 plenty_ui::choose_glue!(SampleWindow);
 // Core's answers to the shared Settings rows (Plenty Core 0.34.3): `answer_shared_row`, `toggled_shared`
 plenty_ui::shared_rows_glue!(SampleWindow);
+// App lock over everything (Plenty Core 0.34.9): `open_lock`, `wire_lock`, `lock_showing`
+plenty_ui::lock_glue!(SampleWindow);
 // the start work that waits for the first frame (Plenty Core 0.34.4)
 plenty_ui::first_frame_glue!(SampleWindow);
 
@@ -148,6 +150,7 @@ pub(crate) fn apply(w: &SampleWindow, c: &Choices) {
 pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
     wire_busy(w);
     core034::wire(w);
+    core0347::wire_sample_lock(w);
     w.on_send_another_way(system::send_another_way);
     w.on_crash_copied(system::crash_copy);
     system::crash_note(w);

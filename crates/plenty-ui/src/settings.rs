@@ -2351,6 +2351,9 @@ pub struct Connect {
     pub home: Option<String>,
     /// The away address.
     pub away: Option<String>,
+    /// The address that answered last (the client's `last_worked`), for the quiet line saying which one is in use
+    /// (Plenty Core 0.34.9, the Standard 5.0.0 §7); `None` before the first answer.
+    pub in_use: Option<String>,
     /// How the link is encrypted.
     pub encrypted: Encrypted,
     /// When the last sync was (ms), or 0.
@@ -2372,6 +2375,19 @@ pub struct Connect {
     pub stays_here: Vec<String>,
     /// Another Plenty app here is joined: (your name, the household's name).
     pub welcome_back: Option<(String, String)>,
+}
+
+/// The quiet line under the addresses saying which one is in use (Plenty Core 0.34.9), when one has answered.
+fn in_use_line(c: &Connect) -> Option<String> {
+    let used = c.in_use.as_deref()?.trim();
+    let same = |a: &Option<String>| a.as_deref().is_some_and(|a| a.trim() == used);
+    if same(&c.home) {
+        Some(w("plenty_core_server_in_use_home"))
+    } else if same(&c.away) {
+        Some(w("plenty_core_server_in_use_away"))
+    } else {
+        None
+    }
 }
 
 /// The "Stays on this phone" note, when there's anything to list.
@@ -2611,34 +2627,35 @@ pub fn connect(c: &Connect) -> Page {
             Encrypted::No => "plenty_connect_encrypted_no",
         });
         let (none_home, none_away) = (w("plenty_connect_none"), w("plenty_connect_public_none"));
-        sections.push(Section {
-            label: None,
-            rows: vec![
-                // shown, not tapped: an action row with no action was a dead tap in every app joined to a server
-                // (Talk's Household check, Screens 51075453403)
-                Row::Fixed {
-                    title: w("plenty_connect_encrypted"),
-                    info: Some(w("plenty_connect_encrypted_info")),
-                    value: enc,
-                },
-                Row::Address {
-                    label: w("plenty_connect_local"),
-                    value: c
-                        .home
-                        .clone()
-                        .filter(|h| !h.trim().is_empty())
-                        .unwrap_or(none_home),
-                },
-                Row::Address {
-                    label: w("plenty_connect_public"),
-                    value: c
-                        .away
-                        .clone()
-                        .filter(|h| !h.trim().is_empty())
-                        .unwrap_or(none_away),
-                },
-            ],
-        });
+        let mut rows = vec![
+            // shown, not tapped: an action row with no action was a dead tap in every app joined to a server
+            // (Talk's Household check, Screens 51075453403)
+            Row::Fixed {
+                title: w("plenty_connect_encrypted"),
+                info: Some(w("plenty_connect_encrypted_info")),
+                value: enc,
+            },
+            Row::Address {
+                label: w("plenty_core_server_home"),
+                value: c
+                    .home
+                    .clone()
+                    .filter(|h| !h.trim().is_empty())
+                    .unwrap_or(none_home),
+            },
+            Row::Address {
+                label: w("plenty_core_server_away"),
+                value: c
+                    .away
+                    .clone()
+                    .filter(|h| !h.trim().is_empty())
+                    .unwrap_or(none_away),
+            },
+        ];
+        if let Some(line) = in_use_line(c) {
+            rows.push(Row::Note { text: line });
+        }
+        sections.push(Section { label: None, rows });
         sections.push(Section {
             label: Some(w("plenty_connect_what_label")),
             rows: c
@@ -3219,6 +3236,7 @@ mod tests {
             device: Some("Alice's phone".into()),
             home: Some("http://192.168.1.20:8787".into()),
             away: None,
+            in_use: None,
             encrypted: Encrypted::Yes,
             last_sync: 1_000,
             now: 1_000 + 5 * 60_000,
@@ -3230,6 +3248,35 @@ mod tests {
             stays_here: vec!["The notes folder".into()],
             welcome_back: None,
         }
+    }
+
+    #[test]
+    fn the_connect_page_says_which_address_is_in_use() {
+        // the Standard 5.0.0 §7: a quiet line says which address is in use (Plenty Core 0.34.9)
+        let at = |in_use: Option<&str>| {
+            let p = connect(&Connect {
+                away: Some("https://connect.example.com".into()),
+                in_use: in_use.map(Into::into),
+                ..connect_state(true)
+            });
+            p.sections
+                .iter()
+                .flat_map(|s| &s.rows)
+                .find_map(|r| match r {
+                    Row::Note { text } if text.starts_with("Using the") => Some(text.clone()),
+                    _ => None,
+                })
+        };
+        assert_eq!(
+            at(Some("http://192.168.1.20:8787")).as_deref(),
+            Some("Using the home address now")
+        );
+        assert_eq!(
+            at(Some("https://connect.example.com")).as_deref(),
+            Some("Using the away-from-home address now")
+        );
+        assert_eq!(at(None), None);
+        assert_eq!(at(Some("https://elsewhere.example.com")), None);
     }
 
     #[test]

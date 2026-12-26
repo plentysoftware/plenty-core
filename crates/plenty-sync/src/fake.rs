@@ -670,6 +670,20 @@ impl MemSource {
             .map(|t| t.data.clone())
     }
 
+    /// Deletes a thing on the phone (to the bin), waiting to be sent (as `plenty_store::Store::delete`).
+    pub fn delete(&self, c: &str, id: &str) {
+        let mark = self.mark.fetch_add(1, Ordering::SeqCst) + 1;
+        if let Some(t) = self
+            .things
+            .lock()
+            .unwrap()
+            .get_mut(&(c.to_string(), id.to_string()))
+        {
+            t.deleted = true;
+            t.changed = mark;
+        }
+    }
+
     /// Takes a thing off the phone, telling nobody (as `plenty_store::Store::forget`).
     pub fn forget(&self, c: &str, id: &str) {
         self.things

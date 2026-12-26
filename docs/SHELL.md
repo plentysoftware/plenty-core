@@ -71,6 +71,7 @@ _Guide §12. The shell holds no logic and no words; it passes things through. Ea
 | `family.rs`, `Java_org_plentysoftware_shell_PlentyJoinOnce_join` | `#[no_mangle]` entry, and calling the app's `plenty_family_door` | As above |
 | `family.rs`, `Java_org_plentysoftware_shell_PlentyPair_answer` | `#[no_mangle]` entry, and calling the app's `plenty_family_door` | As above |
 | `notify.rs`, `Java_org_plentysoftware_shell_PlentyNotice_action` | `#[no_mangle]` entry, and calling the app's `plenty_notification_action` | The name JNI looks for; it only reads what JNI hands it; the app's stub defines the handler with exactly this signature |
+| `screen.rs`, `Java_org_plentysoftware_shell_PlentyAway_cameBack` | `#[no_mangle]` entry | The name JNI looks for; it only reads the number JNI hands it (Plenty Core 0.34.9) |
 | `biometric.rs`, `Java_org_plentysoftware_shell_PlentyBiometric_answered` | `#[no_mangle]` entry | The name JNI looks for; it only reads the numbers JNI hands it |
 | `pickers.rs`, `Java_org_plentysoftware_shell_PlentyPickers_datePicked`, `timePicked` | `#[no_mangle]` entries | The names JNI looks for; they only read the numbers JNI hands them |
 | `webpage.rs`, `Java_org_plentysoftware_shell_PlentyWebScreen_used` | `#[no_mangle]` entry | The name JNI looks for; it only reads the request number and the answer JNI hands it |

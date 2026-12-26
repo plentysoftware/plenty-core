@@ -205,10 +205,60 @@ pub fn came_back(
     let first = seen.is_none();
     let new = seen.is_some_and(|s| starts > s);
     *seen = Some(starts);
-    if first || !new || showing || !lock.on {
+    if first || !new {
         return false;
     }
-    now - left > lock.after_ms
+    locks_on_return(lock, left, now, showing)
+}
+
+/// Whether the app locks as it comes back from the background, left at `left` (ms since 1970): App lock is on, the
+/// lock screen isn't up already, nothing holds it off ([`hold`]: a call screen) and the app was away longer than
+/// Lock again after. The rule [`came_back`] and `lock_glue!`'s Android Start both use (Plenty Core 0.34.9).
+///
+/// ```
+/// use plenty_ui::lock::{locks_on_return, Lock};
+/// let lock = Lock { on: true, after_ms: 60_000, ..Lock::default() };
+/// assert!(locks_on_return(&lock, 1_000, 200_000, false), "away 199 s, Lock again after 1 minute");
+/// assert!(!locks_on_return(&lock, 1_000, 30_000, false), "away 29 s");
+/// assert!(!locks_on_return(&lock, 1_000, 200_000, true), "already showing");
+/// ```
+pub fn locks_on_return(lock: &Lock, left: i64, now: i64, showing: bool) -> bool {
+    lock.on && !showing && !held() && left > 0 && now - left > lock.after_ms
+}
+
+/// Held off: App lock never opens over the screen while this is on (Plenty Core 0.34.9).
+static HELD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Holds App lock off while a screen that must never be covered is up (Plenty Talk's call screen, over the phone's
+/// own lock screen), and lets it go again after: `hold(true)` as it opens, `hold(false)` as it closes.
+pub fn hold(on: bool) {
+    HELD.store(on, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// Whether something holds App lock off now ([`hold`]).
+pub fn held() -> bool {
+    HELD.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// What runs as the app comes back from the background: `left` is when it went (ms since 1970).
+pub type ReturnHook = Box<dyn Fn(i64) + Send + Sync>;
+
+/// The hook `lock_glue!` sets, which the shell calls on Android's Start (Plenty Core 0.34.9).
+static ON_RETURN: std::sync::Mutex<Option<ReturnHook>> = std::sync::Mutex::new(None);
+
+/// Sets what runs as the app comes back from the background (`lock_glue!`'s `wire_lock` does; the last one set is
+/// the one that runs).
+pub fn on_return(hook: impl Fn(i64) + Send + Sync + 'static) {
+    *ON_RETURN.lock().unwrap_or_else(|e| e.into_inner()) = Some(Box::new(hook));
+}
+
+/// The app came back from the background, which it left at `left` (ms since 1970): the shell's `PlentyAway` calls
+/// this on Android's Start, before the screen is drawn again, so the lock is up before anything under it shows.
+pub fn came_back_now(left: i64) {
+    let kept = ON_RETURN.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(hook) = kept.as_ref() {
+        hook(left);
+    }
 }
 
 /// A PIN pad or pattern on screen.
@@ -420,6 +470,22 @@ mod tests {
         assert!(!came_back(&lock, &mut seen, 6, 0, 900_000, true));
         lock.on = false;
         assert!(!came_back(&lock, &mut seen, 7, 0, 990_000, false));
+        // held off (Talk's call screen): nothing, and as before once it's let go (Plenty Core 0.34.9)
+        lock.on = true;
+        hold(true);
+        assert!(!came_back(&lock, &mut seen, 8, 1_000, 2_000_000, false));
+        hold(false);
+        assert!(came_back(&lock, &mut seen, 9, 1_000, 2_000_000, false));
+    }
+
+    #[test]
+    fn the_return_hook_hears_when_the_app_left() {
+        use std::sync::atomic::{AtomicI64, Ordering};
+        let heard = std::sync::Arc::new(AtomicI64::new(0));
+        let h = heard.clone();
+        on_return(move |left| h.store(left, Ordering::SeqCst));
+        came_back_now(42_000);
+        assert_eq!(heard.load(Ordering::SeqCst), 42_000);
     }
 
     #[test]

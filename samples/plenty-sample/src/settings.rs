@@ -154,6 +154,7 @@ impl State {
                     device: None,
                     home: None,
                     away: None,
+                    in_use: None,
                     encrypted: settings::Encrypted::No,
                     last_sync: 0,
                     now: 0,

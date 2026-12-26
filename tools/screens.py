@@ -2061,6 +2061,11 @@ TWICE_ROW = "The screenshot notice, twice"
 LOOK_ROW = "Core 0.34.8 pieces"
 LOCK_ROW = "The app lock"
 RELOCK_ROW = "Lock again after 2 seconds"
+NOTICE_LOCK_ROW = "A reminder while locked"
+# the made-up reminder's words (samples/plenty-sample/src/core0347.rs, LOCKED_NOTICE)
+LOCKED_NOTICE = "Sample reminder: water the fern"
+# App lock's titles (Core's "Enter PIN"; the sample's own pad said "Enter your PIN" before Plenty Core 0.34.9)
+LOCK_TITLES = ("Enter PIN", "Enter your PIN")
 LOCK_KEYS = ("1", "2", "3", "4", "5", "6", "7", "8", "9", "Delete", "0", "OK")
 NOTICE_CHOICES = ("Keep screenshots blocked", "Allow screenshot once", "Turn screenshots on")
 look_checked = [False]
@@ -2194,6 +2199,37 @@ def look_check(mode):
     lock_check(mode)
 
 
+def lock_words(root):
+    """The words App lock's own page shows (its keys, title and digit line), which aren't from under it."""
+    return set(LOCK_KEYS) | set(LOCK_TITLES) | {"Pattern", "PIN", "Fingerprint", "Cancel", "No digits entered"}
+
+
+def under_lock_leak(mode, under, root, where):
+    """Plenty Core 0.34.9 (Talk's Pixel 3a check, 26 Dec 2026: contact names and call rows were in the accessibility
+    tree behind the PIN pad): with App lock up, none of the words of the page under it may be in Android's tree. Gives
+    whether nothing leaked."""
+    own = lock_words(root)
+    seen = {label(n) for n in nodes(root)} - own
+    leaked = sorted(w for w in seen & under if w and not w.endswith("digits entered"))
+    if leaked:
+        problem(f"{mode}: {where}, App lock is up but the page under it is still in Android's accessibility tree "
+                f"({', '.join(repr(w) for w in leaked[:6])}): nothing under the lock may be read (Plenty Core 0.34.9)")
+        return False
+    return True
+
+
+def unlock_2580(root):
+    """Types 2 5 8 0 and OK on App lock's PIN pad; gives whether every key was there."""
+    keys = dict((name, n) for name, n in tappables(root) if name in LOCK_KEYS)
+    if any(k not in keys for k in "2580") or "OK" not in keys:
+        return False
+    for k in "2580":
+        tap(keys[k])
+    tap(keys["OK"])
+    time.sleep(1.5)
+    return True
+
+
 def lock_check(mode):
     """The app lock's PIN pad sideways (Plenty Core 0.34.8; Connect's sideways Screens found 7 8 9 cut off and 0,
     Delete and OK out of reach, and the typed digits silent): Settings › Sample checks › Core 0.34.8 pieces › The app
@@ -2229,9 +2265,12 @@ def lock_check(mode):
         if row is None:
             problem(f"{mode}: {LOOK_ROW} has no {LOCK_ROW} row")
             return
+        # the page's words, to look for under the lock
+        under = {label(n) for n in nodes(dump())} - {""}
         tap(row)
         time.sleep(1)
         root = dump()
+        under_lock_leak(mode, under, root, f"{LOOK_ROW} › {LOCK_ROW}")
         whole = [bounds(n) for n in root.iter("node") if bounds(n)]
         wide = max((b[2] for b in whole), default=0)
         high = max((b[3] for b in whole), default=0)
@@ -2251,7 +2290,7 @@ def lock_check(mode):
         for n in nodes(root):
             words = label(n)
             b = bounds(n)
-            if b and (words == "Enter your PIN" or words.endswith("digits entered")):
+            if b and (words in LOCK_TITLES or words.endswith("digits entered")):
                 if b[0] < 16 * dp - 2 or b[2] > wide - 16 * dp + 2:
                     problem(f"{mode}: the app lock's {words!r} runs from x {b[0]} to {b[2]} of {wide}: outside the "
                             f"page's 16 dp margins (Plenty Core 0.34.8)")
@@ -2276,12 +2315,97 @@ def lock_check(mode):
         if widened:
             time.sleep(2)
     relock_check(mode)
+    notice_lock_check(mode)
+
+
+def bring_back():
+    """The app brought forward from the launcher, as the home screen does (not started again)."""
+    activity = launcher_activity()
+    if activity:
+        # the launcher's own intent (MAIN, LAUNCHER, new task and reset if needed), which brings the app's task
+        # forward; a bare `am start -n` started a second screen over it on the tablet, showing Welcome over the
+        # lock (Screens 51886662565, tablet 6/6, picture 074)
+        shell(f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 "
+              f"-n {activity} >/dev/null 2>&1")
+    else:
+        shell(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
+
+
+def notice_lock_check(mode):
+    """Back over a second screen, from a notification (Plenty Core 0.34.9): Core 0.34.8 pieces › A reminder while
+    locked posts a reminder-style notification carrying data (a place to open) and arms Lock again after 2 seconds;
+    Home for 5 seconds, then the notification tapped in Android's shade: App lock must be up with nothing under it in
+    Android's tree, and Back must leave it locked or leave the app, never show the sample unlocked. 2580 then opens
+    it."""
+    if not open_settings(mode):
+        return
+    row = find_row(LOOK_ROW, tries=60)
+    if row is None:
+        return
+    tap(row)
+    time.sleep(1)
+    row = find_row(NOTICE_LOCK_ROW)
+    if row is None:
+        problem(f"{mode}: {LOOK_ROW} has no {NOTICE_LOCK_ROW} row (Plenty Core 0.34.9's notification lock check)")
+        return
+    under = {label(n) for n in nodes(dump())} - {""}
+    # the sample's notifications, allowed as the person would (Android 13 and later ask)
+    shell(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS >/dev/null 2>&1")
+    since = shell("date '+%m-%d %H:%M:%S.000'").strip()
+    tap(row)
+    time.sleep(1)
+    shell("input keyevent KEYCODE_HOME")
+    time.sleep(5)
+    shell("cmd statusbar expand-notifications")
+    time.sleep(2)
+    shade = fresh_dump()
+    note = next((n for n in shade.iter("node") if LOCKED_NOTICE in (n.get("text") or "")), None)
+    if note is None or not bounds(note):
+        log = shell(f"logcat -d -b main -t '{since}' | grep -o 'sample lock: .*'") if since else ""
+        problem(f"{mode}: {NOTICE_LOCK_ROW}: the reminder wasn't in Android's shade "
+                f"({', '.join(ln.strip() for ln in log.splitlines() if ln.strip()) or 'nothing said'})")
+        shell("cmd statusbar collapse")
+        bring_back()
+        return
+    tap(note)
+    time.sleep(2.5)
+    root = dump()
+    keys = [name for name, _ in tappables(root) if name in LOCK_KEYS]
+    if len(keys) != len(LOCK_KEYS):
+        problem(f"{mode}: {NOTICE_LOCK_ROW}: opened from the reminder after 5 seconds away (lock after 2), the "
+                f"sample wasn't locked ({len(keys)} PIN keys on screen)")
+        back()
+        return
+    leaked = not under_lock_leak(mode, under, root, "opened from the reminder")
+    shell("input keyevent KEYCODE_BACK")
+    time.sleep(1.5)
+    after = dump()
+    keys = [name for name, _ in tappables(after) if name in LOCK_KEYS]
+    if in_front() and len(keys) != len(LOCK_KEYS):
+        problem(f"{mode}: {NOTICE_LOCK_ROW}: Back on App lock (opened from the reminder) showed the sample unlocked; "
+                f"Back leaves the app or stays on the lock, never past it (Plenty Core 0.34.9)")
+        return
+    if not in_front():
+        bring_back()
+        time.sleep(2.5)
+        after = dump()
+    since = shell("date '+%m-%d %H:%M:%S.000'").strip()
+    if not unlock_2580(after):
+        problem(f"{mode}: {NOTICE_LOCK_ROW}: back in the sample after Back, App lock's keys weren't there to unlock")
+        return
+    log = shell(f"logcat -d -b main -t '{since}' | grep -o 'sample lock: .*'") if since else ""
+    if "sample lock: unlocked" in log and not leaked:
+        report.append("  - a reminder tapped while locked: App lock up, nothing under it in the tree, Back never "
+                      "past it, 2580 opened it")
+    elif "sample lock: unlocked" not in log:
+        problem(f"{mode}: {NOTICE_LOCK_ROW}: 2580 didn't open App lock after the reminder")
 
 
 def relock_check(mode):
     """Lock again after (Plenty Core 0.34.8; Connect's phone check: an app that locked only at a cold start): Core
     0.34.8 pieces › Lock again after 2 seconds, then Home for 5 seconds and the app brought back from the launcher
-    (not started again): the PIN pad must be up and the sample's log say "sample lock: locked again"."""
+    (not started again): the PIN pad must be up, with nothing under it in Android's tree (Plenty Core 0.34.9, which
+    locks on Android's Start), and 2580 must open it (the sample's log: "sample lock: unlocked")."""
     if not open_settings(mode):
         return
     row = find_row(LOOK_ROW, tries=60)
@@ -2293,30 +2417,30 @@ def relock_check(mode):
     if row is None:
         problem(f"{mode}: {LOOK_ROW} has no {RELOCK_ROW} row (Plenty Core 0.34.8's Lock again after check)")
         return
-    since = shell("date '+%m-%d %H:%M:%S.000'").strip()
+    under = {label(n) for n in nodes(dump())} - {""}
     tap(row)
     time.sleep(1)
     shell("input keyevent KEYCODE_HOME")
     time.sleep(5)
-    activity = launcher_activity()
-    if activity:
-        # the launcher's own intent (MAIN, LAUNCHER, new task and reset if needed), which brings the app's task
-        # forward; a bare `am start -n` started a second screen over it on the tablet, showing Welcome over the
-        # lock (Screens 51886662565, tablet 6/6, picture 074)
-        shell(f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 "
-              f"-n {activity} >/dev/null 2>&1")
-    else:
-        shell(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
+    bring_back()
     time.sleep(2.5)
+    root = dump()
+    keys = [name for name, _ in tappables(root) if name in LOCK_KEYS]
+    if len(keys) != len(LOCK_KEYS):
+        problem(f"{mode}: Lock again after 2 seconds, away 5: not locked when it came back "
+                f"({len(keys)} PIN keys on screen)")
+        back()
+        return
+    leaked = not under_lock_leak(mode, under, root, "Lock again after, back from the launcher")
+    since = shell("date '+%m-%d %H:%M:%S.000'").strip()
+    unlock_2580(root)
     log = shell(f"logcat -d -b main -t '{since}' | grep -o 'sample lock: .*'") if since else ""
     lines = [ln.strip() for ln in log.splitlines() if ln.strip()]
-    keys = [name for name, _ in tappables(dump()) if name in LOCK_KEYS]
-    if "sample lock: locked again" in lines and len(keys) == len(LOCK_KEYS):
-        report.append("  - Lock again after: away 5 seconds (lock after 2), back from the launcher: locked")
-    else:
-        problem(f"{mode}: Lock again after 2 seconds, away 5: not locked when it came back "
-                f"({', '.join(lines) or 'nothing said'}; {len(keys)} PIN keys on screen)")
-    back()
+    if "sample lock: unlocked" in lines and not leaked:
+        report.append("  - Lock again after: away 5 seconds (lock after 2), back from the launcher: locked, nothing "
+                      "under it in the tree, 2580 opened it")
+    elif "sample lock: unlocked" not in lines:
+        problem(f"{mode}: Lock again after: locked, but 2580 didn't open it ({', '.join(lines) or 'nothing said'})")
 
 
 def back_out(mode):

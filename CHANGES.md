@@ -2,6 +2,66 @@
 
 Every Plenty Core release, newest first, with what changed and the code changes an app makes when it moves past that release; an app on an older Core reads every section above its own version.
 
+## 0.34.9 (December 2026)
+
+App lock covers everything, locks on Android's Start, and is checked from a notification; one sync with deletes
+everywhere; and a server's home and away addresses, either one enough.
+
+- **Nothing under App lock is read** (Talk's Pixel 3a check, 26 Dec 2026: contact names and call rows were in
+  Android's accessibility tree behind the PIN pad): `PlentyWindow` now draws App lock itself, over everything (the
+  `PlentyLockHost` global), and hides the app's screens and every menu, dialog, Choose, Join and QR page while it's
+  up, so nothing under it is drawn, tapped or read by a screen reader. `lock_glue!` fills the global; the app's own
+  `LockScreen` and its `lock-*` window properties and callbacks go. `lock_showing(&w)` says whether it's up. Back on
+  it cancels when it can be cancelled (turning App lock on or off) and otherwise leaves the app, never past the lock.
+- **Lock again after locks on Android's Start** (was a 400 ms look): the shell's `PlentyAway` tells Rust as the app
+  comes back (`lock::came_back_now`, through `lock::on_return`, which `wire_lock` sets), before the screen is drawn
+  again. The rule is `lock::locks_on_return` (on, not up already, away longer than the choice), which `came_back`
+  uses too. `lock::hold(true)` holds App lock off while a screen that must never be covered is up (Talk's call screen
+  over the phone's lock screen), `hold(false)` lets it go. `PlentyRust.load` falls back to the activity's
+  `android.app.lib_name` for an app without the `org.plentysoftware.rust_lib` meta-data.
+- **The sample uses Core's own App lock** (`lock_glue!`, a made-up PIN 2580 kept only while it runs): Settings ›
+  Sample checks › Core 0.34.8 pieces › The app lock, Lock again after 2 seconds, and a new A reminder while locked,
+  which posts a reminder-style notification carrying data (a place to open) with Lock again after armed.
+- **Screens checks** that none of the words of the page under App lock are in Android's tree while it's up (the app
+  lock, Lock again after, and opened from a notification); that a notification tapped after Lock again after opens on
+  App lock, and Back on it never shows the app unlocked; and unlocks each with 2580 (Core's title, "Enter PIN", is
+  accepted with the old "Enter your PIN").
+- **One sync, deletes everywhere** (Declan, 26 Dec 2026; the Standard 5.0.0 §6.7 and §6.7b; the Carry list's row
+  91): a delete always reaches the household, through the store (`delete`, to the bin, sent with the next round).
+  The "Deletes reach Plenty Connect" switch is gone, and with it `removed_here::remove_here`: an app can no longer
+  remove something on one phone only. Ids an older version kept off this phone stay off (the person chose that then),
+  `removed_here::bring_back` still brings them back, and a delete from Plenty Connect only (`kept_here`) is unchanged.
+  An app that isn't joined keeps its data on the device as before. A sync test: a delete on one device is gone on the
+  other.
+- **Home and away addresses** (Declan; the Standard §7 and §9.6; the Carry list's row 90): `plenty_sync::addresses`.
+  Two addresses, either one enough. On Wi-Fi (or Ethernet) the home address is tried first and the away one within
+  2 s if home doesn't answer (`HOME_TIMEOUT`); on mobile data only the away one. The choice is made again on every
+  call, so a network change or a failed call is followed at once (`addresses::Choice` keeps a choice for something
+  that checks less often: on a network change, a failed call, or every 15 minutes). The shell reads the connection
+  (`PlentyNetwork`, needs `ACCESS_NETWORK_STATE`, which the shell's WorkManager already brings) and `Phone::kept`
+  registers it (`addresses::set_network_source`); off the phone the old order stays (home, away, the last that
+  worked first). Join keeps both addresses from the link, as before. Settings › Plenty Connect's address rows say
+  "Server address (at home, optional)" and "Server address (away from home)", with a quiet line under them: "Using
+  the home address now" or "Using the away-from-home address now" (`settings::Connect`'s new `in_use`). Unit tests:
+  home only, away only, both, home failing, Wi-Fi to mobile data.
+- Not in this round: Screens' Household check stays one job (`app-household.yml` runs one app script on one
+  emulator; splitting it needs each app's script split first).
+
+### What each app must do
+
+1. **App lock:** export `PlentyLockHost` from the app's main `.slint` (beside `PlentyAskHost`), delete the app's own
+   `LockScreen` and its `lock-*` window properties and callbacks, and replace `get_lock_shown()` with
+   `lock_showing(&w)`. Keep calling `open_lock` at start when `Lock::locks`; drop any timer or lifecycle code of the
+   app's own for Lock again after.
+2. **A screen that must never be covered** (Talk's call screen): `plenty_ui::lock::hold(true)` as it opens and
+   `hold(false)` as it closes, in place of the app's own check.
+3. **Deletes:** delete through the store (`delete`); remove any call to `removed_here::remove_here` and the app's
+   "Deletes reach Plenty Connect" switch, its setting and its words. Nothing to move: what an older version kept off
+   the phone stays off.
+4. **Addresses:** set `settings::Connect`'s new `in_use` from `client.last_worked()` (or `None`). An app that built
+   its own address labels takes Core's (`plenty_core_server_home`, `plenty_core_server_away`).
+5. An app whose manifest removes `ACCESS_NETWORK_STATE` (an app that never syncs) needs nothing: it has no server.
+
 ## 0.34.8 (December 2026)
 
 The new look (the approved redesign, the Standard 5.0.0 §0b and §0c; Declan's feedback 1 to 23): Edition 5's

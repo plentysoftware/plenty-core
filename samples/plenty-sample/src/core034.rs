@@ -43,23 +43,21 @@ fn tapped(weak: &Weak<SampleWindow>, id: &str) {
             number.pop();
             w.set_lk_number(number.into());
         }
-        // the app lock's delete (Plenty Core 0.34.8): the last digit and its dot off
-        "lock-back" => {
+        // Core's App lock over everything (Plenty Core 0.34.9)
+        "lock-open" => {
             let Some(w) = weak.upgrade() else { return };
-            let mut digits = w.get_lk_digits().to_string();
-            let mut dots = w.get_lk_pin().to_string();
-            digits.pop();
-            dots.pop();
-            w.set_lk_digits(digits.into());
-            w.set_lk_pin(dots.into());
+            crate::core0347::open_sample_lock(&w);
         }
-        // what the screens walk reads: the PIN pad sideways must still unlock
-        "lock-unlocked" => crate::core0347::phone_log("sample lock: unlocked"),
+        // a reminder-style notification carrying data, tapped while locked (Plenty Core 0.34.9)
+        "lock-notice" => {
+            let Some(w) = weak.upgrade() else { return };
+            crate::core0347::arm_relock(&w);
+            crate::core0347::locked_notice();
+        }
         "lock-arm" => {
             let Some(w) = weak.upgrade() else { return };
             crate::core0347::arm_relock(&w);
         }
-        "lock-wrong" => crate::core0347::phone_log("sample lock: wrong"),
         // the screens check's busy step: the loading bar must be in the top bar within 300 ms, and gone after
         "wait" => {
             say(weak, "Waiting 3 seconds…");

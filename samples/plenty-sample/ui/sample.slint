@@ -1,12 +1,12 @@
 // The sample app: every plenty-ui piece on three screens (a list, an empty tab, Settings) with a dialog, a text box
 // and a message. Made only of plenty-ui pieces.
-import { PlentyTheme, PlentyBusy, PlentyAskHost, PlentyQrHost, PlentyChooseHost, PlentyChooseKind, PlentyChooseRow, LoadingBar, Spinner, Icon, Field, PullToRefresh, Wheel, PlentyScroll, DragArea, ServerForm, Tile, TileGrid, CardList, ListRow, BarKind, TopAction, Menu, MenuPlace, PlentyMenuHost, PlentyBackdrop, PlentyWindow, MiniPlayer, SeekBar, PlayerControls, Pill, SliderRow, ArrangeRow, TilePalette, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, Waveform, PlayerCard, RoundButton, LineChart, QuickPanel, QuickRowData, ActionCard, PlentyJoin, JoinStart, ChoiceDialog, ListDetail, ListPane, DetailPane, HelpScreen, HelpItem, FeedbackScreen, IconTile, HistoryItem, HistoryDay, HistoryList, TimelineItem, TimelineList, Sheet, ProgressCard, LockScreen } from "@plenty/plenty.slint";
+import { PlentyTheme, PlentyBusy, PlentyAskHost, PlentyQrHost, PlentyChooseHost, PlentyChooseKind, PlentyChooseRow, LoadingBar, Spinner, Icon, Field, PullToRefresh, Wheel, PlentyScroll, DragArea, ServerForm, Tile, TileGrid, CardList, ListRow, BarKind, TopAction, Menu, MenuPlace, PlentyMenuHost, PlentyBackdrop, PlentyWindow, MiniPlayer, SeekBar, PlayerControls, Pill, SliderRow, ArrangeRow, TilePalette, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, Waveform, PlayerCard, RoundButton, LineChart, QuickPanel, QuickRowData, ActionCard, PlentyJoin, JoinStart, ChoiceDialog, ListDetail, ListPane, DetailPane, HelpScreen, HelpItem, FeedbackScreen, IconTile, HistoryItem, HistoryDay, HistoryList, TimelineItem, TimelineList, Sheet, ProgressCard, PlentyLockHost } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
 // Plenty Calendar's pieces (branch calendar-core), compiled here so a mistake in them shows in Check
 import { MonthGrid, TimeGrid, YearGrid, EventCard, ActionBar, CalDay, CalChip, CalHead, CalBlock, CalAllDay, CalMonth, CalEvent } from "@plenty/calendar.slint";
 // Plenty Talk's people and call pieces (branch talk-core), compiled here for the same reason
 import { Person, GroupChips, PinnedPeople, PinnedPerson, LetterStrip, RoundCallButton, CallGrid, CallKey, CallCard, CallBar, DialKey, DialKeys, PeopleRow, CallScreen, HeaderCard, HeaderShortcut, DialMatch, DialPad } from "@plenty/people.slint";
-export { PlentyTheme, PlentyBusy, PlentyMenuHost, PlentyAskHost, PlentyQrHost, PlentyChooseHost, PlentyChooseKind, PlentyChooseRow, PlentyBackdrop, MenuItem, MenuPlace, PlentyJoin, HelpItem, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile, ReceiptTileData, MdBlock, GroupedItem, QuickRowData }
+export { PlentyTheme, PlentyBusy, PlentyMenuHost, PlentyAskHost, PlentyLockHost, PlentyQrHost, PlentyChooseHost, PlentyChooseKind, PlentyChooseRow, PlentyBackdrop, MenuItem, MenuPlace, PlentyJoin, HelpItem, SettingsSectionData, Point, BinItem, PinnedItem, DayData, GridCard, Tab, ListPickItem, ListPickAction, ChartBar, ChartMark, MapTile, ReceiptTileData, MdBlock, GroupedItem, QuickRowData }
 
 export struct Thing { name: string, line: string }
 
@@ -16,7 +16,7 @@ export component SampleWindow inherits PlentyWindow {
     page: "" + root.screen + "/" + root.settings-title;
     // Back: a dialog first, then the page (Settings goes back a page at a time)
     // Join Plenty Connect (Plenty Core 0.33.0) is over everything while it's open
-    depth: (PlentyJoin.open ? 1 : 0) + (root.menu-open ? 1 : 0) + (root.c4-menu != 0 ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 25 || root.screen == 26 || root.screen == 27 || root.screen == 28 || root.screen == 29 || root.screen == 30 || root.screen == 31 || root.screen == 32 || root.screen == 33 || root.screen == 34 || (root.screen >= 35 && root.screen <= 50) ? 1 : 0) + (root.screen == 34 ? 1 : 0) + (root.screen == 28 && root.cm-panel ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 46 && root.pc-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0) + (root.screen == 49 ? 1 : 0) + (root.screen == 50 ? 1 : 0) + (root.screen == 48 && root.lk-sheet ? 1 : 0);
+    depth: (PlentyJoin.open ? 1 : 0) + (root.menu-open ? 1 : 0) + (root.c4-menu != 0 ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 25 || root.screen == 26 || root.screen == 27 || root.screen == 28 || root.screen == 29 || root.screen == 30 || root.screen == 31 || root.screen == 32 || root.screen == 33 || root.screen == 34 || (root.screen >= 35 && root.screen <= 49) ? 1 : 0) + (root.screen == 34 ? 1 : 0) + (root.screen == 28 && root.cm-panel ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 46 && root.pc-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0) + (root.screen == 49 ? 1 : 0) + (root.screen == 48 && root.lk-sheet ? 1 : 0);
     go-back => {
         if (PlentyJoin.open) { PlentyJoin.tapped("back"); }
         else if (root.menu-open) { root.menu-open = false; }
@@ -44,7 +44,6 @@ export component SampleWindow inherits PlentyWindow {
         else if (root.screen == 46 && root.pc-selecting) { root.pc-selecting = false; }
         else if (root.screen == 46) { root.screen = 1; root.take-back-focus(); }
         else if (root.screen == 49) { root.screen = 48; root.take-back-focus(); }
-        else if (root.screen == 50) { root.screen = 48; root.take-back-focus(); }
         else if (root.screen == 48 && root.lk-sheet) { root.lk-sheet = false; }
         else if (root.screen == 48) { root.screen = 1; root.take-back-focus(); }
         else if (root.screen >= 36 && root.screen <= 47) { root.screen = 35; root.take-back-focus(); }
@@ -1118,10 +1117,6 @@ export component SampleWindow inherits PlentyWindow {
     // with made-up data; the screens walk pictures them in every mode and runs the layout rules on them
     in-out property <string> lk-number;
     in-out property <bool> lk-sheet;
-    // the app lock (screen 50): the digits typed, and whether the last OK was wrong
-    in-out property <string> lk-pin;
-    in-out property <string> lk-digits;
-    in-out property <bool> lk-pin-wrong;
     in-out property <float> lk-done: 0.4;
     if root.screen == 48: Rectangle {
         background: PlentyTheme.page;
@@ -1137,7 +1132,8 @@ export component SampleWindow inherits PlentyWindow {
                     Card {
                         VerticalLayout {
                             Row { label: "The dial pad"; line: "Compact keys, the number above them, Call below"; opens: true; clicked => { root.lk-number = ""; root.screen = 49; } }
-                            Row { label: "The app lock"; line: "The PIN pad, upright or sideways; 2580 unlocks"; opens: true; clicked => { root.lk-pin = ""; root.lk-digits = ""; root.lk-pin-wrong = false; root.screen = 50; } }
+                            Row { label: "The app lock"; line: "Core's own App lock, upright or sideways; 2580 unlocks"; opens: true; clicked => { root.c4-tapped("lock-open"); } }
+                            Row { label: "A reminder while locked"; line: "Lock again after 2 seconds, and a reminder to tap from outside"; clicked => { root.c4-tapped("lock-notice"); root.c4-said = "Reminder posted, lock armed"; } }
                             Row { label: "Lock again after 2 seconds"; line: "Leave the sample for longer, come back: it's locked"; clicked => { root.c4-tapped("lock-arm"); root.c4-said = "Lock again after 2 seconds: on"; } }
                             Row { label: "Reminders"; line: "A row's icon in its soft tile"; icon: @image-url("../../../crates/plenty-ui/ui/icons/bell.svg"); has-icon: true; tile: true; opens: true; clicked => { root.c4-said = "Tapped Reminders"; } }
                             Row { label: "Family"; line: "The faint line between rows"; icon: @image-url("../../../crates/plenty-ui/ui/icons/family.svg"); has-icon: true; tile: true; clicked => { root.c4-said = "Tapped Family"; } }
@@ -1203,24 +1199,6 @@ export component SampleWindow inherits PlentyWindow {
                 }
             }
         }
-    }
-    // the app lock's PIN pad (Plenty Core 0.34.8, Connect's sideways Screens): every key reachable sideways, the typed
-    // digits read as how many; 2580 unlocks (made up), anything else is wrong
-    if root.screen == 50: LockScreen {
-        title: root.lk-pin-wrong ? "Wrong PIN. Try again" : "Enter your PIN";
-        wrong: root.lk-pin-wrong;
-        kind: 1;
-        can-cancel: true;
-        pin-shown: root.lk-pin;
-        cancel-label: "Cancel";
-        key(k) => {
-            if (k == "OK") {
-                if (root.lk-digits == "2580") { root.c4-tapped("lock-unlocked"); root.screen = 48; } else { root.lk-pin-wrong = true; root.c4-tapped("lock-wrong"); }
-                root.lk-pin = "";
-                root.lk-digits = "";
-            } else if (k == "C") { root.c4-tapped("lock-back"); } else { root.lk-pin += "•"; root.lk-digits += k; }
-        }
-        cancel() => { root.screen = 48; root.take-back-focus(); }
     }
     // the dial pad (Plenty Core 0.34.8, decision D5): 72px keys 26px apart, the number above, Call below
     if root.screen == 49: Rectangle {

@@ -124,6 +124,8 @@ pub fn state(p: &Phone, sync_now: settings::SyncNow, last: i64) -> settings::Con
         device: c.device_name(),
         home: c.home(),
         away: c.away(),
+        // which address answered last, for the quiet line under them (Plenty Core 0.34.9)
+        in_use: c.last_worked(),
         encrypted: if c.needs_rejoin() {
             settings::Encrypted::Rejoin
         } else if c.is_key_checked() {

@@ -322,13 +322,13 @@ macro_rules! colour_glue {
     };
 }
 
-/// Makes `open_lock(&window, purpose, &lock)` and `wire_lock(&window, get, put, ask_fingerprint)` for an app window
-/// with the standard App lock properties (`lock-shown`, `lock-title`, `lock-wrong`, `lock-kind`, `lock-can-switch`,
-/// `lock-can-cancel`, `lock-pin-shown`, `lock-dots`, `lock-path`, the labels `lock-pattern-label`,
-/// `lock-pin-label`, `lock-fingerprint-label`, `lock-cancel-label`, `lock-delete-label`, `lock-ok-label`, and the
-/// callbacks `lock-key`, `lock-switch`, `lock-dot-touch`, `lock-fingerprint`, `lock-cancel`) around a
-/// `LockScreen` shown while `lock-shown` (Plenty Core 0.10.3). `get` gives the lock as kept; `put` keeps it and
-/// hears what happened (`None`: cancelled); `ask_fingerprint` opens Android's prompt and answers once.
+/// Makes `open_lock(&window, purpose, &lock)`, `wire_lock(&window, get, put, ask_fingerprint)` and
+/// `lock_showing(&window)` for an app window. App lock's page is drawn by `PlentyWindow` over everything from Plenty
+/// Core 0.34.9 (the `PlentyLockHost` global, which the app exports from its main `.slint`), with the app's screens and
+/// every menu, dialog and page hidden under it, so nothing under the lock is drawn, tapped or read by a screen reader.
+/// `get` gives the lock as kept; `put` keeps it and hears what happened (`None`: cancelled); `ask_fingerprint` opens
+/// Android's prompt and answers once. Lock again after locks on Android's Start (the shell's `PlentyAway`,
+/// [`crate::lock::on_return`]), by [`crate::lock::locks_on_return`]'s rule, and never while [`crate::lock::hold`] is on.
 #[macro_export]
 macro_rules! lock_glue {
     ($window:ty) => {
@@ -341,33 +341,42 @@ macro_rules! lock_glue {
         static PLENTY_LOCK: std::sync::Mutex<Option<PlentyLockNow>> = std::sync::Mutex::new(None);
 
         fn plenty_lock_show(w: &$window, now: &PlentyLockNow, title: &str, wrong: bool) {
+            use slint::ComponentHandle;
             use $crate::lock::Purpose;
-            w.set_lock_title(title.into());
-            w.set_lock_wrong(wrong);
-            w.set_lock_kind(now.asking.kind.number() as i32);
-            w.set_lock_can_switch(now.asking.purpose == Purpose::TurnOn);
-            w.set_lock_can_cancel(now.asking.purpose != Purpose::Open);
-            w.set_lock_pin_shown("*".repeat(now.pin.chars().count()).into());
+            w.global::<PlentyLockHost>().set_title(title.into());
+            w.global::<PlentyLockHost>().set_wrong(wrong);
+            w.global::<PlentyLockHost>().set_kind(now.asking.kind.number() as i32);
+            w.global::<PlentyLockHost>().set_can_switch(now.asking.purpose == Purpose::TurnOn);
+            w.global::<PlentyLockHost>().set_can_cancel(now.asking.purpose != Purpose::Open);
+            w.global::<PlentyLockHost>().set_pin_shown("*".repeat(now.pin.chars().count()).into());
             let lit: Vec<bool> = (0..9u8).map(|d| now.dots.contains(&d)).collect();
-            w.set_lock_dots(slint::ModelRc::new(slint::VecModel::from(lit)));
-            w.set_lock_path($crate::lock::pattern_path(&now.dots).into());
+            w.global::<PlentyLockHost>().set_dots(slint::ModelRc::new(slint::VecModel::from(lit)));
+            w.global::<PlentyLockHost>().set_path($crate::lock::pattern_path(&now.dots).into());
         }
 
         /// Shows the lock screen to open the app, or to turn App lock on or off.
         #[allow(dead_code)]
         pub(crate) fn open_lock(w: &$window, purpose: $crate::lock::Purpose, lock: &$crate::lock::Lock) {
+            use slint::ComponentHandle;
             use $crate::words::word;
-            w.set_lock_pattern_label(word("plenty_core_lock_pattern").into());
-            w.set_lock_pin_label(word("plenty_core_lock_pin").into());
-            w.set_lock_fingerprint_label(word("plenty_core_lock_fingerprint").into());
-            w.set_lock_cancel_label(word("cancel").into());
-            w.set_lock_delete_label(word("plenty_core_lock_delete").into());
-            w.set_lock_ok_label(word("plenty_core_lock_ok").into());
+            w.global::<PlentyLockHost>().set_pattern_label(word("plenty_core_lock_pattern").into());
+            w.global::<PlentyLockHost>().set_pin_label(word("plenty_core_lock_pin").into());
+            w.global::<PlentyLockHost>().set_fingerprint_label(word("plenty_core_lock_fingerprint").into());
+            w.global::<PlentyLockHost>().set_cancel_label(word("cancel").into());
+            w.global::<PlentyLockHost>().set_delete_label(word("plenty_core_lock_delete").into());
+            w.global::<PlentyLockHost>().set_ok_label(word("plenty_core_lock_ok").into());
             let now = PlentyLockNow { asking: $crate::lock::Asking::new(purpose, lock), pin: String::new(), dots: vec![] };
             let title = now.asking.title();
             plenty_lock_show(w, &now, &title, false);
             *PLENTY_LOCK.lock().unwrap_or_else(|e| e.into_inner()) = Some(now);
-            w.set_lock_shown(true);
+            w.global::<PlentyLockHost>().set_open(true);
+        }
+
+        /// Whether App lock's page is up now (what `lock-shown` said before Plenty Core 0.34.9).
+        #[allow(dead_code)]
+        pub(crate) fn lock_showing(w: &$window) -> bool {
+            use slint::ComponentHandle;
+            w.global::<PlentyLockHost>().get_open()
         }
 
         /// Wires the lock screen.
@@ -401,7 +410,7 @@ macro_rules! lock_glue {
                         Outcome::Again(s) => plenty_lock_show(win, now, s, false),
                         Outcome::Opened | Outcome::On(_) | Outcome::Off => {
                             *guard = None;
-                            win.set_lock_shown(false);
+                            win.global::<PlentyLockHost>().set_open(false);
                         }
                     }
                 })
@@ -424,7 +433,7 @@ macro_rules! lock_glue {
             {
                 let weak = w.as_weak();
                 let typed = typed.clone();
-                w.on_lock_key(move |k| {
+                w.global::<PlentyLockHost>().on_key(move |k| {
                     let Some(win) = weak.upgrade() else { return };
                     let pin = {
                         let mut guard = PLENTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -447,13 +456,13 @@ macro_rules! lock_glue {
                         }
                         "*".repeat(now.pin.chars().count())
                     };
-                    win.set_lock_pin_shown(pin.into());
+                    win.global::<PlentyLockHost>().set_pin_shown(pin.into());
                 });
             }
             {
                 let weak = w.as_weak();
                 let typed = typed.clone();
-                w.on_lock_dot_touch(move |x, y, size, up| {
+                w.global::<PlentyLockHost>().on_dot_touch(move |x, y, size, up| {
                     let Some(win) = weak.upgrade() else { return };
                     let done = {
                         let mut guard = PLENTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -462,8 +471,8 @@ macro_rules! lock_glue {
                             $crate::lock::pattern_add(&mut now.dots, d);
                         }
                         let lit: Vec<bool> = (0..9u8).map(|d| now.dots.contains(&d)).collect();
-                        win.set_lock_dots(slint::ModelRc::new(slint::VecModel::from(lit)));
-                        win.set_lock_path($crate::lock::pattern_path(&now.dots).into());
+                        win.global::<PlentyLockHost>().set_dots(slint::ModelRc::new(slint::VecModel::from(lit)));
+                        win.global::<PlentyLockHost>().set_path($crate::lock::pattern_path(&now.dots).into());
                         (up && !now.dots.is_empty()).then(|| $crate::glue::applock_text(&now.dots))
                     };
                     if let Some(secret) = done {
@@ -473,7 +482,7 @@ macro_rules! lock_glue {
             }
             {
                 let weak = w.as_weak();
-                w.on_lock_switch(move |k| {
+                w.global::<PlentyLockHost>().on_switch(move |k| {
                     let Some(win) = weak.upgrade() else { return };
                     let mut guard = PLENTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
                     let Some(now) = guard.as_mut() else { return };
@@ -490,7 +499,7 @@ macro_rules! lock_glue {
                 let put = put.clone();
                 let answer = answer.clone();
                 let ask = Rc::new(ask_fingerprint);
-                w.on_lock_fingerprint(move || {
+                w.global::<PlentyLockHost>().on_fingerprint(move || {
                     let weak2 = weak.clone();
                     ask(Box::new(move |ok| {
                         let _ = weak2.upgrade_in_event_loop(move |win| {
@@ -518,42 +527,36 @@ macro_rules! lock_glue {
                 let weak = w.as_weak();
                 let get = get.clone();
                 let put = put.clone();
-                w.on_lock_cancel(move || {
+                w.global::<PlentyLockHost>().on_cancel(move || {
                     let Some(win) = weak.upgrade() else { return };
                     *PLENTY_LOCK.lock().unwrap_or_else(|e| e.into_inner()) = None;
-                    win.set_lock_shown(false);
+                    win.global::<PlentyLockHost>().set_open(false);
                     put(get(), None);
                 });
             }
-            // Lock again after (Plenty Core 0.34.8; Connect's phone check): each time the screen comes back from the
-            // background (Android's Stop and Start, read through the shell) the app locks if it was away longer
-            // than the choice, whatever the app's own android_main does
+            // Lock again after (Plenty Core 0.34.9): on Android's Start, through the shell's PlentyAway, before the
+            // screen is drawn again (0.34.8 looked every 400 ms, so the page could show for a moment first); the rule
+            // is lock::locks_on_return: away longer than the choice, the lock not up already, nothing holding it off
             {
-                let weak = w.as_weak();
-                let get = get.clone();
-                let seen = std::cell::Cell::new(None::<u64>);
-                let timer = slint::Timer::default();
-                timer.start(
-                    slint::TimerMode::Repeated,
-                    std::time::Duration::from_millis(400),
-                    move || {
-                        let Some((starts, left)) = $crate::lock::away_now() else { return };
-                        let Some(win) = weak.upgrade() else { return };
-                        let showing = win.get_lock_shown();
-                        let mut was = seen.get();
-                        if $crate::lock::came_back(&get(), &mut was, starts, left, now_ms(), showing) {
-                            open_lock(&win, $crate::lock::Purpose::Open, &get());
+                let kept: Rc<dyn Fn() -> $crate::lock::Lock> = get.clone();
+                PLENTY_LOCK_GET.with(|g| *g.borrow_mut() = Some(kept));
+                let weak = std::sync::Mutex::new(w.as_weak());
+                $crate::lock::on_return(move |left| {
+                    let weak = weak.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                    let _ = weak.upgrade_in_event_loop(move |win| {
+                        let Some(lock) = PLENTY_LOCK_GET.with(|g| g.borrow().as_ref().map(|g| g())) else { return };
+                        let showing = win.global::<PlentyLockHost>().get_open();
+                        if $crate::lock::locks_on_return(&lock, left, now_ms(), showing) {
+                            open_lock(&win, $crate::lock::Purpose::Open, &lock);
                         }
-                        seen.set(was);
-                    },
-                );
-                PLENTY_AWAY_TIMER.with(|t| *t.borrow_mut() = Some(timer));
+                    });
+                });
             }
         }
 
         thread_local! {
             static PLENTY_FINGERPRINT: std::cell::RefCell<Option<std::rc::Rc<dyn Fn(&$window, bool)>>> = const { std::cell::RefCell::new(None) };
-            static PLENTY_AWAY_TIMER: std::cell::RefCell<Option<slint::Timer>> = const { std::cell::RefCell::new(None) };
+            static PLENTY_LOCK_GET: std::cell::RefCell<Option<std::rc::Rc<dyn Fn() -> $crate::lock::Lock>>> = const { std::cell::RefCell::new(None) };
         }
     };
 }

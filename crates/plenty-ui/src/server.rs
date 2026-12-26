@@ -111,7 +111,10 @@ mod tests {
     #[test]
     fn the_form_has_the_standards_words() {
         assert_eq!(word("plenty_core_server_name"), "Server name");
-        assert_eq!(word("plenty_core_server_home"), "Server address (at home)");
+        assert_eq!(
+            word("plenty_core_server_home"),
+            "Server address (at home, optional)"
+        );
         assert_eq!(
             word("plenty_core_server_away"),
             "Server address (away from home)"

@@ -136,11 +136,11 @@ pub fn view(
         house,
         text: w("plenty_connect_join_text"),
         home: (
-            w("plenty_connect_local"),
+            w("plenty_core_server_home"),
             home.map(host).unwrap_or_else(|| w("plenty_connect_none")),
         ),
         away: (
-            w("plenty_connect_public"),
+            w("plenty_core_server_away"),
             away.map(host)
                 .unwrap_or_else(|| w("plenty_connect_public_none")),
         ),

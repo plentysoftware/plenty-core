@@ -180,6 +180,34 @@ export global PlentyAskHost {
 
 // A QR code over everything (Plenty Core 0.34.7, the share menu's Share with a QR code): the title, the code as big as
 // the screen allows, the line under it and Done. plenty_ui::share_menu_glue!'s open_qr fills it; Back or Done closes.
+// App lock's PIN pad, pattern or fingerprint page (Plenty Core 0.34.9), drawn by PlentyWindow over everything while
+// `open`, with the app's screens and any menu, dialog or other page hidden under it, so nothing under the lock is
+// drawn, tapped or read by a screen reader (Talk's Pixel 3a check, 26 Dec 2026: contact names and call rows were in
+// the accessibility tree behind the PIN pad). plenty_ui::lock_glue!'s open_lock fills it and answers its callbacks.
+export global PlentyLockHost {
+    in-out property <bool> open;
+    in-out property <string> title;
+    in-out property <bool> wrong;
+    // 0 pattern, 1 PIN, 2 fingerprint
+    in-out property <int> kind: 1;
+    in-out property <bool> can-switch;
+    in-out property <bool> can-cancel;
+    in-out property <string> pin-shown;
+    in-out property <[bool]> dots: [false, false, false, false, false, false, false, false, false];
+    in-out property <string> path;
+    in-out property <string> pattern-label;
+    in-out property <string> pin-label;
+    in-out property <string> fingerprint-label;
+    in-out property <string> cancel-label: "Cancel";
+    in-out property <string> delete-label: "Delete";
+    in-out property <string> ok-label: "OK";
+    callback key(string);
+    callback switch(int);
+    callback dot-touch(length, length, length, bool);
+    callback fingerprint();
+    callback cancel();
+}
+
 export global PlentyQrHost {
     in-out property <bool> open;
     in-out property <string> title;

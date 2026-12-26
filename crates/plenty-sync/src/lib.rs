@@ -8,6 +8,8 @@
 //! assert!(JoinLink::parse("https://example.com").is_none());
 //! ```
 
+/// Home and away server addresses, never locked to one (Plenty Core 0.34.9).
+pub mod addresses;
 pub mod budget;
 pub mod calendar_bridge;
 pub mod client;

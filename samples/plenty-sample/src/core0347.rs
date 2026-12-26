@@ -4,6 +4,7 @@
 
 use std::time::Duration;
 
+use plenty_ui::lock::{Asking, Lock, Outcome, Purpose};
 use plenty_ui::share_menu::{self, Way};
 use slint::ComponentHandle;
 
@@ -116,52 +117,108 @@ pub fn screenshot_notice(w: &SampleWindow) {
 }
 
 thread_local! {
-    static RELOCK: std::cell::RefCell<Option<slint::Timer>> = const { std::cell::RefCell::new(None) };
+    static SAMPLE_APP_LOCK: std::cell::RefCell<Option<Lock>> = const { std::cell::RefCell::new(None) };
+    static RELOCK_ENDS: std::cell::RefCell<Option<slint::Timer>> = const { std::cell::RefCell::new(None) };
 }
 
-/// App lock's Lock again after, as `lock_glue!` does it (Plenty Core 0.34.8; Connect's phone check found an app
-/// that locked only at a cold start): a made-up lock, on, locking again after 2 seconds away. Leave the sample (Home)
-/// for longer and come back: the app lock's PIN pad (screen 50) is up, and the phone's log says "sample lock: locked
-/// again" (the screens walk reads it). It hears the screen's Stop and Start through the shell, as every app does.
-pub fn arm_relock(w: &SampleWindow) {
-    let lock = plenty_ui::lock::Lock {
-        on: true,
-        after_ms: 2_000,
-        ..plenty_ui::lock::Lock::default()
-    };
-    let weak = w.as_weak();
-    let seen = std::cell::Cell::new(None::<u64>);
-    let now_ms = || {
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
-            .unwrap_or(0)
-    };
-    // once, within a minute of being armed, so the rest of a walk that taps the row isn't locked out
-    let armed = now_ms();
-    let fired = std::cell::Cell::new(false);
-    let timer = slint::Timer::default();
-    timer.start(slint::TimerMode::Repeated, Duration::from_millis(400), move || {
-        let now = now_ms();
-        if fired.get() || now - armed > 60_000 {
-            return;
-        }
-        let Some((starts, left)) = plenty_ui::lock::away_now() else { return };
-        let Some(w) = weak.upgrade() else { return };
-        let mut was = seen.get();
-        let showing = w.get_screen() == 50;
-        if plenty_ui::lock::came_back(&lock, &mut was, starts, left, now, showing) {
-            w.set_lk_pin("".into());
-            w.set_lk_digits("".into());
-            w.set_lk_pin_wrong(false);
-            w.set_screen(50);
-            fired.set(true);
-            phone_log("sample lock: locked again");
-        }
-        seen.set(was);
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+        .unwrap_or(0)
+}
+
+/// The sample's made-up App lock (Plenty Core 0.34.9): PIN 2580, set as Settings › App lock sets one (typed twice),
+/// off until Lock again after 2 seconds arms it. Kept while the sample runs; never on the phone's storage.
+fn sample_lock() -> Lock {
+    SAMPLE_APP_LOCK.with(|kept| {
+        kept.borrow_mut()
+            .get_or_insert_with(|| {
+                let mut lock = Lock {
+                    after_ms: 2_000,
+                    ..Lock::default()
+                };
+                let mut asking = Asking::new(Purpose::TurnOn, &lock);
+                let _ = asking.typed(&mut lock, "2580", 0);
+                let _ = asking.typed(&mut lock, "2580", 0);
+                lock.on = false;
+                lock
+            })
+            .clone()
+    })
+}
+
+fn keep_sample_lock(lock: Lock) {
+    SAMPLE_APP_LOCK.with(|kept| *kept.borrow_mut() = Some(lock));
+}
+
+/// Core's own App lock in the sample (`lock_glue!`, Plenty Core 0.34.9), drawn by the window over everything: what
+/// the screens walk checks. The phone's log says "sample lock: unlocked" or "sample lock: wrong" (the walk reads it).
+pub fn wire_sample_lock(w: &SampleWindow) {
+    crate::wire_lock(
+        w,
+        sample_lock,
+        |mut lock, outcome| {
+            match outcome {
+                Some(Outcome::Opened) => {
+                    phone_log("sample lock: unlocked");
+                    // Lock again after locks once a time it's armed, so the rest of a walk isn't locked out
+                    lock.on = false;
+                }
+                Some(Outcome::Wrong(_)) => phone_log("sample lock: wrong"),
+                _ => {}
+            }
+            keep_sample_lock(lock);
+        },
+        |done| done(false),
+    );
+}
+
+/// The app lock row: Core's PIN pad over everything, as an app opening locked shows it.
+pub fn open_sample_lock(w: &SampleWindow) {
+    crate::open_lock(w, Purpose::Open, &sample_lock());
+}
+
+/// App lock's Lock again after, as every app has it (Plenty Core 0.34.9; Connect's phone check found an app that
+/// locked only at a cold start): the made-up lock on, locking again after 2 seconds away. Leave the sample (Home) for
+/// longer and come back: Core's PIN pad is up before the page under it shows, through the shell's PlentyAway on
+/// Android's Start. Armed for a minute, so the rest of a walk that taps the row isn't locked out.
+pub fn arm_relock(_w: &SampleWindow) {
+    let mut lock = sample_lock();
+    lock.on = true;
+    keep_sample_lock(lock);
+    let ends = slint::Timer::default();
+    ends.start(slint::TimerMode::SingleShot, Duration::from_secs(60), || {
+        let mut lock = sample_lock();
+        lock.on = false;
+        keep_sample_lock(lock);
     });
-    RELOCK.with(|t| *t.borrow_mut() = Some(timer));
+    RELOCK_ENDS.with(|t| *t.borrow_mut() = Some(ends));
     phone_log("sample lock: armed");
+}
+
+/// The words of the made-up reminder [`locked_notice`] posts.
+pub const LOCKED_NOTICE: &str = "Sample reminder: water the fern";
+
+/// A reminder-style notification carrying data (a place to open, as To Do's and Wallet's do), posted with Lock again
+/// after armed (Plenty Core 0.34.9): leave the sample, tap it, and Core's PIN pad must be up before anything under it
+/// shows, and Back must never land on the sample unlocked (the screens walk checks both).
+pub fn locked_notice() {
+    let Some(phone) = crate::system::phone() else {
+        return;
+    };
+    let notice = plenty_shell::notify::Notice {
+        id: 349,
+        channel: "sample".into(),
+        title: LOCKED_NOTICE.into(),
+        text: "Made-up: the fern on the sample's shelf".into(),
+        open: "plant:sample-fern".into(),
+        ..plenty_shell::notify::Notice::default()
+    };
+    match plenty_shell::notify::show_notice(phone, &notice) {
+        Ok(()) => phone_log("sample lock: reminder posted"),
+        Err(e) => phone_log(&format!("sample lock: no reminder ({e})")),
+    }
 }
 
 /// The screenshot notice opened twice, as a second screenshot while it's open does (Plenty Core 0.34.8): the first is

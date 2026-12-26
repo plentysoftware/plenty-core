@@ -1,8 +1,9 @@
-//! Removed on this phone only (Plenty Core 0.34.6; Declan, 24 Dec 2026): a delete on the phone stays on the phone
-//! unless the person turns on "Deletes reach Plenty Connect" for that kind (off by default, in every synced app; the
-//! Standard 4.9.0 §6.7b). The app takes the thing off the phone without telling the server (its store's `forget`,
-//! or Talk's own stores) and keeps its id here, so the round never brings it down again; a delete that comes from the
-//! server still goes through. [`bring_back`] takes ids off the list, and the next round brings them down again.
+//! Things removed on this phone only before Plenty Core 0.34.9. From 0.34.9 every delete reaches every device: it's
+//! one sync (Declan, 26 Dec 2026; the Standard 5.0.0 §6.7b point 4), so an app deletes through its store (`delete`,
+//! to the bin, sent with the next round) and nothing new is kept here; the "Deletes reach Plenty Connect" switches
+//! and `remove_here` are gone. Ids kept here by an older version still stay off the phone (the person chose that
+//! then), a delete from the server still goes through, and [`bring_back`] takes ids off the list so the next round
+//! brings them down again.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -42,8 +43,13 @@ pub fn has(client: &Client, collection: &str, id: &str) -> bool {
     read(client, collection).contains(id)
 }
 
-/// Keeps these ids as removed on this phone only: the round never brings them down again.
-pub fn remove_here(client: &Client, collection: &str, removed: &[String]) -> Result<(), SyncError> {
+/// Keeps these ids as removed on this phone only, as Plenty Core 0.34.6 to 0.34.8 did (the tests' older phone).
+#[cfg(test)]
+pub(crate) fn remove_here(
+    client: &Client,
+    collection: &str,
+    removed: &[String],
+) -> Result<(), SyncError> {
     let mut set = read(client, collection);
     set.extend(removed.iter().cloned());
     write(client, collection, &set)
