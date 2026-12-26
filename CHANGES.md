@@ -27,9 +27,14 @@ everywhere; and a server's home and away addresses, either one enough.
 - **Screens checks** that none of the words of the page under App lock are in Android's tree while it's up (the app
   lock, Lock again after, and opened from a notification); that a notification tapped after Lock again after opens on
   App lock, and Back on it never shows the app unlocked; and unlocks each with 2580 (Core's title, "Enter PIN", is
-  accepted with the old "Enter your PIN"). The window's own name (the app's, read as the window's title on every
-  page) isn't a word from under the lock, and the walk opens App lock with 2580 where it would press Back, since Back
-  never passes it.
+  accepted with the old "Enter your PIN"). Only what the app draws is looked at (Android's own title bar, hidden
+  behind the app with its name, isn't the page under the lock), and the walk opens App lock with 2580 where it would
+  press Back, since Back never passes it.
+- **Screens' shards stay short:** the sample's own checks (the look and App lock, the bulk delete, Lock again after
+  with the reminder, the big bin) each run in a shard of their own from the last back, counted in the dealing (all in
+  the last shard ran it 110 to 119 minutes of 120). A shard past `PLENTY_SCREENS_BUDGET_MIN` (100 if unset) stops
+  before its next top-level row and names it, so the report and pictures are kept instead of GitHub ending the job.
+  An app whose Screens shard runs over 100 minutes now fails there, by name.
 - **One sync, deletes everywhere** (Declan, 26 Dec 2026; the Standard 5.0.0 §6.7 and §6.7b; the Carry list's row
   91): a delete always reaches the household, through the store (`delete`, to the bin, sent with the next round).
   The "Deletes reach Plenty Connect" switch is gone, and with it `removed_here::remove_here`: an app can no longer

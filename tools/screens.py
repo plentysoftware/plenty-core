@@ -59,7 +59,10 @@ walk ended there, so the next run found the next):
 Since the faster checks (20 Dec 2026: one Screens run took two hours, half of it one long Settings walk):
 - PLENTY_SCREENS_SHARD=k/n (1 ≤ k ≤ n): this run walks only its share of Settings' top-level rows, dealt by how
   long each took to walk (shard_of and ROW_MINUTES, Plenty Core 0.34.7), so n emulators walk one screen side by side. Every shard still goes through first open,
-  Join Plenty Connect and the tabs; the PLENTY_SCREENS_ALSO pages are walked in shard 1. A top-level row not in the
+  Join Plenty Connect and the tabs; the PLENTY_SCREENS_ALSO pages are walked in shard 1. The sample's own checks
+  (the look and App lock, the bulk delete, Lock again after with the reminder, the big bin) each run in a shard of
+  their own, from the last back (special_shard). PLENTY_SCREENS_BUDGET_MIN (100 if unset): past it, a shard stops
+  before its next top-level row and names it, so its report is kept (Plenty Core 0.34.9). A top-level row not in the
   list Settings showed at the start is walked by shard 1. Each shard writes <out>/rows.txt (every top-level row it
   saw) and <out>/walked-rows.txt (the ones it walked), and tools/screens-merge.py fails the check unless every row
   any shard saw was walked by one of them. The self-test may run in shards too (Plenty Core 0.34.5): each writes what
@@ -2034,7 +2037,7 @@ def bulk_check(mode):
     longer than the rest, and one ran out of time). Read from the app's log by the clock, not from the screen: the
     message is gone in a few seconds, and on a slow emulator each look takes longer than that (round 3 saw no count in
     any variant, while the Pixel 3a showed "3,000 deleted" in 3 seconds)."""
-    if not PKG.startswith("org.plentysoftware.sample") or SHARD_K != SHARD_N or bulk_checked[0]:
+    if not PKG.startswith("org.plentysoftware.sample") or SHARD_K != special_shard("bulk") or bulk_checked[0]:
         return
     bulk_checked[0] = True
     if not open_settings(mode):
@@ -2110,7 +2113,7 @@ def look_check(mode):
     sample's logo in it (feedback 4); The screenshot notice shows Keep screenshots blocked, Allow screenshot once and
     Turn screenshots on, one width, and Allow screenshot once closes it and saves a screenshot (feedback 2: the
     sample's log says "screenshot once: saved"). Once a walk, in its last shard, as the bulk delete."""
-    if not PKG.startswith("org.plentysoftware.sample") or SHARD_K != SHARD_N or look_checked[0]:
+    if not PKG.startswith("org.plentysoftware.sample") or SHARD_K != special_shard("look") or look_checked[0]:
         return
     look_checked[0] = True
     if not open_settings(mode):
@@ -2218,11 +2221,11 @@ def under_lock_leak(mode, under, root, where):
     """Plenty Core 0.34.9 (Talk's Pixel 3a check, 26 Dec 2026: contact names and call rows were in the accessibility
     tree behind the PIN pad): with App lock up, none of the words of the page under it may be in Android's tree. Gives
     whether nothing leaked."""
-    own = lock_words(root) | window_words(root)
-    seen = {label(n) for n in nodes(root)} - own
+    own = lock_words(root)
+    seen = {label(n) for n in app_nodes(root)} - own
     leaked = sorted(w for w in seen & under if w and not w.endswith("digits entered"))
     if leaked:
-        where_seen = [f"{n.get('class') or '?'} {n.get('bounds') or ''}" for n in nodes(root) if label(n) in leaked]
+        where_seen = [f"{n.get('class') or '?'} {n.get('bounds') or ''}" for n in app_nodes(root) if label(n) in leaked]
         problem(f"{mode}: {where}, App lock is up but the page under it is still in Android's accessibility tree "
                 f"({', '.join(repr(w) for w in leaked[:6])}; {', '.join(where_seen[:3])}): nothing under the lock may "
                 f"be read (Plenty Core 0.34.9)")
@@ -2230,15 +2233,21 @@ def under_lock_leak(mode, under, root, where):
     return True
 
 
-def window_words(root):
-    """The window's own name (the app's, which Android reads as the window's title on every page, the lock's
-    included: Plenty Core 0.34.9's first Screens round took 'Plenty sample' for a word from under the lock): the words
-    of a node as big as the whole window, never a page's row or title."""
-    boxes = [bounds(n) for n in nodes(root) if bounds(n)]
-    if not boxes:
-        return set()
-    whole = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
-    return {label(n) for n in nodes(root) if bounds(n) == whole and label(n)}
+def app_nodes(root):
+    """The nodes the app draws itself: everything inside the view that holds App lock's title (the app's own drawing,
+    where the page under it would be). Android's own title bar beside it, with the app's name ('Plenty sample', drawn
+    by Android and hidden behind the app), isn't the page under the lock: Plenty Core 0.34.9's Screens took it for one
+    twice. All the app's nodes when there's no lock title."""
+    parent = {child: up for up in root.iter() for child in up}
+    start = next((n for n in nodes(root) if label(n) in LOCK_TITLES), None)
+    host = None
+    while start is not None:
+        if (start.get("class") or "") == "android.view.View":
+            host = start
+        start = parent.get(start)
+    if host is None:
+        return nodes(root)
+    return [n for n in host.iter("node") if n.get("package") == PKG]
 
 
 def app_lock_up(root):
@@ -2343,9 +2352,18 @@ def lock_check(mode):
             shell(f"wm size {sized[0]}; wm density {sized[1]}")
         if widened:
             time.sleep(2)
-    relock_check(mode)
-    notice_lock_check(mode)
-    big_bin_check(mode)
+
+
+def lock_and_bin_checks(mode):
+    """The sample's Lock again after and reminder-while-locked checks, and its big recycle bin, each in its own shard
+    (special_shard)."""
+    if not PKG.startswith("org.plentysoftware.sample"):
+        return
+    if SHARD_K == special_shard("relock"):
+        relock_check(mode)
+        notice_lock_check(mode)
+    if SHARD_K == special_shard("big bin"):
+        big_bin_check(mode)
 
 
 def from_launcher():
@@ -2944,15 +2962,25 @@ ROW_MINUTES = {
     'Share a test file': 0.5,
 }
 UNKNOWN_MINUTES = 4
-# what a shard spends before and after its rows, beyond the others: the first walks the tabs, the held rows, the
-# keyboard check and the join; the last the bulk delete check and (Plenty Core 0.34.8) the look check
-FIRST_EXTRA, LAST_EXTRA = 10, 16
+# what a shard spends before its rows, beyond the others: the first walks the tabs, the held rows, the keyboard check
+# and the join
+FIRST_EXTRA = 10
+# the sample's own checks, each in a shard of its own from the last back (Plenty Core 0.34.9: all four in the last
+# shard ran it 110 to 119 minutes of its 120, Screens 51978368535), with the minutes each takes
+SPECIAL_MINUTES = (("look", 14), ("bulk", 8), ("relock", 12), ("big bin", 12))
+
+
+def special_shard(name):
+    """The shard that runs the sample's own check `name`: the last, the one before it, and so on, never before the
+    first."""
+    at = [n for n, _ in SPECIAL_MINUTES].index(name)
+    return max(1, SHARD_N - at)
 _dealt = {}
 
 
 def shard_of(i):
     """Which shard walks Settings' i-th top-level row: the longest rows first, each to the shard with the least so far
-    (counting FIRST_EXTRA and LAST_EXTRA), ties to the lower shard. Every shard deals the same SHARD_ORDER the same
+    (counting FIRST_EXTRA and SPECIAL_MINUTES), ties to the lower shard. Every shard deals the same SHARD_ORDER the same
     way, so between them each row is walked once."""
     if SHARD_N == 1:
         return 1
@@ -2960,7 +2988,8 @@ def shard_of(i):
     if key not in _dealt:
         load = [0.0] * (SHARD_N + 1)
         load[1] += FIRST_EXTRA
-        load[SHARD_N] += LAST_EXTRA
+        for name, minutes in SPECIAL_MINUTES:
+            load[special_shard(name)] += minutes
         by_length = sorted(range(len(key)), key=lambda j: (-ROW_MINUTES.get(key[j], UNKNOWN_MINUTES), j))
         dealt = {}
         for j in by_length:
@@ -3028,16 +3057,31 @@ def unwalked(mode):
     return out
 
 
+# a shard's own time limit (Plenty Core 0.34.9): past it, the walk stops before its next top-level row and says where,
+# so the report and pictures are kept, rather than GitHub ending the job at its 120 minutes with nothing kept
+STARTED = time.time()
+BUDGET_MINUTES = float(os.environ.get("PLENTY_SCREENS_BUDGET_MIN", "") or 100)
+over_budget = [False]
+
+
 def shard_owns(name):
     """Whether this shard walks Settings' top-level row `name` (PLENTY_SCREENS_SHARD): dealt by shard_of over
     SHARD_ORDER, and shard 1 for a row that wasn't there at the start. Every row asked about is noted as seen, and
-    each one owned as walked."""
+    each one owned as walked. Past BUDGET_MINUTES none is owned: each is left seen and never walked, which fails the
+    merge, and the first is named."""
     if name not in shard_seen:
         shard_seen.append(name)
     if name in SHARD_ORDER:
         owns = shard_of(SHARD_ORDER.index(name)) == SHARD_K
     else:
         owns = SHARD_K == 1
+    spent = (time.time() - STARTED) / 60
+    if owns and spent > BUDGET_MINUTES:
+        if not over_budget[0]:
+            over_budget[0] = True
+            problem(f"{current[0]}: shard {SHARD_K} of {SHARD_N} ran {spent:.0f} minutes, past its "
+                    f"{BUDGET_MINUTES:.0f}: stopped before Settings › {name} (shards are kept well under 90 minutes)")
+        return False
     if owns and name not in shard_walked:
         shard_walked.append(name)
     return owns
@@ -3060,6 +3104,7 @@ def run(mode):
     join_check(mode)
     bulk_check(mode)
     look_check(mode)
+    lock_and_bin_checks(mode)
     launch()
     join_first(mode)
     first_open(mode)
