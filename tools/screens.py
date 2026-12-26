@@ -1837,8 +1837,11 @@ def find_row(start, tries=20):
             return row
         before = signature(root)
         scroll()
-        if signature(dump()) == before:
-            return None
+        after = dump()
+        if signature(after) == before:
+            # the page's end: a last short scroll keeps the same words but can bring a cut-off last row wholly on
+            # screen (wide large text's "Core 0.34.8 pieces", Screens 51886662565), so it gets one more look
+            return next((n for name, n in tappables(after) if name.startswith(start) and not covered(after, n)), None)
     return None
 
 
@@ -1852,8 +1855,10 @@ def find_named(name, tries=20):
             return row
         before = signature(root)
         scroll()
-        if signature(dump()) == before:
-            return None
+        after = dump()
+        if signature(after) == before:
+            # the page's end, with one more look (find_row)
+            return next((n for label_, n in tappables(after) if label_ == name and not covered(after, n)), None)
     return None
 
 
@@ -2293,7 +2298,11 @@ def relock_check(mode):
     time.sleep(5)
     activity = launcher_activity()
     if activity:
-        shell(f"am start -n {activity} >/dev/null 2>&1")
+        # the launcher's own intent (MAIN, LAUNCHER, new task and reset if needed), which brings the app's task
+        # forward; a bare `am start -n` started a second screen over it on the tablet, showing Welcome over the
+        # lock (Screens 51886662565, tablet 6/6, picture 074)
+        shell(f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 "
+              f"-n {activity} >/dev/null 2>&1")
     else:
         shell(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
     time.sleep(2.5)
