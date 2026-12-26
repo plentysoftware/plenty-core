@@ -2215,7 +2215,9 @@ def lock_check(mode):
             # twice: an emulator that drew nothing the first time ("bad color buffer handle") gets a second look
             if not open_settings(mode):
                 return
-            row = find_row(LOOK_ROW)
+            # Settings' last row: on the wide screen at large text a swipe moves about two of its 41 rows, so 20
+            # swipes stopped short of it (Screens 51900797324, large-text 8/8)
+            row = find_row(LOOK_ROW, tries=60)
             if row is not None:
                 break
         if row is None:
@@ -2282,7 +2284,7 @@ def relock_check(mode):
     (not started again): the PIN pad must be up and the sample's log say "sample lock: locked again"."""
     if not open_settings(mode):
         return
-    row = find_row(LOOK_ROW)
+    row = find_row(LOOK_ROW, tries=60)
     if row is None:
         return
     tap(row)
