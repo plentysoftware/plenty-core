@@ -666,6 +666,16 @@ def back():
         shell("input keyevent KEYCODE_BACK")
         time.sleep(0.8)
     root = dump()
+    # App lock opening the app can't be passed with Back (it leaves the app, Plenty Core 0.34.9): the sample's made-up
+    # PIN opens it instead, back to the page it covered, as Back over any other page would
+    if app_lock_up(root):
+        keys = dict(tappables(root))
+        for _ in range(8):
+            tap(keys["Delete"])
+        if unlock_2580(dump()):
+            report.append("  - (App lock: 2580 opened it, as Back never passes it)")
+            wait_still()
+            return
     had, was = set(dict(tappables(root))), title(root)
     shell("input keyevent KEYCODE_BACK")
     root = wait_still()
@@ -2208,14 +2218,33 @@ def under_lock_leak(mode, under, root, where):
     """Plenty Core 0.34.9 (Talk's Pixel 3a check, 26 Dec 2026: contact names and call rows were in the accessibility
     tree behind the PIN pad): with App lock up, none of the words of the page under it may be in Android's tree. Gives
     whether nothing leaked."""
-    own = lock_words(root)
+    own = lock_words(root) | window_words(root)
     seen = {label(n) for n in nodes(root)} - own
     leaked = sorted(w for w in seen & under if w and not w.endswith("digits entered"))
     if leaked:
+        where_seen = [f"{n.get('class') or '?'} {n.get('bounds') or ''}" for n in nodes(root) if label(n) in leaked]
         problem(f"{mode}: {where}, App lock is up but the page under it is still in Android's accessibility tree "
-                f"({', '.join(repr(w) for w in leaked[:6])}): nothing under the lock may be read (Plenty Core 0.34.9)")
+                f"({', '.join(repr(w) for w in leaked[:6])}; {', '.join(where_seen[:3])}): nothing under the lock may "
+                f"be read (Plenty Core 0.34.9)")
         return False
     return True
+
+
+def window_words(root):
+    """The window's own name (the app's, which Android reads as the window's title on every page, the lock's
+    included: Plenty Core 0.34.9's first Screens round took 'Plenty sample' for a word from under the lock): the words
+    of a node as big as the whole window, never a page's row or title."""
+    boxes = [bounds(n) for n in nodes(root) if bounds(n)]
+    if not boxes:
+        return set()
+    whole = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+    return {label(n) for n in nodes(root) if bounds(n) == whole and label(n)}
+
+
+def app_lock_up(root):
+    """App lock's PIN pad is on screen: its title and every key."""
+    keys = {name for name, _ in tappables(root)}
+    return all(k in keys for k in LOCK_KEYS) and any(label(n) in LOCK_TITLES for n in nodes(root))
 
 
 def unlock_2580(root):

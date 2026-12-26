@@ -21,11 +21,15 @@ everywhere; and a server's home and away addresses, either one enough.
   `android.app.lib_name` for an app without the `org.plentysoftware.rust_lib` meta-data.
 - **The sample uses Core's own App lock** (`lock_glue!`, a made-up PIN 2580 kept only while it runs): Settings ›
   Sample checks › Core 0.34.8 pieces › The app lock, Lock again after 2 seconds, and a new A reminder while locked,
-  which posts a reminder-style notification carrying data (a place to open) with Lock again after armed.
+  which posts a reminder-style notification carrying data (a place to open) with Lock again after armed. The lock is
+  kept for the whole process and opens at the start while it's on, as every app's does: Back on App lock leaves the
+  app, and Android's screen made again came back unlocked when the sample kept it per thread.
 - **Screens checks** that none of the words of the page under App lock are in Android's tree while it's up (the app
   lock, Lock again after, and opened from a notification); that a notification tapped after Lock again after opens on
   App lock, and Back on it never shows the app unlocked; and unlocks each with 2580 (Core's title, "Enter PIN", is
-  accepted with the old "Enter your PIN").
+  accepted with the old "Enter your PIN"). The window's own name (the app's, read as the window's title on every
+  page) isn't a word from under the lock, and the walk opens App lock with 2580 where it would press Back, since Back
+  never passes it.
 - **One sync, deletes everywhere** (Declan, 26 Dec 2026; the Standard 5.0.0 §6.7 and §6.7b; the Carry list's row
   91): a delete always reaches the household, through the store (`delete`, to the bin, sent with the next round).
   The "Deletes reach Plenty Connect" switch is gone, and with it `removed_here::remove_here`: an app can no longer

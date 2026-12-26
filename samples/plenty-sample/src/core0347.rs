@@ -116,8 +116,11 @@ pub fn screenshot_notice(w: &SampleWindow) {
     });
 }
 
+/// The made-up lock, kept for the whole process (Plenty Core 0.34.9's Screens: Back on App lock closes Android's
+/// screen, and the screen made again runs on a new thread, so a thread's own copy came back unlocked).
+static SAMPLE_APP_LOCK: std::sync::Mutex<Option<Lock>> = std::sync::Mutex::new(None);
+
 thread_local! {
-    static SAMPLE_APP_LOCK: std::cell::RefCell<Option<Lock>> = const { std::cell::RefCell::new(None) };
     static RELOCK_ENDS: std::cell::RefCell<Option<slint::Timer>> = const { std::cell::RefCell::new(None) };
 }
 
@@ -131,25 +134,28 @@ fn now_ms() -> i64 {
 /// The sample's made-up App lock (Plenty Core 0.34.9): PIN 2580, set as Settings › App lock sets one (typed twice),
 /// off until Lock again after 2 seconds arms it. Kept while the sample runs; never on the phone's storage.
 fn sample_lock() -> Lock {
-    SAMPLE_APP_LOCK.with(|kept| {
-        kept.borrow_mut()
-            .get_or_insert_with(|| {
-                let mut lock = Lock {
-                    after_ms: 2_000,
-                    ..Lock::default()
-                };
-                let mut asking = Asking::new(Purpose::TurnOn, &lock);
-                let _ = asking.typed(&mut lock, "2580", 0);
-                let _ = asking.typed(&mut lock, "2580", 0);
-                lock.on = false;
-                lock
-            })
-            .clone()
+    let mut kept = SAMPLE_APP_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    kept.get_or_insert_with(|| {
+        let mut lock = Lock {
+            after_ms: 2_000,
+            ..Lock::default()
+        };
+        let mut asking = Asking::new(Purpose::TurnOn, &lock);
+        let _ = asking.typed(&mut lock, "2580", 0);
+        let _ = asking.typed(&mut lock, "2580", 0);
+        lock.on = false;
+        lock
     })
+    .clone()
 }
 
 fn keep_sample_lock(lock: Lock) {
-    SAMPLE_APP_LOCK.with(|kept| *kept.borrow_mut() = Some(lock));
+    let mut kept = SAMPLE_APP_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    *kept = Some(lock);
 }
 
 /// Core's own App lock in the sample (`lock_glue!`, Plenty Core 0.34.9), drawn by the window over everything: what
@@ -172,6 +178,10 @@ pub fn wire_sample_lock(w: &SampleWindow) {
         },
         |done| done(false),
     );
+    // an app with App lock on opens locked, as every app does at a cold start
+    if sample_lock().on {
+        open_sample_lock(w);
+    }
 }
 
 /// The app lock row: Core's PIN pad over everything, as an app opening locked shows it.
