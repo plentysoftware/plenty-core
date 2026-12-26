@@ -88,9 +88,10 @@ pub fn fill_connect_live(
     now: i64,
     app: &dyn plenty_sync::round::SyncApp,
 ) {
-    plenty_sync::round::refresh_waiting(app);
+    // asked now and kept, telling no watcher: drawing the page never makes it draw again (Plenty Core 0.34.9;
+    // Talk's page redrew without end when this told the watchers)
     let mut state = state.clone();
-    state.waiting = app.waiting();
+    state.waiting = plenty_sync::round::keep_waiting(app);
     fill_connect(c, &state, now);
     c.waiting_for = state.waiting;
 }

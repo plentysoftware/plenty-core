@@ -250,11 +250,22 @@ pub fn watch(f: Watcher) {
     lock(watchers()).push(f);
 }
 
-/// Tells every watcher.
+thread_local! {
+    /// A watcher is being told on this thread now.
+    static TELLING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Tells every watcher, never from inside a watcher (Plenty Core 0.34.9; Talk's Settings › Plenty Connect redrew
+/// without end: a watcher that draws the page asked what's waiting, which told the watchers again).
 pub(crate) fn changed(dir: &Path, s: &SyncState) {
+    if TELLING.with(std::cell::Cell::get) {
+        return;
+    }
+    TELLING.with(|t| t.set(true));
     for w in lock(watchers()).iter() {
         w(dir, s);
     }
+    TELLING.with(|t| t.set(false));
 }
 
 #[cfg(test)]

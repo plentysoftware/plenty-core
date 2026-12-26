@@ -101,11 +101,27 @@ pub const PROGRESS_EVERY: usize = 200;
 
 /// Reads [`SyncApp::waiting`] again and keeps it (Plenty Core 0.34.6): after the app was given what it needed (a
 /// default-app role, a permission) and wrote what was waiting, so the Plenty Connect page stops saying so at once.
+/// The watchers are told only when the words changed (Plenty Core 0.34.9), and never from inside one.
 pub fn refresh_waiting(app: &dyn SyncApp) {
+    let dir = app.dir();
+    let before = SyncState::read(&dir).waiting;
+    let waiting = keep_waiting(app);
+    if waiting != before {
+        let state = SyncState::read(&dir);
+        crate::state::changed(&dir, &state);
+    }
+}
+
+/// What's waiting, asked of the app now and kept, telling nobody (Plenty Core 0.34.9): for a page that shows it as
+/// it's drawn (`plenty_ui::sync_status::fill_connect_live`), so drawing it never makes it draw again. Written only
+/// when it changed.
+pub fn keep_waiting(app: &dyn SyncApp) -> Option<String> {
     let waiting = app.waiting();
     let dir = app.dir();
-    let state = SyncState::update(&dir, |s| s.waiting.clone_from(&waiting));
-    crate::state::changed(&dir, &state);
+    if SyncState::read(&dir).waiting != waiting {
+        SyncState::update(&dir, |s| s.waiting.clone_from(&waiting));
+    }
+    waiting
 }
 
 /// Why a round runs.
@@ -535,6 +551,73 @@ mod tests {
         a.client.join(&server.invite(), "Pixel 9a", None).unwrap();
         a.client.hello().unwrap();
         a
+    }
+
+    /// An app with something waiting (Talk's "2 texts from Plenty Connect are waiting.").
+    struct Waits(App);
+
+    impl SyncApp for Waits {
+        fn collections(&self) -> Vec<Collection> {
+            self.0.collections()
+        }
+        fn source(&self) -> &dyn SyncSource {
+            self.0.source()
+        }
+        fn restore(&self) -> Box<dyn RestoreApp + '_> {
+            self.0.restore()
+        }
+        fn client(&self) -> &Client {
+            self.0.client()
+        }
+        fn dir(&self) -> PathBuf {
+            self.0.dir()
+        }
+        fn waiting(&self) -> Option<String> {
+            Some("2 texts from Plenty Connect are waiting.".into())
+        }
+    }
+
+    #[test]
+    fn a_watcher_that_draws_the_page_again_settles_after_one_pass() {
+        // Talk's Settings › Plenty Connect (Plenty Core 0.34.9): its watcher draws the page, which asks what's
+        // waiting; that told the watchers again, without end
+        thread_local! {
+            static APP: std::cell::RefCell<Option<std::rc::Rc<Waits>>> = const { std::cell::RefCell::new(None) };
+            static PASSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+        }
+        let server = FakeServer::new("Declan");
+        let a = std::rc::Rc::new(Waits(app(&server, "pixel", notes())));
+        let dir = a.dir();
+        APP.with(|k| *k.borrow_mut() = Some(a.clone()));
+        let mine = dir.clone();
+        crate::state::watch(Box::new(move |at, _| {
+            if at != mine.as_path() {
+                return;
+            }
+            PASSES.with(|p| p.set(p.get() + 1));
+            if let Some(a) = APP.with(|k| k.borrow().clone()) {
+                // what drawing the page does
+                keep_waiting(a.as_ref());
+                refresh_waiting(a.as_ref());
+            }
+        }));
+        refresh_waiting(a.as_ref());
+        assert_eq!(
+            PASSES.with(std::cell::Cell::get),
+            1,
+            "told once, as the words changed"
+        );
+        refresh_waiting(a.as_ref());
+        assert_eq!(
+            keep_waiting(a.as_ref()).as_deref(),
+            Some("2 texts from Plenty Connect are waiting.")
+        );
+        assert_eq!(
+            PASSES.with(std::cell::Cell::get),
+            1,
+            "the same words tell nobody"
+        );
+        APP.with(|k| *k.borrow_mut() = None);
     }
 
     fn notes() -> Vec<Collection> {

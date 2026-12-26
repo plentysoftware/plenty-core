@@ -59,8 +59,11 @@ everywhere; and a server's home and away addresses, either one enough.
   `plenty_shell::rows::batch_why` gives them (`Result<Vec<String>, String>`).
 - **What's waiting is checked again, not remembered** (Declan's Pixel 9a: Talk's Plenty Connect page asked to allow
   contacts that were allowed): `sync_status::fill_connect_live(&mut c, &state, now, &app)` asks the app's
-  `SyncApp::waiting` now (and keeps it), and `lock::on_comeback(hook)` runs each time the app comes back from the
-  background, so the page is built again after the person changed a permission in Android's settings.
+  `SyncApp::waiting` now and keeps it without telling the watchers (`round::keep_waiting`), so drawing the page
+  never makes it draw again (Talk's page redrew without end when it did). `round::refresh_waiting` tells the watchers
+  only when the words changed, and `state::changed` never tells them from inside a watcher. `lock::on_comeback(hook)`
+  runs each time the app comes back from the background, so the page is built again after the person changed a
+  permission in Android's settings.
 - **New contacts go where Android 16 wants them** (Talk): `contacts::default_account` reads Android 16's public
   `RawContacts.DefaultAccount.getDefaultAccountForNewContacts` (the hidden `Settings.getDefaultAccount`, still used
   on Android 14 and 15, is blocked there, so the default came back empty and Talk's writes into the phone itself
@@ -94,7 +97,8 @@ everywhere; and a server's home and away addresses, either one enough.
 6. **Contact and other row writes:** use `rows::batch_why` and show or log its words, never a permission guess; name
    the permission only when it's really missing.
 7. **What's waiting:** `SyncApp::waiting` checks the permission or role it names as it's asked; build Settings ›
-   Plenty Connect with `fill_connect_live`, and build it again from `lock::on_comeback` while it's open.
+   Plenty Connect with `fill_connect_live`, and build it again from `lock::on_comeback` while it's open. It tells no
+   watcher, so a watcher that draws the page may call it; drop any guard of the app's own against the loop.
 8. **Contacts (Talk, Contacts):** take `contacts::default_account` as before (it now works on Android 16); an app
    that keeps its own copy of contacts calls `accounts::ensure_plenty_account` and writes them under that account.
    An app that never touches contacts can leave the authenticator out (`tools:node="remove"` on
