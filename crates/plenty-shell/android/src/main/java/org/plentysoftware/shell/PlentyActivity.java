@@ -37,32 +37,6 @@ public class PlentyActivity extends NativeActivity {
         fresh = true;
     }
 
-    /** When the screen last went to the background (ms since 1970), or 0; and how many times it has come back. */
-    private static volatile long stoppedAt;
-    private static volatile long starts;
-
-    @Override
-    protected void onStop() {
-        stoppedAt = System.currentTimeMillis();
-        super.onStop();
-    }
-
-    @Override
-    protected void onStart() {
-        super.onStart();
-        if (stoppedAt > 0) starts++;
-    }
-
-    /** When the screen last went to the background, or 0 (App lock's Lock again after: plenty_shell::screen::away). */
-    public static long stoppedAt() {
-        return stoppedAt;
-    }
-
-    /** How many times the screen has come back from the background since the process started. */
-    public static long starts() {
-        return starts;
-    }
-
     /** When the phone's own dark mode last came on while the screen was open (ms since 1970), or 0. */
     private static volatile long darkSince;
 

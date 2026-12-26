@@ -55,8 +55,9 @@ an app's sync, data or words changes.
 - **QR codes with the logo read back** (a unit test): `plenty_ui::qr` codes (error correction Q, else M) drawn as
   the QrCode piece draws them, logo over the middle, at 120, 160, 260 and 440 px, for a join link, a vCard and a long
   link, are read back with Core's own reader (plenty-codes, rxing; a dev-dependency only) and must match.
-- **Lock again after works in every app** (found on Connect's phone check): Core's shell hears Android's Stop and Start
-  (`PlentyActivity`, `plenty_shell::screen::away`, set up by `Phone::kept`) and `lock_glue!` locks the app when it
+- **Lock again after works in every app** (found on Connect's phone check): Core's shell counts the app going to the
+  background and back (`PlentyAway`, every screen of the app whatever activity the manifest names;
+  `plenty_shell::screen::away`, set up by `Phone::kept`) and `lock_glue!` locks the app when it
   comes back after longer than Lock again after (`lock::came_back`). The sample's Lock again after 2 seconds row and a
   Screens step check it.
 - **Lock again after shows what's kept:** a new "After 30 seconds" choice (App lock's default, which showed as

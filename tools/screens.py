@@ -2183,21 +2183,13 @@ def lock_check(mode):
     # what the variant set, put back after (the small phone's own size and density)
     sized = (shell("wm size").split("Override size:")[-1].strip() if "Override" in shell("wm size") else "reset",
              shell("wm density").split("Override density:")[-1].strip() if "Override" in shell("wm density") else "reset")
-    widened = False
+    # wider than tall, as the sideways variant does when Android won't turn the screen (CI's emulators mostly
+    # wouldn't turn for this step: Screens 51850574877, self-test 51867708831)
+    widened = turned
     if turned:
-        shell(TURN)
-        time.sleep(2)
+        shell(WIDE)
+        time.sleep(3)
     try:
-        if turned:
-            w0, h0 = screen()
-            probe = dump()
-            boxes = [bounds(n) for n in probe.iter("node") if bounds(n)]
-            if max((b[2] for b in boxes), default=w0) <= max((b[3] for b in boxes), default=h0):
-                # Android wouldn't turn this screen (a size set by the variant): wider than tall instead, as the
-                # sideways variant does when it won't turn
-                shell(WIDE)
-                widened = True
-                time.sleep(3)
         row = None
         for _ in range(2):
             # twice: an emulator that drew nothing the first time ("bad color buffer handle") gets a second look
@@ -2257,11 +2249,9 @@ def lock_check(mode):
         else:
             problem(f"{mode}: the app lock sideways didn't unlock with 2580 ({lines[-1] if lines else 'nothing said'})")
     finally:
-        if turned:
-            shell("cmd window user-rotation lock 0; settings put system user_rotation 0")
         if widened:
             shell(f"wm size {sized[0]}; wm density {sized[1]}")
-        if turned or widened:
+        if widened:
             time.sleep(2)
     relock_check(mode)
 

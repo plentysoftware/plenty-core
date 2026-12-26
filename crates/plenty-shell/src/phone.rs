@@ -94,11 +94,13 @@ impl Phone {
         plenty_ui::lock::set_away_source(crate::screen::away);
         if let Some(p) = KEPT.get() {
             p.use_app(app);
+            crate::screen::count_away(p);
             return Ok(p);
         }
         let made = Phone::from_app(app)?;
         let p = KEPT.get_or_init(|| made);
         p.use_app(app);
+        crate::screen::count_away(p);
         Ok(p)
     }
 
