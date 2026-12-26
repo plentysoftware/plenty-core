@@ -52,7 +52,7 @@ jobs:
           export ANDROID_JAR="$ANDROID_HOME/platforms/android-36/android.jar"
           cd samples/plenty-sample
           cargo ndk --platform 26 -t arm64-v8a --link-libcxx-shared -o jniLibs build --release --locked 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
-      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           gradle-version: "9.8.2"
       - name: The APK
