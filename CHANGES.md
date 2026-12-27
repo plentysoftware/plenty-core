@@ -47,7 +47,8 @@ hints and bar words, emergency numbers never blocked, and casting (not yet prove
   default), Emergency access (nobody by default), Sharing asks first (built, dormant until Plenty 1.0, greyed with
   the reason: `CONSENT_ON = false`), Where my data lives ("Anywhere else: Nowhere"), Download everything, and Safety
   reset last ("This doesn't stop an admin. To be safe from an admin, leave this server." with Leave and take my
-  things beside it). The admin's role picker (six presets, Adult by default) and a child's limits for the Plenty
+  things beside it). The admin's role picker (the presets, Adult by default; Guest is hidden until the server lists guests:
+  `roles_page_for(person, chosen, guests)`) and a child's limits for the Plenty
   Connect app. `plenty_sync::privacy` matches Plenty Connect 0.36.0's routes (`/api/v1/mine/seen`,
   `/mine/safety-reset`, `/mine/phones`, `/mine/emergency…`, `/emergency/<person>/ask`).
 - **Household defaults** (`plenty_ui::household`): the admin's defaults from hello (time and date format, units,
@@ -93,6 +94,8 @@ hints and bar words, emergency numbers never blocked, and casting (not yet prove
   emptied and the file made again, with `secure_delete` on. The key (`plenty_shell::secret::data_key`) is 32 random
   bytes wrapped by the Keystore key `plenty_data_lock`, never in a backup, export or Send my settings;
   `secret::apply_data_lock` turns it on or off. The switch is `plenty_ui::data_lock` (on by default when joined).
+  The key opens at the first unlock after a restart and stays open until the next restart, so reminders and sync
+  work while the phone is locked; the switch's own words say so.
   A test reads the raw `store.db` and `store.db-wal` after locking 900 records and finds none of their words. Not
   yet sealed: record names, dates and sync records (the whole database needs an encrypted SQLite), and files and
   caches.
@@ -178,7 +181,7 @@ hints and bar words, emergency numbers never blocked, and casting (not yet prove
 12. **Shortcuts:** `apps::hand_to` with the Plenty package in `prefer`; hide a feature that needs one Plenty app
     when it isn't there.
 13. **Plenty Connect app:** `SetupSteps` in set-up, `HealthCard` on Home, `StorageMeter` in Storage, the role picker
-    (`roles_page`) and a child's limits (`child_page`); it may act as the UnifiedPush distributor for every Plenty
+    (`roles_page`, or `roles_page_for(…, guests)` with the server's `guests` feature) and a child's limits (`child_page`); it may act as the UnifiedPush distributor for every Plenty
     app on the phone.
 14. Joining pins the certificate by itself, and comeback hooks move after the first frame: nothing to do.
 

@@ -1357,6 +1357,7 @@ mod guest_tests {
         assert_eq!(without.sections[0].rows.len(), 1);
         assert_eq!(with.sections[0].rows.len(), 2);
         // a guest already chosen stays shown
-        assert_eq!(count(&roles_page_for("Sam", Role::Guest, false)), count(&with));
+        let guest = roles_page_for("Sam", Role::Guest, false);
+        assert_eq!(count(&guest), count(&with));
     }
 }
