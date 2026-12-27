@@ -85,13 +85,17 @@ export component IconButton inherits Rectangle {
     in property <image> icon;
     in property <string> label;
     in property <color> tint: PlentyTheme.on-bar;
+    // false while the button can't be used (Plenty Core 0.35.0: drawn faded, and Android is told so, so a screen
+    // reader and the contrast check don't take a faded arrow for a live one)
+    in property <bool> usable: true;
     callback clicked;
     width: PlentyTheme.touch;
     height: PlentyTheme.touch;
     border-radius: self.width / 2;
-    background: area.pressed ? #ffffff30 : transparent;
+    background: area.pressed && root.usable ? #ffffff30 : transparent;
     accessible-role: button;
     accessible-label: label;
+    accessible-enabled: root.usable;
     accessible-action-default => { clicked(); }
     Image { source: icon; colorize: root.tint; width: 24px; height: 24px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
     area := TouchArea { clicked => { root.clicked(); } }

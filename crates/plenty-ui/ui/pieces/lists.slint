@@ -919,8 +919,8 @@ export component ArrangeRow inherits Rectangle {
             Text { text: root.title; color: PlentyTheme.text; font-size: 1.0rem; wrap: word-wrap; }
             if root.line != "": Text { text: root.line; color: PlentyTheme.quiet; font-size: 0.857rem; wrap: word-wrap; }
         }
-        IconButton { icon: @image-url("../icons/up.svg"); tint: root.can-up ? PlentyTheme.text-accent : PlentyTheme.quiet.with-alpha(0.4); label: root.up-label + ": " + root.title; y: (parent.height - self.height) / 2; clicked => { if (root.can-up) { root.up(); } } }
-        IconButton { icon: @image-url("../icons/down.svg"); tint: root.can-down ? PlentyTheme.text-accent : PlentyTheme.quiet.with-alpha(0.4); label: root.down-label + ": " + root.title; y: (parent.height - self.height) / 2; clicked => { if (root.can-down) { root.down(); } } }
+        IconButton { icon: @image-url("../icons/up.svg"); tint: root.can-up ? PlentyTheme.text-accent : PlentyTheme.quiet.with-alpha(0.4); usable: root.can-up; label: root.up-label + ": " + root.title; y: (parent.height - self.height) / 2; clicked => { if (root.can-up) { root.up(); } } }
+        IconButton { icon: @image-url("../icons/down.svg"); tint: root.can-down ? PlentyTheme.text-accent : PlentyTheme.quiet.with-alpha(0.4); usable: root.can-down; label: root.down-label + ": " + root.title; y: (parent.height - self.height) / 2; clicked => { if (root.can-down) { root.down(); } } }
         if root.has-switch: Switch { on <=> root.on; label: root.title; y: (parent.height - self.height) / 2; toggled(v) => { root.toggled(v); } }
         if root.has-remove: IconButton { icon: @image-url("../icons/close.svg"); tint: PlentyTheme.danger; label: root.remove-label + ": " + root.title; y: (parent.height - self.height) / 2; clicked => { root.removed(); } }
     }
