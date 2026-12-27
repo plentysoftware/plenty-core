@@ -149,6 +149,8 @@ pub(crate) fn apply(w: &SampleWindow, c: &Choices) {
 
 /// Runs the sample.
 pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
+    // a tab chosen is timed to its frame (plenty_ui::timing, Screens' speed check)
+    w.on_tab_marked(|| plenty_ui::timing::mark("tab"));
     wire_busy(w);
     core034::wire(w);
     core0347::wire_sample_lock(w);
@@ -755,8 +757,21 @@ fn android_main(app: slint::android::AndroidApp) {
     start_mark("sync job");
     if let Ok(w) = SampleWindow::new() {
         start_mark("window");
-        // the start work the first screen doesn't need waits for its first frame (Plenty Core 0.34.4)
-        wire_first_frame(&w);
+        // the start work the first screen doesn't need waits for its first frame (Plenty Core 0.34.4), and each time
+        // marked (the start, a tab chosen) goes to the log once its frame is drawn, for Screens' speed check: the
+        // sample's own times, Plenty Core's baseline (plenty_ui::timing, Plenty Core 0.35.0). One rendering notifier
+        // does both, as a window has only one
+        plenty_ui::timing::start();
+        let _ = w.window().set_rendering_notifier(|state, _| {
+            if matches!(state, slint::RenderingState::AfterRendering) {
+                plenty_ui::first_frame::first_frame_drawn();
+                if let Some(line) = plenty_ui::timing::line() {
+                    if let Some(phone) = system::phone() {
+                        phone.log(&line);
+                    }
+                }
+            }
+        });
         plenty_ui::first_frame::after_first_frame(|| {
             start_mark("first frame");
             if let (Some(phone), Ok(m)) = (system::phone(), START.lock()) {

@@ -190,5 +190,42 @@ class SelfTestInShards(unittest.TestCase):
             self.assertNotIn("SELFTEST", text)
 
 
+class SelfTestInFiveShards(unittest.TestCase):
+    """The self-test in five shards (Plenty Core 0.35.0, screens.yml's selftest-shards): the same planted problems and
+    the same judge, wherever each shard's share of them falls."""
+
+    def five(self, t, drop=None, missing=None):
+        problems = [p for p in PLANTED if p != drop]
+        for k in range(1, 6):
+            shard(t, k, ROWS, ROWS[k - 1::5], problems[k - 1::5], "0")
+            got = problems[k - 1::5]
+            # the two rows that leave the app fall in shards 2 and 4; the cut-off page and Recovery's row after in 5
+            selftest_json(t, k, got, 1 if k in (2, 4) else 0, CUT + [AFTER] if k == 5 else (),
+                          READ_ONLY if k == 3 else ())
+        if missing:
+            os.remove(os.path.join(t, f"shard-{missing}", merge.screens_selftest.FILE))
+
+    def test_every_planted_problem_between_five_shards_passes(self):
+        with tempfile.TemporaryDirectory() as t:
+            self.five(t)
+            text, failed = merge.merge(t, 5, selftest=True)
+            self.assertFalse(failed, text)
+            self.assertIn(f"({len(PLANTED)} of the {len(PLANTED)} planted)", text)
+
+    def test_a_planted_problem_none_of_five_found_fails(self):
+        for drop in PLANTED:
+            with tempfile.TemporaryDirectory() as t:
+                self.five(t, drop=drop)
+                text, failed = merge.merge(t, 5, selftest=True)
+                self.assertTrue(failed, drop)
+
+    def test_the_fifth_shard_unfinished_fails(self):
+        with tempfile.TemporaryDirectory() as t:
+            self.five(t, missing=5)
+            text, failed = merge.merge(t, 5, selftest=True)
+            self.assertTrue(failed)
+            self.assertIn("no selftest.json from shard-5", text)
+
+
 if __name__ == "__main__":
     unittest.main()

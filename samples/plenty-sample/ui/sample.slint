@@ -521,6 +521,8 @@ export component SampleWindow inherits PlentyWindow {
     callback td-select-all();
     callback td-shopping();
     callback td-tab-chosen(int);
+    // the main screen's tab chosen, for the speed check's timing (Plenty Core 0.35.0)
+    callback tab-marked();
     callback td-form-back();
     callback td-save();
     callback td-thrown();
@@ -2117,6 +2119,7 @@ export component SampleWindow inherits PlentyWindow {
         BottomBar {
             tabs: [{ label: "Things", icon: @image-url("../../../crates/plenty-ui/ui/icons/check.svg") }, { label: "Later", icon: @image-url("../../../crates/plenty-ui/ui/icons/clock.svg") }, { label: "Done", icon: @image-url("../../../crates/plenty-ui/ui/icons/info.svg") }];
             current <=> root.tab;
+            chosen(i) => { root.tab-marked(); }
         }
     }
 

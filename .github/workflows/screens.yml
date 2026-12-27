@@ -12,7 +12,7 @@ on:
       selftest:
         # the check's own self-test (Plenty Core 0.33.0, every problem in one run): the sample built with its
         # `selftest` rows (never in a release), which leave the app on purpose, and screens.py run with
-        # PLENTY_SCREENS_SELFTEST=1, on the normal screen only, in three shards (Plenty Core 0.34.5): green only when
+        # PLENTY_SCREENS_SELFTEST=1, on the normal screen only, in five shards (three from Plenty Core 0.34.5, five from 0.35.0): green only when
         # the shards between them list each planted problem as PROBLEM, come back after each and walk every later row
         description: The screens check's self-test (planted problems; normal screen only)
         type: boolean
@@ -62,7 +62,9 @@ jobs:
       # --selftest); its time limit is unchanged
       walk-timeout: ${{ inputs.selftest == true && 330 || 120 }}
       selftest: ${{ inputs.selftest == true }}
-      selftest-shards: 3
+      # five since Plenty Core 0.35.0 (0.34.9's three ran 2 h 47 m, its longest shard near its limit), with the same
+      # planted problems, the same judge over every shard and the same time limit
+      selftest-shards: 5
       core: .
       # the sample's rows that rightly do nothing when tapped, each with its reason (every other one is a dead button)
       inert: samples/plenty-sample/screens-inert.txt
@@ -84,6 +86,11 @@ jobs:
       emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
       before: adb shell settings put secure immersive_mode_confirmations confirmed
       also: Wallet pieces
+      # the speed check (Plenty Core 0.35.0, Core's own baseline: tools/screens-timing.sh): the sample's first open
+      # passed, then its first frame cold and warm, and its tab switches; a warm first frame over 1 s or a tab switch
+      # over 300 ms fails, as in every app. No made-up data to open it with ("-")
+      timing: "-"
+      timing-tabs: Things Later Done
       # the sample's APK kept for the phone trials (screens-apk: the emulator's x86_64 and, outside the self-test, the
       # phones' arm64; signed with the runner's debug key, never the family key)
       keep-apk-days: 7
