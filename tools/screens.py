@@ -1318,7 +1318,7 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
     # rows in sight at the page's end that nothing holds back (why_not_tapped), taken once past covered()
     forced = set()
     # slow pulls from inside the list's lower part, at the page's end, for rows seen and not walked (see below)
-    pulled = [0]
+    slow_pulls = [0]
     # rows the page's end left under the page's own header: the list pulled down a little for them, twice at most
     pulled = 0
     settle_list()
@@ -1429,9 +1429,9 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                     # location and Through Do Not Disturb, Screens 52036210232, sideways 5/8): slow pulls from inside
                     # the list's lower part, up to 12, then the page is walked again from there
                     found = False
-                    while missing and pulled[0] < 12 and not found:
+                    while missing and slow_pulls[0] < 12 and not found:
                         pull_down_a_little()
-                        pulled[0] += 1
+                        slow_pulls[0] += 1
                         found = bool({nm for nm, _ in tappables(dump())} & missing)
                     if found:
                         scrolls = deferred = tapped = 0
