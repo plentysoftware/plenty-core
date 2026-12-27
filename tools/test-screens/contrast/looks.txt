@@ -51,3 +51,6 @@ selftest-n5-164 | Settings › Send once: a long recipe | -
 # card on True black whose round corners outnumbered them
 r2-music-next-under-bar | Settings › Music pieces | -
 r2-mode-picker-card | Settings › Mode picker | -
+# and the tablet's answered call (white icons on round keys, white words under them), a stopped progress bar
+r2-call-keys | Settings › People and calls › Speaker › Answered screen | -
+r2-progress-stopped | Settings › Core 0.34.8 pieces › Stop | -

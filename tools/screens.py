@@ -930,13 +930,18 @@ def words_colour(grid, bg, need, around=None):
             for y, x in cells:
                 tally[grid[y][x]] = tally.get(grid[y][x], 0) + 1
             areas.append(max(tally.items(), key=lambda kv: kv[1])[0])
-        elif close >= 0.5 * len(cells):
+        elif close >= 0.2 * len(cells):
+            # a fifth of it or more beside the background: only that part counts. Words under a filled shape, in the
+            # colour of an icon on it (a call's Mute: the white microphone on its round key and the white word under
+            # it are one group, mostly on the key), are the part beside the background; the key's faint rim was taken
+            # for the words (round 2's tablet)
             tally = {}
             for y, x in cells:
-                c = grid[y][x]
-                tally[c] = tally.get(c, 0) + 1
+                if near[y][x]:
+                    c = grid[y][x]
+                    tally[c] = tally.get(c, 0) + 1
             colour = max(tally.items(), key=lambda kv: kv[1])[0]
-            glyphs.append((len(cells), contrast_ratio(colour, bg), colour, set(tally)))
+            glyphs.append((close, contrast_ratio(colour, bg), colour, set(tally)))
     glyphs = [t for t in glyphs if not any(between(t[2], bg, a) for a in areas)]
     if not glyphs:
         return None
@@ -1012,7 +1017,10 @@ def contrast_problems(root, pixels, hidden=()):
             continue
         if band and n in after_heading and b[1] < band[3] < b[3] and overlaps(b, band):
             continue
-        if (n.get("class") or "") in ("android.widget.SeekBar", "android.widget.ImageView"):
+        # a slider's or a progress bar's words are its value told to Android, not drawn (round 2: a stopped
+        # ProgressBar's "0%" measured its own track)
+        if (n.get("class") or "") in ("android.widget.SeekBar", "android.widget.ProgressBar",
+                                      "android.widget.ImageView"):
             continue
         if any(overlaps(b, o) for o in hidden) or any(overlaps(b, o) for o in later[id(n)]):
             continue
