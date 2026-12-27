@@ -51,8 +51,9 @@ const BLACK_C: u32 = 0x000000;
 /// What the person chose (settings keys in brackets, as the Kotlin apps keep them).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Choices {
-    /// `plenty_theme_mode`: [FOLLOW_PHONE], [LIGHT], [DARK] or [BLACK]. New installs start on [BLACK] (the Standard
-    /// 2.4.0's default); a choice carried over from a Kotlin app is kept, Follow phone included.
+    /// `plenty_theme_mode`: [FOLLOW_PHONE] (Use device default), [LIGHT], [DARK] or [BLACK]. New installs start on
+    /// [FOLLOW_PHONE] (Plenty Core 0.35.0; the Standard 5.0.1 §0c point 19: settings start at the device's own, and
+    /// True black follows a dark phone); a choice already made, or carried over from a Kotlin app, is kept.
     pub theme_mode: i32,
     /// `plenty_widget_style`: the app's widgets 0 match the app, 1 light, 2 dark.
     pub widget_style: i32,
@@ -90,12 +91,17 @@ pub struct Choices {
     pub tab_labels: i32,
     /// `font_size`: 0 small, 1 normal, 2 large, 3 extra large (on top of the phone's own text size).
     pub font_size: i32,
+    /// `plenty_simple_mode` (Plenty Core 0.35.0, C3; off): Simple mode, inside Accessibility: bigger and calmer, with
+    /// what matters kept on the main screens ([`crate::accessibility`]).
+    pub simple_mode: bool,
+    /// `plenty_simple_mode_locked`: Simple mode needs the app's PIN to turn off (off).
+    pub simple_locked: bool,
 }
 
 impl Default for Choices {
     fn default() -> Self {
         Choices {
-            theme_mode: BLACK,
+            theme_mode: FOLLOW_PHONE,
             widget_style: 0,
             true_black: true,
             style: 0,
@@ -114,6 +120,8 @@ impl Default for Choices {
             density: 1,
             tab_labels: 0,
             font_size: 1,
+            simple_mode: false,
+            simple_locked: false,
         }
     }
 }
@@ -592,9 +600,10 @@ mod tests {
 
     #[test]
     fn pages_for_each_choice() {
-        // new installs: true black, whatever the phone is set to (the Standard 2.4.0's default)
+        // new installs: the device's own (Plenty Core 0.35.0, the Standard 5.0.1 §0c point 19): true black on a dark
+        // phone, light on a light one
         assert_eq!(Theme::from(&Choices::default(), true).page, BLACK_C);
-        assert_eq!(Theme::from(&Choices::default(), false).page, BLACK_C);
+        assert_eq!(Theme::from(&Choices::default(), false).page, LIGHT_PAGE);
         // Follow phone, carried over from a Kotlin app, still follows the phone
         let c = Choices {
             theme_mode: FOLLOW_PHONE,
