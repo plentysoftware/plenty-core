@@ -1,0 +1,17 @@
+[package]
+name = "plenty-cast"
+description = "Casting to a TV on the home Wi-Fi, without Google: FCast receivers and Chromecast's own media player, through FUTO's FCast sender library."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+# FUTO's FCast sender library (MIT, Rust; what Grayjay casts with): FCast and Chromecast's Default Media Receiver,
+# found with mDNS. Its Kotlin bindings (uniffi) and its logging are left out. Pinned exactly: a casting protocol
+# change is tested on a real TV before it's taken
+[dependencies]
+fcast-sender-sdk = { version = "=0.3.0", default-features = false, features = ["fcast", "chromecast", "discovery"] }
+
+[lints]
+workspace = true

@@ -13,6 +13,7 @@ mod core033;
 mod core034;
 mod core0347;
 mod core0350_lock;
+mod core0350_shell;
 mod moving;
 mod notes_pieces;
 mod pairing;
@@ -440,6 +441,11 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     id: "sample_screenshot_twice",
                     ..
                 }) => core0347::screenshot_notice_twice(&w),
+                // Plenty Core 0.35.0's shell pieces: emergency numbers, push apps, TVs to cast to
+                Some(Row::Action {
+                    id: id @ ("sample_emergency" | "sample_push_apps" | "sample_tvs"),
+                    ..
+                }) => core0350_shell::tap(&w, id),
                 // the screens check's self-test (the `selftest` feature only, never in a release)
                 #[cfg(feature = "selftest")]
                 Some(Row::Action {

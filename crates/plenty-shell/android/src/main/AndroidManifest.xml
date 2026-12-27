@@ -121,6 +121,10 @@
             <action android:name="android.intent.action.INSERT" />
             <data android:mimeType="vnd.android.cursor.dir/event" />
         </intent>
+        <!-- instant sync (Plenty Core 0.35.0, C1): the phone's UnifiedPush distributors (ntfy, Plenty Connect…) -->
+        <intent>
+            <action android:name="org.unifiedpush.android.distributor.REGISTER" />
+        </intent>
     </queries>
     <!-- Nothing goes into Android's own cloud backup or device-to-device transfer (Plenty Core 0.34.2, plan 5.4): a
          person's data leaves the phone only the family's ways (Plenty Connect, Transfer between devices, Bring in).
@@ -154,6 +158,16 @@
             android:permission="org.plentysoftware.permission.FAMILY">
             <intent-filter>
                 <action android:name="org.plentysoftware.action.FAMILY_DOOR" />
+            </intent-filter>
+        </receiver>
+        <!-- instant sync (Plenty Core 0.35.0, C1): UnifiedPush's answers from the phone's push app. Exported, as the
+             spec needs; Rust drops anything whose token isn't this app's, and a ping carries nothing but "sync" -->
+        <receiver android:name="org.plentysoftware.shell.PlentyPush" android:exported="true">
+            <intent-filter>
+                <action android:name="org.unifiedpush.android.connector.NEW_ENDPOINT" />
+                <action android:name="org.unifiedpush.android.connector.MESSAGE" />
+                <action android:name="org.unifiedpush.android.connector.UNREGISTERED" />
+                <action android:name="org.unifiedpush.android.connector.REGISTRATION_FAILED" />
             </intent-filter>
         </receiver>
         <!-- a button on a notification: hands its id to Rust (only this app's own notifications can reach it) -->

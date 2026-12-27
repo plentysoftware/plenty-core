@@ -608,6 +608,69 @@ mod open_with {
 #[cfg(target_os = "android")]
 pub use open_with::{choose, handlers, keep, kept, open_in};
 
+/// What [`hand_to`] did (Plenty Core 0.35.0: a shortcut into another app falls back to whatever app Android offers).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Handed {
+    /// A preferred Plenty app took it.
+    Plenty,
+    /// Android's chooser opened, with every app that answers.
+    Chooser,
+    /// Nothing could open it.
+    Nothing,
+}
+
+impl Handed {
+    /// From the shell's answer (1, 2, anything else).
+    pub fn from_code(code: i32) -> Handed {
+        match code {
+            1 => Handed::Plenty,
+            2 => Handed::Chooser,
+            _ => Handed::Nothing,
+        }
+    }
+}
+
+/// Hands something to another app: the first of `prefer` (Plenty packages; their debug builds too) that's on the
+/// phone and answers `action` on `uri` (and `mime`; either may be ""); otherwise Android's chooser, titled `title`
+/// (`plenty_core_open_with`).
+#[cfg(target_os = "android")]
+pub fn hand_to(
+    phone: &crate::phone::Phone,
+    prefer: &[&str],
+    action: &str,
+    uri: &str,
+    mime: &str,
+    title: &str,
+) -> Handed {
+    let mut all: Vec<String> = Vec::new();
+    for p in prefer {
+        all.push((*p).to_string());
+        if !p.ends_with(".debug") {
+            all.push(format!("{p}.debug"));
+        }
+    }
+    let list = all.join(",");
+    let code = match crate::jcall::call(
+        phone,
+        "hand_to",
+        "org.plentysoftware.shell.PlentyHandTo",
+        "open",
+        true,
+        &[
+            crate::jcall::Arg::S(&list),
+            crate::jcall::Arg::S(action),
+            crate::jcall::Arg::S(uri),
+            crate::jcall::Arg::S(mime),
+            crate::jcall::Arg::S(title),
+        ],
+        "I",
+    ) {
+        Ok(crate::jcall::Ret::I(c)) => c,
+        _ => 0,
+    };
+    Handed::from_code(code)
+}
+
 #[cfg(test)]
 #[allow(clippy::panic)]
 mod tests {
@@ -691,5 +754,14 @@ mod tests {
             .flat_map(|a| [a.package.to_string(), format!("{}.debug", a.package)])
             .collect();
         assert_eq!(listed, want, "run tools/family.py");
+    }
+
+    #[test]
+    fn a_hand_off_says_what_opened() {
+        use super::Handed;
+        assert_eq!(Handed::from_code(1), Handed::Plenty);
+        assert_eq!(Handed::from_code(2), Handed::Chooser);
+        assert_eq!(Handed::from_code(0), Handed::Nothing);
+        assert_eq!(Handed::from_code(-3), Handed::Nothing);
     }
 }

@@ -19,7 +19,7 @@ use std::sync::{Arc, OnceLock, RwLock};
 use plenty_sync::family::Started;
 pub use plenty_sync::round::{SyncApp, Why};
 
-use crate::background::{cancel, schedule, When};
+use crate::background::{cancel, schedule_needing, Needs, When};
 use crate::phone::Phone;
 
 extern "Rust" {
@@ -61,15 +61,116 @@ pub fn app(phone: &Phone) -> Option<Arc<dyn SyncApp>> {
 
 /// Schedules the repeat from the kept choice (the family's 15 minutes by default), or stops it when the app isn't
 /// joined. The join runner and the app's start call it.
+///
+/// Plenty Core 0.35.0: the repeat follows Only on Wi-Fi and Only while charging (C13, both off by default), and
+/// instant sync is registered with the phone's push app, or stopped (C1, [`crate::push`]); Settings › Plenty
+/// Connect's switches for both are answered by Core from here on.
 pub fn ensure(phone: &Phone) -> Result<(), String> {
     let Some(a) = app(phone) else {
         return Ok(());
     };
+    answer_switches(phone);
+    let instant = crate::push::start(phone, &a);
+    show_settings(&a, Some(instant));
     if !a.client().is_joined() {
         return cancel(phone, plenty_sync::schedule::JOB);
     }
-    let every = plenty_sync::schedule::minutes(&a.dir());
-    schedule(phone, plenty_sync::schedule::JOB, When::every(every), true)
+    let dir = a.dir();
+    let every = plenty_sync::schedule::minutes(&dir);
+    schedule_needing(
+        phone,
+        plenty_sync::schedule::JOB,
+        When::every(every),
+        needs(&dir),
+    )
+}
+
+/// The repeat's and a ping's needs: a connection, and Wi-Fi or charging when the person chose them.
+fn needs(dir: &std::path::Path) -> Needs {
+    let n = plenty_sync::schedule::needs(dir);
+    Needs {
+        network: true,
+        wifi: n.wifi_only,
+        charging: n.charging_only,
+    }
+}
+
+/// What Settings › Plenty Connect's Instant sync, Only on Wi-Fi and Only while charging rows show
+/// ([`plenty_ui::sync_needs`]).
+fn show_settings(a: &Arc<dyn SyncApp>, instant: Option<plenty_sync::push::Instant>) {
+    let dir = a.dir();
+    let before = plenty_ui::sync_needs::get();
+    plenty_ui::sync_needs::set(plenty_ui::sync_needs::SyncExtras {
+        instant_on: plenty_sync::push::PushState::read(&dir).on,
+        instant: instant.or(before.and_then(|b| b.instant)),
+        needs: plenty_sync::schedule::needs(&dir),
+    });
+}
+
+/// Draws Settings' instant sync line again from what's kept (after the push app or the server answered).
+pub fn refresh_settings(phone: &Phone) {
+    let Some(a) = app(phone) else {
+        return;
+    };
+    let dir = a.dir();
+    let c = a.client();
+    let instant = plenty_sync::push::status(
+        &plenty_sync::push::PushState::read(&dir),
+        crate::push::distributors(phone).len(),
+        c.is_joined(),
+        c.heard_feature(plenty_sync::push::FEATURE),
+    );
+    show_settings(&a, Some(instant));
+}
+
+/// Core answers the Instant sync, Only on Wi-Fi and Only while charging switches (once per process).
+fn answer_switches(phone: &Phone) {
+    static SET: OnceLock<()> = OnceLock::new();
+    if SET.get().is_some() {
+        return;
+    }
+    let Ok(p) = phone.without_screen() else {
+        return;
+    };
+    let _ = SET.set(());
+    plenty_ui::sync_needs::set_hook(move |key, on| switched(&p, key, on));
+}
+
+/// One of the switches changed.
+pub fn switched(phone: &Phone, key: &str, on: bool) {
+    let Some(a) = app(phone) else {
+        return;
+    };
+    let dir = a.dir();
+    match key {
+        plenty_ui::sync_needs::INSTANT => {
+            plenty_sync::push::set_on(&dir, on);
+        }
+        plenty_ui::sync_needs::WIFI_ONLY | plenty_ui::sync_needs::CHARGING_ONLY => {
+            let mut n = plenty_sync::schedule::needs(&dir);
+            if key == plenty_ui::sync_needs::WIFI_ONLY {
+                n.wifi_only = on;
+            } else {
+                n.charging_only = on;
+            }
+            plenty_sync::schedule::set_needs(&dir, n);
+        }
+        _ => return,
+    }
+    if let Err(e) = ensure(phone) {
+        phone.log(&format!("sync: the new choice couldn't be scheduled ({e})"));
+    }
+}
+
+/// Whether the phone is charging now.
+pub fn charging(phone: &Phone) -> bool {
+    crate::jcall::yes(
+        phone,
+        "org.plentysoftware.shell.PlentyNetwork",
+        "charging",
+        true,
+        &[],
+    )
 }
 
 /// How often the repeat runs, in minutes.
@@ -101,10 +202,29 @@ pub fn adopt(phone: &Phone, old: Option<i64>, old_default: i64) -> i64 {
 }
 
 /// Starts a round on a thread now (Sync now, Resync, the app opened); returns once the state says syncing.
+///
+/// Plenty Core 0.35.0 (C13): Sync now and Resync always run; any other round (the app opened, the join's first
+/// round) waits, as a one-off job, until Only on Wi-Fi and Only while charging allow it (`Started::Queued`).
 pub fn run_now(phone: &Phone, why: Why) -> Started {
     let Some(a) = app(phone) else {
         return Started::Already;
     };
+    let dir = a.dir();
+    let allowed = plenty_sync::schedule::may_run(
+        plenty_sync::schedule::needs(&dir),
+        why,
+        plenty_sync::addresses::network_now(),
+        charging(phone),
+    );
+    if !allowed {
+        return match schedule_needing(phone, plenty_sync::push::JOB, When::Once(0), needs(&dir)) {
+            Ok(()) => Started::Queued,
+            Err(e) => {
+                phone.log(&format!("sync: the round couldn't be queued ({e})"));
+                Started::Already
+            }
+        };
+    }
     let p = phone.without_screen().ok().map(Arc::new);
     plenty_sync::door::CoreDoor::start(
         &a,
@@ -117,7 +237,8 @@ pub fn run_now(phone: &Phone, why: Why) -> Started {
     )
 }
 
-/// The background repeat (the shell's `PlentyWorker` with [`plenty_sync::schedule::JOB`]): one round, on
+/// The background repeat (the shell's `PlentyWorker` with [`plenty_sync::schedule::JOB`], or a ping's or a waiting
+/// round's [`plenty_sync::push::JOB`]): one round, on
 /// WorkManager's own thread. True when it ran (a problem is kept in the state; WorkManager doesn't retry).
 pub fn run_job(phone: &Phone) -> bool {
     let Some(a) = app(phone) else {
