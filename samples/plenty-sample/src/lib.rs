@@ -420,6 +420,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     ..
                 }) => core0350_lock::waits(&w),
                 Some(Row::Action {
+                    id: "sample_data_lock",
+                    ..
+                }) => core0350_lock::data_lock(&w),
+                Some(Row::Action {
                     id: "sample_bulk", ..
                 }) => core0347::bulk_delete(&w),
                 Some(Row::Action {

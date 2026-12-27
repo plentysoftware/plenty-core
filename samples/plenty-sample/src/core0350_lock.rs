@@ -3,6 +3,8 @@
 
 use plenty_ui::lock::{Asking, Lock, Outcome, Purpose};
 
+use slint::ComponentHandle;
+
 use crate::core0347::phone_log;
 use crate::SampleWindow;
 
@@ -34,4 +36,63 @@ pub fn waits(w: &SampleWindow) {
     let line = format!("Wrong tries wait {}", said.join(", then "));
     phone_log(&format!("lock waits: {line}"));
     w.set_message(line.into());
+}
+
+/// Lock the data on this phone (Plenty Core 0.35.0, C4), proved on a made-up store of the sample's own: 200 made-up
+/// notes kept plain, then locked with this phone's data key from the Keystore (`apply_data_lock`), then the store's
+/// files read byte by byte for the notes' words. The message line says how many were sealed and whether any plain
+/// words were left; the phone's log says it too ("data lock: …"). Off the screen's thread.
+pub fn data_lock(w: &SampleWindow) {
+    let Some(phone) = crate::system::phone() else {
+        w.set_message("No phone here".into());
+        return;
+    };
+    let Some(dir) = phone.files().map(|d| d.join("sample-data-lock")) else {
+        w.set_message("No folder for the made-up store".into());
+        return;
+    };
+    w.set_message(plenty_ui::words::word("plenty_core_data_lock_working").into());
+    let weak = w.as_weak();
+    std::thread::spawn(move || {
+        let said = locked_store(phone, &dir);
+        phone_log(&format!("data lock: {said}"));
+        let _ = weak.upgrade_in_event_loop(move |w| w.set_message(said.into()));
+    });
+}
+
+fn locked_store(phone: &'static plenty_shell::phone::Phone, dir: &std::path::Path) -> String {
+    let _ = std::fs::remove_dir_all(dir);
+    let store = match plenty_store::Store::open(dir) {
+        Ok(s) => s,
+        Err(e) => return format!("The made-up store didn't open: {e}"),
+    };
+    for i in 0..200 {
+        let note = serde_json::json!({ "title": format!("Riley's made-up quince note {i}") });
+        if let Err(e) = store.put("notes", &format!("n{i}"), note, 0) {
+            return format!("A made-up note wasn't kept: {e}");
+        }
+    }
+    let sealed = match plenty_shell::secret::apply_data_lock(phone, &store, true) {
+        Ok(n) => n,
+        Err(e) => return format!("Not locked: {e}"),
+    };
+    let back = store
+        .get("notes", "n7")
+        .ok()
+        .flatten()
+        .is_some_and(|s| s.data.get("title").and_then(|t| t.as_str()) == Some("Riley's made-up quince note 7"));
+    drop(store);
+    let mut bytes = Vec::new();
+    for name in ["store.db", "store.db-wal"] {
+        if let Ok(b) = std::fs::read(dir.join(name)) {
+            bytes.extend(b);
+        }
+    }
+    let plain = bytes.windows(6).any(|w| w == b"quince");
+    let _ = std::fs::remove_dir_all(dir);
+    match (plain, back) {
+        (false, true) => format!("{sealed} made-up notes locked, no plain words left in the files"),
+        (true, _) => "Plain words were left in the files".to_string(),
+        (false, false) => "Locked, but a note didn't read back".to_string(),
+    }
 }

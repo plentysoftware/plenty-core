@@ -101,6 +101,30 @@ public final class PlentySecret {
         }
     }
 
+    /**
+     * Lock the data on this phone (Plenty Core 0.35.0, C4): the app's own data key, 32 random bytes made once on this
+     * phone and kept wrapped by the Keystore key "plenty_data_lock", which never leaves the Keystore (so a copy of the
+     * phone's storage can't open it). Written with commit(), so a key handed out is always the one kept. Null when the
+     * Keystore refuses; a kept key is never replaced.
+     */
+    public static byte[] dataKey(Context c) {
+        SharedPreferences p = prefs(c, "plenty_secrets");
+        String kept = p.getString("plenty_data_key", null);
+        if (kept != null) {
+            try {
+                return openBytes("plenty_data_lock", Base64.decode(kept, Base64.NO_WRAP));
+            } catch (IllegalArgumentException e) {
+                return null;
+            }
+        }
+        byte[] k = new byte[32];
+        new java.security.SecureRandom().nextBytes(k);
+        byte[] sealed = sealBytes("plenty_data_lock", k);
+        if (sealed == null) return null;
+        if (!p.edit().putString("plenty_data_key", Base64.encodeToString(sealed, Base64.NO_WRAP)).commit()) return null;
+        return k;
+    }
+
     /** Opens what sealBytes made, or null. */
     public static byte[] openBytes(String alias, byte[] sealed) {
         if (sealed == null || sealed.length < 28) return null;

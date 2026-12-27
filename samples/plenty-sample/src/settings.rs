@@ -456,6 +456,15 @@ impl State {
                             danger: false,
                             icon: None,
                         },
+                        // Plenty Core 0.35.0 (C4): a made-up store locked with this phone's data key, its files read
+                        Row::Action {
+                            title: "Lock the data on this phone".into(),
+                            info: None,
+                            id: "sample_data_lock",
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
                         Row::Action {
                             title: "Core 0.34.0 pieces".into(),
                             info: None,

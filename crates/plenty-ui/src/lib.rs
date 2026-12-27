@@ -25,6 +25,7 @@ pub mod chart;
 pub mod chips;
 pub mod choose;
 pub mod colour;
+pub mod data_lock;
 pub mod days;
 pub mod feedback;
 /// Start work that waits for the app's first frame (Plenty Core 0.34.4).
