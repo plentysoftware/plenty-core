@@ -19,6 +19,8 @@ Check, so a change to the walk is tried in seconds, not in a two-hour Screens ro
   bar's pills, a switch's track, words over a picture, words under the keyboard, a faded arrow marked disabled, and
   the self-test's looks: none fail. Faint words (3.7:1, 3.0:1) still fail at 1x, 2x and 3x, on dark and light.
 - The app gone: the crash log goes into the report, each line once.
+- Settings' rows read to the end when one scroll leaves the list where it was (Talk's Screens on 2d2202d: sideways,
+  5 rows of 20).
 - The self-test's five shards: every Settings row dealt to one of them, the sample's own checks spread from the last.
 
 Usage: python3 tools/test_screens_offline.py
@@ -519,6 +521,33 @@ def five_shards(s):
     s._dealt.clear()
 
 
+def settings_one_still_scroll(s):
+    """Settings' rows read to its end though one scroll moved nothing (Talk's Screens on 2d2202d, sideways shard 3/5:
+    one unchanged scroll ended the read at 5 rows of 20, and 4 pages were "walked by no shard")."""
+    base = look("sideways-weather-top.xml")
+    rows = [f"Row {i} pieces" for i in range(1, 21)]
+    looks = [page_of(base, "Settings", rows[i:i + 5]) for i in range(0, 20, 5)]
+    phone = Phone({"settings": looks}, {}, "settings")
+    dropped = []
+
+    def sh(*args, timeout=60):
+        cmd = " ".join(str(a) for a in args)
+        if "input swipe" in cmd:
+            x1, y1, x2, y2 = (int(v) for v in cmd.split("input swipe", 1)[1].split()[:4])
+            name, at = phone.stack[-1]
+            if y2 < y1 and at == 1 and not dropped:
+                dropped.append(cmd)  # the list still settling: this scroll moves nothing
+                return ""
+            step = 1 if y2 < y1 else -1
+            phone.stack[-1][1] = max(0, min(len(looks) - 1, at + step))
+            return ""
+        return phone.sh(*args, timeout=timeout)
+    s.sh = sh
+    read = s.settings_rows()
+    check(dropped, "settings rows: one scroll moved nothing")
+    check(read == rows, f"settings rows: all 20 read past it ({len(read)} read)")
+
+
 def main():
     with tempfile.TemporaryDirectory() as out:
         s = load_screens(out)
@@ -533,6 +562,8 @@ def main():
         contrast_still_fails(s3)
         why_gone(s3)
         five_shards(s3)
+        s4 = load_screens(out)
+        settings_one_still_scroll(s4)
     if failures:
         print(f"{len(failures)} failed")
         sys.exit(1)

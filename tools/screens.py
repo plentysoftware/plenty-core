@@ -3189,7 +3189,13 @@ def settings_rows():
         before = signature(root)
         scroll()
         if signature(dump()) == before:
-            break
+            # the end is two unchanged scrolls in a row, a short settle between: sideways, one scroll once left the
+            # list where it was, and Settings read as 5 rows of 20 (Talk's Screens on 2d2202d, shard 3/5, with 4
+            # pages "walked by no shard")
+            time.sleep(0.8)
+            scroll()
+            if signature(dump()) == before:
+                break
     return [n for n in names if n not in ("Back", "Search settings") and n not in bar and not skipped(n)]
 
 
