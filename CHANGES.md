@@ -49,7 +49,9 @@ everywhere; and a server's home and away addresses, either one enough.
   opened from elsewhere in the same shard: Switch to from Mode picker, then from Pay's switcher) is left with that
   reason, never "seen, never walked". At a page's end, rows seen and not walked get up to 12 slow pulls from inside
   the list's lower part before the page is given up (sideways Weather's header reaches 61% down the screen, so the
-  sweep from the top left Open Alerts and three rows out of sight).
+  sweep from the top left Open Alerts and three rows out of sight). The slow pull is made in the page's side margin,
+  never on a control that takes the drag for itself (from the middle, sideways Weather's pull landed on the radar's
+  timeline, which took it as a seek).
 - **One sync, deletes everywhere** (Declan, 26 Dec 2026; the Standard 5.0.0 §6.7 and §6.7b; the Carry list's row
   91): a delete always reaches the household, through the store (`delete`, to the bin, sent with the next round).
   The "Deletes reach Plenty Connect" switch is gone, and with it `removed_here::remove_here`: an app can no longer

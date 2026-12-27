@@ -1105,7 +1105,12 @@ def pull_down_a_little():
         shell("input keyevent KEYCODE_BACK")
         time.sleep(0.8)
     w, h = screen()
-    shell(f"input swipe {w // 2} {int(h * 0.72)} {w // 2} {int(h * 0.92)} 600")
+    # in the page's side margin, left of every button and row, never on a control that takes the drag for itself:
+    # from the middle, sideways Weather's pull began on the radar's timeline, which took it as a seek, and Play stayed
+    # under the header (Screens 52065478333, sideways 5/8)
+    lefts = [b[0] for _, n in tappables(dump()) for b in [bounds(n)] if b and b[0] > 0]
+    x = max(4, min(lefts) // 2) if lefts else w // 2
+    shell(f"input swipe {x} {int(h * 0.72)} {x} {int(h * 0.92)} 600")
     time.sleep(0.8)
 
 
