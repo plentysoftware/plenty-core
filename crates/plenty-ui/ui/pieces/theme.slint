@@ -64,6 +64,10 @@ export global PlentyTheme {
     in-out property <bool> reduce-motion: false;
     // Accessibility's No swiping: Core's swipe gestures (pull to refresh) are off; every one has a button too
     in-out property <bool> no-swiping: false;
+    // Accessibility's Simple mode (Plenty Core 0.35.0, C3; off): bigger and calmer. Rust sets the bigger text, touch
+    // size and calmer motion with it (plenty_ui::accessibility); an app hides only its less-used extras while it's on,
+    // and they stay in Settings, where they can still be found (Declan's feedback 6)
+    in-out property <bool> simple: false;
     // the status bar's height, so the top bar's colour goes behind it
     in-out property <length> inset-top: 0px;
     in-out property <length> inset-bottom: 0px;

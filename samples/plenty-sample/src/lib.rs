@@ -13,6 +13,7 @@ mod core033;
 mod core034;
 mod core0347;
 mod core0350_lock;
+mod core0350_pages;
 mod moving;
 mod notes_pieces;
 mod pairing;
@@ -556,6 +557,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     ..
                 }) => {
                     answer_shared_row(&w, id, sample_rows(), sample_said);
+                }
+                // Core 0.35.0's pages' own actions
+                Some(Row::Action { id, .. }) if core0350_pages::answers(id) => {
+                    core0350_pages::tapped(&w, id)
                 }
                 Some(_) => w.set_message("Not in the sample".into()),
                 None => {}
