@@ -1,0 +1,380 @@
+#!/usr/bin/env python3
+"""The screens walk (tools/screens.py) driven offline, with a made-up phone in place of adb, over real looks the
+emulators saved (tools/test-screens/, the sample's made-up data from Plenty Core 0.34.9's Screens runs). Run by
+Check, so a change to the walk is tried in seconds, not in a two-hour Screens round (Plenty Core 0.35.0).
+
+- A page's end with rows not walked: sideways Weather pieces, where the place dots and the header reach 61% down the
+  screen and a swipe from the middle passes the rows under them (Screens 52036210232, 52065478333). Every row must be
+  walked, through the slow pulls in the page's margin, with nothing "seen, never walked".
+- A sideways header: a row whose middle is under the header's place dots waits (covered), one clear of it doesn't.
+- App lock up: the PIN pad's words aren't the page under it, Android's own title bar beside the app isn't either, a
+  word of the page under it is caught, and Back on the lock types 2580 and lands on the page under it.
+- The contrast check (DES-05) on made-up pictures: plain white on the app colour passes, the old hint grey on the
+  field's grey fails, and anti-aliased edges don't count against the words.
+- The self-test's five shards: every Settings row dealt to one of them, the sample's own checks spread from the last.
+
+Usage: python3 tools/test_screens_offline.py
+"""
+import importlib.util
+import os
+import re
+import struct
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+LOOKS = os.path.join(HERE, "test-screens")
+PKG = "org.plentysoftware.sample"
+
+
+class Clock:
+    """time for screens.py: sleeping only moves the made-up clock on, so the walk's waits cost nothing."""
+
+    def __init__(self):
+        self.now = 1000.0
+
+    def sleep(self, s):
+        self.now += max(s, 0.001)
+
+    def monotonic(self):
+        self.now += 0.001
+        return self.now
+
+    def time(self):
+        return self.monotonic()
+
+
+def look(name):
+    return ET.parse(os.path.join(LOOKS, name)).getroot()
+
+
+def boxes(n):
+    m = re.findall(r"-?\d+", n.get("bounds") or "")
+    return [int(v) for v in m] if len(m) == 4 else None
+
+
+def words(n):
+    return (n.get("text") or n.get("content-desc") or "").strip()
+
+
+def shifted(root, below, by):
+    """A look with the list's rows (as wide as the list) from `below` down moved down by `by` (the list pulled down
+    a little; the header's place dots stay)."""
+    out = ET.fromstring(ET.tostring(root))
+    for n in out.iter("node"):
+        b = boxes(n)
+        if b and b[1] >= below and b[3] - b[1] < 400 and b[2] - b[0] > 1000:
+            n.set("bounds", f"[{b[0]},{b[1] + by}][{b[2]},{b[3] + by}]")
+    # whatever now hangs off the screen's bottom is gone from Android's tree, as a list's row out of sight is
+    parent = {c: p for p in out.iter() for c in p}
+    for n in list(out.iter("node")):
+        b = boxes(n)
+        if b and b[1] >= 1080 and n in parent:
+            parent[n].remove(n)
+    return out
+
+
+def page_of(base, title, rows):
+    """A plain page drawn like the sample's (Android's frame from a real look): Back, a title, a list of rows."""
+    out = ET.fromstring(ET.tostring(base))
+    # the app's drawing: the innermost of Android's views as big as the window, which holds every row
+    app = [n for n in out.iter("node") if n.get("class") == "android.view.View" and n.get("bounds") == "[0,0][1920,1080]"][-1]
+    for c in list(app):
+        app.remove(c)
+
+    def add(cls, b, w, click):
+        e = ET.SubElement(app, "node", {"text": w, "class": cls, "package": PKG, "content-desc": "",
+                                        "clickable": "true" if click else "false", "enabled": "true",
+                                        "scrollable": "false", "checkable": "false", "checked": "false",
+                                        "bounds": f"[{b[0]},{b[1]}][{b[2]},{b[3]}]"})
+        return e
+    add("android.widget.Button", (10, 63, 136, 189), "Back", True)
+    add("android.widget.TextView", (136, 63, 1909, 189), title, False)
+    y = 220
+    for r in rows:
+        add("android.widget.Button", (31, y, 1888, y + 126), r, True)
+        y += 150
+    return out
+
+
+class Phone:
+    """A made-up phone: pages, each a list of looks one swipe apart (a long swipe moves two, a slow pull one); a tap
+    on a row opens the page named for it, or a page of its own with only Back; Back closes the top page."""
+
+    def __init__(self, pages, opens, start, size=(1920, 1080)):
+        self.pages = pages          # name: [look, look, ...]
+        self.opens = opens          # row words: page name (rows not listed open a page of their own)
+        self.stack = [[start, 0]]
+        self.size = size
+        self.taps = []
+
+    def root(self):
+        name, at = self.stack[-1]
+        return self.pages[name][at]
+
+    def node_at(self, x, y):
+        hit = None
+        for n in self.root().iter("node"):
+            b = boxes(n)
+            if b and b[0] <= x < b[2] and b[1] <= y < b[3] and n.get("clickable") == "true":
+                hit = n  # drawn last wins, as on the screen
+        return hit
+
+    def sh(self, *args, timeout=60):
+        args = list(args)[1:]
+        if args[:1] == ["exec-out"] and "uiautomator" in args:
+            return ("<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>"
+                    + ET.tostring(self.root(), encoding="unicode") + "UI hierchary dumped to: /dev/tty")
+        if args[:1] == ["get-serialno"]:
+            return "emulator-5554"
+        if args[:1] != ["shell"]:
+            return ""
+        cmd = args[1]
+        if cmd.startswith("getprop ro.kernel.qemu"):
+            return "1"
+        if cmd.startswith("pidof"):
+            return "4242"
+        if "topResumedActivity" in cmd:
+            return f"topResumedActivity=ActivityRecord{{1 u0 {PKG}/org.plentysoftware.shell.PlentyActivity t9}}"
+        if cmd == "dumpsys window":
+            # Android's bars as the emulator reports them: the status bar, and the gesture bar along the bottom
+            w, h = self.size
+            return (f"  type=statusBars frame=[0,0][{w},63] visible=true\n"
+                    f"  type=navigationBars frame=[0,{h - 42}][{w},{h}] visible=true\n")
+        if cmd.startswith("wm size"):
+            return f"Physical size: {self.size[0]}x{self.size[1]}"
+        if cmd.startswith("wm density"):
+            return "Physical density: 420"
+        if cmd.startswith("input tap"):
+            x, y = (int(v) for v in cmd.split()[2:4])
+            n = self.node_at(x, y)
+            if n is None:
+                return ""
+            w = words(n)
+            self.taps.append(w)
+            if w == "Back":
+                self.back()
+                return ""
+            target = self.opens.get(w, f"page:{w}")
+            if target is None:
+                return ""
+            if target not in self.pages:
+                self.pages[target] = [page_of(self.root(), f"{w} page", [])]
+            self.stack.append([target, 0])
+            return ""
+        if cmd.startswith("input keyevent"):
+            self.back()
+            return ""
+        if cmd.startswith("input swipe"):
+            x1, y1, x2, y2 = (int(v) for v in cmd.split()[2:6])
+            far = abs(y2 - y1) >= 0.3 * self.size[1]
+            step = (2 if far else 1) * (1 if y2 < y1 else -1)
+            name, at = self.stack[-1]
+            self.stack[-1][1] = max(0, min(len(self.pages[name]) - 1, at + step))
+            return ""
+        return ""
+
+    def back(self):
+        if len(self.stack) > 1:
+            self.stack.pop()
+
+
+def load_screens(out):
+    """screens.py imported with the made-up phone: adb answered in Python, no sleeping."""
+    fake = os.path.join(out, "adb")
+    with open(fake, "w") as fh:
+        fh.write("#!/bin/sh\ncase \"$*\" in *getprop*) echo 1;; *get-serialno*) echo emulator-5554;; esac\n")
+    os.chmod(fake, 0o755)
+    os.environ["ADB"] = fake
+    for k in ("PLENTY_SCREENS_SHARD", "PLENTY_SCREENS_INERT", "PLENTY_SCREENS_SELFTEST"):
+        os.environ.pop(k, None)
+    argv = sys.argv
+    sys.argv = ["screens.py", PKG, out]
+    try:
+        spec = importlib.util.spec_from_file_location("screens_walk", os.path.join(HERE, "screens.py"))
+        s = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(s)
+    finally:
+        sys.argv = argv
+    s.time = Clock()
+    s.picture = lambda: b""
+    s.current[0] = "sideways"
+    return s
+
+
+failures = []
+
+
+def check(ok, what):
+    print(("ok: " if ok else "FAILED: ") + what)
+    if not ok:
+        failures.append(what)
+
+
+def weather_end(s):
+    """(a) and (b): sideways Weather pieces, its header over the list's top."""
+    top, end = look("sideways-weather-top.xml"), look("sideways-weather-end.xml")
+    # the list pulled down a little from its end: its rows come out from under the place dots
+    nudged = shifted(end, 520, 230)
+    phone = Phone({"weather": [top, nudged, end], "places": [look("sideways-your-places-end.xml")]},
+                  {"London. Your places": "places", "Canberra": None, "Cairns": None, "London, showing": None},
+                  "weather")
+    s.sh = phone.sh
+    root = s.dump()
+    rows = dict(s.tappables(end))
+    check(s.title(root) == "My location", "the pager's place isn't the page's title")
+    check(s.under_header(end, rows["Add the widget to the home screen"]),
+          "sideways: a row under the place dots counts as under the page's header")
+    check(s.covered(end, rows["Add the widget to the home screen"]), "… and waits, covered")
+    check(not s.covered(end, rows["What was shared in"]), "a row clear of the header is free to tap")
+    # the place dots change what's shown, not a page of their own: walked elsewhere, so left here
+    done = {("My location", w) for w in ("Canberra", "Cairns", "London, showing")}
+    s.explore("sideways", ["Settings", "Weather pieces"], 2, done, ("Settings", "Weather pieces"), ("Settings",),
+              (("Settings", "Weather pieces"),))
+    want = {"Play", "Pick on a map", "Add the widget to the home screen", "What was shared in",
+            "A notice with Open radar"}
+    walked = {w.rsplit(" › ", 1)[-1] for w in s.walked if w.startswith("sideways: Settings › Weather pieces › ")
+              and w.count(" › ") == 2}
+    check(want <= walked, f"every row of the page walked, the ones under the header included (missing: "
+                          f"{sorted(want - walked) or 'none'})")
+    left = s.unwalked("sideways")
+    check(not left, f"nothing seen and never walked ({left[:3]})")
+    check(not [p for p in s.problems if "Weather pieces" in p], f"no problem on the page ({s.problems[:2]})")
+
+
+def your_places_end(s):
+    """(a) again: Your places' end, where the walk once left Enter coordinates under the search box."""
+    phone = Phone({"places": [look("sideways-your-places-end.xml")]}, {}, "places")
+    s.sh = phone.sh
+    done = set()
+    s.explore("sideways", ["Settings", "Places"], 2, done, ("Settings", "Places"), ("Settings",),
+              (("Settings", "Places"),))
+    walked = {w.rsplit(" › ", 1)[-1] for w in s.walked if w.startswith("sideways: Settings › Places › ")
+              and w.count(" › ") == 2}
+    for row in ("London, England, United Kingdom, 6°, showing", "Pick on a map",
+                "Enter coordinates or paste a map link"):
+        check(row in walked, f"Your places: {row} walked")
+    why = s.rows_seen.get("sideways: Settings › Places › Change the order, share or remove")
+    check(why == "the skip list", f"Your places: a row that removes things is left, by the skip list ({why})")
+    check(not s.unwalked("sideways"), "Your places: nothing seen and never walked")
+
+
+def app_lock(s):
+    """(c): App lock up, from Plenty Core 0.34.9's dark walk (51978368535)."""
+    lock = look("lock-up.xml")
+    under = page_of(lock, "Core 0.34.8 pieces", ["The app lock", "Lock again after 2 seconds"])
+    check(s.app_lock_up(lock), "the PIN pad is seen as App lock")
+    check(not s.app_lock_up(under), "a page isn't App lock")
+    words_under = {s.label(n) for n in s.nodes(under)} | {"Plenty sample"}
+    before = len(s.problems)
+    check(s.under_lock_leak("dark", words_under, lock, "the app lock"),
+          "Android's own title bar beside the app isn't the page under the lock")
+    check(len(s.problems) == before, "… and no problem said")
+    leaky = ET.fromstring(ET.tostring(lock))
+    host = [n for n in leaky.iter("node") if n.get("class") == "android.view.View"][-1]
+    ET.SubElement(host, "node", {"text": "Lock again after 2 seconds", "class": "android.widget.TextView",
+                                 "package": PKG, "clickable": "false", "bounds": "[42,700][928,760]"})
+    check(not s.under_lock_leak("dark", words_under, leaky, "the app lock"), "a row of the page under it is caught")
+    check(any("still in Android's accessibility tree" in p for p in s.problems[before:]), "… as a problem")
+    # Back on App lock: 2580 typed and OK, back on the page it covered
+    phone = Phone({"under": [under], "lock": [lock]}, {k: None for k in s.LOCK_KEYS}, "under")
+    phone.stack.append(["lock", 0])
+
+    def sh(*args, timeout=60):
+        out = phone.sh(*args, timeout=timeout)
+        if phone.taps[-1:] == ["OK"] and phone.stack[-1][0] == "lock":
+            phone.stack.pop()
+        return out
+    s.sh = sh
+    s.back()
+    check(phone.taps[-5:] == ["2", "5", "8", "0", "OK"], f"Back on App lock types 2580 and OK ({phone.taps[-5:]})")
+    check(s.title(s.dump()) == "Core 0.34.8 pieces", "… and lands on the page under it, not past it")
+
+
+# ---- the contrast check's made-up pictures
+
+def raw(width, height, pixel):
+    """A picture as adb's `screencap` gives it without -p: width, height, format and colour space, then RGBA."""
+    head = struct.pack("<IIII", width, height, 1, 0)
+    return head + b"".join(bytes(pixel(x, y)) + b"\xff" for y in range(height) for x in range(width))
+
+
+def text_like(bg, fg, x, y):
+    """Made-up words: strokes of `fg` on `bg`, with a soft (anti-aliased) edge beside each stroke."""
+    if 4 <= y < 16 and x % 6 in (1, 2):
+        return fg
+    if 4 <= y < 16 and x % 6 == 3:
+        return tuple((a + b) // 2 for a, b in zip(fg, bg))
+    return bg
+
+
+def contrast(s):
+    if not hasattr(s, "contrast_problems"):
+        check(False, "screens.py has the contrast check (contrast_problems)")
+        return
+    blue, white = (0x1E, 0x5A, 0xA8), (255, 255, 255)
+    field, old_hint, new_hint = (0x30, 0x31, 0x35), (0x87, 0x89, 0x8C), (0x9A, 0x9C, 0x9F)
+    pic = s.raw_pixels(raw(200, 60, lambda x, y: (text_like(blue, white, x, y) if y < 20 else
+                                     text_like(field, old_hint, x, y - 20) if y < 40 else
+                                     text_like(field, new_hint, x, y - 40))))
+    root = ET.fromstring(
+        f"<hierarchy rotation='0'><node class='android.view.View' package='{PKG}' bounds='[0,0][200,60]'>"
+        f"<node class='android.widget.TextView' package='{PKG}' text='Calls' bounds='[0,0][200,20]'/>"
+        f"<node class='android.widget.EditText' package='{PKG}' text='Search contacts' bounds='[0,20][200,40]'/>"
+        f"<node class='android.widget.TextView' package='{PKG}' text='Search messages' bounds='[0,40][200,60]'/>"
+        f"<node class='android.widget.Button' package='{PKG}' text='Off for now' enabled='false' "
+        "bounds='[0,20][200,40]'/>"
+        "</node></hierarchy>")
+    found = s.contrast_problems(root, pic)
+    said = " | ".join(found)
+    check(not any("'Calls'" in f for f in found), f"white on the app colour passes ({said})")
+    check(any("'Search contacts'" in f for f in found), f"the old hint grey on the field fails ({said})")
+    check(not any("'Search messages'" in f for f in found), f"the new hint grey #9A9C9F on the field passes ({said})")
+    check(not any("'Off for now'" in f for f in found), "a control that can't be used now isn't measured")
+    check(abs(s.contrast_ratio((255, 255, 255), (0, 0, 0)) - 21) < 0.01, "black and white are 21:1")
+
+
+def five_shards(s):
+    """The self-test's five shards (Plenty Core 0.35.0): every Settings row dealt to one of them, the sample's own
+    checks each in a shard of its own from the last back, and the first carrying its extra start."""
+    s.SHARD_N = 5
+    rows = list(s.ROW_MINUTES) + ["Self-test: open Android's settings and stay away", "Recovery self-test",
+                                  "Sample checks"]
+    s.SHARD_ORDER[:] = rows
+    s._dealt.clear()
+    dealt = [s.shard_of(i) for i in range(len(rows))]
+    check(all(1 <= k <= 5 for k in dealt), "five shards: every row dealt to one of the five")
+    check(set(dealt) == {1, 2, 3, 4, 5}, "five shards: every shard walks some rows")
+    check([s.special_shard(n) for n, _ in s.SPECIAL_MINUTES] == [5, 4, 3, 2],
+          "five shards: the look, bulk, relock and big bin checks in shards 5, 4, 3 and 2")
+    load = {k: 0.0 for k in range(1, 6)}
+    load[1] += s.FIRST_EXTRA
+    for n, m in s.SPECIAL_MINUTES:
+        load[s.special_shard(n)] += m
+    for i, k in enumerate(dealt):
+        load[k] += s.ROW_MINUTES.get(rows[i], s.UNKNOWN_MINUTES)
+    check(max(load.values()) - min(load.values()) <= max(s.ROW_MINUTES.values()),
+          f"five shards: the shares even, to within the longest row ({sorted(load.values())})")
+    s.SHARD_N = 1
+    s._dealt.clear()
+
+
+def main():
+    with tempfile.TemporaryDirectory() as out:
+        s = load_screens(out)
+        weather_end(s)
+        s2 = load_screens(out)
+        your_places_end(s2)
+        s3 = load_screens(out)
+        app_lock(s3)
+        contrast(s3)
+        five_shards(s3)
+    if failures:
+        print(f"{len(failures)} failed")
+        sys.exit(1)
+    print("every offline check passed")
+
+
+if __name__ == "__main__":
+    main()

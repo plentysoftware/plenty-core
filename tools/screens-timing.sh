@@ -68,6 +68,21 @@ if [ -n "$seed" ]; then
 else
   adb shell am start -n "$act" >/dev/null
   sleep 8
+  # no made-up data to open it with: its first open is passed the way the screens walk passes it (the plain choice
+  # each time, tools/screens.py's first_open), so the starts below open on its main screen and its tabs (Plenty Core
+  # 0.35.0: the sample's own timing, Core's baseline)
+  python3 -I - "$(dirname "$0")/screens.py" "$pkg" <<'PY' || true
+import importlib.util, sys, tempfile
+path, pkg = sys.argv[1], sys.argv[2]
+sys.argv = ["screens.py", pkg, tempfile.mkdtemp()]
+spec = importlib.util.spec_from_file_location("screens_walk", path)
+s = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(s)
+s.shot = lambda name: None
+s.current[0] = "normal"
+s.first_open("normal")
+print("first open passed: on", s.title(s.dump()) or "a page with no title")
+PY
 fi
 sleep 3
 

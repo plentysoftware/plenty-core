@@ -765,6 +765,7 @@ def shot(name):
     if "sideways" in current[0].split("+") and size and size[0] < size[1]:
         problem(f"{current[0]}: pictures are upright ({size[0]} × {size[1]}), not sideways")
     layout_check(name)
+    contrast_check(name)
 
 
 # the layout dump (Plenty Core 0.34.7, plan D.8): each pictured look's drawn sizes, for layout.txt beside report.md
@@ -784,6 +785,127 @@ def layout_check(name):
         if (current[0], rule) not in layout_seen:
             layout_seen.add((current[0], rule))
             problem(f"{current[0]}: {name}: {rule}")
+
+
+# The contrast check (Plenty Core 0.35.0, DES-05; the Standard 5.0.1's contrast rule): every page pictured has its
+# words measured against what's behind them, from the screen's own pixels and each node's box in the look: 4.5:1 for
+# words (text, hints, values), 3:1 for an icon with no words of its own; a control Android is told can't be used now
+# isn't measured. In each box the background is its commonest colour, and the words' colour the one furthest from it
+# that a few pixels share (a glyph's soft edge, half way between the two, never counts against it). A box with no
+# one colour behind it (a photo, a map, a blurred panel) can't be judged and is left. Each page is measured once per
+# screen variant, and each word that fails is said once.
+CONTRAST_TEXT = 4.5
+CONTRAST_ICON = 3.0
+# measured ratios a little under the line still pass: a glyph's core is a pixel or two wide, and the emulator's
+# rendering moves it a little either way
+CONTRAST_SLACK = 0.15
+contrast_seen = set()
+contrast_said = set()
+
+
+def contrast_ratio(a, b):
+    """WCAG 2's contrast ratio of two (r, g, b) colours, 1 to 21."""
+    def lum(c):
+        out = []
+        for v in c:
+            v = v / 255
+            out.append(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4)
+        return 0.2126 * out[0] + 0.7152 * out[1] + 0.0722 * out[2]
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def raw_pixels(data):
+    """adb's `screencap` without -p (RGBA, after a 12- or 16-byte header): (width, height, rgba bytes, offset), or
+    None when it isn't one."""
+    if len(data) < 16:
+        return None
+    w, h = int.from_bytes(data[0:4], "little"), int.from_bytes(data[4:8], "little")
+    for head in (16, 12):
+        if w > 0 and h > 0 and len(data) - head == w * h * 4:
+            return w, h, data, head
+    return None
+
+
+def screen_pixels():
+    """The screen's pixels now, as raw_pixels gives them (None when adb gives none)."""
+    out = subprocess.run([ADB, "exec-out", "screencap"], capture_output=True).stdout
+    return raw_pixels(out)
+
+
+def contrast_problems(root, pixels):
+    """What fails the contrast rule on the look `root` drawn as `pixels` (raw_pixels): one line per word."""
+    if pixels is None:
+        return []
+    w, h, data, head = pixels
+    found = []
+    # only what the app draws: Android's own title bar, hidden behind the app with the app's name, isn't on show
+    parent = {child: up for up in root.iter() for child in up}
+    for n in nodes(root):
+        up = parent.get(n)
+        while up is not None and (up.get("class") or "") != "android.view.View":
+            up = parent.get(up)
+        if up is None:
+            continue
+        name = label(n)
+        b = bounds(n)
+        if not name or not b or n.get("enabled") == "false":
+            continue
+        if (n.get("class") or "") in ("android.widget.SeekBar", "android.widget.ImageView"):
+            continue
+        x0, y0, x1, y1 = max(b[0], 0), max(b[1], 0), min(b[2], w), min(b[3], h)
+        if x1 - x0 < 8 or y1 - y0 < 8 or (x1 - x0) * (y1 - y0) > 0.4 * w * h:
+            continue
+        counts = {}
+        for y in range(y0, y1, 2):
+            row = head + y * w * 4
+            for x in range(x0, x1, 2):
+                i = row + x * 4
+                c = (data[i], data[i + 1], data[i + 2])
+                counts[c] = counts.get(c, 0) + 1
+        total = sum(counts.values())
+        bg, most = max(counts.items(), key=lambda kv: kv[1])
+        if most < 0.35 * total or len(counts) < 2:
+            continue
+        ratios = sorted(((contrast_ratio(c, bg), k, c) for c, k in counts.items() if c != bg), reverse=True)
+        # the words' colour: the furthest from the background that at least a few of the box's pixels have
+        need = max(3, total // 400)
+        have, best = 0, None
+        for r, k, c in ratios:
+            have += k
+            if have >= need:
+                best = (r, c)
+                break
+        if best is None:
+            continue
+        # an icon: a small, square button (Back, ⋮, a place dot); Slint gives every word as the node's description,
+        # so its words are its name, not drawn words
+        side = max(x1 - x0, y1 - y0)
+        icon = ((n.get("class") or "") in TAPPABLE and side <= 220
+                and abs((x1 - x0) - (y1 - y0)) < 0.3 * side)
+        line = CONTRAST_ICON if icon else CONTRAST_TEXT
+        if best[0] < line - CONTRAST_SLACK:
+            hexc = "#{:02X}{:02X}{:02X}".format(*best[1])
+            hexb = "#{:02X}{:02X}{:02X}".format(*bg)
+            found.append(f"'{name}' is {best[0]:.1f}:1 ({hexc} on {hexb}), under {line}:1 for "
+                         f"{'an icon' if icon else 'words'} (the contrast rule, DES-05)")
+    return found
+
+
+def contrast_check(name):
+    """The contrast rule on the look just pictured, once per page and variant (the walk's look is kept, so this costs
+    one picture of the screen's pixels, not another look)."""
+    root = kept_look[0] if kept_look[0] is not None else fresh_dump()
+    kept_look[0] = root
+    key = (current[0], title(root), tuple(sorted(label(n) for n in nodes(root) if label(n))))
+    if key in contrast_seen:
+        return
+    contrast_seen.add(key)
+    for line in contrast_problems(root, screen_pixels()):
+        said = (current[0], line.split("' is ")[0])
+        if said not in contrast_said:
+            contrast_said.add(said)
+            problem(f"{current[0]}: {name}: {line}")
 
 
 def problem_picture():
@@ -3378,31 +3500,6 @@ def made_up_content():
             problem(f"PLENTY_SCREENS_BEFORE: {BEFORE} failed: {(done.stderr or done.stdout).strip()[-300:]}")
 
 
-modes = [m.strip() for m in os.environ.get("PLENTY_SCREEN_VARIANTS", "normal").split(",") if m.strip()]
-if PHONE:
-    if os.environ.get("PLENTY_SCREENS_ON_PHONE") != "1" or modes != ["normal"]:
-        print("This is a real phone: only PLENTY_SCREEN_VARIANTS=normal with PLENTY_SCREENS_ON_PHONE=1 (no settings are changed).")
-        sys.exit(2)
-if not PHONE:
-    made_up_content()
-try:
-    for m in modes:
-        if not PHONE:
-            variant(m)
-        try:
-            run(m)
-        except Exception as e:
-            # a problem with the check itself: listed, and the next screen still walked
-            import traceback
-            traceback.print_exc()
-            problem(f"{m}: the check itself stopped ({type(e).__name__}: {e})")
-        if not PHONE:
-            restore()
-finally:
-    if not PHONE:
-        restore()
-
-
 def selftest_passed():
     """PLENTY_SCREENS_SELFTEST=1 as one shard: the sample's planted problems each listed, the walk brought back after
     each lost place, Recovery self-test's last row and the rest of Settings walked, and no other problem
@@ -3413,26 +3510,56 @@ def selftest_passed():
     return ok
 
 
-write_report()
-write_shard_lists()
-print(f"looks at the screen: {looks[0]}; shard {SHARD_K} of {SHARD_N} walked "
-      f"{len(shard_walked)} of the {len(shard_seen)} top-level Settings rows it saw", flush=True)
-print(f"{shot_no[0]} screenshots, {len(problems)} problems: {os.path.join(OUT, 'report.md')}")
-if problems:
-    print(f"Every problem found ({len(problems)}, each printed as PROBLEM when found):")
-    for i, p in enumerate(problems, 1):
-        print(f"  {i}. {p}")
-if SELFTEST:
-    # what this shard found, for the join (tools/screens-merge.py --selftest) to judge with the other shards'
-    screens_selftest.write(OUT, problems, recovered[0], walked, read_only)
-    if SHARD_N == 1:
-        sys.exit(0 if selftest_passed() else 1)
-    # in shards (Plenty Core 0.34.5) each finds only its share of the planted problems: the join judges them all;
-    # a shard fails here only on a problem that wasn't planted
-    others = screens_selftest.unplanted(problems)
-    for x in others:
-        print(f"SELFTEST: a problem that wasn't planted: {x}", flush=True)
-    print(f"SELFTEST: shard {SHARD_K} of {SHARD_N}: {len(problems) - len(others)} planted problems found here, "
-          f"brought back {recovered[0]} times; judged with the other shards when they're joined", flush=True)
-    sys.exit(1 if others else 0)
-sys.exit(1 if problems else 0)
+def main():
+    """The walk itself, every variant asked for; the report and the shard lists after (tools/test_screens_offline.py
+    imports this file to drive explore() with a made-up phone, so nothing runs on import past the set-up)."""
+    modes = [m.strip() for m in os.environ.get("PLENTY_SCREEN_VARIANTS", "normal").split(",") if m.strip()]
+    if PHONE:
+        if os.environ.get("PLENTY_SCREENS_ON_PHONE") != "1" or modes != ["normal"]:
+            print("This is a real phone: only PLENTY_SCREEN_VARIANTS=normal with PLENTY_SCREENS_ON_PHONE=1 (no settings are changed).")
+            sys.exit(2)
+    if not PHONE:
+        made_up_content()
+    try:
+        for m in modes:
+            if not PHONE:
+                variant(m)
+            try:
+                run(m)
+            except Exception as e:
+                # a problem with the check itself: listed, and the next screen still walked
+                import traceback
+                traceback.print_exc()
+                problem(f"{m}: the check itself stopped ({type(e).__name__}: {e})")
+            if not PHONE:
+                restore()
+    finally:
+        if not PHONE:
+            restore()
+    write_report()
+    write_shard_lists()
+    print(f"looks at the screen: {looks[0]}; shard {SHARD_K} of {SHARD_N} walked "
+          f"{len(shard_walked)} of the {len(shard_seen)} top-level Settings rows it saw", flush=True)
+    print(f"{shot_no[0]} screenshots, {len(problems)} problems: {os.path.join(OUT, 'report.md')}")
+    if problems:
+        print(f"Every problem found ({len(problems)}, each printed as PROBLEM when found):")
+        for i, p in enumerate(problems, 1):
+            print(f"  {i}. {p}")
+    if SELFTEST:
+        # what this shard found, for the join (tools/screens-merge.py --selftest) to judge with the other shards'
+        screens_selftest.write(OUT, problems, recovered[0], walked, read_only)
+        if SHARD_N == 1:
+            sys.exit(0 if selftest_passed() else 1)
+        # in shards (Plenty Core 0.34.5) each finds only its share of the planted problems: the join judges them all;
+        # a shard fails here only on a problem that wasn't planted
+        others = screens_selftest.unplanted(problems)
+        for x in others:
+            print(f"SELFTEST: a problem that wasn't planted: {x}", flush=True)
+        print(f"SELFTEST: shard {SHARD_K} of {SHARD_N}: {len(problems) - len(others)} planted problems found here, "
+              f"brought back {recovered[0]} times; judged with the other shards when they're joined", flush=True)
+        sys.exit(1 if others else 0)
+    sys.exit(1 if problems else 0)
+
+
+if __name__ == "__main__":
+    main()
