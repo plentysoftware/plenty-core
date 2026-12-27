@@ -20,6 +20,7 @@ Check, so a change to the walk is tried in seconds, not in a two-hour Screens ro
   the self-test's looks, and round 2's Next under the top bar and small white words on a card on True black: none
   fail. Faint words (3.7:1, 3.0:1) still fail at 1x, 2x and 3x, on dark and light.
 - The app gone: the crash log goes into the report, each line once.
+- Other shards' rows, one to a screen, don't end Settings before this shard's last row.
 - The screen's pixels come squeezed on the phone (gzip), or raw where it has none.
 - adb's own failures ("error: closed") are tried again, not taken for the app gone (round 2: three calls empty in
   7 ms, and "the app went away" while it was there); a command that ran and failed isn't.
@@ -629,6 +630,45 @@ def squeezed_pixels(s, out):
               f"screen pixels: {what}")
 
 
+def other_shards_rows(s):
+    """A long Settings of other shards' rows, each on three screens running, and this shard's row last: the walk scrolls past them
+    all to it (round 3, sideways 6/8: fifteen scrolls past other shards' rows ended Settings before its last two)."""
+    base = look("sideways-weather-top.xml")
+    rows = [f"Row {i} pieces" for i in range(1, 31)]
+    # each row on three screens running, the words beside it moving on: the screen changes with every scroll, but
+    # two scrolls in a row find no new row
+    looks = []
+    for i, r in enumerate(rows):
+        for k in range(3):
+            page = page_of(base, "Settings", [r])
+            app = [n for n in page.iter("node") if n.get("class") == "android.view.View"
+                   and n.get("bounds") == "[0,0][1920,1080]"][-1]
+            ET.SubElement(app, "node", {"text": f"Part {3 * i + k + 1} of the list", "class": "android.widget.TextView",
+                                        "package": PKG, "clickable": "false", "enabled": "true",
+                                        "bounds": "[31,600][1888,660]"})
+            looks.append(page)
+    phone = Phone({"settings": looks}, {}, "settings")
+
+    def sh(*args, timeout=60):
+        cmd = " ".join(str(a) for a in args)
+        if "input swipe" in cmd:
+            x1, y1, x2, y2 = (int(v) for v in cmd.split("input swipe", 1)[1].split()[:4])
+            name, at = phone.stack[-1]
+            if name == "settings":
+                phone.stack[-1][1] = max(0, min(len(looks) - 1, at + (1 if y2 < y1 else -1)))
+            return ""
+        return phone.sh(*args, timeout=timeout)
+    s.sh = sh
+    real = s.shard_owns
+    s.shard_owns = lambda name: name == rows[-1]
+    try:
+        s.explore("sideways", ["Settings"], 1, set(), None, (), ())
+    finally:
+        s.shard_owns = real
+    walked = {w.rsplit(" › ", 1)[-1] for w in s.walked if w.startswith("sideways: Settings › ")}
+    check(rows[-1] in walked, f"other shards' rows: this shard's row past 29 of theirs is walked ({sorted(walked)[:3]})")
+
+
 def main():
     with tempfile.TemporaryDirectory() as out:
         s = load_screens(out)
@@ -647,6 +687,7 @@ def main():
         settings_one_still_scroll(s4)
         adb_glitch(load_screens(out), out)
         squeezed_pixels(load_screens(out), out)
+        other_shards_rows(load_screens(out))
     if failures:
         print(f"{len(failures)} failed")
         sys.exit(1)
