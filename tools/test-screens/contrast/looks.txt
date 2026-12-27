@@ -54,3 +54,4 @@ r2-mode-picker-card | Settings › Mode picker | -
 # and the tablet's answered call (white icons on round keys, white words under them), a stopped progress bar
 r2-call-keys | Settings › People and calls › Speaker › Answered screen | -
 r2-progress-stopped | Settings › Core 0.34.8 pieces › Stop | -
+r2-header-over-button | Settings › Weather pieces | -
