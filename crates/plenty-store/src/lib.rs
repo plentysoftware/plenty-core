@@ -242,7 +242,8 @@ impl Store {
         };
         let tx = db.unchecked_transaction()?;
         for (coll, id, text) in &plain {
-            let sealed = atrest::seal_text(key, text, &label(coll, id)).map_err(|_| StoreError::Damaged)?;
+            let sealed =
+                atrest::seal_text(key, text, &label(coll, id)).map_err(|_| StoreError::Damaged)?;
             tx.execute(
                 "UPDATE records SET data = ?3 WHERE coll = ?1 AND id = ?2 AND data = ?4",
                 params![coll, id, sealed, text],
@@ -265,9 +266,10 @@ impl Store {
                 let mut stmt = db.prepare(
                     "SELECT coll, id, data FROM records WHERE substr(data, 1, 3) = 's1:' LIMIT ?1",
                 )?;
-                let rows = stmt.query_map(params![i64::try_from(LOCK_STEP).unwrap_or(i64::MAX)], |r| {
-                    Ok((r.get(0)?, r.get(1)?, r.get(2)?))
-                })?;
+                let rows = stmt
+                    .query_map(params![i64::try_from(LOCK_STEP).unwrap_or(i64::MAX)], |r| {
+                        Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+                    })?;
                 rows.collect::<Result<_, _>>()?
             };
             if sealed.is_empty() {
@@ -292,7 +294,9 @@ impl Store {
     /// file made again without its free pages.
     fn clear_old_pages(&self) -> Result<(), StoreError> {
         let db = self.db();
-        db.execute_batch("PRAGMA wal_checkpoint(TRUNCATE); VACUUM; PRAGMA wal_checkpoint(TRUNCATE);")?;
+        db.execute_batch(
+            "PRAGMA wal_checkpoint(TRUNCATE); VACUUM; PRAGMA wal_checkpoint(TRUNCATE);",
+        )?;
         Ok(())
     }
 
@@ -300,7 +304,9 @@ impl Store {
     fn kept_text(&self, coll: &str, id: &str, data: &Value) -> Result<String, StoreError> {
         let text = serde_json::to_string(data).map_err(|_| StoreError::Damaged)?;
         match self.data_key() {
-            Some(k) => atrest::seal_text(&k, &text, &label(coll, id)).map_err(|_| StoreError::Damaged),
+            Some(k) => {
+                atrest::seal_text(&k, &text, &label(coll, id)).map_err(|_| StoreError::Damaged)
+            }
             None => Ok(text),
         }
     }
@@ -999,10 +1005,12 @@ mod tests {
             let s = Store::open(dir.path()).unwrap();
             for i in 0..900 {
                 let body = format!("Grandma June's pudding {i}");
-                s.put("notes", &format!("n{i}"), json!({ "title": body }), 1).unwrap();
+                s.put("notes", &format!("n{i}"), json!({ "title": body }), 1)
+                    .unwrap();
             }
             // an old version, overwritten and gone, must go from the file too
-            s.put("notes", "n0", json!({ "title": "Riley's quince jam" }), 2).unwrap();
+            s.put("notes", "n0", json!({ "title": "Riley's quince jam" }), 2)
+                .unwrap();
             s.forget("notes", "n1").unwrap();
             assert!(has(&raw(dir.path()), "pudding"));
             // a phone that stops part-way: one step sealed, the rest still plain, and both read
@@ -1013,14 +1021,23 @@ mod tests {
             // the next start carries on
             assert_eq!(s.lock_data(key.clone()).unwrap(), 599);
             assert_eq!(s.data_counts().unwrap(), (0, 899));
-            s.put("notes", "n2000", json!({ "title": "Sam's pudding after" }), 3).unwrap();
+            s.put(
+                "notes",
+                "n2000",
+                json!({ "title": "Sam's pudding after" }),
+                3,
+            )
+            .unwrap();
         }
         let bytes = raw(dir.path());
         assert!(!has(&bytes, "pudding"), "plain words left in the files");
         assert!(!has(&bytes, "quince"));
         // opened again with the key, everything reads; without it, nothing does and nothing changes
         let s = Store::open_with_key(dir.path(), Some(key.clone())).unwrap();
-        assert_eq!(s.get("notes", "n0").unwrap().unwrap().data["title"], "Riley's quince jam");
+        assert_eq!(
+            s.get("notes", "n0").unwrap().unwrap().data["title"],
+            "Riley's quince jam"
+        );
         assert_eq!(s.list("notes").unwrap().len(), 900);
         assert_eq!(s.pending("notes").unwrap().len(), 900);
         drop(s);
@@ -1028,7 +1045,8 @@ mod tests {
         assert!(matches!(s.get("notes", "n0"), Err(StoreError::Locked)));
         assert!(s.pending("notes").is_err());
         // the wrong key opens nothing
-        s.set_data_key(Some(Key::from_slice(&[8; 32]).unwrap())).unwrap();
+        s.set_data_key(Some(Key::from_slice(&[8; 32]).unwrap()))
+            .unwrap();
         assert!(matches!(s.get("notes", "n0"), Err(StoreError::Damaged)));
         assert!(s.unlock_data().is_err());
         assert!(s.data_locked(), "the key is kept when unlocking stops");
@@ -1037,7 +1055,10 @@ mod tests {
         assert_eq!(s.unlock_data().unwrap(), 900);
         assert!(!s.data_locked());
         assert_eq!(s.data_counts().unwrap(), (900, 0));
-        assert_eq!(s.get("notes", "n5").unwrap().unwrap().data["title"], "Grandma June's pudding 5");
+        assert_eq!(
+            s.get("notes", "n5").unwrap().unwrap().data["title"],
+            "Grandma June's pudding 5"
+        );
     }
 
     #[test]
@@ -1048,7 +1069,8 @@ mod tests {
         s.put("notes", "a", json!({ "t": "Alex" }), 1).unwrap();
         {
             let db = s.db();
-            db.execute("UPDATE records SET id = 'b' WHERE id = 'a'", []).unwrap();
+            db.execute("UPDATE records SET id = 'b' WHERE id = 'a'", [])
+                .unwrap();
         }
         assert!(matches!(s.get("notes", "b"), Err(StoreError::Damaged)));
         drop(d);

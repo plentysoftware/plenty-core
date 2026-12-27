@@ -43,9 +43,9 @@ pub fn row(app: &str, on: bool, joined: bool, chosen: bool) -> Row {
 /// section when that isn't there).
 pub fn add_to_privacy(page: &mut Page, row: Row) {
     for section in &mut page.sections {
-        if let Some(i) = section.rows.iter().position(|r| {
-            matches!(r.base(), Row::Toggle { key, .. } if *key == "plenty_secure_screen")
-        }) {
+        if let Some(i) = section.rows.iter().position(
+            |r| matches!(r.base(), Row::Toggle { key, .. } if *key == "plenty_secure_screen"),
+        ) {
             section.rows.insert(i + 1, row);
             return;
         }
@@ -76,8 +76,14 @@ mod tests {
             Row::Toggle { summary, .. } => summary.clone().unwrap(),
             _ => panic!("a switch"),
         };
-        assert_eq!(line(&row("Talk", true, true, false)), "On, because you're joined to Plenty Connect");
-        assert_eq!(line(&row("Talk", false, false, false)), "Off: this phone isn't joined");
+        assert_eq!(
+            line(&row("Talk", true, true, false)),
+            "On, because you're joined to Plenty Connect"
+        );
+        assert_eq!(
+            line(&row("Talk", false, false, false)),
+            "Off: this phone isn't joined"
+        );
         assert_eq!(line(&row("Talk", false, true, true)), "Off");
         assert_eq!(line(&row("Talk", true, false, true)), "On");
         let (title, body, ok) = turn_off_question("Talk");
@@ -91,7 +97,11 @@ mod tests {
         let mut p = crate::settings::privacy(false, 30_000, true, &[]);
         add_to_privacy(&mut p, row("Talk", true, true, false));
         let rows = &p.sections.first().unwrap().rows;
-        let at = rows.iter().position(|r| matches!(r, Row::Toggle { key, .. } if *key == KEY)).unwrap();
-        assert!(matches!(rows.get(at - 1).unwrap().base(), Row::Toggle { key, .. } if *key == "plenty_secure_screen"));
+        let at = rows
+            .iter()
+            .position(|r| matches!(r, Row::Toggle { key, .. } if *key == KEY))
+            .unwrap();
+        let before = rows.get(at - 1).unwrap().base();
+        assert!(matches!(before, Row::Toggle { key, .. } if *key == "plenty_secure_screen"));
     }
 }

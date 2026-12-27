@@ -90,7 +90,12 @@ pub fn data_key(phone: &Phone) -> Result<plenty_crypto::keys::Key, String> {
     let bytes = phone.with("the data key couldn't be opened", |env, c| {
         let cls = class(env, c, CLASS)?;
         let got = env
-            .call_static_method(&cls, "dataKey", "(Landroid/content/Context;)[B", &[JValue::Object(c)])?
+            .call_static_method(
+                &cls,
+                "dataKey",
+                "(Landroid/content/Context;)[B",
+                &[JValue::Object(c)],
+            )?
             .l()?;
         if got.is_null() {
             return Ok(None);
@@ -98,18 +103,27 @@ pub fn data_key(phone: &Phone) -> Result<plenty_crypto::keys::Key, String> {
         let arr = jni::objects::JByteArray::from(got);
         Ok(Some(env.convert_byte_array(&arr)?))
     })?;
-    let bytes = bytes.ok_or_else(|| "This phone's key store didn't open the data key.".to_string())?;
-    plenty_crypto::keys::Key::from_slice(&bytes).map_err(|_| "The data key isn't whole.".to_string())
+    let bytes =
+        bytes.ok_or_else(|| "This phone's key store didn't open the data key.".to_string())?;
+    plenty_crypto::keys::Key::from_slice(&bytes)
+        .map_err(|_| "The data key isn't whole.".to_string())
 }
 
 /// Lock the data on this phone, on or off, for an app's store (Plenty Core 0.35.0, C4): on, the data key is set and
 /// everything kept plain is sealed (a step at a time, so stopping part-way loses nothing); off, everything sealed is
 /// opened back to plain. Call it straight after `Store::open`, before anything is read, and again when the switch
 /// changes; run it off the screen's thread (sealing thousands takes a moment). Gives how many records changed.
-pub fn apply_data_lock(phone: &Phone, store: &plenty_store::Store, on: bool) -> Result<usize, String> {
+pub fn apply_data_lock(
+    phone: &Phone,
+    store: &plenty_store::Store,
+    on: bool,
+) -> Result<usize, String> {
     let (_, sealed) = store.data_counts().map_err(|e| e.to_string())?;
     if !on && sealed == 0 {
-        return store.set_data_key(None).map(|()| 0).map_err(|e| e.to_string());
+        return store
+            .set_data_key(None)
+            .map(|()| 0)
+            .map_err(|e| e.to_string());
     }
     let key = data_key(phone)?;
     if on {

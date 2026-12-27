@@ -144,7 +144,11 @@ impl Lock {
     /// The wait the current level asks for, in seconds.
     fn wait_seconds(&self) -> i64 {
         let i = usize::try_from(self.level.max(1) - 1).unwrap_or(0);
-        WAITS.get(i).or(WAITS.last()).copied().unwrap_or(WAIT_SECONDS)
+        WAITS
+            .get(i)
+            .or(WAITS.last())
+            .copied()
+            .unwrap_or(WAIT_SECONDS)
     }
 
     /// Seconds still to wait after too many wrong tries (0: none). A lock kept by Plenty Core 0.34.9 or older with
@@ -492,7 +496,9 @@ impl Asking {
                     return Outcome::Wait(wait_words(wait));
                 }
                 if lock.needs_phone() && self.phone {
-                    return Outcome::PhoneUnlock(word("plenty_core_lock_use_phone_now").to_string());
+                    return Outcome::PhoneUnlock(
+                        word("plenty_core_lock_use_phone_now").to_string(),
+                    );
                 }
                 if applock::matches(&applock::entered(secret), &lock.hash) {
                     lock.opened(now);
@@ -677,8 +683,14 @@ mod tests {
         t += 300_000;
         assert!(matches!(a.typed(&mut lock, "5", t), Outcome::Wait(_)));
         assert_eq!(lock.wait(t), 1_800);
-        assert_eq!(wait_words(1_800), "Too many wrong tries.\nTry again in 30 minutes.");
-        assert_eq!(wait_words(30), "Too many wrong tries.\nTry again in 30 seconds.");
+        assert_eq!(
+            wait_words(1_800),
+            "Too many wrong tries.\nTry again in 30 minutes."
+        );
+        assert_eq!(
+            wait_words(30),
+            "Too many wrong tries.\nTry again in 30 seconds."
+        );
         // a phone without a screen lock: 30 minutes again, never the phone's unlock
         t += 1_800_000;
         assert!(matches!(a.typed(&mut lock, "6", t), Outcome::Wait(_)));
@@ -702,7 +714,10 @@ mod tests {
         assert_eq!(again, lock);
         assert_eq!(again.wait(15_000), 20);
         let mut a = Asking::made(Purpose::Open, &again, false);
-        assert!(matches!(a.typed(&mut again, "204816", 15_000), Outcome::Wait(_)));
+        assert!(matches!(
+            a.typed(&mut again, "204816", 15_000),
+            Outcome::Wait(_)
+        ));
         // a clock turned back never makes it longer
         assert_eq!(again.wait(1_000), 30);
         // a lock kept by Plenty Core 0.34.9 with its three tries used up waits 30 seconds
@@ -782,14 +797,16 @@ mod tests {
         let mut lock = Lock::default();
         let mut a = Asking::new(Purpose::TurnOn, &lock);
         assert!(matches!(a.typed(&mut lock, "12", 0), Outcome::Wrong(_)));
-        assert!(matches!(a.typed(&mut lock, "1234", 0), Outcome::Again(_)));
-        assert!(matches!(a.typed(&mut lock, "1234", 0), Outcome::On(_)));
+        // a new PIN is six digits (Plenty Core 0.35.0)
+        assert!(matches!(a.typed(&mut lock, "1234", 0), Outcome::Wrong(_)));
+        assert!(matches!(a.typed(&mut lock, "123456", 0), Outcome::Again(_)));
+        assert!(matches!(a.typed(&mut lock, "123456", 0), Outcome::On(_)));
         assert!(lock.on && lock.hash.starts_with("p2:") && lock.kind == Kind::Pin);
         assert!(!lock.locks(10_000));
         assert!(lock.locks(40_000));
         let mut open = Asking::new(Purpose::Open, &lock);
         assert!(matches!(
-            open.typed(&mut lock, "1234", 50_000),
+            open.typed(&mut lock, "123456", 50_000),
             Outcome::Opened
         ));
     }
@@ -811,7 +828,7 @@ mod tests {
             Outcome::Wrong(_)
         ));
         match a.typed(&mut lock, "0000", 1_765_000_000_000) {
-            Outcome::Wait(s) => assert!(s.contains('5') && !s.contains('%'), "{s}"),
+            Outcome::Wait(s) => assert!(s.contains("30 seconds") && !s.contains('%'), "{s}"),
             o => panic!("{o:?}"),
         }
         // even the right one waits
@@ -820,7 +837,7 @@ mod tests {
             Outcome::Wait(_)
         ));
         assert!(matches!(
-            a.typed(&mut lock, "1234", 1_765_000_000_000 + 6_000),
+            a.typed(&mut lock, "1234", 1_765_000_000_000 + 31_000),
             Outcome::Opened
         ));
     }
