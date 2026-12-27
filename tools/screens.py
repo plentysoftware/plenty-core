@@ -985,6 +985,13 @@ def words_colour(grid, bg, need, around=None):
                     tally[c] = tally.get(c, 0) + 1
             colour = max(tally.items(), key=lambda kv: kv[1])[0]
             glyphs.append((close, contrast_ratio(colour, bg), colour, set(tally)))
+        elif close >= 0.2 * len(cells) and len(cells) >= need:
+            # partly filled, partly beside the background: a shape (a tab's pill, an avatar's circle), so the soft rim
+            # between it and the background isn't words either (an avatar's rim read 2.7:1, its circle 3.0:1)
+            tally = {}
+            for y, x in cells:
+                tally[grid[y][x]] = tally.get(grid[y][x], 0) + 1
+            areas.append(max(tally.items(), key=lambda kv: kv[1])[0])
     glyphs = [t for t in glyphs if not any(between(t[2], bg, a) for a in areas)]
     if not glyphs:
         return None
