@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
 
-use crate::runner::{one_line, Engine, Options, Segment};
+use crate::runner::{confidence, one_line, Engine, Language, Options, Segment};
 
 /// A line the model is this sure is silence is left out (a made-up line is worse than none).
 pub const NO_SPEECH: f32 = 0.85;
@@ -18,6 +18,19 @@ pub const NO_SPEECH: f32 = 0.85;
 #[derive(Default)]
 pub struct Whisper {
     ctx: Option<WhisperContext>,
+}
+
+impl Whisper {
+    /// Which language the loaded model writes down (TALK-07's label), or `None` with no model loaded.
+    pub fn language(&self) -> Option<Language> {
+        self.ctx.as_ref().map(|c| {
+            if c.is_multilingual() {
+                Language::Many
+            } else {
+                Language::EnglishOnly
+            }
+        })
+    }
 }
 
 impl Engine for Whisper {
@@ -85,10 +98,19 @@ impl Engine for Whisper {
             }
             let text = seg.to_str_lossy().map(|t| one_line(&t)).unwrap_or_default();
             let end_ms = ((seg.end_timestamp().max(0) as u64) * 10).min(piece_ms);
+            // how sure: the mean probability of the line's word tokens (ids under end-of-text are words; the rest
+            // are whisper's own markers and times)
+            let eot = ctx.token_eot();
+            let probabilities: Vec<f32> = (0..seg.n_tokens())
+                .filter_map(|t| seg.get_token(t))
+                .filter(|t| t.token_id() < eot)
+                .map(|t| t.token_probability())
+                .collect();
             out.push(Segment {
                 start_ms: ((seg.start_timestamp().max(0) as u64) * 10).min(end_ms),
                 end_ms,
                 text,
+                confidence: confidence(&probabilities),
             });
         }
         Ok(out)

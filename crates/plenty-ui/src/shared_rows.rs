@@ -135,11 +135,11 @@ macro_rules! shared_rows_glue {
                             ),
                             Some(1) => {
                                 let back = plenty_rows_back(&w, said);
-                                open_password(
+                                // the family rule: a password that seals data is at least 8 characters
+                                open_new_password(
                                     &w,
                                     word("plenty_sync_password_title"),
                                     word("plenty_sync_password_body"),
-                                    "",
                                     move |pw| {
                                         if let Some(pw) = pw {
                                             phone.set_sync_lock("own", Some(pw), back);
@@ -188,11 +188,11 @@ macro_rules! shared_rows_glue {
             }
             let back = plenty_rows_back(w, said);
             if on {
-                open_password(
+                // the family rule: a password that seals data is at least 8 characters
+                open_new_password(
                     w,
                     word("plenty_backup_password"),
                     word("plenty_backup_password_info"),
-                    "",
                     move |pw| match pw {
                         Some(pw) => phone.set_backup_password(Some(pw), back),
                         // Cancel: the switch is drawn off again

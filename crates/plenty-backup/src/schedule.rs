@@ -12,8 +12,6 @@ use std::io::{Read, Write};
 
 use crate::BackupError;
 
-/// How many backups of an app the Kotlin apps kept in the folder (before Plenty Core 0.11.0).
-pub const KEEP: usize = 8;
 /// Kept when backing up once a day, unless the person chose (Declan, 14 December 2026).
 pub const KEEP_DAILY: usize = 7;
 /// Kept when backing up once a week, unless the person chose.
@@ -231,7 +229,7 @@ pub fn run<'a>(
 mod tests {
 
     #[test]
-    fn run_keeps_eight_and_locks_with_the_password() {
+    fn run_keeps_seven_a_day_and_locks_with_the_password() {
         use std::cell::RefCell;
         let names: Vec<String> = (0..10)
             .map(|i| format!("plenty-history-2026-12-{:02}-0400.json", i + 1))
@@ -256,7 +254,7 @@ mod tests {
             "x.json",
             "2026-12-13-1600",
             Some("pass word"),
-            KEEP,
+            KEEP_DAILY,
             move |_| Ok(Box::new(Into(w2))),
             || Ok(names.clone()),
             |n| {
@@ -266,10 +264,11 @@ mod tests {
         )
         .unwrap();
         assert_eq!(name, "plenty-history-2026-12-13-1600.json.locked");
-        // the two oldest of this app's go; another app's stays
+        // the three oldest of this app's go (seven kept a day); another app's stays
         assert_eq!(
             *gone.borrow(),
             vec![
+                "plenty-history-2026-12-03-0400.json".to_string(),
                 "plenty-history-2026-12-02-0400.json".to_string(),
                 "plenty-history-2026-12-01-0400.json".to_string()
             ]
@@ -300,15 +299,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn keeps_the_newest_eight_of_this_app() {
+    fn keeps_the_newest_of_this_app() {
         let mut names: Vec<String> = (1..=10)
             .map(|d| format!("plenty-notes-2026-12-{d:02}-0400.json"))
             .collect();
         names.push("plenty-todo-2026-01-01-0000.json".into());
         names.push("holiday.jpg".into());
         assert_eq!(
-            to_remove(&names, "notes", KEEP),
+            to_remove(&names, "notes", KEEP_DAILY),
             vec![
+                "plenty-notes-2026-12-03-0400.json".to_string(),
                 "plenty-notes-2026-12-02-0400.json".to_string(),
                 "plenty-notes-2026-12-01-0400.json".to_string()
             ]

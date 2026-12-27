@@ -21,7 +21,7 @@ pub struct Options {
     pub prompt: String,
 }
 
-/// One line the model heard: from and to (ms into the piece), and the words.
+/// One line the model heard: from and to (ms into the piece), the words, and how sure the model was.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Segment {
     /// Start, ms into the piece.
@@ -30,6 +30,66 @@ pub struct Segment {
     pub end_ms: u64,
     /// What was said (one line).
     pub text: String,
+    /// How sure the model was of these words, in thousandths (Plenty Core 0.35.0, TALK-07): the mean probability
+    /// of the line's word tokens (whisper.cpp's own, special tokens left out). `None` when the model didn't say.
+    pub confidence: Option<u16>,
+}
+
+/// Below this (in thousandths) a line's words aren't shown on their own, only that something was said (TALK-07:
+/// no words at low confidence, so a made-up line never reads as what someone said).
+pub const SHOW_FLOOR: u16 = 500;
+
+impl Segment {
+    /// Whether the words are sure enough to show: at or over `floor`, or the model didn't say.
+    ///
+    /// ```
+    /// use plenty_transcribe::runner::{Segment, SHOW_FLOOR};
+    /// let s = |c| Segment { start_ms: 0, end_ms: 1, text: "Hello".into(), confidence: c };
+    /// assert!(s(Some(900)).sure(SHOW_FLOOR));
+    /// assert!(!s(Some(320)).sure(SHOW_FLOOR));
+    /// assert!(s(None).sure(SHOW_FLOOR));
+    /// ```
+    pub fn sure(&self, floor: u16) -> bool {
+        self.confidence.is_none_or(|c| c >= floor)
+    }
+}
+
+/// The mean of token probabilities (0 to 1) as thousandths, or `None` for no tokens.
+///
+/// ```
+/// assert_eq!(plenty_transcribe::runner::confidence(&[0.9, 0.7]), Some(800));
+/// assert_eq!(plenty_transcribe::runner::confidence(&[]), None);
+/// ```
+pub fn confidence(probabilities: &[f32]) -> Option<u16> {
+    if probabilities.is_empty() {
+        return None;
+    }
+    let sum: f64 = probabilities
+        .iter()
+        .map(|p| f64::from(p.clamp(0.0, 1.0)))
+        .sum();
+    let mean = sum / probabilities.len() as f64;
+    // 0 to 1000 always fits a u16
+    Some((mean * 1000.0).round().clamp(0.0, 1000.0) as u16)
+}
+
+/// Which language a model writes down (TALK-07: the label says "English only" for an English-only model).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Language {
+    /// An English-only model (FUTO's English-39 and English-74, whisper.cpp's `.en` models).
+    EnglishOnly,
+    /// A model that knows more languages (it guesses which).
+    Many,
+}
+
+impl Language {
+    /// The shared word for the label (`plenty_ui::words::word` of it): "English only" or "Many languages".
+    pub fn word_key(self) -> &'static str {
+        match self {
+            Language::EnglishOnly => "plenty_core_transcribe_english_only",
+            Language::Many => "plenty_core_transcribe_many_languages",
+        }
+    }
 }
 
 /// A speech model.
@@ -161,6 +221,7 @@ impl<E: Engine> Runner<E> {
                 start_ms: job.start_ms + s.start_ms,
                 end_ms: job.start_ms + s.end_ms,
                 text: s.text,
+                confidence: s.confidence,
             })
             .collect();
         if !lines.is_empty() {
@@ -226,6 +287,7 @@ mod tests {
                 start_ms: 100,
                 end_ms: 900,
                 text: format!("{} samples", samples.len()),
+                confidence: Some(870),
             }])
         }
     }
@@ -265,7 +327,8 @@ mod tests {
                 vec![Segment {
                     start_ms: 100,
                     end_ms: 900,
-                    text: "16000 samples".into()
+                    text: "16000 samples".into(),
+                    confidence: Some(870),
                 }]
             )
         );
@@ -277,7 +340,8 @@ mod tests {
                 vec![Segment {
                     start_ms: 8100,
                     end_ms: 8900,
-                    text: "160000 samples".into()
+                    text: "160000 samples".into(),
+                    confidence: Some(870),
                 }]
             )
         );

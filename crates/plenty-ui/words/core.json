@@ -129,6 +129,8 @@
     "plenty_core_brake_keep": "Keep them",
     "plenty_core_brake_waiting": "%1$s %2$s wait for your answer before they're deleted",
     "plenty_core_brake_kept": "Kept. %1$s %2$s are back on this phone.",
+    "plenty_core_transcribe_english_only": "English only",
+    "plenty_core_transcribe_many_languages": "Many languages",
     "plenty_core_bin_select": "Select",
     "plenty_core_bin_restore_chosen": "Bring back",
     "plenty_core_bin_delete_chosen": "Delete for good",
