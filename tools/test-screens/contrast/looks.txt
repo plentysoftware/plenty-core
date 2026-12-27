@@ -1,6 +1,7 @@
 # real looks from Plenty Core 0.35.0's round 1 (Screens 52125448800, self-test 52125463946), the sample's
 # made-up data, pictured outside the measured boxes blanked: name | the page's place | the keyboard's top
-# (where it was up) | none of their words fail the contrast rule
+# (where it was up) | none of their words fail the contrast rule. In music-switch and selftest-n5-142 the first
+# row's faded Move up is marked enabled="false", as Android is told since IconButton's `usable` (Plenty Core 0.35.0)
 bar-over-row | Settings | -
 sideways-alarms | Settings › Clock pieces › Standard alarm (switched) | -
 days-chips | Settings › Clock pieces › Monday (switched) | -

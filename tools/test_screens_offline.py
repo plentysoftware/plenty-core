@@ -16,7 +16,7 @@ Check, so a change to the walk is tried in seconds, not in a two-hour Screens ro
   visibly drawn (under 1.5:1) is left, not failed.
 - Round 1's other false readings on real looks with their pictures (tools/test-screens/contrast, blanked outside the
   boxes measured): Android's own date picker, rows partly under the top bar, round keys and swatches, the bottom
-  bar's pills, a switch's track, words over a picture, words under the keyboard, buttons the app lists as inert, and
+  bar's pills, a switch's track, words over a picture, words under the keyboard, a faded arrow marked disabled, and
   the self-test's looks: none fail. Faint words (3.7:1, 3.0:1) still fail at 1x, 2x and 3x, on dark and light.
 - The app gone: the crash log goes into the report, each line once.
 - The self-test's five shards: every Settings row dealt to one of them, the sample's own checks spread from the last.
@@ -437,14 +437,9 @@ def png_pixels(path):
 def contrast_real_looks(s):
     """Round 1's false readings on real looks (Plenty Core 0.35.0, tools/test-screens/contrast/looks.txt): Android's
     own date picker, rows partly under the top bar, round keys and swatches, the bottom bar's pills, a switch's track,
-    words over a picture, words under the keyboard, faded buttons the app lists as inert, and the self-test's looks:
+    words over a picture, words under the keyboard, a faded arrow Android is told can't be used, and the self-test's looks:
     none of their words fail. The self-test's judge sees no contrast problem that wasn't planted."""
     folder = os.path.join(LOOKS, "contrast")
-    inert = {}
-    with open(os.path.join(HERE, "..", "samples", "plenty-sample", "screens-inert.txt"), encoding="utf-8") as f:
-        for line in f:
-            if " | " in line and not line.startswith("#"):
-                inert[line.split(" | ")[0].strip()] = True
     with open(os.path.join(folder, "looks.txt"), encoding="utf-8") as f:
         looks = [[p.strip() for p in line.split(" | ")] for line in f if line.strip() and not line.startswith("#")]
     check(len(looks) >= 40, f"contrast: {len(looks)} real looks to measure")
@@ -452,8 +447,7 @@ def contrast_real_looks(s):
         root = ET.parse(os.path.join(folder, name + ".xml")).getroot()
         pic = s.raw_pixels(png_pixels(os.path.join(folder, name + ".png")))
         hidden = [(0, int(keyboard), pic[0], pic[1])] if keyboard != "-" else []
-        resting = frozenset(s.label(n) for n in s.nodes(root) if s.label(n) and f"{page} › {s.label(n)}" in inert)
-        found = s.contrast_problems(root, pic, hidden, resting)
+        found = s.contrast_problems(root, pic, hidden)
         check(not found, f"contrast: {name} ({page}): nothing fails ({' | '.join(found)})")
 
 

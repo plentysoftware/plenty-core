@@ -926,11 +926,10 @@ def words_colour(grid, bg, need, around=None):
     return colour, members
 
 
-def contrast_problems(root, pixels, hidden=(), inert_words=frozenset()):
+def contrast_problems(root, pixels, hidden=()):
     """What fails the contrast rule on the look `root` drawn as `pixels` (raw_pixels): one line per word. `hidden`
     are boxes Android's own windows cover (the keyboard, the status and navigation bars): words under them aren't
-    on show. `inert_words` are the words of buttons the app lists as taking no tap (PLENTY_SCREENS_INERT): drawn faded
-    on purpose, as a control that can't be used now, and left as one is (Music pieces' Move up on the first row)."""
+    on show."""
     if pixels is None:
         return []
     w, h, data, head = pixels
@@ -975,7 +974,7 @@ def contrast_problems(root, pixels, hidden=(), inert_words=frozenset()):
     for n in drawn:
         name = label(n)
         b = bounds(n)
-        if not name or not b or n.get("enabled") == "false" or name in inert_words:
+        if not name or not b or n.get("enabled") == "false":
             continue
         if (n.get("class") or "") in ("android.widget.SeekBar", "android.widget.ImageView"):
             continue
@@ -1067,10 +1066,7 @@ def contrast_check(name):
     if key in contrast_seen:
         return
     contrast_seen.add(key)
-    # the page's place, as the inert list writes it: no "mode: " before it, no "(over the page)" after it
-    page = re.sub(r"( \([^()]*\))+$", "", name.split(": ", 1)[-1] if name.startswith(f"{current[0]}: ") else name)
-    resting = frozenset(label(n) for n in nodes(root) if label(n) and inert(f"{page} › {label(n)}"))
-    for line in contrast_problems(root, screen_pixels(), windows_over(root), resting):
+    for line in contrast_problems(root, screen_pixels(), windows_over(root)):
         said = (current[0], line.split("' is ")[0])
         if said not in contrast_said:
             contrast_said.add(said)
