@@ -2251,6 +2251,20 @@ def app_nodes(root):
     return [n for n in host.iter("node") if n.get("package") == PKG]
 
 
+def drawn_words(root):
+    """The words the app draws itself (inside Android's views that hold the app's drawing), without Android's own title
+    bar beside them."""
+    parent = {child: up for up in root.iter() for child in up}
+    out = set()
+    for n in nodes(root):
+        up = parent.get(n)
+        while up is not None and (up.get("class") or "") != "android.view.View":
+            up = parent.get(up)
+        if up is not None and label(n):
+            out.add(label(n))
+    return out
+
+
 def app_lock_up(root):
     """App lock's PIN pad is on screen: its title and every key."""
     keys = {name for name, _ in tappables(root)}
@@ -2536,9 +2550,16 @@ def notice_lock_check(mode):
         # Back closed Android's screen, so the app's screen is made again and opens locked; that takes longer than
         # 2.5 seconds on a slow emulator (Screens 52016784550: small phone and dark 4/6 looked before the PIN pad was
         # drawn, and the picture straight after showed it), so up to 12 seconds for it
+        # Every look before the PIN pad must show nothing the app draws (blank, or the lock coming up): a slow lock
+        # that lets the app show first still fails, by name
         until = time.monotonic() + 12
         after = dump()
         while not app_lock_up(after) and time.monotonic() < until:
+            shown = sorted(drawn_words(after) - lock_words(after))
+            if shown:
+                problem(f"{mode}: {NOTICE_LOCK_ROW}: back in the sample after Back, the app showed before App lock "
+                        f"({', '.join(repr(w) for w in shown[:6])}): App lock is up before anything shows")
+                return
             time.sleep(1)
             after = dump()
     since = shell("date '+%m-%d %H:%M:%S.000'").strip()
