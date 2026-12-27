@@ -130,6 +130,10 @@ impl Shared {
             "plenty_no_swiping" => c.no_swiping = on,
             "plenty_reduce_motion" => c.reduce_motion = on,
             "plenty_long_messages" => c.long_messages = on,
+            // Simple mode and its lock (Plenty Core 0.35.0, C3): an app asks for the PIN first when
+            // accessibility::needs_pin says so
+            "plenty_simple_mode" => c.simple_mode = on,
+            "plenty_simple_mode_locked" => c.simple_locked = on,
             "show_checkmarks_on_switches" => self.switch_marks = on,
             "plenty_secure_screen" => self.hide_screens = on,
             "plenty_screenshots_asked" => self.screenshots_asked = on,
@@ -177,8 +181,8 @@ impl Shared {
     /// [`Shared::to_prefs`] wrote it). Keys it doesn't know are left for the app.
     pub fn from_prefs(p: &Map<String, Json>) -> Shared {
         let mut s = Shared::default();
-        // a Kotlin app that never had it chosen followed the phone (`PlentyTheme.themeMode`'s default); only a new
-        // install starts on True black
+        // a Kotlin app that never had it chosen followed the phone (`PlentyTheme.themeMode`'s default), as a new
+        // install does from Plenty Core 0.35.0 (Use device default)
         if !p.contains_key("plenty_theme_mode") {
             s.choices.theme_mode = crate::theme::FOLLOW_PHONE;
         }
@@ -246,6 +250,8 @@ impl Shared {
         put("plenty_no_swiping", c.no_swiping.into());
         put("plenty_reduce_motion", c.reduce_motion.into());
         put("plenty_long_messages", c.long_messages.into());
+        put("plenty_simple_mode", c.simple_mode.into());
+        put("plenty_simple_mode_locked", c.simple_locked.into());
         put("show_checkmarks_on_switches", self.switch_marks.into());
         put("plenty_secure_screen", self.hide_screens.into());
         put("plenty_screenshots_asked", self.screenshots_asked.into());
@@ -452,16 +458,28 @@ impl Nav {
                 &s.region,
                 cx.today,
             ),
-            ids::PRIVACY => with_privacy(
-                settings::privacy_reaching(
-                    cx.lock.0,
-                    cx.lock.1,
-                    s.hide_screens,
-                    &cx.online,
-                    settings::Reach::of(cx.app.connect, cx.joined),
-                ),
-                crate::privacy::sections(&cx.privacy, s),
-            ),
+            ids::PRIVACY => {
+                let mut p = with_privacy(
+                    settings::privacy_reaching(
+                        cx.lock.0,
+                        cx.lock.1,
+                        s.hide_screens,
+                        &cx.online,
+                        settings::Reach::of(cx.app.connect, cx.joined),
+                    ),
+                    crate::privacy::sections(&cx.privacy, s),
+                );
+                // Plenty Connect's privacy pages (Plenty Core 0.35.0, F1 to F10) for an app that syncs, before Our
+                // promise; the app answers their pages in `own`
+                if cx.app.connect {
+                    let at = p.sections.len().saturating_sub(1);
+                    p.sections
+                        .insert(at, crate::privacy_pages::connect_section(cx.joined));
+                }
+                p
+            }
+            // Sharing asks first: built, dormant until Plenty 1.0 (F9), the same in every app
+            crate::privacy_pages::ids::CONSENT => crate::privacy_pages::consent_page(),
             crate::privacy::SENT_PAGE => crate::privacy::sent_page(&cx.privacy),
             ids::ABOUT => {
                 let credits: Vec<&str> = cx.credits.iter().map(String::as_str).collect();

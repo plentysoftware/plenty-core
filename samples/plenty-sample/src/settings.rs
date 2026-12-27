@@ -247,6 +247,8 @@ impl State {
                 true,
                 false,
             ),
+            // Core 0.35.0's privacy pages, with made-up people
+            id if crate::core0350_pages::owns(id) => crate::core0350_pages::page(id),
             #[cfg(feature = "selftest")]
             SELFTEST_PAGE => selftest_page(),
             #[cfg(feature = "selftest")]
@@ -483,6 +485,13 @@ impl State {
                             danger: false,
                             icon: None,
                         },
+                        // Plenty Core 0.35.0's privacy pages and foundations: a page of their own
+                        Row::Page {
+                            title: "Core 0.35.0 pages".into(),
+                            icon: "shield",
+                            page: crate::core0350_pages::PAGE.into(),
+                            summary: None,
+                        },
                         Row::Action {
                             title: "Music pieces".into(),
                             info: None,
@@ -578,6 +587,8 @@ impl State {
             "plenty_no_swiping" => c.no_swiping = on,
             "plenty_reduce_motion" => c.reduce_motion = on,
             "plenty_long_messages" => c.long_messages = on,
+            "plenty_simple_mode" => c.simple_mode = on,
+            "plenty_simple_mode_locked" => c.simple_locked = on,
             "show_checkmarks_on_switches" => self.switch_marks = on,
             "plenty_secure_screen" => self.hide_screens = on,
             "sample_done" => self.things_done = on,
@@ -588,7 +599,10 @@ impl State {
             "plenty_region_date" => self.region.date = text(v),
             "plenty_region_hours" => self.region.hours = text(v),
             "plenty_region_week" => self.region.week = text(v),
-            _ => {}
+            // Core 0.35.0's privacy pages' own switches and choices
+            _ => {
+                crate::core0350_pages::set(key, v);
+            }
         }
     }
 
@@ -702,7 +716,10 @@ fn selftest_page() -> Page {
         action("Self-test: the row after", "selftest_after"),
     ];
     if !DROPPED.load(std::sync::atomic::Ordering::Relaxed) {
-        rows.push(action("Self-test: a row that drops out", "selftest_dropped"));
+        rows.push(action(
+            "Self-test: a row that drops out",
+            "selftest_dropped",
+        ));
     }
     Page {
         id: SELFTEST_PAGE.into(),
