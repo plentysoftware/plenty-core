@@ -41,7 +41,8 @@ const GO: &str = "connect.deletes_go.";
 
 /// Whether `n` deletes out of `total` things of one kind pull the brake.
 pub fn too_many(n: usize, total: usize) -> bool {
-    n >= MIN && n.saturating_mul(100) > total.saturating_mul(SHARE)
+    let wide = |x: usize| u128::try_from(x).unwrap_or(u128::MAX);
+    n >= MIN && wide(n) * 100 > wide(total) * wide(SHARE)
 }
 
 /// Deletes of one kind waiting for the person's answer.

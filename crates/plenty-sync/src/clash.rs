@@ -86,7 +86,7 @@ pub fn all(client: &Client) -> Vec<Clash> {
         .into_iter()
         .filter(|c| now - c.at < KEEP_DAYS * DAY)
         .collect();
-    out.sort_by(|a, b| b.at.cmp(&a.at));
+    out.sort_by_key(|a| std::cmp::Reverse(a.at));
     out
 }
 
@@ -118,7 +118,7 @@ pub(crate) fn note(client: &Client, clash: Clash) -> Result<(), SyncError> {
     let mut kept = read(client);
     kept.retain(|k| !(k.c == clash.c && k.id == clash.id) && now - k.at < KEEP_DAYS * DAY);
     kept.push(clash);
-    kept.sort_by(|a, b| a.at.cmp(&b.at));
+    kept.sort_by_key(|a| a.at);
     let extra = kept.len().saturating_sub(MOST);
     kept.drain(..extra);
     write(client, &kept)

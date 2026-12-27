@@ -183,13 +183,15 @@ impl<In: ureq::unversioned::transport::Transport> ureq::unversioned::transport::
 {
     type Out = ureq::unversioned::transport::Either<In, PinnedTransport>;
 
+    // ring's provider without post-quantum key exchange, as http.rs's agents take it
+    #[allow(deprecated)]
     fn connect(
         &self,
         details: &ureq::unversioned::transport::ConnectionDetails,
         chained: Option<In>,
     ) -> Result<Option<Self::Out>, ureq::Error> {
         use std::sync::Arc;
-        use ureq::unversioned::transport::{Either, LazyBuffers, Transport, TransportAdapter};
+        use ureq::unversioned::transport::{Either, LazyBuffers, TransportAdapter};
         let Some(transport) = chained else {
             return Ok(None);
         };
@@ -320,6 +322,7 @@ mod tests {
 
     #[cfg(feature = "http")]
     #[test]
+    #[allow(deprecated)]
     fn the_verifier_takes_the_pinned_certificate_and_nothing_else() {
         use rustls::client::danger::ServerCertVerifier;
         use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
