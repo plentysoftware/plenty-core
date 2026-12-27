@@ -815,10 +815,11 @@ pub fn calls_json(calls: &[NewCall]) -> String {
 
 #[cfg(target_os = "android")]
 pub use android::{
-    act, add_call, add_calls, ask_role, block, blocked, blocking_paused, call_log, call_screen_shown,
-    calls, carrier, delete_calls, emergency_numbers, fetch_voicemail, holds, is_blocked,
-    is_emergency, keep_mms_notice, last_emergency_call, missed_seen, mute, open_default_apps,
-    place_call, role_available, roles_changed, route, sim_country, sims, voicemail_number,
+    act, add_call, add_calls, ask_role, block, blocked, blocking_paused, call_log,
+    call_screen_shown, calls, carrier, delete_calls, emergency_numbers, fetch_voicemail, holds,
+    is_blocked, is_emergency, keep_mms_notice, last_emergency_call, missed_seen, mute,
+    open_default_apps, place_call, role_available, roles_changed, route, sim_country, sims,
+    voicemail_number,
 };
 
 /// The emergency numbers always counted, whatever Android says (Plenty Core 0.35.0, TALK-08; the Standard 5.0.1):
@@ -1027,7 +1028,10 @@ mod tests {
         // a phone with no SIM answers 0 for a text that never went: never sent
         let none: Sent = parse(r#"{"id":"t1","last":true,"ok":false,"code":0}"#);
         assert!(!none.ok);
-        assert_eq!(failure_key(none.code, false), "plenty_core_text_error_not_sent");
+        assert_eq!(
+            failure_key(none.code, false),
+            "plenty_core_text_error_not_sent"
+        );
         assert!(none.why_not(false).is_some_and(|w| !w.is_empty()));
         let went: Sent = parse(r#"{"id":"t1","last":true,"ok":true,"code":-1}"#);
         assert_eq!(went.why_not(false), None);
@@ -1039,7 +1043,8 @@ mod tests {
         assert!(m.why_not(true).is_some_and(|w| w.contains("503")));
         assert_eq!(failure_key(8, true), "plenty_core_mms_error_data");
         assert_eq!(failure_key(99, true), "plenty_core_text_error_unknown");
-        let d: MmsDownloaded = parse(r#"{"id":"d1","ok":false,"pdu":"","sub":1,"code":13,"http":0}"#);
+        let d: MmsDownloaded =
+            parse(r#"{"id":"d1","ok":false,"pdu":"","sub":1,"code":13,"http":0}"#);
         assert_eq!(failure_key(d.code, true), "plenty_core_mms_error_too_big");
         assert!(d.why_not().is_some_and(|w| !w.contains('%')));
         let old: MmsDownloaded = parse(r#"{"id":"d1","ok":true,"pdu":"AA==","sub":1}"#);

@@ -51,35 +51,57 @@ impl Default for SyncExtras {
     }
 }
 
-fn kept() -> &'static Mutex<Option<SyncExtras>> {
-    static K: Mutex<Option<SyncExtras>> = Mutex::new(None);
-    &K
-}
-
 type Hook = Arc<dyn Fn(&str, bool) + Send + Sync>;
 
-fn hook() -> &'static Mutex<Option<Hook>> {
-    static H: Mutex<Option<Hook>> = Mutex::new(None);
-    &H
+// One copy for the process; a test thread keeps its own, so tests of other Settings pages never see these rows
+#[cfg(not(test))]
+static KEPT: Mutex<Option<SyncExtras>> = Mutex::new(None);
+#[cfg(not(test))]
+static HOOK: Mutex<Option<Hook>> = Mutex::new(None);
+#[cfg(test)]
+thread_local! {
+    static KEPT: Mutex<Option<SyncExtras>> = const { Mutex::new(None) };
+    static HOOK: Mutex<Option<Hook>> = const { Mutex::new(None) };
+}
+
+#[cfg(not(test))]
+fn with_kept<T>(f: impl FnOnce(&Mutex<Option<SyncExtras>>) -> T) -> T {
+    f(&KEPT)
+}
+#[cfg(test)]
+fn with_kept<T>(f: impl FnOnce(&Mutex<Option<SyncExtras>>) -> T) -> T {
+    KEPT.with(f)
+}
+#[cfg(not(test))]
+fn with_hook<T>(f: impl FnOnce(&Mutex<Option<Hook>>) -> T) -> T {
+    f(&HOOK)
+}
+#[cfg(test)]
+fn with_hook<T>(f: impl FnOnce(&Mutex<Option<Hook>>) -> T) -> T {
+    HOOK.with(f)
 }
 
 /// Keeps what the rows show (the shell, each time something changes).
 pub fn set(e: SyncExtras) {
-    if let Ok(mut k) = kept().lock() {
-        *k = Some(e);
-    }
+    with_kept(|k| {
+        if let Ok(mut k) = k.lock() {
+            *k = Some(e);
+        }
+    });
 }
 
 /// What the rows show, or `None` when the shell never said (the rows are left out).
 pub fn get() -> Option<SyncExtras> {
-    kept().lock().ok().and_then(|k| *k)
+    with_kept(|k| k.lock().ok().and_then(|k| *k))
 }
 
 /// Who answers the switches (the shell): `(key, on)`.
 pub fn set_hook(h: impl Fn(&str, bool) + Send + Sync + 'static) {
-    if let Ok(mut k) = hook().lock() {
-        *k = Some(Arc::new(h));
-    }
+    with_hook(|k| {
+        if let Ok(mut k) = k.lock() {
+            *k = Some(Arc::new(h));
+        }
+    });
 }
 
 /// Whether `key` is one of these switches.
@@ -93,7 +115,7 @@ pub fn toggled(key: &str, on: bool) -> bool {
     if !is_sync_switch(key) {
         return false;
     }
-    let Some(h) = hook().lock().ok().and_then(|h| h.clone()) else {
+    let Some(h) = with_hook(|k| k.lock().ok().and_then(|h| h.clone())) else {
         return false;
     };
     let mut e = get().unwrap_or_default();
