@@ -49,6 +49,11 @@ pub struct Report {
     pub failed: usize,
     /// Why, one each, with words to show.
     pub problems: Vec<RecordProblem>,
+    /// Kinds whose deletes wait for the person's answer (Plenty Core 0.35.0, ENG-10, [`crate::brake`]): held back
+    /// by this phone's brake, or by the server's. They stay waiting here and aren't counted as failed.
+    pub held: Vec<crate::brake::Held>,
+    /// Things whose delete the person said to keep (the server answered `kept`), back on this phone.
+    pub kept_back: usize,
 }
 
 /// The engine for one app: the round's sending and fetching ([`crate::round::run`] drives it; Plenty Core 0.34.0).
@@ -59,6 +64,9 @@ pub struct Engine<'a> {
     seen: Cell<usize>,
     /// The whole of them, as the server last counted (`total`); None from an older server.
     of: Cell<Option<usize>>,
+    /// The collections whose clashes are kept for the person (Plenty Core 0.35.0, K8): the round sets its things
+    /// (`Kind::Things`); none until then.
+    clashes_for: std::cell::RefCell<Option<Vec<String>>>,
 }
 
 /// The question for one page of a pull from `since` (Plenty Core 0.34.7: `totals=1` for "N of M", `kept=1` for
@@ -100,7 +108,21 @@ impl<'a> Engine<'a> {
             source,
             seen: Cell::new(0),
             of: Cell::new(None),
+            clashes_for: std::cell::RefCell::new(None),
         }
+    }
+
+    /// Keeps sync clashes (Plenty Core 0.35.0, K8) only for these collections; the round gives its things
+    /// (`Kind::Things`), whose changes go whole. Until it's set, none are (the send says lastWins, as before).
+    pub fn watch_clashes(&self, collections: &[String]) {
+        *self.clashes_for.borrow_mut() = Some(collections.to_vec());
+    }
+
+    fn watches(&self, c: &str) -> bool {
+        self.clashes_for
+            .borrow()
+            .as_ref()
+            .is_some_and(|l| l.iter().any(|x| x == c))
     }
 
     /// How many changes this engine's pulls have had from the server, and how many there are in all when the server
@@ -207,8 +229,10 @@ impl<'a> Engine<'a> {
         // deleted from Plenty Connect only: kept here, never sent again (Plenty Core 0.34.7)
         let kept = crate::kept_here::all(self.client, collections);
         let is_kept = |c: &str, id: &str| kept.get(c).is_some_and(|ids| ids.contains(id));
+        let now = self.client.clock().now_ms();
+        let held_before = report.held.len();
         for c in collections {
-            let pending: Vec<Pending> = self
+            let mut pending: Vec<Pending> = self
                 .source
                 .pending(c)
                 .map_err(SyncError::store)?
@@ -216,9 +240,32 @@ impl<'a> Engine<'a> {
                 .filter(|p| !self.source.stays_here(&p.change))
                 .filter(|p| !is_kept(c.as_str(), p.change.id.as_str()))
                 .collect();
+            // this phone's own brake on mass deletes (Plenty Core 0.35.0, ENG-10): most of a kind deleted at once
+            // waits for the person's Go ahead; the kind's other changes still go
+            let deletes = pending.iter().filter(|p| p.change.deleted).count();
+            if let Some(here) = self.source.count(c) {
+                let total = here.saturating_add(deletes);
+                if crate::brake::too_many(deletes, total)
+                    && !crate::brake::allowed(self.client, c, now)
+                {
+                    pending.retain(|p| !p.change.deleted);
+                    report.held.push(crate::brake::Held {
+                        c: c.clone(),
+                        count: deletes,
+                        total,
+                        hold: None,
+                    });
+                }
+            }
             self.send_all(&pending, &prefix, report)?;
         }
-        Ok(())
+        let found = report.held.get(held_before..).unwrap_or(&[]).to_vec();
+        let settled: Vec<String> = collections
+            .iter()
+            .filter(|c| !found.iter().any(|h| &h.c == *c))
+            .cloned()
+            .collect();
+        crate::brake::note(self.client, &found, &settled)
     }
 
     /// Sends `pending` a batch at a time; an older server's conflict goes on top once.
@@ -255,10 +302,13 @@ impl<'a> Engine<'a> {
         report: &mut Report,
     ) -> Result<Vec<Pending>, SyncError> {
         let changes: Vec<&Change> = batch.iter().map(|p| &p.change).collect();
+        // a watched collection asks the server to say when it has a newer copy (Plenty Core 0.35.0, K8): the clash
+        // is kept for the person, and this phone's change goes on top of it straight after, as with lastWins
+        let watched = !batch.is_empty() && batch.iter().all(|p| self.watches(&p.change.c));
         let answer = self.client.call_sync(
             "POST",
             "/api/v1/sync",
-            Some(&json!({ "lastWins": true, "changes": changes })),
+            Some(&json!({ "lastWins": !watched, "changes": changes })),
         )?;
         let Some(results) = answer.get("results").and_then(Value::as_array) else {
             report.failed += batch.len();
@@ -266,8 +316,59 @@ impl<'a> Engine<'a> {
         };
         let mut retry = Vec::new();
         let mut dropped: Vec<(String, String)> = Vec::new();
+        let now = self.client.clock().now_ms();
+        let mut answered: Vec<String> = Vec::new();
         for (p, result) in batch.iter().zip(results.iter()) {
             let ch = &p.change;
+            let error = result.get("error").and_then(Value::as_str);
+            if ch.deleted && error == Some("held") {
+                // the server's brake (Plenty Connect 0.36.0): waiting for the person, so it stays waiting here and
+                // goes again next round (the server takes that as the same question). Asked once: a Go ahead given
+                // on this phone within the hour answers the server too, and the delete goes again now
+                let hold = result
+                    .get("hold")
+                    .and_then(Value::as_str)
+                    .map(str::to_string);
+                if crate::brake::allowed(self.client, &ch.c, now) {
+                    if let Some(id) = &hold {
+                        if !answered.contains(id)
+                            && crate::brake::answer(self.client, id, true).is_ok()
+                        {
+                            answered.push(id.clone());
+                        }
+                        if answered.contains(id) {
+                            retry.push(p.clone());
+                            continue;
+                        }
+                    }
+                }
+                match report.held.iter_mut().find(|h| h.c == ch.c) {
+                    Some(h) => {
+                        h.count += 1;
+                        if h.hold.is_none() {
+                            h.hold = hold;
+                        }
+                    }
+                    None => report.held.push(crate::brake::Held {
+                        c: ch.c.clone(),
+                        count: 1,
+                        total: self.source.count(&ch.c).unwrap_or(0).saturating_add(1),
+                        hold,
+                    }),
+                }
+                continue;
+            }
+            if ch.deleted && error == Some("kept") {
+                // the person said Keep them: the thing comes back here, and its delete no longer waits
+                if self
+                    .source
+                    .keep_back(&ch.c, &ch.id, p.mark)
+                    .map_err(SyncError::store)?
+                {
+                    report.kept_back += 1;
+                }
+                continue;
+            }
             if result.get("ok").and_then(Value::as_bool) == Some(true) {
                 let rev = result.get("rev").and_then(Value::as_i64).unwrap_or(0);
                 self.source
@@ -284,6 +385,24 @@ impl<'a> Engine<'a> {
                 }
             } else if result.get("conflict").and_then(Value::as_bool) == Some(true) {
                 let current = result.get("current");
+                // two phones changed it: both versions kept for the person to choose (K8)
+                if let Some(cur) = current
+                    .filter(|c| watched && c.get("deleted").and_then(Value::as_bool) != Some(true))
+                {
+                    let theirs = cur.get("data").cloned().unwrap_or(Value::Null);
+                    if let Some(mine) = ch.data.as_ref().filter(|m| !ch.deleted && **m != theirs) {
+                        crate::clash::note(
+                            self.client,
+                            crate::clash::Clash {
+                                c: ch.c.clone(),
+                                id: ch.id.clone(),
+                                mine: mine.clone(),
+                                theirs,
+                                at: now,
+                            },
+                        )?;
+                    }
+                }
                 let rev = current
                     .and_then(|c| c.get("rev"))
                     .and_then(Value::as_i64)

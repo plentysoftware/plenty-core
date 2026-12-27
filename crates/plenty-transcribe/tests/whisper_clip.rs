@@ -43,7 +43,13 @@ fn futos_model_writes_down_the_clip() {
         samples.extend(rs.push(&p));
     }
     let mut w = Whisper::default();
+    assert_eq!(w.language(), None);
     w.load(std::path::Path::new(&model)).unwrap();
+    assert_eq!(
+        w.language(),
+        Some(plenty_transcribe::runner::Language::EnglishOnly),
+        "FUTO's English-39 is English only"
+    );
     for ctx in [0, quick_ctx(samples.len())] {
         let o = Options {
             threads: 4,
@@ -68,6 +74,14 @@ fn futos_model_writes_down_the_clip() {
             "{text}"
         );
         assert!(lines.windows(2).all(|p| p[0].start_ms <= p[1].start_ms));
+        // how sure the model was (TALK-07): given for every line, and a clear clip is read surely
+        assert!(lines.iter().all(|l| l.confidence.is_some()), "{lines:?}");
+        let sure: Vec<u16> = lines.iter().filter_map(|l| l.confidence).collect();
+        let mean = sure.iter().map(|c| u32::from(*c)).sum::<u32>() / sure.len().max(1) as u32;
+        assert!(
+            mean >= u32::from(plenty_transcribe::runner::SHOW_FLOOR),
+            "{lines:?}"
+        );
     }
     assert!(w.load(std::path::Path::new("/no/such/model.bin")).is_err());
 }

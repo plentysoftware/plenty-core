@@ -1,0 +1,105 @@
+// A sync clash (Plenty Core 0.35.0, K8; design page 38 `.clash`): a thing changed on two phones while one was offline,
+// both versions side by side, each field that differs marked, the choice circle on each. Keep this one keeps the
+// chosen version; Keep both keeps the other as a copy beside it. The words and lines come from Rust
+// (plenty_ui::clash::sides and words); the app calls plenty_sync::clash::settle with what was chosen.
+// Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
+import { ScrollView } from "std-widgets.slint";
+import { PlentyTheme } from "theme.slint";
+import { Button, ChoiceCircle } from "basics.slint";
+
+// One field of a version: its label and value, `changed` when the other version's differs.
+export struct ClashLine { label: string, value: string, changed: bool }
+
+// One version: whose and when ("This phone · 9:58 am"), its fields.
+export struct ClashSide { who: string, lines: [ClashLine] }
+
+// One version as a card: tapped, it's the one chosen.
+component ClashCard inherits Rectangle {
+    in property <ClashSide> side;
+    in property <bool> chosen;
+    in property <string> chosen-label;
+    callback clicked;
+    background: PlentyTheme.card;
+    border-radius: PlentyTheme.card-corner;
+    border-width: root.chosen ? 2px : 0px;
+    border-color: PlentyTheme.accent;
+    accessible-role: button;
+    accessible-label: root.side.who;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => { root.clicked(); }
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+        Text { text: root.side.who; color: PlentyTheme.quiet; font-size: 0.929rem; font-weight: 600; wrap: word-wrap; accessible-role: none; }
+        for line in root.side.lines: VerticalLayout {
+            spacing: 2px;
+            Text { text: line.label; color: PlentyTheme.quiet; font-size: 0.857rem; wrap: word-wrap; accessible-role: none; }
+            Text {
+                text: line.value;
+                color: line.changed ? PlentyTheme.accent : PlentyTheme.text;
+                font-size: 1.0rem;
+                font-weight: line.changed ? 700 : PlentyTheme.weight;
+                wrap: word-wrap;
+                accessible-role: AccessibleRole.text;
+                accessible-label: line.label + ": " + line.value;
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            VerticalLayout { alignment: center; ChoiceCircle { chosen: root.chosen; } }
+            Text { text: root.chosen-label; color: PlentyTheme.text; font-size: 1.0rem; vertical-alignment: center; wrap: word-wrap; accessible-role: none; }
+        }
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+// The clash: the title ("Two versions"), what happened, the two versions side by side, the line about the one not
+// kept, and the two buttons. `chosen` is 0 for this phone's version, 1 for the other; `keep-label` is the words for
+// keeping the chosen one ("Keep mine", "Keep theirs"), which the app changes when `chosen` does.
+export component ClashCompare inherits Rectangle {
+    in property <string> title;
+    in property <string> explain;
+    in property <ClashSide> mine;
+    in property <ClashSide> theirs;
+    in-out property <int> chosen;
+    in property <string> chosen-label: "This one";
+    in property <string> after;
+    in property <string> keep-label;
+    in property <string> both-label: "Keep both";
+    callback picked(int);
+    callback keep(int);
+    callback keep-both();
+    background: PlentyTheme.page;
+    ScrollView {
+        VerticalLayout {
+            alignment: start;
+            padding: PlentyTheme.gap;
+            padding-bottom: PlentyTheme.gap + PlentyTheme.inset-bottom;
+            spacing: PlentyTheme.gap;
+            Text { text: root.title; color: PlentyTheme.text; font-size: 1.429rem; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            Text { text: root.explain; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            HorizontalLayout {
+                spacing: 8px;
+                ClashCard {
+                    horizontal-stretch: 1;
+                    side: root.mine;
+                    chosen: root.chosen == 0;
+                    chosen-label: root.chosen-label;
+                    clicked => { root.chosen = 0; root.picked(0); }
+                }
+                ClashCard {
+                    horizontal-stretch: 1;
+                    side: root.theirs;
+                    chosen: root.chosen == 1;
+                    chosen-label: root.chosen-label;
+                    clicked => { root.chosen = 1; root.picked(1); }
+                }
+            }
+            Text { text: root.after; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            Button { label: root.keep-label; main: true; clicked => { root.keep(root.chosen); } }
+            Button { label: root.both-label; tonal: true; clicked => { root.keep-both(); } }
+        }
+    }
+}
