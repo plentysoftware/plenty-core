@@ -277,8 +277,16 @@ pub fn role_page(person: &str, r: Role) -> Page {
 
 /// An admin picks someone's role (F1): the six presets, each with its line, Adult by default.
 pub fn roles_page(person: &str, chosen: Role) -> Page {
+    roles_page_for(person, chosen, false)
+}
+
+/// The admin's role picker, with Guest offered only when the server has guests (`guests`: its hello lists the
+/// `guests` feature; Plenty Connect 0.36.2). Until then Guest and its note are hidden, unless it's the role already
+/// chosen.
+pub fn roles_page_for(person: &str, chosen: Role, guests: bool) -> Page {
     let options = Role::ALL
         .into_iter()
+        .filter(|r| guests || *r != Role::Guest || *r == chosen)
         .map(|r| {
             (
                 Value::Text(r.id().into()),
@@ -286,23 +294,21 @@ pub fn roles_page(person: &str, chosen: Role) -> Page {
             )
         })
         .collect();
+    let mut rows = vec![Row::Choice {
+        title: w("plenty_core_role"),
+        info: Some(w("plenty_core_role_info")),
+        key: keys::ROLE,
+        options,
+        chosen: Value::Text(chosen.id().into()),
+    }];
+    if guests {
+        rows.push(note(w("plenty_core_roles_guest_note")));
+    }
     Page {
         id: ids::ROLES.into(),
         title: person.to_string(),
         description: w("plenty_core_roles_desc"),
-        sections: vec![section(
-            None,
-            vec![
-                Row::Choice {
-                    title: w("plenty_core_role"),
-                    info: Some(w("plenty_core_role_info")),
-                    key: keys::ROLE,
-                    options,
-                    chosen: Value::Text(chosen.id().into()),
-                },
-                note(w("plenty_core_roles_guest_note")),
-            ],
-        )],
+        sections: vec![section(None, rows)],
     }
 }
 
@@ -1103,7 +1109,7 @@ mod tests {
         else {
             panic!("a choice")
         };
-        assert_eq!(options.len(), 6);
+        assert_eq!(options.len(), 5, "Guest waits for the server");
         assert_eq!(chosen, &Value::Text("adult".into()));
     }
 
@@ -1332,5 +1338,25 @@ mod tests {
             .any(|t| t.starts_with("Riley can download your data")));
         let child = child_page("Sam", &ChildLimits::default());
         assert_eq!(child.title, "Sam's limits");
+    }
+}
+
+#[cfg(test)]
+mod guest_tests {
+    use super::*;
+
+    #[test]
+    fn guest_is_offered_only_when_the_server_has_guests() {
+        let count = |p: &Page| match &p.sections[0].rows[0] {
+            Row::Choice { options, .. } => options.len(),
+            _ => 0,
+        };
+        let without = roles_page_for("Sam", Role::Adult, false);
+        let with = roles_page_for("Sam", Role::Adult, true);
+        assert_eq!(count(&without) + 1, count(&with));
+        assert_eq!(without.sections[0].rows.len(), 1);
+        assert_eq!(with.sections[0].rows.len(), 2);
+        // a guest already chosen stays shown
+        assert_eq!(count(&roles_page_for("Sam", Role::Guest, false)), count(&with));
     }
 }
