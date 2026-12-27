@@ -1,5 +1,5 @@
 //! What a QR code from the server's web page holds, and the order to try addresses in (the Kotlin
-//! `ConnectProtocol`): `plentyconnect://join?s=<server id>&c=<code>&k=<fingerprint>&h=<home>&a=<away>`.
+//! `ConnectProtocol`): `plentyconnect://join?s=<server id>&c=<code>&k=<fingerprint>&h=<home>&a=<away>&t=<home certificate>`.
 //!
 //! ```
 //! use plenty_sync::link::JoinLink;
@@ -23,6 +23,9 @@ pub struct JoinLink {
     pub away: Option<String>,
     /// The server key's fingerprint (0.2.0 on).
     pub fingerprint: Option<String>,
+    /// The home server's own certificate's SHA-256 (`t`, Plenty Connect 0.36.0 on), 64 lower-case hex letters,
+    /// pinned for the home address ([`crate::pin`]); `None` when the link has none or it isn't one.
+    pub home_cert: Option<String>,
 }
 
 fn id_chars(s: &str, min: usize, max: usize) -> bool {
@@ -117,12 +120,14 @@ impl JoinLink {
             return None;
         }
         let fingerprint = get("k").filter(|k| id_chars(k, 43, 43));
+        let home_cert = get("t").and_then(|t| crate::pin::normalise(&t));
         Some(JoinLink {
             server_id: s,
             code: c,
             home,
             away,
             fingerprint,
+            home_cert,
         })
     }
 
@@ -237,6 +242,30 @@ mod tests {
         ))
         .unwrap();
         assert!(bad_k.fingerprint.is_none());
+        assert!(bad_k.home_cert.is_none());
+    }
+
+    #[test]
+    fn the_home_certificate_comes_with_the_link() {
+        // Plenty Connect 0.36.0 (SEC-09) sends `t` as the admin typed it, colons and all, form-encoded
+        let typed = "AB:".repeat(31) + "AB";
+        let l = JoinLink::parse(&format!(
+            "plentyconnect://join?s={S}&c=ABCDEFGHIJKLMNOP&h=https%3A%2F%2Fnas.example.org%3A8787&t={}",
+            form_encode(&typed)
+        ))
+        .unwrap();
+        assert_eq!(l.home_cert.as_deref(), Some("ab".repeat(32).as_str()));
+        let plain = JoinLink::parse(&format!(
+            "plentyconnect://join?s={S}&c=ABCDEFGHIJKLMNOP&h=https%3A%2F%2Fnas.example.org&t={}",
+            "0f".repeat(32)
+        ))
+        .unwrap();
+        assert_eq!(plain.home_cert, Some("0f".repeat(32)));
+        let not_one = JoinLink::parse(&format!(
+            "plentyconnect://join?s={S}&c=ABCDEFGHIJKLMNOP&h=https%3A%2F%2Fnas.example.org&t=1234"
+        ))
+        .unwrap();
+        assert!(not_one.home_cert.is_none(), "a short `t` is no pin");
     }
 
     #[test]

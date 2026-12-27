@@ -113,11 +113,12 @@ impl UreqHttp {
 fn agent(connect: Duration) -> ureq::Agent {
     use std::sync::Arc;
     use ureq::tls::{TlsConfig, TlsProvider};
+    use ureq::unversioned::transport::Connector;
     let tls = TlsConfig::builder()
         .provider(TlsProvider::Rustls)
         .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
         .build();
-    ureq::Agent::config_builder()
+    let config = ureq::Agent::config_builder()
         .http_status_as_error(false)
         .max_redirects(0)
         // WebDAV's PROPFIND, MKCOL, MOVE and COPY (ureq refuses any method outside HTTP's own nine by default)
@@ -129,8 +130,18 @@ fn agent(connect: Duration) -> ureq::Agent {
         .tls_config(tls)
         // the household's own Plenty Connect never goes through a proxy (Declan's answer P4)
         .proxy(None)
-        .build()
-        .into()
+        .build();
+    // Plenty Core 0.35.0 (SEC-09): a pinned home address gets its TLS from crate::pin (its own certificate, matched
+    // by SHA-256); every other address ureq's own, checked against the authorities as before
+    let connector = ()
+        .chain(ureq::unversioned::transport::TcpConnector::default())
+        .chain(crate::pin::PinnedTls)
+        .chain(ureq::unversioned::transport::RustlsConnector::default());
+    ureq::Agent::with_parts(
+        config,
+        connector,
+        ureq::unversioned::resolver::DefaultResolver::default(),
+    )
 }
 
 #[cfg(feature = "http")]
@@ -325,6 +336,10 @@ pub enum FetchError {
     /// The answer stopped part of the way.
     #[error("The answer was cut short.")]
     CutShort,
+    /// The address is on a home or private network ([`fetch_outside`], Plenty Core 0.35.0, WALLET-02): something
+    /// from outside (a pass, a feed, a subscribed calendar, a link) never reaches into the household's own network.
+    #[error("That address is on a home network, so it wasn't fetched.")]
+    Local,
 }
 
 /// Connects the way [`crate::socket::race`] does, for ureq (its own tries each address in turn).
@@ -451,7 +466,7 @@ pub fn fetch_limited(
     limits: FetchLimits,
     headers: &[(&str, &str)],
 ) -> Result<Vec<u8>, FetchError> {
-    let response = limited_call(url, limits, headers, 3, false)?;
+    let response = limited_call(url, limits, headers, 3, false, false)?;
     if !response.status().is_success() {
         return Err(FetchError::Status(response.status().as_u16()));
     }
@@ -476,7 +491,7 @@ pub fn fetch_step(
     limits: FetchLimits,
     headers: &[(&str, &str)],
 ) -> Result<Step, FetchError> {
-    let response = limited_call(url, limits, headers, 0, false)?;
+    let response = limited_call(url, limits, headers, 0, false, false)?;
     let status = response.status().as_u16();
     if (300..400).contains(&status) {
         let next = response
@@ -561,7 +576,7 @@ pub fn fetch_hop(
     if plain && allowed.as_deref() != Some(host_of(url).as_str()) {
         return Err(FetchError::NotHttps);
     }
-    let response = limited_call(url.trim(), limits, headers, 0, plain)?;
+    let response = limited_call(url.trim(), limits, headers, 0, plain, false)?;
     let status = response.status().as_u16();
     if (300..400).contains(&status) {
         let next = response
@@ -658,7 +673,7 @@ pub fn fetch_answer(
     if plain && allowed.as_deref() != Some(host_of(url).as_str()) {
         return Err(FetchError::NotHttps);
     }
-    let response = limited_call(url.trim(), limits, headers, 0, plain)?;
+    let response = limited_call(url.trim(), limits, headers, 0, plain, false)?;
     let header = |name: &str| {
         response
             .headers()
@@ -729,6 +744,7 @@ fn limited_call(
     headers: &[(&str, &str)],
     redirects: u32,
     plain_http: bool,
+    outside_only: bool,
 ) -> Result<ureq::http::Response<ureq::Body>, FetchError> {
     use std::sync::Arc;
     use ureq::tls::{TlsConfig, TlsProvider};
@@ -742,6 +758,10 @@ fn limited_call(
         return Err(FetchError::NotHttps);
     }
     // offline mode: nothing goes out (the app says why with outside::offline); else noted for What this app sent
+    // never a local address (WALLET-02): a name or number on a home network is refused before anything goes
+    if outside_only && crate::net::is_local(&host_of(url)) {
+        return Err(FetchError::Local);
+    }
     if !crate::outside::may_go(url) {
         return Err(FetchError::Unreachable);
     }
@@ -767,17 +787,86 @@ fn limited_call(
             connect: limits.connect,
         })
         .chain(RustlsConnector::default());
-    let agent = ureq::Agent::with_parts(config, connector, DefaultResolver::default());
+    let resolver = OutsideOnly {
+        on: outside_only,
+        proxy_host: crate::outside::proxy()
+            .map(|p| host_of(&p.replacen("socks5h://", "http://", 1)))
+            .filter(|h| !h.is_empty()),
+        inner: DefaultResolver::default(),
+    };
+    let agent = ureq::Agent::with_parts(config, connector, resolver);
     let mut req = agent.get(url);
     for (k, v) in headers {
         req = req.header(*k, *v);
     }
     req.call().map_err(|e| match e {
+        ureq::Error::Io(e) if e.kind() == std::io::ErrorKind::PermissionDenied && outside_only => {
+            FetchError::Local
+        }
         ureq::Error::Timeout(_) => FetchError::TooLong,
         ureq::Error::RequireHttpsOnly(_) => FetchError::NotHttps,
         ureq::Error::Io(e) if e.kind() == std::io::ErrorKind::TimedOut => FetchError::TooLong,
         _ => FetchError::Unreachable,
     })
+}
+
+/// The name lookup for [`fetch_outside`]: every address a name has must be outside the home and private networks
+/// (`net::is_local_ip`), each hop and each redirect, as it's looked up for the connection itself (so a name can't
+/// answer one way to a check and another to the connection). The proxy's own address is looked up as always.
+#[cfg(feature = "http")]
+#[derive(Debug)]
+struct OutsideOnly {
+    on: bool,
+    proxy_host: Option<String>,
+    inner: ureq::unversioned::resolver::DefaultResolver,
+}
+
+#[cfg(feature = "http")]
+impl ureq::unversioned::resolver::Resolver for OutsideOnly {
+    fn resolve(
+        &self,
+        uri: &ureq::http::Uri,
+        config: &ureq::config::Config,
+        timeout: ureq::unversioned::transport::NextTimeout,
+    ) -> Result<ureq::unversioned::resolver::ResolvedSocketAddrs, ureq::Error> {
+        let found = self.inner.resolve(uri, config, timeout)?;
+        let host = uri
+            .host()
+            .unwrap_or("")
+            .trim_start_matches('[')
+            .trim_end_matches(']')
+            .to_ascii_lowercase();
+        let is_proxy = self.proxy_host.as_deref() == Some(host.as_str());
+        if self.on && !is_proxy && found.iter().any(|a| crate::net::is_local_ip(a.ip())) {
+            return Err(ureq::Error::Io(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                "a home network address",
+            )));
+        }
+        Ok(found)
+    }
+}
+
+/// Fetches something from outside that the person didn't type as a home address (Plenty Core 0.35.0, WALLET-02):
+/// a pass's update address, a feed, a subscribed calendar, a link check. As [`fetch_limited`] (https only, up to 3
+/// redirects, the limits, offline mode and the proxy), and never a local address: a name or number on a home or
+/// private network, or a name that leads to one (at any hop), is refused with [`FetchError::Local`].
+///
+/// ```
+/// use plenty_sync::http::{fetch_outside, FetchError, FetchLimits};
+/// assert_eq!(fetch_outside("https://192.168.1.20/pass", FetchLimits::WEATHER, &[]), Err(FetchError::Local));
+/// ```
+#[cfg(feature = "http")]
+pub fn fetch_outside(
+    url: &str,
+    limits: FetchLimits,
+    headers: &[(&str, &str)],
+) -> Result<Vec<u8>, FetchError> {
+    let response = limited_call(url, limits, headers, 3, false, true)?;
+    if !response.status().is_success() {
+        return Err(FetchError::Status(response.status().as_u16()));
+    }
+    read_limited(response, limits)
 }
 
 /// The proxy for outside fetches ([`crate::outside`]), as ureq takes it.
@@ -826,6 +915,56 @@ fn read_limited(
 #[cfg(all(test, feature = "http"))]
 #[allow(clippy::unwrap_used, clippy::panic)]
 mod fetch_tests {
+    #[test]
+    fn never_a_local_address_from_outside() {
+        // WALLET-02: a pass, feed or link that names a home address is refused before anything goes
+        use super::{fetch_outside, FetchError, FetchLimits};
+        for url in [
+            "https://192.168.1.20/pass",
+            "https://localhost/feed",
+            "https://nas.local/cal.ics",
+            "https://[fd00::1]/x",
+            "https://10.0.0.1:8443/",
+        ] {
+            assert_eq!(
+                fetch_outside(url, FetchLimits::WEATHER, &[]),
+                Err(FetchError::Local),
+                "{url}"
+            );
+        }
+        assert_eq!(
+            fetch_outside("http://example.org/", FetchLimits::WEATHER, &[]),
+            Err(FetchError::NotHttps)
+        );
+    }
+
+    #[test]
+    fn a_name_that_leads_home_is_refused_as_it_is_looked_up() {
+        use ureq::unversioned::resolver::Resolver;
+        let config = ureq::config::Config::default();
+        let uri: ureq::http::Uri = "https://localhost:443/".parse().unwrap();
+        let wait = ureq::unversioned::transport::NextTimeout::default();
+        let outside = super::OutsideOnly {
+            on: true,
+            proxy_host: None,
+            inner: Default::default(),
+        };
+        assert!(outside.resolve(&uri, &config, wait).is_err());
+        // the proxy's own address (Orbot on this phone) is looked up as always
+        let proxy = super::OutsideOnly {
+            on: true,
+            proxy_host: Some("localhost".into()),
+            inner: Default::default(),
+        };
+        assert!(proxy.resolve(&uri, &config, wait).is_ok());
+        let off = super::OutsideOnly {
+            on: false,
+            proxy_host: None,
+            inner: Default::default(),
+        };
+        assert!(off.resolve(&uri, &config, wait).is_ok());
+    }
+
     #[test]
     fn only_https() {
         assert!(super::fetch("http://example.com/", 10).is_err());

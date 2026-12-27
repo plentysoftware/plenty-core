@@ -267,6 +267,13 @@ fn round(app: &dyn SyncApp, why: Why) -> Result<Outcome, SyncError> {
             .unwrap_or(Kind::Things)
     };
     let engine = Engine::new(client, app.source());
+    // sync clashes are kept for the person on things only (K8): Single and Merged records are merged already
+    let things: Vec<String> = names
+        .iter()
+        .filter(|c| matches!(kind_of(c.as_str()), Kind::Things))
+        .cloned()
+        .collect();
+    engine.watch_clashes(&things);
     if why == Why::Resync {
         engine.reset_pull(&names)?;
     }

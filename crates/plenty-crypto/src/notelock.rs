@@ -38,8 +38,10 @@ pub const ROUNDS: u32 = 600_000;
 pub const MIN_ROUNDS: u32 = 100_000;
 /// Most rounds a locked note may say it has.
 pub const MAX_ROUNDS: u32 = 5_000_000;
-/// The shortest password a note can be locked with.
-pub const MIN_LENGTH: usize = 6;
+/// The shortest password a note can be newly locked with: 8, the family rule for any password that seals data
+/// (Plenty Core 0.35.0; the Standard 5.0.1). A note locked earlier with a shorter one (the Kotlin apps took 6) still
+/// opens with it.
+pub const MIN_LENGTH: usize = 8;
 /// The associated data of a note's sealed text.
 pub const AAD: &[u8] = b"plenty-notes-lock-v1";
 /// What a sealed photo or file starts with (and its associated data).

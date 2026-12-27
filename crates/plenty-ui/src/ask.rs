@@ -180,6 +180,42 @@ macro_rules! ask_glue {
             );
         }
 
+        /// Opens a password box for a new password that seals data (Plenty Core 0.35.0, the family rule): one shorter
+        /// than [`$crate::protect::MIN_LENGTH`] isn't taken, the box opens again with "At least 8 characters. A few
+        /// words works well." under it, until it's long enough or Cancel. `then` gets the password, or `None`.
+        #[allow(dead_code)]
+        pub(crate) fn open_new_password(
+            w: &$window,
+            title: &str,
+            body: &str,
+            then: impl FnOnce(Option<String>) + 'static,
+        ) {
+            plenty_new_password(w, title.to_string(), body.to_string(), String::new(), Box::new(then));
+        }
+
+        #[allow(dead_code)]
+        fn plenty_new_password(
+            w: &$window,
+            title: String,
+            body: String,
+            problem: String,
+            then: Box<dyn FnOnce(Option<String>)>,
+        ) {
+            use slint::ComponentHandle;
+            let weak = w.as_weak();
+            let (t, b) = (title.clone(), body.clone());
+            open_password(w, &title, &body, &problem, move |pw| match pw {
+                Some(pw) => match $crate::protect::long_enough(&pw) {
+                    Ok(()) => then(Some(pw)),
+                    Err(problem) => match weak.upgrade() {
+                        Some(w) => plenty_new_password(&w, t, b, problem, then),
+                        None => then(None),
+                    },
+                },
+                None => then(None),
+            });
+        }
+
         /// Opens the screenshot notice (Plenty Core 0.34.7; Declan, 25 Dec 2026): "This screenshot was blocked by
         /// default for your privacy.", Keep screenshots blocked (the main button; Back too), Allow screenshot once
         /// (Plenty Core 0.34.8) and Turn screenshots on, stacked, with Do not show again under them, unticked.

@@ -10,8 +10,12 @@
 
 /// Home and away server addresses, never locked to one (Plenty Core 0.34.9).
 pub mod addresses;
+/// The brake on mass deletes: this phone's own and the server's held deletes (Plenty Core 0.35.0, ENG-10).
+pub mod brake;
 pub mod budget;
 pub mod calendar_bridge;
+/// Sync clashes: a thing changed on two phones, both versions kept for the person (Plenty Core 0.35.0, K8).
+pub mod clash;
 pub mod client;
 pub mod door;
 /// A download that carries on where it stopped (country maps: Plenty Find, Plenty Refuel).
@@ -43,6 +47,8 @@ pub mod parcels;
 /// The household's people photos from Plenty Connect (`people-photos`; Plenty Find's own photo).
 pub mod people_photos;
 pub mod phone;
+/// The home server's own certificate, pinned at join (Plenty Core 0.35.0, SEC-09).
+pub mod pin;
 pub mod push;
 pub mod removed_here;
 pub mod restore;

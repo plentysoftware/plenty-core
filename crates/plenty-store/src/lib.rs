@@ -15,6 +15,8 @@
 
 pub mod binfile;
 pub mod extras;
+/// Every change kept for a while, so any of it can be undone (Plenty Core 0.35.0, C2).
+pub mod history;
 pub mod rekey;
 pub mod takeover;
 pub mod tree;
@@ -157,6 +159,7 @@ impl Store {
              CREATE TABLE IF NOT EXISTS counter (one INTEGER PRIMARY KEY CHECK (one = 1), n INTEGER NOT NULL);
              INSERT OR IGNORE INTO counter (one, n) VALUES (1, 0);",
         )?;
+        history::ensure(&db)?;
         Ok(Store {
             db: Mutex::new(db),
             files: dir.join("files"),
@@ -222,7 +225,9 @@ impl Store {
                 break;
             }
         }
-        if done > 0 {
+        // the change history is sealed too (Plenty Core 0.35.0, C2), so no earlier version stays readable
+        let versions = history::seal_all(&self.db(), &key)?;
+        if done > 0 || versions > 0 {
             self.clear_old_pages()?;
         }
         Ok(done)
@@ -286,6 +291,7 @@ impl Store {
             tx.commit()?;
             done += sealed.len();
         }
+        history::open_all(&self.db(), &key)?;
         *self.key.lock().unwrap_or_else(|e| e.into_inner()) = None;
         Ok(done)
     }
@@ -361,6 +367,17 @@ impl Store {
     fn apply_plain(&self, record: &Record) -> Result<(), SourceError> {
         let text = self.kept_text(&record.c, &record.id, &record.data)?;
         let db = self.db();
+        // the version before it is kept (Plenty Core 0.35.0, C2), unless a change waiting here wins
+        let at = record.updated.unwrap_or(0);
+        history::keep(
+            &db,
+            &record.c,
+            &record.id,
+            (!record.deleted).then_some(text.as_str()),
+            record.deleted,
+            at,
+            history::Origin::Synced,
+        )?;
         // from the server: it takes its rev, owner and share, and isn't marked to be sent back. A change still waiting
         // to be sent from here wins (it goes on top of this rev next push), so only the rev and owner are taken then.
         db.execute(
@@ -416,16 +433,19 @@ impl Store {
     }
 
     /// Makes or replaces a record's data, as the app writes it. It's marked to be sent.
-    pub fn put(
-        &self,
-        collection: &str,
-        id: &str,
-        data: Value,
-        _now: i64,
-    ) -> Result<(), StoreError> {
+    pub fn put(&self, collection: &str, id: &str, data: Value, now: i64) -> Result<(), StoreError> {
         let text = self.kept_text(collection, id, &data)?;
         let db = self.db();
         let mark = Self::next_mark(&db)?;
+        history::keep(
+            &db,
+            collection,
+            id,
+            Some(&text),
+            false,
+            now,
+            history::Origin::Here,
+        )?;
         db.execute(
             "INSERT INTO records (coll, id, data, changed) VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT (coll, id) DO UPDATE SET data = excluded.data, changed = excluded.changed, deleted = 0, deleted_at = NULL",
@@ -473,6 +493,7 @@ impl Store {
     pub fn delete(&self, collection: &str, id: &str, now: i64) -> Result<(), StoreError> {
         let db = self.db();
         let mark = Self::next_mark(&db)?;
+        history::keep(&db, collection, id, None, true, now, history::Origin::Here)?;
         db.execute("UPDATE records SET deleted = 1, deleted_at = ?3, changed = ?4 WHERE coll = ?1 AND id = ?2", params![collection, id, now, mark])?;
         Ok(())
     }
@@ -878,6 +899,36 @@ impl SyncSource for Store {
             .flatten()
             .is_some_and(|s| s.here_only)
     }
+
+    fn count(&self, collection: &str) -> Option<usize> {
+        let db = self.db();
+        let n: i64 = db
+            .query_row(
+                "SELECT COUNT(*) FROM records WHERE coll = ?1 AND deleted = 0",
+                params![collection],
+                |r| r.get(0),
+            )
+            .ok()?;
+        usize::try_from(n).ok()
+    }
+
+    fn write_back(&self, collection: &str, id: &str, data: &Value) -> Result<bool, SourceError> {
+        Store::put(self, collection, id, data.clone(), 0)?;
+        Ok(true)
+    }
+
+    fn keep_back(&self, collection: &str, id: &str, mark: u64) -> Result<bool, SourceError> {
+        let db = self.db();
+        let mark = i64::try_from(mark).unwrap_or(i64::MAX);
+        let n = db
+            .execute(
+                "UPDATE records SET deleted = 0, deleted_at = NULL, sent = MAX(sent, ?3)
+                 WHERE coll = ?1 AND id = ?2 AND deleted = 1 AND changed <= ?3",
+                params![collection, id, mark],
+            )
+            .map_err(StoreError::from)?;
+        Ok(n > 0)
+    }
 }
 
 /// A store's restore: each thing is made again under this install's name with its data and sharing, and counts as
@@ -1225,6 +1276,46 @@ mod tests {
         s.delete("notes", "n1", 2_000).unwrap();
         assert_eq!(s.empty_bin(2_000 + 30 * DAY_MS, false).unwrap(), 1);
         assert!(s.get("notes", "n1").unwrap().is_none());
+    }
+
+    #[test]
+    fn a_kept_delete_comes_back_and_waits_no_more() {
+        // Plenty Core 0.35.0 (ENG-10): the person said Keep them to the brake
+        let (_d, s) = store();
+        for i in 0..3 {
+            s.put(
+                "contacts",
+                &format!("c{i}"),
+                json!({ "name": format!("Sam {i}") }),
+                0,
+            )
+            .unwrap();
+        }
+        assert_eq!(s.count("contacts"), Some(3));
+        s.delete("contacts", "c0", 1_000).unwrap();
+        s.delete("contacts", "c1", 1_000).unwrap();
+        assert_eq!(s.count("contacts"), Some(1));
+        let waiting = s.pending("contacts").unwrap();
+        let gone: Vec<_> = waiting.iter().filter(|p| p.change.deleted).collect();
+        assert_eq!(gone.len(), 2);
+        for p in &gone {
+            assert!(s.keep_back("contacts", &p.change.id, p.mark).unwrap());
+        }
+        assert_eq!(s.count("contacts"), Some(3));
+        assert!(s
+            .pending("contacts")
+            .unwrap()
+            .iter()
+            .all(|p| !p.change.deleted));
+        assert_eq!(
+            s.get("contacts", "c0").unwrap().unwrap().data["name"],
+            "Sam 0"
+        );
+        // changed again after the mark: not brought back over the newer change
+        s.delete("contacts", "c2", 2_000).unwrap();
+        let old_mark = gone[0].mark;
+        assert!(!s.keep_back("contacts", "c2", old_mark).unwrap());
+        assert_eq!(s.count("contacts"), Some(2));
     }
 
     fn ids(p: &[Pending]) -> Vec<&str> {
