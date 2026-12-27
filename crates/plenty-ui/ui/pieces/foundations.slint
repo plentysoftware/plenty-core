@@ -267,10 +267,12 @@ export component HealthCard inherits Rectangle {
     }
 }
 
-// One part of the storage meter: its words, its size in words, its share of the whole (0 to 1) and its colour
+// One part of the storage meter: its words, its size in words, where it starts and its share of the whole (0 to 1),
+// and its colour
 export struct MeterPart {
     label: string,
     value: string,
+    start: float,
     share: float,
     colour: color,
 }
@@ -297,12 +299,13 @@ export component StorageMeter inherits Rectangle {
             clip: true;
             background: PlentyTheme.quiet.with-alpha(0.25);
             accessible-role: none;
-            HorizontalLayout {
-                alignment: start;
-                for p in root.parts: Rectangle {
-                    width: meter-bar.width * max(0, min(1, p.share));
-                    background: p.colour;
-                }
+            // each part placed at its start (a layout here would size the bar from its parts and back again)
+            for p in root.parts: Rectangle {
+                x: parent.width * max(0, min(1, p.start));
+                y: 0px;
+                width: parent.width * max(0, min(1, p.share));
+                height: parent.height;
+                background: p.colour;
             }
         }
         for p in root.parts: Rectangle {

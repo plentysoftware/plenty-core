@@ -392,6 +392,7 @@ pub fn open(w: &SampleWindow) {
             .map(|(i, p)| MeterPart {
                 label: p.label.into(),
                 value: p.value.into(),
+                start: p.start,
                 share: p.share,
                 colour: if p.free {
                     Color::from_argb_u8(0, 0, 0, 0)

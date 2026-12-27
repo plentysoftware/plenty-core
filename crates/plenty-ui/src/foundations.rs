@@ -78,6 +78,8 @@ pub struct Part {
     pub label: String,
     /// "600 GB".
     pub value: String,
+    /// Where it starts along the bar (the shares before it), 0 to 1.
+    pub start: f32,
     /// Its share of the whole.
     pub share: f32,
     /// The free room (drawn in the faint colour).
@@ -100,19 +102,26 @@ pub fn meter(parts: &[(String, u64)], total: u64) -> Meter {
     let whole = total.max(used).max(1);
     #[allow(clippy::cast_precision_loss)]
     let share = |b: u64| (b as f64 / whole as f64) as f32;
+    let mut start = 0.0f32;
     let mut out: Vec<Part> = parts
         .iter()
-        .map(|(l, b)| Part {
-            label: l.clone(),
-            value: size(*b),
-            share: share(*b),
-            free: false,
+        .map(|(l, b)| {
+            let p = Part {
+                label: l.clone(),
+                value: size(*b),
+                start,
+                share: share(*b),
+                free: false,
+            };
+            start += p.share;
+            p
         })
         .collect();
     let free = total.saturating_sub(used);
     out.push(Part {
         label: word("plenty_core_size_free").to_string(),
         value: size(free),
+        start,
         share: share(free),
         free: true,
     });
@@ -177,6 +186,7 @@ mod tests {
         assert_eq!(m.parts.len(), 3);
         assert!((m.parts[0].share - 0.5).abs() < 1e-6);
         assert!(m.parts[2].free);
+        assert!((m.parts[1].start - 0.5).abs() < 1e-6 && (m.parts[2].start - 0.75).abs() < 1e-6);
         assert_eq!(m.parts[2].label, "Free");
         assert!((m.parts.iter().map(|p| p.share).sum::<f32>() - 1.0).abs() < 1e-6);
         let over = meter(&[("Photos".into(), 2000)], 1000);
