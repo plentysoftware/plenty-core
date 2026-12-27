@@ -2,6 +2,186 @@
 
 Every Plenty Core release, newest first, with what changed and the code changes an app makes when it moves past that release; an app on an older Core reads every section above its own version.
 
+## 0.35.0 (December 2026)
+
+The foundations (bundle 3 of the work plan): instant sync, sync settings, the delete brake, sync clashes, change
+history and Undo, What's new, Accessibility with Simple mode, Plenty Connect's privacy pages, household defaults and
+Use device default, the join's certificate pin, App lock's growing waits, the data on the phone sealed, readable
+hints and bar words, emergency numbers never blocked, and casting (not yet proven).
+
+### Sync and Plenty Connect
+
+- **Instant sync** (C1, K1; on by default): `PlentyPush` speaks UnifiedPush's connector side directly (no library,
+  no Google). It registers with the phone's push app (ntfy, the Plenty Connect app, any distributor) with the app's
+  instance token and the `pi` PendingIntent; its receiver takes `NEW_ENDPOINT`, `MESSAGE`, `UNREGISTERED` and
+  `REGISTRATION_FAILED`, and Rust drops anything without the app's own token. `plenty_sync::push` keeps the state
+  (`plenty-push.json`) and tells Plenty Connect (`PUT /api/v1/push {endpoint}`, `DELETE` when it stops), only when
+  the server's hello lists `push`. A ping starts a round at once as a one-off job (`plenty.sync.push`); the
+  15-minute repeat stays as the fallback. `sync_job::ensure` does it all.
+- **Sync settings** (C13): Settings › Plenty Connect gains Instant sync (on, with a line saying what it's doing),
+  Only on Wi-Fi (off) and Only while charging (off), and "Sync now always works, whatever these say"
+  (`plenty_ui::sync_needs`). Core answers the switches through `toggled_shared`. The repeat's constraints follow
+  them (`plenty_sync::schedule::SyncNeeds`, `may_run`, `plenty-sync-needs.json`); a ping's round too; any round but
+  Sync now and Resync waits for them (`sync_job::run_now` gives `Started::Queued`).
+- **The join's certificate pin** (SEC-09, with Plenty Connect 0.36.0): a join link's `t` (the home server's
+  certificate SHA-256) is kept and pinned. The pinned address is reached only when its certificate matches exactly;
+  the CA chain isn't checked for it (`plenty_sync::pin`). When a hello says `home-cert`, the pin follows the
+  server's `addresses.homeCert`. Tested against a real TLS server (`tests/pin_tls.rs`).
+- **The delete brake** (ENG-10, with Plenty Connect 0.36.0): the phone brakes mass deletes itself (50 or more, and
+  more than half of a kind) and asks first; the server's `held` deletes wait without being counted as failed, and
+  `kept` ones come back (`plenty_sync::brake`: `waiting`, `go_ahead`, `keep_them`; `plenty_ui::brake::question`,
+  "This phone wants to delete 2,400 of 2,500 contacts. Go ahead?", Go ahead / Keep them). `SyncSource` gains
+  `count` and `keep_back`, which plenty-store implements.
+- **Sync clashes** (K8): Things are now sent without lastWins. When the server has a newer copy, both versions are
+  kept as a clash and this phone's version stays on top (`plenty_sync::clash`: `all`, `settle` with Keep mine,
+  Keep theirs or Keep both; `SyncSource::write_back`). The side-by-side piece is `ClashCompare`, its words
+  `plenty_ui::clash`. A delete against an edit isn't a clash: the edit wins, as before.
+- **Change history and Undo** (C2, T17): plenty-store keeps the version before every change, from this phone or
+  from sync (`plenty_store::history`: `history`, `changes_since`, `bring_back`, `begin_batch`/`end_batch`,
+  `big_changes`, `undo_batch`, `put_back_to`, `tidy_history`), 7 days by default, 24 hours to 30 days
+  (`plenty_model::limits::HISTORY_*`); words in `plenty_ui::history`. Sealed with the records when the data lock is
+  on.
+- **Plenty Connect's privacy pages** (F1 to F10; `plenty_ui::privacy_pages`, `plenty_sync::privacy`): every syncing
+  app's Privacy and security gets a Plenty Connect card (once joined, before Our promise): Your role, Who can see my
+  things, Who saw what (admin downloads by day, Ask why, and what the server can't see), Keep for… (Forever by
+  default), Emergency access (nobody by default), Sharing asks first (built, dormant until Plenty 1.0, greyed with
+  the reason: `CONSENT_ON = false`), Where my data lives ("Anywhere else: Nowhere"), Download everything, and Safety
+  reset last ("This doesn't stop an admin. To be safe from an admin, leave this server." with Leave and take my
+  things beside it). The admin's role picker (six presets, Adult by default) and a child's limits for the Plenty
+  Connect app. `plenty_sync::privacy` matches Plenty Connect 0.36.0's routes (`/api/v1/mine/seen`,
+  `/mine/safety-reset`, `/mine/phones`, `/mine/emergency…`, `/emergency/<person>/ask`).
+- **Household defaults** (`plenty_ui::household`): the admin's defaults from hello (time and date format, units,
+  currency, first day, theme) apply once at joining, to rows still at Use device default.
+- **Nothing fetched from a home address** (WALLET-02): `plenty_sync::http::fetch_outside` is the one door for
+  passes, feeds, subscribed calendars and link checks; it refuses a home or private address by name, by number,
+  through a name that resolves to one, or at a redirect hop (`FetchError::Local`).
+- **Connect's pieces:** `SetupSteps` ("Step 1 of 4" with names), `HealthCard` (with the instant-sync light, still),
+  `StorageMeter` (a split bar with its legend); words in `plenty_ui::foundations`.
+
+### Look, accessibility and What's new
+
+- **Readable hints and bar words** (DES-05, DES-06): `PlentyTheme.quiet` is `Theme::hint()`, 4.5:1 on every surface
+  it sits on: `#9A9C9F` on True black (was `#87898C`, 3.7:1 on the field), `#A0A2A5` on Dark, `#5D687C` on Light,
+  7:1 in high contrast, measured for any other look (`theme::softest_readable`). A hint on a tinted warning card
+  takes the card's text colour. Words on an app-colour bar are plain white (`Theme::on_bar`); a bar white doesn't
+  reach 4.5:1 on is darkened (`theme::bar_for_white`; every family colour already passes and is kept). The top bar's
+  subtitle, plain line and find hint lost their see-through tints. Tests over every family colour in every theme.
+- **Use device default:** Theme offers it first and new installs start on it (a light phone now starts light; it
+  was True black always). Every Format row's default reads "Use device default (…)". Existing installs keep theirs.
+- **Accessibility and Simple mode** (C3, C9; `plenty_ui::accessibility`): Simple mode, off by default, makes things
+  bigger and calmer (text at least Large, touch 56, calm motion), says what moves to Settings (the app names its
+  extras) and can be locked behind the PIN. `PlentyTheme.simple` is set by `apply_theme`.
+- **What's new** (C11; `plenty_ui::whats_new`, `WhatsNewScreen`): after an update, before the first screen: up to
+  four changes on icon tiles, "You skipped 2 updates", Got it; nothing on a new install; the full list from About ›
+  What's new.
+
+### App lock and the data on the phone
+
+- **App lock's waits grow** (SEC-04): three wrong tries wait 30 seconds, then each wrong try after a wait waits 5
+  minutes, then 30 minutes, then only the phone's own unlock opens the app (`Outcome::PhoneUnlock`), or 30 minutes
+  again on a phone without a screen lock. The waits are kept with the lock (`Lock::level`, `password_wait_level`),
+  so closing the app doesn't reset them and a clock turned back never lengthens one (`lock::WAITS`, `wait_words`,
+  `Lock::needs_phone`).
+- **New PINs are six digits** (`lock::NEW_PIN`); a PIN of four or more set before keeps working.
+- **The phone's own unlock is preferred** where the phone has a screen lock ("Use your phone's unlock",
+  `BIOMETRIC_WEAK | DEVICE_CREDENTIAL`), wired by `Phone::kept`. App lock's ⓘ says it keeps a borrowed phone out and
+  isn't encryption.
+- **Lock the data on this phone** (C4, SEC-05; this round's part): `plenty_store::Store` seals every record's data
+  (AES-256-GCM, `plenty_crypto::atrest`, tied to `<collection>/<id>`) under the app's own data key
+  (`open_with_key`, `set_data_key`, `lock_data`, `unlock_data`, `data_locked`). Locking seals 400 records per
+  transaction, so a phone that stops part-way loses nothing and carries on next time; the write-ahead log is then
+  emptied and the file made again, with `secure_delete` on. The key (`plenty_shell::secret::data_key`) is 32 random
+  bytes wrapped by the Keystore key `plenty_data_lock`, never in a backup, export or Send my settings;
+  `secret::apply_data_lock` turns it on or off. The switch is `plenty_ui::data_lock` (on by default when joined).
+  A test reads the raw `store.db` and `store.db-wal` after locking 900 records and finds none of their words. Not
+  yet sealed: record names, dates and sync records (the whole database needs an encrypted SQLite), and files and
+  caches.
+- **Passwords that seal data are at least 8 characters** when chosen (`plenty_ui::protect::long_enough`,
+  `open_new_password`, the backup and sync-files passwords, `notelock::MIN_LENGTH`); older ones still open.
+
+### Calls, texts and the shell
+
+- **Texts' raw result codes:** `PlentySmsIn` puts Android's raw `code` on every sending answer and a picture
+  message's download, and the carrier's HTTP status (`http`) on MMS sent and downloaded. `ok` stays true only for
+  `RESULT_OK`: 0 is never sent (a phone with no SIM gives it for a text that never went). `telecom::Sent` gains
+  `http`; `telecom::MmsDownloaded` is new; `why_not_sent(code, http, picture)` and `failure_key` give the plain
+  reason (`plenty_core_text_error_*`, `plenty_core_mms_error_*`).
+- **Emergency numbers are never blocked** (TALK-08): `PlentyEmergency` counts 000, 112 and 106 always, then
+  Android's list for the SIM and country (`getEmergencyNumberList` from Android 10, `isEmergencyNumber` before).
+  Call screening lets an emergency number ring, and any call in the 24 hours after a call out to one; a rejected call
+  always goes in the call log (`ScreenAnswer::skip_log` is ignored). Rust: `telecom::emergency_numbers`,
+  `is_emergency`, `last_emergency_call`, `blocking_paused`, `in_emergency_list`. Android's own block list is applied
+  before any app and lifted only for the carrier's callback window (docs/SHELL.md).
+- **Comeback hooks after the first frame:** `lock::on_comeback` hooks run about a frame after the app comes back;
+  App lock's own hook still runs first and at once.
+- **Shortcuts into another app fall back to Android's chooser:** `apps::hand_to(phone, prefer, action, uri, mime,
+  title)` (`PlentyHandTo`, `apps::Handed`).
+- **plenty-cast** (new crate, not yet proven): casting on the home Wi-Fi without Google on FUTO's MIT
+  `fcast-sender-sdk` 0.3.0 (`Caster`, `find`, `connect`, `Remote`). `plenty_cast::PROVEN` is false: no app shows
+  casting until it's tried on a real Chromecast and an FCast receiver.
+- **Transcripts:** each `Segment` carries `confidence` (thousandths, whisper.cpp's mean token probability) with
+  `SHOW_FLOOR` 500, and `Whisper::language()` gives "English only" or "Many languages".
+- plenty-backup's old `KEEP = 8` is gone.
+
+### Checks and tools
+
+- **The walk tested offline:** `tools/test_screens_offline.py` (Check) drives `screens.py`'s `explore()` with a
+  made-up phone over looks saved from 0.34.9's emulators (`tools/test-screens/`): a page end with rows under a
+  sideways header, Your places, App lock up, the contrast check and the five-shard dealing. `screens.py`'s walk is in
+  `main()`. pyflakes 3.4.0 (pinned by hash) runs on `tools/*.py`.
+- **Contrast in Screens** (DES-05): every pictured page is measured per variant from the screen's own pixels and the
+  look's boxes: 4.5:1 for words, 3:1 for a small icon button; unusable controls and boxes with no one background (a
+  photo, a map, a blurred panel) aren't measured. A failure names the page, the words and both colours. Every app's
+  Screens gets it.
+- **The self-test in five shards** (was three), with the same planted problems, judge and 330-minute limit.
+- **The sample's speed check:** Screens times the sample's first frame and three tab switches (`timing`).
+- **No real towns in public text:** `tools/public_text.py` (Check) fails on a real town that isn't a capital; the
+  protocol vectors use Hobart. Check also says when the workspace's `Cargo.lock` is out of date.
+- The sample gains Sample checks rows for every piece above (and Settings › Core 0.35.0 pages).
+
+### What each app must do
+
+1. **Talk:** read `telecom::Sent::code` (and `http` for MMS) and `MmsDownloaded`; show `why_not_sent`'s words;
+   keep 0 as not sent. Stop setting `ScreenAnswer::skip_log`. Replace `sim_emergency()` with
+   `telecom::emergency_numbers` and `is_emergency`, and the app's own last-emergency-call time with
+   `telecom::last_emergency_call`; rules refuse an emergency number with `telecom::in_emergency_list`.
+2. **Every syncing app:** instant sync and the sync settings need no calls (`sync_job::ensure`); hand switch rows to
+   `toggled_shared` before the app's own. An app on its own `SyncSource` (not plenty-store) implements `count`,
+   `keep_back` and `write_back`.
+3. **Every syncing app:** show `brake::waiting(client)` and `Report.held` under Waiting for you and ask with
+   `plenty_ui::brake::question` and `open_confirm(danger = true)` (Go ahead: `brake::go_ahead`; Keep them:
+   `brake::keep_them`). Show `clash::all(client)` under Waiting for you (`clash::waiting_line`), open `ClashCompare`
+   with `clash::sides` and the app's field labels, then `clash::settle`.
+4. **Undo and history:** wrap bulk changes in `store.begin_batch(what, now)`/`end_batch()` and offer Undo with
+   `undo_batch`; add Change history (`history`, `bring_back`), Restore (`big_changes`, `put_back_to`) and Keep
+   changes for (`plenty_ui::history::keep_choices`); call `tidy_history` where the bin is emptied.
+5. **Privacy pages:** answer `privacy_pages::ids::*` in Settings' `own` pages from `plenty_sync::privacy` calls on
+   a background thread, and the actions in `privacy_pages::actions`. After the first hello following Join, call
+   `plenty_ui::household::at_join(&mut shared, &hello)` and save what it returns. Tests counting Privacy and
+   security's sections see one more card once joined.
+6. **Accessibility:** call `accessibility::set_simple_moves(&[…])` once with the app's less-used extras, hide them
+   while `PlentyTheme.simple` is on, and ask App lock's PIN when `accessibility::needs_pin` says so.
+7. **What's new:** carry a What's new JSON (`[{version,date,items:[{icon,title,line}]}]`), call
+   `whats_new::show(&notes, seen, current)` at start: `After` shows `WhatsNewScreen` before the first screen; save
+   `save` under `whats_new::SEEN_KEY` either way. About's What's new opens the full list.
+8. **App lock:** a `match` on `lock::Outcome` gains `Outcome::PhoneUnlock(words)`; words of the app's own saying
+   "4 digits" go.
+9. **Lock the data on this phone:** after opening the store and before reading, call
+   `plenty_shell::secret::apply_data_lock(phone, &store, data_lock::is_on(kept, joined))` off the screen's thread;
+   add `data_lock::row(…)` to Privacy and security with `data_lock::add_to_privacy`; ask
+   `data_lock::turn_off_question` before turning it off; keep the choice under `data_lock::KEY` (this phone's own).
+10. **Colours:** use `PlentyTheme.on-bar` (always white) at full strength for words on the bar and `Theme::hint()`
+    for an app's own hints; the contrast rule now fails words under 4.5:1 in every app's Screens. Tests that assume
+    True black on a fresh light phone change (Use device default).
+11. **Passwords and fetches:** `open_new_password` for any new password that seals data; any outside fetch the
+    person didn't type as a home address goes through `fetch_outside`. `Segment { .. }` literals gain `confidence`.
+12. **Shortcuts:** `apps::hand_to` with the Plenty package in `prefer`; hide a feature that needs one Plenty app
+    when it isn't there.
+13. **Plenty Connect app:** `SetupSteps` in set-up, `HealthCard` on Home, `StorageMeter` in Storage, the role picker
+    (`roles_page`) and a child's limits (`child_page`); it may act as the UnifiedPush distributor for every Plenty
+    app on the phone.
+14. Joining pins the certificate by itself, and comeback hooks move after the first frame: nothing to do.
+
 ## 0.34.9 (December 2026)
 
 App lock covers everything, locks on Android's Start, and is checked from a notification; one sync with deletes
