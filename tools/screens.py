@@ -2270,10 +2270,9 @@ def find_row(start, tries=20):
         row = next((n for name, n in tappables(root) if name.startswith(start) and not covered(root, n)), None)
         if row is not None:
             return row
-        before = signature(root)
-        scroll()
+        moved = scroll_moved(signature(root))
         after = dump()
-        if signature(after) == before:
+        if not moved:
             # the page's end: a last short scroll keeps the same words but can bring a cut-off last row wholly on
             # screen (wide large text's "Core 0.34.8 pieces", Screens 51886662565), so it gets one more look
             return next((n for name, n in tappables(after) if name.startswith(start) and not covered(after, n)), None)
@@ -2288,10 +2287,9 @@ def find_named(name, tries=20):
         row = next((n for label_, n in tappables(root) if label_ == name and not covered(root, n)), None)
         if row is not None:
             return row
-        before = signature(root)
-        scroll()
+        moved = scroll_moved(signature(root))
         after = dump()
-        if signature(after) == before:
+        if not moved:
             # the page's end, with one more look (find_row)
             return next((n for label_, n in tappables(after) if label_ == name and not covered(after, n)), None)
     return None
@@ -2401,9 +2399,7 @@ def joined_page():
         root = dump()
         if signs(root):
             return True
-        before = signature(root)
-        scroll()
-        if signature(dump()) == before:
+        if not scroll_moved(signature(root)):
             return signs(dump())
     return False
 
@@ -3256,6 +3252,19 @@ def walk_tabs(mode):
         tap(home)
 
 
+def scroll_moved(before):
+    """One scroll down from a look whose signature is `before`: True when the screen changed. A scroll that changes
+    nothing gets a short settle and one more try before the page counts as ended: sideways, one scroll sometimes left
+    the list where it was (Talk's Screens on 2d2202d read Settings as 5 rows of 20; Plenty Core 0.35.0's round 3 had
+    two of Settings' last rows "not found on Settings from its top to its end")."""
+    scroll()
+    if signature(dump()) != before:
+        return True
+    time.sleep(0.8)
+    scroll()
+    return signature(dump()) != before
+
+
 def settings_rows():
     """Every row and button on the Settings page now on screen, from its top to its end."""
     scroll_to_top()
@@ -3267,16 +3276,9 @@ def settings_rows():
         for name, _ in tappables(root):
             if name not in names:
                 names.append(name)
-        before = signature(root)
-        scroll()
-        if signature(dump()) == before:
-            # the end is two unchanged scrolls in a row, a short settle between: sideways, one scroll once left the
-            # list where it was, and Settings read as 5 rows of 20 (Talk's Screens on 2d2202d, shard 3/5, with 4
-            # pages "walked by no shard")
-            time.sleep(0.8)
-            scroll()
-            if signature(dump()) == before:
-                break
+        # the end is two unchanged scrolls in a row (scroll_moved)
+        if not scroll_moved(signature(root)):
+            break
     return [n for n in names if n not in ("Back", "Search settings") and n not in bar and not skipped(n)]
 
 
@@ -3344,14 +3346,10 @@ def walk_missed(mode, page, done, name):
                         break
                     back()
                 return None
-            before = signature(root)
-            scroll()
-            if signature(dump()) == before:
+            if not scroll_moved(signature(root)):
                 return why
             continue
-        before = signature(root)
-        scroll()
-        if signature(dump()) == before:
+        if not scroll_moved(signature(root)):
             return None if (page, name) in done else "not found on Settings from its top to its end"
     return "not reached in 40 swipes"
 
@@ -3710,9 +3708,7 @@ def also(mode, name):
         row = next((n for label_, n in tappables(root) if label_ == name and not covered(root, n)), None)
         if row is not None:
             break
-        before = signature(root)
-        scroll()
-        if signature(dump()) == before:
+        if not scroll_moved(signature(root)):
             break
     if row is None:
         problem(f"{mode}: Settings › {name} wasn't found")
