@@ -587,6 +587,12 @@ macro_rules! lock_glue {
                     });
                 });
             }
+            // every other comeback hook runs on the event loop after the first frame back (Plenty Core 0.35.0)
+            $crate::lock::set_poster(|job| {
+                let _ = slint::invoke_from_event_loop(move || {
+                    slint::Timer::single_shot($crate::lock::COMEBACK_AFTER, job);
+                });
+            });
         }
 
         thread_local! {

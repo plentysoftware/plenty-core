@@ -183,6 +183,10 @@ macro_rules! shared_rows_glue {
             said: fn(&$window, String),
         ) -> bool {
             use $crate::words::word;
+            // instant sync, Only on Wi-Fi and Only while charging (Plenty Core 0.35.0): the shell answers them
+            if $crate::sync_needs::toggled(key, on) {
+                return true;
+            }
             if key != $crate::shared_rows::BACKUP_PASSWORD {
                 return false;
             }

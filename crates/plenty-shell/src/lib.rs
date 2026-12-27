@@ -230,6 +230,10 @@ pub mod background;
 #[cfg(target_os = "android")]
 pub mod sync_job;
 
+/// Instant sync on Android: UnifiedPush's endpoint and pings (Plenty Core 0.35.0, C1).
+#[cfg(target_os = "android")]
+pub mod push;
+
 /// Secrets sealed by the Keystore (the backup password).
 #[cfg(target_os = "android")]
 pub mod secret;

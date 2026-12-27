@@ -1,6 +1,7 @@
 package org.plentysoftware.shell;
 
 import android.content.Context;
+import android.os.BatteryManager;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 
@@ -25,6 +26,16 @@ public final class PlentyNetwork {
             return 0;
         } catch (Throwable t) {
             return 0;
+        }
+    }
+
+    /** Whether the phone is charging now (Plenty Core 0.35.0: sync's Only while charging). */
+    public static boolean charging(Context c) {
+        try {
+            BatteryManager b = c.getSystemService(BatteryManager.class);
+            return b != null && b.isCharging();
+        } catch (Throwable t) {
+            return false;
         }
     }
 }

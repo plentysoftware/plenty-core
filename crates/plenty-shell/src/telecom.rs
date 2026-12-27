@@ -10,9 +10,9 @@
 //! | `role` | the roles request | `{"role": "dialer" or "sms", "held"}` | nothing |
 //! | `sms` | a text arriving | [`SmsIn`] | nothing (Rust keeps it in Android's store and shows it) |
 //! | `wap` | a picture message's notice | `{"pdu": base64, "sub"}` | nothing |
-//! | `sms_sent`, `mms_sent` | answers to sending | [`Sent`] | nothing |
+//! | `sms_sent`, `mms_sent` | answers to sending (Android's raw `code`; a picture message's `http` too) | [`Sent`] | nothing |
 //! | `sms_delivered` | a delivery report | [`Delivery`] (also reads as [`Sent`]) | nothing |
-//! | `mms_downloaded` | a picture message fetched | `{"id", "ok", "pdu", "sub"}` | nothing |
+//! | `mms_downloaded` | a picture message fetched | [`MmsDownloaded`] | nothing |
 //! | `respond` | a quick reply from a ringing call | `{"number", "text"}` | nothing |
 //! | `home` | the family's private contacts (`<package>.family`) | `{"method", "arg"}` | the Kotlin's answer |
 //!
@@ -186,21 +186,23 @@ impl CallAnswer {
     }
 }
 
-/// Rust's answer to `screen`.
+/// Rust's answer to `screen`. The shell never blocks or silences an emergency number, nor any call in the 24 hours
+/// after a call to one (Plenty Core 0.35.0, TALK-08), whatever this says; it isn't even asked then.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ScreenAnswer {
-    /// Reject it (still in the call log unless `skip_log`).
+    /// Reject it (always still in the call log, so a call back is never lost).
     pub block: bool,
     /// Let it through without ringing (Android 10 and later).
     pub silence: bool,
-    /// A blocked call is left out of the call log too (Plenty Core 0.34.5; Fossify's way).
+    /// Ignored since Plenty Core 0.35.0: a rejected call always goes in the call log (TALK-08). Kept only so an
+    /// app that still sets it builds; it's never sent to the shell.
     pub skip_log: bool,
 }
 
 impl ScreenAnswer {
     /// As the Java reads it.
     pub fn to_json(self) -> String {
-        json!({"block": self.block, "silence": self.silence, "skip_log": self.skip_log}).to_string()
+        json!({"block": self.block, "silence": self.silence}).to_string()
     }
 }
 
@@ -240,10 +242,85 @@ pub struct Sent {
     pub id: String,
     /// The last part of a long text.
     pub last: bool,
-    /// It went (or was delivered).
+    /// It went (or was delivered): only Android's `Activity.RESULT_OK` (-1). A phone with no SIM gives 0
+    /// (`RESULT_ERROR_NONE`) for a text that never went, so 0 is never taken as sent here; `code` says which.
     pub ok: bool,
-    /// Android's result code.
+    /// Android's raw result code (-1 OK; an `SmsManager.RESULT_ERROR_*` or, for a picture message,
+    /// `MMS_ERROR_*` otherwise).
     pub code: i64,
+    /// A picture message's HTTP status from the carrier (Plenty Core 0.35.0), 0 when Android gave none.
+    pub http: i64,
+}
+
+impl Sent {
+    /// Why a text didn't go, in plain words ([`why_not_sent`]); `None` when it went.
+    pub fn why_not(&self, picture: bool) -> Option<String> {
+        (!self.ok).then(|| why_not_sent(self.code, self.http, picture))
+    }
+}
+
+/// A picture message fetched (`mms_downloaded`, Plenty Core 0.35.0 adds `code` and `http`).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Default)]
+#[serde(default)]
+pub struct MmsDownloaded {
+    /// The app's id for the download.
+    pub id: String,
+    /// It came, with its pdu.
+    pub ok: bool,
+    /// The message, base64 ("" when it didn't come).
+    pub pdu: String,
+    /// The SIM's subscription, or -1.
+    pub sub: i64,
+    /// Android's raw result code (-1 OK, else an `SmsManager.MMS_ERROR_*`).
+    pub code: i64,
+    /// The carrier's HTTP status, 0 when Android gave none.
+    pub http: i64,
+}
+
+impl MmsDownloaded {
+    /// Why it didn't come, in plain words; `None` when it came.
+    pub fn why_not(&self) -> Option<String> {
+        (!self.ok).then(|| why_not_sent(self.code, self.http, true))
+    }
+}
+
+/// The words key for Android's result code of a text (`picture`: an MMS, whose codes are `SmsManager.MMS_ERROR_*`;
+/// otherwise `SmsManager.RESULT_ERROR_*`), for [`why_not_sent`].
+pub fn failure_key(code: i64, picture: bool) -> &'static str {
+    if picture {
+        match code {
+            2 | 7 => "plenty_core_mms_error_settings",
+            3 | 5 | 6 => "plenty_core_mms_error_connect",
+            4 => "plenty_core_mms_error_carrier",
+            8 | 11 => "plenty_core_mms_error_data",
+            9 | 10 => "plenty_core_text_error_sim",
+            12 => "plenty_core_mms_error_carrier_off",
+            13 => "plenty_core_mms_error_too_big",
+            _ => "plenty_core_text_error_unknown",
+        }
+    } else {
+        match code {
+            0 => "plenty_core_text_error_not_sent",
+            2 => "plenty_core_text_error_radio_off",
+            4 | 18 | 101 => "plenty_core_text_error_no_service",
+            5 | 6 | 27 | 29 => "plenty_core_text_error_too_many",
+            7 | 8 => "plenty_core_text_error_blocked",
+            9 | 10 | 11 | 31 => "plenty_core_text_error_sim",
+            12 => "plenty_core_text_error_short_code",
+            _ => "plenty_core_text_error_unknown",
+        }
+    }
+}
+
+/// Why a text or picture message didn't go or come, in plain words (Talk shows it under the text): from Android's
+/// raw result code, with the carrier's HTTP status for a picture message when it gave one.
+pub fn why_not_sent(code: i64, http: i64, picture: bool) -> String {
+    let words = plenty_ui::words::word(failure_key(code, picture)).to_string();
+    if picture && http >= 400 {
+        plenty_ui::words::fill("plenty_core_mms_error_http", &[&words, &http.to_string()])
+    } else {
+        words
+    }
 }
 
 /// A delivery report (`sms_delivered`, Plenty Core 0.34.5): the [`Sent`] fields, and the report's own status read
@@ -405,6 +482,7 @@ mod android {
     const TELECOM: &str = "org.plentysoftware.shell.PlentyTelecom";
     const IN_CALL: &str = "org.plentysoftware.shell.PlentyInCall";
     const SMS: &str = "org.plentysoftware.shell.PlentySms";
+    const EMERGENCY: &str = "org.plentysoftware.shell.PlentyEmergency";
 
     extern "Rust" {
         // Defined by the app, through `plenty_shell::app_hooks!`.
@@ -564,6 +642,42 @@ mod android {
         jcall::yes(phone, TELECOM, "isBlocked", true, &[Arg::S(number)])
     }
 
+    /// Every emergency number known on this phone (Plenty Core 0.35.0, TALK-08): 000, 112 and 106 always, then
+    /// what Android gives for the SIM and the country (`getEmergencyNumberList`, Android 10 and later, needing
+    /// `READ_PHONE_STATE`), digits only.
+    pub fn emergency_numbers(phone: &Phone) -> Vec<String> {
+        let t = jcall::text(phone, EMERGENCY, "numbers", true, &[]).unwrap_or_default();
+        let mut list: Vec<String> = serde_json::from_str(&t).unwrap_or_default();
+        for n in super::ALWAYS_EMERGENCY {
+            if !list.iter().any(|x| x == n) {
+                list.push((*n).to_string());
+            }
+        }
+        list
+    }
+
+    /// Whether `number` is an emergency number: one of the three always counted, or Android says so for this SIM
+    /// and country (`TelephonyManager.isEmergencyNumber`, or `PhoneNumberUtils` before Android 10).
+    pub fn is_emergency(phone: &Phone, number: &str) -> bool {
+        super::always_emergency(number)
+            || jcall::yes(phone, EMERGENCY, "isEmergency", true, &[Arg::S(number)])
+    }
+
+    /// When the last call to an emergency number was made from this phone (ms since 1970), kept by the shell as the
+    /// call goes out; `None` when never.
+    pub fn last_emergency_call(phone: &Phone) -> Option<i64> {
+        match jcall::call(phone, "lastCall", EMERGENCY, "lastCall", true, &[], "J") {
+            Ok(jcall::Ret::J(t)) if t > 0 => Some(t),
+            _ => None,
+        }
+    }
+
+    /// Whether blocking and silencing are paused now: a call to an emergency number in the last 24 hours. The
+    /// shell's call screening already lets every call ring then, whatever the app answers.
+    pub fn blocking_paused(phone: &Phone, now_ms: i64) -> bool {
+        super::paused_after_emergency(last_emergency_call(phone), now_ms)
+    }
+
     /// Every call now.
     pub fn calls(phone: &Phone) -> CallsNow {
         CallsNow::parse(&jcall::text(phone, IN_CALL, "calls", false, &[]).unwrap_or_default())
@@ -701,11 +815,48 @@ pub fn calls_json(calls: &[NewCall]) -> String {
 
 #[cfg(target_os = "android")]
 pub use android::{
-    act, add_call, add_calls, ask_role, block, blocked, call_log, call_screen_shown, calls,
-    carrier, delete_calls, fetch_voicemail, holds, is_blocked, keep_mms_notice, missed_seen, mute,
+    act, add_call, add_calls, ask_role, block, blocked, blocking_paused, call_log,
+    call_screen_shown, calls, carrier, delete_calls, emergency_numbers, fetch_voicemail, holds,
+    is_blocked, is_emergency, keep_mms_notice, last_emergency_call, missed_seen, mute,
     open_default_apps, place_call, role_available, roles_changed, route, sim_country, sims,
     voicemail_number,
 };
+
+/// The emergency numbers always counted, whatever Android says (Plenty Core 0.35.0, TALK-08; the Standard 5.0.1):
+/// Australia's 000 and 106 (the text relay), and 112.
+pub const ALWAYS_EMERGENCY: &[&str] = &["000", "112", "106"];
+
+/// How long blocking and silencing pause after a call to an emergency number (24 hours).
+pub const EMERGENCY_PAUSE_MS: i64 = 24 * 60 * 60 * 1000;
+
+/// A number's digits (and a leading +), as the shell compares them.
+pub fn number_digits(number: &str) -> String {
+    let mut out = String::new();
+    for ch in number.chars() {
+        if ch.is_ascii_digit() || (ch == '+' && out.is_empty()) {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+/// Whether `number` is one of [`ALWAYS_EMERGENCY`].
+pub fn always_emergency(number: &str) -> bool {
+    let d = number_digits(number);
+    ALWAYS_EMERGENCY.contains(&d.as_str())
+}
+
+/// Whether `number` is in `list` (from [`emergency_numbers`]) or always counted: for tests and for checking a
+/// rule (a block, prefix, country or silence rule refuses an emergency number and never matches one).
+pub fn in_emergency_list(number: &str, list: &[String]) -> bool {
+    let d = number_digits(number);
+    !d.is_empty() && (always_emergency(&d) || list.iter().any(|n| number_digits(n) == d))
+}
+
+/// Whether blocking and silencing are paused at `now_ms`, after a call to an emergency number at `last`.
+pub fn paused_after_emergency(last: Option<i64>, now_ms: i64) -> bool {
+    last.is_some_and(|t| t > 0 && now_ms >= t && now_ms - t < EMERGENCY_PAUSE_MS)
+}
 
 /// Whether Android lets the app show its call screen over the lock screen as a full-screen notice (Android 14 and
 /// later ask; before, always), and Android's page to turn it on, for a Settings row when it's off (Plenty Core
@@ -805,7 +956,7 @@ mod tests {
                 skip_log: true,
             }
             .to_json(),
-            r#"{"block":true,"silence":false,"skip_log":true}"#
+            r#"{"block":true,"silence":false}"#
         );
     }
 
@@ -870,5 +1021,69 @@ mod tests {
         );
         assert_eq!(home(r#"{"method":"read:/contacts","arg":null}"#).1, None);
         assert_eq!(Role::Sms.android(), "android.app.role.SMS");
+    }
+
+    #[test]
+    fn raw_codes_and_plain_reasons() {
+        // a phone with no SIM answers 0 for a text that never went: never sent
+        let none: Sent = parse(r#"{"id":"t1","last":true,"ok":false,"code":0}"#);
+        assert!(!none.ok);
+        assert_eq!(
+            failure_key(none.code, false),
+            "plenty_core_text_error_not_sent"
+        );
+        assert!(none.why_not(false).is_some_and(|w| !w.is_empty()));
+        let went: Sent = parse(r#"{"id":"t1","last":true,"ok":true,"code":-1}"#);
+        assert_eq!(went.why_not(false), None);
+        assert_eq!(failure_key(2, false), "plenty_core_text_error_radio_off");
+        // a picture message: MMS_ERROR_* and the carrier's HTTP status
+        let m: Sent = parse(r#"{"id":"m1","last":true,"ok":false,"code":4,"http":503}"#);
+        assert_eq!(m.http, 503);
+        assert_eq!(failure_key(m.code, true), "plenty_core_mms_error_carrier");
+        assert!(m.why_not(true).is_some_and(|w| w.contains("503")));
+        assert_eq!(failure_key(8, true), "plenty_core_mms_error_data");
+        assert_eq!(failure_key(99, true), "plenty_core_text_error_unknown");
+        let d: MmsDownloaded =
+            parse(r#"{"id":"d1","ok":false,"pdu":"","sub":1,"code":13,"http":0}"#);
+        assert_eq!(failure_key(d.code, true), "plenty_core_mms_error_too_big");
+        assert!(d.why_not().is_some_and(|w| !w.contains('%')));
+        let old: MmsDownloaded = parse(r#"{"id":"d1","ok":true,"pdu":"AA==","sub":1}"#);
+        assert_eq!((old.code, old.http, old.why_not()), (0, 0, None));
+        // every key has its words
+        for c in -1..40 {
+            assert!(plenty_ui::words::has(failure_key(c, false)), "{c}");
+            assert!(plenty_ui::words::has(failure_key(c, true)), "{c}");
+        }
+        assert!(plenty_ui::words::has("plenty_core_mms_error_http"));
+    }
+
+    #[test]
+    fn emergency_numbers_are_never_blocked_and_pause_blocking() {
+        for n in ["000", "112", "106", " 0 0 0", "(112)"] {
+            assert!(always_emergency(n), "{n}");
+        }
+        assert!(!always_emergency("0400 000 000"));
+        assert!(!always_emergency(""));
+        let sim = vec!["911".to_string(), "+999".to_string()];
+        assert!(in_emergency_list("911", &sim));
+        assert!(in_emergency_list("+999", &sim));
+        assert!(in_emergency_list("000", &[]));
+        assert!(!in_emergency_list("0491570110", &sim));
+        assert!(!in_emergency_list("", &sim));
+        let now = 1_000_000_000_000;
+        let hour = 60 * 60 * 1000;
+        assert!(paused_after_emergency(Some(now - hour), now));
+        assert!(!paused_after_emergency(Some(now - 24 * hour), now));
+        assert!(!paused_after_emergency(None, now));
+        assert!(!paused_after_emergency(Some(0), now));
+        // a time in the future (the clock moved back) doesn't pause for ever
+        assert!(!paused_after_emergency(Some(now + hour), now));
+        // the shell is never told to leave a call out of the log
+        let a = ScreenAnswer {
+            block: true,
+            silence: false,
+            skip_log: true,
+        };
+        assert!(!a.to_json().contains("skip_log"));
     }
 }
