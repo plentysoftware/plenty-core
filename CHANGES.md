@@ -41,6 +41,9 @@ everywhere; and a server's home and away addresses, either one enough.
   tapped (the sample's Switch to after a walk filled Recent). Chips scrolled out of sight aren't read
   (`plenty-clip`). Nothing for apps to change.
 - **The big bin check scrolls to Empty bin:** sideways, it sits below the screen under the bin's card.
+- **The sample's Switch to goes back where it was opened** (Pay's switcher, or Settings), by Back and by a pick: from
+  Pay, Back went to Settings, so the walk couldn't carry on Switch to's rows. The reminder-while-locked check waits up
+  to 12 seconds for App lock after the app's screen is made again (a slow emulator drew it after 2.5).
 - **One sync, deletes everywhere** (Declan, 26 Dec 2026; the Standard 5.0.0 §6.7 and §6.7b; the Carry list's row
   91): a delete always reaches the household, through the store (`delete`, to the bin, sent with the next round).
   The "Deletes reach Plenty Connect" switch is gone, and with it `removed_here::remove_here`: an app can no longer

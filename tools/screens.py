@@ -2533,8 +2533,14 @@ def notice_lock_check(mode):
         return
     if not in_front():
         from_launcher()
-        time.sleep(2.5)
+        # Back closed Android's screen, so the app's screen is made again and opens locked; that takes longer than
+        # 2.5 seconds on a slow emulator (Screens 52016784550: small phone and dark 4/6 looked before the PIN pad was
+        # drawn, and the picture straight after showed it), so up to 12 seconds for it
+        until = time.monotonic() + 12
         after = dump()
+        while not app_lock_up(after) and time.monotonic() < until:
+            time.sleep(1)
+            after = dump()
     since = shell("date '+%m-%d %H:%M:%S.000'").strip()
     if not unlock_2580(after):
         problem(f"{mode}: {NOTICE_LOCK_ROW}: back in the sample after Back, App lock's keys weren't there to unlock")

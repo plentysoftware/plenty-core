@@ -723,8 +723,9 @@ fn show_picker(w: &SampleWindow, query: &str) {
     w.set_mp_nothing(v.nothing);
 }
 
-/// The mode picker, with Calculator's groups: picking one says which, and it's recent next time.
-pub fn open_picker(w: &SampleWindow) {
+/// The mode picker, with Calculator's groups: picking one says which, and it's recent next time. Back and a pick go
+/// back to the screen it was opened `from` (Settings, 1, or Pay's switcher, 7).
+pub fn open_picker(w: &SampleWindow, from: i32) {
     show_picker(w, "");
     let weak = w.as_weak();
     w.on_mp_searched(move |q| {
@@ -736,10 +737,11 @@ pub fn open_picker(w: &SampleWindow) {
     w.on_mp_picked(move |id| {
         PICKER_RECENT.with(|r| plenty_ui::picker::used(&mut r.borrow_mut(), &id, 8));
         if let Some(w) = weak.upgrade() {
-            w.set_screen(1);
+            w.set_screen(w.get_mp_from());
             w.set_message(format!("Picked {id}").into());
         }
     });
+    w.set_mp_from(from);
     w.set_screen(6);
 }
 

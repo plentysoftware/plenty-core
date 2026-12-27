@@ -152,6 +152,12 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
     wire_busy(w);
     core034::wire(w);
     core0347::wire_sample_lock(w);
+    let weak = w.as_weak();
+    w.on_mp_open(move |from| {
+        if let Some(w) = weak.upgrade() {
+            system::open_picker(&w, from);
+        }
+    });
     w.on_send_another_way(system::send_another_way);
     w.on_crash_copied(system::crash_copy);
     system::crash_note(w);
@@ -448,7 +454,7 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                 Some(Row::Action {
                     id: "sample_picker",
                     ..
-                }) => system::open_picker(&w),
+                }) => system::open_picker(&w, 1),
                 Some(Row::Action {
                     id: "sample_tool", ..
                 }) => system::open_pay(&w),
