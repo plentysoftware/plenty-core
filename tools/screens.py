@@ -1317,6 +1317,8 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
     brought_up = set()
     # rows in sight at the page's end that nothing holds back (why_not_tapped), taken once past covered()
     forced = set()
+    # slow pulls from inside the list's lower part, at the page's end, for rows seen and not walked (see below)
+    pulled = [0]
     # rows the page's end left under the page's own header: the list pulled down a little for them, twice at most
     pulled = 0
     settle_list()
@@ -1343,6 +1345,13 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             see(mode, path, depth, [name for name, _ in tappables(root) if name not in bar and name not in tab_names])
         todo = [(name, n) for name, n in tappables(root)
                 if (page, name) not in done and name not in bar and (name in forced or not covered(root, n))]
+        # a row of this page walked already by another way (the same page opened from elsewhere: the sample's Switch
+        # to, walked from Mode picker, then opened by Pay's switcher in the same shard, Screens 52036210232) is left
+        # with that reason, as a page met again is, never "seen, never walked"
+        for name, _ in tappables(root):
+            line = f"{mode}: {' › '.join(path + [name])}"
+            if (page, name) in done and line in rows_seen and rows_seen[line] is None and line not in rows_walked:
+                rows_seen[line] = f"walked on {page} already, by another way"
         # a button that closes what the last tap opened goes last: Notes' Close find was tapped before the find
         # bar's Previous match and Next match, which went with it (Screens 50933567359)
         # and what the last taps brought up on this page comes first (a panel over part of the page, the tablet's
@@ -1412,6 +1421,21 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                     # rows seen on this page and still not walked: the page's last look kept beside the pictures, to
                     # read why (Weather's Open Alerts, four sideways runs)
                     here = f"{mode}: {' › '.join(path)} › "
+                    missing = {ln[len(here):] for ln, w in rows_seen.items()
+                               if w is None and ln.startswith(here) and " › " not in ln[len(here):]
+                               and ln not in rows_walked}
+                    # a row the sweep from the top couldn't bring back (sideways Weather's header reaches 61% down
+                    # the screen, so a swipe from the middle moves nothing: Open Alerts, Pick on a map, Rough
+                    # location and Through Do Not Disturb, Screens 52036210232, sideways 5/8): slow pulls from inside
+                    # the list's lower part, up to 12, then the page is walked again from there
+                    found = False
+                    while missing and pulled[0] < 12 and not found:
+                        pull_down_a_little()
+                        pulled[0] += 1
+                        found = bool({nm for nm, _ in tappables(dump())} & missing)
+                    if found:
+                        scrolls = deferred = tapped = 0
+                        continue
                     if any(w is None and ln.startswith(here) and " › " not in ln[len(here):] and ln not in rows_walked
                            for ln, w in rows_seen.items()):
                         name_ = re.sub(r"[^A-Za-z0-9]+", "-", f"{shot_no[0]:03d} end {page}").strip("-")

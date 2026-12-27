@@ -45,6 +45,11 @@ everywhere; and a server's home and away addresses, either one enough.
   Pay, Back went to Settings, so the walk couldn't carry on Switch to's rows. The reminder-while-locked check waits up
   to 12 seconds for App lock after the app's screen is made again (a slow emulator drew it after 2.5); every look
   before the PIN pad must show nothing the app draws, so a lock that lets the app show first fails by name.
+- **The walk's coverage matches its own dedupe:** a row of a page already walked by another way (the same page
+  opened from elsewhere in the same shard: Switch to from Mode picker, then from Pay's switcher) is left with that
+  reason, never "seen, never walked". At a page's end, rows seen and not walked get up to 12 slow pulls from inside
+  the list's lower part before the page is given up (sideways Weather's header reaches 61% down the screen, so the
+  sweep from the top left Open Alerts and three rows out of sight).
 - **One sync, deletes everywhere** (Declan, 26 Dec 2026; the Standard 5.0.0 §6.7 and §6.7b; the Carry list's row
   91): a delete always reaches the household, through the store (`delete`, to the bin, sent with the next round).
   The "Deletes reach Plenty Connect" switch is gone, and with it `removed_here::remove_here`: an app can no longer
