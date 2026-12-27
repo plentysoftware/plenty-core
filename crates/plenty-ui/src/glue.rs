@@ -105,13 +105,15 @@ macro_rules! slint_glue {
             )));
             g.set_corner(t.corner);
             g.set_space(t.space);
-            g.set_touch(t.touch);
+            // Simple mode (Plenty Core 0.35.0) makes the touch size and text bigger and the motion calmer
+            g.set_touch($crate::accessibility::touch(c, &t));
             g.set_bold(c.bold);
             // the app's Text size on the phone's (Plenty Core 0.34.1): PlentyWindow reads the phone's again
-            g.set_text_size(t.text_size);
+            g.set_text_size($crate::accessibility::text_size(c, &t));
             g.set_text_check(g.get_text_check().wrapping_add(1));
-            g.set_reduce_motion(c.reduce_motion);
+            g.set_reduce_motion($crate::accessibility::reduce_motion(c));
             g.set_no_swiping(c.no_swiping);
+            g.set_simple(c.simple_mode);
         }
 
         /// The header card's icon for a page (Plenty Core 0.11.0): `name` from `Nav::header_icon`; `app_logo` is the

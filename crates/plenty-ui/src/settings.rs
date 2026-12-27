@@ -552,7 +552,7 @@ pub fn has_home_widget(rows: &[Row]) -> bool {
 }
 
 /// Make it yours (the Standard 2.4.0 and the layout sheet): the preview; Widgets (the app's own rows and Widget style)
-/// when it has any; Theme (Light, Dark, True black; Follow phone only while it's the choice carried over); App colour,
+/// when it has any; Theme (Use device default, Light, Dark, True black); App colour,
 /// Accent and Same colours in every Plenty app; then Style, Corners and Spacing (kept: a rewrite loses nothing), and
 /// Names under the tabs in apps with a bottom bar.
 pub fn make_it_yours(c: &Choices, app: &App, bar: u32, accent: u32) -> Page {
@@ -593,7 +593,10 @@ pub fn make_it_yours_with(
             rows,
         });
     }
-    let mut themes = vec![
+    // Use device default first, and where every new install starts (Plenty Core 0.35.0; the Standard 5.0.1 §0c point
+    // 19): it follows the phone's light or dark, with True black on a dark phone
+    let themes = vec![
+        (Value::Int(0), w("plenty_core_use_device_default")),
         (Value::Int(1), w("plenty_theme_light")),
         (Value::Int(2), w("plenty_theme_dark")),
         (Value::Int(3), w("plenty_theme_black")),
@@ -603,10 +606,6 @@ pub fn make_it_yours_with(
         2 if c.true_black => 3,
         m => i64::from(m),
     };
-    if c.theme_mode == 0 {
-        // carried over from a Kotlin app: kept, and offered while it's the choice
-        themes.insert(0, (Value::Int(0), w("plenty_theme_follow")));
-    }
     let look = vec![
         Row::Choice {
             title: w("plenty_core_theme"),
@@ -797,6 +796,8 @@ pub fn accessibility(c: &Choices, switch_marks: bool) -> Page {
         sections: vec![
             section(Some("plenty_seeing"), seeing),
             section(Some("plenty_moving"), moving),
+            // Simple mode, inside Accessibility (Plenty Core 0.35.0, C3; Declan's feedback 6)
+            crate::accessibility::simple_section(c),
             section(
                 None,
                 vec![
@@ -898,7 +899,9 @@ const DAYS: [&str; 8] = [
 /// Format: measuring, money, dates and times, each starting from the region. `today`: (y, m, d) for the examples.
 pub fn format(r: &Region, choices: &region::Choices, today: (i32, u32, u32)) -> Page {
     let d = r.defaults();
-    let region_default = |shown: &str| fill("plenty_region_default_value", &[shown]);
+    // every Format row starts at Use device default (Plenty Core 0.35.0; the Standard 5.0.1 §0c point 19): the phone's
+    // region, or the household's default set at server set-up for people who joined after it (crate::household)
+    let region_default = |shown: &str| fill("plenty_core_use_device_default_value", &[shown]);
     let units = vec![
         (
             Value::Text(String::new()),

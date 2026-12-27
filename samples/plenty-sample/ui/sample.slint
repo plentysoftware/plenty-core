@@ -2,6 +2,9 @@
 // and a message. Made only of plenty-ui pieces.
 import { PlentyTheme, PlentyBusy, PlentyAskHost, PlentyQrHost, PlentyChooseHost, PlentyChooseKind, PlentyChooseRow, LoadingBar, Spinner, Icon, Field, PullToRefresh, Wheel, PlentyScroll, DragArea, ServerForm, Tile, TileGrid, CardList, ListRow, BarKind, TopAction, Menu, MenuPlace, PlentyMenuHost, PlentyBackdrop, PlentyWindow, MiniPlayer, SeekBar, PlayerControls, Pill, SliderRow, ArrangeRow, TilePalette, ActionAndMessage, ColourPicker, FirstOpen, Point, RecycleBin, BinItem, JoinScreen, QrCode, SendOnceDialog, ShareSheet, SharePlace, SharePerson, PlentyMenu, MenuItem, ModePicker, PickerChip, PickerTile, PickerLine, AnswersCard, AnswerRowData, Stepper, SettingsList, SettingsSectionData, TopBar, BottomBar, Tab, Card, Row, SwitchRow, Button, MainAction, Chip, TextBox, Dialog, Choice, Message, EmptyScreen, SectionTitle, SettingsPage, IconButton, PinnedItems, PinnedItem, GroupLabel, WarningCard, Segmented, DayCircles, DayData, PlentySlider, NumberKeypad, TimePicker, DatePicker, ArrangeGrid, GridCard, ChoiceCard, ChoiceScreen, FormScreen, SelectBar, BarAction, ListPicker, ChooserScreen, ListPickItem, ListPickAction, LineBarChart, ChartBar, ChartMark, RangeBar, Meter, ColumnBars, ZoomPicture, Timeline, MapPicker, MapTile, ReceiptGrid, ReceiptTileData, ReceiptViewer, ScanScreen, StepScreen, RadioCard, TickList, TickRowData, WriteYourOwn, PeriodSwitcher, DonutChart, DonutSlice, BarRows, BarRowData, ProgressBar, SwatchPicker, FormatRow, MarkdownView, MdBlock, FindBar, GroupedMenu, GroupedItem, MarkdownEditor, Waveform, PlayerCard, RoundButton, LineChart, QuickPanel, QuickRowData, ActionCard, PlentyJoin, JoinStart, ChoiceDialog, ListDetail, ListPane, DetailPane, HelpScreen, HelpItem, FeedbackScreen, IconTile, HistoryItem, HistoryDay, HistoryList, TimelineItem, TimelineList, Sheet, ProgressCard, PlentyLockHost } from "@plenty/plenty.slint";
 import { ScrollView } from "std-widgets.slint";
+// Plenty Core 0.35.0's foundations: What's new, the set-up steps, the health card and the storage meter
+import { WhatsNewRow, WhatsNewScreen, SetupSteps, HealthCard, MeterPart, StorageMeter } from "@plenty/plenty.slint";
+export { WhatsNewRow, MeterPart }
 // Plenty Calendar's pieces (branch calendar-core), compiled here so a mistake in them shows in Check
 import { MonthGrid, TimeGrid, YearGrid, EventCard, ActionBar, CalDay, CalChip, CalHead, CalBlock, CalAllDay, CalMonth, CalEvent } from "@plenty/calendar.slint";
 // Plenty Talk's people and call pieces (branch talk-core), compiled here for the same reason
@@ -16,7 +19,7 @@ export component SampleWindow inherits PlentyWindow {
     page: "" + root.screen + "/" + root.settings-title;
     // Back: a dialog first, then the page (Settings goes back a page at a time)
     // Join Plenty Connect (Plenty Core 0.33.0) is over everything while it's open
-    depth: (PlentyJoin.open ? 1 : 0) + (root.menu-open ? 1 : 0) + (root.c4-menu != 0 ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 25 || root.screen == 26 || root.screen == 27 || root.screen == 28 || root.screen == 29 || root.screen == 30 || root.screen == 31 || root.screen == 32 || root.screen == 33 || root.screen == 34 || (root.screen >= 35 && root.screen <= 49) ? 1 : 0) + (root.screen == 34 ? 1 : 0) + (root.screen == 28 && root.cm-panel ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 3 && root.bin-selecting ? 1 : 0) + (root.screen == 46 && root.pc-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0) + (root.screen == 49 ? 1 : 0) + (root.screen == 48 && root.lk-sheet ? 1 : 0);
+    depth: (PlentyJoin.open ? 1 : 0) + (root.menu-open ? 1 : 0) + (root.c4-menu != 0 ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 25 || root.screen == 26 || root.screen == 27 || root.screen == 28 || root.screen == 29 || root.screen == 30 || root.screen == 31 || root.screen == 32 || root.screen == 33 || root.screen == 34 || (root.screen >= 35 && root.screen <= 49) ? 1 : 0) + (root.screen == 34 ? 1 : 0) + (root.screen == 28 && root.cm-panel ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 3 && root.bin-selecting ? 1 : 0) + (root.screen == 46 && root.pc-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0) + (root.screen == 49 ? 1 : 0) + (root.screen == 48 && root.lk-sheet ? 1 : 0) + (root.screen >= 60 && root.screen <= 63 ? 1 : 0) + (root.screen >= 61 && root.screen <= 63 ? 1 : 0) + (root.screen == 62 ? 1 : 0);
     go-back => {
         if (PlentyJoin.open) { PlentyJoin.tapped("back"); }
         else if (root.menu-open) { root.menu-open = false; }
@@ -45,6 +48,10 @@ export component SampleWindow inherits PlentyWindow {
         else if (root.screen == 46 && root.pc-selecting) { root.pc-selecting = false; }
         else if (root.screen == 46) { root.screen = 1; root.take-back-focus(); }
         else if (root.screen == 49) { root.screen = 48; root.take-back-focus(); }
+        // Core 0.35.0's pieces: the skipped updates go back to What's new, What's new and the full list to the pieces
+        else if (root.screen == 62) { root.screen = 61; root.take-back-focus(); }
+        else if (root.screen == 61 || root.screen == 63) { root.screen = 60; root.take-back-focus(); }
+        else if (root.screen == 60) { root.screen = 1; root.take-back-focus(); }
         else if (root.screen == 48 && root.lk-sheet) { root.lk-sheet = false; }
         else if (root.screen == 48) { root.screen = 1; root.take-back-focus(); }
         else if (root.screen >= 36 && root.screen <= 47) { root.screen = 35; root.take-back-focus(); }
@@ -653,6 +660,24 @@ export component SampleWindow inherits PlentyWindow {
     in property <image> c3-barcode;
     in-out property <bool> c3-has-barcode;
     in-out property <[HelpItem]> c3-help;
+    // Core 0.35.0's pieces (screens 60 to 63), all made in Rust from Core's words (core0350_pages.rs)
+    in-out property <[WhatsNewRow]> c35-new;
+    in-out property <[WhatsNewRow]> c35-skipped;
+    in-out property <[WhatsNewRow]> c35-every;
+    in-out property <string> c35-title;
+    in-out property <string> c35-every-title;
+    in-out property <string> c35-version;
+    in-out property <string> c35-skipped-title;
+    in-out property <string> c35-skipped-line;
+    in-out property <int> c35-step: 1;
+    in-out property <[string]> c35-step-names;
+    in-out property <string> c35-step-words;
+    in-out property <string> c35-step-spoken;
+    in-out property <string> c35-health;
+    in-out property <[string]> c35-health-lines;
+    in-out property <string> c35-live;
+    in-out property <string> c35-meter-summary;
+    in-out property <[MeterPart]> c35-meter;
     in-out property <string> c3-details;
     in-out property <bool> c3-open;
     in-out property <int> c3-chosen;
@@ -1138,6 +1163,72 @@ export component SampleWindow inherits PlentyWindow {
     in-out property <string> lk-number;
     in-out property <bool> lk-sheet;
     in-out property <float> lk-done: 0.4;
+    if root.screen == 60: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar { title: "Core 0.35.0 pieces"; back: true; go-back => { root.screen = 1; root.take-back-focus(); } }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    padding: 16px;
+                    spacing: 12px;
+                    Button { label: "What's new after an update"; clicked => { root.screen = 61; root.take-back-focus(); } }
+                    Button { label: "What's new in full"; tonal: true; clicked => { root.screen = 63; root.take-back-focus(); } }
+                    Card {
+                        VerticalLayout {
+                            padding: 16px;
+                            SetupSteps {
+                                step: root.c35-step;
+                                names: root.c35-step-names;
+                                step-words: root.c35-step-words;
+                                spoken: root.c35-step-spoken;
+                            }
+                        }
+                    }
+                    HealthCard {
+                        headline: root.c35-health;
+                        ok: true;
+                        lines: root.c35-health-lines;
+                        live: true;
+                        live-words: root.c35-live;
+                    }
+                    Card {
+                        VerticalLayout {
+                            padding: 16px;
+                            StorageMeter {
+                                summary: root.c35-meter-summary;
+                                parts: root.c35-meter;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if root.screen == 61: WhatsNewScreen {
+        title: root.c35-title;
+        version-line: root.c35-version;
+        rows: root.c35-new;
+        every: false;
+        skipped-title: root.c35-skipped-title;
+        skipped-line: root.c35-skipped-line;
+        done => { root.screen = 60; root.take-back-focus(); }
+        open-skipped => { root.screen = 62; root.take-back-focus(); }
+        go-back => { root.screen = 60; root.take-back-focus(); }
+    }
+    if root.screen == 62: WhatsNewScreen {
+        title: root.c35-skipped-title;
+        rows: root.c35-skipped;
+        every: true;
+        go-back => { root.screen = 61; root.take-back-focus(); }
+    }
+    if root.screen == 63: WhatsNewScreen {
+        title: root.c35-every-title;
+        rows: root.c35-every;
+        every: true;
+        go-back => { root.screen = 60; root.take-back-focus(); }
+    }
     if root.screen == 48: Rectangle {
         background: PlentyTheme.page;
         VerticalLayout {
