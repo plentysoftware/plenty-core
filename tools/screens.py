@@ -799,6 +799,10 @@ CONTRAST_ICON = 3.0
 # measured ratios a little under the line still pass: a glyph's core is a pixel or two wide, and the emulator's
 # rendering moves it a little either way
 CONTRAST_SLACK = 0.15
+# a box whose words come out under this against what's behind them shows nothing there to read (cut off by its list,
+# scrolled away, under the keyboard or hidden): it's left, not failed (Plenty Core 0.35.0 round 1, Notes pieces' Find
+# in note: a line under the keyboard measured 1.1:1). A real hint that's too faint (3.7:1) still fails
+CONTRAST_UNSEEN = 1.5
 contrast_seen = set()
 contrast_said = set()
 
@@ -841,12 +845,24 @@ def contrast_problems(root, pixels):
     found = []
     # only what the app draws: Android's own title bar, hidden behind the app with the app's name, isn't on show
     parent = {child: up for up in root.iter() for child in up}
+    drawn, hosts = [], []
     for n in nodes(root):
         up = parent.get(n)
         while up is not None and (up.get("class") or "") != "android.view.View":
             up = parent.get(up)
-        if up is None:
-            continue
+        if up is not None:
+            drawn.append(n)
+            hosts.append(up)
+    # only what's on top: a menu, dialog or sheet is drawn over a backdrop that dims the page, a view as big as the
+    # app's window with no words of its own, and what came before it in the look is under it (Plenty Core 0.35.0 round
+    # 1: the page's title under Backups' Keep list measured 2.2:1, Notes' rows under its More menu 1.3:1)
+    whole = bounds(hosts[0]) if hosts else None
+    backdrops = [i for i, n in enumerate(drawn)
+                 if i > 0 and (n.get("class") or "") == "android.view.View" and bounds(n) == whole
+                 and not any(label(m) for m in n.iter("node"))]
+    if backdrops:
+        drawn = drawn[backdrops[-1] + 1:]
+    for n in drawn:
         name = label(n)
         b = bounds(n)
         if not name or not b or n.get("enabled") == "false":
@@ -876,7 +892,7 @@ def contrast_problems(root, pixels):
             if have >= need:
                 best = (r, c)
                 break
-        if best is None:
+        if best is None or best[0] < CONTRAST_UNSEEN:
             continue
         # an icon: a small, square button (Back, ⋮, a place dot); Slint gives every word as the node's description,
         # so its words are its name, not drawn words
@@ -905,7 +921,7 @@ def contrast_check(name):
         said = (current[0], line.split("' is ")[0])
         if said not in contrast_said:
             contrast_said.add(said)
-            problem(f"{current[0]}: {name}: {line}")
+            problem(f"{name}: {line}")
 
 
 def problem_picture():
