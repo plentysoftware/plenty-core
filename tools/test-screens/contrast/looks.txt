@@ -47,3 +47,7 @@ selftest-n4-173 | Settings › Core 0.34.0 pieces › Zoom picture. A tall pictu
 selftest-n5-070 | Settings › Notifications › Reminder, 30 min before. For things with a time set | -
 selftest-n5-142 | Settings › Music pieces | -
 selftest-n5-164 | Settings › Send once: a long recipe | -
+# round 2 (Screens 52154434956): the mini player's Next scrolled partly under the top bar, and small white words on a
+# card on True black whose round corners outnumbered them
+r2-music-next-under-bar | Settings › Music pieces | -
+r2-mode-picker-card | Settings › Mode picker | -

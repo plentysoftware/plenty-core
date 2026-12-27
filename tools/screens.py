@@ -216,10 +216,23 @@ ACTS = ("input ", "am ", "monkey ", "settings put", "wm ", "cmd ")
 
 
 def sh(*args, timeout=60):
-    try:
-        return subprocess.run(args, capture_output=True, text=True, timeout=timeout).stdout
-    except subprocess.TimeoutExpired:
-        return ""
+    """A command's output. adb's own failures ("error: closed", "error: device offline", "adb: …": nothing reached the
+    phone) are tried again, up to four times, a moment apart, and said in the log as ADB lines: in Plenty Core 0.35.0's
+    round 2 three adb calls came back empty within 7 ms, so the app was taken to have gone away ("another app was in
+    front", the WHY lines empty) while it was still there. A command that ran on the phone and failed (a grep that
+    matched nothing) isn't tried again."""
+    for attempt in range(4):
+        try:
+            r = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return ""
+        err = (r.stderr or "").strip()
+        if (r.returncode == 0 or r.stdout or args[:1] != (ADB,)
+                or not (err.startswith("error:") or err.startswith("adb:"))):
+            return r.stdout
+        print(f"ADB: {err[:200]} (try {attempt + 1} of 4: {' '.join(str(a) for a in args[1:])[:80]})", flush=True)
+        time.sleep(1 + attempt)
+    return r.stdout
 
 
 def shell(cmd, timeout=60):
@@ -921,7 +934,11 @@ def words_colour(grid, bg, need, around=None):
         return None
     # the words: of the groups drawn like words and not much smaller than the largest, the clearest (the soft edge
     # round a switch's track is a thin group too, and fainter than the words beside it)
-    biggest = max(n for n, _, _, _ in glyphs)
+    # Groups too faint to be seen (under CONTRAST_UNSEEN, never measured) don't set the size: a card's round corners,
+    # the black page beyond them, outnumbered small white words on the card, which then fell under a quarter of them,
+    # and the words' soft grey edge was taken for them (round 2: Mode picker's 'Tip and split' read 4.1:1)
+    biggest = (max((t[0] for t in glyphs if t[1] >= CONTRAST_UNSEEN), default=0)
+               or max(n for n, _, _, _ in glyphs))
     _, _, colour, members = max((t for t in glyphs if t[0] >= 0.25 * biggest), key=lambda t: t[1])
     return colour, members
 
@@ -967,6 +984,15 @@ def contrast_problems(root, pixels, hidden=()):
                         if bounds(m) and bounds(m) != bounds(n) and (label(m) or m.get("clickable") == "true")
                         and m not in set(n.iter("node")) and n not in set(m.iter("node"))]
 
+    # the page's own top bar is drawn over the list that scrolls under it, though it comes first in the look: a box
+    # after the bar's title, reaching from inside the title's band to below it, is partly under the bar (round 2: the
+    # mini player's Next, scrolled under Music pieces' bar, measured the bar's own #0B4F6C). A button wholly in the
+    # band (the bar's own actions) is still measured.
+    page_name = title(root)
+    heading = next((m for m in drawn if page_name and label(m) == page_name and bounds(m)), None)
+    after_heading = set(drawn[drawn.index(heading) + 1:]) if heading is not None else set()
+    band = bounds(heading) if heading is not None else None
+
     def px(x, y):
         i = head + (y * w + x) * 4
         return data[i], data[i + 1], data[i + 2]
@@ -975,6 +1001,8 @@ def contrast_problems(root, pixels, hidden=()):
         name = label(n)
         b = bounds(n)
         if not name or not b or n.get("enabled") == "false":
+            continue
+        if band and n in after_heading and b[1] < band[3] < b[3] and overlaps(b, band):
             continue
         if (n.get("class") or "") in ("android.widget.SeekBar", "android.widget.ImageView"):
             continue
