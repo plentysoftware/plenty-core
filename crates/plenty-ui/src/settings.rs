@@ -2618,7 +2618,16 @@ pub fn connect(c: &Connect) -> Page {
                         15
                     }),
                 ),
-            ],
+            ]
+            .into_iter()
+            // instant sync, Only on Wi-Fi and Only while charging (Plenty Core 0.35.0, C1 and C13), when the
+            // shell has said what they are
+            .chain(
+                crate::sync_needs::get()
+                    .iter()
+                    .flat_map(crate::sync_needs::rows),
+            )
+            .collect(),
         });
         let enc = w(match c.encrypted {
             Encrypted::Rejoin => "plenty_connect_encrypted_rejoin",

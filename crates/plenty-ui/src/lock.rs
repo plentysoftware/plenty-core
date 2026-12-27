@@ -257,14 +257,16 @@ pub fn on_return(hook: impl Fn(i64) + Send + Sync + 'static) {
 static ON_COMEBACK: std::sync::Mutex<Vec<ReturnHook>> = std::sync::Mutex::new(Vec::new());
 
 /// Adds something to run each time the app comes back from the background, after App lock's own (the Plenty Connect
-/// page checking again whether a permission it names is still missing). Each one added runs; add it once.
+/// page checking again whether a permission it names is still missing). Each one added runs; add it once. Since
+/// Plenty Core 0.35.0 it runs on the screen's event loop after the first frame back, never before it.
 pub fn on_comeback(hook: impl Fn(i64) + Send + Sync + 'static) {
     let mut all = ON_COMEBACK.lock().unwrap_or_else(|e| e.into_inner());
     all.push(Box::new(hook));
 }
 
 /// The app came back from the background, which it left at `left` (ms since 1970): the shell's `PlentyAway` calls
-/// this on Android's Start, before the screen is drawn again, so the lock is up before anything under it shows.
+/// this on Android's Start, before the screen is drawn again, so the lock is up before anything under it shows. The
+/// lock's hook runs at once; every [`on_comeback`] hook runs after the first frame back (Plenty Core 0.35.0).
 pub fn came_back_now(left: i64) {
     {
         let kept = ON_RETURN.lock().unwrap_or_else(|e| e.into_inner());
@@ -272,6 +274,32 @@ pub fn came_back_now(left: i64) {
             hook(left);
         }
     }
+    // everything else waits for the screen (Plenty Core 0.35.0): posted to the event loop, one frame on, so the
+    // first frame back is drawn first and nothing slow holds it; App lock's own hook above stays first and at once.
+    // With nothing to post through (no lock_glue!, the computer, a test) they run here
+    let poster = *POSTER.lock().unwrap_or_else(|e| e.into_inner());
+    match poster {
+        Some(post) => post(Box::new(move || run_comeback(left))),
+        None => run_comeback(left),
+    }
+}
+
+/// How a job is posted to the screen's event loop, [`COMEBACK_AFTER`] on (`lock_glue!` sets it: Slint's
+/// `invoke_from_event_loop` and a one-shot timer).
+pub type Poster = fn(Box<dyn FnOnce() + Send>);
+
+static POSTER: std::sync::Mutex<Option<Poster>> = std::sync::Mutex::new(None);
+
+/// Sets how the comeback hooks are posted to the event loop (`lock_glue!`'s `wire_lock`).
+pub fn set_poster(post: Poster) {
+    *POSTER.lock().unwrap_or_else(|e| e.into_inner()) = Some(post);
+}
+
+/// How long the other comeback hooks wait on the event loop: about one frame, so the first frame back comes first.
+pub const COMEBACK_AFTER: std::time::Duration = std::time::Duration::from_millis(16);
+
+/// Runs every [`on_comeback`] hook.
+fn run_comeback(left: i64) {
     let all = ON_COMEBACK.lock().unwrap_or_else(|e| e.into_inner());
     for hook in all.iter() {
         hook(left);
@@ -507,6 +535,24 @@ mod tests {
         came_back_now(42_000);
         assert_eq!(heard.load(Ordering::SeqCst), 42_000);
         assert_eq!(also.load(Ordering::SeqCst), 42_001);
+        // with an event loop, the others wait for it; the lock's runs at once
+        static POSTED: std::sync::Mutex<Vec<Box<dyn FnOnce() + Send>>> =
+            std::sync::Mutex::new(Vec::new());
+        set_poster(|job| POSTED.lock().unwrap().push(job));
+        came_back_now(50_000);
+        assert_eq!(heard.load(Ordering::SeqCst), 50_000);
+        assert_eq!(
+            also.load(Ordering::SeqCst),
+            42_001,
+            "not before the event loop runs it"
+        );
+        let jobs: Vec<_> = POSTED.lock().unwrap().drain(..).collect();
+        assert_eq!(jobs.len(), 1);
+        for j in jobs {
+            j();
+        }
+        assert_eq!(also.load(Ordering::SeqCst), 50_001);
+        *POSTER.lock().unwrap() = None;
     }
 
     #[test]

@@ -71,6 +71,7 @@ pub mod share;
 pub mod share_menu;
 pub mod shared;
 pub mod shared_rows;
+pub mod sync_needs;
 pub mod sync_status;
 pub mod tabs;
 pub mod tags;

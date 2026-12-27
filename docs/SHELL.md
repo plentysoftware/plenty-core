@@ -824,3 +824,13 @@ From `20261224 Fossify reference for Talk 1.0.0` (Fossify's Phone and Messages a
 
 **Android's own block list (`BlockedNumberContract`).** A number on Android's block list is blocked by Android itself, before any app is asked. After an emergency call Android lifts its own list for a while by itself (the carrier's emergency callback window, set by the carrier and often 2 hours, sometimes shorter), then blocks again. An app can't change that window, and can't lift Android's list for 24 hours without removing the numbers. So Core's 24-hour pause covers the app's own rules (blocked, hidden, unknown, scam, prefix and country, silence), which the screening service skips for 24 hours; a number the person also put on Android's own list rings only within the carrier's window. Talk says so on its Blocked page.
 
+## Plenty Core 0.35.0: instant sync, sync settings, comebacks and hand-offs
+
+| Call | What it reaches | Why it isn't plain Rust |
+|---|---|---|
+| `push::start` (from `sync_job::ensure`), `push::distributors` | `PlentyPush.register` and `unregister`: UnifiedPush's connector side spoken directly (`org.unifiedpush.android.distributor.REGISTER` to the push app, with the app's instance token, its package and the `pi` PendingIntent; `queryBroadcastReceivers` for the push apps, in the manifest's `<queries>`) | The phone's push app |
+| `Java_org_plentysoftware_shell_PlentyPush_event` | `PlentyPush`, the exported receiver for `NEW_ENDPOINT`, `MESSAGE` (acknowledged with `MESSAGE_ACK`), `UNREGISTERED` and `REGISTRATION_FAILED`, on one worker thread. Rust drops anything without the app's own token; a ping starts `plenty_sync::push::JOB`, a one-off WorkManager round under the person's sync settings, and the endpoint goes to Plenty Connect (`PUT /api/v1/push`) | A broadcast receiver |
+| `sync_job::ensure`, `sync_job::run_now` | The repeat's constraints follow Only on Wi-Fi and Only while charging (`plenty_sync::schedule::SyncNeeds`, both off by default); a round other than Sync now or Resync waits for them as a one-off job; `PlentyNetwork.charging` | WorkManager, `BatteryManager` |
+| `lock::on_comeback` hooks | Posted to the event loop by `lock_glue!` (`lock::set_poster`, a one-shot timer of about a frame), so the first frame back is drawn first; App lock's own hook still runs at once on Android's Start | Slint's event loop |
+| `apps::hand_to` | `PlentyHandTo.open`: the preferred Plenty app (and its debug build) when it's on the phone and answers, else Android's chooser (`Intent.createChooser`) | Android's activities |
+
