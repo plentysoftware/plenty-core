@@ -2110,6 +2110,8 @@ LOCKED_NOTICE = "Sample reminder: water the fern"
 # App lock's titles (Core's "Enter PIN"; the sample's own pad said "Enter your PIN" before Plenty Core 0.34.9)
 LOCK_TITLES = ("Enter PIN", "Enter your PIN")
 LOCK_KEYS = ("1", "2", "3", "4", "5", "6", "7", "8", "9", "Delete", "0", "OK")
+# what only App lock's set-up has (Cancel, and the chips to choose how it opens), never the lock over the app
+LOCK_SET_UP = {"Cancel", "Pattern", "Fingerprint"}
 NOTICE_CHOICES = ("Keep screenshots blocked", "Allow screenshot once", "Turn screenshots on")
 look_checked = [False]
 
@@ -2295,8 +2297,13 @@ def drawn_words(root):
 
 
 def app_lock_up(root):
-    """App lock's PIN pad is on screen: its title and every key."""
+    """App lock's PIN pad is on screen: its title and every key. Never App lock's set-up (turning it on or off: its
+    Pattern, PIN and Fingerprint chips and Cancel, with the same title and keys): Back cancels that, as on any page.
+    Taken for the lock over the app, the walk typed 2580 into it and left the app, and the rows after App lock were
+    "seen, never walked" (Talk 0.25.0's Screens and Household, 27 Dec 2026)."""
     keys = {name for name, _ in tappables(root)}
+    if keys & LOCK_SET_UP:
+        return False
     return all(k in keys for k in LOCK_KEYS) and any(label(n) in LOCK_TITLES for n in nodes(root))
 
 

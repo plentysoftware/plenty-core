@@ -30,6 +30,10 @@ everywhere; and a server's home and away addresses, either one enough.
   accepted with the old "Enter your PIN"). Only what the app draws is looked at (Android's own title bar, hidden
   behind the app with its name, isn't the page under the lock), and the walk opens App lock with 2580 where it would
   press Back, since Back never passes it.
+- **Tools: the walk tells App lock's set-up from the lock** (Talk 0.25.0's Screens, 27 Dec 2026): the set-up page
+  (turning App lock on or off) has the lock's title and keys, so the walk took it for the lock over the app, typed
+  2580 and left the app, and the rows after App lock were "seen, never walked". `app_lock_up` now passes any page
+  with Cancel or the Pattern or Fingerprint chips, and Back cancels it as on any page. Tools only; no app changes.
 - **Screens' shards stay short:** the sample's own checks (the look and App lock, the bulk delete, Lock again after
   with the reminder, the big bin) each run in a shard of their own from the last back, counted in the dealing (all in
   the last shard ran it 110 to 119 minutes of 120). A shard past `PLENTY_SCREENS_BUDGET_MIN` (set by
