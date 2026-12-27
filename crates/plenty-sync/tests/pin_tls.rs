@@ -22,6 +22,8 @@ const CERT: &[u8] = include_bytes!("fixtures/made-up-home-cert.der");
 const KEY: &[u8] = include_bytes!("fixtures/made-up-home-key.der");
 
 /// A home server on this computer that answers `ok` to every request, over TLS with the made-up certificate.
+// ring's provider without post-quantum key exchange, as plenty-sync's agents take it
+#[allow(deprecated)]
 fn home_server() -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
