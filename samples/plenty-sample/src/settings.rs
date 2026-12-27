@@ -473,6 +473,31 @@ impl State {
                             danger: false,
                             icon: None,
                         },
+                        // Plenty Core 0.35.0's shell pieces
+                        Row::Action {
+                            title: "Emergency numbers".into(),
+                            info: Some("What the phone counts, and whether blocking is paused".into()),
+                            id: "sample_emergency",
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
+                        Row::Action {
+                            title: "Push apps for instant sync".into(),
+                            info: None,
+                            id: "sample_push_apps",
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
+                        Row::Action {
+                            title: "Look for TVs".into(),
+                            info: Some("Casting, not yet tested on a real TV".into()),
+                            id: "sample_tvs",
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
                         settings::Row::Action {
                             title: "Share sheet".into(),
                             info: None,

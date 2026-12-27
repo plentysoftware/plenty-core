@@ -40,6 +40,21 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - if: ${{ !cancelled() }}
         run: cargo test --workspace
+      # cargo deny reads the workspace --locked (tools/deny.sh): this Cargo.lock must be the one the build above
+      # settled on; when it isn't (a new crate or dependency), the up-to-date file is this run's workspace-cargo-lock
+      # download (Plenty Core 0.35.0)
+      - name: The workspace's Cargo.lock is up to date
+        if: ${{ !cancelled() }}
+        run: |
+          git diff --exit-code --stat Cargo.lock || {
+            echo "::error::Cargo.lock is out of date: commit the run's workspace-cargo-lock download"
+            exit 1; }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: workspace-cargo-lock
+          path: Cargo.lock
+          retention-days: 7
       # the vendored AccessKit's box trimming (Plenty Core 0.34.7, vendor/accesskit_android-0.9.1/src/clip.rs): plain
       # numbers, so it's tested on its own without Android
       - name: AccessKit's box trimming

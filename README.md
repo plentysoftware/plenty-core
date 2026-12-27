@@ -12,6 +12,7 @@ There are 32 apps in the family list (`crates/plenty-model/family.toml`), counti
 |---|---|
 | `plenty-audio` | Sound: WAV, our own FLAC encoder, MP3 with LAME, reading every common format, and sound made ready for writing down speech |
 | `plenty-backup` | Backups, Export everything, Transfer between devices, and the rules for settings coming in |
+| `plenty-cast` | Casting to a TV on the home Wi-Fi without Google: FCast and Chromecast's own player, through FUTO's FCast sender library (not yet tested on a real TV) |
 | `plenty-codes` | QR codes and barcodes in pictures and camera frames; what a code holds; making and drawing codes |
 | `plenty-crypto` | Signing, sealing and the encrypted link (Plenty Connect protocol v1); locked files; App lock's PIN and pattern |
 | `plenty-links` | Links: tracking bits taken out, a link saved twice found, a page's details, readable copies, bookmark files |
