@@ -5,12 +5,13 @@
 //! ```
 //! use plenty_ui::theme::{Choices, Theme};
 //! let t = Theme::from(&Choices::default(), true);
-//! assert_eq!(t.page, 0x000000, "true black is the default");
+//! assert_eq!(t.page, 0x000000, "a dark phone starts on true black");
 //! ```
 
 /// The Plenty Core version this app is built with (About shows it under the app's own version).
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+pub mod accessibility;
 pub mod action_card;
 pub mod actions;
 pub mod add_to_calendar;
@@ -38,11 +39,13 @@ pub mod first_open;
 pub mod folders;
 pub mod form;
 pub mod format;
+pub mod foundations;
 pub mod frames;
 pub mod glue;
 pub mod help;
 /// Undo everywhere, one thing brought back, and change history: the words (Plenty Core 0.35.0, C2).
 pub mod history;
+pub mod household;
 pub mod icons;
 pub mod join;
 pub mod join_start;
@@ -61,6 +64,7 @@ pub mod picker;
 pub mod picture;
 pub mod pins;
 pub mod privacy;
+pub mod privacy_pages;
 pub mod protect;
 pub mod qr;
 pub mod quick;
@@ -91,6 +95,7 @@ pub mod topbar;
 pub mod transfer;
 pub mod warning;
 pub mod waveform;
+pub mod whats_new;
 pub mod wheel;
 pub mod when;
 pub mod words;

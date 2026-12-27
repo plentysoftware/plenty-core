@@ -1,0 +1,344 @@
+// Bundle 3's pieces (Plenty Core 0.35.0, the foundations): What's new after an update (C11, design page 19), the
+// set-up steps ("Step 1 of 4" with names, K24, pages 44, 45 and 49), the server's health card with the instant-sync
+// light (K5, page 31) and the storage meter, a split bar with its legend (K17, page 40). Part of the Plenty look
+// (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
+import { ScrollView } from "std-widgets.slint";
+import { PlentyTheme } from "theme.slint";
+import { Card, Button, IconTile } from "basics.slint";
+import { TopBar } from "bars.slint";
+
+// One row of What's new: a version's heading (the full list only) or a change on its rounded-square icon tile
+// (plenty_ui::whats_new::ScreenRow; the icon made from its name by the app)
+export struct WhatsNewRow {
+    heading: bool,
+    icon: image,
+    title: string,
+    line: string,
+}
+
+// What's new (C11), like Restock's. After an update (`every` false), before the app's first screen: the app's logo,
+// "What's new in Talk", the version and date, up to four changes, "You skipped 2 updates" (opens them) and Got it.
+// From Settings › About › What's new (`every` true): every version newest first under a top bar with Back, skipped
+// ones marked.
+export component WhatsNewScreen inherits Rectangle {
+    in property <image> logo;
+    in property <bool> has-logo;
+    in property <string> title;
+    in property <string> version-line;
+    in property <[WhatsNewRow]> rows;
+    in property <bool> every;
+    in property <string> skipped-title;
+    in property <string> skipped-line;
+    in property <string> done-label: "Got it";
+    callback done();
+    callback open-skipped();
+    callback go-back();
+    background: PlentyTheme.page;
+    VerticalLayout {
+        padding-top: root.every ? 0px : PlentyTheme.inset-top;
+        padding-bottom: PlentyTheme.inset-bottom;
+        if root.every: TopBar {
+            title: root.title;
+            back: true;
+            go-back => { root.go-back(); }
+        }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                padding: PlentyTheme.page-pad;
+                spacing: PlentyTheme.gap;
+                if !root.every: VerticalLayout {
+                    spacing: PlentyTheme.gap-small;
+                    padding-top: PlentyTheme.gap-large;
+                    if root.has-logo: HorizontalLayout {
+                        alignment: start;
+                        Image {
+                            source: root.logo;
+                            width: 64px;
+                            height: 64px;
+                            image-fit: contain;
+                            accessible-role: none;
+                        }
+                    }
+                    Text {
+                        text: root.title;
+                        color: PlentyTheme.text;
+                        font-size: 1.714rem;
+                        font-weight: 700;
+                        wrap: word-wrap;
+                        accessible-role: AccessibleRole.text;
+                    }
+                    Text {
+                        text: root.version-line;
+                        color: PlentyTheme.quiet;
+                        font-size: 1rem;
+                        wrap: word-wrap;
+                        accessible-role: AccessibleRole.text;
+                    }
+                }
+                Card {
+                    for r in root.rows: Rectangle {
+                        min-height: max(PlentyTheme.touch, row-lay.min-height);
+                        accessible-role: AccessibleRole.text;
+                        accessible-label: r.heading ? r.title : r.title + ". " + r.line;
+                        row-lay := HorizontalLayout {
+                            padding-left: 16px;
+                            padding-right: 16px;
+                            padding-top: r.heading ? 16px : 12px;
+                            padding-bottom: r.heading ? 4px : 12px;
+                            spacing: 14px;
+                            if !r.heading: VerticalLayout {
+                                alignment: center;
+                                IconTile { icon: r.icon; }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 2px;
+                                horizontal-stretch: 1;
+                                Text {
+                                    text: r.title;
+                                    color: r.heading ? PlentyTheme.text-accent : PlentyTheme.text;
+                                    font-size: r.heading ? 0.929rem : 1.071rem;
+                                    font-weight: r.heading ? 600 : 700;
+                                    wrap: word-wrap;
+                                    accessible-role: none;
+                                }
+                                if !r.heading && r.line != "": Text {
+                                    text: r.line;
+                                    color: PlentyTheme.quiet;
+                                    font-size: 0.929rem;
+                                    wrap: word-wrap;
+                                    accessible-role: none;
+                                }
+                            }
+                        }
+                    }
+                }
+                if !root.every && root.skipped-title != "": Card {
+                    Rectangle {
+                        min-height: max(PlentyTheme.touch, skip-lay.min-height);
+                        accessible-role: AccessibleRole.button;
+                        accessible-label: root.skipped-title + ". " + root.skipped-line;
+                        accessible-action-default => { root.open-skipped(); }
+                        skip-lay := VerticalLayout {
+                            padding: 16px;
+                            spacing: 2px;
+                            Text {
+                                text: root.skipped-title;
+                                color: PlentyTheme.text;
+                                font-size: 1.071rem;
+                                font-weight: 700;
+                                wrap: word-wrap;
+                                accessible-role: none;
+                            }
+                            Text {
+                                text: root.skipped-line;
+                                color: PlentyTheme.text-accent;
+                                font-size: 0.929rem;
+                                wrap: word-wrap;
+                                accessible-role: none;
+                            }
+                        }
+                        TouchArea { clicked => { root.open-skipped(); } }
+                    }
+                }
+            }
+        }
+        if !root.every: VerticalLayout {
+            padding-left: PlentyTheme.page-pad;
+            padding-right: PlentyTheme.page-pad;
+            padding-bottom: PlentyTheme.page-pad;
+            padding-top: PlentyTheme.gap-small;
+            Button {
+                label: root.done-label;
+                main: true;
+                clicked => { root.done(); }
+            }
+        }
+    }
+}
+
+// The set-up steps (K24): "Step 1 of 4" over a bar for each step (done and this one in the accent) with each step's
+// name under it, this one in the page's words colour. Spoken once: "Step 1 of 4: Region".
+export component SetupSteps inherits Rectangle {
+    in property <int> step: 1;
+    in property <[string]> names;
+    in property <string> step-words;
+    in property <string> spoken;
+    min-height: steps-lay.min-height;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.spoken != "" ? root.spoken : root.step-words;
+    steps-lay := VerticalLayout {
+        spacing: 8px;
+        Text {
+            text: root.step-words;
+            color: PlentyTheme.text-accent;
+            font-size: 0.929rem;
+            font-weight: 600;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            for n[i] in root.names: Rectangle {
+                height: 6px;
+                horizontal-stretch: 1;
+                border-radius: 3px;
+                background: i < root.step ? PlentyTheme.accent : PlentyTheme.quiet.with-alpha(0.3);
+            }
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            for n[i] in root.names: Text {
+                text: n;
+                horizontal-stretch: 1;
+                horizontal-alignment: center;
+                color: i + 1 == root.step ? PlentyTheme.text : PlentyTheme.quiet;
+                font-size: 0.857rem;
+                font-weight: i + 1 == root.step ? 700 : 400;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+        }
+    }
+}
+
+// The server's health card (K5, Plenty Connect's Home): a headline in the accent when all's well and red when
+// there's a problem, the lines under it, and the instant-sync light with its words while instant sync is on. The
+// light doesn't move (a screen that never settles keeps a phone awake and the screens check waiting).
+export component HealthCard inherits Rectangle {
+    in property <string> headline;
+    in property <bool> ok: true;
+    in property <[string]> lines;
+    in property <bool> live;
+    in property <string> live-words;
+    background: PlentyTheme.card;
+    border-radius: PlentyTheme.card-corner;
+    min-height: health-lay.min-height;
+    health-lay := VerticalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 18px;
+        padding-bottom: 18px;
+        spacing: 6px;
+        Text {
+            text: root.headline;
+            color: root.ok ? PlentyTheme.text-accent : PlentyTheme.danger;
+            font-size: 1.143rem;
+            font-weight: 700;
+            wrap: word-wrap;
+            accessible-role: AccessibleRole.text;
+        }
+        for l in root.lines: Text {
+            text: l;
+            color: PlentyTheme.quiet;
+            font-size: 0.929rem;
+            wrap: word-wrap;
+            accessible-role: AccessibleRole.text;
+        }
+        if root.live: HorizontalLayout {
+            spacing: 8px;
+            padding-top: 4px;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 16px;
+                    height: 16px;
+                    border-radius: 8px;
+                    background: PlentyTheme.accent.with-alpha(0.25);
+                    Rectangle {
+                        width: 8px;
+                        height: 8px;
+                        border-radius: 4px;
+                        background: PlentyTheme.accent;
+                    }
+                }
+            }
+            Text {
+                text: root.live-words;
+                color: PlentyTheme.text;
+                font-size: 0.929rem;
+                horizontal-stretch: 1;
+                wrap: word-wrap;
+                accessible-role: AccessibleRole.text;
+            }
+        }
+    }
+}
+
+// One part of the storage meter: its words, its size in words, where it starts and its share of the whole (0 to 1),
+// and its colour
+export struct MeterPart {
+    label: string,
+    value: string,
+    start: float,
+    share: float,
+    colour: color,
+}
+
+// The storage meter (K17): what's used over a bar split by part, the free room left in the faint colour, and a
+// legend under it (each part's swatch, words and size). Spoken as its summary.
+export component StorageMeter inherits Rectangle {
+    in property <string> summary;
+    in property <[MeterPart]> parts;
+    min-height: meter-lay.min-height;
+    meter-lay := VerticalLayout {
+        spacing: 10px;
+        Text {
+            text: root.summary;
+            color: PlentyTheme.text;
+            font-size: 1.071rem;
+            font-weight: 600;
+            wrap: word-wrap;
+            accessible-role: AccessibleRole.text;
+        }
+        meter-bar := Rectangle {
+            height: 12px;
+            border-radius: 6px;
+            clip: true;
+            background: PlentyTheme.quiet.with-alpha(0.25);
+            accessible-role: none;
+            // each part placed at its start (a layout here would size the bar from its parts and back again)
+            for p in root.parts: Rectangle {
+                x: parent.width * max(0, min(1, p.start));
+                y: 0px;
+                width: parent.width * max(0, min(1, p.share));
+                height: parent.height;
+                background: p.colour;
+            }
+        }
+        for p in root.parts: Rectangle {
+            min-height: leg-lay.min-height;
+            accessible-role: AccessibleRole.text;
+            accessible-label: p.label + ", " + p.value;
+            leg-lay := HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 12px;
+                    height: 12px;
+                    border-radius: 4px;
+                    background: p.colour;
+                }
+            }
+            Text {
+                text: p.label;
+                color: PlentyTheme.text;
+                font-size: 0.929rem;
+                horizontal-stretch: 1;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+            Text {
+                text: p.value;
+                color: PlentyTheme.quiet;
+                font-size: 0.929rem;
+                horizontal-alignment: right;
+                accessible-role: none;
+            }
+            }
+        }
+    }
+}
