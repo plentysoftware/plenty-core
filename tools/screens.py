@@ -251,12 +251,17 @@ def sh(*args, timeout=60):
             except subprocess.TimeoutExpired:
                 pass
             try:
-                up = subprocess.run([ADB, "shell", "cat /proc/uptime"], capture_output=True, text=True,
-                                    timeout=30).stdout.split()[:1]
+                said = subprocess.run(
+                    [ADB, "shell", f"cat /proc/uptime; grep -E 'MemAvailable|SwapFree' /proc/meminfo; pidof {PKG}"
+                     f" || echo 'the app: not running'; logcat -d -b crash -t 20"],
+                    capture_output=True, text=True, timeout=30).stdout.splitlines()
             except subprocess.TimeoutExpired:
-                up = []
-            print(f"ADB: waited {time.monotonic() - began:.0f} s for the phone; up {up[0] if up else '?'} s",
-                  flush=True)
+                said = []
+            up = said[0].split()[:1] if said else []
+            # how long the phone has been up (a restarted emulator shows), its free memory, whether the app's process
+            # is there and the crash log's last lines: whether the app took the emulator down or adb only dropped
+            print(f"ADB: waited {time.monotonic() - began:.0f} s for the phone; up {up[0] if up else '?'} s; "
+                  + "; ".join(ln.strip() for ln in said[1:] if ln.strip())[:600], flush=True)
     return r.stdout
 
 
@@ -1186,7 +1191,11 @@ def why_gone(what):
                f"Process {PKG}|lowmemorykiller|lmkd.*kill|am_anr|am_crash|am_proc_died.*{PKG}|Force finishing.*{PKG}'"
                " | tail -60")
     own = shell(f"logcat -d -b main -t 8000 | grep -E ' plenty *:|AndroidRuntime|DEBUG *:|libc *:|{PKG}' | tail -200")
-    parts = []
+    # the phone itself: how long it has been up, its free memory, the app's process (a restarted emulator, a memory
+    # spike or the app gone shows here; empty when adb itself had dropped)
+    phone = shell(f"cat /proc/uptime; grep -E 'MemAvailable|SwapFree' /proc/meminfo; pidof {PKG} || echo 'the app: not "
+                  "running'")
+    parts = [("the phone", [" ".join(phone.split())] if phone.strip() else [])]
     for head, text in (("Android's crash log", crash), ("ActivityManager", am), ("the app's last log lines", own)):
         lines = [ln.rstrip() for ln in text.splitlines() if ln.strip() and ln.strip() not in gone_said]
         for ln in lines:
