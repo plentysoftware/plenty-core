@@ -100,6 +100,7 @@ import subprocess
 import sys
 import time
 import xml.etree.ElementTree as ET
+import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import screens_selftest  # noqa: E402  (tools/screens_selftest.py, beside this file, even under python3 -I)
@@ -875,9 +876,23 @@ def raw_pixels(data):
 
 
 def screen_pixels():
-    """The screen's pixels now, as raw_pixels gives them (None when adb gives none)."""
-    out = subprocess.run([ADB, "exec-out", "screencap"], capture_output=True).stdout
-    return raw_pixels(out)
+    """The screen's pixels now, as raw_pixels gives them (None when adb gives none). Squeezed on the phone first
+    (gzip, a few hundred KB for a page): the raw 10 MB through adb was followed, a few seconds later, by "adb: device
+    offline" on the walk's next call, again and again (Plenty Core 0.35.0's round 3, every time after a page's first
+    picture), and in round 2 by "the app went away". Raw as before only when the phone has no gzip."""
+    try:
+        out = subprocess.run([ADB, "exec-out", "screencap | gzip -1"], capture_output=True, timeout=60).stdout
+        data = zlib.decompress(out, 31)
+    except (subprocess.TimeoutExpired, zlib.error):
+        data = b""
+    pixels = raw_pixels(data)
+    if pixels is None:
+        try:
+            pixels = raw_pixels(subprocess.run([ADB, "exec-out", "screencap"], capture_output=True,
+                                               timeout=60).stdout)
+        except subprocess.TimeoutExpired:
+            pixels = None
+    return pixels
 
 
 # what Android draws itself inside the app's window, not the app (its date and time pickers, a dialog's frame): the

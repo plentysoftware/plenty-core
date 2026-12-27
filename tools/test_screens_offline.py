@@ -20,6 +20,7 @@ Check, so a change to the walk is tried in seconds, not in a two-hour Screens ro
   the self-test's looks, and round 2's Next under the top bar and small white words on a card on True black: none
   fail. Faint words (3.7:1, 3.0:1) still fail at 1x, 2x and 3x, on dark and light.
 - The app gone: the crash log goes into the report, each line once.
+- The screen's pixels come squeezed on the phone (gzip), or raw where it has none.
 - adb's own failures ("error: closed") are tried again, not taken for the app gone (round 2: three calls empty in
   7 ms, and "the app went away" while it was there); a command that ran and failed isn't.
 - Settings' rows read to the end when one scroll leaves the list where it was (Talk's Screens on 2d2202d: sideways,
@@ -598,6 +599,36 @@ echo "topResumedActivity=ActivityRecord{{1 u0 com.android.launcher3/.Launcher t1
         s.ADB = real
 
 
+def squeezed_pixels(s, out):
+    """The contrast check's picture of the screen comes squeezed on the phone (gzip) and is read whole; a phone
+    without gzip gives the raw pixels as before (round 3: the raw 10 MB through adb was followed by "device offline")."""
+    import gzip
+    w, h = 8, 4
+    body = struct.pack("<IIII", w, h, 1, 0) + bytes([10, 20, 30, 255]) * (w * h)
+    blob = os.path.join(out, "screen.gz")
+    with open(blob, "wb") as fh:
+        fh.write(gzip.compress(body))
+    raw_file = os.path.join(out, "screen.raw")
+    with open(raw_file, "wb") as fh:
+        fh.write(body)
+    real = s.ADB
+    for gz, what in ((True, "squeezed"), (False, "raw, no gzip on the phone")):
+        fake = os.path.join(out, f"adb-pixels-{gz}")
+        with open(fake, "w") as fh:
+            fh.write("#!/bin/sh\n"
+                     + (f'case "$*" in *gzip*) cat {blob};; *) cat {raw_file};; esac\n' if gz else
+                        f'case "$*" in *gzip*) echo "/system/bin/sh: gzip: inaccessible or not found" >&2; exit 127;;'
+                        f' *) cat {raw_file};; esac\n'))
+        os.chmod(fake, 0o755)
+        s.ADB = fake
+        try:
+            got = s.screen_pixels()
+        finally:
+            s.ADB = real
+        check(got is not None and got[:2] == (w, h) and got[2][got[3]:got[3] + 3] == bytes([10, 20, 30]),
+              f"screen pixels: {what}")
+
+
 def main():
     with tempfile.TemporaryDirectory() as out:
         s = load_screens(out)
@@ -615,6 +646,7 @@ def main():
         s4 = load_screens(out)
         settings_one_still_scroll(s4)
         adb_glitch(load_screens(out), out)
+        squeezed_pixels(load_screens(out), out)
     if failures:
         print(f"{len(failures)} failed")
         sys.exit(1)
