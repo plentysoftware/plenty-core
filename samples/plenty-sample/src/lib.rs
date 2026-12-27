@@ -12,6 +12,7 @@ mod connect;
 mod core033;
 mod core034;
 mod core0347;
+mod core0350_lock;
 mod moving;
 mod notes_pieces;
 mod pairing;
@@ -414,6 +415,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                 Some(Row::Action {
                     id: "sample_date", ..
                 }) => system::pick_date(&w),
+                Some(Row::Action {
+                    id: "sample_lock_waits",
+                    ..
+                }) => core0350_lock::waits(&w),
                 Some(Row::Action {
                     id: "sample_bulk", ..
                 }) => core0347::bulk_delete(&w),

@@ -55,7 +55,8 @@ macro_rules! slint_glue {
             g.set_page(plenty_colour(t.page));
             g.set_card(plenty_colour(card));
             g.set_text(plenty_colour(t.text));
-            g.set_quiet(plenty_colour(t.hint_on(card)));
+            // the hint grey, 4.5:1 on every surface (Plenty Core 0.35.0, DES-05)
+            g.set_quiet(plenty_colour(t.hint()));
             g.set_bar(plenty_colour(t.bar));
             g.set_on_bar(plenty_colour(t.on_bar));
             g.set_accent(plenty_colour(t.accent));
@@ -336,6 +337,8 @@ macro_rules! lock_glue {
             asking: $crate::lock::Asking,
             pin: String,
             dots: Vec<u8>,
+            // every wait used up: only the phone's own unlock opens it (Plenty Core 0.35.0, SEC-04)
+            by_phone_now: bool,
         }
 
         static PLENTY_LOCK: std::sync::Mutex<Option<PlentyLockNow>> = std::sync::Mutex::new(None);
@@ -345,7 +348,13 @@ macro_rules! lock_glue {
             use $crate::lock::Purpose;
             w.global::<PlentyLockHost>().set_title(title.into());
             w.global::<PlentyLockHost>().set_wrong(wrong);
-            w.global::<PlentyLockHost>().set_kind(now.asking.kind.number() as i32);
+            // the phone's own unlock is the fingerprint page's one button (Plenty Core 0.35.0)
+            let kind = if now.by_phone_now { 2 } else { now.asking.kind.number() as i32 };
+            w.global::<PlentyLockHost>().set_kind(kind);
+            let by_phone = now.by_phone_now || now.asking.by_phone();
+            w.global::<PlentyLockHost>().set_fingerprint_label(
+                $crate::words::word(if by_phone { "plenty_core_lock_phone" } else { "plenty_core_lock_fingerprint" }).into(),
+            );
             w.global::<PlentyLockHost>().set_can_switch(now.asking.purpose == Purpose::TurnOn);
             w.global::<PlentyLockHost>().set_can_cancel(now.asking.purpose != Purpose::Open);
             w.global::<PlentyLockHost>().set_pin_shown("*".repeat(now.pin.chars().count()).into());
@@ -361,12 +370,23 @@ macro_rules! lock_glue {
             use $crate::words::word;
             w.global::<PlentyLockHost>().set_pattern_label(word("plenty_core_lock_pattern").into());
             w.global::<PlentyLockHost>().set_pin_label(word("plenty_core_lock_pin").into());
-            w.global::<PlentyLockHost>().set_fingerprint_label(word("plenty_core_lock_fingerprint").into());
             w.global::<PlentyLockHost>().set_cancel_label(word("cancel").into());
             w.global::<PlentyLockHost>().set_delete_label(word("plenty_core_lock_delete").into());
             w.global::<PlentyLockHost>().set_ok_label(word("plenty_core_lock_ok").into());
-            let now = PlentyLockNow { asking: $crate::lock::Asking::new(purpose, lock), pin: String::new(), dots: vec![] };
-            let title = now.asking.title();
+            let mut now = PlentyLockNow {
+                asking: $crate::lock::Asking::new(purpose, lock),
+                pin: String::new(),
+                dots: vec![],
+                by_phone_now: false,
+            };
+            // past every wait, the phone's own unlock first (Plenty Core 0.35.0, SEC-04)
+            let title = match now.asking.first_look(lock) {
+                Some($crate::lock::Outcome::PhoneUnlock(s)) => {
+                    now.by_phone_now = true;
+                    s
+                }
+                _ => now.asking.title(),
+            };
             plenty_lock_show(w, &now, &title, false);
             *PLENTY_LOCK.lock().unwrap_or_else(|e| e.into_inner()) = Some(now);
             w.global::<PlentyLockHost>().set_open(true);
@@ -407,6 +427,10 @@ macro_rules! lock_glue {
                     now.dots.clear();
                     match &outcome {
                         Outcome::Wrong(s) | Outcome::Wait(s) => plenty_lock_show(win, now, s, true),
+                        Outcome::PhoneUnlock(s) => {
+                            now.by_phone_now = true;
+                            plenty_lock_show(win, now, s, true);
+                        }
                         Outcome::Again(s) => plenty_lock_show(win, now, s, false),
                         Outcome::Opened | Outcome::On(_) | Outcome::Off => {
                             *guard = None;
@@ -500,16 +524,27 @@ macro_rules! lock_glue {
                 let answer = answer.clone();
                 let ask = Rc::new(ask_fingerprint);
                 w.global::<PlentyLockHost>().on_fingerprint(move || {
-                    let weak2 = weak.clone();
-                    ask(Box::new(move |ok| {
-                        let _ = weak2.upgrade_in_event_loop(move |win| {
-                            PLENTY_FINGERPRINT.with(|f| {
-                                if let Some(done) = f.borrow().as_ref() {
-                                    done(&win, ok);
-                                }
+                    let answered = |weak2: slint::Weak<$window>| -> Box<dyn FnOnce(bool) + Send + 'static> {
+                        Box::new(move |ok| {
+                            let _ = weak2.upgrade_in_event_loop(move |win| {
+                                PLENTY_FINGERPRINT.with(|f| {
+                                    if let Some(done) = f.borrow().as_ref() {
+                                        done(&win, ok);
+                                    }
+                                });
                             });
-                        });
-                    }));
+                        })
+                    };
+                    // the phone's own unlock (fingerprint, face or the phone's PIN) wherever the phone has a screen
+                    // lock, or once every wait is used up (Plenty Core 0.35.0); the app's fingerprint prompt otherwise
+                    let by_phone = PLENTY_LOCK
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .as_ref()
+                        .is_some_and(|n| n.by_phone_now || n.asking.by_phone());
+                    if !(by_phone && $crate::lock::ask_phone_unlock(answered(weak.clone()))) {
+                        ask(answered(weak.clone()));
+                    }
                 });
                 let done: Rc<dyn Fn(&$window, bool)> = Rc::new(move |win: &$window, ok: bool| {
                     let mut lock = get();

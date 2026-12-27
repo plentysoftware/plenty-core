@@ -92,6 +92,8 @@ impl Phone {
         // App lock's Lock again after follows Android's Stop and Start (Plenty Core 0.34.8): set here, where every
         // app's android_main starts, so none can miss it
         plenty_ui::lock::set_away_source(crate::screen::away);
+        // and asks for the phone's own unlock where there is one (Plenty Core 0.35.0, SEC-04)
+        crate::biometric::wire_app_lock();
         // a server's home or away address follows the phone's connection (Plenty Core 0.34.9)
         plenty_sync::addresses::set_network_source(crate::screen::network_kind);
         if let Some(p) = KEPT.get() {

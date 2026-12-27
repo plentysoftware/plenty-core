@@ -447,6 +447,15 @@ impl State {
                             danger: false,
                             icon: None,
                         },
+                        // Plenty Core 0.35.0 (SEC-04): App lock's growing waits, worked out by Core on a made-up lock
+                        Row::Action {
+                            title: "App lock's waits".into(),
+                            info: None,
+                            id: "sample_lock_waits",
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
                         Row::Action {
                             title: "Core 0.34.0 pieces".into(),
                             info: None,
