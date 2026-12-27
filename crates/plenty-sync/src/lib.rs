@@ -14,6 +14,8 @@ pub mod addresses;
 pub mod brake;
 pub mod budget;
 pub mod calendar_bridge;
+/// Sync clashes: a thing changed on two phones, both versions kept for the person (Plenty Core 0.35.0, K8).
+pub mod clash;
 pub mod client;
 pub mod door;
 /// A download that carries on where it stopped (country maps: Plenty Find, Plenty Refuel).

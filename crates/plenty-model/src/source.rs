@@ -10,6 +10,8 @@
 
 use std::io::Read;
 
+use serde_json::Value;
+
 use crate::record::{Change, Record};
 
 /// A file's SHA-256, base64url without padding (43 characters): how files are named everywhere.
@@ -88,6 +90,12 @@ pub trait SyncSource: Send + Sync {
     /// changed again after `mark`. True when it came back. The default does nothing and says false, so the delete
     /// stays waiting (nothing is lost); a source with a bin brings it back (`plenty-store` does).
     fn keep_back(&self, _collection: &str, _id: &str, _mark: u64) -> Result<bool, SourceError> {
+        Ok(false)
+    }
+    /// Writes a version of a thing back as the app would (Plenty Core 0.35.0, K8: a sync clash's Keep theirs, or
+    /// Keep both's copy under a new id): it's marked to be sent. True when it was written; the default writes
+    /// nothing and says false (the app then settles the clash itself); `plenty-store` writes it.
+    fn write_back(&self, _collection: &str, _id: &str, _data: &Value) -> Result<bool, SourceError> {
         Ok(false)
     }
 }

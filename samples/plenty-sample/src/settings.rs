@@ -492,6 +492,7 @@ impl State {
                     ],
                 });
                 if let Some(checks) = p.sections.last_mut() {
+                    crate::core0350_sync::rows(&mut checks.rows);
                     selftest_rows(&mut checks.rows);
                 }
                 p
@@ -659,7 +660,10 @@ fn selftest_page() -> Page {
         action("Self-test: the row after", "selftest_after"),
     ];
     if !DROPPED.load(std::sync::atomic::Ordering::Relaxed) {
-        rows.push(action("Self-test: a row that drops out", "selftest_dropped"));
+        rows.push(action(
+            "Self-test: a row that drops out",
+            "selftest_dropped",
+        ));
     }
     Page {
         id: SELFTEST_PAGE.into(),

@@ -91,6 +91,9 @@ pub struct FakeServer {
     /// When set, the server's brake holds every delete until the person answers (Plenty Connect 0.36.0's
     /// `delete-brake`, one hold for the whole test).
     pub brake: AtomicBool,
+    /// When set, a change sent without lastWins on a copy that changed since is answered with the newer copy
+    /// (`conflict`, with `current`), as Plenty Connect does (K8's sync clashes).
+    pub clashes: AtomicBool,
 }
 
 fn answer(status: u16, v: Value) -> Response {
@@ -352,6 +355,24 @@ impl FakeServer {
                         continue;
                     }
                     w.sends.push(id.clone());
+                    // two phones changed it (as Plenty Connect without lastWins): the newer copy comes back (K8)
+                    if self.clashes.load(Ordering::SeqCst) && body["lastWins"] != true {
+                        let base = ch["base"].as_i64().unwrap_or(0);
+                        if let Some(k) = w
+                            .records
+                            .iter()
+                            .find(|k| k.c == c && k.id == id && k.rev != base)
+                        {
+                            let data = if k.deleted {
+                                Value::Null
+                            } else {
+                                k.data.clone()
+                            };
+                            results.push(json!({"c": c, "id": id, "conflict": true, "current":
+                                {"rev": k.rev, "deleted": k.deleted, "share": "", "owner": k.owner, "data": data}}));
+                            continue;
+                        }
+                    }
                     if self.brake.load(Ordering::SeqCst) && ch["deleted"] == true {
                         let state = w.hold.as_ref().map(|h| h.2.clone());
                         match state.as_deref() {

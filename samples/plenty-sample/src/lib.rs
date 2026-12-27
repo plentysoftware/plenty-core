@@ -12,6 +12,7 @@ mod connect;
 mod core033;
 mod core034;
 mod core0347;
+mod core0350_sync;
 mod moving;
 mod notes_pieces;
 mod pairing;
@@ -90,11 +91,15 @@ plenty_ui::first_frame_glue!(SampleWindow);
 struct SampleRows;
 
 static SAMPLE_LOCK: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
-static SAMPLE_BACKUP_PASSWORD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static SAMPLE_BACKUP_PASSWORD: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 
 /// How the sample's sync files are locked now (the Sync through a folder page shows it).
 pub(crate) fn sample_lock() -> String {
-    let l = SAMPLE_LOCK.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let l = SAMPLE_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone();
     if l.is_empty() {
         "backup".into()
     } else {
@@ -118,11 +123,7 @@ impl plenty_ui::shared_rows::SharedRowsPhone for SampleRows {
         *SAMPLE_LOCK.lock().unwrap_or_else(|e| e.into_inner()) = lock.to_string();
         done(format!("Sync files: {lock}"));
     }
-    fn set_backup_password(
-        &self,
-        password: Option<String>,
-        done: plenty_ui::shared_rows::Done,
-    ) {
+    fn set_backup_password(&self, password: Option<String>, done: plenty_ui::shared_rows::Done) {
         SAMPLE_BACKUP_PASSWORD.store(password.is_some(), std::sync::atomic::Ordering::Relaxed);
         done(String::new());
     }
@@ -222,14 +223,8 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
             vec![
                 BinItem {
                     title: plenty_ui::words::no_lone_word("Old shopping list").into(),
-                    line: plenty_ui::bin::line(
-                        now - 3 * 86_400_000,
-                        now,
-                        660,
-                        "dd/MM/yyyy",
-                        false,
-                    )
-                    .into(),
+                    line: plenty_ui::bin::line(now - 3 * 86_400_000, now, 660, "dd/MM/yyyy", false)
+                        .into(),
                 },
                 BinItem {
                     title: "Draft letter".into(),
@@ -429,6 +424,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     id: "sample_screenshot_twice",
                     ..
                 }) => core0347::screenshot_notice_twice(&w),
+                // Plenty Core 0.35.0's sync pieces (core0350_sync.rs)
+                Some(Row::Action { id, .. }) if core0350_sync::handles(id) => {
+                    core0350_sync::tapped(&w, id)
+                }
                 // the screens check's self-test (the `selftest` feature only, never in a release)
                 #[cfg(feature = "selftest")]
                 Some(Row::Action {
@@ -788,7 +787,8 @@ fn android_main(app: slint::android::AndroidApp) {
         let for_shortcut = app_for_client.clone();
         plenty_ui::first_frame::after_first_frame(move || {
             if let Ok(p) = plenty_shell::phone::Phone::from_app(&for_shortcut) {
-                let _ = plenty_shell::widget::set_shortcuts(&p, &[("sample_gst", "GST", "", "gst")]);
+                let _ =
+                    plenty_shell::widget::set_shortcuts(&p, &[("sample_gst", "GST", "", "gst")]);
             }
         });
         start_mark("run");

@@ -26,6 +26,8 @@ pub mod calendar;
 pub mod chart;
 pub mod chips;
 pub mod choose;
+/// A sync clash side by side: Keep mine, Keep theirs or Keep both (Plenty Core 0.35.0, K8).
+pub mod clash;
 pub mod colour;
 pub mod days;
 pub mod feedback;
@@ -38,6 +40,8 @@ pub mod format;
 pub mod frames;
 pub mod glue;
 pub mod help;
+/// Undo everywhere, one thing brought back, and change history: the words (Plenty Core 0.35.0, C2).
+pub mod history;
 pub mod icons;
 pub mod join;
 pub mod join_start;

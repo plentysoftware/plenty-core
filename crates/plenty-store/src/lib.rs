@@ -15,6 +15,8 @@
 
 pub mod binfile;
 pub mod extras;
+/// Every change kept for a while, so any of it can be undone (Plenty Core 0.35.0, C2).
+pub mod history;
 pub mod rekey;
 pub mod takeover;
 pub mod tree;
@@ -128,6 +130,7 @@ impl Store {
              CREATE TABLE IF NOT EXISTS counter (one INTEGER PRIMARY KEY CHECK (one = 1), n INTEGER NOT NULL);
              INSERT OR IGNORE INTO counter (one, n) VALUES (1, 0);",
         )?;
+        history::ensure(&db)?;
         Ok(Store {
             db: Mutex::new(db),
             files: dir.join("files"),
@@ -173,6 +176,17 @@ impl Store {
     fn apply_plain(&self, record: &Record) -> Result<(), SourceError> {
         let db = self.db();
         let text = serde_json::to_string(&record.data).map_err(|_| StoreError::Damaged)?;
+        // the version before it is kept (Plenty Core 0.35.0, C2), unless a change waiting here wins
+        let at = record.updated.unwrap_or(0);
+        history::keep(
+            &db,
+            &record.c,
+            &record.id,
+            (!record.deleted).then_some(text.as_str()),
+            record.deleted,
+            at,
+            history::Origin::Synced,
+        )?;
         // from the server: it takes its rev, owner and share, and isn't marked to be sent back. A change still waiting
         // to be sent from here wins (it goes on top of this rev next push), so only the rev and owner are taken then.
         db.execute(
@@ -228,16 +242,19 @@ impl Store {
     }
 
     /// Makes or replaces a record's data, as the app writes it. It's marked to be sent.
-    pub fn put(
-        &self,
-        collection: &str,
-        id: &str,
-        data: Value,
-        _now: i64,
-    ) -> Result<(), StoreError> {
+    pub fn put(&self, collection: &str, id: &str, data: Value, now: i64) -> Result<(), StoreError> {
         let db = self.db();
         let mark = Self::next_mark(&db)?;
         let text = serde_json::to_string(&data).map_err(|_| StoreError::Damaged)?;
+        history::keep(
+            &db,
+            collection,
+            id,
+            Some(&text),
+            false,
+            now,
+            history::Origin::Here,
+        )?;
         db.execute(
             "INSERT INTO records (coll, id, data, changed) VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT (coll, id) DO UPDATE SET data = excluded.data, changed = excluded.changed, deleted = 0, deleted_at = NULL",
@@ -285,6 +302,7 @@ impl Store {
     pub fn delete(&self, collection: &str, id: &str, now: i64) -> Result<(), StoreError> {
         let db = self.db();
         let mark = Self::next_mark(&db)?;
+        history::keep(&db, collection, id, None, true, now, history::Origin::Here)?;
         db.execute("UPDATE records SET deleted = 1, deleted_at = ?3, changed = ?4 WHERE coll = ?1 AND id = ?2", params![collection, id, now, mark])?;
         Ok(())
     }
@@ -701,6 +719,11 @@ impl SyncSource for Store {
             )
             .ok()?;
         usize::try_from(n).ok()
+    }
+
+    fn write_back(&self, collection: &str, id: &str, data: &Value) -> Result<bool, SourceError> {
+        Store::put(self, collection, id, data.clone(), 0)?;
+        Ok(true)
     }
 
     fn keep_back(&self, collection: &str, id: &str, mark: u64) -> Result<bool, SourceError> {

@@ -64,6 +64,9 @@ pub struct Engine<'a> {
     seen: Cell<usize>,
     /// The whole of them, as the server last counted (`total`); None from an older server.
     of: Cell<Option<usize>>,
+    /// The collections whose clashes are kept for the person (Plenty Core 0.35.0, K8): the round sets its things
+    /// (`Kind::Things`); none until then.
+    clashes_for: std::cell::RefCell<Option<Vec<String>>>,
 }
 
 /// The question for one page of a pull from `since` (Plenty Core 0.34.7: `totals=1` for "N of M", `kept=1` for
@@ -105,7 +108,21 @@ impl<'a> Engine<'a> {
             source,
             seen: Cell::new(0),
             of: Cell::new(None),
+            clashes_for: std::cell::RefCell::new(None),
         }
+    }
+
+    /// Keeps sync clashes (Plenty Core 0.35.0, K8) only for these collections; the round gives its things
+    /// (`Kind::Things`), whose changes go whole. Until it's set, none are (the send says lastWins, as before).
+    pub fn watch_clashes(&self, collections: &[String]) {
+        *self.clashes_for.borrow_mut() = Some(collections.to_vec());
+    }
+
+    fn watches(&self, c: &str) -> bool {
+        self.clashes_for
+            .borrow()
+            .as_ref()
+            .is_some_and(|l| l.iter().any(|x| x == c))
     }
 
     /// How many changes this engine's pulls have had from the server, and how many there are in all when the server
@@ -285,10 +302,13 @@ impl<'a> Engine<'a> {
         report: &mut Report,
     ) -> Result<Vec<Pending>, SyncError> {
         let changes: Vec<&Change> = batch.iter().map(|p| &p.change).collect();
+        // a watched collection asks the server to say when it has a newer copy (Plenty Core 0.35.0, K8): the clash
+        // is kept for the person, and this phone's change goes on top of it straight after, as with lastWins
+        let watched = !batch.is_empty() && batch.iter().all(|p| self.watches(&p.change.c));
         let answer = self.client.call_sync(
             "POST",
             "/api/v1/sync",
-            Some(&json!({ "lastWins": true, "changes": changes })),
+            Some(&json!({ "lastWins": !watched, "changes": changes })),
         )?;
         let Some(results) = answer.get("results").and_then(Value::as_array) else {
             report.failed += batch.len();
@@ -365,6 +385,24 @@ impl<'a> Engine<'a> {
                 }
             } else if result.get("conflict").and_then(Value::as_bool) == Some(true) {
                 let current = result.get("current");
+                // two phones changed it: both versions kept for the person to choose (K8)
+                if let Some(cur) = current
+                    .filter(|c| watched && c.get("deleted").and_then(Value::as_bool) != Some(true))
+                {
+                    let theirs = cur.get("data").cloned().unwrap_or(Value::Null);
+                    if let Some(mine) = ch.data.as_ref().filter(|m| !ch.deleted && **m != theirs) {
+                        crate::clash::note(
+                            self.client,
+                            crate::clash::Clash {
+                                c: ch.c.clone(),
+                                id: ch.id.clone(),
+                                mine: mine.clone(),
+                                theirs,
+                                at: now,
+                            },
+                        )?;
+                    }
+                }
                 let rev = current
                     .and_then(|c| c.get("rev"))
                     .and_then(Value::as_i64)
