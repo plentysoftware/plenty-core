@@ -938,6 +938,35 @@ def words_colour(grid, bg, need, around=None):
             g = key[c]
             if g is not None:
                 groups.setdefault(g, []).append((y, x))
+    # one colour across a step of 16 is still one colour: neighbouring steps whose own colours are a few levels apart
+    # are one group (a small orange chevron's pixels fell into three steps of two each, too few to count, and a
+    # half-tone beside them was read as its colour, 2.2:1, round 3's self-test)
+    main = {}
+    for g, cells in groups.items():
+        tally = {}
+        for y, x in cells:
+            tally[grid[y][x]] = tally.get(grid[y][x], 0) + 1
+        main[g] = max(tally.items(), key=lambda kv: kv[1])[0]
+    joined = {g: g for g in groups}
+
+    def top(g):
+        while joined[g] != g:
+            g = joined[g]
+        return g
+    ordered = sorted(groups)
+    for i, a in enumerate(ordered):
+        for b in ordered[i + 1:]:
+            if b[0] - a[0] > 1:
+                break
+            if (all(abs(a[j] - b[j]) <= 1 for j in range(3))
+                    and sum((main[a][j] - main[b][j]) ** 2 for j in range(3)) <= 12 * 12):
+                joined[top(b)] = top(a)
+    if any(top(g) != g for g in groups):
+        merged = {}
+        for g, cells in groups.items():
+            merged.setdefault(top(g), []).extend(cells)
+        groups = merged
+        key = {c: (top(g) if g is not None else None) for c, g in key.items()}
     # how near each pixel is to the background: within two of the grid's steps
     near = [[False] * cols for _ in range(rows)]
     for y in range(rows):
@@ -1077,6 +1106,11 @@ def contrast_problems(root, pixels, hidden=()):
         x0, y0, x1, y1 = max(b[0], 0), max(b[1], 0), min(b[2], w), min(b[3], h)
         if (x0, y0, x1, y1) != tuple(b):
             # cut off by the screen's edge: only part of it on show
+            continue
+        if (b[0] <= 0 or b[2] >= w) and b[2] - b[0] < b[3] - b[1]:
+            # a sliver at the screen's side, narrower than it's tall: Android cut its box to the screen, so the rest
+            # is off it (the next chip in a row that scrolls sideways: 'Weekends', 16 pixels of its edge, read 3.9:1,
+            # round 3's self-test)
             continue
         if x1 - x0 < 8 or y1 - y0 < 8 or (x1 - x0) * (y1 - y0) > 0.4 * w * h:
             continue
