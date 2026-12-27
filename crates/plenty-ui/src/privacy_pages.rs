@@ -1342,6 +1342,7 @@ mod tests {
 }
 
 #[cfg(test)]
+#[allow(clippy::indexing_slicing)]
 mod guest_tests {
     use super::*;
 
