@@ -43,6 +43,8 @@ pub mod parcels;
 /// The household's people photos from Plenty Connect (`people-photos`; Plenty Find's own photo).
 pub mod people_photos;
 pub mod phone;
+/// The home server's own certificate, pinned at join (Plenty Core 0.35.0, SEC-09).
+pub mod pin;
 pub mod removed_here;
 pub mod restore;
 pub mod round;

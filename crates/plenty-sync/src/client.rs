@@ -84,6 +84,9 @@ pub(crate) mod keys {
     pub const FEATURES: &str = "connect.features";
     /// The collections the server's last hello listed (Plenty Core 0.34.3; not a Kotlin key, so not in ALL).
     pub const COLLECTIONS: &str = "connect.collections";
+    /// The home server's own certificate's SHA-256, pinned for the home address (Plenty Core 0.35.0, SEC-09; not a
+    /// Kotlin key, so not in ALL).
+    pub const HOME_CERT: &str = "connect.home_cert";
     pub const ALL: &[&str] = &[
         SERVER,
         DEVICE,
@@ -174,6 +177,14 @@ pub struct Client {
     ledger: Arc<dyn Ledger>,
     clock: Arc<dyn Clock>,
     resolve: Arc<Resolver>,
+}
+
+/// Pins a join link's home certificate before its first call (preview, the box key, the join), so even the first
+/// answer comes only from the household's own server (SEC-09).
+fn pin_link(link: &JoinLink) {
+    if let (Some(home), Some(cert)) = (&link.home, &link.home_cert) {
+        crate::pin::set(home, Some(cert));
+    }
 }
 
 fn s(v: &Value, key: &str) -> Option<String> {
@@ -337,14 +348,19 @@ impl Client {
         ledger: Arc<dyn Ledger>,
         clock: Arc<dyn Clock>,
     ) -> Client {
-        Client {
+        let c = Client {
             info,
             http,
             key,
             ledger,
             clock,
             resolve: Arc::new(crate::net::system_resolve),
+        };
+        // the home certificate pinned at join holds from the start (SEC-09)
+        if let Some(home) = c.home() {
+            crate::pin::set(&home, c.home_cert().as_deref());
         }
+        c
     }
 
     /// The same with its own name lookup (for tests).
@@ -396,6 +412,10 @@ impl Client {
 
     /// Forgets everything about the server on this phone.
     pub(crate) fn clear(&self) -> Result<(), SyncError> {
+        if let Some(home) = self.home() {
+            crate::pin::set(&home, None);
+        }
+        self.ledger.remove(k::HOME_CERT).map_err(SyncError::store)?;
         for key in k::ALL {
             self.ledger.remove(key).map_err(SyncError::store)?;
         }
@@ -439,6 +459,26 @@ impl Client {
     /// What the server calls this phone.
     pub fn device_name(&self) -> Option<String> {
         self.get(k::DEVICE_NAME)
+    }
+
+    /// The home server's own certificate's SHA-256 fingerprint, pinned for the home address (Plenty Core 0.35.0,
+    /// SEC-09), if the join link or the server gave one.
+    pub fn home_cert(&self) -> Option<String> {
+        self.get(k::HOME_CERT)
+    }
+
+    /// Keeps the home address and its certificate's pin together: the old home's pin goes, the new one's is set
+    /// (or none). `cert` is what the server or the link said.
+    fn put_home(&self, home: Option<String>, cert: Option<String>) -> Result<(), SyncError> {
+        if let Some(old) = self.home() {
+            crate::pin::set(&old, None);
+        }
+        let cert = cert.and_then(|c| crate::pin::normalise(&c));
+        if let Some(h) = &home {
+            crate::pin::set(h, cert.as_deref());
+        }
+        self.put_opt(k::HOME, home)?;
+        self.put_opt(k::HOME_CERT, cert)
     }
 
     /// The home address.
@@ -972,6 +1012,7 @@ impl Client {
     /// Before joining: who the code is for and the household's name, without using the code up. `None` from a server
     /// older than 0.6.
     pub fn preview(&self, link: &JoinLink) -> Result<Option<Preview>, SyncError> {
+        pin_link(link);
         let order = address_order(link.home.as_deref(), link.away.as_deref(), None);
         let key = self
             .fetch_box_key(&order, Some(&link.server_id), link.fingerprint.as_deref())?
@@ -1024,6 +1065,7 @@ impl Client {
             body.insert("name".into(), json!(n));
         }
         body.insert("device".into(), Value::Object(device));
+        pin_link(link);
         let order = address_order(link.home.as_deref(), link.away.as_deref(), None);
         let found =
             self.fetch_box_key(&order, Some(&link.server_id), link.fingerprint.as_deref())?;
@@ -1048,7 +1090,10 @@ impl Client {
         self.put_opt(k::HOUSE, s(&o, "house"))?;
         self.put_opt(k::PERSON, o.get("person").and_then(|p| s(p, "id")))?;
         self.put_opt(k::PERSON_NAME, o.get("person").and_then(|p| s(p, "name")))?;
-        self.put_opt(k::HOME, s(&a, "home").or_else(|| link.home.clone()))?;
+        self.put_home(
+            s(&a, "home").or_else(|| link.home.clone()),
+            s(&a, "homeCert").or_else(|| link.home_cert.clone()),
+        )?;
         self.put_opt(k::AWAY, s(&a, "away").or_else(|| link.away.clone()))?;
         self.put_opt(k::BOX, found.as_ref().map(|b| b.key.clone()))?;
         self.put_flag(k::BOX_CHECKED, found.as_ref().is_some_and(|b| b.checked))?;
@@ -1173,7 +1218,13 @@ impl Client {
         let answer = self.send_json(method, path, &bytes, &order, true, key.as_deref())?;
         // the server may have new addresses for itself
         if let Some(a) = answer.get("addresses").filter(|a| a.is_object()) {
-            self.put_opt(k::HOME, s(a, "home").or_else(|| self.home()))?;
+            // the pin follows the server's word: a server that knows `home-cert` and sends none has had it taken off
+            let cert = match s(a, "homeCert") {
+                Some(c) => Some(c),
+                None if self.heard_feature("home-cert") => None,
+                None => self.home_cert(),
+            };
+            self.put_home(s(a, "home").or_else(|| self.home()), cert)?;
             self.put_opt(k::AWAY, s(a, "away").or_else(|| self.away()))?;
         }
         Ok(answer)

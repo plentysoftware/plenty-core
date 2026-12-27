@@ -113,11 +113,12 @@ impl UreqHttp {
 fn agent(connect: Duration) -> ureq::Agent {
     use std::sync::Arc;
     use ureq::tls::{TlsConfig, TlsProvider};
+    use ureq::unversioned::transport::Connector;
     let tls = TlsConfig::builder()
         .provider(TlsProvider::Rustls)
         .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
         .build();
-    ureq::Agent::config_builder()
+    let config = ureq::Agent::config_builder()
         .http_status_as_error(false)
         .max_redirects(0)
         // WebDAV's PROPFIND, MKCOL, MOVE and COPY (ureq refuses any method outside HTTP's own nine by default)
@@ -129,8 +130,18 @@ fn agent(connect: Duration) -> ureq::Agent {
         .tls_config(tls)
         // the household's own Plenty Connect never goes through a proxy (Declan's answer P4)
         .proxy(None)
-        .build()
-        .into()
+        .build();
+    // Plenty Core 0.35.0 (SEC-09): a pinned home address gets its TLS from crate::pin (its own certificate, matched
+    // by SHA-256); every other address ureq's own, checked against the authorities as before
+    let connector = ()
+        .chain(ureq::unversioned::transport::TcpConnector::default())
+        .chain(crate::pin::PinnedTls)
+        .chain(ureq::unversioned::transport::RustlsConnector::default());
+    ureq::Agent::with_parts(
+        config,
+        connector,
+        ureq::unversioned::resolver::DefaultResolver::default(),
+    )
 }
 
 #[cfg(feature = "http")]
