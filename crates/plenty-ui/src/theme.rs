@@ -873,8 +873,16 @@ mod tests {
         for (bar, accent) in apps {
             for dark in [true, false] {
                 let t = Theme::for_app(&Choices::default(), dark, bar, accent);
-                assert_eq!(t.on_bar & 0xFFFFFF, WHITE, "{bar:06x}: words on the bar are plain white");
-                assert!(contrast(WHITE, t.bar) >= 4.5, "{bar:06x}: white on {:06x}", t.bar);
+                assert_eq!(
+                    t.on_bar & 0xFFFFFF,
+                    WHITE,
+                    "{bar:06x}: words on the bar are plain white"
+                );
+                assert!(
+                    contrast(WHITE, t.bar) >= 4.5,
+                    "{bar:06x}: white on {:06x}",
+                    t.bar
+                );
             }
         }
     }
