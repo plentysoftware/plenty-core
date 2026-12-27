@@ -129,7 +129,22 @@ public class PlentyInCall extends InCallService {
         }
         idOf(call);
         call.registerCallback(callback);
+        outgoing(call);
         changed();
+    }
+
+    /** A call going out to an emergency number starts the 24-hour pause on blocking (PlentyEmergency, TALK-08). */
+    private void outgoing(Call call) {
+        try {
+            Call.Details d = call.getDetails();
+            boolean out = Build.VERSION.SDK_INT >= 29
+                ? d != null && d.getCallDirection() == Call.Details.DIRECTION_OUTGOING
+                : call.getState() != Call.STATE_RINGING;
+            Uri h = d == null ? null : d.getHandle();
+            if (out && h != null) PlentyEmergency.calling(this, h.getSchemeSpecificPart());
+        } catch (Exception e) {
+            Log.w("PlentyInCall", "a new call couldn't be checked: " + e.getClass().getSimpleName());
+        }
     }
 
     @Override

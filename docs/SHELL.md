@@ -804,11 +804,23 @@ From `20261224 Fossify reference for Talk 1.0.0` (Fossify's Phone and Messages a
 | `telecom::keep_mms_notice` | `PlentySms.keepNotice`: an m-notification-ind row in `content://mms/inbox` and its sender in `…/addr` | Android's MMS store |
 | `telecom::act(…, "sim", id)` | `Call.phoneAccountSelected` for a call in `STATE_SELECT_PHONE_ACCOUNT` (`choose_sim`) | The in-call service |
 | the call notice | `PlentyInCall`: `addPerson` (the lookup address or `tel:`), Answer as an activity (`PlentyActivity` answers with `plenty_call_act`), the call screen opened when `areNotificationsEnabled` or `canUseFullScreenIntent` says the full-screen notice can't show | The in-call service and Android's notifications |
-| `ScreenAnswer::skip_log` | `CallResponse.Builder.setSkipCallLog` | The call-screening service |
+| `ScreenAnswer::skip_log` | Ignored since Plenty Core 0.35.0: a rejected call always goes in the call log (`setSkipCallLog(false)`; TALK-08) | The call-screening service |
 | `rows::query_why` | `PlentyRows.lastFailure()`, the reason for the last read on this thread | Android's content stores |
 | `rows::batch_why` | `PlentyRows.lastFailure()` after `batch` (and `insert`, `update`, `delete` keep it too; Plenty Core 0.34.9) | Android's content stores |
 | `contacts::default_account` | `RawContacts.DefaultAccount.getDefaultAccountForNewContacts` on Android 16 and later (read by name), `Settings.getDefaultAccount` on 14 and 15; the reason logged (Plenty Core 0.34.9) | The contacts store |
 | `accounts::ensure_plenty_account`, `accounts::plenty` | `PlentyAccounts.ensure` (AccountManager.addAccountExplicitly), `PlentyAuthenticator` and `PlentyAuthService` (the authenticator the shell's manifest declares, type `org.plentysoftware.account`, `res/xml/plenty_authenticator.xml`): one local Plenty account, no password, nothing synced (Plenty Core 0.34.9) | AccountManager |
 
 **Rules (the Standard and the Core guide):** let Telecom ring (no `IN_CALL_SERVICE_RINGING`); receivers never work on the main thread; every text notice is a message notice; buttons that show a screen are activities; Do Not Disturb belongs to Android (no `bypass_dnd` on message or call channels).
+
+## Plenty Core 0.35.0: emergency numbers, texts' result codes (TALK-08)
+
+| Call | What it reaches | Why it isn't plain Rust |
+|---|---|---|
+| `telecom::emergency_numbers` | `PlentyEmergency.numbers`: 000, 112 and 106 always (`telecom::ALWAYS_EMERGENCY`), then `TelephonyManager.getEmergencyNumberList` (Android 10 and later; the SIM's own list and the country's, needs `READ_PHONE_STATE`) | Telephony |
+| `telecom::is_emergency` | `PlentyEmergency.isEmergency`: the three, then `TelephonyManager.isEmergencyNumber` (Android 10 and later) or `PhoneNumberUtils.isEmergencyNumber` | Telephony |
+| `telecom::last_emergency_call`, `telecom::blocking_paused` | `PlentyEmergency.lastCall`: the time of the last call out to an emergency number, kept by `PlentyInCall.onCallAdded` and `PlentyTelecom.placeCall` in device-protected preferences (never the number) | The in-call service |
+| the call screening's own rule | `PlentyScreening`: a call from an emergency number, or any call within 24 hours of a call to one, rings: the app isn't asked, and nothing is blocked, rejected or silenced. A rejected call always goes in the call log | The call-screening service |
+| `telecom::Sent` `code` and `http`, `telecom::MmsDownloaded` | `PlentySmsIn`: Android's raw result code on every sending answer and download (`ok` only for `Activity.RESULT_OK`, so 0, `RESULT_ERROR_NONE`, is never sent: a phone with no SIM gives it for a text that never went), and a picture message's `SmsManager.EXTRA_MMS_HTTP_STATUS`; `telecom::why_not_sent` and `failure_key` give the plain reason | A broadcast receiver |
+
+**Android's own block list (`BlockedNumberContract`).** A number on Android's block list is blocked by Android itself, before any app is asked. After an emergency call Android lifts its own list for a while by itself (the carrier's emergency callback window, set by the carrier and often 2 hours, sometimes shorter), then blocks again. An app can't change that window, and can't lift Android's list for 24 hours without removing the numbers. So Core's 24-hour pause covers the app's own rules (blocked, hidden, unknown, scam, prefix and country, silence), which the screening service skips for 24 hours; a number the person also put on Android's own list rings only within the carrier's window. Talk says so on its Blocked page.
 

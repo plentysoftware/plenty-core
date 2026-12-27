@@ -137,6 +137,7 @@ public final class PlentyTelecom {
             // "voicemail:": the phone's own voicemail, its number found by Android (the carrier may not tell apps)
             Uri to = "voicemail:".equals(number) ? Uri.fromParts("voicemail", "", null) : Uri.fromParts("tel", number, null);
             tm.placeCall(to, extras);
+            PlentyEmergency.calling(c, number);
             return true;
         } catch (SecurityException e) {
             Log.w(TAG, "a call couldn't be placed: no permission");

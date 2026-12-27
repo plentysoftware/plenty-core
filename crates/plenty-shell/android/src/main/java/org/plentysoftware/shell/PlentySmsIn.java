@@ -20,7 +20,8 @@ import java.util.concurrent.Executors;
 /**
  * Texts arriving and the answers to texts sent, for the default texting app (docs/SHELL.md "Calls and texts"):
  * SMS_DELIVER ("sms": the number, the words, when, the SIM), WAP_PUSH_DELIVER ("wap": a picture message's notice,
- * as base64), and the sent, delivered (with the report's own status), MMS sent and MMS downloaded answers. Each goes
+ * as base64), and the sent, delivered (with the report's own status), MMS sent and MMS downloaded answers (each
+ * with Android's raw result code, and a picture message's with the carrier's HTTP status). Each goes
  * to the app's Rust, which keeps the text in Android's store and shows it, on one worker thread (never Android's main
  * thread), the broadcast finished in a finally. No logic here.
  */
@@ -30,6 +31,8 @@ public class PlentySmsIn extends BroadcastReceiver {
     static final String MMS_SENT = "org.plentysoftware.shell.MMS_SENT";
     static final String MMS_DOWNLOADED = "org.plentysoftware.shell.MMS_DOWNLOADED";
     static final String TAG = "PlentySmsIn";
+    /** SmsManager.EXTRA_MMS_HTTP_STATUS: the carrier's HTTP status for a picture message sent or fetched. */
+    static final String HTTP_STATUS = "android.telephony.extra.MMS_HTTP_STATUS";
 
     /**
      * The one worker every text and report is handled on, in the order they came (Plenty Core 0.34.5, as Fossify's
@@ -114,8 +117,14 @@ public class PlentySmsIn extends BroadcastReceiver {
                 JSONObject o = new JSONObject()
                     .put("id", intent.getStringExtra("id"))
                     .put("last", intent.getIntExtra("part", 1) == 1)
+                    // `ok` only for Activity.RESULT_OK (-1); `code` is Android's raw result code, so the app can tell 0
+                    // (RESULT_ERROR_NONE, which a phone with no SIM gives for a text that never went) from a sent one
                     .put("ok", result == Activity.RESULT_OK)
                     .put("code", result);
+                if (MMS_SENT.equals(action)) {
+                    // the carrier's HTTP status for a picture message (Plenty Core 0.35.0), 0 when Android gave none
+                    o.put("http", intent.getIntExtra(HTTP_STATUS, 0));
+                }
                 if (DELIVERED.equals(action)) {
                     // the report itself, which says whether the text really arrived (Plenty Core 0.34.5): its status,
                     // its format and its pdu (plenty_shell::telecom::Delivery)
@@ -145,7 +154,10 @@ public class PlentySmsIn extends BroadcastReceiver {
                 }
                 if (f.exists() && !f.delete()) Log.w(TAG, "a downloaded picture message stayed in the cache");
                 PlentyTelecom.tell(c, "mms_downloaded", new JSONObject()
-                    .put("id", id).put("ok", !pdu.isEmpty()).put("pdu", pdu).put("sub", sub).toString());
+                    .put("id", id).put("ok", !pdu.isEmpty()).put("pdu", pdu).put("sub", sub)
+                    // Android's raw result code (an SmsManager.MMS_ERROR_* when it failed) and the carrier's HTTP
+                    // status (Plenty Core 0.35.0), so the app can say why in plain words
+                    .put("code", result).put("http", intent.getIntExtra(HTTP_STATUS, 0)).toString());
                 break;
             }
             default:

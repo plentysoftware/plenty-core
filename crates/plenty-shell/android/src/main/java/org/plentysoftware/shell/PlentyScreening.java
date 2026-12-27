@@ -12,10 +12,13 @@ import org.json.JSONObject;
 /**
  * The call-screening service of the default phone app: Android asks it about each incoming call before it rings.
  * The app's Rust answers event "screen" ({"number", "hidden"}) with {"block": true} (blocked numbers, hidden
- * numbers, numbers not in contacts, scam numbers when that's on: rejected, still in the call log unless the answer
- * also says "skip_log": true) or {"silence":
- * true} (Silence unknown callers: it doesn't ring, but still reaches voicemail and the call log). No answer lets it
- * ring. No logic here.
+ * numbers, numbers not in contacts, scam numbers when that's on: rejected, and always still in the call log, so a
+ * call back is never lost) or {"silence": true} (Silence unknown callers: it doesn't ring, but still reaches
+ * voicemail and the call log). No answer lets it ring.
+ *
+ * One rule is kept here whatever the app answers (Plenty Core 0.35.0, TALK-08): a call from an emergency number,
+ * or any call in the 24 hours after a call to one (PlentyEmergency), is never blocked, rejected or silenced, and the
+ * app isn't asked. The call log is never skipped (the old "skip_log" answer is ignored).
  */
 public class PlentyScreening extends CallScreeningService {
     @Override
@@ -27,13 +30,18 @@ public class PlentyScreening extends CallScreeningService {
             if (incoming) {
                 Uri h = details.getHandle();
                 String number = h == null ? "" : h.getSchemeSpecificPart();
+                if (PlentyEmergency.isEmergency(this, number) || PlentyEmergency.paused(this)) {
+                    // let it ring: never blocked or silenced (TALK-08)
+                    respondToCall(details, r.build());
+                    Log.i("PlentyScreening", "let ring (emergency rule) in " + (SystemClock.elapsedRealtime() - start) + " ms");
+                    return;
+                }
                 JSONObject a = PlentyTelecom.answer(this, "screen", new JSONObject()
                     .put("number", number == null ? "" : number)
                     .put("hidden", number == null || number.isEmpty()).toString());
                 if (a.optBoolean("block")) {
-                    r.setDisallowCall(true).setRejectCall(true).setSkipNotification(true);
-                    // left out of the call log too when the app says so (Plenty Core 0.34.5; Fossify does)
-                    if (a.optBoolean("skip_log")) r.setSkipCallLog(true);
+                    // rejected, never left out of the call log (Plenty Core 0.35.0, TALK-08)
+                    r.setDisallowCall(true).setRejectCall(true).setSkipNotification(true).setSkipCallLog(false);
                 } else if (a.optBoolean("silence") && Build.VERSION.SDK_INT >= 29) {
                     r.setSilenceCall(true);
                 }
