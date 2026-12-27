@@ -558,6 +558,10 @@ def adb_glitch(s, out):
     count = os.path.join(out, "adb-count")
     with open(fake, "w") as fh:
         fh.write(f"""#!/bin/sh
+case "$*" in
+  *wait-for-device*) echo wait >> {count}-waits; exit 0;;
+  *uptime*) echo "4242.00 8000.00"; exit 0;;
+esac
 n=$(cat {count} 2>/dev/null || echo 0); n=$((n + 1)); echo $n > {count}
 case "$*" in
   *nomatch*) exit 1;;
@@ -573,6 +577,7 @@ echo "topResumedActivity=ActivityRecord{{1 u0 {PKG}/x t9}}"
         check(PKG in got, f"adb glitch: tried again past two 'error: closed' ({got.strip()[:60]!r})")
         with open(count) as fh:
             check(fh.read().strip() == "3", "adb glitch: three tries in all")
+        check(os.path.exists(count + "-waits"), "adb glitch: after the second, it waited for the phone")
         with open(count, "w") as fh:
             fh.write("10")
         check(s.sh(fake, "shell", "nomatch") == "", "adb glitch: a command that failed on the phone gives nothing")

@@ -223,7 +223,8 @@ ADB_GLITCH_LIMIT = 5
 
 def sh(*args, timeout=60):
     """A command's output. adb's own failures ("error: closed", "error: device offline", "adb: …": nothing reached the
-    phone) are tried again, up to four times, a moment apart, and said in the log as ADB lines: in Plenty Core 0.35.0's
+    phone) are tried again, up to four times, a moment apart (after the second, once the phone is back), and said in
+    the log as ADB lines: in Plenty Core 0.35.0's
     round 2 three adb calls came back empty within 7 ms, so the app was taken to have gone away ("another app was in
     front", the WHY lines empty) while it was still there. A command that ran on the phone and failed (a grep that
     matched nothing) isn't tried again. A retry only asks again: whether the app is there is still the answer's (a real
@@ -240,6 +241,22 @@ def sh(*args, timeout=60):
         adb_glitches[0] += 1
         print(f"ADB: {err[:200]} (try {attempt + 1} of 4: {' '.join(str(a) for a in args[1:])[:80]})", flush=True)
         time.sleep(1 + attempt)
+        if attempt == 1:
+            # still failing: wait for the phone to be back (up to 6 minutes: round 2's outages went quiet for that
+            # long, every call empty, then the walk carried on), and say how long it took and how long the phone has
+            # been up (a restart of the emulator would show)
+            began = time.monotonic()
+            try:
+                subprocess.run([ADB, "wait-for-device"], capture_output=True, timeout=360)
+            except subprocess.TimeoutExpired:
+                pass
+            try:
+                up = subprocess.run([ADB, "shell", "cat /proc/uptime"], capture_output=True, text=True,
+                                    timeout=30).stdout.split()[:1]
+            except subprocess.TimeoutExpired:
+                up = []
+            print(f"ADB: waited {time.monotonic() - began:.0f} s for the phone; up {up[0] if up else '?'} s",
+                  flush=True)
     return r.stdout
 
 
@@ -2290,6 +2307,12 @@ def join_camera(mode, where):
     """Scan the QR code on the emulator: the camera's why first, then the camera refused (or none) said plainly."""
     tap(where["Scan the QR code"])
     here = dict(tappables(dump()))
+    if ("Continue" not in here or "Not now" not in here) and "Scan the QR code" in here:
+        # nothing changed: a tap the page took while still settling in (sideways, round 1 and round 2's shard 8, the
+        # page as it was before the tap): once more, as the walk does for any row, so a dead button still fails
+        time.sleep(1.5)
+        tap(here["Scan the QR code"])
+        here = dict(tappables(dump()))
     if "Continue" not in here or "Not now" not in here:
         problem(f"{mode}: Join Plenty Connect › Scan the QR code didn't say why the camera first (Continue, Not now)")
         return
