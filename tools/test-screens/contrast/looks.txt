@@ -57,3 +57,4 @@ r2-progress-stopped | Settings › Core 0.34.8 pieces › Stop | -
 r2-header-over-button | Settings › Weather pieces | -
 # round 3: a tab's pill, mostly filled and partly beside the bar, under its white word
 r3-tab-pill | Settings › To Do pieces | -
+r3-small-call-key | Settings › People and calls › Ringing screen | -

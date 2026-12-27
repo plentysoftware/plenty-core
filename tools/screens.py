@@ -955,13 +955,18 @@ def words_colour(grid, bg, need, around=None):
     # and the background is the rim where they meet (a swatch's edge on the page, a switch's track), not words
     areas = [around] if around is not None and around != bg else []
     for g, cells in groups.items():
-        if len(cells) < need:
+        # small words on a small screen are few pixels in each of their shades (the normal screen's call keys: the
+        # word under a key in groups of 7 and 8, under the 9 asked, and the key's faint rim taken for it, round 3's
+        # self-test): a group a third of `need` may be words; a filled shape needs all of it
+        if len(cells) < max(3, need // 3):
             continue
         # inside a filled shape: its own colour two steps away on every side (a bold letter's strokes aren't)
         inside = sum(1 for y, x in cells
                      if all(same(y + dy, x + dx, g) for dy, dx in ((-2, 0), (2, 0), (0, -2), (0, 2), (-1, 0),
                                                                    (1, 0), (0, -1), (0, 1))))
         close = sum(1 for y, x in cells if near[y][x])
+        if inside >= 0.5 * len(cells) and len(cells) < need:
+            continue
         if inside >= 0.5 * len(cells):
             tally = {}
             for y, x in cells:
