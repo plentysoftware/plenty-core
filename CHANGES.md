@@ -242,7 +242,10 @@ an app's sync, data or words changes.
 7. Give the app its own `plenty_notification` drawable (one colour, 24dp) if the shared bell isn't right for it.
 8. Set `shared::Ctx`'s new `joined` field (whether the app is joined to Plenty Connect; the Connect app: true), and
    drop any lifecycle code of the app's own for App lock: `Phone::kept` and `lock_glue!` now do Lock again after.
-9. Nothing else: the new tokens, widths, share menu and pieces come with the glue.
+9. Its own ⓘ icons and information cards use `PlentyTheme.info` (blue), never the accent; its own App lock words
+   go (Core's plain ones come with the glue).
+10. Nothing else: the new tokens, widths, share menu, pieces, "After 30 seconds" and Lock again after come with the
+    glue.
 
 ## 0.34.7 (December 2026)
 

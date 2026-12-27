@@ -1,10 +1,14 @@
 # Security
 
-To report a security problem, email support@plentysoftware.org. Please don't open a public issue for it. A fix goes out in a Core release, and in each Plenty app as it moves to it.
+To report a security problem privately, use GitHub's private vulnerability reporting: the **Report a vulnerability** button on this repo's [Security tab](https://github.com/plentysoftware/plenty-core/security/advisories/new) (only the maintainers can see it). Or email support@plentysoftware.org. Please don't open a public issue for it. A fix goes out in a Core release, and in each Plenty app as it moves to it.
+
+## Which apps have these safeguards
+
+The safeguards below are in Plenty Core **from 0.34.2**, and an app has them once it's built on that Core or newer. Today that's **Plenty Talk, Phone, Messages and Contacts** (0.24.8 and newer) and **Plenty Connect** (the server and the app, 0.35.6 and newer). The other apps are still on Core 0.33.0 (Plenty Health on 0.31.2), so they don't all have them yet: for one, Android's own backup isn't switched off in every one of them, and not every one checks its permissions list or its libraries in its Build. Each gets them as it moves to the current Core, one or two apps at a time.
 
 ## What Plenty Core holds
 
-Plenty Core holds the family's encryption and sync code. It never holds a phone's private key (that stays in the Android Keystore; Core asks it to sign), never logs anything personal, and has no `unsafe` code of its own (`unsafe_code = "forbid"` for every crate).
+Plenty Core holds the family's encryption and sync code. It never holds a phone's private key (that stays in the Android Keystore; Core asks it to sign), and never logs anything personal. Every crate forbids `unsafe` code (`unsafe_code = "forbid"`) except `plenty-shell`, the bridge to Android's system: it denies `unsafe` code instead (`unsafe_code = "deny"`) and allows only its reviewed system calls (the entry points Android calls, and the NDK and JNI calls behind them), one at a time, each with the reason beside it ([docs/SHELL.md](docs/SHELL.md)). An app's own crate does the same for the functions Android calls into it.
 
 - **The encrypted link to Plenty Connect** (`plenty-crypto::boxv1`): a new P-256 key for every request, ECDH with the server's key, HKDF-SHA256 and AES-256-GCM. The server's key is pinned from the join code, so a certificate authority, a proxy or anyone on the network can't read or change the data, even over plain http at home.
 - **Sealing** (`plenty-crypto`): AES-256-GCM throughout. `boxv1::seal`, `atrest::seal` and `atrest::seal_text` return an error when a seal fails, never empty bytes (0.34.2).
