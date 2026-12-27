@@ -141,6 +141,15 @@ hints and bar words, emergency numbers never blocked, and casting (not yet prove
 - **No real towns in public text:** `tools/public_text.py` (Check) fails on a real town that isn't a capital; the
   protocol vectors use Hobart. Check also says when the workspace's `Cargo.lock` is out of date.
 - The sample gains Sample checks rows for every piece above (and Settings › Core 0.35.0 pages).
+- **The walk's own steadiness** (from the checks' rounds): adb's own failures are tried again after waiting for the
+  phone, each said as an ADB line with the phone's uptime, free memory and the app's process; more than five on one
+  walk is a problem, and the app gone after a retry still fails its row. Every "the app went away" also says the
+  phone's state. Settings' rows end only after two unchanged scrolls. The contrast check reads only the app's own
+  words: not Android's windows, the keyboard, pictures, rows under the top bar, a progress bar's value or the soft
+  edge of words beside a filled shape (50 real looks in the offline test, faint words still failing). The rows'
+  minutes come from the seven screens' timings, and a shard past its time fails rather than run into GitHub's limit.
+  The speed check passes the sample's first open again before it looks for the tabs.
+- The sample's `Cargo.lock` moves to field-offset 0.3.8 (0.3.6 was yanked).
 
 ### What each app must do
 

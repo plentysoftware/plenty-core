@@ -61,17 +61,10 @@ settled() {
   sleep 2
 }
 
-# the made-up data, past first open (only a debug build takes it)
-adb logcat -c
-if [ -n "$seed" ]; then
-  adb shell am start -n "$act" --es plenty_open "$seed" >/dev/null
-  wait_line "$ready" 240 >/dev/null || { echo "the app never said its made-up data was in ($ready)"; exit 1; }
-else
-  adb shell am start -n "$act" >/dev/null
-  sleep 8
-  # no made-up data to open it with: its first open is passed the way the screens walk passes it (the plain choice
-  # each time, tools/screens.py's first_open), so the starts below open on its main screen and its tabs (Plenty Core
-  # 0.35.0: the sample's own timing, Core's baseline)
+# no made-up data to open it with: its first open is passed the way the screens walk passes it (the plain choice
+# each time, tools/screens.py's first_open), so it's on its main screen and its tabs (Plenty Core 0.35.0: the
+# sample's own timing, Core's baseline). Nothing is tapped when the app is on its main screen already.
+pass_first_open() {
   python3 -I - "$(dirname "$0")/screens.py" "$pkg" <<'PY' || true
 import importlib.util, sys, tempfile
 path, pkg = sys.argv[1], sys.argv[2]
@@ -84,6 +77,17 @@ s.current[0] = "normal"
 s.first_open("normal")
 print("first open passed: on", s.title(s.dump()) or "a page with no title")
 PY
+}
+
+# the made-up data, past first open (only a debug build takes it)
+adb logcat -c
+if [ -n "$seed" ]; then
+  adb shell am start -n "$act" --es plenty_open "$seed" >/dev/null
+  wait_line "$ready" 240 >/dev/null || { echo "the app never said its made-up data was in ($ready)"; exit 1; }
+else
+  adb shell am start -n "$act" >/dev/null
+  sleep 8
+  pass_first_open
 fi
 sleep 3
 
@@ -129,6 +133,9 @@ fi
 # timing run, Plenty Core 0.35.0 round 1, found none in one look though its bar was on screen). With
 # PLENTY_TIMING_TABS, every tab named must be found, or the check fails saying which. The tab chosen now comes last
 # (the sample opens on its third), so every tap changes the tab.
+# an app that shows its first open again on every start (the sample keeps no "first open done": round 2's timing
+# found nothing at the bottom after the starts, Screens 52154434956) is past it again first
+[ -n "$seed" ] || pass_first_open
 look="${RUNNER_TEMP:-/tmp}/plenty-timing.xml"
 places=()
 for _ in 1 2 3 4 5 6; do

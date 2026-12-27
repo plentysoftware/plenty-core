@@ -17,8 +17,11 @@ Check, so a change to the walk is tried in seconds, not in a two-hour Screens ro
 - Round 1's other false readings on real looks with their pictures (tools/test-screens/contrast, blanked outside the
   boxes measured): Android's own date picker, rows partly under the top bar, round keys and swatches, the bottom
   bar's pills, a switch's track, words over a picture, words under the keyboard, a faded arrow marked disabled, and
-  the self-test's looks: none fail. Faint words (3.7:1, 3.0:1) still fail at 1x, 2x and 3x, on dark and light.
+  the self-test's looks, and round 2's Next under the top bar and small white words on a card on True black: none
+  fail. Faint words (3.7:1, 3.0:1) still fail at 1x, 2x and 3x, on dark and light.
 - The app gone: the crash log goes into the report, each line once.
+- adb's own failures ("error: closed") are tried again, not taken for the app gone (round 2: three calls empty in
+  7 ms, and "the app went away" while it was there); a command that ran and failed isn't.
 - Settings' rows read to the end when one scroll leaves the list where it was (Talk's Screens on 2d2202d: sideways,
   5 rows of 20).
 - The self-test's five shards: every Settings row dealt to one of them, the sample's own checks spread from the last.
@@ -548,6 +551,53 @@ def settings_one_still_scroll(s):
     check(read == rows, f"settings rows: all 20 read past it ({len(read)} read)")
 
 
+def adb_glitch(s, out):
+    """adb failing before the phone (round 2, sideways Italic: three calls back empty in 7 ms, "the app went away")
+    is tried again; a command that ran on the phone and failed is said once, not tried again."""
+    fake = os.path.join(out, "adb-glitchy")
+    count = os.path.join(out, "adb-count")
+    with open(fake, "w") as fh:
+        fh.write(f"""#!/bin/sh
+case "$*" in
+  *wait-for-device*) echo wait >> {count}-waits; exit 0;;
+  *uptime*) echo "4242.00 8000.00"; exit 0;;
+esac
+n=$(cat {count} 2>/dev/null || echo 0); n=$((n + 1)); echo $n > {count}
+case "$*" in
+  *nomatch*) exit 1;;
+esac
+if [ $n -le 2 ]; then echo "error: closed" >&2; exit 1; fi
+echo "topResumedActivity=ActivityRecord{{1 u0 {PKG}/x t9}}"
+""")
+    os.chmod(fake, 0o755)
+    real = s.ADB
+    s.ADB = fake
+    try:
+        got = s.sh(fake, "shell", "dumpsys activity activities")
+        check(PKG in got, f"adb glitch: tried again past two 'error: closed' ({got.strip()[:60]!r})")
+        with open(count) as fh:
+            check(fh.read().strip() == "3", "adb glitch: three tries in all")
+        check(os.path.exists(count + "-waits"), "adb glitch: after the second, it waited for the phone")
+        with open(count, "w") as fh:
+            fh.write("10")
+        check(s.sh(fake, "shell", "nomatch") == "", "adb glitch: a command that failed on the phone gives nothing")
+        with open(count) as fh:
+            check(fh.read().strip() == "11", "adb glitch: … and isn't tried again")
+        # a real crash after a retry: asked again, the app isn't there, and in_front says so
+        with open(fake, "w") as fh:
+            fh.write(f"""#!/bin/sh
+n=$(cat {count} 2>/dev/null || echo 0); n=$((n + 1)); echo $n > {count}
+if [ $n -le 1 ]; then echo "error: device offline" >&2; exit 1; fi
+echo "topResumedActivity=ActivityRecord{{1 u0 com.android.launcher3/.Launcher t1}}"
+""")
+        with open(count, "w") as fh:
+            fh.write("0")
+        check(not s.in_front(), "adb glitch: the app gone after a retry is still gone (a real crash still fails)")
+        check(s.adb_glitches[0] == 3, f"adb glitch: each failed try counted ({s.adb_glitches[0]})")
+    finally:
+        s.ADB = real
+
+
 def main():
     with tempfile.TemporaryDirectory() as out:
         s = load_screens(out)
@@ -564,6 +614,7 @@ def main():
         five_shards(s3)
         s4 = load_screens(out)
         settings_one_still_scroll(s4)
+        adb_glitch(load_screens(out), out)
     if failures:
         print(f"{len(failures)} failed")
         sys.exit(1)

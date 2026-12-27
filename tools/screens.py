@@ -215,11 +215,54 @@ toast_seen = [False]
 ACTS = ("input ", "am ", "monkey ", "settings put", "wm ", "cmd ")
 
 
+# adb's own failures tried again (each an ADB line in the log), and how many one walk may have before it's a problem:
+# more than a few and the emulator's link was unsteady, so the walk isn't trusted to have seen what it says
+adb_glitches = [0]
+ADB_GLITCH_LIMIT = 5
+
+
 def sh(*args, timeout=60):
-    try:
-        return subprocess.run(args, capture_output=True, text=True, timeout=timeout).stdout
-    except subprocess.TimeoutExpired:
-        return ""
+    """A command's output. adb's own failures ("error: closed", "error: device offline", "adb: …": nothing reached the
+    phone) are tried again, up to four times, a moment apart (after the second, once the phone is back), and said in
+    the log as ADB lines: in Plenty Core 0.35.0's
+    round 2 three adb calls came back empty within 7 ms, so the app was taken to have gone away ("another app was in
+    front", the WHY lines empty) while it was still there. A command that ran on the phone and failed (a grep that
+    matched nothing) isn't tried again. A retry only asks again: whether the app is there is still the answer's (a real
+    crash still fails its row), and more than ADB_GLITCH_LIMIT of them on one walk is a problem of its own."""
+    for attempt in range(4):
+        try:
+            r = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return ""
+        err = (r.stderr or "").strip()
+        if (r.returncode == 0 or r.stdout or args[:1] != (ADB,)
+                or not (err.startswith("error:") or err.startswith("adb:"))):
+            return r.stdout
+        adb_glitches[0] += 1
+        print(f"ADB: {err[:200]} (try {attempt + 1} of 4: {' '.join(str(a) for a in args[1:])[:80]})", flush=True)
+        time.sleep(1 + attempt)
+        if attempt == 1:
+            # still failing: wait for the phone to be back (up to 6 minutes: round 2's outages went quiet for that
+            # long, every call empty, then the walk carried on), and say how long it took and how long the phone has
+            # been up (a restart of the emulator would show)
+            began = time.monotonic()
+            try:
+                subprocess.run([ADB, "wait-for-device"], capture_output=True, timeout=360)
+            except subprocess.TimeoutExpired:
+                pass
+            try:
+                said = subprocess.run(
+                    [ADB, "shell", f"cat /proc/uptime; grep -E 'MemAvailable|SwapFree' /proc/meminfo; pidof {PKG}"
+                     f" || echo 'the app: not running'; logcat -d -b crash -t 20"],
+                    capture_output=True, text=True, timeout=30).stdout.splitlines()
+            except subprocess.TimeoutExpired:
+                said = []
+            up = said[0].split()[:1] if said else []
+            # how long the phone has been up (a restarted emulator shows), its free memory, whether the app's process
+            # is there and the crash log's last lines: whether the app took the emulator down or adb only dropped
+            print(f"ADB: waited {time.monotonic() - began:.0f} s for the phone; up {up[0] if up else '?'} s; "
+                  + "; ".join(ln.strip() for ln in said[1:] if ln.strip())[:600], flush=True)
+    return r.stdout
 
 
 def shell(cmd, timeout=60):
@@ -909,19 +952,28 @@ def words_colour(grid, bg, need, around=None):
             for y, x in cells:
                 tally[grid[y][x]] = tally.get(grid[y][x], 0) + 1
             areas.append(max(tally.items(), key=lambda kv: kv[1])[0])
-        elif close >= 0.5 * len(cells):
+        elif close >= 0.2 * len(cells):
+            # a fifth of it or more beside the background: only that part counts. Words under a filled shape, in the
+            # colour of an icon on it (a call's Mute: the white microphone on its round key and the white word under
+            # it are one group, mostly on the key), are the part beside the background; the key's faint rim was taken
+            # for the words (round 2's tablet)
             tally = {}
             for y, x in cells:
-                c = grid[y][x]
-                tally[c] = tally.get(c, 0) + 1
+                if near[y][x]:
+                    c = grid[y][x]
+                    tally[c] = tally.get(c, 0) + 1
             colour = max(tally.items(), key=lambda kv: kv[1])[0]
-            glyphs.append((len(cells), contrast_ratio(colour, bg), colour, set(tally)))
+            glyphs.append((close, contrast_ratio(colour, bg), colour, set(tally)))
     glyphs = [t for t in glyphs if not any(between(t[2], bg, a) for a in areas)]
     if not glyphs:
         return None
     # the words: of the groups drawn like words and not much smaller than the largest, the clearest (the soft edge
     # round a switch's track is a thin group too, and fainter than the words beside it)
-    biggest = max(n for n, _, _, _ in glyphs)
+    # Groups too faint to be seen (under CONTRAST_UNSEEN, never measured) don't set the size: a card's round corners,
+    # the black page beyond them, outnumbered small white words on the card, which then fell under a quarter of them,
+    # and the words' soft grey edge was taken for them (round 2: Mode picker's 'Tip and split' read 4.1:1)
+    biggest = (max((t[0] for t in glyphs if t[1] >= CONTRAST_UNSEEN), default=0)
+               or max(n for n, _, _, _ in glyphs))
     _, _, colour, members = max((t for t in glyphs if t[0] >= 0.25 * biggest), key=lambda t: t[1])
     return colour, members
 
@@ -967,6 +1019,15 @@ def contrast_problems(root, pixels, hidden=()):
                         if bounds(m) and bounds(m) != bounds(n) and (label(m) or m.get("clickable") == "true")
                         and m not in set(n.iter("node")) and n not in set(m.iter("node"))]
 
+    # the page's own top bar is drawn over the list that scrolls under it, though it comes first in the look: a box
+    # after the bar's title, reaching from inside the title's band to below it, is partly under the bar (round 2: the
+    # mini player's Next, scrolled under Music pieces' bar, measured the bar's own #0B4F6C). A button wholly in the
+    # band (the bar's own actions) is still measured.
+    page_name = title(root)
+    heading = next((m for m in drawn if page_name and label(m) == page_name and bounds(m)), None)
+    after_heading = set(drawn[drawn.index(heading) + 1:]) if heading is not None else set()
+    band = bounds(heading) if heading is not None else None
+
     def px(x, y):
         i = head + (y * w + x) * 4
         return data[i], data[i + 1], data[i + 2]
@@ -976,7 +1037,12 @@ def contrast_problems(root, pixels, hidden=()):
         b = bounds(n)
         if not name or not b or n.get("enabled") == "false":
             continue
-        if (n.get("class") or "") in ("android.widget.SeekBar", "android.widget.ImageView"):
+        if band and n in after_heading and b[1] < band[3] < b[3] and overlaps(b, band):
+            continue
+        # a slider's or a progress bar's words are its value told to Android, not drawn (round 2: a stopped
+        # ProgressBar's "0%" measured its own track)
+        if (n.get("class") or "") in ("android.widget.SeekBar", "android.widget.ProgressBar",
+                                      "android.widget.ImageView"):
             continue
         if any(overlaps(b, o) for o in hidden) or any(overlaps(b, o) for o in later[id(n)]):
             continue
@@ -1125,7 +1191,11 @@ def why_gone(what):
                f"Process {PKG}|lowmemorykiller|lmkd.*kill|am_anr|am_crash|am_proc_died.*{PKG}|Force finishing.*{PKG}'"
                " | tail -60")
     own = shell(f"logcat -d -b main -t 8000 | grep -E ' plenty *:|AndroidRuntime|DEBUG *:|libc *:|{PKG}' | tail -200")
-    parts = []
+    # the phone itself: how long it has been up, its free memory, the app's process (a restarted emulator, a memory
+    # spike or the app gone shows here; empty when adb itself had dropped)
+    phone = shell(f"cat /proc/uptime; grep -E 'MemAvailable|SwapFree' /proc/meminfo; pidof {PKG} || echo 'the app: not "
+                  "running'")
+    parts = [("the phone", [" ".join(phone.split())] if phone.strip() else [])]
     for head, text in (("Android's crash log", crash), ("ActivityManager", am), ("the app's last log lines", own)):
         lines = [ln.rstrip() for ln in text.splitlines() if ln.strip() and ln.strip() not in gone_said]
         for ln in lines:
@@ -2246,6 +2316,12 @@ def join_camera(mode, where):
     """Scan the QR code on the emulator: the camera's why first, then the camera refused (or none) said plainly."""
     tap(where["Scan the QR code"])
     here = dict(tappables(dump()))
+    if ("Continue" not in here or "Not now" not in here) and "Scan the QR code" in here:
+        # nothing changed: a tap the page took while still settling in (sideways, round 1 and round 2's shard 8, the
+        # page as it was before the tap): once more, as the walk does for any row, so a dead button still fails
+        time.sleep(1.5)
+        tap(here["Scan the QR code"])
+        here = dict(tappables(dump()))
     if "Continue" not in here or "Not now" not in here:
         problem(f"{mode}: Join Plenty Connect › Scan the QR code didn't say why the camera first (Continue, Not now)")
         return
@@ -2732,6 +2808,11 @@ def lock_and_bin_checks(mode):
     """The sample's Lock again after and reminder-while-locked checks, and its big recycle bin, each in its own shard
     (special_shard)."""
     if not PKG.startswith("org.plentysoftware.sample"):
+        return
+    if over_budget[0] and SHARD_K in (special_shard("relock"), special_shard("big bin")):
+        # past the shard's time already (a problem said): its 12-minute check after it ran the job into GitHub's 120
+        # minutes, and nothing was kept (round 2, dark and small-phone shard 3)
+        problem(f"{mode}: shard {SHARD_K} of {SHARD_N}: the sample's own lock or big bin check left, past the time")
         return
     if SHARD_K == special_shard("relock"):
         relock_check(mode)
@@ -3312,51 +3393,63 @@ def walked_to_the_end(mode, page, done):
 GONE_WITH_IT = DIALOG_BUTTONS | {"Undo", "Dismiss", "Retry", "Try again"}
 
 
-# Minutes each of the sample's Settings rows took to walk (the median over the seven screens, Screens 51767956666),
-# for dealing the rows out evenly; a row not here counts as UNKNOWN_MINUTES. Dealt by count alone, one shard got
-# "Core 0.34.0 pieces" (52 minutes at large text) and others besides and ran 119 minutes of its 120.
+# Minutes each of the sample's Settings rows took to walk (the median over the seven screens, Plenty Core 0.35.0's
+# round 2, Screens 52154434956), for dealing the rows out evenly; a row not here counts as UNKNOWN_MINUTES. Dealt by
+# count alone, one shard got "Core 0.34.0 pieces" (52 minutes at large text) and others besides and ran 119 minutes of
+# its 120; with 0.35.0's new rows counted as 4 minutes each (Core 0.35.0 pages took 31), two shards ran past 100.
 ROW_MINUTES = {
-    'Core 0.34.0 pieces': 42.0,
-    # Plenty Core 0.34.8's new look and its dial pad (a guess until a run times it)
-    'Core 0.34.8 pieces': 9.0,
-    'Notes pieces': 20.0,
-    'People and calls': 19.5,
-    'Core 0.33.0 pieces': 19.0,
-    'Music pieces': 19.0,
-    'Weather pieces': 17.0,
-    'Mode picker': 14.0,
-    'To Do pieces': 14.0,
-    'Send once: a long recipe': 12.0,
-    'Share sheet': 12.0,
+    'Core 0.34.0 pieces': 31.5,
+    'Core 0.35.0 pages': 31.0,
+    'Core 0.33.0 pieces': 23.0,
+    'A sync clash: two versions': 22.5,
+    'Weather pieces': 20.5,
+    'People and calls': 18.5,
+    'Fetch a home address from outside': 16.5,
+    'To Do pieces': 15.0,
+    'Keep changes for': 14.5,
+    'Mode picker': 14.5,
+    'Send once: a long recipe': 14.5,
+    'A new password that seals data': 14.0,
+    "A transcript's language": 13.5,
     'Warranty pieces': 12.0,
-    'Budget pieces': 11.0,
-    'Your data': 10.5,
+    'Budget pieces': 11.5,
+    'Tool screen: Pay': 11.5,
+    'Your data': 11.0,
     'Clock pieces': 10.0,
+    'Notes pieces': 9.5,
     'Plants pieces': 9.5,
-    'Voice Recorder pieces': 8.5,
-    'Tool screen: Pay': 7.5,
-    'Accessibility': 6.0,
-    'Other ways to sync': 6.0,
-    'Wallet pieces': 6.0,
+    'Core 0.34.8 pieces': 9.0,
+    'Voice Recorder pieces': 8.0,
+    'Accessibility': 7.5,
+    'The screenshot notice': 7.5,
+    'The screenshot notice, twice': 6.5,
+    'Wallet pieces': 6.5,
+    'Music pieces': 6.0,
+    'Make it yours': 5.5,
+    'Other ways to sync': 5.5,
     'Recipes pieces': 5.5,
-    'The screenshot notice': 5.5,
-    'Format': 4.5,
-    'Make it yours': 4.5,
-    'About': 4.0,
-    'Recycle bin': 3.5,
+    'Format': 4.0,
+    'About': 3.5,
+    'Language and region': 3.5,
     'Backups': 3.0,
+    'Look for TVs': 3.0,
     'Permissions': 3.0,
     'Privacy and security': 3.0,
-    'Language and region': 2.5,
+    'Recycle bin': 3.0,
     'Notifications': 2.5,
     'Plenty Connect': 2.0,
     'Camera pieces': 1.5,
+    'Lock the data on this phone': 1.0,
     'Pick a date': 1.0,
+    'Send once: a note': 1.0,
+    "App lock's waits": 0.5,
+    'Emergency numbers': 0.5,
     'Help': 0.5,
     'Plenty Software': 0.5,
-    'Send once: a note': 0.5,
+    'Push apps for instant sync': 0.5,
     'Share a contact': 0.5,
     'Share a test file': 0.5,
+    'Share sheet': 0.5,
 }
 UNKNOWN_MINUTES = 4
 # what a shard spends before its rows, beyond the others: the first walks the tabs, the held rows, the keyboard check
@@ -3750,6 +3843,10 @@ def main():
     finally:
         if not PHONE:
             restore()
+    report.append(f"- adb's own failures, tried again: {adb_glitches[0]}")
+    if adb_glitches[0] > ADB_GLITCH_LIMIT:
+        problem(f"adb failed {adb_glitches[0]} times on this walk (over {ADB_GLITCH_LIMIT}; each an ADB line in the "
+                f"log): the emulator's link was unsteady, so this walk isn't trusted")
     write_report()
     write_shard_lists()
     print(f"looks at the screen: {looks[0]}; shard {SHARD_K} of {SHARD_N} walked "
