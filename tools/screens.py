@@ -2800,6 +2800,11 @@ def lock_and_bin_checks(mode):
     (special_shard)."""
     if not PKG.startswith("org.plentysoftware.sample"):
         return
+    if over_budget[0] and SHARD_K in (special_shard("relock"), special_shard("big bin")):
+        # past the shard's time already (a problem said): its 12-minute check after it ran the job into GitHub's 120
+        # minutes, and nothing was kept (round 2, dark and small-phone shard 3)
+        problem(f"{mode}: shard {SHARD_K} of {SHARD_N}: the sample's own lock or big bin check left, past the time")
+        return
     if SHARD_K == special_shard("relock"):
         relock_check(mode)
         notice_lock_check(mode)
@@ -3379,51 +3384,63 @@ def walked_to_the_end(mode, page, done):
 GONE_WITH_IT = DIALOG_BUTTONS | {"Undo", "Dismiss", "Retry", "Try again"}
 
 
-# Minutes each of the sample's Settings rows took to walk (the median over the seven screens, Screens 51767956666),
-# for dealing the rows out evenly; a row not here counts as UNKNOWN_MINUTES. Dealt by count alone, one shard got
-# "Core 0.34.0 pieces" (52 minutes at large text) and others besides and ran 119 minutes of its 120.
+# Minutes each of the sample's Settings rows took to walk (the median over the seven screens, Plenty Core 0.35.0's
+# round 2, Screens 52154434956), for dealing the rows out evenly; a row not here counts as UNKNOWN_MINUTES. Dealt by
+# count alone, one shard got "Core 0.34.0 pieces" (52 minutes at large text) and others besides and ran 119 minutes of
+# its 120; with 0.35.0's new rows counted as 4 minutes each (Core 0.35.0 pages took 31), two shards ran past 100.
 ROW_MINUTES = {
-    'Core 0.34.0 pieces': 42.0,
-    # Plenty Core 0.34.8's new look and its dial pad (a guess until a run times it)
-    'Core 0.34.8 pieces': 9.0,
-    'Notes pieces': 20.0,
-    'People and calls': 19.5,
-    'Core 0.33.0 pieces': 19.0,
-    'Music pieces': 19.0,
-    'Weather pieces': 17.0,
-    'Mode picker': 14.0,
-    'To Do pieces': 14.0,
-    'Send once: a long recipe': 12.0,
-    'Share sheet': 12.0,
+    'Core 0.34.0 pieces': 31.5,
+    'Core 0.35.0 pages': 31.0,
+    'Core 0.33.0 pieces': 23.0,
+    'A sync clash: two versions': 22.5,
+    'Weather pieces': 20.5,
+    'People and calls': 18.5,
+    'Fetch a home address from outside': 16.5,
+    'To Do pieces': 15.0,
+    'Keep changes for': 14.5,
+    'Mode picker': 14.5,
+    'Send once: a long recipe': 14.5,
+    'A new password that seals data': 14.0,
+    "A transcript's language": 13.5,
     'Warranty pieces': 12.0,
-    'Budget pieces': 11.0,
-    'Your data': 10.5,
+    'Budget pieces': 11.5,
+    'Tool screen: Pay': 11.5,
+    'Your data': 11.0,
     'Clock pieces': 10.0,
+    'Notes pieces': 9.5,
     'Plants pieces': 9.5,
-    'Voice Recorder pieces': 8.5,
-    'Tool screen: Pay': 7.5,
-    'Accessibility': 6.0,
-    'Other ways to sync': 6.0,
-    'Wallet pieces': 6.0,
+    'Core 0.34.8 pieces': 9.0,
+    'Voice Recorder pieces': 8.0,
+    'Accessibility': 7.5,
+    'The screenshot notice': 7.5,
+    'The screenshot notice, twice': 6.5,
+    'Wallet pieces': 6.5,
+    'Music pieces': 6.0,
+    'Make it yours': 5.5,
+    'Other ways to sync': 5.5,
     'Recipes pieces': 5.5,
-    'The screenshot notice': 5.5,
-    'Format': 4.5,
-    'Make it yours': 4.5,
-    'About': 4.0,
-    'Recycle bin': 3.5,
+    'Format': 4.0,
+    'About': 3.5,
+    'Language and region': 3.5,
     'Backups': 3.0,
+    'Look for TVs': 3.0,
     'Permissions': 3.0,
     'Privacy and security': 3.0,
-    'Language and region': 2.5,
+    'Recycle bin': 3.0,
     'Notifications': 2.5,
     'Plenty Connect': 2.0,
     'Camera pieces': 1.5,
+    'Lock the data on this phone': 1.0,
     'Pick a date': 1.0,
+    'Send once: a note': 1.0,
+    "App lock's waits": 0.5,
+    'Emergency numbers': 0.5,
     'Help': 0.5,
     'Plenty Software': 0.5,
-    'Send once: a note': 0.5,
+    'Push apps for instant sync': 0.5,
     'Share a contact': 0.5,
     'Share a test file': 0.5,
+    'Share sheet': 0.5,
 }
 UNKNOWN_MINUTES = 4
 # what a shard spends before its rows, beyond the others: the first walks the tabs, the held rows, the keyboard check
