@@ -1175,7 +1175,7 @@ export component SampleWindow inherits PlentyWindow {
                     alignment: start;
                     padding: 16px;
                     spacing: 12px;
-                    Button { label: "What's new after an update"; clicked => { root.screen = 61; root.take-back-focus(); } }
+                    Button { label: "What's new after an\u{a0}update"; clicked => { root.screen = 61; root.take-back-focus(); } }
                     Button { label: "What's new in full"; tonal: true; clicked => { root.screen = 63; root.take-back-focus(); } }
                     Card {
                         VerticalLayout {
@@ -1551,7 +1551,7 @@ export component SampleWindow inherits PlentyWindow {
                         }
                     }
                     Text { text: root.pp-lux; color: PlentyTheme.text; font-size: 1.0rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }
-                    Button { label: root.pp-light-on ? "Stop the light sensor" : "Start the light sensor"; clicked => { root.pp-light-on = !root.pp-light-on; root.pp-light(root.pp-light-on); } }
+                    Button { label: root.pp-light-on ? "Stop the light\u{a0}sensor" : "Start the light\u{a0}sensor"; clicked => { root.pp-light-on = !root.pp-light-on; root.pp-light(root.pp-light-on); } }
                     Button { label: "Pot labels\u{a0}(PDF)"; clicked => { root.pp-pdf(0); } }
                     Button { label: "A report page\u{a0}(PDF)"; clicked => { root.pp-pdf(1); } }
                     if root.pp-message != "": Text { text: root.pp-message; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: AccessibleRole.text; }

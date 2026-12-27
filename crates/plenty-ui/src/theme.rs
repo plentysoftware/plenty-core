@@ -851,4 +851,39 @@ mod tests {
         assert!(contrast(gold, LIGHT_PAGE) < 3.0);
         assert!(contrast(readable_accent(gold, LIGHT_PAGE, false), LIGHT_PAGE) >= 3.0);
     }
+
+    #[test]
+    fn the_select_bar_reads_on_every_app_colour() {
+        // the select bar is the app's own bar (SelectBar draws PlentyTheme.bar, never a lighter tint of it), so its
+        // count and actions are plain white at 4.5:1 for every app colour, the Standard 5.0.2 table's newer apps
+        // included (a tinted select bar in two designs gave white 3.4 to 3.6:1 on Tools' olive and Launcher's grey)
+        let apps = [
+            (0x852F7A, 0x7CC8F8), // Docs
+            (0x6E6A8F, 0xFFC46B), // Launcher
+            (0x7C3AED, 0x7BE0C3), // Keyboard
+            (0x6B6A1A, 0xF2E94E), // Tools
+            (0x3E7A1E, 0xFFC857), // Pets
+            (0x7A6A4F, 0xFF9A5C), // Garage
+            (0x0B5C7A, 0xFF8F70), // Browser
+            (0x1B3278, 0xF4B942), // Watch
+            (0x5E35B1, 0x4DD0E1), // Scan
+            (0xB95B3F, 0xF2A779), // Little Joey
+            (0xF2C94C, 0x13233F), // a light made-up bar, darkened
+        ];
+        for (bar, accent) in apps {
+            for dark in [true, false] {
+                let t = Theme::for_app(&Choices::default(), dark, bar, accent);
+                assert_eq!(
+                    t.on_bar & 0xFFFFFF,
+                    WHITE,
+                    "{bar:06x}: words on the bar are plain white"
+                );
+                assert!(
+                    contrast(WHITE, t.bar) >= 4.5,
+                    "{bar:06x}: white on {:06x}",
+                    t.bar
+                );
+            }
+        }
+    }
 }

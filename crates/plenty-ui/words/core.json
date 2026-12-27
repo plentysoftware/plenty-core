@@ -91,7 +91,7 @@
     "plenty_core_lock_phone_failed": "That didn't open it. Try again.",
     "plenty_core_lock_set_phone": "App lock is on. You'll open the app with your phone's own unlock.",
     "plenty_core_data_lock": "Lock the data on this phone",
-    "plenty_core_data_lock_info": "%1$s keeps everything on this phone scrambled with a key only this phone holds. Someone who copies the phone's storage can't read it. Moving to a new phone: your things come back from Plenty Connect or from a backup. The key never leaves this phone.",
+    "plenty_core_data_lock_info": "%1$s keeps everything on this phone scrambled with a key only this phone holds. Someone who copies the phone's storage can't read it. Moving to a new phone: your things come back from Plenty Connect or from a backup. The key never leaves this phone. After the phone restarts, the key opens the first time you unlock the phone, and stays open until it next restarts, so reminders and syncing keep working while the phone is locked.",
     "plenty_core_data_lock_on_joined": "On, because you're joined to Plenty Connect",
     "plenty_core_data_lock_on": "On",
     "plenty_core_data_lock_off_alone": "Off: this phone isn't joined",

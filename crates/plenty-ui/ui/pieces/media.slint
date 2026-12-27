@@ -357,14 +357,17 @@ export component MapPicker inherits Rectangle {
                 spacing: 10px;
                 HorizontalLayout {
                     alignment: start;
+                    // never wider than the page inside its margins: with large text on a small phone the credit
+                    // ran past the screen's right edge (Plenty Core 0.35.0's Screens), so it wraps instead
                     Rectangle {
                         background: #000000b0;
                         border-radius: 8px;
+                        max-width: foot.width - 24px;
                         HorizontalLayout {
                             padding: 6px;
                             padding-left: 10px;
                             padding-right: 10px;
-                            Text { text: root.attribution; color: #FFFFFF; font-size: 0.929rem; }
+                            Text { text: root.attribution; color: #FFFFFF; font-size: 0.929rem; wrap: word-wrap; }
                         }
                     }
                 }
