@@ -1873,6 +1873,10 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
         name, n = todo[0]
         LENIENT[0] = False
         done.add((page, name))
+        # a new row found: the count of scrolls without one starts again, whether this shard walks it or not
+        # (sideways, three rows to a screen: fifteen scrolls past other shards' rows ended Settings before its last
+        # two, round 3's sideways 6/8)
+        scrolls = 0
         if skipped(name) or name in ("Back", "Search settings"):
             continue
         if depth == 1 and not shard_owns(name):
