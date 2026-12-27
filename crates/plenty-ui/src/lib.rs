@@ -18,6 +18,8 @@ pub mod arrange;
 pub mod ask;
 pub mod band;
 pub mod bin;
+/// The brake on mass deletes: the question and its words (Plenty Core 0.35.0, ENG-10).
+pub mod brake;
 pub mod bulk;
 pub mod busy;
 pub mod calendar;

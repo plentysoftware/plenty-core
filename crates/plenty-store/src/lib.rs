@@ -690,6 +690,31 @@ impl SyncSource for Store {
             .flatten()
             .is_some_and(|s| s.here_only)
     }
+
+    fn count(&self, collection: &str) -> Option<usize> {
+        let db = self.db();
+        let n: i64 = db
+            .query_row(
+                "SELECT COUNT(*) FROM records WHERE coll = ?1 AND deleted = 0",
+                params![collection],
+                |r| r.get(0),
+            )
+            .ok()?;
+        usize::try_from(n).ok()
+    }
+
+    fn keep_back(&self, collection: &str, id: &str, mark: u64) -> Result<bool, SourceError> {
+        let db = self.db();
+        let mark = i64::try_from(mark).unwrap_or(i64::MAX);
+        let n = db
+            .execute(
+                "UPDATE records SET deleted = 0, deleted_at = NULL, sent = MAX(sent, ?3)
+                 WHERE coll = ?1 AND id = ?2 AND deleted = 1 AND changed <= ?3",
+                params![collection, id, mark],
+            )
+            .map_err(StoreError::from)?;
+        Ok(n > 0)
+    }
 }
 
 /// A store's restore: each thing is made again under this install's name with its data and sharing, and counts as
@@ -943,6 +968,46 @@ mod tests {
         s.delete("notes", "n1", 2_000).unwrap();
         assert_eq!(s.empty_bin(2_000 + 30 * DAY_MS, false).unwrap(), 1);
         assert!(s.get("notes", "n1").unwrap().is_none());
+    }
+
+    #[test]
+    fn a_kept_delete_comes_back_and_waits_no_more() {
+        // Plenty Core 0.35.0 (ENG-10): the person said Keep them to the brake
+        let (_d, s) = store();
+        for i in 0..3 {
+            s.put(
+                "contacts",
+                &format!("c{i}"),
+                json!({ "name": format!("Sam {i}") }),
+                0,
+            )
+            .unwrap();
+        }
+        assert_eq!(s.count("contacts"), Some(3));
+        s.delete("contacts", "c0", 1_000).unwrap();
+        s.delete("contacts", "c1", 1_000).unwrap();
+        assert_eq!(s.count("contacts"), Some(1));
+        let waiting = s.pending("contacts").unwrap();
+        let gone: Vec<_> = waiting.iter().filter(|p| p.change.deleted).collect();
+        assert_eq!(gone.len(), 2);
+        for p in &gone {
+            assert!(s.keep_back("contacts", &p.change.id, p.mark).unwrap());
+        }
+        assert_eq!(s.count("contacts"), Some(3));
+        assert!(s
+            .pending("contacts")
+            .unwrap()
+            .iter()
+            .all(|p| !p.change.deleted));
+        assert_eq!(
+            s.get("contacts", "c0").unwrap().unwrap().data["name"],
+            "Sam 0"
+        );
+        // changed again after the mark: not brought back over the newer change
+        s.delete("contacts", "c2", 2_000).unwrap();
+        let old_mark = gone[0].mark;
+        assert!(!s.keep_back("contacts", "c2", old_mark).unwrap());
+        assert_eq!(s.count("contacts"), Some(2));
     }
 
     fn ids(p: &[Pending]) -> Vec<&str> {

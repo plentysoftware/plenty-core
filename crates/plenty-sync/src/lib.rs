@@ -10,6 +10,8 @@
 
 /// Home and away server addresses, never locked to one (Plenty Core 0.34.9).
 pub mod addresses;
+/// The brake on mass deletes: this phone's own and the server's held deletes (Plenty Core 0.35.0, ENG-10).
+pub mod brake;
 pub mod budget;
 pub mod calendar_bridge;
 pub mod client;

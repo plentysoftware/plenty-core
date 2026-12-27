@@ -49,6 +49,11 @@ pub struct Report {
     pub failed: usize,
     /// Why, one each, with words to show.
     pub problems: Vec<RecordProblem>,
+    /// Kinds whose deletes wait for the person's answer (Plenty Core 0.35.0, ENG-10, [`crate::brake`]): held back
+    /// by this phone's brake, or by the server's. They stay waiting here and aren't counted as failed.
+    pub held: Vec<crate::brake::Held>,
+    /// Things whose delete the person said to keep (the server answered `kept`), back on this phone.
+    pub kept_back: usize,
 }
 
 /// The engine for one app: the round's sending and fetching ([`crate::round::run`] drives it; Plenty Core 0.34.0).
@@ -207,8 +212,10 @@ impl<'a> Engine<'a> {
         // deleted from Plenty Connect only: kept here, never sent again (Plenty Core 0.34.7)
         let kept = crate::kept_here::all(self.client, collections);
         let is_kept = |c: &str, id: &str| kept.get(c).is_some_and(|ids| ids.contains(id));
+        let now = self.client.clock().now_ms();
+        let held_before = report.held.len();
         for c in collections {
-            let pending: Vec<Pending> = self
+            let mut pending: Vec<Pending> = self
                 .source
                 .pending(c)
                 .map_err(SyncError::store)?
@@ -216,9 +223,32 @@ impl<'a> Engine<'a> {
                 .filter(|p| !self.source.stays_here(&p.change))
                 .filter(|p| !is_kept(c.as_str(), p.change.id.as_str()))
                 .collect();
+            // this phone's own brake on mass deletes (Plenty Core 0.35.0, ENG-10): most of a kind deleted at once
+            // waits for the person's Go ahead; the kind's other changes still go
+            let deletes = pending.iter().filter(|p| p.change.deleted).count();
+            if let Some(here) = self.source.count(c) {
+                let total = here.saturating_add(deletes);
+                if crate::brake::too_many(deletes, total)
+                    && !crate::brake::allowed(self.client, c, now)
+                {
+                    pending.retain(|p| !p.change.deleted);
+                    report.held.push(crate::brake::Held {
+                        c: c.clone(),
+                        count: deletes,
+                        total,
+                        hold: None,
+                    });
+                }
+            }
             self.send_all(&pending, &prefix, report)?;
         }
-        Ok(())
+        let found = report.held.get(held_before..).unwrap_or(&[]).to_vec();
+        let settled: Vec<String> = collections
+            .iter()
+            .filter(|c| !found.iter().any(|h| &h.c == *c))
+            .cloned()
+            .collect();
+        crate::brake::note(self.client, &found, &settled)
     }
 
     /// Sends `pending` a batch at a time; an older server's conflict goes on top once.
@@ -266,8 +296,59 @@ impl<'a> Engine<'a> {
         };
         let mut retry = Vec::new();
         let mut dropped: Vec<(String, String)> = Vec::new();
+        let now = self.client.clock().now_ms();
+        let mut answered: Vec<String> = Vec::new();
         for (p, result) in batch.iter().zip(results.iter()) {
             let ch = &p.change;
+            let error = result.get("error").and_then(Value::as_str);
+            if ch.deleted && error == Some("held") {
+                // the server's brake (Plenty Connect 0.36.0): waiting for the person, so it stays waiting here and
+                // goes again next round (the server takes that as the same question). Asked once: a Go ahead given
+                // on this phone within the hour answers the server too, and the delete goes again now
+                let hold = result
+                    .get("hold")
+                    .and_then(Value::as_str)
+                    .map(str::to_string);
+                if crate::brake::allowed(self.client, &ch.c, now) {
+                    if let Some(id) = &hold {
+                        if !answered.contains(id)
+                            && crate::brake::answer(self.client, id, true).is_ok()
+                        {
+                            answered.push(id.clone());
+                        }
+                        if answered.contains(id) {
+                            retry.push(p.clone());
+                            continue;
+                        }
+                    }
+                }
+                match report.held.iter_mut().find(|h| h.c == ch.c) {
+                    Some(h) => {
+                        h.count += 1;
+                        if h.hold.is_none() {
+                            h.hold = hold;
+                        }
+                    }
+                    None => report.held.push(crate::brake::Held {
+                        c: ch.c.clone(),
+                        count: 1,
+                        total: self.source.count(&ch.c).unwrap_or(0).saturating_add(1),
+                        hold,
+                    }),
+                }
+                continue;
+            }
+            if ch.deleted && error == Some("kept") {
+                // the person said Keep them: the thing comes back here, and its delete no longer waits
+                if self
+                    .source
+                    .keep_back(&ch.c, &ch.id, p.mark)
+                    .map_err(SyncError::store)?
+                {
+                    report.kept_back += 1;
+                }
+                continue;
+            }
             if result.get("ok").and_then(Value::as_bool) == Some(true) {
                 let rev = result.get("rev").and_then(Value::as_i64).unwrap_or(0);
                 self.source

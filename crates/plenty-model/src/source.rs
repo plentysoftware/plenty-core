@@ -77,6 +77,19 @@ pub trait SyncSource: Send + Sync {
     fn save_file(&self, hash: &FileHash, data: &mut dyn Read) -> Result<(), SourceError>;
     /// True for anything marked "on this phone only": it never leaves.
     fn stays_here(&self, change: &Change) -> bool;
+    /// How many things of a collection are here, not counting the bin (Plenty Core 0.35.0: the brake on mass
+    /// deletes measures a phone's deletes against it). `None`, the default, when the source can't say: then only
+    /// the server's brake applies.
+    fn count(&self, _collection: &str) -> Option<usize> {
+        None
+    }
+    /// The server kept a thing whose delete waited here (Plenty Core 0.35.0: the person said Keep them): it comes
+    /// back on this phone as it was (out of the bin) and its delete is no longer waiting to be sent, unless it
+    /// changed again after `mark`. True when it came back. The default does nothing and says false, so the delete
+    /// stays waiting (nothing is lost); a source with a bin brings it back (`plenty-store` does).
+    fn keep_back(&self, _collection: &str, _id: &str, _mark: u64) -> Result<bool, SourceError> {
+        Ok(false)
+    }
 }
 
 /// Small durable key-value storage for Core's own bookkeeping (marks, the server's key, addresses).

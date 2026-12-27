@@ -70,7 +70,13 @@ struct World {
     sends: Vec<String>,
     sent_down: usize,
     next_device: u64,
+    /// The brake's one hold (Plenty Connect 0.36.0): its kind, how many deletes it holds, and its state
+    /// (`waiting`, `allowed` or `kept`).
+    hold: Option<(String, usize, String)>,
 }
+
+/// The fake brake's hold id.
+pub const HOLD: &str = "del_fake0001";
 
 /// The server.
 #[derive(Default)]
@@ -82,6 +88,9 @@ pub struct FakeServer {
     pub refuse_big: AtomicBool,
     /// When set, `backups-person` is in hello's features.
     pub backups_person: AtomicBool,
+    /// When set, the server's brake holds every delete until the person answers (Plenty Connect 0.36.0's
+    /// `delete-brake`, one hold for the whole test).
+    pub brake: AtomicBool,
 }
 
 fn answer(status: u16, v: Value) -> Response {
@@ -343,6 +352,25 @@ impl FakeServer {
                         continue;
                     }
                     w.sends.push(id.clone());
+                    if self.brake.load(Ordering::SeqCst) && ch["deleted"] == true {
+                        let state = w.hold.as_ref().map(|h| h.2.clone());
+                        match state.as_deref() {
+                            Some("allowed") => {}
+                            Some("kept") => {
+                                results.push(json!({"c": c, "id": id, "error": "kept", "hold": HOLD,
+                                    "message": "You said to keep them: these stay on the server. Sync again to get them back."}));
+                                continue;
+                            }
+                            _ => {
+                                let n = w.hold.as_ref().map_or(0, |h| h.1) + 1;
+                                w.hold = Some((c.clone(), n, "waiting".into()));
+                                results
+                                    .push(json!({"c": c, "id": id, "error": "held", "hold": HOLD,
+                                    "message": "This phone wants to delete these. Go ahead?"}));
+                                continue;
+                            }
+                        }
+                    }
                     // deleted from Plenty Connect only: taken, not stored (Plenty Connect 0.35.5)
                     if let Some(k) = w
                         .records
@@ -468,6 +496,27 @@ impl FakeServer {
                     );
                 }
                 answer(200, json!({"codes": codes}))
+            }
+            ("GET", "/api/v1/mine/deletes/held") => {
+                let held: Vec<Value> = w
+                    .hold
+                    .iter()
+                    .map(|(c, n, state)| json!({"id": HOLD, "c": c, "count": n, "total": n + 5, "state": state, "device": me.id}))
+                    .collect();
+                answer(200, json!({"held": held}))
+            }
+            ("POST", p) if p == format!("/api/v1/mine/deletes/held/{HOLD}") => {
+                let Some(go) = body["go"].as_bool() else {
+                    return answer(400, json!({"error": "go"}));
+                };
+                let state = if go { "allowed" } else { "kept" };
+                match w.hold.as_mut() {
+                    Some(h) if h.2 == "waiting" => {
+                        h.2 = state.into();
+                        answer(200, json!({"ok": true, "state": state}))
+                    }
+                    _ => answer(404, json!({"error": "not-found"})),
+                }
             }
             ("POST", "/api/v1/leave") => {
                 for d in &mut w.devices {
