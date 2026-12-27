@@ -2808,6 +2808,7 @@ name = "plenty-store"
 version = "0.34.9"
 dependencies = [
  "base64 0.22.1",
+ "plenty-crypto",
  "plenty-model",
  "rusqlite",
  "serde_json",

@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use plenty_ui::lock::{Asking, Lock, Outcome, Purpose};
+use plenty_ui::lock::{Lock, Outcome, Purpose};
 use plenty_ui::share_menu::{self, Way};
 use slint::ComponentHandle;
 
@@ -131,22 +131,17 @@ fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
-/// The sample's made-up App lock (Plenty Core 0.34.9): PIN 2580, set as Settings › App lock sets one (typed twice),
-/// off until Lock again after 2 seconds arms it. Kept while the sample runs; never on the phone's storage.
+/// The sample's made-up App lock (Plenty Core 0.34.9): PIN 2580, kept as App lock keeps a PIN, off until Lock again
+/// after 2 seconds arms it. Kept while the sample runs; never on the phone's storage. Since Plenty Core 0.35.0 a new
+/// PIN is six digits, so 2580 stands for a four-digit PIN set before then, which keeps working (SEC-04).
 fn sample_lock() -> Lock {
     let mut kept = SAMPLE_APP_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    kept.get_or_insert_with(|| {
-        let mut lock = Lock {
-            after_ms: 2_000,
-            ..Lock::default()
-        };
-        let mut asking = Asking::new(Purpose::TurnOn, &lock);
-        let _ = asking.typed(&mut lock, "2580", 0);
-        let _ = asking.typed(&mut lock, "2580", 0);
-        lock.on = false;
-        lock
+    kept.get_or_insert_with(|| Lock {
+        after_ms: 2_000,
+        hash: plenty_crypto::applock::keep(&plenty_crypto::applock::entered("2580")),
+        ..Lock::default()
     })
     .clone()
 }

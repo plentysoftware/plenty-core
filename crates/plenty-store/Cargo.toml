@@ -9,6 +9,8 @@ authors.workspace = true
 
 [dependencies]
 plenty-model = { path = "../plenty-model" }
+# Lock the data on this phone (Plenty Core 0.35.0, C4): each record's data sealed under the app's data key
+plenty-crypto = { path = "../plenty-crypto" }
 rusqlite = { version = "0.41", default-features = false, features = ["bundled", "fallible_uint"] }
 serde_json = "1"
 sha2 = "0.10"

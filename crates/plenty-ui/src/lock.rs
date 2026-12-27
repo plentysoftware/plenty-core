@@ -8,10 +8,18 @@ use serde_json::{json, Map, Value as Json};
 
 use crate::words::{fill, word};
 
-/// After this many wrong tries, a wait (Fossify's `MAX_PASSWORD_RETRY_COUNT`).
+/// After this many wrong tries, the first wait (Fossify's `MAX_PASSWORD_RETRY_COUNT`).
 pub const MAX_TRIES: i64 = 3;
-/// The wait, in seconds (Fossify's `DEFAULT_PASSWORD_COUNTDOWN`).
-pub const WAIT_SECONDS: i64 = 5;
+/// The waits, in seconds, that grow with each wrong try after the first [`MAX_TRIES`] (Plenty Core 0.35.0; the
+/// Standard 5.0.1 §8.12, outside review SEC-04): 30 seconds, then 5 minutes, then 30 minutes; one more wrong try
+/// and the phone's own unlock is asked for ([`Outcome::PhoneUnlock`]), or 30 minutes again on a phone without a
+/// screen lock. Kept with the lock, so closing the app doesn't start them again.
+pub const WAITS: [i64; 3] = [30, 300, 1_800];
+/// The first wait, in seconds (was Fossify's 5 before Plenty Core 0.35.0).
+pub const WAIT_SECONDS: i64 = 30;
+/// The fewest digits in a new PIN (Plenty Core 0.35.0, SEC-04). A PIN set before, of four digits or more, keeps
+/// working.
+pub const NEW_PIN: usize = 6;
 
 /// How the lock opens (Fossify's `PROTECTION_PATTERN`, `_PIN`, `_FINGERPRINT`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,6 +69,9 @@ pub struct Lock {
     pub tries: i64,
     /// When the wait after too many began (ms), or 0.
     pub wait_from: i64,
+    /// How many waits have begun since the lock last opened (Plenty Core 0.35.0): 1 is 30 seconds, 2 five minutes,
+    /// 3 thirty minutes; past [`WAITS`], the phone's own unlock.
+    pub level: i64,
 }
 
 impl Default for Lock {
@@ -73,6 +84,7 @@ impl Default for Lock {
             last_unlock: 0,
             tries: 0,
             wait_from: 0,
+            level: 0,
         }
     }
 }
@@ -84,6 +96,7 @@ const AFTER: &str = "unlock_timeout_duration_ms";
 const LAST: &str = "last_unlock_timestamp_ms";
 const TRIES: &str = "password_retry_count";
 const WAIT: &str = "password_count_down_start_ms";
+const LEVEL: &str = "password_wait_level";
 
 impl Lock {
     /// From 0.20.4's `Prefs` (or the app's own copy of these keys).
@@ -98,6 +111,7 @@ impl Lock {
             last_unlock: int(LAST, 0),
             tries: int(TRIES, 0).max(0),
             wait_from: int(WAIT, 0),
+            level: int(LEVEL, 0).max(0),
         }
     }
 
@@ -111,6 +125,7 @@ impl Lock {
         m.insert(LAST.into(), json!(self.last_unlock));
         m.insert(TRIES.into(), json!(self.tries));
         m.insert(WAIT.into(), json!(self.wait_from));
+        m.insert(LEVEL.into(), json!(self.level));
         m
     }
 
@@ -126,22 +141,57 @@ impl Lock {
         }
     }
 
-    /// Seconds still to wait after too many wrong tries (0: none). The first look starts the wait, as Fossify does.
+    /// The wait the current level asks for, in seconds.
+    fn wait_seconds(&self) -> i64 {
+        let i = usize::try_from(self.level.max(1) - 1).unwrap_or(0);
+        WAITS
+            .get(i)
+            .or(WAITS.last())
+            .copied()
+            .unwrap_or(WAIT_SECONDS)
+    }
+
+    /// Seconds still to wait after too many wrong tries (0: none). A lock kept by Plenty Core 0.34.9 or older with
+    /// its tries used up starts the first wait at the first look, as Fossify did. A clock turned back never makes
+    /// the wait longer than it was.
     pub fn wait(&mut self, now: i64) -> i64 {
-        if self.tries < MAX_TRIES {
-            return 0;
+        if self.wait_from == 0 && self.level == 0 && self.tries >= MAX_TRIES {
+            self.level = 1;
+            self.wait_from = now;
         }
         if self.wait_from == 0 {
-            self.wait_from = now;
-            return WAIT_SECONDS;
+            return 0;
         }
-        let left = WAIT_SECONDS * 1000 - (now - self.wait_from);
+        if self.wait_from > now {
+            self.wait_from = now;
+        }
+        let left = self.wait_seconds() * 1000 - (now - self.wait_from);
         if left > 0 {
             left / 1000 + i64::from(left % 1000 > 0)
         } else {
-            self.tries = 0;
+            // the wait is over; the next wrong try waits longer
             self.wait_from = 0;
             0
+        }
+    }
+
+    /// Whether only the phone's own unlock opens the app now (Plenty Core 0.35.0): every wait has been used up.
+    /// The app's PIN or pattern isn't asked for until it has.
+    pub fn needs_phone(&self) -> bool {
+        self.level > WAITS.len() as i64
+    }
+
+    /// One more wrong try at `now`: whether a wait (or the phone's own unlock) follows. The first [`MAX_TRIES`]
+    /// wrong tries in a row wait 30 seconds; each wrong try after that waits longer.
+    fn wrong(&mut self, now: i64) {
+        self.tries += 1;
+        if self.level > 0 || self.tries >= MAX_TRIES {
+            self.level += 1;
+            self.wait_from = if self.needs_phone() && phone_unlock_ready() {
+                0
+            } else {
+                now
+            };
         }
     }
 
@@ -149,6 +199,47 @@ impl Lock {
         self.last_unlock = now;
         self.tries = 0;
         self.wait_from = 0;
+        self.level = 0;
+    }
+}
+
+/// The words for a wait of `secs` seconds still to go: seconds up to a minute, minutes after.
+pub fn wait_words(secs: i64) -> String {
+    if secs > 60 {
+        let mins = secs / 60 + i64::from(secs % 60 > 0);
+        fill("plenty_core_lock_too_many_minutes", &[&mins.to_string()])
+    } else {
+        fill("plenty_core_lock_too_many", &[&secs.to_string()])
+    }
+}
+
+/// What App lock asks the phone for, set by the shell (`plenty_shell::phone::Phone::kept`, Plenty Core 0.35.0):
+/// whether the phone has a screen lock of its own, and Android's prompt taking a fingerprint, a face or the phone's
+/// own PIN, pattern or password (`BIOMETRIC_WEAK | DEVICE_CREDENTIAL`), which answers once.
+pub type PhoneAsk = fn(Box<dyn FnOnce(bool) + Send + 'static>);
+
+static PHONE: std::sync::OnceLock<(fn() -> bool, PhoneAsk)> = std::sync::OnceLock::new();
+
+/// Sets how App lock asks for the phone's own unlock (the shell does this; once is enough).
+pub fn set_phone_unlock(ready: fn() -> bool, ask: PhoneAsk) {
+    let _ = PHONE.set((ready, ask));
+}
+
+/// Whether the phone's own unlock can be asked for here: the shell has said how, and the phone has a screen lock.
+/// Off the phone (and on a phone with no screen lock, as the test emulators) it's false.
+pub fn phone_unlock_ready() -> bool {
+    PHONE.get().is_some_and(|(ready, _)| ready())
+}
+
+/// Asks for the phone's own unlock; `done` hears whether it opened, once. False (and `done` never called) when it
+/// can't be asked for here.
+pub fn ask_phone_unlock(done: Box<dyn FnOnce(bool) + Send + 'static>) -> bool {
+    match PHONE.get() {
+        Some((_, ask)) => {
+            ask(done);
+            true
+        }
+        None => false,
     }
 }
 
@@ -286,6 +377,9 @@ pub struct Asking {
     /// PIN or pattern (a new lock may switch between them).
     pub kind: Kind,
     first: Option<String>,
+    /// Whether a fingerprint lock opens with the phone's own unlock (fingerprint, face or the phone's PIN), as it
+    /// does wherever the phone has a screen lock (Plenty Core 0.35.0).
+    phone: bool,
 }
 
 /// What a PIN or pattern typed did.
@@ -295,6 +389,9 @@ pub enum Outcome {
     Wrong(String),
     /// Wait this many seconds first (the words to show).
     Wait(String),
+    /// Every wait used up: only the phone's own unlock opens the app now (the words to show; Plenty Core 0.35.0).
+    /// `lock_glue!` shows the one button that asks for it.
+    PhoneUnlock(String),
     /// A new one: type it again (the new title).
     Again(String),
     /// The app opens.
@@ -307,8 +404,16 @@ pub enum Outcome {
 
 impl Asking {
     /// A new pad: opening or turning off use the lock's own kind; turning on starts with a PIN.
+    /// A new lock starts on the phone's own unlock where the phone has a screen lock (Plenty Core 0.35.0; the
+    /// Standard 5.0.1 §8.12: preferred to a PIN of the app's own), and on a PIN where it hasn't.
     pub fn new(purpose: Purpose, lock: &Lock) -> Asking {
+        let phone = phone_unlock_ready();
+        Asking::made(purpose, lock, phone)
+    }
+
+    fn made(purpose: Purpose, lock: &Lock, phone: bool) -> Asking {
         let kind = match purpose {
+            Purpose::TurnOn if phone => Kind::Fingerprint,
             Purpose::TurnOn => Kind::Pin,
             _ => lock.kind,
         };
@@ -316,7 +421,20 @@ impl Asking {
             purpose,
             kind,
             first: None,
+            phone,
         }
+    }
+
+    /// Whether a fingerprint lock here opens with the phone's own unlock.
+    pub fn by_phone(&self) -> bool {
+        self.phone
+    }
+
+    /// What opening the app or turning App lock off asks for first: the phone's own unlock once every wait is used
+    /// up (the words to show), or nothing.
+    pub fn first_look(&self, lock: &Lock) -> Option<Outcome> {
+        let asks = self.purpose != Purpose::TurnOn && lock.on && lock.needs_phone() && self.phone;
+        asks.then(|| Outcome::PhoneUnlock(word("plenty_core_lock_use_phone_now").to_string()))
     }
 
     /// The title over the pad now.
@@ -325,6 +443,7 @@ impl Asking {
         word(match (self.kind, repeat) {
             (Kind::Pattern, false) => "plenty_core_lock_insert_pattern",
             (Kind::Pattern, true) => "plenty_core_lock_repeat_pattern",
+            (Kind::Fingerprint, _) if self.phone => "plenty_core_lock_phone_title",
             (Kind::Fingerprint, _) => "plenty_core_lock_place_finger",
             (_, false) => "plenty_core_lock_enter_pin",
             (_, true) => "plenty_core_lock_repeat_pin",
@@ -349,7 +468,7 @@ impl Asking {
         };
         match self.purpose {
             Purpose::TurnOn => {
-                if self.kind == Kind::Pin && secret.chars().count() < applock::MIN_PIN {
+                if self.kind == Kind::Pin && secret.chars().count() < NEW_PIN {
                     return Outcome::Wrong(word("plenty_core_lock_pin_short").to_string());
                 }
                 if secret.is_empty() {
@@ -374,7 +493,12 @@ impl Asking {
             Purpose::Open | Purpose::TurnOff => {
                 let wait = lock.wait(now);
                 if wait > 0 {
-                    return Outcome::Wait(fill("plenty_core_lock_too_many", &[&wait.to_string()]));
+                    return Outcome::Wait(wait_words(wait));
+                }
+                if lock.needs_phone() && self.phone {
+                    return Outcome::PhoneUnlock(
+                        word("plenty_core_lock_use_phone_now").to_string(),
+                    );
                 }
                 if applock::matches(&applock::entered(secret), &lock.hash) {
                     lock.opened(now);
@@ -386,10 +510,12 @@ impl Asking {
                         Outcome::Opened
                     }
                 } else {
-                    lock.tries += 1;
+                    lock.wrong(now);
                     let wait = lock.wait(now);
                     if wait > 0 {
-                        Outcome::Wait(fill("plenty_core_lock_too_many", &[&wait.to_string()]))
+                        Outcome::Wait(wait_words(wait))
+                    } else if lock.needs_phone() && self.phone {
+                        Outcome::PhoneUnlock(word("plenty_core_lock_use_phone_now").to_string())
                     } else {
                         Outcome::Wrong(word(wrong_word).to_string())
                     }
@@ -398,10 +524,20 @@ impl Asking {
         }
     }
 
-    /// Android's fingerprint prompt answered `ok`.
+    /// Android's fingerprint prompt (or the phone's own unlock) answered `ok`.
     pub fn fingerprint(&mut self, lock: &mut Lock, ok: bool, now: i64) -> Outcome {
         if !ok {
-            return Outcome::Wrong(word("plenty_core_lock_failed").to_string());
+            if lock.needs_phone() && self.purpose != Purpose::TurnOn {
+                return Outcome::PhoneUnlock(word("plenty_core_lock_use_phone_now").to_string());
+            }
+            return Outcome::Wrong(
+                word(if self.phone {
+                    "plenty_core_lock_phone_failed"
+                } else {
+                    "plenty_core_lock_failed"
+                })
+                .to_string(),
+            );
         }
         match self.purpose {
             Purpose::TurnOn => {
@@ -409,7 +545,14 @@ impl Asking {
                 lock.hash.clear();
                 lock.kind = Kind::Fingerprint;
                 lock.opened(now);
-                Outcome::On(word("plenty_core_lock_set_fingerprint").to_string())
+                Outcome::On(
+                    word(if self.phone {
+                        "plenty_core_lock_set_phone"
+                    } else {
+                        "plenty_core_lock_set_fingerprint"
+                    })
+                    .to_string(),
+                )
             }
             Purpose::TurnOff => {
                 lock.opened(now);
@@ -509,6 +652,132 @@ mod tests {
         assert_eq!(also.load(Ordering::SeqCst), 42_001);
     }
 
+    fn pin_lock(pin: &str) -> Lock {
+        Lock {
+            on: true,
+            hash: applock::keep(&applock::entered(pin)),
+            kind: Kind::Pin,
+            ..Lock::default()
+        }
+    }
+
+    #[test]
+    fn wrong_tries_wait_longer_each_time() {
+        let mut lock = pin_lock("204816");
+        let mut a = Asking::made(Purpose::Open, &lock, false);
+        let mut t = 1_000_000;
+        assert!(matches!(a.typed(&mut lock, "1", t), Outcome::Wrong(_)));
+        assert!(matches!(a.typed(&mut lock, "2", t), Outcome::Wrong(_)));
+        // the third wrong try: 30 seconds
+        assert!(matches!(a.typed(&mut lock, "3", t), Outcome::Wait(_)));
+        assert_eq!(lock.wait(t), 30);
+        // while it waits, even the right PIN waits
+        t += 10_000;
+        assert!(matches!(a.typed(&mut lock, "204816", t), Outcome::Wait(_)));
+        assert_eq!(lock.wait(t), 20);
+        // after it, one more wrong try: 5 minutes; then 30 minutes
+        t += 20_000;
+        assert_eq!(lock.wait(t), 0);
+        assert!(matches!(a.typed(&mut lock, "4", t), Outcome::Wait(_)));
+        assert_eq!(lock.wait(t), 300);
+        t += 300_000;
+        assert!(matches!(a.typed(&mut lock, "5", t), Outcome::Wait(_)));
+        assert_eq!(lock.wait(t), 1_800);
+        assert_eq!(
+            wait_words(1_800),
+            "Too many wrong tries.\nTry again in 30 minutes."
+        );
+        assert_eq!(
+            wait_words(30),
+            "Too many wrong tries.\nTry again in 30 seconds."
+        );
+        // a phone without a screen lock: 30 minutes again, never the phone's unlock
+        t += 1_800_000;
+        assert!(matches!(a.typed(&mut lock, "6", t), Outcome::Wait(_)));
+        assert!(lock.needs_phone());
+        assert_eq!(lock.wait(t), 1_800);
+        // the right PIN after the wait opens it, and the waits start again from the first
+        t += 1_800_000;
+        assert_eq!(a.typed(&mut lock, "204816", t), Outcome::Opened);
+        assert_eq!((lock.tries, lock.level, lock.wait_from), (0, 0, 0));
+    }
+
+    #[test]
+    fn the_waits_are_kept_when_the_app_is_closed() {
+        let mut lock = pin_lock("204816");
+        let mut a = Asking::made(Purpose::Open, &lock, false);
+        for d in ["1", "2", "3"] {
+            let _ = a.typed(&mut lock, d, 5_000);
+        }
+        // the app is closed and opened again 10 seconds later: the wait carries on where it was
+        let mut again = Lock::from_prefs(&lock.to_prefs());
+        assert_eq!(again, lock);
+        assert_eq!(again.wait(15_000), 20);
+        let mut a = Asking::made(Purpose::Open, &again, false);
+        assert!(matches!(
+            a.typed(&mut again, "204816", 15_000),
+            Outcome::Wait(_)
+        ));
+        // a clock turned back never makes it longer
+        assert_eq!(again.wait(1_000), 30);
+        // a lock kept by Plenty Core 0.34.9 with its three tries used up waits 30 seconds
+        let mut old = Map::new();
+        old.insert(ON.into(), json!(true));
+        old.insert(TRIES.into(), json!(3));
+        let mut old = Lock::from_prefs(&old);
+        assert_eq!(old.wait(50_000), 30);
+    }
+
+    #[test]
+    fn past_every_wait_the_phone_unlocks_it() {
+        let mut lock = pin_lock("204816");
+        let mut a = Asking::made(Purpose::Open, &lock, true);
+        let mut t = 0;
+        for d in ["1", "2", "3"] {
+            let _ = a.typed(&mut lock, d, t);
+        }
+        for _ in 0..2 {
+            t += 1_800_000;
+            assert!(matches!(a.typed(&mut lock, "9", t), Outcome::Wait(_)));
+        }
+        t += 1_800_000;
+        // the phone's own unlock is ready only when the shell says so: off the phone, as this test, it isn't, so
+        // the last wrong try still waits; with it ready, the PIN pad asks for the phone instead
+        let _ = a.typed(&mut lock, "9", t);
+        assert!(lock.needs_phone());
+        lock.wait_from = 0;
+        assert!(matches!(
+            a.typed(&mut lock, "204816", t),
+            Outcome::PhoneUnlock(_)
+        ));
+        assert!(matches!(a.first_look(&lock), Some(Outcome::PhoneUnlock(_))));
+        assert!(matches!(
+            a.fingerprint(&mut lock, false, t),
+            Outcome::PhoneUnlock(_)
+        ));
+        assert_eq!(a.fingerprint(&mut lock, true, t), Outcome::Opened);
+        assert_eq!(lock.level, 0);
+        assert_eq!(a.first_look(&lock), None);
+    }
+
+    #[test]
+    fn new_pins_are_six_digits_and_old_short_ones_still_open() {
+        let mut lock = Lock::default();
+        let mut a = Asking::made(Purpose::TurnOn, &lock, false);
+        assert_eq!(a.kind, Kind::Pin);
+        assert!(matches!(a.typed(&mut lock, "2580", 0), Outcome::Wrong(_)));
+        assert!(matches!(a.typed(&mut lock, "258014", 0), Outcome::Again(_)));
+        assert!(matches!(a.typed(&mut lock, "258014", 0), Outcome::On(_)));
+        // a four-digit PIN set before Plenty Core 0.35.0 still opens the app
+        let mut old = pin_lock("2580");
+        let mut a = Asking::made(Purpose::Open, &old, false);
+        assert_eq!(a.typed(&mut old, "2580", 0), Outcome::Opened);
+        // where the phone has a screen lock, a new lock starts on the phone's own unlock
+        let a = Asking::made(Purpose::TurnOn, &Lock::default(), true);
+        assert_eq!(a.kind, Kind::Fingerprint);
+        assert!(a.by_phone());
+    }
+
     #[test]
     fn the_pattern_grid() {
         assert_eq!(pattern_dot(50.0, 50.0, 300.0), Some(0));
@@ -528,14 +797,16 @@ mod tests {
         let mut lock = Lock::default();
         let mut a = Asking::new(Purpose::TurnOn, &lock);
         assert!(matches!(a.typed(&mut lock, "12", 0), Outcome::Wrong(_)));
-        assert!(matches!(a.typed(&mut lock, "1234", 0), Outcome::Again(_)));
-        assert!(matches!(a.typed(&mut lock, "1234", 0), Outcome::On(_)));
+        // a new PIN is six digits (Plenty Core 0.35.0)
+        assert!(matches!(a.typed(&mut lock, "1234", 0), Outcome::Wrong(_)));
+        assert!(matches!(a.typed(&mut lock, "123456", 0), Outcome::Again(_)));
+        assert!(matches!(a.typed(&mut lock, "123456", 0), Outcome::On(_)));
         assert!(lock.on && lock.hash.starts_with("p2:") && lock.kind == Kind::Pin);
         assert!(!lock.locks(10_000));
         assert!(lock.locks(40_000));
         let mut open = Asking::new(Purpose::Open, &lock);
         assert!(matches!(
-            open.typed(&mut lock, "1234", 50_000),
+            open.typed(&mut lock, "123456", 50_000),
             Outcome::Opened
         ));
     }
@@ -557,7 +828,7 @@ mod tests {
             Outcome::Wrong(_)
         ));
         match a.typed(&mut lock, "0000", 1_765_000_000_000) {
-            Outcome::Wait(s) => assert!(s.contains('5') && !s.contains('%'), "{s}"),
+            Outcome::Wait(s) => assert!(s.contains("30 seconds") && !s.contains('%'), "{s}"),
             o => panic!("{o:?}"),
         }
         // even the right one waits
@@ -566,7 +837,7 @@ mod tests {
             Outcome::Wait(_)
         ));
         assert!(matches!(
-            a.typed(&mut lock, "1234", 1_765_000_000_000 + 6_000),
+            a.typed(&mut lock, "1234", 1_765_000_000_000 + 31_000),
             Outcome::Opened
         ));
     }

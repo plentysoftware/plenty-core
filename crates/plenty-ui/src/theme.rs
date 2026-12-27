@@ -181,10 +181,12 @@ impl Theme {
             (app_bar, app_accent)
         };
         let bar_chosen = c.bar.unwrap_or(def_bar) & 0xFFFFFF;
+        // every word on an app-colour bar is plain white (Plenty Core 0.35.0; the Standard 5.0.1 §5.1, outside review
+        // DES-06): a bar white doesn't reach 4.5:1 on is darkened until it does
         let bar = if simple && dark && !c.band {
             BLACK_C
         } else {
-            bar_chosen
+            bar_for_white(bar_chosen)
         };
         let button = c.accent.unwrap_or(def_accent) & 0xFFFFFF;
         let accent = if c.high_contrast {
@@ -218,7 +220,7 @@ impl Theme {
             page,
             text,
             bar,
-            on_bar: on_colour(bar),
+            on_bar: WHITE,
             accent,
             on_accent: on_colour(accent),
             text_accent: readable_text_accent(button, page, card_on(page, dark), c.high_contrast),
@@ -237,6 +239,69 @@ impl Theme {
     /// Softer words (hints, the line under a row) on `behind`, readable at 4.5:1.
     pub fn hint_on(&self, behind: u32) -> u32 {
         readable_hint(self.text, behind, 4.5, 0.5)
+    }
+
+    /// The hint grey (`PlentyTheme.quiet`: hints, the line under a row), readable at 4.5:1 on every surface it sits
+    /// on, the field surface (the lightest of the dark themes', the darkest of Light's) included (Plenty Core 0.35.0;
+    /// the Standard 5.0.1 §5.3, outside review DES-05). True black's is `#9A9C9F` (was `#87898C`: 3.7:1 on the
+    /// field), Dark's `#A0A2A5`, Light's `#5D687C`; with high contrast, 7:1.
+    ///
+    /// ```
+    /// use plenty_ui::theme::{contrast, field_on, Choices, Theme};
+    /// let t = Theme::from(&Choices::default(), true);
+    /// assert_eq!(t.hint(), 0x9A9C9F);
+    /// assert!(contrast(t.hint(), field_on(t.page, t.dark)) >= 4.5);
+    /// ```
+    pub fn hint(&self) -> u32 {
+        let field = field_on(self.page, self.dark);
+        match (self.page, self.text) {
+            (BLACK_C, DARK_TEXT) => 0x9A9C9F,
+            (DARK_PAGE, DARK_TEXT) => 0xA0A2A5,
+            (LIGHT_PAGE, LIGHT_TEXT) => 0x5D687C,
+            _ => {
+                // high contrast's text is plain white or black: its hints reach 7:1
+                let needed = if self.text == WHITE || self.text == BLACK_C {
+                    7.0
+                } else {
+                    4.5
+                };
+                softest_readable(self.text, field, needed)
+            }
+        }
+    }
+}
+
+/// `bar` darkened (toward black, a little at a time) until plain white reads on it at 4.5:1; a bar white already
+/// reads on is kept exactly (Plenty Core 0.35.0, DES-06).
+///
+/// ```
+/// use plenty_ui::theme::{bar_for_white, contrast};
+/// assert_eq!(bar_for_white(0x13233F), 0x13233F);
+/// assert!(contrast(0xFFFFFF, bar_for_white(0xF2C94C)) >= 4.5);
+/// ```
+pub fn bar_for_white(bar: u32) -> u32 {
+    let mut c = bar & 0xFFFFFF;
+    let mut step = 0;
+    while contrast(WHITE, c) < 4.5 && step < 60 {
+        c = mix(c, BLACK_C, 0.04);
+        step += 1;
+    }
+    c
+}
+
+/// `text` faded toward `behind` as far as it can go (half the way at most, in hundredths) while still reading at
+/// `needed`:1 on it.
+pub fn softest_readable(text: u32, behind: u32, needed: f64) -> u32 {
+    for i in (0..=50).rev() {
+        let c = mix(text, behind, i as f32 / 100.0);
+        if contrast(c, behind) >= needed {
+            return c;
+        }
+    }
+    if contrast(text, behind) >= needed {
+        text
+    } else {
+        on_colour(behind)
     }
 }
 
@@ -564,6 +629,126 @@ mod tests {
             .page,
             BLACK_C
         );
+    }
+
+    /// Every family app's own bar colour (the Standard 5.0.1 §3), with plain white words (DES-06).
+    const APP_BARS: &[(u32, &str)] = &[
+        (0x13233F, "Talk"),
+        (0x0E4A4A, "Phone"),
+        (0x1E4FB3, "Messages"),
+        (0xC0265E, "Contacts"),
+        (0x2E2A6B, "Calendar"),
+        (0x3D1F5C, "Notes"),
+        (0x2A2823, "To Do"),
+        (0x6E1F33, "Budget"),
+        (0x3B4A57, "Clock"),
+        (0xB3471D, "Calculator"),
+        (0x8C1D2C, "Voice Recorder"),
+        (0x5C3A21, "Wallet"),
+        (0x8A5A14, "Files"),
+        (0x1D4ED8, "Music"),
+        (0x2E4A2A, "Recipes"),
+        (0x1D5FA6, "Weather"),
+        (0xA9481F, "Warranty"),
+        (0x2A2F36, "Gallery"),
+        (0x2D6A45, "Plants"),
+        (0x000000, "Camera"),
+        (0x0F766E, "Bookmarks"),
+        (0x5E35B1, "Code Scanner"),
+        (0xC2452D, "Find"),
+        (0x2F4A5E, "News"),
+        (0x0F7A6C, "Health"),
+        (0x0F1F3A, "Plenty Connect"),
+        (0xB95B3F, "Little Joey"),
+        (0x164E7A, "Refuel"),
+        (0x0B6E99, "Mail"),
+        (0x37653F, "Maps"),
+        (0x0B5C7A, "Browser"),
+        (0x1B3278, "Watch"),
+    ];
+
+    #[test]
+    fn white_reads_on_every_app_bar_in_every_theme() {
+        for (bar, name) in APP_BARS {
+            for mode in [LIGHT, DARK, BLACK] {
+                for high_contrast in [false, true] {
+                    let c = Choices {
+                        theme_mode: mode,
+                        high_contrast,
+                        ..Choices::default()
+                    };
+                    let t = Theme::for_app(&c, true, *bar, FAMILY_ACCENT);
+                    assert_eq!(t.on_bar, WHITE, "{name}");
+                    assert_eq!(t.bar, *bar, "{name}'s own colour is kept");
+                    assert!(contrast(t.on_bar, t.bar) >= 4.5, "white on {name}");
+                }
+            }
+        }
+        // a light bar the person picks is darkened until white reads
+        let c = Choices {
+            bar: Some(0xFFE08A),
+            ..Choices::default()
+        };
+        let t = Theme::from(&c, true);
+        assert_eq!(t.on_bar, WHITE);
+        assert!(contrast(WHITE, t.bar) >= 4.5);
+    }
+
+    #[test]
+    fn hints_read_on_every_surface_of_every_theme() {
+        let (black, dark, light) = (
+            Theme::from(&Choices::default(), true),
+            Theme::from(
+                &Choices {
+                    theme_mode: DARK,
+                    true_black: false,
+                    ..Choices::default()
+                },
+                true,
+            ),
+            Theme::from(
+                &Choices {
+                    theme_mode: LIGHT,
+                    ..Choices::default()
+                },
+                false,
+            ),
+        );
+        assert_eq!(black.hint(), 0x9A9C9F);
+        assert_eq!(dark.hint(), 0xA0A2A5);
+        assert_eq!(light.hint(), 0x5D687C);
+        for mode in [LIGHT, DARK, BLACK, FOLLOW_PHONE] {
+            for (high_contrast, true_black, style) in [
+                (false, true, 0),
+                (false, false, 0),
+                (true, false, 0),
+                (true, true, 0),
+                (false, false, 1),
+            ] {
+                for phone_dark in [true, false] {
+                    let c = Choices {
+                        theme_mode: mode,
+                        high_contrast,
+                        true_black,
+                        style,
+                        ..Choices::default()
+                    };
+                    let t = Theme::from(&c, phone_dark);
+                    let h = t.hint();
+                    for behind in [
+                        t.page,
+                        card_on(t.page, t.dark),
+                        raised_on(t.page, t.dark),
+                        field_on(t.page, t.dark),
+                    ] {
+                        assert!(
+                            contrast(h, behind) >= 4.5,
+                            "{h:06x} on {behind:06x} ({c:?})"
+                        );
+                    }
+                }
+            }
+        }
     }
 
     #[test]

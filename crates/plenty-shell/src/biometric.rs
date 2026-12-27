@@ -153,6 +153,28 @@ pub fn unlock(
     out
 }
 
+/// App lock's way to the phone's own unlock (Plenty Core 0.35.0; the Standard 5.0.1 §8.12, outside review SEC-04):
+/// whether the phone has a screen lock, and [`unlock`]'s prompt (a fingerprint, a face or the phone's own PIN,
+/// pattern or password). `Phone::kept` sets it, so every app's App lock prefers the phone's unlock where there is
+/// one, and asks for it once every wait after wrong tries is used up.
+pub(crate) fn wire_app_lock() {
+    plenty_ui::lock::set_phone_unlock(app_lock_ready, app_lock_ask);
+}
+
+fn app_lock_ready() -> bool {
+    crate::phone::kept_phone().is_some_and(has_lock)
+}
+
+fn app_lock_ask(done: Box<dyn FnOnce(bool) + Send + 'static>) {
+    let Some(phone) = crate::phone::kept_phone() else {
+        done(false);
+        return;
+    };
+    let title = plenty_ui::words::word("plenty_core_lock_phone_title");
+    // a prompt that couldn't be shown leaves the button on App lock's page, to be tapped again
+    let _ = unlock(phone, title, "", move |u| done(u == Unlock::Yes));
+}
+
 /// `PlentyBiometric` answering a prompt (reviewed in docs/SHELL.md).
 #[allow(unsafe_code)]
 #[no_mangle]

@@ -689,7 +689,7 @@ export component WarningCard inherits Rectangle {
                 accessible-label: (root.title == "" || root.line == "" ? root.title + root.line : root.title + ". " + root.line) + (root.more != "" ? " " + root.more : "");
                 accessible-live-region: polite;
                 Text { text: root.title; color: PlentyTheme.text; font-size: 1.286rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
-                Text { text: root.line; color: PlentyTheme.quiet; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
+                Text { text: root.line; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
             }
         }
         HorizontalLayout {
@@ -697,7 +697,7 @@ export component WarningCard inherits Rectangle {
             spacing: 12px;
             alignment: start;
             if root.action-label != "": Button { label: root.action-label; main: true; clicked => { root.acted(); } }
-            Text { text: root.more; color: PlentyTheme.quiet; font-size: 1.071rem; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: none; }
+            Text { text: root.more; color: PlentyTheme.text; font-size: 1.071rem; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: none; }
         }
     }
 }

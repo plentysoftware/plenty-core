@@ -26,6 +26,8 @@ use std::sync::{Mutex, MutexGuard};
 
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
+use plenty_crypto::atrest;
+use plenty_crypto::keys::Key;
 use plenty_model::record::{Change, Record};
 use plenty_model::source::{FileHash, Ledger, Pending, RestoreApp, SourceError, SyncSource};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -54,6 +56,26 @@ pub enum StoreError {
     /// A file was bigger than the app's limit (branch `warranty-core`: Warranty 50 MB, Budget 8 MB).
     #[error("that file is too big")]
     TooBig,
+    /// The data on this phone is locked and the app's data key isn't here (Plenty Core 0.35.0, C4): nothing was
+    /// read or changed.
+    #[error("the data on this phone is locked")]
+    Locked,
+}
+
+/// What ties a sealed record to its place: `<collection>/<id>`, so a sealed value moved under another id doesn't
+/// open.
+fn label(coll: &str, id: &str) -> String {
+    format!("{coll}/{id}")
+}
+
+/// Opens one sealed record's data, or says it's damaged.
+fn open_sealed(key: &Key, coll: &str, id: &str, text: &str) -> Result<String, StoreError> {
+    let plain = atrest::open_text(key, text, &label(coll, id));
+    if atrest::is_sealed_text(&plain) {
+        Err(StoreError::Damaged)
+    } else {
+        Ok(plain)
+    }
 }
 
 impl From<StoreError> for SourceError {
@@ -104,10 +126,17 @@ pub struct TakenIn {
     pub data: Value,
 }
 
+/// How many records one step of locking or unlocking the data changes, each step its own transaction (Plenty Core
+/// 0.35.0, C4): a phone that stops part-way keeps every step it finished, and the rest is done next time.
+pub const LOCK_STEP: usize = 400;
+
 /// One app's store.
 pub struct Store {
     db: Mutex<Connection>,
     files: PathBuf,
+    /// The app's data key while Lock the data on this phone is on (Plenty Core 0.35.0, C4): every record's data is
+    /// kept sealed under it. Never kept by the store itself.
+    key: Mutex<Option<Key>>,
 }
 
 impl Store {
@@ -131,7 +160,166 @@ impl Store {
         Ok(Store {
             db: Mutex::new(db),
             files: dir.join("files"),
+            key: Mutex::new(None),
         })
+    }
+
+    /// Opens the store with the app's data key (Lock the data on this phone, Plenty Core 0.35.0, C4), before anything
+    /// is read: records sealed under it open, and every record written from now on is sealed. Nothing already kept
+    /// changes until [`Store::lock_data`] seals it.
+    pub fn open_with_key(dir: &Path, key: Option<Key>) -> Result<Store, StoreError> {
+        let s = Store::open(dir)?;
+        if let Some(k) = key {
+            s.set_data_key(Some(k))?;
+        }
+        Ok(s)
+    }
+
+    fn data_key(&self) -> Option<Key> {
+        self.key.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// Sets (or with None forgets) the data key without changing anything kept: what's sealed opens with it, and
+    /// what's written from now on is sealed. Turning the lock on is [`Store::lock_data`]; off, [`Store::unlock_data`].
+    pub fn set_data_key(&self, key: Option<Key>) -> Result<(), StoreError> {
+        if key.is_some() {
+            // what's overwritten or deleted from now on is cleared on the file, never left readable in a free page
+            self.db().execute_batch("PRAGMA secure_delete = ON")?;
+        }
+        *self.key.lock().unwrap_or_else(|e| e.into_inner()) = key;
+        Ok(())
+    }
+
+    /// Whether the data key is set (Lock the data on this phone is on here).
+    pub fn data_locked(&self) -> bool {
+        self.data_key().is_some()
+    }
+
+    /// How many records are kept plain, and how many sealed.
+    pub fn data_counts(&self) -> Result<(usize, usize), StoreError> {
+        let db = self.db();
+        let count = |sql: &str| -> Result<usize, StoreError> {
+            let n: i64 = db.query_row(sql, [], |r| r.get(0))?;
+            Ok(usize::try_from(n).unwrap_or(0))
+        };
+        Ok((
+            count("SELECT COUNT(*) FROM records WHERE substr(data, 1, 3) <> 's1:'")?,
+            count("SELECT COUNT(*) FROM records WHERE substr(data, 1, 3) = 's1:'")?,
+        ))
+    }
+
+    /// Lock the data on this phone (Plenty Core 0.35.0, C4): sets the data key and seals every record kept plain,
+    /// [`LOCK_STEP`] at a time, each step its own transaction, so a phone that stops part-way loses nothing (what's
+    /// sealed opens, what isn't yet is read as it is) and the next call carries on. Then the old plain pages are
+    /// cleared from the file. Returns how many records it sealed.
+    pub fn lock_data(&self, key: Key) -> Result<usize, StoreError> {
+        self.set_data_key(Some(key.clone()))?;
+        let mut done = 0;
+        loop {
+            let n = self.lock_step(&key, LOCK_STEP)?;
+            done += n;
+            if n == 0 {
+                break;
+            }
+        }
+        if done > 0 {
+            self.clear_old_pages()?;
+        }
+        Ok(done)
+    }
+
+    /// One step of [`Store::lock_data`]: seals up to `most` plain records; how many it sealed.
+    pub fn lock_step(&self, key: &Key, most: usize) -> Result<usize, StoreError> {
+        let db = self.db();
+        let plain: Vec<(String, String, String)> = {
+            let mut stmt = db.prepare(
+                "SELECT coll, id, data FROM records WHERE substr(data, 1, 3) <> 's1:' LIMIT ?1",
+            )?;
+            let rows = stmt.query_map(params![i64::try_from(most).unwrap_or(i64::MAX)], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })?;
+            rows.collect::<Result<_, _>>()?
+        };
+        let tx = db.unchecked_transaction()?;
+        for (coll, id, text) in &plain {
+            let sealed =
+                atrest::seal_text(key, text, &label(coll, id)).map_err(|_| StoreError::Damaged)?;
+            tx.execute(
+                "UPDATE records SET data = ?3 WHERE coll = ?1 AND id = ?2 AND data = ?4",
+                params![coll, id, sealed, text],
+            )?;
+        }
+        tx.commit()?;
+        Ok(plain.len())
+    }
+
+    /// Turns Lock the data on this phone off: opens every sealed record back to plain, [`LOCK_STEP`] at a time, then
+    /// forgets the key. A record that doesn't open with the key stops it, with the key kept and nothing lost.
+    pub fn unlock_data(&self) -> Result<usize, StoreError> {
+        let Some(key) = self.data_key() else {
+            return Ok(0);
+        };
+        let mut done = 0;
+        loop {
+            let db = self.db();
+            let sealed: Vec<(String, String, String)> = {
+                let mut stmt = db.prepare(
+                    "SELECT coll, id, data FROM records WHERE substr(data, 1, 3) = 's1:' LIMIT ?1",
+                )?;
+                let rows = stmt
+                    .query_map(params![i64::try_from(LOCK_STEP).unwrap_or(i64::MAX)], |r| {
+                        Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+                    })?;
+                rows.collect::<Result<_, _>>()?
+            };
+            if sealed.is_empty() {
+                break;
+            }
+            let tx = db.unchecked_transaction()?;
+            for (coll, id, text) in &sealed {
+                let plain = open_sealed(&key, coll, id, text)?;
+                tx.execute(
+                    "UPDATE records SET data = ?3 WHERE coll = ?1 AND id = ?2 AND data = ?4",
+                    params![coll, id, plain, text],
+                )?;
+            }
+            tx.commit()?;
+            done += sealed.len();
+        }
+        *self.key.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        Ok(done)
+    }
+
+    /// Clears what's left of the plain records on the file after they were sealed: the write-ahead log emptied, the
+    /// file made again without its free pages.
+    fn clear_old_pages(&self) -> Result<(), StoreError> {
+        let db = self.db();
+        db.execute_batch(
+            "PRAGMA wal_checkpoint(TRUNCATE); VACUUM; PRAGMA wal_checkpoint(TRUNCATE);",
+        )?;
+        Ok(())
+    }
+
+    /// A record's data as kept: sealed under the data key when it's set.
+    fn kept_text(&self, coll: &str, id: &str, data: &Value) -> Result<String, StoreError> {
+        let text = serde_json::to_string(data).map_err(|_| StoreError::Damaged)?;
+        match self.data_key() {
+            Some(k) => {
+                atrest::seal_text(&k, &text, &label(coll, id)).map_err(|_| StoreError::Damaged)
+            }
+            None => Ok(text),
+        }
+    }
+
+    /// A record's kept data read back: opened when sealed (which needs the data key).
+    fn read_text(&self, coll: &str, id: &str, text: &str) -> Result<Value, StoreError> {
+        if atrest::is_sealed_text(text) {
+            let key = self.data_key().ok_or(StoreError::Locked)?;
+            let plain = open_sealed(&key, coll, id, text)?;
+            serde_json::from_str(&plain).map_err(|_| StoreError::Damaged)
+        } else {
+            serde_json::from_str(text).map_err(|_| StoreError::Damaged)
+        }
     }
 
     fn db(&self) -> MutexGuard<'_, Connection> {
@@ -161,8 +349,8 @@ impl Store {
         ))
     }
 
-    fn with_data((mut s, text): (Stored, String)) -> Result<Stored, StoreError> {
-        s.data = serde_json::from_str(&text).map_err(|_| StoreError::Damaged)?;
+    fn with_data(&self, (mut s, text): (Stored, String)) -> Result<Stored, StoreError> {
+        s.data = self.read_text(&s.collection, &s.id, &text)?;
         Ok(s)
     }
 
@@ -171,8 +359,8 @@ impl Store {
 
     /// A change from the server applied by the store's own rule: a change still waiting here wins.
     fn apply_plain(&self, record: &Record) -> Result<(), SourceError> {
+        let text = self.kept_text(&record.c, &record.id, &record.data)?;
         let db = self.db();
-        let text = serde_json::to_string(&record.data).map_err(|_| StoreError::Damaged)?;
         // from the server: it takes its rev, owner and share, and isn't marked to be sent back. A change still waiting
         // to be sent from here wins (it goes on top of this rev next push), so only the rev and owner are taken then.
         db.execute(
@@ -201,7 +389,7 @@ impl Store {
                 Self::row,
             )
             .optional()?;
-        found.map(Self::with_data).transpose()
+        found.map(|r| self.with_data(r)).transpose()
     }
 
     /// Every record in a collection that isn't in the bin, by id.
@@ -224,7 +412,7 @@ impl Store {
         let db = self.db();
         let mut stmt = db.prepare(sql)?;
         let rows = stmt.query_map(params![collection], Self::row)?;
-        rows.map(|r| Self::with_data(r?)).collect()
+        rows.map(|r| self.with_data(r?)).collect()
     }
 
     /// Makes or replaces a record's data, as the app writes it. It's marked to be sent.
@@ -235,9 +423,9 @@ impl Store {
         data: Value,
         _now: i64,
     ) -> Result<(), StoreError> {
+        let text = self.kept_text(collection, id, &data)?;
         let db = self.db();
         let mark = Self::next_mark(&db)?;
-        let text = serde_json::to_string(&data).map_err(|_| StoreError::Damaged)?;
         db.execute(
             "INSERT INTO records (coll, id, data, changed) VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT (coll, id) DO UPDATE SET data = excluded.data, changed = excluded.changed, deleted = 0, deleted_at = NULL",
@@ -374,9 +562,9 @@ impl Store {
     /// change to it was still `waiting` to be sent. A waiting one goes with the next sync on top of `rev`; one that
     /// isn't waiting counts as already on the server. Whatever this store had under the id is replaced.
     pub fn take_in(&self, t: &TakenIn) -> Result<(), StoreError> {
+        let text = self.kept_text(&t.collection, &t.id, &t.data)?;
         let db = self.db();
         let mark = Self::next_mark(&db)?;
-        let text = serde_json::to_string(&t.data).map_err(|_| StoreError::Damaged)?;
         let sent = if t.waiting { 0 } else { mark };
         db.execute(
             "INSERT INTO records (coll, id, rev, deleted, deleted_at, data, changed, sent) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
@@ -591,7 +779,7 @@ impl SyncSource for Store {
             let data = if deleted {
                 None
             } else {
-                Some(serde_json::from_str(&text).map_err(|_| StoreError::Damaged)?)
+                Some(self.read_text(collection, &id, &text)?)
             };
             let change = Change {
                 c: collection.to_string(),
@@ -792,6 +980,100 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let s = Store::open(dir.path()).unwrap();
         (dir, s)
+    }
+
+    /// Every byte of the store's database files.
+    fn raw(dir: &Path) -> Vec<u8> {
+        let mut all = Vec::new();
+        for name in ["store.db", "store.db-wal"] {
+            if let Ok(b) = fs::read(dir.join(name)) {
+                all.extend(b);
+            }
+        }
+        all
+    }
+
+    fn has(bytes: &[u8], word: &str) -> bool {
+        bytes.windows(word.len()).any(|w| w == word.as_bytes())
+    }
+
+    #[test]
+    fn locked_data_leaves_no_plain_text_in_the_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let key = Key::from_slice(&[9; 32]).unwrap();
+        {
+            let s = Store::open(dir.path()).unwrap();
+            for i in 0..900 {
+                let body = format!("Grandma June's pudding {i}");
+                s.put("notes", &format!("n{i}"), json!({ "title": body }), 1)
+                    .unwrap();
+            }
+            // an old version, overwritten and gone, must go from the file too
+            s.put("notes", "n0", json!({ "title": "Riley's quince jam" }), 2)
+                .unwrap();
+            s.forget("notes", "n1").unwrap();
+            assert!(has(&raw(dir.path()), "pudding"));
+            // a phone that stops part-way: one step sealed, the rest still plain, and both read
+            assert_eq!(s.lock_step(&key, 300).unwrap(), 300);
+            s.set_data_key(Some(key.clone())).unwrap();
+            assert_eq!(s.data_counts().unwrap(), (599, 300));
+            assert_eq!(s.list("notes").unwrap().len(), 899);
+            // the next start carries on
+            assert_eq!(s.lock_data(key.clone()).unwrap(), 599);
+            assert_eq!(s.data_counts().unwrap(), (0, 899));
+            s.put(
+                "notes",
+                "n2000",
+                json!({ "title": "Sam's pudding after" }),
+                3,
+            )
+            .unwrap();
+        }
+        let bytes = raw(dir.path());
+        assert!(!has(&bytes, "pudding"), "plain words left in the files");
+        assert!(!has(&bytes, "quince"));
+        // opened again with the key, everything reads; without it, nothing does and nothing changes
+        let s = Store::open_with_key(dir.path(), Some(key.clone())).unwrap();
+        assert_eq!(
+            s.get("notes", "n0").unwrap().unwrap().data["title"],
+            "Riley's quince jam"
+        );
+        assert_eq!(s.list("notes").unwrap().len(), 900);
+        assert_eq!(s.pending("notes").unwrap().len(), 900);
+        drop(s);
+        let s = Store::open(dir.path()).unwrap();
+        assert!(matches!(s.get("notes", "n0"), Err(StoreError::Locked)));
+        assert!(s.pending("notes").is_err());
+        // the wrong key opens nothing
+        s.set_data_key(Some(Key::from_slice(&[8; 32]).unwrap()))
+            .unwrap();
+        assert!(matches!(s.get("notes", "n0"), Err(StoreError::Damaged)));
+        assert!(s.unlock_data().is_err());
+        assert!(s.data_locked(), "the key is kept when unlocking stops");
+        // turning it off with the right key brings everything back plain
+        s.set_data_key(Some(key)).unwrap();
+        assert_eq!(s.unlock_data().unwrap(), 900);
+        assert!(!s.data_locked());
+        assert_eq!(s.data_counts().unwrap(), (900, 0));
+        assert_eq!(
+            s.get("notes", "n5").unwrap().unwrap().data["title"],
+            "Grandma June's pudding 5"
+        );
+    }
+
+    #[test]
+    fn a_sealed_record_moved_to_another_id_doesnt_open() {
+        let (d, s) = store();
+        let key = Key::from_slice(&[3; 32]).unwrap();
+        s.lock_data(key).unwrap();
+        s.put("notes", "a", json!({ "t": "Alex" }), 1).unwrap();
+        {
+            let db = s.db();
+            db.execute("UPDATE records SET id = 'b' WHERE id = 'a'", [])
+                .unwrap();
+        }
+        assert!(matches!(s.get("notes", "b"), Err(StoreError::Damaged)));
+        drop(d);
     }
 
     #[test]
