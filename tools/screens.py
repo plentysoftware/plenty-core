@@ -967,11 +967,12 @@ def words_colour(grid, bg, need, around=None):
             for y, x in cells:
                 tally[grid[y][x]] = tally.get(grid[y][x], 0) + 1
             areas.append(max(tally.items(), key=lambda kv: kv[1])[0])
-        elif close >= 0.2 * len(cells):
-            # a fifth of it or more beside the background: only that part counts. Words under a filled shape, in the
-            # colour of an icon on it (a call's Mute: the white microphone on its round key and the white word under
-            # it are one group, mostly on the key), are the part beside the background; the key's faint rim was taken
-            # for the words (round 2's tablet)
+        elif close >= 0.5 * len(cells) or (close >= 0.2 * len(cells) and inside <= 0.1 * len(cells)):
+            # most of it beside the background, or a fifth of it and thin (strokes, not a filled shape: a tab's pill,
+            # mostly filled and partly beside the bar, isn't words, round 3's Lists): only the part beside the
+            # background counts. Words under a filled shape, in the colour of an icon on it (a call's Mute: the white
+            # microphone on its round key and the white word under it are one group, mostly on the key), are that
+            # part; the key's faint rim was taken for the words (round 2's tablet)
             tally = {}
             for y, x in cells:
                 if near[y][x]:
