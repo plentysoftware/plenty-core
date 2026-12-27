@@ -799,6 +799,10 @@ CONTRAST_ICON = 3.0
 # measured ratios a little under the line still pass: a glyph's core is a pixel or two wide, and the emulator's
 # rendering moves it a little either way
 CONTRAST_SLACK = 0.15
+# a box whose words come out under this against what's behind them shows nothing there to read (cut off by its list,
+# scrolled away, under the keyboard or hidden): it's left, not failed (Plenty Core 0.35.0 round 1, Notes pieces' Find
+# in note: a line under the keyboard measured 1.1:1). A real hint that's too faint (3.7:1) still fails
+CONTRAST_UNSEEN = 1.5
 contrast_seen = set()
 contrast_said = set()
 
@@ -833,50 +837,191 @@ def screen_pixels():
     return raw_pixels(out)
 
 
-def contrast_problems(root, pixels):
-    """What fails the contrast rule on the look `root` drawn as `pixels` (raw_pixels): one line per word."""
+# what Android draws itself inside the app's window, not the app (its date and time pickers, a dialog's frame): the
+# app's own words are Slint's, under its one view, with nothing of Android's above them (Plenty Core 0.35.0 round 1:
+# Android's date picker's day numbers measured 1.5:1 to 3.4:1). Words over a picture (the Zoom picture's made-up card)
+# are part of the picture, not measured either
+ANDROID_OWN = re.compile(r"Picker|Calendar|ViewPager|ScrollView|ListView|RecyclerView|LinearLayout|RelativeLayout|"
+                         r"ViewAnimator|Spinner|Toolbar|ActionBar|ImageView|com\.android\.internal")
+
+
+def overlaps(a, b):
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def between(c, a, b):
+    """Whether colour `c` is a mix of `a` and `b` (the soft rim where two areas meet), not a colour of its own."""
+    d = [b[i] - a[i] for i in range(3)]
+    span = sum(v * v for v in d)
+    if span < 300:
+        return False
+    t = sum((c[i] - a[i]) * d[i] for i in range(3)) / span
+    if not 0.05 < t < 0.95:
+        return False
+    return sum((c[i] - a[i] - t * d[i]) ** 2 for i in range(3)) < 3 * 14 * 14
+
+
+def words_colour(grid, bg, need, around=None):
+    """The words' colour in a box, from its pixels `grid` (rows of colours, every other pixel): the largest group of
+    like colours that's drawn like words. Glyphs are thin strokes beside the background: most of a group's pixels
+    aren't surrounded by their own colour, and most are close to the background. A filled shape (a tab's pill, a
+    swatch) is not words, nor what's drawn on it (the microphone on Voice Recorder's Record pill), and the glyphs'
+    soft edges are spread over many colours, a few pixels each. (colour, the group's colours), or None."""
+    rows, cols = len(grid), len(grid[0]) if grid else 0
+    key = {}
+    groups = {}
+    for y in range(rows):
+        for x in range(cols):
+            c = grid[y][x]
+            if c == bg:
+                continue
+            if c not in key:
+                key[c] = (c[0] >> 4, c[1] >> 4, c[2] >> 4) if contrast_ratio(c, bg) >= 1.05 else None
+            g = key[c]
+            if g is not None:
+                groups.setdefault(g, []).append((y, x))
+    # how near each pixel is to the background: within two of the grid's steps
+    near = [[False] * cols for _ in range(rows)]
+    for y in range(rows):
+        for x in range(cols):
+            if grid[y][x] == bg:
+                for yy in range(max(0, y - 2), min(rows, y + 3)):
+                    row = near[yy]
+                    for xx in range(max(0, x - 2), min(cols, x + 3)):
+                        row[xx] = True
+    def same(y, x, g):
+        return 0 <= y < rows and 0 <= x < cols and key.get(grid[y][x]) == g
+
+    glyphs = []
+    # the colours of filled shapes in the box, and the colour round it: a thin group that's only a mix of one of them
+    # and the background is the rim where they meet (a swatch's edge on the page, a switch's track), not words
+    areas = [around] if around is not None and around != bg else []
+    for g, cells in groups.items():
+        if len(cells) < need:
+            continue
+        # inside a filled shape: its own colour two steps away on every side (a bold letter's strokes aren't)
+        inside = sum(1 for y, x in cells
+                     if all(same(y + dy, x + dx, g) for dy, dx in ((-2, 0), (2, 0), (0, -2), (0, 2), (-1, 0),
+                                                                   (1, 0), (0, -1), (0, 1))))
+        close = sum(1 for y, x in cells if near[y][x])
+        if inside >= 0.5 * len(cells):
+            tally = {}
+            for y, x in cells:
+                tally[grid[y][x]] = tally.get(grid[y][x], 0) + 1
+            areas.append(max(tally.items(), key=lambda kv: kv[1])[0])
+        elif close >= 0.5 * len(cells):
+            tally = {}
+            for y, x in cells:
+                c = grid[y][x]
+                tally[c] = tally.get(c, 0) + 1
+            colour = max(tally.items(), key=lambda kv: kv[1])[0]
+            glyphs.append((len(cells), contrast_ratio(colour, bg), colour, set(tally)))
+    glyphs = [t for t in glyphs if not any(between(t[2], bg, a) for a in areas)]
+    if not glyphs:
+        return None
+    # the words: of the groups drawn like words and not much smaller than the largest, the clearest (the soft edge
+    # round a switch's track is a thin group too, and fainter than the words beside it)
+    biggest = max(n for n, _, _, _ in glyphs)
+    _, _, colour, members = max((t for t in glyphs if t[0] >= 0.25 * biggest), key=lambda t: t[1])
+    return colour, members
+
+
+def contrast_problems(root, pixels, hidden=()):
+    """What fails the contrast rule on the look `root` drawn as `pixels` (raw_pixels): one line per word. `hidden`
+    are boxes Android's own windows cover (the keyboard, the status and navigation bars): words under them aren't
+    on show."""
     if pixels is None:
         return []
     w, h, data, head = pixels
     found = []
     # only what the app draws: Android's own title bar, hidden behind the app with the app's name, isn't on show
     parent = {child: up for up in root.iter() for child in up}
+    drawn, hosts = [], []
     for n in nodes(root):
         up = parent.get(n)
+        own = False
         while up is not None and (up.get("class") or "") != "android.view.View":
+            own = own or bool(ANDROID_OWN.search(up.get("class") or ""))
             up = parent.get(up)
-        if up is None:
-            continue
+        top = up
+        while top is not None:
+            own = own or bool(ANDROID_OWN.search(top.get("class") or ""))
+            top = parent.get(top)
+        if up is not None and not own:
+            drawn.append(n)
+            hosts.append(up)
+    # only what's on top: a menu, dialog or sheet is drawn over a backdrop that dims the page, a view as big as the
+    # app's window with no words of its own, and what came before it in the look is under it (Plenty Core 0.35.0 round
+    # 1: the page's title under Backups' Keep list measured 2.2:1, Notes' rows under its More menu 1.3:1)
+    whole = bounds(hosts[0]) if hosts else None
+    backdrops = [i for i, n in enumerate(drawn)
+                 if i > 0 and (n.get("class") or "") == "android.view.View" and bounds(n) == whole
+                 and not any(label(m) for m in n.iter("node"))]
+    if backdrops:
+        drawn = drawn[backdrops[-1] + 1:]
+    # what's drawn over a box: a button or words drawn after it, not inside it or around it (a row scrolled partly
+    # under a panel that comes later)
+    later = {}
+    for i, n in enumerate(drawn):
+        later[id(n)] = [bounds(m) for m in drawn[i + 1:]
+                        if bounds(m) and bounds(m) != bounds(n) and (label(m) or m.get("clickable") == "true")
+                        and m not in set(n.iter("node")) and n not in set(m.iter("node"))]
+
+    def px(x, y):
+        i = head + (y * w + x) * 4
+        return data[i], data[i + 1], data[i + 2]
+
+    for n in drawn:
         name = label(n)
         b = bounds(n)
         if not name or not b or n.get("enabled") == "false":
             continue
         if (n.get("class") or "") in ("android.widget.SeekBar", "android.widget.ImageView"):
             continue
+        if any(overlaps(b, o) for o in hidden) or any(overlaps(b, o) for o in later[id(n)]):
+            continue
         x0, y0, x1, y1 = max(b[0], 0), max(b[1], 0), min(b[2], w), min(b[3], h)
+        if (x0, y0, x1, y1) != tuple(b):
+            # cut off by the screen's edge: only part of it on show
+            continue
         if x1 - x0 < 8 or y1 - y0 < 8 or (x1 - x0) * (y1 - y0) > 0.4 * w * h:
             continue
+        grid = [[px(x, y) for x in range(x0, x1, 2)] for y in range(y0, y1, 2)]
         counts = {}
-        for y in range(y0, y1, 2):
-            row = head + y * w * 4
-            for x in range(x0, x1, 2):
-                i = row + x * 4
-                c = (data[i], data[i + 1], data[i + 2])
+        for row in grid:
+            for c in row:
                 counts[c] = counts.get(c, 0) + 1
         total = sum(counts.values())
-        bg, most = max(counts.items(), key=lambda kv: kv[1])
-        if most < 0.35 * total or len(counts) < 2:
+        # the background: what's around the words, a ring a little inside the box (a round key's or a pill's
+        # corners are outside it); one colour across most of it, or the box has no single background (a row
+        # scrolled partly under the top bar, a chip across the bar's edge) and isn't measured
+        k = max(2, min(x1 - x0, y1 - y0) // 8)
+        ring = ([px(x, y) for x in range(x0 + k, x1 - k, 2) for y in (y0 + k, y1 - 1 - k)]
+                + [px(x, y) for y in range(y0 + k, y1 - k, 2) for x in (x0 + k, x1 - 1 - k)])
+        if not ring:
             continue
-        ratios = sorted(((contrast_ratio(c, bg), k, c) for c, k in counts.items() if c != bg), reverse=True)
-        # the words' colour: the furthest from the background that at least a few of the box's pixels have
-        need = max(3, total // 400)
-        have, best = 0, None
-        for r, k, c in ratios:
-            have += k
-            if have >= need:
-                best = (r, c)
-                break
-        if best is None:
+        tally = {}
+        for c in ring:
+            tally[c] = tally.get(c, 0) + 1
+        bg, most = max(tally.items(), key=lambda kv: kv[1])
+        if most < 0.7 * len(ring) or counts.get(bg, 0) < 0.35 * total:
+            continue
+        edge = ([px(x, y) for x in range(x0, x1, 2) for y in (y0, y1 - 1)]
+                + [px(x, y) for y in range(y0, y1, 2) for x in (x0, x1 - 1)])
+        round_it = {}
+        for c in edge:
+            round_it[c] = round_it.get(c, 0) + 1
+        around = max(round_it.items(), key=lambda kv: kv[1])[0]
+        got = words_colour(grid, bg, max(3, total // 400), around)
+        if got is None:
+            continue
+        fg, members = got
+        # words never reach the box's edge: a colour that covers much of it is an area (a swatch's ring, the page
+        # round a key), not words
+        if sum(1 for c in edge if c in members) > 0.2 * len(edge):
+            continue
+        r = contrast_ratio(fg, bg)
+        if r < CONTRAST_UNSEEN:
             continue
         # an icon: a small, square button (Back, ⋮, a place dot); Slint gives every word as the node's description,
         # so its words are its name, not drawn words
@@ -884,12 +1029,32 @@ def contrast_problems(root, pixels):
         icon = ((n.get("class") or "") in TAPPABLE and side <= 220
                 and abs((x1 - x0) - (y1 - y0)) < 0.3 * side)
         line = CONTRAST_ICON if icon else CONTRAST_TEXT
-        if best[0] < line - CONTRAST_SLACK:
-            hexc = "#{:02X}{:02X}{:02X}".format(*best[1])
+        if r < line - CONTRAST_SLACK:
+            hexc = "#{:02X}{:02X}{:02X}".format(*fg)
             hexb = "#{:02X}{:02X}{:02X}".format(*bg)
-            found.append(f"'{name}' is {best[0]:.1f}:1 ({hexc} on {hexb}), under {line}:1 for "
+            found.append(f"'{name}' is {r:.1f}:1 ({hexc} on {hexb}), under {line}:1 for "
                          f"{'an icon' if icon else 'words'} (the contrast rule, DES-05)")
     return found
+
+
+def windows_over(root):
+    """The boxes of Android's own windows over the app's: the keyboard (its window's frame from `dumpsys window`, while
+    it's up), the status and navigation bars, and any other window in the look that isn't the app's (a sheet of
+    Android's). Words under them aren't the app's to show (Plenty Core 0.35.0 round 1: a note's last line under the
+    keyboard measured the keyboard's own #F1F0F7)."""
+    whole = extent(root)
+    boxes = list(system_bars(whole)) if whole else []
+    if keyboard_up():
+        text = shell("dumpsys window windows | grep -A30 'Window{.* InputMethod}' | grep -m3 -E 'frame=|mFrame='")
+        for a, b, c, d in re.findall(r"(?:mFrame|frame)=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", text)[:1]:
+            boxes.append((int(a), int(b), int(c), int(d)))
+        if len(boxes) == (len(system_bars(whole)) if whole else 0) and whole:
+            # Android didn't say where: the keyboard takes the lower part, as it does on every phone here
+            boxes.append((whole[0], whole[1] + (whole[3] - whole[1]) * 55 // 100, whole[2], whole[3]))
+    for m in root.iter("node"):
+        if m.get("package") not in (None, "", PKG) and bounds(m):
+            boxes.append(bounds(m))
+    return boxes
 
 
 def contrast_check(name):
@@ -901,11 +1066,11 @@ def contrast_check(name):
     if key in contrast_seen:
         return
     contrast_seen.add(key)
-    for line in contrast_problems(root, screen_pixels()):
+    for line in contrast_problems(root, screen_pixels(), windows_over(root)):
         said = (current[0], line.split("' is ")[0])
         if said not in contrast_said:
             contrast_said.add(said)
-            problem(f"{current[0]}: {name}: {line}")
+            problem(f"{name}: {line}")
 
 
 def problem_picture():
@@ -945,6 +1110,39 @@ def write_report():
         fh.write("\n".join(report) + "\n")
     with open(os.path.join(OUT, "layout.txt"), "w") as fh:
         fh.write("".join(f"{ln}\n" for ln in layout_lines))
+
+
+# crash and app log lines already put in the log and the report (why_gone), so each is said once
+gone_said = set()
+
+
+def why_gone(what):
+    """Why the app went away or closed: Android's crash log, ActivityManager's ANR, "has died" and low-memory kill
+    lines, and the app's own last 200 log lines, into the walk's log and the report (Plenty Core 0.35.0 round 1: "the
+    app went away" 9 times on different rows, with nothing saved to name the cause). Lines said before are left."""
+    crash = shell("logcat -d -b crash -t 200")
+    am = shell(f"logcat -d -b main,system,events -t 6000 | grep -E 'ANR in {PKG}|{PKG}.*has died|has died.*{PKG}|"
+               f"Process {PKG}|lowmemorykiller|lmkd.*kill|am_anr|am_crash|am_proc_died.*{PKG}|Force finishing.*{PKG}'"
+               " | tail -60")
+    own = shell(f"logcat -d -b main -t 8000 | grep -E ' plenty *:|AndroidRuntime|DEBUG *:|libc *:|{PKG}' | tail -200")
+    parts = []
+    for head, text in (("Android's crash log", crash), ("ActivityManager", am), ("the app's last log lines", own)):
+        lines = [ln.rstrip() for ln in text.splitlines() if ln.strip() and ln.strip() not in gone_said]
+        for ln in lines:
+            gone_said.add(ln.strip())
+        parts.append((head, lines))
+    print(f"WHY: {what}", flush=True)
+    report.append(f"  - why ({what}):")
+    for head, lines in parts:
+        print(f"WHY: {head}: {len(lines)} new line(s)", flush=True)
+        for ln in lines:
+            print(f"WHY:   {ln}", flush=True)
+        report.append(f"    - {head}: {len(lines)} new line(s)")
+        if lines:
+            report.append("")
+            report.append("      ```")
+            report.extend(f"      {ln}" for ln in lines)
+            report.append("      ```")
 
 
 def problem(text):
@@ -1424,6 +1622,8 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
         the app can't be brought back here (also a problem): this page's walk ends."""
         where = " › ".join(path + [last[0]])
         problem(f"{mode}: {where}: {what}")
+        if "went away" in what or "closed" in what:
+            why_gone(f"{mode}: {where}")
         if recovered[0] >= MAX_RECOVERIES:
             problem(f"{mode}: {where}: the walk lost its place {MAX_RECOVERIES} times: not brought back again")
             return False
@@ -2205,6 +2405,7 @@ def bulk_check(mode):
         time.sleep(1)
         if not alive():
             problem(f"{mode}: {BULK_ROW}: the app closed while it deleted")
+            why_gone(f"{mode}: {BULK_ROW}")
             return
         if answer_not_responding():
             problem(f"{mode}: {BULK_ROW}: Android said the app wasn't responding while it deleted")

@@ -17,8 +17,9 @@
 #                      "seed:1500:2000"; "" or "-" opens it plainly
 # PLENTY_TIMING_READY  the app's log line (a pattern) that says the data is in (default "time: lists filled"); waited
 #                      for after the seed and after each start, when there's a seed
-# PLENTY_TIMING_TABS   the tabs to time, by their words, space separated; "" finds them on the screen (the bottom bar:
-#                      checkable buttons side by side in the lowest quarter, three to six)
+# PLENTY_TIMING_TABS   the tabs to time, by their words, space separated, each a button in the lowest quarter (all must
+#                      be there); "" finds them on the screen (the bottom bar: checkable buttons side by side in the
+#                      lowest quarter, three to six)
 # PLENTY_TIMING_GRANT  permissions granted first, as plain names (READ_CONTACTS POST_NOTIFICATIONS)
 set -euo pipefail
 pkg="${1:?the package of the app}"
@@ -122,53 +123,89 @@ if [ "$cold_m" = 99999 ] && [ "$warm_m" = 99999 ]; then
   fail=1
 fi
 
-# the tabs: their middles, from one look at the screen
-adb shell uiautomator dump /sdcard/plenty-timing.xml >/dev/null
-adb shell cat /sdcard/plenty-timing.xml > "${RUNNER_TEMP:-/tmp}/plenty-timing.xml"
-adb shell rm -f /sdcard/plenty-timing.xml
-mapfile -t places < <(python3 -I - "${RUNNER_TEMP:-/tmp}/plenty-timing.xml" "$pkg" "${PLENTY_TIMING_TABS:-}" <<'EOF'
+# the tabs: their middles, from a look at the screen. A tab is a node the screens walk would tap (clickable, or one of
+# Android's button classes: Slint's tabs reach Android as checkable buttons that aren't always marked clickable) in
+# the lowest quarter. The look is taken again, up to 6 times, while it's empty or has no tabs yet (the sample's first
+# timing run, Plenty Core 0.35.0 round 1, found none in one look though its bar was on screen). With
+# PLENTY_TIMING_TABS, every tab named must be found, or the check fails saying which. The tab chosen now comes last
+# (the sample opens on its third), so every tap changes the tab.
+look="${RUNNER_TEMP:-/tmp}/plenty-timing.xml"
+places=()
+for _ in 1 2 3 4 5 6; do
+  adb exec-out uiautomator dump /dev/tty > "$look" 2>/dev/null || true
+  if ! grep -q '</hierarchy>' "$look"; then
+    adb shell uiautomator dump /sdcard/plenty-timing.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/plenty-timing.xml > "$look" 2>/dev/null || true
+    adb shell rm -f /sdcard/plenty-timing.xml
+  fi
+  mapfile -t places < <(python3 -I - "$look" "$pkg" "${PLENTY_TIMING_TABS:-}" <<'EOF'
 import re, sys
 import xml.etree.ElementTree as ET
 path, pkg, wanted = sys.argv[1], sys.argv[2], sys.argv[3].split()
 try:
-    root = ET.parse(path).getroot()
-except (ET.ParseError, OSError):
+    with open(path, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    # from adb exec-out, uiautomator's "UI hierchary dumped to: /dev/tty" follows the tree
+    root = ET.fromstring(text[text.find("<?xml") if "<?xml" in text else 0:text.rindex("</hierarchy>") + 12])
+except (ET.ParseError, OSError, ValueError):
     sys.exit(0)
 def box(n):
     m = re.findall(r"\d+", n.get("bounds") or "")
     return tuple(int(v) for v in m) if len(m) == 4 else None
+BUTTONS = ("android.widget.Button", "android.widget.CheckBox", "android.widget.Switch", "android.widget.RadioButton",
+           "android.widget.ToggleButton", "android.widget.ImageButton")
 nodes = [n for n in root.iter("node") if n.get("package") == pkg and box(n)]
 words = lambda n: (n.get("text") or n.get("content-desc") or "").strip()
+h = max(box(n)[3] for n in nodes) if nodes else 0
+low = [n for n in nodes if box(n)[1] >= h * 0.75 and words(n)
+       and (n.get("clickable") == "true" or n.get("checkable") == "true" or (n.get("class") or "") in BUTTONS)]
 if wanted:
     found = {}
-    for n in nodes:
-        if words(n) in wanted and n.get("clickable") == "true":
+    for n in low:
+        if words(n) in wanted and (words(n) not in found or box(n)[1] > box(found[words(n)])[1]):
             found[words(n)] = n
-    tabs = [(w, found[w]) for w in wanted if w in found]
+    if len(found) < len(wanted):
+        print("missing " + ", ".join(w for w in wanted if w not in found) + "; at the bottom: "
+              + (", ".join(f"{words(n)} ({(n.get('class') or '').split('.')[-1]}, clickable {n.get('clickable')}, "
+                           f"checkable {n.get('checkable')})" for n in low) or "nothing"))
+        sys.exit(0)
+    tabs = [(w, found[w]) for w in wanted]
 else:
-    h = max(box(n)[3] for n in nodes) if nodes else 0
-    low = [n for n in nodes if n.get("checkable") == "true" and words(n) and box(n)[1] >= h * 0.75]
     rows = {}
     for n in low:
-        rows.setdefault(box(n)[3] // 12, []).append(n)
+        if n.get("checkable") == "true":
+            rows.setdefault(box(n)[3] // 12, []).append(n)
     best = max(rows.values(), key=len, default=[])
     tabs = [(words(n), n) for n in sorted(best, key=lambda n: box(n)[0])] if 3 <= len(best) <= 6 else []
 for w, n in tabs:
     b = box(n)
-    print(f"{(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2} {w}")
+    print(f"{(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2} {'*' if n.get('checked') == 'true' else '-'} {w}")
 EOF
 )
+  if [ "${#places[@]}" -gt 0 ] && [[ "${places[0]}" != missing* ]]; then break; fi
+  sleep 2
+done
+if [ "${#places[@]}" -gt 0 ] && [[ "${places[0]}" == missing* ]]; then
+  echo "the tabs named (PLENTY_TIMING_TABS: ${PLENTY_TIMING_TABS:-}) aren't all on the screen: ${places[0]}"
+  exit 1
+fi
 [ "${#places[@]}" -gt 0 ] || { echo "no tabs found at the bottom"; exit 1; }
 names=()
+chosen=0
 declare -A pos tab_times
 for line in "${places[@]}"; do
-  read -r x y name <<<"$line"
-  echo "$name at $x,$y"
+  read -r x y mark name <<<"$line"
+  if [ "$mark" = "*" ]; then
+    chosen="${#names[@]}"
+    echo "$name at $x,$y (chosen now)"
+  else
+    echo "$name at $x,$y"
+  fi
   names+=("$name")
   pos[$name]="$x $y"
 done
-# the app opens on its first tab: start from the next one, so every tap changes the tab
-order=("${names[@]:1}" "${names[0]}")
+# from the tab after the one chosen now, round to it, so every tap changes the tab
+order=("${names[@]:$((chosen + 1))}" "${names[@]:0:$((chosen + 1))}")
 for _ in 1 2 3; do
   for tab in "${order[@]}"; do
     adb logcat -c

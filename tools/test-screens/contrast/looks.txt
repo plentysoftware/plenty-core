@@ -1,0 +1,49 @@
+# real looks from Plenty Core 0.35.0's round 1 (Screens 52125448800, self-test 52125463946), the sample's
+# made-up data, pictured outside the measured boxes blanked: name | the page's place | the keyboard's top
+# (where it was up) | none of their words fail the contrast rule. In music-switch and selftest-n5-142 the first
+# row's faded Move up is marked enabled="false", as Android is told since IconButton's `usable` (Plenty Core 0.35.0)
+bar-over-row | Settings | -
+sideways-alarms | Settings › Clock pieces › Standard alarm (switched) | -
+days-chips | Settings › Clock pieces › Monday (switched) | -
+notes-pieces | Settings › Notes pieces | -
+keypad | Settings › People and calls › Answered screen › Keypad | -
+tablet-swatches | Settings › Budget pieces | -
+record-tabs | Settings › Voice Recorder pieces | -
+music-switch | Settings › Music pieces | -
+keyboard-find | Settings › Notes pieces › Show formatted › Find in note | 722
+bold-text | Settings › Accessibility | -
+tablet-note-more | Settings › Notes pieces › Show formatted › More (a list of 11) | -
+backups-copies | Settings › Backups › Keep, The newest 7 (a list of 9) | -
+simple-mode | Settings › Accessibility | -
+ticks | Settings › Accessibility › Less motion (switched) | -
+selftest-n1-066 | Settings › Your data › Transfer between devices › Send to a device nearby | -
+selftest-n1-071 | Settings › Accessibility › Text size, Normal | -
+selftest-n1-094 | Settings › Language and region › Region, As the phone: Australia | -
+selftest-n1-125 | Settings › Tool screen: Pay › Fortnightly: $2,470.00 | -
+selftest-n1-163 | Settings › Notes pieces › Show formatted › Find in note | 381
+selftest-n1-166 | Settings › Notes pieces › Show formatted › More | -
+selftest-n2-071 | Settings › Send once: a note | -
+selftest-n2-117 | Settings › Budget pieces › Colour 4 of 8 (switched) | -
+selftest-n3-051 | Settings › Backups › How often, Off | -
+selftest-n3-095 | Settings › Recipes pieces › Add | -
+selftest-n3-125 | Settings › Core 0.33.0 pieces › Choose one (one tap) | -
+selftest-n3-146 | Settings › Core 0.34.8 pieces › Stop | -
+selftest-n3-148 | Settings › Core 0.34.8 pieces › Open a sheet | -
+selftest-n3-158 | Settings › Core 0.35.0 pages › Sam's role, as the admin picks it › Role, Teen. Every app. Sharing to people outside home needs an adult's OK. | -
+selftest-n3-161 | Settings › Core 0.35.0 pages › Sam's limits › Calls and texts from, Contacts only | -
+selftest-n3-176 | Settings › Core 0.35.0 pages › Keep for… › Texts, Forever | -
+selftest-n3-197 | Settings › Share sheet | -
+selftest-n4-046 | Settings › Make it yours › App colour (a list of 10) | -
+selftest-n4-052 | Settings › Make it yours › Corners, Round | -
+selftest-n4-056 | Settings › Make it yours › Names under the tabs, Always | -
+selftest-n4-059 | Settings › Format › Units, Use device default (Metric) | -
+selftest-n4-066 | Settings › Format › Date format, Use device default (13/12/2026) (a list of 9) | -
+selftest-n4-070 | Settings › Pick a date (Android's own picker) | -
+selftest-n4-095 | Settings › Clock pieces › 1 | -
+selftest-n4-120 | Settings › Core 0.34.0 pieces › Menus. Centred with the blur, or from the ⋮ tapped › Share (in Slint) | -
+selftest-n4-124 | Settings › Core 0.34.0 pieces › Menus. Centred with the blur, or from the ⋮ tapped › More options | -
+selftest-n4-146 | Settings › Core 0.34.0 pieces › Lists. Even gaps, rows that grow, the + never on a row › More options, Family | -
+selftest-n4-173 | Settings › Core 0.34.0 pieces › Zoom picture. A tall picture in a wide box keeps its shape | -
+selftest-n5-070 | Settings › Notifications › Reminder, 30 min before. For things with a time set | -
+selftest-n5-142 | Settings › Music pieces | -
+selftest-n5-164 | Settings › Send once: a long recipe | -

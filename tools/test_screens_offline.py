@@ -11,6 +11,14 @@ Check, so a change to the walk is tried in seconds, not in a two-hour Screens ro
   word of the page under it is caught, and Back on the lock types 2580 and lands on the page under it.
 - The contrast check (DES-05) on made-up pictures: plain white on the app colour passes, the old hint grey on the
   field's grey fails, and anti-aliased edges don't count against the words.
+- Only what's on top is measured (Plenty Core 0.35.0 round 1's real looks with their pictures): what a list, menu or
+  sheet is drawn over, behind its dimming backdrop, is left; a faint hint in the menu still fails; a box with nothing
+  visibly drawn (under 1.5:1) is left, not failed.
+- Round 1's other false readings on real looks with their pictures (tools/test-screens/contrast, blanked outside the
+  boxes measured): Android's own date picker, rows partly under the top bar, round keys and swatches, the bottom
+  bar's pills, a switch's track, words over a picture, words under the keyboard, a faded arrow marked disabled, and
+  the self-test's looks: none fail. Faint words (3.7:1, 3.0:1) still fail at 1x, 2x and 3x, on dark and light.
+- The app gone: the crash log goes into the report, each line once.
 - The self-test's five shards: every Settings row dealt to one of them, the sample's own checks spread from the last.
 
 Usage: python3 tools/test_screens_offline.py
@@ -335,6 +343,157 @@ def contrast(s):
     check(abs(s.contrast_ratio((255, 255, 255), (0, 0, 0)) - 21) < 0.01, "black and white are 21:1")
 
 
+# real looks from Plenty Core 0.35.0's round 1 (run 52125448800, large-text-3), each with its picture (RGBA, zlib):
+# nothing in them is too faint to read, but the check said so
+OVER_THE_PAGE = (
+    ("large-text-backups-keep", "the page's title under Backups' Keep list"),
+    ("large-text-note-more", "Notes' rows under its More menu"),
+    ("large-text-share-sheet", "Settings' rows under Where it's kept"),
+    ("large-text-find-in-note", "a note's last line under the keyboard while finding"),
+)
+
+
+def contrast_on_top(s):
+    """Only what's on top is measured: what a menu, list or sheet is drawn over (behind its dimming backdrop, a view
+    as big as the window with no words) is left. Nothing visibly drawn (under 1.5:1) is left, not failed."""
+    import zlib
+    for name, what in OVER_THE_PAGE:
+        root = ET.parse(os.path.join(LOOKS, name + ".xml")).getroot()
+        with open(os.path.join(LOOKS, name + ".rgba.z"), "rb") as f:
+            pic = s.raw_pixels(zlib.decompress(f.read()))
+        found = s.contrast_problems(root, pic)
+        check(not found, f"contrast: {what} isn't measured ({' | '.join(found)})")
+    # made up: a faint hint on the page, then a dimming backdrop and a menu over it
+    field, old_hint, white, dim = (0x30, 0x31, 0x35), (0x87, 0x89, 0x8C), (255, 255, 255), (0x26, 0x27, 0x2A)
+    pic = s.raw_pixels(raw(200, 60, lambda x, y: (text_like(dim, (0x44, 0x5F, 0x6A), x, y) if y < 20 else
+                                     text_like(field, white, x, y - 20) if y < 40 else
+                                     text_like(field, old_hint, x, y - 40))))
+    page = (f"<node class='android.widget.TextView' package='{PKG}' text='Backups' bounds='[0,0][200,20]'/>")
+    menu = (f"<node class='android.widget.TextView' package='{PKG}' text='Keep' bounds='[0,20][200,40]'/>"
+            f"<node class='android.widget.TextView' package='{PKG}' text='Search keeps' bounds='[0,40][200,60]'/>")
+    over = ET.fromstring(
+        f"<hierarchy rotation='0'><node class='android.view.View' package='{PKG}' bounds='[0,0][200,60]'>{page}"
+        f"<node class='android.view.View' package='{PKG}' bounds='[0,0][200,60]'/>{menu}</node></hierarchy>")
+    found = s.contrast_problems(over, pic)
+    said = " | ".join(found)
+    check(not any("'Backups'" in f for f in found), f"contrast: the page under a menu's backdrop is left ({said})")
+    check(not any("'Keep'" in f for f in found), f"contrast: the menu's white words pass ({said})")
+    check(any("'Search keeps'" in f for f in found), f"contrast: a faint hint in the menu still fails ({said})")
+    alone = ET.fromstring(f"<hierarchy rotation='0'><node class='android.view.View' package='{PKG}' "
+                          f"bounds='[0,0][200,60]'>{page}</node></hierarchy>")
+    check(any("'Backups'" in f for f in s.contrast_problems(alone, pic)),
+          "contrast: the same dim words with nothing over them still fail")
+    ghost = s.raw_pixels(raw(200, 20, lambda x, y: text_like((0xF1, 0xF0, 0xF7), white, x, y)))
+    gone = ET.fromstring(f"<hierarchy rotation='0'><node class='android.view.View' package='{PKG}' "
+                         f"bounds='[0,0][200,20]'><node class='android.widget.TextView' package='{PKG}' "
+                         "text='not *formatted*' bounds='[0,0][200,20]'/></node></hierarchy>")
+    check(not s.contrast_problems(gone, ghost), "contrast: a box with nothing visibly drawn (1.1:1) is left")
+
+
+def png_pixels(path):
+    """A PNG (8-bit RGB or RGBA, not interlaced) as adb's raw `screencap` gives the screen: width, height, format,
+    colour space, then RGBA. The standard library only, as the check job has it."""
+    import zlib
+    with open(path, "rb") as f:
+        data = f.read()
+    pos, idat, w = 8, b"", 0
+    while pos < len(data):
+        n, kind = struct.unpack(">I4s", data[pos:pos + 8])
+        body = data[pos + 8:pos + 8 + n]
+        if kind == b"IHDR":
+            w, h, depth, colour, _, _, lace = struct.unpack(">IIBBBBB", body)
+            assert depth == 8 and colour in (2, 6) and lace == 0, f"{path}: not an 8-bit RGB(A) PNG"
+            bpp = 4 if colour == 6 else 3
+        elif kind == b"IDAT":
+            idat += body
+        pos += 12 + n
+    raw = zlib.decompress(idat)
+    stride = w * bpp
+    out, prev = bytearray(), bytearray(stride)
+    for y in range(h):
+        f, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for i in range(stride):
+            a = line[i - bpp] if i >= bpp else 0
+            b, c = prev[i], prev[i - bpp] if i >= bpp else 0
+            if f == 1:
+                line[i] = (line[i] + a) & 255
+            elif f == 2:
+                line[i] = (line[i] + b) & 255
+            elif f == 3:
+                line[i] = (line[i] + (a + b) // 2) & 255
+            elif f == 4:
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        prev = line
+        if bpp == 4:
+            out += line
+        else:
+            for i in range(0, stride, 3):
+                out += line[i:i + 3] + b"\xff"
+    return struct.pack("<IIII", w, h, 1, 0) + bytes(out)
+
+
+def contrast_real_looks(s):
+    """Round 1's false readings on real looks (Plenty Core 0.35.0, tools/test-screens/contrast/looks.txt): Android's
+    own date picker, rows partly under the top bar, round keys and swatches, the bottom bar's pills, a switch's track,
+    words over a picture, words under the keyboard, a faded arrow Android is told can't be used, and the self-test's looks:
+    none of their words fail. The self-test's judge sees no contrast problem that wasn't planted."""
+    folder = os.path.join(LOOKS, "contrast")
+    with open(os.path.join(folder, "looks.txt"), encoding="utf-8") as f:
+        looks = [[p.strip() for p in line.split(" | ")] for line in f if line.strip() and not line.startswith("#")]
+    check(len(looks) >= 40, f"contrast: {len(looks)} real looks to measure")
+    for name, page, keyboard in looks:
+        root = ET.parse(os.path.join(folder, name + ".xml")).getroot()
+        pic = s.raw_pixels(png_pixels(os.path.join(folder, name + ".png")))
+        hidden = [(0, int(keyboard), pic[0], pic[1])] if keyboard != "-" else []
+        found = s.contrast_problems(root, pic, hidden)
+        check(not found, f"contrast: {name} ({page}): nothing fails ({' | '.join(found)})")
+
+
+def contrast_still_fails(s):
+    """Real faint words still fail, at every size the variants draw them (normal, large text, the tablet's bold
+    headings) and on dark and light: the old hint grey #87898C on the field (3.7:1), and #767676 on white (4.5:1
+    passes, #949494 at 3.0:1 doesn't)."""
+    cases = (((0x30, 0x31, 0x35), (0x87, 0x89, 0x8C), True), ((255, 255, 255), (0x94, 0x94, 0x94), True),
+             ((255, 255, 255), (0x76, 0x76, 0x76), False), ((0x1C, 0x1C, 0x1E), (0x9A, 0x9C, 0x9F), False))
+    for scale in (1, 2, 3):
+        for bg, fg, fails in cases:
+            h = 20 * scale
+
+            def pixel(x, y):
+                return text_like(bg, fg, x // scale, y // scale) if y < h else bg
+            # the words' box a third of the picture (a box over 40% of the screen is a panel, not words)
+            pic = s.raw_pixels(raw(240, 3 * h, pixel))
+            root = ET.fromstring(
+                f"<hierarchy rotation='0'><node class='android.view.View' package='{PKG}' bounds='[0,0][240,{3 * h}]'>"
+                f"<node class='android.widget.TextView' package='{PKG}' text='Search contacts' "
+                f"bounds='[0,0][240,{h}]'/></node></hierarchy>")
+            found = s.contrast_problems(root, pic)
+            what = "#{:02X}{:02X}{:02X} on #{:02X}{:02X}{:02X}".format(*fg, *bg)
+            check(bool(found) == fails, f"contrast: {what} at {scale}x {'fails' if fails else 'passes'} ({found})")
+
+
+def why_gone(s):
+    """The app gone: Android's crash log, ActivityManager's lines and the app's own last lines go into the log and the
+    report, each line once (Plenty Core 0.35.0 round 1: "the app went away" 9 times, its cause never saved)."""
+    said = {"logcat -d -b crash -t 200": "12-27 15:30:13.489 F libc : Fatal signal 6 (SIGABRT) in tid 6597\n"}
+    real = s.shell
+    s.shell = lambda cmd, timeout=60: (said.get(cmd, "") if cmd.startswith("logcat") else
+                                       "12-27 15:30:13.500 I ActivityManager: Process org.plenty.sample (pid 6379) "
+                                       "has died\n" if "ActivityManager" in cmd or "has died" in cmd else real(cmd))
+    try:
+        before = len(s.report)
+        s.why_gone("normal: Settings › Notes pieces › Find in note")
+        added = "\n".join(s.report[before:])
+        check("Fatal signal 6" in added, f"why gone: the crash log's lines are in the report ({added[:120]})")
+        before = len(s.report)
+        s.why_gone("normal: Settings › Italic")
+        check("Fatal signal 6" not in "\n".join(s.report[before:]), "why gone: a line said once isn't said again")
+    finally:
+        s.shell = real
+
+
 def five_shards(s):
     """The self-test's five shards (Plenty Core 0.35.0): every Settings row dealt to one of them, the sample's own
     checks each in a shard of its own from the last back, and the first carrying its extra start."""
@@ -369,6 +528,10 @@ def main():
         s3 = load_screens(out)
         app_lock(s3)
         contrast(s3)
+        contrast_on_top(s3)
+        contrast_real_looks(s3)
+        contrast_still_fails(s3)
+        why_gone(s3)
         five_shards(s3)
     if failures:
         print(f"{len(failures)} failed")
