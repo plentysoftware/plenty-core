@@ -215,12 +215,19 @@ toast_seen = [False]
 ACTS = ("input ", "am ", "monkey ", "settings put", "wm ", "cmd ")
 
 
+# adb's own failures tried again (each an ADB line in the log), and how many one walk may have before it's a problem:
+# more than a few and the emulator's link was unsteady, so the walk isn't trusted to have seen what it says
+adb_glitches = [0]
+ADB_GLITCH_LIMIT = 5
+
+
 def sh(*args, timeout=60):
     """A command's output. adb's own failures ("error: closed", "error: device offline", "adb: …": nothing reached the
     phone) are tried again, up to four times, a moment apart, and said in the log as ADB lines: in Plenty Core 0.35.0's
     round 2 three adb calls came back empty within 7 ms, so the app was taken to have gone away ("another app was in
     front", the WHY lines empty) while it was still there. A command that ran on the phone and failed (a grep that
-    matched nothing) isn't tried again."""
+    matched nothing) isn't tried again. A retry only asks again: whether the app is there is still the answer's (a real
+    crash still fails its row), and more than ADB_GLITCH_LIMIT of them on one walk is a problem of its own."""
     for attempt in range(4):
         try:
             r = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
@@ -230,6 +237,7 @@ def sh(*args, timeout=60):
         if (r.returncode == 0 or r.stdout or args[:1] != (ADB,)
                 or not (err.startswith("error:") or err.startswith("adb:"))):
             return r.stdout
+        adb_glitches[0] += 1
         print(f"ADB: {err[:200]} (try {attempt + 1} of 4: {' '.join(str(a) for a in args[1:])[:80]})", flush=True)
         time.sleep(1 + attempt)
     return r.stdout
@@ -3778,6 +3786,10 @@ def main():
     finally:
         if not PHONE:
             restore()
+    report.append(f"- adb's own failures, tried again: {adb_glitches[0]}")
+    if adb_glitches[0] > ADB_GLITCH_LIMIT:
+        problem(f"adb failed {adb_glitches[0]} times on this walk (over {ADB_GLITCH_LIMIT}; each an ADB line in the "
+                f"log): the emulator's link was unsteady, so this walk isn't trusted")
     write_report()
     write_shard_lists()
     print(f"looks at the screen: {looks[0]}; shard {SHARD_K} of {SHARD_N} walked "

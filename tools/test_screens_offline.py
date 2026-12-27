@@ -578,6 +578,17 @@ echo "topResumedActivity=ActivityRecord{{1 u0 {PKG}/x t9}}"
         check(s.sh(fake, "shell", "nomatch") == "", "adb glitch: a command that failed on the phone gives nothing")
         with open(count) as fh:
             check(fh.read().strip() == "11", "adb glitch: … and isn't tried again")
+        # a real crash after a retry: asked again, the app isn't there, and in_front says so
+        with open(fake, "w") as fh:
+            fh.write(f"""#!/bin/sh
+n=$(cat {count} 2>/dev/null || echo 0); n=$((n + 1)); echo $n > {count}
+if [ $n -le 1 ]; then echo "error: device offline" >&2; exit 1; fi
+echo "topResumedActivity=ActivityRecord{{1 u0 com.android.launcher3/.Launcher t1}}"
+""")
+        with open(count, "w") as fh:
+            fh.write("0")
+        check(not s.in_front(), "adb glitch: the app gone after a retry is still gone (a real crash still fails)")
+        check(s.adb_glitches[0] == 3, f"adb glitch: each failed try counted ({s.adb_glitches[0]})")
     finally:
         s.ADB = real
 
