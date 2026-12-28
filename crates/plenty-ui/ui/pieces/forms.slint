@@ -312,18 +312,39 @@ component StepperButton inherits Rectangle {
 
 // A number to step up or down (Tip and split's people): the label, −, the number, +. The app keeps it in range
 // (plenty_ui::tools::step).
-export component Stepper inherits HorizontalLayout {
+// The label sits beside −, the number and + while its longest word fits there, and over them when it doesn't: at a
+// large text size "People sharing" beside the three made Pay's whole page wider than the phone (Screens
+// 52220566001). (A Rectangle from Plenty Core 0.35.0, was a HorizontalLayout.)
+export component Stepper inherits Rectangle {
     in property <string> label;
     in property <int> value;
     in property <string> less-label: "Fewer";
     in property <string> more-label: "More";
     callback stepped(int);
-    spacing: 12px;
-    alignment: stretch;
-    Text { text: root.label; color: PlentyTheme.text; font-size: 1.143rem; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
-    StepperButton { sign: "−"; spoken: root.less-label + ": " + root.label; clicked => { root.stepped(-1); } }
-    Text { text: root.value; color: PlentyTheme.text; font-size: 1.429rem; font-weight: 700; min-width: 40px; horizontal-alignment: center; vertical-alignment: center; accessible-role: AccessibleRole.text; accessible-label: root.label + ": " + root.value; }
-    StepperButton { sign: "+"; spoken: root.more-label + ": " + root.label; clicked => { root.stepped(1); } }
+    property <length> keys: PlentyTheme.touch + 12px + max(40px, value-words.preferred-width) + 12px + PlentyTheme.touch;
+    property <bool> over: root.width < label-words.min-width + 12px + root.keys;
+    // measured only, never drawn
+    label-words := Text { visible: false; text: root.label; font-size: 1.143rem; wrap: word-wrap; accessible-role: none; }
+    value-words := Text { visible: false; text: root.value; font-size: 1.429rem; font-weight: 700; accessible-role: none; }
+    if !root.over: HorizontalLayout {
+        spacing: 12px;
+        alignment: stretch;
+        Text { text: root.label; color: PlentyTheme.text; font-size: 1.143rem; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; overflow: elide; }
+        StepperButton { sign: "−"; spoken: root.less-label + ": " + root.label; clicked => { root.stepped(-1); } }
+        Text { text: root.value; color: PlentyTheme.text; font-size: 1.429rem; font-weight: 700; min-width: 40px; horizontal-alignment: center; vertical-alignment: center; accessible-role: AccessibleRole.text; accessible-label: root.label + ": " + root.value; }
+        StepperButton { sign: "+"; spoken: root.more-label + ": " + root.label; clicked => { root.stepped(1); } }
+    }
+    if root.over: VerticalLayout {
+        spacing: 6px;
+        Text { text: root.label; color: PlentyTheme.text; font-size: 1.143rem; wrap: word-wrap; overflow: elide; }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            StepperButton { sign: "−"; spoken: root.less-label + ": " + root.label; clicked => { root.stepped(-1); } }
+            Text { text: root.value; color: PlentyTheme.text; font-size: 1.429rem; font-weight: 700; min-width: 40px; horizontal-alignment: center; vertical-alignment: center; accessible-role: AccessibleRole.text; accessible-label: root.label + ": " + root.value; }
+            StepperButton { sign: "+"; spoken: root.more-label + ": " + root.label; clicked => { root.stepped(1); } }
+        }
+    }
 }
 
 // A choice of two (or a few) side by side, the chosen one filled in the accent, with a line under it saying what

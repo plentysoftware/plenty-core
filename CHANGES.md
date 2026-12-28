@@ -73,7 +73,8 @@ hints and bar words, emergency numbers never blocked, and casting (not yet prove
   (Pay's "Weekly $1,235.00" made the whole page wider than the phone); a sticky note or Planner card puts its pin
   on a line of its own over a title too long to sit beside it (the pin was pushed past the card's edge, over the
   next card or off the screen), and a very long title breaks inside the card; a choice card's preview is cut to
-  the card and never widens the screen. A form's Save and Send feedback's buttons stay pinned above the keyboard
+  the card and never widens the screen. A `Stepper`'s label goes over −, the number and + when its longest word
+  doesn't fit beside them ("People sharing" widened Pay's page). A form's Save and Send feedback's buttons stay pinned above the keyboard
   only while there's room (`PlentyTheme.room-for-pinned`, 360px); sideways with the keyboard up they scroll at the
   end of the page instead, which ends above the keyboard (they had left the fields no height, and the text box
   was drawn over Email it). Nothing for apps to change.
@@ -160,11 +161,16 @@ hints and bar words, emergency numbers never blocked, and casting (not yet prove
   avatar's rim, a sliver cut off at the screen's side, or the soft edge of words beside a filled shape; small words'
   shades count on a small screen (55 real looks in the offline test, faint words still failing). The rows' minutes,
   the look's and the relock's come from the seven screens' timings, and a shard past its time fails rather than run
-  into GitHub's limit.
+  into GitHub's limit. Screens walks in seven shards, ten for the long screens (round 6's ran up to 115 minutes),
+  with the longest rows weighed by the long screens. A page that scrolls its own title away (Pick your look at a
+  large text size) is still taken for itself.
   The speed check passes the sample's first open again before it looks for the tabs.
 - The sample's `Cargo.lock` moves to field-offset 0.3.8 (0.3.6 was yanked).
 
 ### What each app must do
+
+`Stepper` is a Rectangle now (it was a HorizontalLayout): an app that set `spacing` or `alignment` on one drops
+them. No app in the family does.
 
 1. **Talk:** read `telecom::Sent::code` (and `http` for MMS) and `MmsDownloaded`; show `why_not_sent`'s words;
    keep 0 as not sent. Stop setting `ScreenAnswer::skip_log`. Replace `sim_emergency()` with
