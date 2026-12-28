@@ -73,7 +73,10 @@ hints and bar words, emergency numbers never blocked, and casting (not yet prove
   (Pay's "Weekly $1,235.00" made the whole page wider than the phone); a sticky note or Planner card puts its pin
   on a line of its own over a title too long to sit beside it (the pin was pushed past the card's edge, over the
   next card or off the screen), and a very long title breaks inside the card; a choice card's preview is cut to
-  the card and never widens the screen. Nothing for apps to change.
+  the card and never widens the screen. A form's Save and Send feedback's buttons stay pinned above the keyboard
+  only while there's room (`PlentyTheme.room-for-pinned`, 360px); sideways with the keyboard up they scroll at the
+  end of the page instead, which ends above the keyboard (they had left the fields no height, and the text box
+  was drawn over Email it). Nothing for apps to change.
 - **Accessibility and Simple mode** (C3, C9; `plenty_ui::accessibility`): Simple mode, off by default, makes things
   bigger and calmer (text at least Large, touch 56, calm motion), says what moves to Settings (the app names its
   extras) and can be locked behind the PIN. `PlentyTheme.simple` is set by `apply_theme`.
