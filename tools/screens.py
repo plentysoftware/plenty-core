@@ -100,6 +100,7 @@ import subprocess
 import sys
 import time
 import xml.etree.ElementTree as ET
+import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import screens_selftest  # noqa: E402  (tools/screens_selftest.py, beside this file, even under python3 -I)
@@ -875,9 +876,23 @@ def raw_pixels(data):
 
 
 def screen_pixels():
-    """The screen's pixels now, as raw_pixels gives them (None when adb gives none)."""
-    out = subprocess.run([ADB, "exec-out", "screencap"], capture_output=True).stdout
-    return raw_pixels(out)
+    """The screen's pixels now, as raw_pixels gives them (None when adb gives none). Squeezed on the phone first
+    (gzip, a few hundred KB for a page): the raw 10 MB through adb was followed, a few seconds later, by "adb: device
+    offline" on the walk's next call, again and again (Plenty Core 0.35.0's round 3, every time after a page's first
+    picture), and in round 2 by "the app went away". Raw as before only when the phone has no gzip."""
+    try:
+        out = subprocess.run([ADB, "exec-out", "screencap | gzip -1"], capture_output=True, timeout=60).stdout
+        data = zlib.decompress(out, 31)
+    except (subprocess.TimeoutExpired, zlib.error):
+        data = b""
+    pixels = raw_pixels(data)
+    if pixels is None:
+        try:
+            pixels = raw_pixels(subprocess.run([ADB, "exec-out", "screencap"], capture_output=True,
+                                               timeout=60).stdout)
+        except subprocess.TimeoutExpired:
+            pixels = None
+    return pixels
 
 
 # what Android draws itself inside the app's window, not the app (its date and time pickers, a dialog's frame): the
@@ -923,6 +938,35 @@ def words_colour(grid, bg, need, around=None):
             g = key[c]
             if g is not None:
                 groups.setdefault(g, []).append((y, x))
+    # one colour across a step of 16 is still one colour: neighbouring steps whose own colours are a few levels apart
+    # are one group (a small orange chevron's pixels fell into three steps of two each, too few to count, and a
+    # half-tone beside them was read as its colour, 2.2:1, round 3's self-test)
+    main = {}
+    for g, cells in groups.items():
+        tally = {}
+        for y, x in cells:
+            tally[grid[y][x]] = tally.get(grid[y][x], 0) + 1
+        main[g] = max(tally.items(), key=lambda kv: kv[1])[0]
+    joined = {g: g for g in groups}
+
+    def top(g):
+        while joined[g] != g:
+            g = joined[g]
+        return g
+    ordered = sorted(groups)
+    for i, a in enumerate(ordered):
+        for b in ordered[i + 1:]:
+            if b[0] - a[0] > 1:
+                break
+            if (all(abs(a[j] - b[j]) <= 1 for j in range(3))
+                    and sum((main[a][j] - main[b][j]) ** 2 for j in range(3)) <= 12 * 12):
+                joined[top(b)] = top(a)
+    if any(top(g) != g for g in groups):
+        merged = {}
+        for g, cells in groups.items():
+            merged.setdefault(top(g), []).extend(cells)
+        groups = merged
+        key = {c: (top(g) if g is not None else None) for c, g in key.items()}
     # how near each pixel is to the background: within two of the grid's steps
     near = [[False] * cols for _ in range(rows)]
     for y in range(rows):
@@ -940,23 +984,29 @@ def words_colour(grid, bg, need, around=None):
     # and the background is the rim where they meet (a swatch's edge on the page, a switch's track), not words
     areas = [around] if around is not None and around != bg else []
     for g, cells in groups.items():
-        if len(cells) < need:
+        # small words on a small screen are few pixels in each of their shades (the normal screen's call keys: the
+        # word under a key in groups of 7 and 8, under the 9 asked, and the key's faint rim taken for it, round 3's
+        # self-test): a group a third of `need` may be words; a filled shape needs all of it
+        if len(cells) < max(3, need // 3):
             continue
         # inside a filled shape: its own colour two steps away on every side (a bold letter's strokes aren't)
         inside = sum(1 for y, x in cells
                      if all(same(y + dy, x + dx, g) for dy, dx in ((-2, 0), (2, 0), (0, -2), (0, 2), (-1, 0),
                                                                    (1, 0), (0, -1), (0, 1))))
         close = sum(1 for y, x in cells if near[y][x])
+        if inside >= 0.5 * len(cells) and len(cells) < need:
+            continue
         if inside >= 0.5 * len(cells):
             tally = {}
             for y, x in cells:
                 tally[grid[y][x]] = tally.get(grid[y][x], 0) + 1
             areas.append(max(tally.items(), key=lambda kv: kv[1])[0])
-        elif close >= 0.2 * len(cells):
-            # a fifth of it or more beside the background: only that part counts. Words under a filled shape, in the
-            # colour of an icon on it (a call's Mute: the white microphone on its round key and the white word under
-            # it are one group, mostly on the key), are the part beside the background; the key's faint rim was taken
-            # for the words (round 2's tablet)
+        elif close >= 0.5 * len(cells) or (close >= 0.2 * len(cells) and inside <= 0.1 * len(cells)):
+            # most of it beside the background, or a fifth of it and thin (strokes, not a filled shape: a tab's pill,
+            # mostly filled and partly beside the bar, isn't words, round 3's Lists): only the part beside the
+            # background counts. Words under a filled shape, in the colour of an icon on it (a call's Mute: the white
+            # microphone on its round key and the white word under it are one group, mostly on the key), are that
+            # part; the key's faint rim was taken for the words (round 2's tablet)
             tally = {}
             for y, x in cells:
                 if near[y][x]:
@@ -964,6 +1014,13 @@ def words_colour(grid, bg, need, around=None):
                     tally[c] = tally.get(c, 0) + 1
             colour = max(tally.items(), key=lambda kv: kv[1])[0]
             glyphs.append((close, contrast_ratio(colour, bg), colour, set(tally)))
+        elif close >= 0.2 * len(cells) and len(cells) >= need:
+            # partly filled, partly beside the background: a shape (a tab's pill, an avatar's circle), so the soft rim
+            # between it and the background isn't words either (an avatar's rim read 2.7:1, its circle 3.0:1)
+            tally = {}
+            for y, x in cells:
+                tally[grid[y][x]] = tally.get(grid[y][x], 0) + 1
+            areas.append(max(tally.items(), key=lambda kv: kv[1])[0])
     glyphs = [t for t in glyphs if not any(between(t[2], bg, a) for a in areas)]
     if not glyphs:
         return None
@@ -1049,6 +1106,11 @@ def contrast_problems(root, pixels, hidden=()):
         x0, y0, x1, y1 = max(b[0], 0), max(b[1], 0), min(b[2], w), min(b[3], h)
         if (x0, y0, x1, y1) != tuple(b):
             # cut off by the screen's edge: only part of it on show
+            continue
+        if (b[0] <= 0 or b[2] >= w) and b[2] - b[0] < b[3] - b[1]:
+            # a sliver at the screen's side, narrower than it's tall: Android cut its box to the screen, so the rest
+            # is off it (the next chip in a row that scrolls sideways: 'Weekends', 16 pixels of its edge, read 3.9:1,
+            # round 3's self-test)
             continue
         if x1 - x0 < 8 or y1 - y0 < 8 or (x1 - x0) * (y1 - y0) > 0.4 * w * h:
             continue
@@ -1845,6 +1907,10 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
         name, n = todo[0]
         LENIENT[0] = False
         done.add((page, name))
+        # a new row found: the count of scrolls without one starts again, whether this shard walks it or not
+        # (sideways, three rows to a screen: fifteen scrolls past other shards' rows ended Settings before its last
+        # two, round 3's sideways 6/8)
+        scrolls = 0
         if skipped(name) or name in ("Back", "Search settings"):
             continue
         if depth == 1 and not shard_owns(name):
@@ -2270,10 +2336,9 @@ def find_row(start, tries=20):
         row = next((n for name, n in tappables(root) if name.startswith(start) and not covered(root, n)), None)
         if row is not None:
             return row
-        before = signature(root)
-        scroll()
+        moved = scroll_moved(signature(root))
         after = dump()
-        if signature(after) == before:
+        if not moved:
             # the page's end: a last short scroll keeps the same words but can bring a cut-off last row wholly on
             # screen (wide large text's "Core 0.34.8 pieces", Screens 51886662565), so it gets one more look
             return next((n for name, n in tappables(after) if name.startswith(start) and not covered(after, n)), None)
@@ -2288,10 +2353,9 @@ def find_named(name, tries=20):
         row = next((n for label_, n in tappables(root) if label_ == name and not covered(root, n)), None)
         if row is not None:
             return row
-        before = signature(root)
-        scroll()
+        moved = scroll_moved(signature(root))
         after = dump()
-        if signature(after) == before:
+        if not moved:
             # the page's end, with one more look (find_row)
             return next((n for label_, n in tappables(after) if label_ == name and not covered(after, n)), None)
     return None
@@ -2401,9 +2465,7 @@ def joined_page():
         root = dump()
         if signs(root):
             return True
-        before = signature(root)
-        scroll()
-        if signature(dump()) == before:
+        if not scroll_moved(signature(root)):
             return signs(dump())
     return False
 
@@ -3256,6 +3318,19 @@ def walk_tabs(mode):
         tap(home)
 
 
+def scroll_moved(before):
+    """One scroll down from a look whose signature is `before`: True when the screen changed. A scroll that changes
+    nothing gets a short settle and one more try before the page counts as ended: sideways, one scroll sometimes left
+    the list where it was (Talk's Screens on 2d2202d read Settings as 5 rows of 20; Plenty Core 0.35.0's round 3 had
+    two of Settings' last rows "not found on Settings from its top to its end")."""
+    scroll()
+    if signature(dump()) != before:
+        return True
+    time.sleep(0.8)
+    scroll()
+    return signature(dump()) != before
+
+
 def settings_rows():
     """Every row and button on the Settings page now on screen, from its top to its end."""
     scroll_to_top()
@@ -3267,16 +3342,9 @@ def settings_rows():
         for name, _ in tappables(root):
             if name not in names:
                 names.append(name)
-        before = signature(root)
-        scroll()
-        if signature(dump()) == before:
-            # the end is two unchanged scrolls in a row, a short settle between: sideways, one scroll once left the
-            # list where it was, and Settings read as 5 rows of 20 (Talk's Screens on 2d2202d, shard 3/5, with 4
-            # pages "walked by no shard")
-            time.sleep(0.8)
-            scroll()
-            if signature(dump()) == before:
-                break
+        # the end is two unchanged scrolls in a row (scroll_moved)
+        if not scroll_moved(signature(root)):
+            break
     return [n for n in names if n not in ("Back", "Search settings") and n not in bar and not skipped(n)]
 
 
@@ -3344,14 +3412,10 @@ def walk_missed(mode, page, done, name):
                         break
                     back()
                 return None
-            before = signature(root)
-            scroll()
-            if signature(dump()) == before:
+            if not scroll_moved(signature(root)):
                 return why
             continue
-        before = signature(root)
-        scroll()
-        if signature(dump()) == before:
+        if not scroll_moved(signature(root)):
             return None if (page, name) in done else "not found on Settings from its top to its end"
     return "not reached in 40 swipes"
 
@@ -3457,7 +3521,9 @@ UNKNOWN_MINUTES = 4
 FIRST_EXTRA = 10
 # the sample's own checks, each in a shard of its own from the last back (Plenty Core 0.34.9: all four in the last
 # shard ran it 110 to 119 minutes of its 120, Screens 51978368535), with the minutes each takes
-SPECIAL_MINUTES = (("look", 14), ("bulk", 8), ("relock", 12), ("big bin", 12))
+# (round 3, Screens 52173784662, against the shards' other rows: the look took 21 to 24 minutes, the relock 25, about
+# half before the rows and half after; its shard ran 108 to 111 of its 120 minutes on four screens)
+SPECIAL_MINUTES = (("look", 22), ("bulk", 8), ("relock", 25), ("big bin", 12))
 
 
 def special_shard(name):
@@ -3710,9 +3776,7 @@ def also(mode, name):
         row = next((n for label_, n in tappables(root) if label_ == name and not covered(root, n)), None)
         if row is not None:
             break
-        before = signature(root)
-        scroll()
-        if signature(dump()) == before:
+        if not scroll_moved(signature(root)):
             break
     if row is None:
         problem(f"{mode}: Settings › {name} wasn't found")
