@@ -1089,6 +1089,34 @@ def contrast_problems(root, pixels, hidden=()):
         i = head + (y * w + x) * 4
         return data[i], data[i + 1], data[i + 2]
 
+    # the bar's own colour (around its title) and where it ends in each column: the bar reaches below its title (its
+    # chips, its curve), and a row scrolled up under it is covered there, not only where the title is (round 8: the
+    # Clock keypad's 7, scrolled under the bar's chips with a sliver of its top showing below the curve, measured the
+    # bar's #0B4F6C, Screens 52269820550). Only when the bar's colour isn't the page's own
+    bar_colour = None
+    if band:
+        ring = {}
+        for x in range(max(band[0], 0), min(band[2], w), 4):
+            for y in (max(band[1], 0) + 2, min(band[3], h) - 3):
+                c = px(x, y)
+                ring[c] = ring.get(c, 0) + 1
+        if ring:
+            bar_colour = max(ring.items(), key=lambda kv: kv[1])[0]
+            page = {}
+            for y in range(min(band[3] + (h - band[3]) // 2, h - 1), h, 6):
+                for x in range(0, w, 12):
+                    c = px(x, y)
+                    page[c] = page.get(c, 0) + 1
+            if page and max(page.items(), key=lambda kv: kv[1])[0] == bar_colour:
+                bar_colour = None
+
+    def bar_end(x, lo, hi):
+        """The last row from `lo` down to `hi` in column `x` still the bar's colour (below `lo`), else None."""
+        for y in range(min(hi, h) - 1, max(lo, 0) - 1, -1):
+            if px(x, y) == bar_colour:
+                return y
+        return None
+
     for n in drawn:
         name = label(n)
         b = bounds(n)
@@ -1107,6 +1135,19 @@ def contrast_problems(root, pixels, hidden=()):
         if (x0, y0, x1, y1) != tuple(b):
             # cut off by the screen's edge: only part of it on show
             continue
+        if bar_colour is not None and n in after_heading and b[1] < band[3] + (band[3] - band[1]) * 3:
+            # under the bar's lower part: what shows below the bar is measured, against what's behind it there; mostly
+            # under it, it isn't on show
+            cols = (x0 + (x1 - x0) // 4, (x0 + x1) // 2, x1 - 1 - (x1 - x0) // 4)
+            ends = [bar_end(x, band[1], y1) for x in cols]
+            ends = [e for e in ends if e is not None and e >= y0]
+            # its top under the bar (the bar's colour there): a row below the bar with something in the app's colour
+            # on it is measured as ever
+            if ends and any(px(x, y0 + 1) == bar_colour for x in cols):
+                top = max(ends) + 1
+                if y1 - top < 0.5 * (y1 - y0):
+                    continue
+                y0 = top
         if (b[0] <= 0 or b[2] >= w) and b[2] - b[0] < b[3] - b[1]:
             # a sliver at the screen's side, narrower than it's tall: Android cut its box to the screen, so the rest
             # is off it (the next chip in a row that scrolls sideways: 'Weekends', 16 pixels of its edge, read 3.9:1,
@@ -3495,7 +3536,7 @@ ROW_MINUTES = {
     'Core 0.34.0 pieces': 40.0,
     'Core 0.35.0 pages': 38.0,
     'Core 0.33.0 pieces': 30.0,
-    'A sync clash: two versions': 12.0,
+    'A sync clash: two versions': 18.0,
     'Weather pieces': 20.5,
     'People and calls': 18.5,
     'Fetch a home address from outside': 16.5,
@@ -3553,7 +3594,8 @@ FIRST_EXTRA = 10
 # shard ran it 110 to 119 minutes of its 120, Screens 51978368535), with the minutes each takes
 # (round 3, Screens 52173784662, against the shards' other rows: the look took 21 to 24 minutes, the relock 25, about
 # half before the rows and half after; its shard ran 108 to 111 of its 120 minutes on four screens)
-SPECIAL_MINUTES = (("look", 22), ("bulk", 8), ("relock", 25), ("big bin", 12))
+# (round 8, Screens 52269820550: the big bin took 27, 13 before the rows and 14 after; its shard ran 102 to 105)
+SPECIAL_MINUTES = (("look", 22), ("bulk", 8), ("relock", 25), ("big bin", 27))
 
 
 def special_shard(name):

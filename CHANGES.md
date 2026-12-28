@@ -164,9 +164,11 @@ hints and bar words, emergency numbers never blocked, and casting (not yet prove
   tried once more before the walk believes it, Settings' rows end only after two unchanged scrolls, and every new row
   (another shard's too) starts the page's scroll count again. The contrast check reads only the app's own words: not
   Android's windows, the keyboard, pictures, rows under the top bar, a progress bar's value, a tab's pill or an
-  avatar's rim, a sliver cut off at the screen's side, or the soft edge of words beside a filled shape; small words'
-  shades count on a small screen (55 real looks in the offline test, faint words still failing). The rows' minutes,
-  the look's and the relock's come from the seven screens' timings, and a shard past its time fails rather than run
+  avatar's rim, a sliver cut off at the screen's side, words mostly under the top bar's lower part (its chips, its
+  curve; what shows below it is measured against what's behind it there), or the soft edge of words beside a filled
+  shape; small words'
+  shades count on a small screen (56 real looks in the offline test, faint words still failing). The rows' minutes,
+  the look's, the relock's and the big bin's come from the seven screens' timings, and a shard past its time fails rather than run
   into GitHub's limit. Screens walks in seven shards, ten for the long screens (round 6's ran up to 115 minutes),
   with the longest rows weighed by the long screens. A page that scrolls its own title away (Pick your look at a
   large text size) is still taken for itself.

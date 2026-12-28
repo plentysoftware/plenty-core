@@ -360,6 +360,40 @@ OVER_THE_PAGE = (
 )
 
 
+def contrast_under_bar(s):
+    """A row scrolled up under the top bar's lower part (its chips) is measured only where it shows below the bar,
+    against what's behind it there: mostly under the bar it isn't measured (round 8: the Clock keypad's 7 read the
+    bar's colour), and faint words on the part that shows still fail."""
+    bar, page, key, white = (0x0B, 0x4F, 0x6C), (0, 0, 0), (0x2C, 0x2C, 0x2E), (255, 255, 255)
+    faint = (0x4A, 0x4A, 0x4C)
+
+    def colour(x, y, key_top, words):
+        if y < 20:
+            return text_like(bar, white, x, y)
+        if y < 40:
+            return bar
+        if key_top <= y < key_top + 60 or (y >= 40 and key_top < 40 <= y < key_top + 60):
+            return text_like(key, words, x, y - max(key_top, 40))
+        return page
+    heading = (f"<node class='android.widget.TextView' package='{PKG}' text='Clock pieces' "
+               f"bounds='[0,0][200,20]'/>")
+
+    def look(key_box):
+        return ET.fromstring(
+            f"<hierarchy rotation='0'><node class='android.view.View' package='{PKG}' bounds='[0,0][200,200]'>"
+            f"{heading}<node class='android.widget.Button' package='{PKG}' clickable='true' content-desc='7' "
+            f"bounds='{key_box}'/></node></hierarchy>")
+    # mostly under the bar: 5 rows of 25 show, not measured
+    pic = s.raw_pixels(raw(200, 200, lambda x, y: colour(x, y, 20, white) if y < 45 else page))
+    found = s.contrast_problems(look("[0,20][200,45]"), pic)
+    check(not found, f"contrast: a key mostly under the bar isn't measured ({' | '.join(found)})")
+    # partly under it, faint words on the part that shows: still measured, and failing, against the key
+    pic = s.raw_pixels(raw(200, 200, lambda x, y: colour(x, y, 30, faint)))
+    found = s.contrast_problems(look("[0,30][200,90]"), pic)
+    check(any("'7'" in f and "#2C2C2E" in f for f in found),
+          f"contrast: faint words partly under the bar still fail, against what shows ({' | '.join(found)})")
+
+
 def contrast_on_top(s):
     """Only what's on top is measured: what a menu, list or sheet is drawn over (behind its dimming backdrop, a view
     as big as the window with no words) is left. Nothing visibly drawn (under 1.5:1) is left, not failed."""
@@ -679,6 +713,7 @@ def main():
         app_lock(s3)
         contrast(s3)
         contrast_on_top(s3)
+        contrast_under_bar(s3)
         contrast_real_looks(s3)
         contrast_still_fails(s3)
         why_gone(s3)
