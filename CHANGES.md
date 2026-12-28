@@ -144,10 +144,14 @@ hints and bar words, emergency numbers never blocked, and casting (not yet prove
 - **The walk's own steadiness** (from the checks' rounds): adb's own failures are tried again after waiting for the
   phone, each said as an ADB line with the phone's uptime, free memory and the app's process; more than five on one
   walk is a problem, and the app gone after a retry still fails its row. Every "the app went away" also says the
-  phone's state. Settings' rows end only after two unchanged scrolls. The contrast check reads only the app's own
-  words: not Android's windows, the keyboard, pictures, rows under the top bar, a progress bar's value or the soft
-  edge of words beside a filled shape (50 real looks in the offline test, faint words still failing). The rows'
-  minutes come from the seven screens' timings, and a shard past its time fails rather than run into GitHub's limit.
+  phone's state. The screen's pixels come squeezed (a tenth of the bytes over adb). A scroll that moves nothing is
+  tried once more before the walk believes it, Settings' rows end only after two unchanged scrolls, and every new row
+  (another shard's too) starts the page's scroll count again. The contrast check reads only the app's own words: not
+  Android's windows, the keyboard, pictures, rows under the top bar, a progress bar's value, a tab's pill or an
+  avatar's rim, a sliver cut off at the screen's side, or the soft edge of words beside a filled shape; small words'
+  shades count on a small screen (55 real looks in the offline test, faint words still failing). The rows' minutes,
+  the look's and the relock's come from the seven screens' timings, and a shard past its time fails rather than run
+  into GitHub's limit.
   The speed check passes the sample's first open again before it looks for the tabs.
 - The sample's `Cargo.lock` moves to field-offset 0.3.8 (0.3.6 was yanked).
 
