@@ -733,7 +733,10 @@ pub(crate) mod android {
         {
             return open_page(phone, action, data, fallback);
         }
-        let marked = permissions.iter().map(|p| p.to_string()).collect::<Vec<_>>();
+        let marked = permissions
+            .iter()
+            .map(|p| p.to_string())
+            .collect::<Vec<_>>();
         phone.with_screen("the permission couldn't be asked for", |env, activity| {
             // noted as asked, so a refusal for good is known next time (the question's own path does the same)
             let cls = class(env, activity, WATCH)?;
@@ -1223,7 +1226,11 @@ mod tests {
                     let r = row_route(need, sdk, state);
                     assert_ne!(r, Route::Nothing, "{need:?} {sdk} {state:?}");
                     if matches!(r, Route::Ask { .. } | Route::Role(_)) {
-                        assert_eq!(state, State::CanAsk, "{need:?} {sdk}: asked while it can't be");
+                        assert_eq!(
+                            state,
+                            State::CanAsk,
+                            "{need:?} {sdk}: asked while it can't be"
+                        );
                     }
                 }
                 assert_eq!(row_route(need, sdk, State::NotOnThisPhone), Route::Nothing);
