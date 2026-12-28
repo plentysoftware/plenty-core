@@ -1035,6 +1035,41 @@ def words_colour(grid, bg, need, around=None):
     return colour, members
 
 
+def chosen_ring(px, box, corners):
+    """A chosen round control's mark: the ring round the edge of `box` (a colour swatch's white ring), against the
+    page around it (its box's `corners`, outside the circle). What fails, in words, or None: a ring too faint to see
+    against the page (under CONTRAST_ICON), or no ring at all."""
+    import math
+    x0, y0, x1, y1 = box
+    side = min(x1 - x0, y1 - y0)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    tally = {}
+    for c in corners:
+        tally[c] = tally.get(c, 0) + 1
+    page = max(tally.items(), key=lambda kv: kv[1])[0]
+    seen = {}
+    for step in range(0, 360, 6):
+        a = math.radians(step)
+        for f in (0.42, 0.44, 0.46, 0.48):
+            x = int(cx + math.cos(a) * f * side)
+            y = int(cy + math.sin(a) * f * side)
+            if x0 <= x < x1 and y0 <= y < y1:
+                c = px(x, y)
+                if contrast_ratio(c, page) >= CONTRAST_UNSEEN:
+                    seen[c] = seen.get(c, 0) + 1
+    if not seen:
+        return None
+    # the ring's colour: of the colours clearly unlike the page, the one most often met round the edge; the swatch's
+    # own fill (inside the ring) is met less there
+    ring = max(seen.items(), key=lambda kv: kv[1])[0]
+    r = contrast_ratio(ring, page)
+    if r < CONTRAST_ICON - CONTRAST_SLACK:
+        return (f"has a chosen ring of {r:.1f}:1 (#{ring[0]:02X}{ring[1]:02X}{ring[2]:02X} on "
+                f"#{page[0]:02X}{page[1]:02X}{page[2]:02X}), under {CONTRAST_ICON}:1 for an icon (the contrast rule, "
+                f"DES-05)")
+    return None
+
+
 def contrast_problems(root, pixels, hidden=()):
     """What fails the contrast rule on the look `root` drawn as `pixels` (raw_pixels): one line per word. `hidden`
     are boxes Android's own windows cover (the keyboard, the status and navigation bars): words under them aren't
@@ -1163,7 +1198,20 @@ def contrast_problems(root, pixels, hidden=()):
             mid_y, mid_x = (y0 + y1) // 2, (x0 + x1) // 2
             corners = {px(x0 + 1, y0 + 1), px(x1 - 2, y0 + 1), px(x0 + 1, y1 - 2), px(x1 - 2, y1 - 2)}
             if px(x0 + 2, mid_y) not in corners and px(mid_x, y0 + 2) not in corners:
-                inset = (x1 - x0) * 15 // 100
+                # a circle, not a card with round corners: in from its corners along the diagonal (12% of a side, still
+                # outside a circle) is the page under it too
+                d = (x1 - x0) * 12 // 100
+                circle = px(x0 + d, y0 + d) in corners and px(x1 - 1 - d, y1 - 1 - d) in corners
+                if circle and (n.get("checked") == "true" or n.get("selected") == "true"):
+                    # a chosen round control (a colour swatch): its mark is the ring round its edge, judged against
+                    # the page around it; a faint ring fails
+                    ring_fail = chosen_ring(px, (x0, y0, x1, y1), corners)
+                    if ring_fail:
+                        found.append(f"'{name}' {ring_fail}")
+                # what's drawn in its middle (the main action's +): a quarter in from each side, inside the circle
+                # and inside a swatch's fill, never its edge or the gap round a chosen swatch (round 10: a chosen
+                # swatch's black gap, 15% in, read as an icon on its maroon fill, 1.9:1)
+                inset = (x1 - x0) * (25 if circle else 15) // 100
                 x0, y0, x1, y1 = x0 + inset, y0 + inset, x1 - inset, y1 - inset
         grid = [[px(x, y) for x in range(x0, x1, 2)] for y in range(y0, y1, 2)]
         counts = {}

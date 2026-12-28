@@ -492,6 +492,29 @@ def contrast_real_looks(s):
         check(not found, f"contrast: {name} ({page}): nothing fails ({' | '.join(found)})")
 
 
+def contrast_chosen_swatch(s):
+    """A chosen colour swatch (round 10: 'Colour 1 of 8, chosen' read 1.9:1, the black gap round its maroon fill taken
+    for an icon): its fill is no icon, and its mark is the ring round its edge, judged against the page. A white ring on
+    the black page passes; a faint ring (#3A3A3A on black, 1.8:1) still fails, and so does a swatch whose ring is
+    missing (its fill is all that's left to see, maroon on black, 1.9:1)."""
+    side, pad = 120, 40
+    w = h = side + 2 * pad
+    page, fill, gap = (0, 0, 0), (0x6E, 0x1F, 0x33), (0, 0, 0)
+    for ring, fails in (((0xF2, 0xF4, 0xF8), False), ((0x3A, 0x3A, 0x3A), True), (fill, True)):
+
+        def pixel(x, y):
+            d = ((x - w / 2) ** 2 + (y - h / 2) ** 2) ** 0.5 / side
+            return fill if d < 0.38 else gap if d < 0.41 else ring if d < 0.5 else page
+        pic = s.raw_pixels(raw(w, h, pixel))
+        root = ET.fromstring(
+            f"<hierarchy rotation='0'><node class='android.view.View' package='{PKG}' bounds='[0,0][{w},{h}]'>"
+            f"<node class='android.widget.RadioButton' package='{PKG}' content-desc='Colour 1 of 8, chosen' "
+            f"checked='true' clickable='true' bounds='[{pad},{pad}][{pad + side},{pad + side}]'/></node></hierarchy>")
+        found = s.contrast_problems(root, pic)
+        what = "#{:02X}{:02X}{:02X}".format(*ring)
+        check(bool(found) == fails, f"contrast: a chosen swatch's ring {what} {'fails' if fails else 'passes'} ({found})")
+
+
 def contrast_still_fails(s):
     """Real faint words still fail, at every size the variants draw them (normal, large text, the tablet's bold
     headings) and on dark and light: the old hint grey #87898C on the field (3.7:1), and #767676 on white (4.5:1
@@ -716,6 +739,7 @@ def main():
         contrast_under_bar(s3)
         contrast_real_looks(s3)
         contrast_still_fails(s3)
+        contrast_chosen_swatch(s3)
         why_gone(s3)
         five_shards(s3)
         s4 = load_screens(out)
