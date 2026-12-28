@@ -69,6 +69,11 @@ hints and bar words, emergency numbers never blocked, and casting (not yet prove
   subtitle, plain line and find hint lost their see-through tints. Tests over every family colour in every theme.
 - **Use device default:** Theme offers it first and new installs start on it (a light phone now starts light; it
   was True black always). Every Format row's default reads "Use device default (…)". Existing installs keep theirs.
+- **Large text fits the phone:** an Answers card puts a value under its label when the two don't fit side by side
+  (Pay's "Weekly $1,235.00" made the whole page wider than the phone); a sticky note or Planner card puts its pin
+  on a line of its own over a title too long to sit beside it (the pin was pushed past the card's edge, over the
+  next card or off the screen), and a very long title breaks inside the card; a choice card's preview is cut to
+  the card and never widens the screen. Nothing for apps to change.
 - **Accessibility and Simple mode** (C3, C9; `plenty_ui::accessibility`): Simple mode, off by default, makes things
   bigger and calmer (text at least Large, touch 56, calm motion), says what moves to Settings (the app names its
   extras) and can be locked behind the PIN. `PlentyTheme.simple` is set by `apply_theme`.
@@ -144,7 +149,8 @@ hints and bar words, emergency numbers never blocked, and casting (not yet prove
 - **The walk's own steadiness** (from the checks' rounds): adb's own failures are tried again after waiting for the
   phone, each said as an ADB line with the phone's uptime, free memory and the app's process; more than five on one
   walk is a problem, and the app gone after a retry still fails its row. Every "the app went away" also says the
-  phone's state. The screen's pixels come squeezed (a tenth of the bytes over adb). A scroll that moves nothing is
+  phone's state. A keyboard that comes up after a page opens is closed at the page's end, and a row under the
+  page's header says so. The screen's pixels come squeezed (a tenth of the bytes over adb). A scroll that moves nothing is
   tried once more before the walk believes it, Settings' rows end only after two unchanged scrolls, and every new row
   (another shard's too) starts the page's scroll count again. The contrast check reads only the app's own words: not
   Android's windows, the keyboard, pictures, rows under the top bar, a progress bar's value, a tab's pill or an
