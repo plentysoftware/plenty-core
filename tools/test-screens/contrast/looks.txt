@@ -62,3 +62,5 @@ r2-avatar-in-bar | Settings › People and calls | -
 r3-chip-sliver | Settings › Clock pieces | -
 r3-small-chevrons | Settings › Clock pieces › Pick a date | -
 r9-key-under-bar | Settings › Clock pieces › Start | -
+r9-chip-cut-by-row | Settings › To Do pieces › New to-do | -
+r9-switch-under-add | Settings › Recipes pieces › Read a made-up recipe page | -

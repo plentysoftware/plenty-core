@@ -363,11 +363,13 @@ export component Button inherits Rectangle {
     in property <bool> enabled: true;
     property <color> tint: PlentyTheme.card.mix(PlentyTheme.accent, 0.75);
     callback clicked;
-    min-height: PlentyTheme.touch;
+    // as tall as its words need: at a large text size "Read a made-up recipe page" wrapped onto two lines and was cut
+    // top and bottom in a one-line button (Screens 52300709375); the touch size at least
+    min-height: max(PlentyTheme.touch, lay.min-height + 8px);
     // never stretched taller by the layout it's in (Plenty Core 0.34.0, plan 2.9; CORE-14, FIND-07: setup screens'
     // buttons grew to fill the page): the touch size and 16px more at most, unless its words need more (large text)
     vertical-stretch: 0;
-    max-height: max(PlentyTheme.touch + 16px, lay.preferred-height);
+    max-height: max(PlentyTheme.touch + 16px, lay.preferred-height, lay.min-height + 8px);
     min-width: root.icon-only ? PlentyTheme.touch : 96px;
     border-radius: self.height / 2;
     background: main ? (area.pressed ? PlentyTheme.accent.darker(0.15) : PlentyTheme.accent) : tonal ? (area.pressed ? root.tint.mix(PlentyTheme.text, 0.85) : root.tint) : danger ? (area.pressed ? #80808030 : transparent) : (area.pressed ? PlentyTheme.field.mix(PlentyTheme.text, 0.85) : PlentyTheme.field);
@@ -396,7 +398,8 @@ export component Button inherits Rectangle {
     area := TouchArea { enabled: root.enabled; clicked => { if (!root.busy && root.enabled) { root.clicked(); } } }
 }
 
-// The main action: a round + in the accent, bottom right above the bar.
+// The main action: a round + in the accent, bottom right above the bar. The page under it leaves
+// PlentyTheme.room-under-action below its last row, so nothing is under it once scrolled to the end.
 export component MainAction inherits Rectangle {
     in property <string> label;
     in property <image> icon: @image-url("../icons/plus.svg");

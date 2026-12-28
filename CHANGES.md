@@ -74,10 +74,13 @@ hints and bar words, emergency numbers never blocked, and casting (not yet prove
   on a line of its own over a title too long to sit beside it (the pin was pushed past the card's edge, over the
   next card or off the screen), and a very long title breaks inside the card; a choice card's preview is cut to
   the card and never widens the screen. A `Stepper`'s label goes over −, the number and + when its longest word
-  doesn't fit beside them ("People sharing" widened Pay's page). A form's Save and Send feedback's buttons stay pinned above the keyboard
+  doesn't fit beside them ("People sharing" widened Pay's page). A `Button` grows to fit its words when they wrap
+  ("Read a made-up recipe page" was cut top and bottom in a one-line button). A form's Save and Send feedback's buttons stay pinned above the keyboard
   only while there's room (`PlentyTheme.room-for-pinned`, 360px); sideways with the keyboard up they scroll at the
   end of the page instead, which ends above the keyboard (they had left the fields no height, and the text box
-  was drawn over Email it). Nothing for apps to change.
+  was drawn over Email it). `PlentyTheme.room-under-action` is the room a page leaves under its last row for the
+  main action (the round +), Android's bottom bar included, so nothing stays under it once scrolled to the end.
+  Nothing else for apps to change.
 - **Accessibility and Simple mode** (C3, C9; `plenty_ui::accessibility`): Simple mode, off by default, makes things
   bigger and calmer (text at least Large, touch 56, calm motion), says what moves to Settings (the app names its
   extras) and can be locked behind the PIN. `PlentyTheme.simple` is set by `apply_theme`.
@@ -165,9 +168,9 @@ hints and bar words, emergency numbers never blocked, and casting (not yet prove
   (another shard's too) starts the page's scroll count again. The contrast check reads only the app's own words: not
   Android's windows, the keyboard, pictures, rows under the top bar, a progress bar's value, a tab's pill or an
   avatar's rim, a sliver cut off at the screen's side, words mostly under the top bar's lower part (its chips, its
-  curve; what shows below it is measured against what's behind it there), or the soft edge of words beside a filled
-  shape; small words'
-  shades count on a small screen (56 real looks in the offline test, faint words still failing). The rows' minutes,
+  curve; what shows below it is measured against what's behind it there), a round button's corners (measured inside its
+  circle), a box cut off at one side of the screen, or the soft edge of words beside a filled shape; small words'
+  shades count on a small screen (58 real looks in the offline test, faint words still failing). The rows' minutes,
   the look's, the relock's and the big bin's come from the seven screens' timings, and a shard past its time fails rather than run
   into GitHub's limit. Screens walks in seven shards, ten for the long screens (round 6's ran up to 115 minutes),
   with the longest rows weighed by the long screens. A page that scrolls its own title away (Pick your look at a
@@ -182,6 +185,9 @@ them. No app in the family does.
 
 A Permissions page that asks with `permission::fix` from its rows uses `permission::open_or_ask` instead (the same
 answer, and Android's page once it's allowed); rows that ask with `permission::ask` need nothing.
+
+A page with the main action (`MainAction`, the round +) leaves `PlentyTheme.room-under-action` under its last row
+in place of its own fixed room.
 
 1. **Talk:** read `telecom::Sent::code` (and `http` for MMS) and `MmsDownloaded`; show `why_not_sent`'s words;
    keep 0 as not sent. Stop setting `ScreenAnswer::skip_log`. Replace `sim_emergency()` with

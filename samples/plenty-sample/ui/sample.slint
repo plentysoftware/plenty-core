@@ -1700,8 +1700,8 @@ export component SampleWindow inherits PlentyWindow {
             ScrollView {
                 VerticalLayout {
                     padding: 14px;
-                    // room under the last row for Add, which floats over the page
-                    padding-bottom: 88px;
+                    // room under the last row for Add, which floats over the page (Android's bottom bar included)
+                    padding-bottom: PlentyTheme.room-under-action;
                     spacing: 10px;
                     alignment: start;
                     SectionTitle { text: "Reading a web page"; }
@@ -1729,12 +1729,18 @@ export component SampleWindow inherits PlentyWindow {
                         IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/plan.svg"); label: "Plan"; clicked => { root.tried-say("Plan (drawn only)"); } }
                         IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/timer.svg"); label: "Timer"; clicked => { root.tried-say("Timer (drawn only)"); } }
                     }
+                    // three to a row here too: five (304px with their gaps) made the whole page wider than a small phone at
+                    // a large text size, every row past the right margin (Screens 52300709375)
                     HorizontalLayout {
                         spacing: 6px;
                         alignment: start;
                         IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/link.svg"); label: "Link"; clicked => { root.tried-say("Link (drawn only)"); } }
                         IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/heart.svg"); label: "Favourite"; clicked => { root.tried-say("Favourite (drawn only)"); } }
                         IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/heart-filled.svg"); label: "Favourite, on"; clicked => { root.tried-say("Favourite, on (drawn only)"); } }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
                         IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/edit.svg"); label: "Edit"; clicked => { root.tried-say("Edit (drawn only)"); } }
                         IconButton { icon: @image-url("../../../crates/plenty-ui/ui/icons/stop.svg"); label: "Stop"; clicked => { root.tried-say("Stop (drawn only)"); } }
                     }

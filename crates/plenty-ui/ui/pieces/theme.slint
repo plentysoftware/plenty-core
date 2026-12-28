@@ -76,6 +76,10 @@ export global PlentyTheme {
     // the height a screen needs above the keyboard (or Android's bottom bar) to keep its main buttons pinned at the
     // bottom: less (sideways with the keyboard up), and they scroll with the page instead (FormScreen, FeedbackScreen)
     out property <length> room-for-pinned: 360px;
+    // the room a page leaves under its last row for the main action (the round +, 64 high, 16 from the bottom) and
+    // a little more, so once scrolled to the end nothing is under it; Android's bottom bar comes on top
+    // (inset-bottom). Round 9, sideways: a page's 88px, without the bar, left a switch under Add
+    out property <length> room-under-action: 64px + 16px + 16px + inset-bottom;
     // Edition 5's corners (Plenty Core 0.34.8; the Standard 5.0.0 §0c A2): cards 24, top and bottom bars 28, dialogs
     // and menus 28, sheets 32, the short message with Undo 20, rows inside a card 20, bubbles 22, fields 16 (each
     // times the person's Corners choice; the round + stays round)
