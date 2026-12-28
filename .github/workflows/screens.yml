@@ -52,8 +52,10 @@ jobs:
       # Plenty Core 0.34.8: six and eight (0.34.7's round 6 had four shards at 93 to 98 minutes of their 120, and
       # 0.34.8 adds the new-look pages and the look check), so every shard stays well under 90 minutes; the limit is
       # unchanged
-      shards: 6
-      long-shards: 8
+      # Plenty Core 0.35.0: seven and ten (round 6's shards ran 84 to 99 minutes, sideways and large text up to 115, as
+      # 0.35.0's pages were added), so every shard stays well under 90; the limit is unchanged
+      shards: 7
+      long-shards: 10
       # sideways is long too since Plenty Core 0.34.7 (its shards ran 92 to 116 minutes at five, against 120)
       long-variants: '["large-text", "small-phone+large-text", "sideways"]'
       # the self-test walked the whole of Settings as one shard (118 minutes on 17 Dec 2026; past 180 on 21 Dec, once

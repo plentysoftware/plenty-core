@@ -1747,6 +1747,15 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             return True
         if title(r) in above:
             return False
+        # the page scrolled its own title away: its first words now are words it showed under the title, plain words
+        # (not a row's, which a page it opens could take for its title), and a button of its own is still there (To Do's
+        # Pick your look at a large text size: its line became the first words and the page was left unwalked,
+        # Screens 52220566001)
+        words = {label(m) for m in nodes(known[0])
+                 if label(m) and m.get("clickable") != "true" and (m.get("class") or "") not in TAPPABLE}
+        if (title(r) in words and title(r) != title(known[0])
+                and (set(dict(tappables(r))) & set(dict(tappables(known[0])))) - {"Back"}):
+            return True
         return alike(known[0], r)
 
     def lost(what):
@@ -3480,11 +3489,13 @@ GONE_WITH_IT = DIALOG_BUTTONS | {"Undo", "Dismiss", "Retry", "Try again"}
 # round 2, Screens 52154434956), for dealing the rows out evenly; a row not here counts as UNKNOWN_MINUTES. Dealt by
 # count alone, one shard got "Core 0.34.0 pieces" (52 minutes at large text) and others besides and ran 119 minutes of
 # its 120; with 0.35.0's new rows counted as 4 minutes each (Core 0.35.0 pages took 31), two shards ran past 100.
+# Round 6 (Screens 52220566001): the longest rows weighed by the long screens, where they take longest (sideways:
+# Core 0.34.0 pieces 51, Core 0.35.0 pages 47, Core 0.33.0 pieces 36, Core 0.34.8 pieces 24; A sync clash 10 to 12).
 ROW_MINUTES = {
-    'Core 0.34.0 pieces': 31.5,
-    'Core 0.35.0 pages': 31.0,
-    'Core 0.33.0 pieces': 23.0,
-    'A sync clash: two versions': 22.5,
+    'Core 0.34.0 pieces': 40.0,
+    'Core 0.35.0 pages': 38.0,
+    'Core 0.33.0 pieces': 30.0,
+    'A sync clash: two versions': 12.0,
     'Weather pieces': 20.5,
     'People and calls': 18.5,
     'Fetch a home address from outside': 16.5,
@@ -3496,12 +3507,12 @@ ROW_MINUTES = {
     "A transcript's language": 13.5,
     'Warranty pieces': 12.0,
     'Budget pieces': 11.5,
-    'Tool screen: Pay': 11.5,
+    'Tool screen: Pay': 14.0,
     'Your data': 11.0,
     'Clock pieces': 10.0,
     'Notes pieces': 9.5,
     'Plants pieces': 9.5,
-    'Core 0.34.8 pieces': 9.0,
+    'Core 0.34.8 pieces': 15.0,
     'Voice Recorder pieces': 8.0,
     'Accessibility': 7.5,
     'The screenshot notice': 7.5,
