@@ -3521,7 +3521,9 @@ UNKNOWN_MINUTES = 4
 FIRST_EXTRA = 10
 # the sample's own checks, each in a shard of its own from the last back (Plenty Core 0.34.9: all four in the last
 # shard ran it 110 to 119 minutes of its 120, Screens 51978368535), with the minutes each takes
-SPECIAL_MINUTES = (("look", 14), ("bulk", 8), ("relock", 12), ("big bin", 12))
+# (round 3, Screens 52173784662, against the shards' other rows: the look took 21 to 24 minutes, the relock 25, about
+# half before the rows and half after; its shard ran 108 to 111 of its 120 minutes on four screens)
+SPECIAL_MINUTES = (("look", 22), ("bulk", 8), ("relock", 25), ("big bin", 12))
 
 
 def special_shard(name):
