@@ -143,11 +143,38 @@ public final class PlentyPermissionWatch {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(permission, false);
     }
 
-    /** Notes that Android's question for these was shown. */
-    static void markAsked(Context c, String[] permissions) {
+    /** Notes that Android's question for these was shown (also from Rust's older ask by name, Plenty Core 0.35.0). */
+    public static void markAsked(Context c, String[] permissions) {
         SharedPreferences.Editor e = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
         for (String p : permissions) if (p != null) e.putBoolean(p, true);
         e.apply();
+    }
+
+    /**
+     * Opens Android's page {@code action} for this app, told as {@code data} (0 not at all, 1 as "package:", 2 as the
+     * extra android.provider.extra.APP_PACKAGE), else {@code fallback} the same way, else App info. Not watched: for a
+     * permission already allowed, or refused for good, tapped on the Permissions page (Plenty Core 0.35.0). False when
+     * none of them would open.
+     */
+    public static boolean openPage(Activity a, String action, int data, String fallback, int fallbackData) {
+        if (start(a, action, data)) return true;
+        if (fallback != null && !fallback.isEmpty() && start(a, fallback, fallbackData)) return true;
+        return start(a, android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, 1);
+    }
+
+    private static boolean start(Activity a, String action, int data) {
+        try {
+            if (action == null || action.isEmpty()) return false;
+            Intent i = new Intent(action);
+            if (data == 1) i.setData(android.net.Uri.fromParts("package", a.getPackageName(), null));
+            if (data == 2) i.putExtra("android.provider.extra.APP_PACKAGE", a.getPackageName());
+            // no resolveActivity: package visibility can hide Settings' pages from it; a missing page throws instead
+            a.startActivity(i);
+            return true;
+        } catch (Throwable t) {
+            Log.w(TAG, "a page couldn't be opened: " + t.getClass().getSimpleName());
+            return false;
+        }
     }
 
     /** Whether Android would show its question again with its "why" (after one "Don't allow"). */

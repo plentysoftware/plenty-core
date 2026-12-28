@@ -430,6 +430,91 @@ pub fn route(need: Need, sdk: i32, state: State) -> Route {
     }
 }
 
+/// What a tap on a permission's row does (the Permissions page: "Tap one to allow it, or to change it in Android's
+/// settings"): Android's question while it will still ask; once it's allowed, or Android won't ask any more, Android's
+/// page for this app, where it can be changed: the app's notification settings for notifications, the need's own
+/// switch page for a special switch, Default apps for a role, else App info. Android shows nothing when an allowed
+/// permission is asked for again, so the tap did nothing (the sample's Notifications row, Screens self-test,
+/// Plenty Core 0.35.0). Nothing only for a need that isn't on this phone.
+///
+/// ```
+/// use plenty_shell::permission::{row_route, Need, Page, Route, State};
+/// assert!(matches!(row_route(Need::Camera, 34, State::CanAsk), Route::Ask { .. }));
+/// assert!(matches!(
+///     row_route(Need::Notifications, 34, State::Granted),
+///     Route::Page { action: "android.settings.APP_NOTIFICATION_SETTINGS", data: Page::PackageExtra, .. }
+/// ));
+/// assert!(matches!(
+///     row_route(Need::Camera, 34, State::Granted),
+///     Route::Page { action: "android.settings.APPLICATION_DETAILS_SETTINGS", data: Page::Package, .. }
+/// ));
+/// assert_eq!(row_route(Need::Camera, 34, State::NotOnThisPhone), Route::Nothing);
+/// ```
+pub fn row_route(need: Need, sdk: i32, state: State) -> Route {
+    match state {
+        State::NotOnThisPhone => Route::Nothing,
+        State::CanAsk if need.limited(sdk) => route(need, sdk, state),
+        _ => match route(need, sdk, State::SettingsOnly) {
+            Route::Nothing => own_page(need == Need::Notifications),
+            r => r,
+        },
+    }
+}
+
+/// Android's page for this app: its notification settings (App info when the phone hasn't got that page), or App info.
+fn own_page(notifications: bool) -> Route {
+    if notifications {
+        Route::Page {
+            action: "android.settings.APP_NOTIFICATION_SETTINGS",
+            data: Page::PackageExtra,
+            fallback: Some((APP_INFO, Page::Package)),
+        }
+    } else {
+        Route::Page {
+            action: APP_INFO,
+            data: Page::Package,
+            fallback: None,
+        }
+    }
+}
+
+/// For the older [`ask`] with permissions by name: Android's page for this app in place of a question Android
+/// wouldn't show, when every one of `permissions` is already allowed (`held`) or none will be asked any more
+/// (`will_ask`: never asked, or Android still explains why); None to ask as before. Notifications go to the app's
+/// notification settings, anything else to App info.
+///
+/// ```
+/// use plenty_shell::permission::{page_instead, Route, CAMERA, NOTIFICATIONS};
+/// let yes = |_: &str| true;
+/// let no = |_: &str| false;
+/// // allowed already: the notification settings, not a question that never shows
+/// assert!(matches!(
+///     page_instead(&[NOTIFICATIONS], yes, yes),
+///     Some(Route::Page { action: "android.settings.APP_NOTIFICATION_SETTINGS", .. })
+/// ));
+/// // refused for good: App info
+/// assert!(matches!(
+///     page_instead(&[CAMERA], no, no),
+///     Some(Route::Page { action: "android.settings.APPLICATION_DETAILS_SETTINGS", .. })
+/// ));
+/// // still askable: Android's question
+/// assert_eq!(page_instead(&[CAMERA], no, yes), None);
+/// ```
+pub fn page_instead(
+    permissions: &[&str],
+    held: impl Fn(&str) -> bool,
+    will_ask: impl Fn(&str) -> bool,
+) -> Option<Route> {
+    if permissions.is_empty() {
+        return None;
+    }
+    let waiting: Vec<&str> = permissions.iter().copied().filter(|&p| !held(p)).collect();
+    if !waiting.is_empty() && waiting.iter().any(|&p| will_ask(p)) {
+        return None;
+    }
+    Some(own_page(permissions.iter().all(|p| *p == NOTIFICATIONS)))
+}
+
 /// The first need that isn't allowed, from each need's state (allowed and not-on-this-phone ones are passed by).
 ///
 /// ```
@@ -634,7 +719,41 @@ pub(crate) mod android {
 
     /// Asks the person for `permissions` (Android shows its question over the app). Needs the app open. Since
     /// 0.34.0, [`fix`] asks for one need and answers.
+    ///
+    /// When they're all allowed already, or Android won't ask for them any more, Android's page for this app opens
+    /// instead (the notification settings for notifications, else App info; [`super::page_instead`]): Android shows
+    /// nothing for those, and the tap did nothing (Plenty Core 0.35.0).
     pub fn ask(phone: &Phone, permissions: &[&str]) -> Result<(), String> {
+        let will_ask = |p: &str| !asked(phone, p) || explains(phone, p);
+        if let Some(Route::Page {
+            action,
+            data,
+            fallback,
+        }) = super::page_instead(permissions, |p| has(phone, p), will_ask)
+        {
+            return open_page(phone, action, data, fallback);
+        }
+        let marked = permissions.iter().map(|p| p.to_string()).collect::<Vec<_>>();
+        phone.with_screen("the permission couldn't be asked for", |env, activity| {
+            // noted as asked, so a refusal for good is known next time (the question's own path does the same)
+            let cls = class(env, activity, WATCH)?;
+            let arr = env.new_object_array(
+                i32::try_from(marked.len()).unwrap_or(0),
+                "java/lang/String",
+                JObject::null(),
+            )?;
+            for (i, p) in marked.iter().enumerate() {
+                let s = env.new_string(p)?;
+                env.set_object_array_element(&arr, i32::try_from(i).unwrap_or(0), &s)?;
+            }
+            env.call_static_method(
+                &cls,
+                "markAsked",
+                "(Landroid/content/Context;[Ljava/lang/String;)V",
+                &[JValue::Object(activity), JValue::Object(&arr)],
+            )?;
+            Ok(())
+        })?;
         phone.with_screen("the permission couldn't be asked for", |env, activity| {
             let len = i32::try_from(permissions.len()).unwrap_or(0);
             let arr = env.new_object_array(len, "java/lang/String", JObject::null())?;
@@ -650,6 +769,66 @@ pub(crate) mod android {
             )?;
             Ok(())
         })
+    }
+
+    /// Opens Android's page `action` for this app (told as `data`), or `fallback` when the phone hasn't got it, and
+    /// App info when it hasn't got that either. Not watched: for a permission already allowed, or one only that page
+    /// can change, opened from the Permissions page.
+    pub fn open_page(
+        phone: &Phone,
+        action: &str,
+        data: Page,
+        fallback: Option<(&str, Page)>,
+    ) -> Result<(), String> {
+        let (fa, fd) = fallback.unwrap_or(("", Page::Nothing));
+        let opened = phone.with_screen("Android's page couldn't be opened", |env, a| {
+            let cls = class(env, a, WATCH)?;
+            let (act, fall) = (env.new_string(action)?, env.new_string(fa)?);
+            env.call_static_method(
+                &cls,
+                "openPage",
+                "(Landroid/app/Activity;Ljava/lang/String;ILjava/lang/String;I)Z",
+                &[
+                    JValue::Object(a),
+                    JValue::Object(&act),
+                    JValue::Int(data.code()),
+                    JValue::Object(&fall),
+                    JValue::Int(fd.code()),
+                ],
+            )?
+            .z()
+        })?;
+        if opened {
+            Ok(())
+        } else {
+            Err("Android's page couldn't be opened".into())
+        }
+    }
+
+    /// A tap on `need`'s row on the Permissions page ([`super::row_route`]): asked for while Android will still ask
+    /// (or its page watched until it's on, as [`fix`]); once it's allowed, Android's page for this app opens, to change
+    /// it there, and `then` answers true. `then` runs as for [`fix`].
+    pub fn open_or_ask(phone: &Phone, need: Need, then: impl FnOnce(bool) + Send + 'static) {
+        let st = state(phone, need);
+        if st != State::Granted {
+            fix(phone, need, then);
+            return;
+        }
+        match super::row_route(need, crate::phone::sdk(phone), st) {
+            Route::Page {
+                action,
+                data,
+                fallback,
+            } => {
+                let _ = open_page(phone, action, data, fallback);
+                then(true);
+            }
+            Route::HealthConnect => {
+                let _ = crate::hconnect::open(phone);
+                then(true);
+            }
+            _ => then(true),
+        }
     }
 
     fn passes(phone: &Phone, key: &str) -> bool {
@@ -1032,6 +1211,45 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    /// A permission's row never does nothing: allowed or refused for good, it opens Android's page for the app; the
+    /// question only while Android will still show it.
+    #[test]
+    fn a_row_tap_always_opens_something() {
+        for sdk in 26..=40 {
+            for need in Need::ALL {
+                for state in [State::Granted, State::CanAsk, State::SettingsOnly] {
+                    let r = row_route(need, sdk, state);
+                    assert_ne!(r, Route::Nothing, "{need:?} {sdk} {state:?}");
+                    if matches!(r, Route::Ask { .. } | Route::Role(_)) {
+                        assert_eq!(state, State::CanAsk, "{need:?} {sdk}: asked while it can't be");
+                    }
+                }
+                assert_eq!(row_route(need, sdk, State::NotOnThisPhone), Route::Nothing);
+            }
+        }
+        for sdk in [26, 32, 33, 36] {
+            for state in [State::Granted, State::SettingsOnly] {
+                assert!(
+                    matches!(
+                        row_route(Need::Notifications, sdk, state),
+                        Route::Page {
+                            action: "android.settings.APP_NOTIFICATION_SETTINGS",
+                            ..
+                        }
+                    ),
+                    "{sdk} {state:?}"
+                );
+            }
+        }
+        // the older ask by name: mixed, one allowed and one still askable, still asks
+        assert_eq!(
+            page_instead(&[CAMERA, MICROPHONE], |p| p == CAMERA, |_| true),
+            None
+        );
+        assert!(page_instead(&[CAMERA, MICROPHONE], |_| true, |_| true).is_some());
+        assert_eq!(page_instead(&[], |_| true, |_| true), None);
     }
 
     #[test]

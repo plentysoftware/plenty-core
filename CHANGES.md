@@ -113,6 +113,12 @@ hints and bar words, emergency numbers never blocked, and casting (not yet prove
 
 ### Calls, texts and the shell
 
+- **A permission's row always does something:** tapped once it's allowed, or once Android won't ask any more, it
+  opens Android's page for the app: the notification settings for notifications, a special switch's own page, else
+  App info (`permission::row_route`, `open_or_ask`, `open_page`; `PlentyPermissionWatch.openPage`). Android shows
+  nothing when an allowed permission is asked for again, so the tap did nothing (the sample's Notifications row,
+  once allowed). The older `permission::ask` by name does the same (`page_instead`) and now notes each question as
+  asked, so a refusal for good is known. Tested over every need, Android 8 to 16 and every state.
 - **Texts' raw result codes:** `PlentySmsIn` puts Android's raw `code` on every sending answer and a picture
   message's download, and the carrier's HTTP status (`http`) on MMS sent and downloaded. `ok` stays true only for
   `RESULT_OK`: 0 is never sent (a phone with no SIM gives it for a text that never went). `telecom::Sent` gains
@@ -171,6 +177,9 @@ hints and bar words, emergency numbers never blocked, and casting (not yet prove
 
 `Stepper` is a Rectangle now (it was a HorizontalLayout): an app that set `spacing` or `alignment` on one drops
 them. No app in the family does.
+
+A Permissions page that asks with `permission::fix` from its rows uses `permission::open_or_ask` instead (the same
+answer, and Android's page once it's allowed); rows that ask with `permission::ask` need nothing.
 
 1. **Talk:** read `telecom::Sent::code` (and `http` for MMS) and `MmsDownloaded`; show `why_not_sent`'s words;
    keep 0 as not sent. Stop setting `ScreenAnswer::skip_log`. Replace `sim_emergency()` with
