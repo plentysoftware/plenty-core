@@ -73,6 +73,9 @@ export global PlentyTheme {
     in-out property <length> inset-bottom: 0px;
     // how much of the screen's bottom the on-screen keyboard covers (0 when it's hidden), from PlentyWindow
     in-out property <length> keyboard: 0px;
+    // the height a screen needs above the keyboard (or Android's bottom bar) to keep its main buttons pinned at the
+    // bottom: less (sideways with the keyboard up), and they scroll with the page instead (FormScreen, FeedbackScreen)
+    out property <length> room-for-pinned: 360px;
     // Edition 5's corners (Plenty Core 0.34.8; the Standard 5.0.0 §0c A2): cards 24, top and bottom bars 28, dialogs
     // and menus 28, sheets 32, the short message with Undo 20, rows inside a card 20, bubbles 22, fields 16 (each
     // times the person's Corners choice; the round + stays round)

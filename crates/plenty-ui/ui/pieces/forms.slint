@@ -816,7 +816,13 @@ export component FormScreen inherits Rectangle {
         PlentyFieldFocus.top -= d;
         PlentyFieldFocus.bottom -= d;
     }
+    // Save is pinned above the keyboard only while there's room for it and the fields: sideways with the keyboard up,
+    // the pinned Save and the keyboard left the fields no height, and the layout drew them over one another (Send
+    // feedback's text box over Email it, Screens 52194714535). Without the room, Save is the last thing in the
+    // scrolling fields, which end above the keyboard
+    property <bool> pinned: root.height - max(PlentyTheme.inset-bottom, PlentyTheme.keyboard) >= PlentyTheme.room-for-pinned;
     VerticalLayout {
+        padding-bottom: root.pinned ? 0px : max(PlentyTheme.inset-bottom, PlentyTheme.keyboard);
         TopBar {
             title: root.title;
             back: true;
@@ -831,9 +837,10 @@ export component FormScreen inherits Rectangle {
                 padding: PlentyTheme.gap + 4px;
                 spacing: PlentyTheme.gap;
                 @children
+                if !root.pinned: Button { label: root.save-label; main: true; min-height: 56px; clicked => { root.save(); } }
             }
         }
-        HorizontalLayout {
+        if root.pinned: HorizontalLayout {
             padding: 16px;
             padding-bottom: 16px + max(PlentyTheme.inset-bottom, PlentyTheme.keyboard);
             Button { label: root.save-label; main: true; horizontal-stretch: 1; min-height: 56px; clicked => { root.save(); } }

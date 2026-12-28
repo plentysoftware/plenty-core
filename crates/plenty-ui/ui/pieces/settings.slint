@@ -431,7 +431,12 @@ export component FeedbackScreen inherits Rectangle {
     callback email(string, bool);
     callback github(string, bool);
     background: PlentyTheme.page;
+    // the two buttons are pinned above the keyboard only while there's room (as FormScreen's Save): sideways with the
+    // keyboard up they left the text box no height, and it was drawn over Email it (Screens 52194714535); without
+    // the room they're the last things in the scrolling page, which ends above the keyboard
+    property <bool> pinned: root.height - max(PlentyTheme.inset-bottom, PlentyTheme.keyboard) >= PlentyTheme.room-for-pinned;
     VerticalLayout {
+        padding-bottom: root.pinned ? 0px : max(PlentyTheme.inset-bottom, PlentyTheme.keyboard);
         TopBar { title: root.title; back: true; go-back => { root.go-back(); } }
         ScrollView {
             vertical-stretch: 1;
@@ -452,9 +457,11 @@ export component FeedbackScreen inherits Rectangle {
                     }
                 }
                 Text { text: root.line; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; }
+                if !root.pinned: Button { label: root.email-label; main: true; min-height: 56px; clicked => { root.email(root.message, root.add-details); } }
+                if !root.pinned: Button { label: root.github-label; clicked => { root.github(root.message, root.add-details); } }
             }
         }
-        VerticalLayout {
+        if root.pinned: VerticalLayout {
             padding: 16px;
             padding-bottom: 16px + max(PlentyTheme.inset-bottom, PlentyTheme.keyboard);
             spacing: 12px;
