@@ -169,8 +169,8 @@ hints and bar words, emergency numbers never blocked, and casting (not yet prove
   Android's windows, the keyboard, pictures, rows under the top bar, a progress bar's value, a tab's pill or an
   avatar's rim, a sliver cut off at the screen's side, words mostly under the top bar's lower part (its chips, its
   curve; what shows below it is measured against what's behind it there), a round button's corners (measured inside its
-  circle), a box cut off at one side of the screen, or the soft edge of words beside a filled shape; small words'
-  shades count on a small screen (58 real looks in the offline test, faint words still failing). The rows' minutes,
+  circle) or a chosen swatch's fill (its ring is judged against the page, and a faint ring fails), a box cut off at one side of the screen, or the soft edge of words beside a filled shape; small words'
+  shades count on a small screen (59 real looks in the offline test, faint words still failing). The rows' minutes,
   the look's, the relock's and the big bin's come from the seven screens' timings, and a shard past its time fails rather than run
   into GitHub's limit. Screens walks in seven shards, ten for the long screens (round 6's ran up to 115 minutes),
   with the longest rows weighed by the long screens. A page that scrolls its own title away (Pick your look at a
