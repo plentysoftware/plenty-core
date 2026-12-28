@@ -1780,6 +1780,8 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
     slow_pulls = [0]
     # rows the page's end left under the page's own header: the list pulled down a little for them, twice at most
     pulled = 0
+    # times the keyboard was found up at the page's end and closed (see there)
+    kb_closed = 0
     settle_list()
     # (15 scrolls with no new row count as the page's end too, with its last passes: a page that never stops
     # changing, Weather's moving radar, ended at 15 without them, and Open Alerts under the navigation bar was never
@@ -1850,6 +1852,17 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                     # rows in sight, not walked: why each was held back, said with its "seen, never walked" (sideways
                     # Weather's Open Alerts, in sight and never tapped three runs running, Screens 51104722719)
                     # A row nothing holds back is taken once more, past the covered check
+                    # a page whose text box takes the focus brings the keyboard up a moment after it opens, after
+                    # the walk's first look: the keyboard covered the lower half, the squeezed page laid its text box
+                    # over Email it, and the row was held back to the end (sideways Send feedback, Screens
+                    # 52194714535). Closed here, and the page looked at again
+                    if kb_closed < 3 and in_front() and keyboard_up():
+                        kb_closed += 1
+                        note("(the keyboard was up at the page's end: closed, and the page looked at again)")
+                        shell("input keyevent KEYCODE_BACK")
+                        time.sleep(0.8)
+                        scrolls = deferred = 0
+                        continue
                     end = dump()
                     # rows left under the page's own header at its end (sideways Weather's Through Do Not Disturb and
                     # Add the widget, under the place dots: the walk only scrolls down, so they never came out)
@@ -3367,6 +3380,12 @@ def why_not_tapped(root, n):
             if o and not (o[0] <= x < o[2] and o[1] <= y < o[3]):
                 return f"its middle ({x}, {y}) is outside its list's box {o}"
         up = parent.get(up)
+    if under_header(root, n):
+        # what over its middle was drawn before it (the page's header, or a box squeezed over it)
+        over = [m for m in nodes(root) if m is not n and (lambda o: o[0] <= x < o[2] and o[1] <= y < o[3])(
+            bounds(m) or (0, 0, 0, 0)) and label(m)]
+        return ("under the page's header: " + ", ".join(
+            f"{label(m)} ({m.get('class')}, {m.get('bounds')})" for m in over[:2])) if over else "under the page's header"
     if covered(root, n):
         def over_it(m):
             o = bounds(m) or (0, 0, 0, 0)
