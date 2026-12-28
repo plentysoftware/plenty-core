@@ -711,6 +711,9 @@ export component ChoiceCard inherits Rectangle {
         Rectangle {
             border-radius: 16px * PlentyTheme.corner;
             clip: true;
+            // a preview is a picture of the choice, cut to the card: it never makes the screen wider than the phone
+            // (at a large text size To Do's two Planner cards side by side did, Screens 52194714535)
+            min-width: 0px;
             VerticalLayout {
                 @children
             }
