@@ -1148,13 +1148,23 @@ def contrast_problems(root, pixels, hidden=()):
                 if y1 - top < 0.5 * (y1 - y0):
                     continue
                 y0 = top
-        if (b[0] <= 0 or b[2] >= w) and b[2] - b[0] < b[3] - b[1]:
-            # a sliver at the screen's side, narrower than it's tall: Android cut its box to the screen, so the rest
-            # is off it (the next chip in a row that scrolls sideways: 'Weekends', 16 pixels of its edge, read 3.9:1,
-            # round 3's self-test)
+        if (b[0] <= 0) != (b[2] >= w):
+            # at one side of the screen and not the other: Android cut its box to the screen, so the rest is off it,
+            # and what's left may be cut again by the row it scrolls in (the next chip in a row that scrolls sideways:
+            # 'Weekends', 16 pixels of its edge, read 3.9:1, round 3's self-test; 'No date', cut by its row 32 pixels
+            # before the screen's edge, read the black beyond, round 9's small phone at large text)
             continue
         if x1 - x0 < 8 or y1 - y0 < 8 or (x1 - x0) * (y1 - y0) > 0.4 * w * h:
             continue
+        side = max(x1 - x0, y1 - y0)
+        if (n.get("class") or "") in TAPPABLE and abs((x1 - x0) - (y1 - y0)) < 0.1 * side:
+            # a round button (the main action's +): its box's corners show what's under it, not the button (the
+            # switch under Add read as Add's icon, 1.6:1, round 9 sideways); measured inside the circle only
+            mid_y, mid_x = (y0 + y1) // 2, (x0 + x1) // 2
+            corners = {px(x0 + 1, y0 + 1), px(x1 - 2, y0 + 1), px(x0 + 1, y1 - 2), px(x1 - 2, y1 - 2)}
+            if px(x0 + 2, mid_y) not in corners and px(mid_x, y0 + 2) not in corners:
+                inset = (x1 - x0) * 15 // 100
+                x0, y0, x1, y1 = x0 + inset, y0 + inset, x1 - inset, y1 - inset
         grid = [[px(x, y) for x in range(x0, x1, 2)] for y in range(y0, y1, 2)]
         counts = {}
         for row in grid:
