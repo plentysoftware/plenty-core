@@ -3536,7 +3536,7 @@ ROW_MINUTES = {
     'Core 0.34.0 pieces': 40.0,
     'Core 0.35.0 pages': 38.0,
     'Core 0.33.0 pieces': 30.0,
-    'A sync clash: two versions': 12.0,
+    'A sync clash: two versions': 18.0,
     'Weather pieces': 20.5,
     'People and calls': 18.5,
     'Fetch a home address from outside': 16.5,
@@ -3594,7 +3594,8 @@ FIRST_EXTRA = 10
 # shard ran it 110 to 119 minutes of its 120, Screens 51978368535), with the minutes each takes
 # (round 3, Screens 52173784662, against the shards' other rows: the look took 21 to 24 minutes, the relock 25, about
 # half before the rows and half after; its shard ran 108 to 111 of its 120 minutes on four screens)
-SPECIAL_MINUTES = (("look", 22), ("bulk", 8), ("relock", 25), ("big bin", 12))
+# (round 8, Screens 52269820550: the big bin took 27, 13 before the rows and 14 after; its shard ran 102 to 105)
+SPECIAL_MINUTES = (("look", 22), ("bulk", 8), ("relock", 25), ("big bin", 27))
 
 
 def special_shard(name):
