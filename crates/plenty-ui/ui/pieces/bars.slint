@@ -205,7 +205,9 @@ component HoldChip inherits Rectangle {
 export enum BarKind { search, refresh, filter, sort, own, more, settings }
 
 // One top-bar action: its kind, the id action(id) gives back, its icon (none: the kind's own icon; `own` needs one),
-// what a screen reader says, `on` (a filter that's applied: drawn with a pill behind it) and `busy` (refresh while it
+// what a screen reader says, `on` (a filter that's applied: drawn as a chosen chip is, a circle in the bar's words'
+// colour with the icon in the bar's colour, each 4.5:1 on the other in every theme; Plenty Core 0.35.0: it was a
+// faint pill, 1.9:1 on the bar, too faint to tell it was on) and `busy` (refresh while it
 // checks: a Spinner in place of its icon, taps ignored). A ⋮ holding one item is that item as its own action
 // (plenty_ui::topbar::arrange folds it).
 export struct TopAction { kind: BarKind, id: string, icon: image, label: string, on: bool, busy: bool }
@@ -222,7 +224,8 @@ component TopBarAction inherits Rectangle {
     width: PlentyTheme.touch;
     height: PlentyTheme.touch;
     border-radius: self.width / 2;
-    background: ta.pressed ? #ffffff30 : root.action.on ? PlentyTheme.on-bar.with-alpha(0.24) : transparent;
+    background: root.action.on ? (ta.pressed ? PlentyTheme.on-bar.with-alpha(0.85) : PlentyTheme.on-bar)
+        : ta.pressed ? #ffffff30 : transparent;
     accessible-role: button;
     accessible-label: root.action.busy ? root.action.label + ", " + PlentyBusy.spoken : root.action.label;
     accessible-checkable: root.action.kind == BarKind.filter;
@@ -230,7 +233,7 @@ component TopBarAction inherits Rectangle {
     accessible-action-default => { if (!root.action.busy) { root.clicked(); } }
     if !root.action.busy: Image {
         source: root.action.icon.width > 0 ? root.action.icon : root.kind-icon;
-        colorize: PlentyTheme.on-bar;
+        colorize: root.action.on ? PlentyTheme.bar : PlentyTheme.on-bar;
         width: 24px;
         height: 24px;
         x: (parent.width - self.width) / 2;
