@@ -81,6 +81,9 @@ hints and bar words, emergency numbers never blocked, and casting (not yet prove
   was drawn over Email it). `PlentyTheme.room-under-action` is the room a page leaves under its last row for the
   main action (the round +), Android's bottom bar included, so nothing stays under it once scrolled to the end.
   Nothing else for apps to change.
+- **A top-bar filter that's on is easy to see:** a `TopAction` with `on` is drawn as a chosen chip is, a circle in
+  the bar's words' colour with its icon in the bar's colour (each 4.5:1 on the other in every theme), not a faint
+  pill (1.9:1 on a teal bar, too faint to tell the filter was on). Nothing for apps to change.
 - **Accessibility and Simple mode** (C3, C9; `plenty_ui::accessibility`): Simple mode, off by default, makes things
   bigger and calmer (text at least Large, touch 56, calm motion), says what moves to Settings (the app names its
   extras) and can be locked behind the PIN. `PlentyTheme.simple` is set by `apply_theme`.
