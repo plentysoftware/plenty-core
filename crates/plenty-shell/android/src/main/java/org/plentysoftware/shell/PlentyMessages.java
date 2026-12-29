@@ -161,6 +161,14 @@ public final class PlentyMessages {
             String sid = sc.optString("id");
             conversation(c, sid, sc.optString("label"), sc.optString("open"), all);
             b.setShortcutId(sid);
+            // a chat bubble (Plenty Core 0.35.1, C-T3), only when the app asks: the conversation's shortcut opens in it
+            if (o.optBoolean("bubble", false) && Build.VERSION.SDK_INT >= 30) {
+                try {
+                    b.setBubbleMetadata(new Notification.BubbleMetadata.Builder(sid).setDesiredHeight(600).build());
+                } catch (Exception e) {
+                    Log.w(TAG, "the bubble couldn't be offered: " + e.getClass().getSimpleName());
+                }
+            }
         }
     }
 
