@@ -82,7 +82,10 @@ hints and bar words, emergency numbers never blocked, and casting (not yet prove
   main action (the round +), Android's bottom bar included, so nothing stays under it once scrolled to the end.
   An Answers card's row is as tall as its words need, side by side or one under the other, and the card grows with
   its rows (at a large text size Weekly's "$1,235.00" was drawn over Fortnightly's row and "Each person, weekly
-  $617.50" ran out past the card). Nothing else for apps to change.
+  $617.50" ran out past the card). A min-height of a piece's own replaced its words' height, so pieces with one
+  now take the larger: Help's questions (a question's second line was drawn over the next), a dialog's choice and
+  its tick line, a radio card, a segmented choice, number tiles, a Settings arrange row and a list's link all grow
+  to fit their wrapped words. Nothing else for apps to change.
 - **A top-bar filter that's on is easy to see:** a `TopAction` with `on` is drawn as a chosen chip is, a circle in
   the bar's words' colour with its icon in the bar's colour (each 4.5:1 on the other in every theme), not a faint
   pill (1.9:1 on a teal bar, too faint to tell the filter was on). Nothing for apps to change.
