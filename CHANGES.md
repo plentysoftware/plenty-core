@@ -60,6 +60,16 @@ sample's new page (Settings › Core 0.35.1 pieces) with made-up data.
   glow of their colour behind; kept per person as JSON. The top bar and the call buttons keep their own colours.
 - **A question from inside an answer** is on the sample's page too (C-T7).
 
+### Also
+
+- **Casting finds TVs on Android** (`plenty_shell::nearby::Multicast`): the Wi-Fi's multicast lock, held while
+  `plenty_cast::Caster::find` looks (Android drops mDNS answers otherwise). The app declares
+  `CHANGE_WIFI_MULTICAST_STATE`.
+- **The find bar at large text** (`FindBar`): the hint is cut short with "…" and what's typed stays inside its box,
+  so neither runs over the count and the arrows (seen in Notes).
+- **A sync clash side by side** in the sample (`ClashCompare`, Settings › Core 0.35.1 pieces › A sync clash, side
+  by side), so Screens pictures it in every look.
+
 ### What each app must do
 
 - An app that builds `rows::Op` with every field written out adds `yield_allowed` (or ends with `..Op::default()`).

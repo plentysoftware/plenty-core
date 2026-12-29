@@ -1,6 +1,7 @@
 //! Plenty Core 0.35.1's pieces in the sample (a test bench only, made-up data): the Messages bundle's pieces (the
 //! media grid, link previews, the swipe row, the voice message, text size by pinch, reactions and the any-emoji
-//! sheet, suggestion chips and a look for one person) and a question asked from inside another's answer (C-T7).
+//! sheet, suggestion chips and a look for one person), a question asked from inside another's answer (C-T7) and a
+//! sync clash side by side (`ClashCompare`, Plenty Core 0.35.0).
 
 use std::cell::RefCell;
 
@@ -9,7 +10,11 @@ use plenty_ui::person_look::{PersonLook, COLOURS};
 use plenty_ui::suggest;
 use slint::{Color, ComponentHandle, Image, ModelRc, SharedString, VecModel};
 
-use crate::{EmojiGroup, EmojiItem, MediaItem, SampleWindow, SuggestionChip};
+use plenty_sync::clash::Clash;
+use plenty_ui::words::word;
+use serde_json::json;
+
+use crate::{ClashLine, ClashSide, EmojiGroup, EmojiItem, MediaItem, SampleWindow, SuggestionChip};
 
 /// The sample's row (Settings › Core 0.35.1 pieces).
 pub const ROW: &str = "sample_0351";
@@ -166,6 +171,48 @@ fn ask_delete(w: &SampleWindow) {
     );
 }
 
+fn clash_side(side: plenty_ui::clash::Side) -> ClashSide {
+    ClashSide {
+        who: side.who.into(),
+        lines: model(
+            side.lines
+                .into_iter()
+                .map(|l| ClashLine {
+                    label: l.label.into(),
+                    value: l.value.into(),
+                    changed: l.changed,
+                })
+                .collect(),
+        ),
+    }
+}
+
+/// A made-up clash, both versions side by side (Plenty Core 0.35.0's `ClashCompare`).
+fn open_clash(w: &SampleWindow) {
+    let c = Clash {
+        c: "contacts".into(),
+        id: "june".into(),
+        mine: json!({ "name": "Grandma June", "mobile": "0400 000 003", "address": "4 Example St" }),
+        theirs: json!({ "name": "Grandma June", "mobile": "0400 000 002", "address": "4 Example St" }),
+        at: 0,
+    };
+    let labels = |k: &str| match k {
+        "name" => "Name".to_string(),
+        "mobile" => "Mobile".to_string(),
+        "address" => "Address".to_string(),
+        _ => String::new(),
+    };
+    let (mine, theirs) = plenty_ui::clash::sides(&c, "9:58 am", "10:12 am", &labels);
+    w.set_m1_clash_title(word("plenty_core_clash_title").into());
+    w.set_m1_clash_explain(plenty_ui::clash::explain("Grandma June", "contact").into());
+    w.set_m1_clash_after(word("plenty_core_clash_after").into());
+    w.set_m1_clash_mine(clash_side(mine));
+    w.set_m1_clash_theirs(clash_side(theirs));
+    w.set_m1_clash_chosen(0);
+    w.set_m1_clash_keep(plenty_ui::clash::keep_label(0).into());
+    w.set_screen(65);
+}
+
 /// Wires the page's callbacks.
 pub fn wire(w: &SampleWindow) {
     let weak = w.as_weak();
@@ -209,6 +256,18 @@ pub fn wire(w: &SampleWindow) {
     w.on_m1_look_changed(move || {
         if let Some(w) = weak.upgrade() {
             fill_look(&w);
+        }
+    });
+    let weak = w.as_weak();
+    w.on_m1_clash_open(move || {
+        if let Some(w) = weak.upgrade() {
+            open_clash(&w);
+        }
+    });
+    let weak = w.as_weak();
+    w.on_m1_clash_picked(move |i| {
+        if let Some(w) = weak.upgrade() {
+            w.set_m1_clash_keep(plenty_ui::clash::keep_label(i).into());
         }
     });
     let weak = w.as_weak();

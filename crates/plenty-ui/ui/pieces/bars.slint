@@ -729,10 +729,14 @@ export component FindBar inherits Rectangle {
             padding-right: 4px;
             spacing: 4px;
             IconButton { icon: @image-url("../icons/close.svg"); label: root.close-label; clicked => { root.close(); } }
+            // the box keeps its words inside it at any text size (Plenty Core 0.35.1: at large text the hint ran over
+            // the count and the arrows in Notes): what's typed is clipped to it, the hint cut short with "…"
             Rectangle {
                 horizontal-stretch: 1;
+                min-width: 64px;
                 border-radius: 12px * PlentyTheme.corner;
                 background: #ffffff20;
+                clip: true;
                 HorizontalLayout {
                     padding-left: 12px;
                     padding-right: 12px;
@@ -751,9 +755,9 @@ export component FindBar inherits Rectangle {
                         }
                     }
                 }
-                if root.query == "": Text { x: 12px; text: root.hint; color: PlentyTheme.on-bar; font-size: 1.143rem; vertical-alignment: center; accessible-role: none; }
+                if root.query == "": Text { x: 12px; width: max(0px, parent.width - 24px); height: parent.height; text: root.hint; color: PlentyTheme.on-bar; font-size: 1.143rem; vertical-alignment: center; overflow: elide; accessible-role: none; }
             }
-            Text { text: root.count; color: PlentyTheme.on-bar; font-size: 1rem; vertical-alignment: center; accessible-role: AccessibleRole.text; accessible-live-region: polite; }
+            Text { text: root.count; color: PlentyTheme.on-bar; font-size: 1rem; vertical-alignment: center; horizontal-stretch: 0; accessible-role: AccessibleRole.text; accessible-live-region: polite; }
             IconButton { icon: @image-url("../icons/chevron-back.svg"); label: root.previous-label; clicked => { root.previous(); } }
             IconButton { icon: @image-url("../icons/chevron.svg"); label: root.next-label; clicked => { root.next(); } }
         }

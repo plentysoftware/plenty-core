@@ -13,8 +13,9 @@
 //! cast.find(|tv| println!("found {}", tv.name), |gone| println!("{gone} went"));
 //! ```
 //!
-//! Finding TVs uses mDNS on the Wi-Fi; an Android app also holds a multicast lock while it looks (the shell's job,
-//! once casting is proven). Casting stays on the home network: in Going online it's under "Your own", as "TVs on
+//! Finding TVs uses mDNS on the Wi-Fi; an Android app also holds the Wi-Fi's multicast lock while it looks
+//! (`plenty_shell::nearby::Multicast::hold(&phone, "plenty-cast")`, kept for as long as the Caster looks; Plenty
+//! Core 0.35.1). Casting stays on the home network: in Going online it's under "Your own", as "TVs on
 //! your Wi-Fi".
 
 use std::sync::Arc;

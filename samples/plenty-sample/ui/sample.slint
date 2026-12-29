@@ -6,8 +6,8 @@ import { ScrollView } from "std-widgets.slint";
 import { WhatsNewRow, WhatsNewScreen, SetupSteps, HealthCard, MeterPart, StorageMeter } from "@plenty/plenty.slint";
 export { WhatsNewRow, MeterPart }
 // Plenty Core 0.35.1's Messages pieces
-import { MediaItem, MediaGrid, PreviewCard, LoadPreviewCard, SwipeRow, VoiceMessage, PinchTextSize, ReactionStrip, ReactionCount, Reactions, EmojiItem, EmojiGroup, EmojiSheet, SuggestionChip, SuggestionChips, PersonGlow, Bubble } from "@plenty/plenty.slint";
-export { MediaItem, EmojiItem, EmojiGroup, SuggestionChip }
+import { MediaItem, MediaGrid, PreviewCard, LoadPreviewCard, SwipeRow, VoiceMessage, PinchTextSize, ReactionStrip, ReactionCount, Reactions, EmojiItem, EmojiGroup, EmojiSheet, SuggestionChip, SuggestionChips, PersonGlow, Bubble, ClashLine, ClashSide, ClashCompare } from "@plenty/plenty.slint";
+export { MediaItem, EmojiItem, EmojiGroup, SuggestionChip, ClashLine, ClashSide }
 // Plenty Calendar's pieces (branch calendar-core), compiled here so a mistake in them shows in Check
 import { MonthGrid, TimeGrid, YearGrid, EventCard, ActionBar, CalDay, CalChip, CalHead, CalBlock, CalAllDay, CalMonth, CalEvent } from "@plenty/calendar.slint";
 // Plenty Talk's people and call pieces (branch talk-core), compiled here for the same reason
@@ -22,7 +22,7 @@ export component SampleWindow inherits PlentyWindow {
     page: "" + root.screen + "/" + root.settings-title;
     // Back: a dialog first, then the page (Settings goes back a page at a time)
     // Join Plenty Connect (Plenty Core 0.33.0) is over everything while it's open
-    depth: (PlentyJoin.open ? 1 : 0) + (root.menu-open ? 1 : 0) + (root.c4-menu != 0 ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 25 || root.screen == 26 || root.screen == 27 || root.screen == 28 || root.screen == 29 || root.screen == 30 || root.screen == 31 || root.screen == 32 || root.screen == 33 || root.screen == 34 || (root.screen >= 35 && root.screen <= 49) ? 1 : 0) + (root.screen == 34 ? 1 : 0) + (root.screen == 28 && root.cm-panel ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 3 && root.bin-selecting ? 1 : 0) + (root.screen == 46 && root.pc-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0) + (root.screen == 49 ? 1 : 0) + (root.screen == 48 && root.lk-sheet ? 1 : 0) + (root.screen >= 60 && root.screen <= 63 ? 1 : 0) + (root.screen >= 61 && root.screen <= 63 ? 1 : 0) + (root.screen == 62 ? 1 : 0) + (root.screen == 64 ? 1 : 0) + (root.screen == 64 && root.m1-sheet ? 1 : 0);
+    depth: (PlentyJoin.open ? 1 : 0) + (root.menu-open ? 1 : 0) + (root.c4-menu != 0 ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 25 || root.screen == 26 || root.screen == 27 || root.screen == 28 || root.screen == 29 || root.screen == 30 || root.screen == 31 || root.screen == 32 || root.screen == 33 || root.screen == 34 || (root.screen >= 35 && root.screen <= 49) ? 1 : 0) + (root.screen == 34 ? 1 : 0) + (root.screen == 28 && root.cm-panel ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 3 && root.bin-selecting ? 1 : 0) + (root.screen == 46 && root.pc-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0) + (root.screen == 49 ? 1 : 0) + (root.screen == 48 && root.lk-sheet ? 1 : 0) + (root.screen >= 60 && root.screen <= 63 ? 1 : 0) + (root.screen >= 61 && root.screen <= 63 ? 1 : 0) + (root.screen == 62 ? 1 : 0) + (root.screen == 64 || root.screen == 65 ? 1 : 0) + (root.screen == 64 && root.m1-sheet ? 1 : 0) + (root.screen == 65 ? 1 : 0);
     go-back => {
         if (PlentyJoin.open) { PlentyJoin.tapped("back"); }
         else if (root.menu-open) { root.menu-open = false; }
@@ -56,6 +56,7 @@ export component SampleWindow inherits PlentyWindow {
         else if (root.screen == 61 || root.screen == 63) { root.screen = 60; root.take-back-focus(); }
         else if (root.screen == 60) { root.screen = 1; root.take-back-focus(); }
         // Core 0.35.1's pieces: the emoji sheet first, then the page
+        else if (root.screen == 65) { root.screen = 64; root.take-back-focus(); }
         else if (root.screen == 64 && root.m1-sheet) { root.m1-sheet = false; }
         else if (root.screen == 64) { root.screen = 1; root.take-back-focus(); }
         else if (root.screen == 48 && root.lk-sheet) { root.lk-sheet = false; }
@@ -1244,6 +1245,16 @@ export component SampleWindow inherits PlentyWindow {
     callback m1-media-tapped(int, bool);
     callback m1-look-changed();
     callback m1-ask(string);
+    // a sync clash side by side (Plenty Core 0.35.0's ClashCompare, shown in the sample from 0.35.1)
+    in-out property <string> m1-clash-title;
+    in-out property <string> m1-clash-explain;
+    in-out property <string> m1-clash-after;
+    in-out property <string> m1-clash-keep;
+    in-out property <ClashSide> m1-clash-mine;
+    in-out property <ClashSide> m1-clash-theirs;
+    in-out property <int> m1-clash-chosen;
+    callback m1-clash-picked(int);
+    callback m1-clash-open();
     if root.screen == 64: m1page := Rectangle {
         background: PlentyTheme.page;
         property <int> secs: round(root.m1-pos * 42);
@@ -1362,6 +1373,7 @@ export component SampleWindow inherits PlentyWindow {
                             }
                         }
                         Button { label: "A question inside an\u{a0}answer"; tonal: true; clicked => { root.m1-ask("nested"); } }
+                        Button { label: "A sync clash, side by\u{a0}side"; tonal: true; clicked => { root.m1-clash-open(); } }
                         SectionTitle { text: "Photos, links and files"; }
                         MediaGrid {
                             title: "December";
@@ -1386,6 +1398,25 @@ export component SampleWindow inherits PlentyWindow {
             searched(t) => { root.m1-emoji-changed(); }
             picked(e) => { root.m1-emoji-picked(e); }
             closed => { root.m1-sheet = false; }
+        }
+    }
+    if root.screen == 65: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar { title: "A sync clash"; back: true; go-back => { root.screen = 64; root.take-back-focus(); } }
+            ClashCompare {
+                vertical-stretch: 1;
+                title: root.m1-clash-title;
+                explain: root.m1-clash-explain;
+                mine: root.m1-clash-mine;
+                theirs: root.m1-clash-theirs;
+                chosen <=> root.m1-clash-chosen;
+                after: root.m1-clash-after;
+                keep-label: root.m1-clash-keep;
+                picked(i) => { root.m1-clash-picked(i); }
+                keep(i) => { root.m1-said = i == 0 ? "Kept this phone's version" : "Kept the other phone's version"; root.screen = 64; root.take-back-focus(); }
+                keep-both => { root.m1-said = "Kept both: the other as a copy"; root.screen = 64; root.take-back-focus(); }
+            }
         }
     }
     if root.screen == 61: WhatsNewScreen {
