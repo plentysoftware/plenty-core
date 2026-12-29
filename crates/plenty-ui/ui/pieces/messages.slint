@@ -225,7 +225,13 @@ export component SwipeRow inherits Rectangle {
     min-height: lay.min-height;
     preferred-height: lay.preferred-height;
     // the revealed button's words, measured (the button itself is only there while it shows)
-    measure := Text { x: 0px; y: 0px; visible: false; text: root.left-label; font-size: 0.929rem; font-weight: 700; accessible-role: none; }
+    Rectangle {
+        width: 0px;
+        height: 0px;
+        visible: false;
+        accessible-role: none;
+        measure := Text { text: root.left-label; font-size: 0.929rem; font-weight: 700; accessible-role: none; }
+    }
     swipe := SwipeGestureHandler {
         width: root.width;
         height: root.height;

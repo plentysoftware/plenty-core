@@ -595,6 +595,72 @@ impl Asking {
     }
 }
 
+/// What checking the PIN or pattern alone found ([`check`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Checked {
+    /// It's right.
+    Right,
+    /// Not right (the words to show).
+    Wrong(String),
+    /// Wait this many seconds first (the words to show).
+    Wait(String),
+    /// Only the phone's own unlock will do: every wait is used up, or the lock is the phone's own (a fingerprint
+    /// lock); the app asks with [`ask_phone_unlock`] (the words to show).
+    UsePhone(String),
+}
+
+/// Checks a PIN (its digits) or pattern ([`applock::pattern_text`]) against App lock without locking or opening
+/// anything (Plenty Core 0.35.1, C-T11: Simple mode's lock asks for the PIN before a change, the app staying open).
+/// Wrong tries count towards the same waits as the lock screen's, so it can't be used to guess; a right one clears
+/// them, but doesn't count as the app being opened (Lock again after keeps its time). With App lock off there's
+/// nothing to check: it's [`Checked::Right`].
+///
+/// ```
+/// use plenty_crypto::applock;
+/// use plenty_ui::lock::{check, Checked, Kind, Lock};
+/// let mut lock = Lock { on: true, hash: applock::keep(&applock::entered("204816")), kind: Kind::Pin, ..Lock::default() };
+/// assert_eq!(check(&mut lock, "204816", 0), Checked::Right);
+/// assert!(matches!(check(&mut lock, "111111", 0), Checked::Wrong(_)));
+/// ```
+pub fn check(lock: &mut Lock, secret: &str, now: i64) -> Checked {
+    if !lock.on {
+        return Checked::Right;
+    }
+    let use_phone = || Checked::UsePhone(word("plenty_core_lock_use_phone_now").to_string());
+    if lock.kind == Kind::Fingerprint {
+        return use_phone();
+    }
+    let wait = lock.wait(now);
+    if wait > 0 {
+        return Checked::Wait(wait_words(wait));
+    }
+    if lock.needs_phone() && phone_unlock_ready() {
+        return use_phone();
+    }
+    if applock::matches(&applock::entered(secret), &lock.hash) {
+        let last = lock.last_unlock;
+        lock.opened(now);
+        lock.last_unlock = last;
+        return Checked::Right;
+    }
+    lock.wrong(now);
+    let wait = lock.wait(now);
+    if wait > 0 {
+        Checked::Wait(wait_words(wait))
+    } else if lock.needs_phone() && phone_unlock_ready() {
+        use_phone()
+    } else {
+        Checked::Wrong(
+            word(if lock.kind == Kind::Pattern {
+                "plenty_core_lock_wrong_pattern"
+            } else {
+                "plenty_core_lock_wrong_pin"
+            })
+            .to_string(),
+        )
+    }
+}
+
 /// The pattern's dot under a finger at (`x`, `y`) on a square grid `size` wide (0 to 8, row × 3 + column), when it's
 /// near enough a dot's middle (within a sixth of the grid).
 pub fn pattern_dot(x: f32, y: f32, size: f32) -> Option<u8> {
@@ -705,6 +771,35 @@ mod tests {
             kind: Kind::Pin,
             ..Lock::default()
         }
+    }
+
+    #[test]
+    fn checking_the_pin_alone_opens_nothing() {
+        let mut lock = pin_lock("204816");
+        lock.last_unlock = 5;
+        let t = 1_000_000;
+        assert_eq!(check(&mut lock, "204816", t), Checked::Right);
+        assert_eq!(lock.last_unlock, 5, "Lock again after keeps its time");
+        assert!(matches!(check(&mut lock, "1", t), Checked::Wrong(_)));
+        assert!(matches!(check(&mut lock, "2", t), Checked::Wrong(_)));
+        assert!(
+            matches!(check(&mut lock, "3", t), Checked::Wait(_)),
+            "the lock screen's waits"
+        );
+        assert!(matches!(check(&mut lock, "204816", t), Checked::Wait(_)));
+        assert_eq!(check(&mut lock, "204816", t + 31_000), Checked::Right);
+        assert_eq!(lock.wait(t + 31_000), 0, "a right one clears the tries");
+        let mut off = Lock::default();
+        assert_eq!(check(&mut off, "", t), Checked::Right);
+        let mut finger = Lock {
+            on: true,
+            kind: Kind::Fingerprint,
+            ..Lock::default()
+        };
+        assert!(matches!(
+            check(&mut finger, "204816", t),
+            Checked::UsePhone(_)
+        ));
     }
 
     #[test]

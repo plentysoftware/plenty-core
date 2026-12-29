@@ -197,6 +197,37 @@ export component Card inherits Rectangle {
     }
 }
 
+// A row's lead (Row's two arrangements share it): its icon, on its tile or in its 36px column, or a person's initial.
+component RowLead inherits HorizontalLayout {
+    in property <image> icon;
+    in property <bool> has-icon;
+    in property <bool> icon-own-colours;
+    in property <string> initial;
+    in property <bool> tile;
+    spacing: 12px;
+    // one 36px column for the icon, centred in it, whatever kind it is (Plenty Core 0.34.0, CORE-23: the Plenty
+    // Software logo at the foot of Settings sat out of line with the icons above it): a tinted icon 24px, an icon
+    // in its own colours (another app's, the logo) 30px
+    if root.has-icon && root.tile && !root.icon-own-colours: VerticalLayout {
+        alignment: center;
+        IconTile { icon: root.icon; }
+    }
+    if root.has-icon && !(root.tile && !root.icon-own-colours): Rectangle {
+        width: 36px;
+        accessible-role: none;
+        if !root.icon-own-colours: Image { source: root.icon; colorize: PlentyTheme.text-accent; width: 24px; height: 24px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+        if root.icon-own-colours: Image { source: root.icon; width: 30px; height: 30px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+    }
+    if root.initial != "": Rectangle {
+        width: 36px;
+        height: 36px;
+        y: (parent.height - self.height) / 2;
+        border-radius: 18px;
+        background: PlentyTheme.accent;
+        Text { text: root.initial; color: PlentyTheme.on-accent; font-size: 1.071rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+    }
+}
+
 // A row in a card or list: an optional icon (in the accent), the label with a line under it, a value, and › when it
 // opens something. Spoken as one button: "label, value".
 export component Row inherits Rectangle {
@@ -218,37 +249,31 @@ export component Row inherits Rectangle {
     callback clicked;
     // at least as tall as its words need: a line under the title that wraps onto two lines made the row (and the card)
     // too short, and the next row was drawn over it (the Pixel check, 15 Dec 2026: Your data's own rows)
-    min-height: max(56px, 3.4rem, lay.min-height);
+    min-height: max(56px, 3.4rem, root.value-under ? under.min-height : lay.min-height);
+    // the value goes under the title when the two don't fit side by side (Plenty Core 0.35.1, C-T10: at large text
+    // on the small phone, Accessibility's "Scheduled texts, Name this group" ran past the page's margin), as the
+    // Answers card's rows do: both arrangements are there, the one that fits is shown
+    property <length> room: root.width - 32px - (root.has-icon || root.initial != "" ? 52px : 0px) - (root.opens ? 32px : 0px);
+    property <bool> value-under: root.value != "" && root.room < 6rem + min(12rem, value-measure.preferred-width) + 12px;
+    // measured only, never drawn
+    value-measure := Text { visible: false; text: root.value; font-size: 1.143rem; accessible-role: none; }
     accessible-role: button;
     accessible-label: (value == "" ? label : label + ", " + value) + (line == "" ? "" : ". " + line);
     accessible-action-default => { clicked(); }
     background: area.pressed ? #80808020 : transparent;
     lay := HorizontalLayout {
+        visible: !root.value-under;
         padding-left: 16px;
         padding-right: 16px;
         padding-top: 8px * PlentyTheme.space;
         padding-bottom: 8px * PlentyTheme.space;
         spacing: 12px;
-        // one 36px column for the icon, centred in it, whatever kind it is (Plenty Core 0.34.0, CORE-23: the Plenty
-        // Software logo at the foot of Settings sat out of line with the icons above it): a tinted icon 24px, an icon
-        // in its own colours (another app's, the logo) 30px
-        if root.has-icon && root.tile && !root.icon-own-colours: VerticalLayout {
-            alignment: center;
-            IconTile { icon: root.icon; }
-        }
-        if root.has-icon && !(root.tile && !root.icon-own-colours): Rectangle {
-            width: 36px;
-            accessible-role: none;
-            if !root.icon-own-colours: Image { source: root.icon; colorize: PlentyTheme.text-accent; width: 24px; height: 24px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
-            if root.icon-own-colours: Image { source: root.icon; width: 30px; height: 30px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
-        }
-        if root.initial != "": Rectangle {
-            width: 36px;
-            height: 36px;
-            y: (parent.height - self.height) / 2;
-            border-radius: 18px;
-            background: PlentyTheme.accent;
-            Text { text: root.initial; color: PlentyTheme.on-accent; font-size: 1.071rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+        if root.has-icon || root.initial != "": RowLead {
+            icon: root.icon;
+            has-icon: root.has-icon;
+            icon-own-colours: root.icon-own-colours;
+            initial: root.initial;
+            tile: root.tile;
         }
         // overflow elide on a word-wrapped text drops Slint's "never narrower than the longest word" rule, so a long
         // word with no spaces (a file name such as IMG_20261214_103005_BURST001_COVER.jpg) breaks where it must instead
@@ -257,16 +282,39 @@ export component Row inherits Rectangle {
         VerticalLayout {
             alignment: center;
             horizontal-stretch: 1;
-            // room kept beside a value only: a row with none (the recycle bin's, beside its Bring it back) can narrow
-            min-width: root.value != "" ? 6rem : 0px;
+            // the label keeps its room by the value going under it when it wouldn't (value-under); with no minimum
+            // here, neither arrangement ever makes the page wider than the phone
             Text { text: root.label; color: root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; overflow: elide; accessible-role: none; }
             if root.line != "": Text { text: root.line; color: root.line-danger ? PlentyTheme.danger : PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; overflow: elide; accessible-role: none; }
         }
         // a long value (a backup's problem) wraps within 12rem, never pushing the page wider than the screen; values
         // line up in one quiet colour (layout sheet page 5, Standard 3.1.0 §8.2). A long number breaks where it must
-        // (overflow elide, as the label), and the label keeps 6rem (Plenty Core 0.34.7: at large text
-        // "1234567890123456789" left "Number" one letter a line and pushed the page past the screen)
+        // (overflow elide, as the label), and the label keeps 6rem, or the value goes under it (Plenty Core 0.34.7: at
+        // large text "1234567890123456789" left "Number" one letter a line and pushed the page past the screen)
         if root.value != "": Text { text: root.value; color: PlentyTheme.quiet; font-size: 1.143rem; vertical-alignment: center; horizontal-alignment: right; wrap: word-wrap; overflow: elide; max-width: 12rem; accessible-role: none; }
+        if root.opens: Image { source: @image-url("../icons/chevron.svg"); colorize: PlentyTheme.quiet; width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
+    }
+    under := HorizontalLayout {
+        visible: root.value-under;
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 8px * PlentyTheme.space;
+        padding-bottom: 8px * PlentyTheme.space;
+        spacing: 12px;
+        if root.has-icon || root.initial != "": RowLead {
+            icon: root.icon;
+            has-icon: root.has-icon;
+            icon-own-colours: root.icon-own-colours;
+            initial: root.initial;
+            tile: root.tile;
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: root.label; color: root.danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; overflow: elide; accessible-role: none; }
+            if root.line != "": Text { text: root.line; color: root.line-danger ? PlentyTheme.danger : PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; overflow: elide; accessible-role: none; }
+            Text { text: root.value; color: PlentyTheme.quiet; font-size: 1.143rem; wrap: word-wrap; overflow: elide; accessible-role: none; }
+        }
         if root.opens: Image { source: @image-url("../icons/chevron.svg"); colorize: PlentyTheme.quiet; width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
     }
     area := TouchArea { clicked => { root.clicked(); } }

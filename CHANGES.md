@@ -28,6 +28,13 @@ What Talk was waiting on (C-T1 to C-T9), then the pieces the Messages bundle nee
 - **Hide from screenshots switched off lasts** (C-T8): it came back on at the next start in every app.
 - **Each window's own first frame** (C-T9): `first_frame::new_window` (called by `wire_first_frame`): on a warm
   start, work given to `after_first_frame` waits for the new window's first frame, with its own time limit.
+- **A row's value under its title when they don't fit** (C-T10; `Row`, so every Settings row): at large text on a
+  small phone, Accessibility's "What moves to Settings" ("Scheduled texts, Name this group") ran past the page's
+  margin. The value now goes under the title, as the Answers card's rows do, and neither arrangement can make the
+  page wider than the phone.
+- **Checking the PIN alone** (C-T11; `lock::check`, `lock::Checked`): Simple mode's lock asks for App lock's PIN or
+  pattern before a change without locking the app. Wrong tries count towards the lock screen's waits; a right one
+  clears them without counting as opening the app; a fingerprint lock says to use the phone's own unlock.
 
 ### The Messages bundle's pieces
 
