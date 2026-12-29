@@ -2,6 +2,38 @@
 
 Every Plenty Core release, newest first, with what changed and the code changes an app makes when it moves past that release; an app on an older Core reads every section above its own version.
 
+## 0.35.1 (December 2026)
+
+What Talk was waiting on (C-T1 to C-T9), then the pieces the Messages bundle needs.
+
+### For Talk
+
+- **A voice message** (C-T1; `plenty_shell::voice_message`): `Plan::for_limit(carrier_limit, Kind::Amr)` gives the
+  format (AMR-WB in a 3GPP file, or AAC in an MP4 file) and the longest message that fits under the carrier's
+  picture-message limit, its headers kept back; `VoiceRecorder::start` records into the phone's own encoder, stops
+  writing by itself at that length (`full()`), and `finish` says how long it is and its size.
+- **The SIM's subscription** (C-T2): `telecom::Sim::sub`, what `texting::Outgoing::sub` sends with; -1 when Android
+  doesn't say (before Android 11), the phone's choice.
+- **Chat bubbles** (C-T3): `conversation::Message::bubble`, off unless the app sets it, offers the conversation as a
+  bubble (Android 11 and later, with its shortcut). The app's activity must be resizeable and allowed embedded.
+- **Long batches** (C-T4): `rows::Op::yield_allowed` lets Android pause before an op, and `rows::yield_at_records`
+  sets it on each record's first op, so a batch can be longer than Android's 500 ops between pauses.
+- **Every batch failure has its reason** (C-T5): `PlentyRows` catches every failure, Errors too, and the new
+  `rows::batch_done` gives each op's new address and rows changed. `batch_why` uses it: an update that changed no
+  rows is not saved, and says which op it was.
+- **A question sideways** (C-T6): held sideways, the question dialog's words show in full with the buttons under
+  them, the whole card scrolling when it's taller than the room (it showed two and a half lines).
+- **A question from inside an answer** (C-T7): `open_confirm` inside another question's `then` opens the next
+  question; it stopped the app ("Callback Handler set while called").
+- **Hide from screenshots switched off lasts** (C-T8): it came back on at the next start in every app.
+- **Each window's own first frame** (C-T9): `first_frame::new_window` (called by `wire_first_frame`): on a warm
+  start, work given to `after_first_frame` waits for the new window's first frame, with its own time limit.
+
+### What each app must do
+
+- An app that builds `rows::Op` with every field written out adds `yield_allowed` (or ends with `..Op::default()`).
+- Talk: drop its own `crate::frame` for `first_frame` (C-T9), and its own "ask after the answer" for Leave (C-T7).
+
 ## 0.35.0 (December 2026)
 
 The foundations (bundle 3 of the work plan): instant sync, sync settings, the delete brake, sync clashes, change

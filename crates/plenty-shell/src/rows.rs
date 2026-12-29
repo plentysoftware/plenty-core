@@ -106,6 +106,69 @@ pub struct Op {
     pub filter: Option<(String, Vec<String>)>,
     /// Column → an earlier op's place.
     pub back: Vec<(String, usize)>,
+    /// Android may pause the batch before this op (`withYieldAllowed`; Plenty Core 0.35.1, C-T4): set on each record's
+    /// first op ([`yield_at_records`]), so a batch can be longer than Android's 500 ops between pauses.
+    pub yield_allowed: bool,
+}
+
+/// Lets Android pause before each record's first op: every op after the first that takes no earlier op's new id (a
+/// contact's raw contact, not its rows). Talk's contacts went in parts of 100 ops until this (Plenty Core 0.35.1, C-T4).
+///
+/// ```
+/// use plenty_shell::rows::{yield_at_records, Op};
+/// let raw = || Op { op: "insert".into(), ..Op::default() };
+/// let row = |at| Op { op: "insert".into(), back: vec![("raw_contact_id".into(), at)], ..Op::default() };
+/// let mut ops = vec![raw(), row(0), raw(), row(2)];
+/// yield_at_records(&mut ops);
+/// assert_eq!(ops.iter().map(|o| o.yield_allowed).collect::<Vec<_>>(), [false, false, true, false]);
+/// ```
+pub fn yield_at_records(ops: &mut [Op]) {
+    for (i, o) in ops.iter_mut().enumerate() {
+        o.yield_allowed = i > 0 && o.back.is_empty();
+    }
+}
+
+/// What one op of a batch did ([`batch_done`]): an insert's new row's address ("" otherwise), and how many rows it
+/// changed (-1 when Android didn't say).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+pub struct Done {
+    /// The new row's address, for an insert.
+    pub uri: String,
+    /// The rows changed, -1 when not said.
+    pub count: i64,
+}
+
+/// The batch's answers as the Java gives them, checked: an update that changed no rows wasn't saved (Plenty Core
+/// 0.35.1, C-T5: a contact deleted meanwhile), and says which op it was.
+///
+/// ```
+/// use plenty_shell::rows::{check_done, Op};
+/// let ops = [Op { op: "insert".into(), ..Op::default() }, Op { op: "update".into(), ..Op::default() }];
+/// let done = check_done(&ops, r#"[{"uri":"content://x/1","count":-1},{"uri":"","count":1}]"#).unwrap();
+/// assert_eq!(done[0].uri, "content://x/1");
+/// assert!(check_done(&ops, r#"[{"uri":"content://x/1","count":-1},{"uri":"","count":0}]"#).unwrap_err().contains("op 2 of 2"));
+/// assert!(check_done(&ops, "nope").is_err());
+/// ```
+pub fn check_done(ops: &[Op], answer: &str) -> Result<Vec<Done>, String> {
+    let done: Vec<Done> = serde_json::from_str(answer)
+        .map_err(|_| "Android's answer to the changes couldn't be read".to_string())?;
+    if done.len() != ops.len() {
+        return Err(format!(
+            "Android answered {} of the {} changes",
+            done.len(),
+            ops.len()
+        ));
+    }
+    for (i, (o, d)) in ops.iter().zip(&done).enumerate() {
+        if o.op == "update" && d.count == 0 {
+            return Err(format!(
+                "an update changed no rows (op {} of {}), so it wasn't saved",
+                i + 1,
+                ops.len()
+            ));
+        }
+    }
+    Ok(done)
 }
 
 impl Op {
@@ -120,6 +183,9 @@ impl Op {
         if let Some((w, a)) = &self.filter {
             m.insert("where".into(), json!(w));
             m.insert("args".into(), json!(a));
+        }
+        if self.yield_allowed {
+            m.insert("yield".into(), json!(true));
         }
         if !self.back.is_empty() {
             let b: Map<String, Value> = self
@@ -151,7 +217,7 @@ pub fn failure_words(why: &str) -> String {
 
 #[cfg(target_os = "android")]
 mod android {
-    use super::{batch_json, failure_words, parse_rows, Op, Query, Row};
+    use super::{batch_json, check_done, failure_words, parse_rows, Done, Op, Query, Row};
     use crate::jcall::{self, Arg};
     use crate::phone::Phone;
 
@@ -219,15 +285,29 @@ mod android {
     /// told the person to allow contacts when the permission was there and something else had failed): the failure's
     /// kind and Android's own words with every digit as `#`, as [`query_why`] says them, safe for the app's log and
     /// for the words the app shows ("OperationApplicationException: …").
+    ///
+    /// Plenty Core 0.35.1 (C-T5): every failure has its reason (an Error in Android too), and an update that changed no
+    /// rows counts as not saved.
     pub fn batch_why(phone: &Phone, authority: &str, ops: &[Op]) -> Result<Vec<String>, String> {
-        if let Some(done) = batch(phone, authority, ops) {
-            return Ok(done);
+        batch_done(phone, authority, ops).map(|d| d.into_iter().map(|x| x.uri).collect())
+    }
+
+    /// Several changes, all or none, with what each did (Plenty Core 0.35.1, C-T5): each op's new address and rows
+    /// changed, or why not (an update that changed no rows wasn't saved).
+    pub fn batch_done(phone: &Phone, authority: &str, ops: &[Op]) -> Result<Vec<Done>, String> {
+        match jcall::text(
+            phone,
+            ROWS,
+            "batchDone",
+            true,
+            &[Arg::S(&batch_json(authority, ops))],
+        ) {
+            Some(t) => check_done(ops, &t),
+            None => {
+                let why = jcall::text(phone, ROWS, "lastFailure", false, &[]).unwrap_or_default();
+                Err(failure_words(&why))
+            }
         }
-        let why = jcall::text(phone, ROWS, "lastFailure", false, &[]).unwrap_or_default();
-        if why.trim().is_empty() {
-            return Err("the changes didn't go through (Android gave no reason)".to_string());
-        }
-        Err(failure_words(&why))
     }
 
     /// A stream's bytes (base64), at most `max` bytes.
@@ -255,7 +335,9 @@ mod android {
 }
 
 #[cfg(target_os = "android")]
-pub use android::{batch, batch_why, delete, insert, query, query_why, read, update, write};
+pub use android::{
+    batch, batch_done, batch_why, delete, insert, query, query_why, read, update, write,
+};
 
 #[cfg(test)]
 #[allow(clippy::indexing_slicing)]
@@ -295,6 +377,16 @@ mod tests {
         ];
         let b = batch_json("com.android.contacts", &ops);
         assert!(b.contains(r#""back":{"raw_contact_id":0}"#));
+        assert!(!b.contains("yield"));
+        let mut ops = ops;
+        yield_at_records(&mut ops);
+        ops.push(Op {
+            op: "insert".into(),
+            yield_allowed: true,
+            ..Op::default()
+        });
+        let b = batch_json("com.android.contacts", &ops);
+        assert_eq!(b.matches(r#""yield":true"#).count(), 1);
     }
 
     #[test]

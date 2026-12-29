@@ -103,6 +103,10 @@ pub struct Message {
     /// to the notice instead of replacing it. After a reply, show the notice again with only the reply as a line
     /// from this phone (`from: None`), this on and the notice `silent`, so it shows the reply went without a sound.
     pub keep_earlier: bool,
+    /// Offer the conversation as a chat bubble (Plenty Core 0.35.1, C-T3; off by default, Declan 28 Dec: Talk's own
+    /// switch decides): Android 11 and later, with [`Message::shortcut`] set. Android still asks the person (its own
+    /// bubbles setting), and the app's activity must be resizeable and allowed embedded in its manifest.
+    pub bubble: bool,
 }
 
 impl Message {
@@ -207,6 +211,7 @@ impl Message {
             "people": people,
             "earlier": self.keep_earlier,
             "shortcut": shortcut,
+            "bubble": self.bubble && !id.is_empty(),
         })
         .to_string()
     }
@@ -231,6 +236,8 @@ impl Message {
             shortcut_label: title.to_string(),
             // the lines showing may hold what was said
             keep_earlier: false,
+            // a bubble opens the app itself, behind its lock
+            bubble: self.bubble,
         }
     }
 }
@@ -409,6 +416,13 @@ mod tests {
         assert_eq!(p.person.uri(), sam().uri());
         assert_eq!(p.shortcut, "text:0412345678");
         assert!(!p.keep_earlier);
+        // a bubble only when asked, and only with a shortcut
+        assert!(m.to_json("hi", 1, "").contains(r#""bubble":false"#));
+        m.bubble = true;
+        assert!(m.to_json("hi", 1, "").contains(r#""bubble":true"#));
+        let mut lone = Message::one(sam());
+        lone.bubble = true;
+        assert!(lone.to_json("hi", 1, "").contains(r#""bubble":false"#));
         assert!(p.shown_lines("x", 9).iter().all(|l| l.text != "the secret"));
     }
 }

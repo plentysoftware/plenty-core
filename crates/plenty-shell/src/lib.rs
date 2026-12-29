@@ -181,6 +181,10 @@ pub mod webpage;
 /// The phone's own AAC and AMR-WB encoders and MP4 writer, and its decoders, through the NDK.
 pub mod codec;
 
+/// A voice message to send in a text: the microphone into the phone's own AMR-WB or AAC encoder, cut off at the
+/// carrier's picture-message limit (Plenty Core 0.35.1, C-T1).
+pub mod voice_message;
+
 /// What the shell needs from Android, in Rust, through JNI.
 #[cfg(target_os = "android")]
 pub mod android;

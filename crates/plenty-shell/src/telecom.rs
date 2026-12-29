@@ -436,7 +436,15 @@ impl MmsNotice {
 }
 
 /// A SIM.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Default)]
+///
+/// ```
+/// let s: plenty_shell::telecom::Sim = plenty_shell::telecom::parse(r#"{"id":"8961","label":"Work","sub":3}"#);
+/// assert_eq!((s.label.as_str(), s.sub), ("Work", 3));
+/// // an older answer, with no subscription: the phone's choice
+/// let old: plenty_shell::telecom::Sim = plenty_shell::telecom::parse(r#"{"id":"8961"}"#);
+/// assert_eq!(old.sub, -1);
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct Sim {
     /// Its phone account id (what calls are placed with).
@@ -445,6 +453,20 @@ pub struct Sim {
     pub label: String,
     /// Its number, when the carrier gives it.
     pub number: String,
+    /// Its subscription id, what [`crate::texting::Outgoing::sub`] sends with (Plenty Core 0.35.1, C-T2: a
+    /// conversation's "SIM for texts"), or -1 when Android doesn't say (the phone's choice).
+    pub sub: i64,
+}
+
+impl Default for Sim {
+    fn default() -> Self {
+        Sim {
+            id: String::new(),
+            label: String::new(),
+            number: String::new(),
+            sub: -1,
+        }
+    }
 }
 
 /// Reads one of the event JSONs (bad JSON is the empty value).

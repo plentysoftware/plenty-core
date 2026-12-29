@@ -60,6 +60,8 @@ macro_rules! ask_glue {
                 const { std::cell::RefCell::new(None) };
             static PLENTY_SCREENSHOT_WATCH: std::cell::RefCell<Option<slint::Timer>> =
                 const { std::cell::RefCell::new(None) };
+            // an answer is being handled: its `then` may open the next question (Plenty Core 0.35.1, C-T7)
+            static PLENTY_ASK_ANSWERING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
         }
 
         #[allow(dead_code)]
@@ -90,16 +92,23 @@ macro_rules! ask_glue {
                     false,
                 );
             }
-            let weak = w.as_weak();
-            g.on_done(move |yes, text| {
-                let (ticked, middle) = weak.upgrade().map_or((false, false), |w| {
-                    let g = w.global::<PlentyAskHost>();
-                    (g.get_ticked(), g.get_chose_middle())
+            // a question opened from inside another's answer (a `then` that asks "Are you sure?") keeps the handler
+            // that's running: setting it while it runs made Slint stop the app ("Callback Handler set while called",
+            // Plenty Core 0.35.1, C-T7). It's the same handler either way: it answers whatever question is open
+            if !PLENTY_ASK_ANSWERING.with(|a| a.get()) {
+                let weak = w.as_weak();
+                g.on_done(move |yes, text| {
+                    let (ticked, middle) = weak.upgrade().map_or((false, false), |w| {
+                        let g = w.global::<PlentyAskHost>();
+                        (g.get_ticked(), g.get_chose_middle())
+                    });
+                    if let Some(then) = PLENTY_ASK_THEN.with(|t| t.borrow_mut().take()) {
+                        PLENTY_ASK_ANSWERING.with(|a| a.set(true));
+                        then(yes, text.to_string(), ticked, middle);
+                        PLENTY_ASK_ANSWERING.with(|a| a.set(false));
+                    }
                 });
-                if let Some(then) = PLENTY_ASK_THEN.with(|t| t.borrow_mut().take()) {
-                    then(yes, text.to_string(), ticked, middle);
-                }
-            });
+            }
             // the middle choice (Allow screenshot once, Plenty Core 0.34.8), "" for none, and the icon above the
             // title ("" for none)
             g.set_middle_label(no_lone_word(middle).into());

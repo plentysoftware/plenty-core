@@ -135,7 +135,14 @@ impl Shared {
             "plenty_simple_mode" => c.simple_mode = on,
             "plenty_simple_mode_locked" => c.simple_locked = on,
             "show_checkmarks_on_switches" => self.switch_marks = on,
-            "plenty_secure_screen" => self.hide_screens = on,
+            // switched off in Settings: that's the person's answer too, so it lasts (Plenty Core 0.35.1, C-T8: it was
+            // back on at the next start, because the question still counted as unanswered)
+            "plenty_secure_screen" => {
+                self.hide_screens = on;
+                if !on {
+                    self.screenshots_asked = true;
+                }
+            }
             "plenty_screenshots_asked" => self.screenshots_asked = on,
             "plenty_screenshot_notice_off" => self.screenshot_notice_off = on,
             "plenty_use_recycle_bin" => self.use_bin = on,
@@ -195,8 +202,10 @@ impl Shared {
             };
             s.set(k, &value);
         }
-        // until the person has answered the question once, screenshots are off, an older app's choice included
-        if !s.screenshots_asked {
+        // until the person has answered the question once, screenshots are off, an older app's choice included: only
+        // the file's own "asked" counts, not an "off" read from it
+        if p.get("plenty_screenshots_asked") != Some(&Json::Bool(true)) {
+            s.screenshots_asked = false;
             s.hide_screens = true;
         }
         s
@@ -771,6 +780,20 @@ mod tests {
         assert!(!s.hide_screens && !s.ask_about_screenshots());
         let back = Shared::from_prefs(&s.to_prefs());
         assert!(!back.hide_screens, "the answer is kept");
+    }
+
+    #[test]
+    fn hide_from_screenshots_switched_off_lasts() {
+        let mut s = Shared::default();
+        assert!(s.set("plenty_secure_screen", &Value::Bool(false)));
+        assert!(!s.hide_screens && s.screenshots_asked && !s.ask_about_screenshots());
+        let back = Shared::from_prefs(&s.to_prefs());
+        assert!(!back.hide_screens, "still off at the next start");
+        // switched back on, it stays on and isn't asked about again
+        let mut on = back.clone();
+        assert!(on.set("plenty_secure_screen", &Value::Bool(true)));
+        let again = Shared::from_prefs(&on.to_prefs());
+        assert!(again.hide_screens && !again.ask_about_screenshots());
     }
 
     #[test]

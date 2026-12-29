@@ -42,7 +42,7 @@ public final class PlentyRows {
     }
 
     /** A failure as the log and Rust see it: its kind and its words, digits hidden, at most 200 characters. */
-    static String why(Exception e) {
+    static String why(Throwable e) {
         String words = e.getMessage() == null ? "" : e.getMessage().replaceAll("[0-9]", "#");
         String out = e.getClass().getSimpleName() + (words.isEmpty() ? "" : ": " + words);
         return out.length() > 200 ? out.substring(0, 200) : out;
@@ -166,6 +166,41 @@ public final class PlentyRows {
      * (one per op, "" for changes), or null when it didn't go through. Used for contacts (a contact and its rows).
      */
     public static String batch(Context c, String json) {
+        ContentProviderResult[] r = apply(c, json);
+        if (r == null) return null;
+        JSONArray out = new JSONArray();
+        for (ContentProviderResult x : r) out.put(x.uri == null ? "" : x.uri.toString());
+        return out.toString();
+    }
+
+    /**
+     * As {@link #batch}, with what each op did (Plenty Core 0.35.1, C-T5): [{"uri", "count"}] one per op, the new row's
+     * address for an insert ("" otherwise) and the rows it changed (-1 when Android didn't say), so an update that
+     * changed nothing is seen; or null with the reason in {@link #lastFailure}, which is never empty.
+     */
+    public static String batchDone(Context c, String json) {
+        ContentProviderResult[] r = apply(c, json);
+        if (r == null) return null;
+        try {
+            JSONArray out = new JSONArray();
+            for (ContentProviderResult x : r) {
+                out.put(new JSONObject().put("uri", x.uri == null ? "" : x.uri.toString())
+                    .put("count", x.count == null ? -1 : x.count));
+            }
+            return out.toString();
+        } catch (Throwable e) {
+            WHY.set(why(e));
+            return null;
+        }
+    }
+
+    /**
+     * The batch itself: Android's answers, or null with the reason kept. Every failure is caught, an Error too (Plenty
+     * Core 0.35.1, C-T5: two contacts weren't saved with "Android gave no reason"), and an op may let Android pause
+     * between records ("yield": withYieldAllowed, C-T4), so a batch can be longer than Android's 500 ops between
+     * pauses.
+     */
+    private static ContentProviderResult[] apply(Context c, String json) {
         WHY.set("");
         try {
             JSONObject q = new JSONObject(json);
@@ -179,6 +214,7 @@ public final class PlentyRows {
                     : "update".equals(op) ? ContentProviderOperation.newUpdate(u) : ContentProviderOperation.newDelete(u);
                 if (!"delete".equals(op)) b.withValues(values(o.optJSONObject("values")));
                 if (o.has("where")) b.withSelection(o.optString("where"), strings(o.optJSONArray("args")));
+                if (o.optBoolean("yield", false)) b.withYieldAllowed(true);
                 JSONObject back = o.optJSONObject("back");
                 if (back != null) {
                     Iterator<String> keys = back.keys();
@@ -190,14 +226,16 @@ public final class PlentyRows {
                 list.add(b.build());
             }
             ContentProviderResult[] r = c.getContentResolver().applyBatch(q.getString("authority"), list);
-            JSONArray out = new JSONArray();
-            for (ContentProviderResult x : r) out.put(x.uri == null ? "" : x.uri.toString());
-            return out.toString();
-        } catch (Exception e) {
+            if (r == null) {
+                WHY.set("Android gave back nothing for the changes");
+                return null;
+            }
+            return r;
+        } catch (Throwable e) {
             // why, as query says it (Plenty Core 0.34.9; Talk's contact writes blamed the permission when it was
             // something else): rows::batch_why reads it
             String why = why(e);
-            WHY.set(why);
+            WHY.set(why.isEmpty() ? e.getClass().getName() : why);
             Log.w(TAG, "a batch didn't go through: " + why);
             return null;
         }

@@ -7,8 +7,13 @@
 //! The window says when its first frame is drawn: [`first_frame_glue!`](crate::first_frame_glue) gives
 //! `wire_first_frame(&window)`, which an app calls once after making its window. If no frame comes within
 //! [`AT_MOST_MS`] (a window that never shows, a test), the work runs anyway, so nothing waits for ever.
+//!
+//! **Each window has its own first frame (Plenty Core 0.35.1, C-T9).** A warm start (Back, then open again) makes a new
+//! window in the same process: `wire_first_frame` calls [`new_window`], so work given to [`after_first_frame`] waits for
+//! that window's first frame (with its own [`AT_MOST_MS`]) instead of running at once beside it (Talk's warm first
+//! frame went over 1,000 ms).
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -20,6 +25,29 @@ type Job = Box<dyn FnOnce() + Send + 'static>;
 static WAITING: Mutex<Vec<Job>> = Mutex::new(Vec::new());
 static DRAWN: AtomicBool = AtomicBool::new(false);
 static TIMER: AtomicBool = AtomicBool::new(false);
+// which window's first frame is awaited: a timer started for an earlier window gives up quietly
+static WINDOW: AtomicU64 = AtomicU64::new(0);
+
+/// A new window is made: work given to [`after_first_frame`] from now on waits for its first frame (or
+/// [`AT_MOST_MS`]). `wire_first_frame` calls it; an app with a rendering notifier of its own calls it when it makes
+/// each window.
+///
+/// ```
+/// use std::sync::mpsc;
+/// use plenty_ui::first_frame::{after_first_frame, first_frame_drawn, new_window};
+/// first_frame_drawn();
+/// new_window();
+/// let (tx, rx) = mpsc::channel();
+/// after_first_frame(move || tx.send("ran").unwrap_or(()));
+/// assert!(rx.recv_timeout(std::time::Duration::from_millis(100)).is_err(), "waits for the new window's frame");
+/// first_frame_drawn();
+/// assert_eq!(rx.recv_timeout(std::time::Duration::from_secs(5)), Ok("ran"));
+/// ```
+pub fn new_window() {
+    WINDOW.fetch_add(1, Ordering::SeqCst);
+    DRAWN.store(false, Ordering::SeqCst);
+    TIMER.store(false, Ordering::SeqCst);
+}
 
 /// Runs `job` on a thread of its own once the first frame is drawn (at once, on a thread, if it already was).
 ///
@@ -44,17 +72,20 @@ pub fn after_first_frame(job: impl FnOnce() + Send + 'static) {
         return;
     }
     if !TIMER.swap(true, Ordering::SeqCst) {
+        let window = WINDOW.load(Ordering::SeqCst);
         let _ = std::thread::Builder::new()
             .name("plenty-first-frame".into())
-            .spawn(|| {
+            .spawn(move || {
                 std::thread::sleep(Duration::from_millis(AT_MOST_MS));
-                first_frame_drawn();
+                if WINDOW.load(Ordering::SeqCst) == window {
+                    first_frame_drawn();
+                }
             });
     }
 }
 
-/// The first frame is on the screen: everything waiting starts. Called by `wire_first_frame`'s notifier; calling it
-/// again does nothing more.
+/// The window's first frame is on the screen: everything waiting starts. Called by `wire_first_frame`'s notifier;
+/// calling it again does nothing more until [`new_window`].
 pub fn first_frame_drawn() {
     DRAWN.store(true, Ordering::SeqCst);
     drain();
@@ -91,6 +122,8 @@ macro_rules! first_frame_glue {
         #[allow(dead_code)]
         fn wire_first_frame(w: &$window) {
             use slint::ComponentHandle as _;
+            // this window's own first frame (Plenty Core 0.35.1, C-T9)
+            $crate::first_frame::new_window();
             let _ = w.window().set_rendering_notifier(|state, _| {
                 if matches!(state, slint::RenderingState::AfterRendering) {
                     $crate::first_frame::first_frame_drawn();
@@ -134,5 +167,16 @@ mod tests {
         after_first_frame(move || tx2.send(9).unwrap_or(()));
         assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), 9);
         assert!(drawn());
+        // a warm start: a new window waits for its own first frame
+        new_window();
+        assert!(!drawn());
+        let tx3 = tx.clone();
+        after_first_frame(move || tx3.send(7).unwrap_or(()));
+        assert!(
+            rx.recv_timeout(Duration::from_millis(100)).is_err(),
+            "ran before the new window's frame"
+        );
+        first_frame_drawn();
+        assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), 7);
     }
 }

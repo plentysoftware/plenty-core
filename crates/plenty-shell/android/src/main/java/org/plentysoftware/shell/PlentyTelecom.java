@@ -157,12 +157,29 @@ public final class PlentyTelecom {
                 JSONObject o = new JSONObject().put("id", h.getId());
                 o.put("label", a != null && a.getLabel() != null ? a.getLabel().toString() : "");
                 o.put("number", a != null && a.getAddress() != null ? a.getAddress().getSchemeSpecificPart() : "");
+                o.put("sub", subscriptionOf(c, h));
                 out.put(o);
             }
         } catch (Exception e) {
             Log.w(TAG, "SIMs couldn't be read: " + e.getClass().getSimpleName());
         }
         return out.toString();
+    }
+
+    /**
+     * A phone account's SIM subscription id (Plenty Core 0.35.1, C-T2), what SmsManager sends with, or -1 when Android
+     * doesn't say (before Android 11, or without the permission to ask): texts then go with the phone's choice.
+     */
+    @SuppressLint("MissingPermission")
+    static int subscriptionOf(Context c, PhoneAccountHandle h) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return -1;
+        try {
+            TelephonyManager t = c.getSystemService(TelephonyManager.class);
+            int sub = t == null ? -1 : t.getSubscriptionId(h);
+            return sub < 0 ? -1 : sub;
+        } catch (Exception e) {
+            return -1;
+        }
     }
 
     /** The voicemail number the carrier gives, or "". */
