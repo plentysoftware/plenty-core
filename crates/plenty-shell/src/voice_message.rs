@@ -66,7 +66,13 @@ impl Plan {
     pub fn for_limit(limit_bytes: u64, kind: Kind) -> Plan {
         let (container, mime, file_type, ending, bitrate) = match kind {
             // AMR-WB's highest mode, 23.85 kbit/s
-            Kind::Amr => (Container::ThreeGpp, MIME_AMR_WB, "audio/3gpp", "3gp", 23_850),
+            Kind::Amr => (
+                Container::ThreeGpp,
+                MIME_AMR_WB,
+                "audio/3gpp",
+                "3gp",
+                23_850,
+            ),
             Kind::Aac => (Container::Mp4, MIME_AAC, "audio/mp4", "m4a", 24_000),
         };
         let most_ms = if limit_bytes == 0 {
@@ -164,8 +170,12 @@ mod android {
             let written = Arc::new(AtomicU64::new(0));
             let full = Arc::new(AtomicBool::new(false));
             let failed = Arc::new(AtomicBool::new(false));
-            let (sink_w, sink_n, sink_full, sink_failed) =
-                (writer.clone(), written.clone(), full.clone(), failed.clone());
+            let (sink_w, sink_n, sink_full, sink_failed) = (
+                writer.clone(),
+                written.clone(),
+                full.clone(),
+                failed.clone(),
+            );
             let cut_at = plan.cut_at();
             let spec = MicSpec {
                 rate: plan.rate,
