@@ -80,7 +80,9 @@ hints and bar words, emergency numbers never blocked, and casting (not yet prove
   end of the page instead, which ends above the keyboard (they had left the fields no height, and the text box
   was drawn over Email it). `PlentyTheme.room-under-action` is the room a page leaves under its last row for the
   main action (the round +), Android's bottom bar included, so nothing stays under it once scrolled to the end.
-  Nothing else for apps to change.
+  An Answers card's row is as tall as its words need, side by side or one under the other, and the card grows with
+  its rows (at a large text size Weekly's "$1,235.00" was drawn over Fortnightly's row and "Each person, weekly
+  $617.50" ran out past the card). Nothing else for apps to change.
 - **A top-bar filter that's on is easy to see:** a `TopAction` with `on` is drawn as a chosen chip is, a circle in
   the bar's words' colour with its icon in the bar's colour (each 4.5:1 on the other in every theme), not a faint
   pill (1.9:1 on a teal bar, too faint to tell the filter was on). Nothing for apps to change.
@@ -170,10 +172,14 @@ hints and bar words, emergency numbers never blocked, and casting (not yet prove
   tried once more before the walk believes it, Settings' rows end only after two unchanged scrolls, and every new row
   (another shard's too) starts the page's scroll count again. The contrast check reads only the app's own words: not
   Android's windows, the keyboard, pictures, rows under the top bar, a progress bar's value, a tab's pill or an
-  avatar's rim, a sliver cut off at the screen's side, words mostly under the top bar's lower part (its chips, its
-  curve; what shows below it is measured against what's behind it there), a round button's corners (measured inside its
+  avatar's rim, a sliver cut off at the screen's side, words or round buttons mostly under the top bar's lower part (its
+  chips, its curve; what shows below it is measured against what's behind it there; the bar found from its first
+  piece when its title is a button, Pay's "Pay. Change"), a round button's corners (measured inside its
   circle) or a chosen swatch's fill (its ring is judged against the page, and a faint ring fails), a box cut off at one side of the screen, or the soft edge of words beside a filled shape; small words'
-  shades count on a small screen (59 real looks in the offline test, faint words still failing). The rows' minutes,
+  shades count on a small screen (59 real looks in the offline test, faint words still failing). Words drawn past
+  the bottom of their own box, over what's under it, are a problem: Android's boxes sat side by side while Pay's
+  Weekly value was drawn over Fortnightly's row at a large text size, so it's read from the pixels (strokes crossing
+  the box's edge; a pill's round corners don't count). The rows' minutes,
   the look's, the relock's and the big bin's come from the seven screens' timings, and a shard past its time fails rather than run
   into GitHub's limit. Screens walks in seven shards, ten for the long screens (round 6's ran up to 115 minutes),
   with the longest rows weighed by the long screens. A page that scrolls its own title away (Pick your look at a
