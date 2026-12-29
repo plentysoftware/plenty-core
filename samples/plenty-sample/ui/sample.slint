@@ -1314,7 +1314,6 @@ export component SampleWindow inherits PlentyWindow {
                             ReactionStrip {
                                 spoken: root.m1-quick-spoken;
                                 given: root.m1-given;
-                                most: parent.width;
                                 picked(e) => { root.m1-emoji-picked(e); }
                                 more() => { root.m1-emoji-group = 0; root.m1-emoji-search = ""; root.m1-emoji-changed(); root.m1-sheet = true; }
                             }

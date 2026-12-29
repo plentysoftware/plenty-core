@@ -354,7 +354,7 @@ export component VoiceMessage inherits VerticalLayout {
             spacing: 2px;
             Waveform {
                 min-height: 36px;
-                height: 36px;
+                max-height: 36px;
                 bars: root.bars;
                 position: root.position;
                 label: root.spoken;
@@ -468,33 +468,40 @@ export component PinchTextSize inherits Rectangle {
 
 // The reaction strip (T30; handover §4.6, Reactions on by default): shown over a held bubble, the six quick reactions
 // (👍 ❤️ 😂 😮 😢 🙏, plenty_ui::emoji::QUICK, each spoken by its name, plenty_ui::emoji::name) and + for any emoji
-// (more()). The one already given is ringed; a tap on it takes it back (the app decides). `most` is the room it's
-// given (the page's width less its margins); the strip shrinks its cells to fit a small phone.
+// (more()). The one already given is ringed; a tap on it takes it back (the app decides). On a small phone its
+// cells shrink to fit the room it's given.
 export component ReactionStrip inherits Rectangle {
     in property <[string]> emoji: ["👍", "❤️", "😂", "😮", "😢", "🙏"];
     in property <[string]> spoken;
     in property <string> given;
     in property <string> more-label: "Any emoji";
-    in property <length> most: 360px;
     callback picked(string);
     callback more();
-    property <length> cell: max(36px, min(PlentyTheme.touch, (root.most - 12px) / (root.emoji.length + 1)));
-    width: (root.emoji.length + 1) * root.cell + 12px;
-    height: root.cell + 8px;
+    // its size comes from its own bounds, never from its cells (so the page's layout doesn't size itself from them)
+    property <int> cells: root.emoji.length + 1;
+    property <length> cell: max(36px, min(PlentyTheme.touch, (root.width - 12px) / root.cells));
+    min-width: root.cells * 36px + 12px;
+    preferred-width: root.cells * PlentyTheme.touch + 12px;
+    max-width: root.cells * PlentyTheme.touch + 12px;
+    height: PlentyTheme.touch + 8px;
     border-radius: self.height / 2;
     background: PlentyTheme.raised;
     drop-shadow-blur: 16px;
     drop-shadow-offset-y: 4px;
     drop-shadow-color: PlentyTheme.shadow;
     HorizontalLayout {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
         padding-left: 6px;
         padding-right: 6px;
         padding-top: 4px;
         padding-bottom: 4px;
         for e[i] in root.emoji: Rectangle {
             width: root.cell;
-            height: root.cell;
-            border-radius: self.width / 2;
+            height: PlentyTheme.touch;
+            border-radius: min(self.width, self.height) / 2;
             background: root.given == e ? PlentyTheme.accent-tint : transparent;
             border-width: root.given == e ? 2px : 0px;
             border-color: PlentyTheme.text-accent;
@@ -508,8 +515,8 @@ export component ReactionStrip inherits Rectangle {
         }
         Rectangle {
             width: root.cell;
-            height: root.cell;
-            border-radius: self.width / 2;
+            height: PlentyTheme.touch;
+            border-radius: min(self.width, self.height) / 2;
             background: PlentyTheme.card;
             accessible-role: button;
             accessible-label: root.more-label;
@@ -692,7 +699,7 @@ export struct SuggestionChip { id: string, label: string }
 // (plenty_ui::suggest::find and chips). Each an outlined pill with its icon; a tap is chosen(id), and the app opens
 // its sheet ("Opens in Plenty Calendar. Nothing is saved until you tap Add."). Side by side when they fit, one under
 // another when they don't (a small phone, large text), never cut by the edge. On the bubble's side (`mine`).
-export component SuggestionChips inherits VerticalLayout {
+export component SuggestionChips inherits Rectangle {
     in property <[SuggestionChip]> chips;
     in property <bool> mine;
     callback chosen(string);
@@ -703,15 +710,16 @@ export component SuggestionChips inherits VerticalLayout {
         if (id == "copy") { return @image-url("../icons/copy.svg"); }
         return @image-url("../icons/note.svg");
     }
-    // the room they need on one line: each chip's words, icon and padding
-    property <length> needed: measure.preferred-width;
-    property <bool> fits: root.needed <= root.width;
-    // the measure takes no room (and no spacing: the chips' own layouts space themselves)
+    // both arrangements are there, the one that fits shown (as the Answers card's rows): side by side when the
+    // chips' words, icons and padding fit on one line, one under another when they don't
+    property <bool> fits: measure.preferred-width <= root.width;
+    min-height: root.fits ? side.min-height : stack.min-height;
+    preferred-height: root.fits ? side.preferred-height : stack.preferred-height;
+    // measured only, never drawn
     Rectangle {
         width: 0px;
         height: 0px;
         visible: false;
-        clip: true;
         accessible-role: none;
         measure := HorizontalLayout {
             spacing: 8px;
@@ -724,12 +732,20 @@ export component SuggestionChips inherits VerticalLayout {
             }
         }
     }
-    if root.fits: HorizontalLayout {
+    side := HorizontalLayout {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        visible: root.fits;
         alignment: root.mine ? LayoutAlignment.end : LayoutAlignment.start;
         spacing: 8px;
         for c in root.chips: SuggestionPill { label: c.label; icon: root.icon(c.id); clicked => { root.chosen(c.id); } }
     }
-    if !root.fits: VerticalLayout {
+    stack := VerticalLayout {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        visible: !root.fits;
         for c in root.chips: HorizontalLayout {
             alignment: root.mine ? LayoutAlignment.end : LayoutAlignment.start;
             SuggestionPill { label: c.label; icon: root.icon(c.id); clicked => { root.chosen(c.id); } }
