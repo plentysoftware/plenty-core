@@ -237,6 +237,45 @@ pub fn name(glyph: &str) -> String {
         .map_or_else(|| glyph.to_string(), |e| e.name.to_string())
 }
 
+/// What the any-emoji sheet shows under its search box: with words typed, what they find ("3 found", or "Nothing
+/// found"); otherwise `group` 0 is "Used lately" (the six quick ones until something's been used) and 1 to 7 the
+/// groups in [`Group::ALL`]'s order. Gives the heading and the emoji (glyph, name).
+///
+/// ```
+/// use plenty_ui::emoji::{for_sheet, Recent};
+/// let (title, shown) = for_sheet(0, "", &Recent::default());
+/// assert_eq!((title.as_str(), shown.len()), ("Used lately", 6));
+/// assert_eq!(for_sheet(1, "", &Recent::default()).0, "Smileys");
+/// assert_eq!(for_sheet(0, "zzzqqq", &Recent::default()).0, "Nothing found");
+/// ```
+pub fn for_sheet(group: usize, typed: &str, recent: &Recent) -> (String, Vec<(String, String)>) {
+    let pair = |e: &Emoji| (e.glyph.to_string(), e.name.to_string());
+    if !typed.trim().is_empty() {
+        let found: Vec<(String, String)> = search(typed).iter().map(pair).collect();
+        let title = match found.len() {
+            0 => "Nothing found".to_string(),
+            n => format!("{n} found"),
+        };
+        return (title, found);
+    }
+    match group.checked_sub(1).and_then(|g| Group::ALL.get(g)) {
+        Some(g) => (
+            g.title().to_string(),
+            in_group(*g).iter().map(pair).collect(),
+        ),
+        None => {
+            let used = recent.glyphs();
+            let glyphs: Vec<&str> = if used.is_empty() {
+                QUICK.to_vec()
+            } else {
+                used
+            };
+            let shown = glyphs.iter().map(|g| (g.to_string(), name(g))).collect();
+            ("Used lately".to_string(), shown)
+        }
+    }
+}
+
 /// "Used lately": the emoji chosen, most recent first, at most [`RECENT_MOST`].
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Recent {

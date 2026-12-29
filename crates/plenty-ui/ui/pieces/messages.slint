@@ -1,0 +1,741 @@
+// The Messages bundle's pieces (Plenty Core 0.35.1; Plenty Talk's design handover 2.1.0): the media grid (T2, §4.18),
+// the link preview and its Tap to load card (T3, §4.6 and §4.7), the swipe row (T5, §4.3), the voice message (T11,
+// §4.7), text size by pinch (T27, §4.15), the reaction strip, the reactions under a bubble and the any-emoji sheet
+// (T30, §4.6), the suggestion chips (X11, §4.11) and a person's glow (N1, §6.15). Part of the Plenty look
+// (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
+import { PlentyTheme } from "theme.slint";
+import { IconButton, IconTile } from "basics.slint";
+import { SearchBar } from "bars.slint";
+import { Waveform } from "media.slint";
+import { Sheet } from "look.slint";
+
+// One photo or video in a MediaGrid: its picture (none yet: a photo icon on the tile), a video's length ("0:42"; ""
+// for a photo), what a screen reader says ("Photo from Jordan, Monday 21 December") and whether it's chosen.
+export struct MediaItem { picture: image, has-picture: bool, length: string, spoken: string, chosen: bool }
+
+// Photos and videos in a rounded grid (T2; handover §4.18): one month's, under its heading ("December"; "" for none),
+// three across on a phone, four on a wider screen, five on a tablet. A tap is tapped(i); a hold is held(i), which
+// starts choosing; while `choosing` every tile shows its tick circle and a tap chooses. A video shows its length.
+export component MediaGrid inherits VerticalLayout {
+    in property <string> title;
+    in property <[MediaItem]> items;
+    in property <bool> choosing;
+    callback tapped(int);
+    callback held(int);
+    property <int> across: root.width >= 600px ? 5 : root.width >= 420px ? 4 : 3;
+    property <length> gap: 4px;
+    property <length> side: max(0px, (root.width - (root.across - 1) * root.gap) / root.across);
+    property <int> rows: ceil(root.items.length / root.across);
+    spacing: PlentyTheme.gap-small;
+    if root.title != "": Text {
+        text: root.title;
+        color: PlentyTheme.quiet;
+        font-size: 0.929rem;
+        font-weight: 600;
+        wrap: word-wrap;
+        accessible-role: AccessibleRole.text;
+    }
+    Rectangle {
+        height: root.rows * root.side + max(0, root.rows - 1) * root.gap;
+        for it[i] in root.items: tile := Rectangle {
+            // a hold is held(i), and the tap that ends it doesn't also tap
+            property <bool> was-held;
+            x: mod(i, root.across) * (root.side + root.gap);
+            y: floor(i / root.across) * (root.side + root.gap);
+            width: root.side;
+            height: root.side;
+            border-radius: 12px * min(1.2, PlentyTheme.corner);
+            clip: true;
+            background: PlentyTheme.card;
+            accessible-role: button;
+            accessible-label: it.spoken;
+            accessible-checkable: root.choosing;
+            accessible-checked: it.chosen;
+            accessible-action-default => { root.tapped(i); }
+            if it.has-picture: Image {
+                width: parent.width;
+                height: parent.height;
+                source: it.picture;
+                image-fit: cover;
+                accessible-role: none;
+            }
+            if !it.has-picture: Image {
+                width: 32px;
+                height: 32px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                source: @image-url("../icons/photos.svg");
+                colorize: PlentyTheme.quiet;
+                accessible-role: none;
+            }
+            // a video's length on a dark band at the foot, so it reads on any picture
+            if it.length != "": Rectangle {
+                x: parent.width - self.width - 6px;
+                y: parent.height - self.height - 6px;
+                width: lenw.preferred-width + 12px;
+                height: lenw.preferred-height + 4px;
+                border-radius: self.height / 2;
+                background: #000000B3;
+                accessible-role: none;
+                lenw := Text { text: it.length; color: #FFFFFF; font-size: 0.821rem; font-weight: 600; accessible-role: none; }
+            }
+            if it.chosen: Rectangle {
+                width: parent.width;
+                height: parent.height;
+                background: PlentyTheme.accent.with-alpha(0.28);
+                border-width: 3px;
+                border-color: PlentyTheme.accent;
+                border-radius: parent.border-radius;
+                accessible-role: none;
+            }
+            if root.choosing: Rectangle {
+                x: 6px;
+                y: 6px;
+                width: 26px;
+                height: 26px;
+                border-radius: 13px;
+                background: it.chosen ? PlentyTheme.accent : #00000066;
+                border-width: it.chosen ? 0px : 2px;
+                border-color: #FFFFFF;
+                accessible-role: none;
+                if it.chosen: Image {
+                    width: 18px;
+                    height: 18px;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    source: @image-url("../icons/check.svg");
+                    colorize: PlentyTheme.on-accent;
+                    accessible-role: none;
+                }
+            }
+            ta := TouchArea {
+                clicked => {
+                    if (!tile.was-held) { root.tapped(i); }
+                    tile.was-held = false;
+                }
+            }
+            Timer {
+                interval: 550ms;
+                running: ta.pressed && !root.choosing && !tile.was-held;
+                triggered => { tile.was-held = true; root.held(i); }
+            }
+        }
+    }
+}
+
+// A link's preview inside a bubble (T3; handover §4.6): the site ("cafeplenty.example"), the page's title and one
+// line, with the page's picture above when it has one. Spoken as one button; a tap opens the link (the app asks
+// first for a stranger's link). Only drawn once the preview was loaded: for one that wasn't, LoadPreviewCard.
+export component PreviewCard inherits Rectangle {
+    in property <string> site;
+    in property <string> title;
+    in property <string> line;
+    in property <image> picture;
+    in property <bool> has-picture;
+    callback tapped();
+    background: PlentyTheme.card;
+    border-radius: 16px * min(1.2, PlentyTheme.corner);
+    clip: true;
+    accessible-role: button;
+    accessible-label: root.title + ", " + root.site + (root.line != "" ? ". " + root.line : "");
+    accessible-action-default => { root.tapped(); }
+    VerticalLayout {
+        if root.has-picture: Image {
+            height: 140px;
+            source: root.picture;
+            image-fit: cover;
+            accessible-role: none;
+        }
+        VerticalLayout {
+            padding: 12px;
+            spacing: 2px;
+            Text { text: root.site; color: PlentyTheme.quiet; font-size: 0.857rem; overflow: elide; accessible-role: none; }
+            Text { text: root.title; color: PlentyTheme.text; font-size: 1.0rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
+            if root.line != "": Text { text: root.line; color: PlentyTheme.text; opacity: 0.85; font-size: 0.929rem; wrap: word-wrap; accessible-role: none; }
+        }
+    }
+    TouchArea { clicked => { root.tapped(); } }
+}
+
+// A link whose preview wasn't loaded (T3; handover §4.7, Link previews "Don't load automatically" by default): the
+// link tile, "Tap to load preview", why it's off ("Off for unknown senders: loading it tells that website you opened
+// this text.") and the blue ⓘ, which opens "Why previews are off here" (why()). A tap loads it once (load()).
+// Nothing is fetched until it's tapped.
+export component LoadPreviewCard inherits Rectangle {
+    in property <string> label: "Tap to load preview";
+    in property <string> line;
+    in property <string> why-label: "Why previews are off here";
+    callback load();
+    callback why();
+    background: PlentyTheme.card;
+    border-radius: 16px * min(1.2, PlentyTheme.corner);
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            IconTile { icon: @image-url("../icons/link.svg"); }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            accessible-role: button;
+            accessible-label: root.label + (root.line != "" ? ". " + root.line : "");
+            accessible-action-default => { root.load(); }
+            words := VerticalLayout {
+                alignment: center;
+                padding-top: 4px;
+                padding-bottom: 4px;
+                spacing: 2px;
+                Text { text: root.label; color: PlentyTheme.text-accent; font-size: 1.0rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
+                if root.line != "": Text { text: root.line; color: PlentyTheme.quiet; font-size: 0.857rem; wrap: word-wrap; accessible-role: none; }
+            }
+            TouchArea { clicked => { root.load(); } }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton { icon: @image-url("../icons/info.svg"); label: root.why-label; tint: PlentyTheme.info; clicked => { root.why(); } }
+        }
+    }
+}
+
+// A row with swipe actions (T5; handover §4.3): its children slide sideways over what the swipe does. Swiped right
+// past halfway: right-done() (Archive, by default; "" for nothing), over the accent's soft band with its icon and
+// words. Swiped left: it only reveals the button at the right (Delete, by default; "" for nothing), red words, never
+// filled red; a tap on it is left-tapped() (the app asks first), a swipe back or a tap on the row closes it. A swipe
+// never deletes on its own, every swipe is also in the hold bar and ⋮, and Accessibility's No swiping turns swiping
+// off (PlentyTheme.no-swiping). `row-background` is drawn under the children (the card's, so the bands stay hidden).
+export component SwipeRow inherits Rectangle {
+    in property <string> right-label;
+    in property <image> right-icon;
+    in property <string> left-label;
+    in property <image> left-icon;
+    in property <bool> left-danger: true;
+    in property <bool> enabled: true;
+    in property <color> row-background: PlentyTheme.card;
+    in-out property <bool> revealed;
+    callback right-done();
+    callback left-tapped();
+    property <length> button-width: max(96px, measure.preferred-width + 32px);
+    property <length> drag: swipe.swiping ? swipe.current-position.x - swipe.pressed-position.x : 0px;
+    property <length> shift: clamp((root.revealed ? -root.button-width : 0px) + root.drag, root.left-label != "" ? -root.button-width - 24px : 0px, root.right-label != "" ? root.width : 0px);
+    property <bool> past-half: root.shift > root.width / 2;
+    clip: true;
+    min-height: lay.min-height;
+    preferred-height: lay.preferred-height;
+    // the revealed button's words, measured (the button itself is only there while it shows)
+    measure := Text { x: 0px; y: 0px; visible: false; text: root.left-label; font-size: 0.929rem; font-weight: 700; accessible-role: none; }
+    swipe := SwipeGestureHandler {
+        width: root.width;
+        height: root.height;
+        enabled: root.enabled && !PlentyTheme.no-swiping;
+        handle-swipe-left: root.left-label != "" && !root.revealed;
+        handle-swipe-right: root.right-label != "" || root.revealed;
+        swiped => {
+            let d = self.current-position.x - self.pressed-position.x;
+            if (root.revealed) {
+                if (d > 24px) { root.revealed = false; }
+            } else if (d > root.width / 2 && root.right-label != "") {
+                root.right-done();
+            } else if (d < -root.button-width / 2 && root.left-label != "") {
+                root.revealed = true;
+            }
+        }
+        // the right swipe's band, under the row
+        if root.shift > 0px: Rectangle {
+            width: root.width;
+            height: root.height;
+            background: root.past-half ? PlentyTheme.accent : PlentyTheme.accent-tint;
+            accessible-role: none;
+            HorizontalLayout {
+                padding-left: 20px;
+                spacing: 8px;
+                alignment: start;
+                Image { source: root.right-icon; colorize: root.past-half ? PlentyTheme.on-accent : PlentyTheme.text-accent; width: 24px; height: 24px; y: (parent.height - self.height) / 2; accessible-role: none; }
+                Text { text: root.right-label; color: root.past-half ? PlentyTheme.on-accent : PlentyTheme.text-accent; font-size: 1.0rem; font-weight: 700; vertical-alignment: center; accessible-role: none; }
+            }
+        }
+        // the revealed button, at the right under the row
+        if root.shift < 0px: Rectangle {
+            x: root.width - root.button-width;
+            width: root.button-width;
+            height: root.height;
+            background: PlentyTheme.raised;
+            accessible-role: button;
+            accessible-label: root.left-label;
+            accessible-action-default => { root.left-tapped(); }
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                HorizontalLayout {
+                    alignment: center;
+                    Image { source: root.left-icon; colorize: root.left-danger ? PlentyTheme.danger : PlentyTheme.text; width: 24px; height: 24px; accessible-role: none; }
+                }
+                Text { text: root.left-label; color: root.left-danger ? PlentyTheme.danger : PlentyTheme.text; font-size: 0.929rem; font-weight: 700; horizontal-alignment: center; accessible-role: none; }
+            }
+            TouchArea { clicked => { root.left-tapped(); } }
+        }
+        content := Rectangle {
+            x: root.shift;
+            width: root.width;
+            height: root.height;
+            background: root.row-background;
+            animate x { duration: swipe.swiping || PlentyTheme.reduce-motion ? 0ms : 160ms; }
+            lay := VerticalLayout {
+                @children
+            }
+        }
+        // while it's open, a tap on the row closes it (and doesn't open the row)
+        if root.revealed: TouchArea {
+            x: 0px;
+            width: root.width - root.button-width;
+            height: root.height;
+            clicked => { root.revealed = false; }
+        }
+    }
+}
+
+// A voice message you received (T11; handover §4.7), drawn inside their bubble: play or pause on the accent, the
+// waveform (tap or drag to move, spoken as a slider), "0:18 / 0:42", and under a fainter line the words made on this
+// phone with their label ("Words, made on this phone"). Before the speech model is downloaded, `can-turn` shows the
+// button "Tap to turn into words" (turn()) in their place. Voice messages you send aren't turned into words.
+export component VoiceMessage inherits VerticalLayout {
+    in property <[float]> bars;
+    in property <float> position;
+    in property <bool> playing;
+    in property <string> time-words;
+    in property <string> spoken;
+    in property <string> words;
+    in property <string> words-label: "Words, made on this phone";
+    in property <bool> can-turn;
+    in property <string> turn-label: "Tap to turn into words";
+    in property <string> play-label: "Play";
+    in property <string> pause-label: "Pause";
+    in property <color> words-colour: PlentyTheme.text;
+    callback play();
+    callback pause();
+    callback seek(float);
+    callback nudge(int);
+    callback turn();
+    spacing: 6px;
+    HorizontalLayout {
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: PlentyTheme.touch;
+                height: PlentyTheme.touch;
+                border-radius: self.width / 2;
+                background: PlentyTheme.accent;
+                accessible-role: button;
+                accessible-label: root.playing ? root.pause-label : root.play-label;
+                accessible-action-default => { if (root.playing) { root.pause(); } else { root.play(); } }
+                Image {
+                    source: root.playing ? @image-url("../icons/pause.svg") : @image-url("../icons/play.svg");
+                    colorize: PlentyTheme.on-accent;
+                    width: 24px;
+                    height: 24px;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    accessible-role: none;
+                }
+                TouchArea { clicked => { if (root.playing) { root.pause(); } else { root.play(); } } }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Waveform {
+                min-height: 36px;
+                height: 36px;
+                bars: root.bars;
+                position: root.position;
+                label: root.spoken;
+                value-text: root.time-words;
+                seek(f) => { root.seek(f); }
+                nudge(n) => { root.nudge(n); }
+            }
+            Text { text: root.time-words; color: root.words-colour; opacity: 0.8; font-size: 0.857rem; accessible-role: none; }
+        }
+    }
+    if root.words != "" || root.can-turn: Rectangle { height: 1px; background: root.words-colour.with-alpha(0.18); accessible-role: none; }
+    if root.words != "": VerticalLayout {
+        spacing: 2px;
+        HorizontalLayout {
+            spacing: 4px;
+            Image { source: @image-url("../icons/type.svg"); colorize: root.words-colour; opacity: 0.8; width: 16px; height: 16px; y: (parent.height - self.height) / 2; accessible-role: none; }
+            Text { text: root.words-label; color: root.words-colour; opacity: 0.8; font-size: 0.821rem; wrap: word-wrap; horizontal-stretch: 1; accessible-role: none; }
+        }
+        Text { text: root.words; color: root.words-colour; font-size: 1.0rem; wrap: word-wrap; accessible-role: AccessibleRole.text; accessible-label: root.words-label + ": " + root.words; }
+    }
+    if root.words == "" && root.can-turn: Rectangle {
+        min-height: PlentyTheme.touch;
+        accessible-role: button;
+        accessible-label: root.turn-label;
+        accessible-action-default => { root.turn(); }
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            Image { source: @image-url("../icons/type.svg"); colorize: root.words-colour; width: 18px; height: 18px; y: (parent.height - self.height) / 2; accessible-role: none; }
+            Text { text: root.turn-label; color: root.words-colour; font-size: 0.929rem; font-weight: 700; vertical-alignment: center; wrap: word-wrap; accessible-role: none; }
+        }
+        TouchArea { clicked => { root.turn(); } }
+    }
+}
+
+// Text size by pinch (T27; handover §4.15, on by default): two fingers over the children (a conversation) resize its
+// words. While pinching, the pill "Text size 115%" shows over the middle (`percent-words`), snapping to the app's
+// Text sizes (plenty_ui::pinch::SIZES) as the fingers move; letting go calls chosen(size) with that size, which the
+// app keeps as its Text size (plenty_ui::pinch::font_size_for), so it's also in Make it yours. `size` is the Text size now (PlentyTheme.text-size). One finger still scrolls.
+export component PinchTextSize inherits Rectangle {
+    in property <bool> enabled: true;
+    in property <float> size: PlentyTheme.text-size;
+    // the pill's words ("Text size 115%"; an app gives its own words, plenty_ui::pinch::percent)
+    in property <string> percent-words: "Text size " + round(root.shown * 100) + "%";
+    out property <bool> pinching;
+    out property <float> shown: root.size;
+    callback changed(float);
+    callback chosen(float);
+    property <float> start: 1;
+    property <float> base-scale: 1;
+    property <bool> fresh;
+    pure function snap(f: float) -> float {
+        if (f < 0.925) { return 0.85; }
+        if (f < 1.075) { return 1.0; }
+        if (f < 1.225) { return 1.15; }
+        return 1.3;
+    }
+    pinch := ScaleRotateGestureHandler {
+        width: root.width;
+        height: root.height;
+        enabled: root.enabled;
+        started => {
+            root.start = root.size;
+            root.fresh = true;
+            root.pinching = true;
+            root.shown = root.size;
+        }
+        updated => {
+            // the first update only sets where the fingers start (their scale isn't 1 on every phone)
+            if (root.fresh) {
+                root.fresh = false;
+                root.base-scale = max(0.01, self.scale);
+            } else {
+                let next = root.snap(root.start * self.scale / root.base-scale);
+                if (next != root.shown) {
+                    root.shown = next;
+                    root.changed(next);
+                }
+            }
+        }
+        ended => {
+            root.pinching = false;
+            if (root.shown != root.start) { root.chosen(root.shown); }
+        }
+        cancelled => {
+            root.pinching = false;
+            root.shown = root.start;
+            root.changed(root.start);
+        }
+        @children
+    }
+    if root.pinching && root.percent-words != "": Rectangle {
+        x: (root.width - self.width) / 2;
+        y: min(root.height * 0.4, max(0px, root.height - self.height - 16px));
+        width: pw.preferred-width + 36px;
+        height: max(44px, pw.preferred-height + 16px);
+        border-radius: self.height / 2;
+        background: PlentyTheme.raised;
+        drop-shadow-blur: 16px;
+        drop-shadow-color: PlentyTheme.shadow;
+        accessible-role: AccessibleRole.text;
+        accessible-label: root.percent-words;
+        accessible-live-region: polite;
+        HorizontalLayout {
+            padding-left: 18px;
+            padding-right: 18px;
+            pw := Text { text: root.percent-words; color: PlentyTheme.text; font-size: 1.0rem; font-weight: 700; vertical-alignment: center; accessible-role: none; }
+        }
+    }
+}
+
+// The reaction strip (T30; handover §4.6, Reactions on by default): shown over a held bubble, the six quick reactions
+// (👍 ❤️ 😂 😮 😢 🙏, plenty_ui::emoji::QUICK, each spoken by its name, plenty_ui::emoji::name) and + for any emoji
+// (more()). The one already given is ringed; a tap on it takes it back (the app decides). `most` is the room it's
+// given (the page's width less its margins); the strip shrinks its cells to fit a small phone.
+export component ReactionStrip inherits Rectangle {
+    in property <[string]> emoji: ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+    in property <[string]> spoken;
+    in property <string> given;
+    in property <string> more-label: "Any emoji";
+    in property <length> most: 360px;
+    callback picked(string);
+    callback more();
+    property <length> cell: max(36px, min(PlentyTheme.touch, (root.most - 12px) / (root.emoji.length + 1)));
+    width: (root.emoji.length + 1) * root.cell + 12px;
+    height: root.cell + 8px;
+    border-radius: self.height / 2;
+    background: PlentyTheme.raised;
+    drop-shadow-blur: 16px;
+    drop-shadow-offset-y: 4px;
+    drop-shadow-color: PlentyTheme.shadow;
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        padding-top: 4px;
+        padding-bottom: 4px;
+        for e[i] in root.emoji: Rectangle {
+            width: root.cell;
+            height: root.cell;
+            border-radius: self.width / 2;
+            background: root.given == e ? PlentyTheme.accent-tint : transparent;
+            border-width: root.given == e ? 2px : 0px;
+            border-color: PlentyTheme.text-accent;
+            accessible-role: button;
+            accessible-label: i < root.spoken.length ? root.spoken[i] : e;
+            accessible-checkable: true;
+            accessible-checked: root.given == e;
+            accessible-action-default => { root.picked(e); }
+            Text { text: e; font-size: 1.4rem; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+            TouchArea { clicked => { root.picked(e); } }
+        }
+        Rectangle {
+            width: root.cell;
+            height: root.cell;
+            border-radius: self.width / 2;
+            background: PlentyTheme.card;
+            accessible-role: button;
+            accessible-label: root.more-label;
+            accessible-action-default => { root.more(); }
+            Image { source: @image-url("../icons/plus.svg"); colorize: PlentyTheme.text; width: 22px; height: 22px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+            TouchArea { clicked => { root.more(); } }
+        }
+    }
+}
+
+// One reaction under a bubble: the emoji, how many gave it (shown from 2: "😂 2"), whether you did, and what a
+// screen reader says ("Tears of joy from Sam and you").
+export struct ReactionCount { glyph: string, count: int, mine: bool, spoken: string }
+
+// The reactions under a bubble (handover §4.6 and §4.10): small pills, yours ringed in the accent; a tap on one gives
+// tapped(glyph) (the app adds or takes back yours). On the bubble's side (`mine`: at the right).
+export component Reactions inherits HorizontalLayout {
+    in property <[ReactionCount]> items;
+    in property <bool> mine;
+    callback tapped(string);
+    alignment: root.mine ? LayoutAlignment.end : LayoutAlignment.start;
+    spacing: 4px;
+    for r in root.items: Rectangle {
+        width: max(PlentyTheme.touch, pl.preferred-width + 4px);
+        height: max(PlentyTheme.touch, pill.height + 4px);
+        accessible-role: button;
+        accessible-label: r.spoken;
+        accessible-checkable: true;
+        accessible-checked: r.mine;
+        accessible-action-default => { root.tapped(r.glyph); }
+        pill := Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: pl.preferred-width;
+            height: max(30px, pl.preferred-height + 4px);
+            border-radius: 15px;
+            background: r.mine ? PlentyTheme.accent-tint : PlentyTheme.card;
+            border-width: r.mine ? 1.5px : 1px;
+            border-color: r.mine ? PlentyTheme.text-accent : PlentyTheme.line;
+            accessible-role: none;
+            pl := HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 4px;
+                Text { text: r.glyph; font-size: 1.0rem; vertical-alignment: center; accessible-role: none; }
+                if r.count >= 2: Text { text: r.count; color: PlentyTheme.text; font-size: 0.857rem; font-weight: 600; vertical-alignment: center; accessible-role: none; }
+            }
+        }
+        TouchArea { clicked => { root.tapped(r.glyph); } }
+    }
+}
+
+// One emoji on the any-emoji sheet: what's drawn and its name (spoken).
+export struct EmojiItem { glyph: string, name: string }
+
+// A group's button on the any-emoji sheet: its emoji and its name (spoken).
+export struct EmojiGroup { glyph: string, name: string }
+
+// The any-emoji sheet (T30; handover §4.6): "Choose any emoji", the search box "Search emoji", the groups' buttons
+// (Used lately first, then smileys, people, animals, food, sport, travel, symbols), the chosen group's heading and its
+// emoji. The app fills `title-shown` and `items` (plenty_ui::emoji::for_sheet) from `group` and `search`; one tap
+// sends the reaction (picked(glyph)); ✕, a tap outside or a pull down closes it (closed()). Lay it over the window.
+export component EmojiSheet inherits Rectangle {
+    in property <string> title: "Choose any emoji";
+    in property <string> hint: "Search emoji";
+    in property <string> close-label: "Close";
+    in property <string> recent-label: "Used lately";
+    in property <[EmojiGroup]> groups;
+    in property <string> title-shown;
+    in property <[EmojiItem]> items;
+    in-out property <int> group;
+    in-out property <string> search;
+    callback group-chosen(int);
+    callback searched(string);
+    callback picked(string);
+    callback closed();
+    Sheet {
+        width: root.width;
+        height: root.height;
+        title: root.title;
+        close-label: root.close-label;
+        closed => { root.closed(); }
+        SearchBar {
+            hint: root.hint;
+            text <=> root.search;
+            edited(t) => { root.searched(t); }
+            cleared => { root.search = ""; root.searched(""); }
+        }
+        if root.search == "": groups-row := Rectangle {
+            property <int> count: root.groups.length + 1;
+            property <length> cell: min(PlentyTheme.touch, self.width / max(1, self.count));
+            height: PlentyTheme.touch;
+            Rectangle {
+                x: 0px;
+                width: parent.cell;
+                height: PlentyTheme.touch;
+                border-radius: self.height / 2;
+                background: root.group == 0 ? PlentyTheme.accent-tint : transparent;
+                accessible-role: AccessibleRole.tab;
+                accessible-label: root.recent-label;
+                accessible-checkable: true;
+                accessible-checked: root.group == 0;
+                accessible-action-default => { root.group = 0; root.group-chosen(0); }
+                Image { source: @image-url("../icons/clock.svg"); colorize: root.group == 0 ? PlentyTheme.text-accent : PlentyTheme.quiet; width: 22px; height: 22px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+                TouchArea { clicked => { root.group = 0; root.group-chosen(0); } }
+            }
+            for g[i] in root.groups: Rectangle {
+                x: (i + 1) * parent.cell;
+                width: parent.cell;
+                height: PlentyTheme.touch;
+                border-radius: self.height / 2;
+                background: root.group == i + 1 ? PlentyTheme.accent-tint : transparent;
+                accessible-role: AccessibleRole.tab;
+                accessible-label: g.name;
+                accessible-checkable: true;
+                accessible-checked: root.group == i + 1;
+                accessible-action-default => { root.group = i + 1; root.group-chosen(i + 1); }
+                Text { text: g.glyph; font-size: 1.3rem; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+                TouchArea { clicked => { root.group = i + 1; root.group-chosen(i + 1); } }
+            }
+        }
+        Text { text: root.title-shown; color: PlentyTheme.quiet; font-size: 0.929rem; font-weight: 600; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+        grid := Rectangle {
+            property <length> cell: PlentyTheme.touch;
+            property <int> across: max(1, floor(self.width / self.cell));
+            property <length> gap: max(0px, (self.width - self.across * self.cell) / max(1, self.across - 1));
+            height: ceil(root.items.length / self.across) * self.cell;
+            for e[i] in root.items: Rectangle {
+                x: mod(i, grid.across) * (grid.cell + grid.gap);
+                y: floor(i / grid.across) * grid.cell;
+                width: grid.cell;
+                height: grid.cell;
+                border-radius: self.width / 2;
+                background: et.pressed ? PlentyTheme.accent-tint : transparent;
+                accessible-role: button;
+                accessible-label: e.name;
+                accessible-action-default => { root.picked(e.glyph); }
+                Text { text: e.glyph; font-size: 1.4rem; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+                et := TouchArea { clicked => { root.picked(e.glyph); } }
+            }
+        }
+    }
+}
+
+// One suggestion: an outlined pill with its icon and words (SuggestionChips).
+component SuggestionPill inherits Rectangle {
+    in property <string> label;
+    in property <image> icon;
+    callback clicked();
+    min-height: PlentyTheme.touch;
+    horizontal-stretch: 0;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        padding-top: (PlentyTheme.touch - 36px) / 2;
+        padding-bottom: (PlentyTheme.touch - 36px) / 2;
+        Rectangle {
+            border-radius: 18px;
+            background: sta.pressed ? PlentyTheme.accent-tint : PlentyTheme.card;
+            border-width: 1px;
+            border-color: PlentyTheme.text-accent.with-alpha(0.6);
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 14px;
+                spacing: 6px;
+                Image { source: root.icon; colorize: PlentyTheme.text-accent; width: 20px; height: 20px; y: (parent.height - self.height) / 2; accessible-role: none; }
+                Text { text: root.label; color: PlentyTheme.text-accent; font-size: 0.929rem; font-weight: 600; vertical-alignment: center; accessible-role: none; }
+            }
+        }
+    }
+    sta := TouchArea { clicked => { root.clicked(); } }
+}
+
+// A suggestion under a bubble: what the app gets back (plenty_ui::suggest::Chip.id: calendar, maps, todo, copy or
+// notes) and its words.
+export struct SuggestionChip { id: string, label: string }
+
+// The suggestion chips under a bubble (X11; handover §4.11, on by default): found on the phone, never sent anywhere
+// (plenty_ui::suggest::find and chips). Each an outlined pill with its icon; a tap is chosen(id), and the app opens
+// its sheet ("Opens in Plenty Calendar. Nothing is saved until you tap Add."). Side by side when they fit, one under
+// another when they don't (a small phone, large text), never cut by the edge. On the bubble's side (`mine`).
+export component SuggestionChips inherits VerticalLayout {
+    in property <[SuggestionChip]> chips;
+    in property <bool> mine;
+    callback chosen(string);
+    pure function icon(id: string) -> image {
+        if (id == "calendar") { return @image-url("../icons/calendar.svg"); }
+        if (id == "maps") { return @image-url("../icons/map.svg"); }
+        if (id == "todo") { return @image-url("../icons/checklist.svg"); }
+        if (id == "copy") { return @image-url("../icons/copy.svg"); }
+        return @image-url("../icons/note.svg");
+    }
+    // the room they need on one line: each chip's words, icon and padding
+    property <length> needed: measure.preferred-width;
+    property <bool> fits: root.needed <= root.width;
+    // the measure takes no room (and no spacing: the chips' own layouts space themselves)
+    Rectangle {
+        width: 0px;
+        height: 0px;
+        visible: false;
+        clip: true;
+        accessible-role: none;
+        measure := HorizontalLayout {
+            spacing: 8px;
+            for c in root.chips: HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 14px;
+                spacing: 6px;
+                Rectangle { width: 20px; }
+                Text { text: c.label; font-size: 0.929rem; font-weight: 600; }
+            }
+        }
+    }
+    if root.fits: HorizontalLayout {
+        alignment: root.mine ? LayoutAlignment.end : LayoutAlignment.start;
+        spacing: 8px;
+        for c in root.chips: SuggestionPill { label: c.label; icon: root.icon(c.id); clicked => { root.chosen(c.id); } }
+    }
+    if !root.fits: VerticalLayout {
+        for c in root.chips: HorizontalLayout {
+            alignment: root.mine ? LayoutAlignment.end : LayoutAlignment.start;
+            SuggestionPill { label: c.label; icon: root.icon(c.id); clicked => { root.chosen(c.id); } }
+        }
+    }
+}
+
+// A person's glow (N1; handover §6.15, a look for one person, off by default): a soft glow of their colour behind
+// their conversation or call, from the top; nothing while `on` is false. Lay it behind the page's content.
+export component PersonGlow inherits Rectangle {
+    in property <bool> on;
+    in property <color> colour;
+    background: root.on ? @radial-gradient(circle, root.colour.with-alpha(0.30) 0%, root.colour.with-alpha(0.10) 45%, transparent 75%) : transparent;
+    accessible-role: none;
+}

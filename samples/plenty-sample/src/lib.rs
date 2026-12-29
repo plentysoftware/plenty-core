@@ -16,6 +16,7 @@ mod core0350_lock;
 mod core0350_pages;
 mod core0350_shell;
 mod core0350_sync;
+mod core0351;
 mod moving;
 mod notes_pieces;
 mod pairing;
@@ -158,6 +159,7 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
     wire_busy(w);
     core034::wire(w);
     core0347::wire_sample_lock(w);
+    core0351::wire(w);
     let weak = w.as_weak();
     w.on_mp_open(move |from| {
         if let Some(w) = weak.upgrade() {
@@ -528,6 +530,10 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                 Some(Row::Action {
                     id: "sample_0348", ..
                 }) => core0347::open_look(&w),
+                Some(Row::Action {
+                    id: core0351::ROW,
+                    ..
+                }) => core0351::open(&w),
                 Some(Row::Action {
                     id: "sample_people",
                     ..

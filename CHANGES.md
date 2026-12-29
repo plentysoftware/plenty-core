@@ -29,10 +29,43 @@ What Talk was waiting on (C-T1 to C-T9), then the pieces the Messages bundle nee
 - **Each window's own first frame** (C-T9): `first_frame::new_window` (called by `wire_first_frame`): on a warm
   start, work given to `after_first_frame` waits for the new window's first frame, with its own time limit.
 
+### The Messages bundle's pieces
+
+Drawn from the Talk design handover 2.1.0, exported from `plenty.slint` (`pieces/messages.slint`), each on the
+sample's new page (Settings › Core 0.35.1 pieces) with made-up data.
+
+- **The media grid** (T2; `MediaGrid`, `MediaItem`): a month's photos and videos in a rounded grid, three across on a
+  phone, four or five on wider screens; videos show their length; hold to choose several, with tick circles.
+- **Link previews** (T3; `PreviewCard`, `LoadPreviewCard`): a loaded preview (the site, the title, one line, a
+  picture), and, for one not loaded, "Tap to load preview" with why it's off and the blue ⓘ. Nothing is fetched
+  until it's tapped.
+- **The swipe row** (T5; `SwipeRow`): right past halfway does its action (Archive), left only reveals its button
+  (Delete, red words, never filled); a swipe back or a tap on the row closes it. No swiping (Accessibility) turns it
+  off; every swipe is also in the hold bar and ⋮.
+- **The voice message** (T11; `VoiceMessage`): play or pause, the waveform to tap or drag (spoken as a slider),
+  "0:18 / 0:42", and the words made on this phone under a fainter line, or "Tap to turn into words".
+- **Text size by pinch** (T27; `PinchTextSize`, `plenty_ui::pinch`): two fingers resize the words, the pill "Text
+  size 115%" shows while pinching, snapping to the app's Text sizes, and letting go keeps it as the app's Text size
+  (`pinch::font_size_for`). The first update only sets where the fingers start.
+- **Reactions** (T30; `ReactionStrip`, `Reactions`, `ReactionCount`, `EmojiSheet`, `plenty_ui::emoji`): the strip of
+  six quick reactions and +, the reactions under a bubble with their counts, and the any-emoji sheet (search, the
+  groups, "Used lately" first, about 440 emoji, each with its spoken name). `emoji::Recent` keeps Used lately as one
+  line; `emoji::for_sheet` gives what the sheet shows.
+- **Suggestion chips** (X11; `SuggestionChips`, `plenty_ui::suggest`): a day or time gives Add to Calendar, an
+  address Open in Maps, a thing to do Add to To Do, a one-time code Copy and Save to Notes, a long message Save to
+  Notes. Found on the phone, never sent anywhere; each found piece says where it is in the words. Side by side
+  when they fit, one under another when they don't.
+- **A look for one person** (N1, off; `plenty_ui::person_look`, `PersonGlow`, `Bubble` and `TimelineList`'s
+  `own-look`): their bubbles and yours in chosen colours, words on them dark or light by themselves (4.5:1), a soft
+  glow of their colour behind; kept per person as JSON. The top bar and the call buttons keep their own colours.
+- **A question from inside an answer** is on the sample's page too (C-T7).
+
 ### What each app must do
 
 - An app that builds `rows::Op` with every field written out adds `yield_allowed` (or ends with `..Op::default()`).
 - Talk: drop its own `crate::frame` for `first_frame` (C-T9), and its own "ask after the answer" for Leave (C-T7).
+- Talk: use the pieces above for T2, T3, T5, T11, T27, T30, X11 and N1 instead of drawing its own; give
+  `ReactionStrip` the names from `emoji::name`, and keep `emoji::Recent::to_line` in its settings.
 
 ## 0.35.0 (December 2026)
 

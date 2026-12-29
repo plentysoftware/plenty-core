@@ -140,13 +140,18 @@ export component Bubble inherits Rectangle {
     in property <string> tag;
     in property <bool> scheduled;
     in property <string> spoken;
+    // a look for one person (Plenty Core 0.35.1, N1, off): the bubble in `look-colour` with `look-words` on it
+    // (plenty_ui::person_look::Shown: theirs and theirs_words, or mine and mine_words)
+    in property <bool> own-look;
+    in property <color> look-colour;
+    in property <color> look-words;
     callback tapped();
     callback held();
     property <length> most: max(0px, root.width * 0.75);
     property <length> wide: min(root.most, max(words.preferred-width, tagw.preferred-width, timew.preferred-width) + 28px);
     property <bool> filled-mine: root.mine && !root.soft && !root.scheduled;
     property <bool> was-held;
-    property <color> words-colour: root.filled-mine ? PlentyTheme.on-accent : PlentyTheme.text;
+    property <color> words-colour: root.own-look && !root.scheduled ? root.look-words : root.filled-mine ? PlentyTheme.on-accent : PlentyTheme.text;
     height: card.height;
     accessible-role: AccessibleRole.text;
     accessible-label: root.spoken != "" ? root.spoken : (root.tag != "" ? root.tag + ". " : "") + root.text + (root.time != "" ? ". " + root.time : "");
@@ -155,7 +160,7 @@ export component Bubble inherits Rectangle {
         y: 0px;
         width: root.wide;
         height: lay.preferred-height;
-        background: root.scheduled ? transparent : root.mine ? (root.soft ? PlentyTheme.card.mix(PlentyTheme.accent, 0.7) : PlentyTheme.accent) : PlentyTheme.card.mix(root.ink, 0.78);
+        background: root.scheduled ? transparent : root.own-look ? root.look-colour : root.mine ? (root.soft ? PlentyTheme.card.mix(PlentyTheme.accent, 0.7) : PlentyTheme.accent) : PlentyTheme.card.mix(root.ink, 0.78);
         border-width: root.scheduled ? 1.5px : 0px;
         border-color: PlentyTheme.text-accent;
         border-top-left-radius: PlentyTheme.bubble-corner;
@@ -197,6 +202,13 @@ export struct TimelineItem { kind: int, text: string, time: string, ink: color, 
 // time into its own list). tapped(i) and held(i) on a bubble or a call.
 export component TimelineList inherits VerticalLayout {
     in property <[TimelineItem]> items;
+    // the person's own look (Plenty Core 0.35.1, N1, off): their bubbles and yours in its colours
+    // (plenty_ui::person_look::PersonLook::shown)
+    in property <bool> own-look;
+    in property <color> theirs-colour;
+    in property <color> theirs-words;
+    in property <color> mine-colour;
+    in property <color> mine-words;
     callback tapped(int);
     callback held(int);
     spacing: 6px;
@@ -211,6 +223,9 @@ export component TimelineList inherits VerticalLayout {
             tag: it.tag;
             scheduled: it.scheduled;
             spoken: it.spoken;
+            own-look: root.own-look && !it.soft;
+            look-colour: it.kind == 2 ? root.mine-colour : root.theirs-colour;
+            look-words: it.kind == 2 ? root.mine-words : root.theirs-words;
             tapped => { root.tapped(i); }
             held => { root.held(i); }
         }

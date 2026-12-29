@@ -342,8 +342,7 @@ fn tasks(text: &str) -> Vec<Found> {
 }
 
 fn codes(text: &str, ws: &[Word]) -> Vec<Found> {
-    let lower = text.to_lowercase();
-    if !CODE_WORDS.iter().any(|c| lower.contains(c)) {
+    if !ws.iter().any(|w| CODE_WORDS.contains(&w.bare.as_str())) {
         return Vec::new();
     }
     ws.iter()
@@ -359,8 +358,14 @@ pub fn find(text: &str) -> Vec<Found> {
     let mut out = Vec::new();
     let code = codes(text, &ws);
     if code.is_empty() {
-        out.extend(whens(text, &ws));
-        out.extend(places(text, &ws));
+        // a street number isn't a date ("4/21 Smith St")
+        let places = places(text, &ws);
+        out.extend(
+            whens(text, &ws)
+                .into_iter()
+                .filter(|w| !places.iter().any(|p| w.start < p.end && p.start < w.end)),
+        );
+        out.extend(places);
         out.extend(tasks(text));
     } else {
         // a code's message isn't a date or a place ("valid for 10 minutes")
