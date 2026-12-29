@@ -331,13 +331,13 @@ export component Dialog inherits Rectangle {
                 if root.main-label != "": Button { label: root.main-label; main: !root.main-danger; danger: root.main-danger; enabled: root.main-enabled; clicked => { root.main(); } }
             }
             if root.foot-tick-label != "": Rectangle {
-                min-height: PlentyTheme.touch;
+                min-height: max(PlentyTheme.touch, tick-words.min-height);
                 accessible-role: checkbox;
                 accessible-label: root.foot-tick-label;
                 accessible-checkable: true;
                 accessible-checked: root.foot-ticked;
                 accessible-action-default => { root.foot-tapped(); }
-                HorizontalLayout {
+                tick-words := HorizontalLayout {
                     spacing: 12px;
                     VerticalLayout {
                         alignment: center;
@@ -373,13 +373,13 @@ export component Choice inherits Rectangle {
     in property <string> label;
     in property <bool> chosen;
     callback clicked;
-    min-height: PlentyTheme.touch;
+    min-height: max(PlentyTheme.touch, choice-words.min-height);
     accessible-role: radio-button;
     accessible-label: label;
     accessible-checkable: true;
     accessible-checked: chosen;
     accessible-action-default => { clicked(); }
-    HorizontalLayout {
+    choice-words := HorizontalLayout {
         spacing: 12px;
         VerticalLayout {
             alignment: center;

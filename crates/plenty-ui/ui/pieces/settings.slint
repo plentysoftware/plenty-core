@@ -378,11 +378,14 @@ export component HelpScreen inherits Rectangle {
                         // reads it out when it opens and when it's reached (Talk's phone check: only the question was read)
                         for q[i] in root.items: VerticalLayout {
                             Rectangle {
-                                min-height: PlentyTheme.touch;
+                                // as tall as its words: a min-height of its own replaces its words' (Plenty Core
+                                // 0.35.0 round 13: at a large text size a question's second line was drawn over the
+                                // next question; the row stayed one line high)
+                                min-height: max(PlentyTheme.touch, question-words.min-height);
                                 accessible-role: button;
                                 accessible-label: q.question;
                                 accessible-action-default => { root.open = root.open == i ? -1 : i; }
-                                VerticalLayout {
+                                question-words := VerticalLayout {
                                     padding: 16px;
                                     padding-bottom: root.open == i ? 8px : 16px;
                                     Text { text: q.question; color: PlentyTheme.text; font-size: 1.143rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }

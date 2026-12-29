@@ -918,11 +918,11 @@ export component ListPicker inherits Rectangle {
                     for a in root.adds: Row { icon: a.icon; has-icon: true; label: a.label; opens: true; clicked => { root.add(a.id); } }
                 }
                 if root.link != "": Rectangle {
-                    min-height: PlentyTheme.touch;
+                    min-height: max(PlentyTheme.touch, link-words.preferred-height + 8px);
                     accessible-role: button;
                     accessible-label: root.link;
                     accessible-action-default => { root.link-tapped(); }
-                    Text { text: root.link; color: PlentyTheme.text-accent; font-size: 1.143rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; width: parent.width; accessible-role: none; }
+                    link-words := Text { text: root.link; color: PlentyTheme.text-accent; font-size: 1.143rem; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; width: parent.width; accessible-role: none; }
                     TouchArea { clicked => { root.link-tapped(); } }
                 }
                 if root.note != "": Text { text: root.note; color: PlentyTheme.quiet; font-size: 1.0rem; horizontal-alignment: center; wrap: word-wrap; }
@@ -947,8 +947,8 @@ export component ArrangeRow inherits Rectangle {
     callback down();
     callback toggled(bool);
     callback removed();
-    min-height: 64px;
-    HorizontalLayout {
+    min-height: max(64px, arrange-words.min-height);
+    arrange-words := HorizontalLayout {
         padding-left: 16px;
         padding-right: 8px;
         spacing: 4px;
