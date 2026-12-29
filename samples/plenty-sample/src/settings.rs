@@ -492,6 +492,15 @@ impl State {
                             page: crate::core0350_pages::PAGE.into(),
                             summary: None,
                         },
+                        // Plenty Core 0.35.1's Messages pieces: their own row
+                        Row::Action {
+                            title: "Core 0.35.1 pieces".into(),
+                            info: None,
+                            id: crate::core0351::ROW,
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
                         Row::Action {
                             title: "Music pieces".into(),
                             info: None,

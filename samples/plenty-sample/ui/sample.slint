@@ -5,6 +5,9 @@ import { ScrollView } from "std-widgets.slint";
 // Plenty Core 0.35.0's foundations: What's new, the set-up steps, the health card and the storage meter
 import { WhatsNewRow, WhatsNewScreen, SetupSteps, HealthCard, MeterPart, StorageMeter } from "@plenty/plenty.slint";
 export { WhatsNewRow, MeterPart }
+// Plenty Core 0.35.1's Messages pieces
+import { MediaItem, MediaGrid, PreviewCard, LoadPreviewCard, SwipeRow, VoiceMessage, PinchTextSize, ReactionStrip, ReactionCount, Reactions, EmojiItem, EmojiGroup, EmojiSheet, SuggestionChip, SuggestionChips, PersonGlow, Bubble, ClashLine, ClashSide, ClashCompare } from "@plenty/plenty.slint";
+export { MediaItem, EmojiItem, EmojiGroup, SuggestionChip, ClashLine, ClashSide }
 // Plenty Calendar's pieces (branch calendar-core), compiled here so a mistake in them shows in Check
 import { MonthGrid, TimeGrid, YearGrid, EventCard, ActionBar, CalDay, CalChip, CalHead, CalBlock, CalAllDay, CalMonth, CalEvent } from "@plenty/calendar.slint";
 // Plenty Talk's people and call pieces (branch talk-core), compiled here for the same reason
@@ -19,7 +22,7 @@ export component SampleWindow inherits PlentyWindow {
     page: "" + root.screen + "/" + root.settings-title;
     // Back: a dialog first, then the page (Settings goes back a page at a time)
     // Join Plenty Connect (Plenty Core 0.33.0) is over everything while it's open
-    depth: (PlentyJoin.open ? 1 : 0) + (root.menu-open ? 1 : 0) + (root.c4-menu != 0 ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 25 || root.screen == 26 || root.screen == 27 || root.screen == 28 || root.screen == 29 || root.screen == 30 || root.screen == 31 || root.screen == 32 || root.screen == 33 || root.screen == 34 || (root.screen >= 35 && root.screen <= 49) ? 1 : 0) + (root.screen == 34 ? 1 : 0) + (root.screen == 28 && root.cm-panel ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 3 && root.bin-selecting ? 1 : 0) + (root.screen == 46 && root.pc-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0) + (root.screen == 49 ? 1 : 0) + (root.screen == 48 && root.lk-sheet ? 1 : 0) + (root.screen >= 60 && root.screen <= 63 ? 1 : 0) + (root.screen >= 61 && root.screen <= 63 ? 1 : 0) + (root.screen == 62 ? 1 : 0);
+    depth: (PlentyJoin.open ? 1 : 0) + (root.menu-open ? 1 : 0) + (root.c4-menu != 0 ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 25 || root.screen == 26 || root.screen == 27 || root.screen == 28 || root.screen == 29 || root.screen == 30 || root.screen == 31 || root.screen == 32 || root.screen == 33 || root.screen == 34 || (root.screen >= 35 && root.screen <= 49) ? 1 : 0) + (root.screen == 34 ? 1 : 0) + (root.screen == 28 && root.cm-panel ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 3 && root.bin-selecting ? 1 : 0) + (root.screen == 46 && root.pc-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0) + (root.screen == 49 ? 1 : 0) + (root.screen == 48 && root.lk-sheet ? 1 : 0) + (root.screen >= 60 && root.screen <= 63 ? 1 : 0) + (root.screen >= 61 && root.screen <= 63 ? 1 : 0) + (root.screen == 62 ? 1 : 0) + (root.screen == 64 || root.screen == 65 ? 1 : 0) + (root.screen == 64 && root.m1-sheet ? 1 : 0) + (root.screen == 65 ? 1 : 0);
     go-back => {
         if (PlentyJoin.open) { PlentyJoin.tapped("back"); }
         else if (root.menu-open) { root.menu-open = false; }
@@ -52,6 +55,10 @@ export component SampleWindow inherits PlentyWindow {
         else if (root.screen == 62) { root.screen = 61; root.take-back-focus(); }
         else if (root.screen == 61 || root.screen == 63) { root.screen = 60; root.take-back-focus(); }
         else if (root.screen == 60) { root.screen = 1; root.take-back-focus(); }
+        // Core 0.35.1's pieces: the emoji sheet first, then the page
+        else if (root.screen == 65) { root.screen = 64; root.take-back-focus(); }
+        else if (root.screen == 64 && root.m1-sheet) { root.m1-sheet = false; }
+        else if (root.screen == 64) { root.screen = 1; root.take-back-focus(); }
         else if (root.screen == 48 && root.lk-sheet) { root.lk-sheet = false; }
         else if (root.screen == 48) { root.screen = 1; root.take-back-focus(); }
         else if (root.screen >= 36 && root.screen <= 47) { root.screen = 35; root.take-back-focus(); }
@@ -1205,6 +1212,209 @@ export component SampleWindow inherits PlentyWindow {
                         }
                     }
                 }
+            }
+        }
+    }
+    // Plenty Core 0.35.1's Messages pieces (Settings › Core 0.35.1 pieces), with made-up data: core0351.rs fills them
+    in-out property <string> m1-said;
+    in-out property <string> m1-text;
+    in-out property <[SuggestionChip]> m1-chips;
+    in-out property <[string]> m1-quick-spoken;
+    in-out property <[EmojiGroup]> m1-groups;
+    in-out property <string> m1-emoji-title;
+    in-out property <[EmojiItem]> m1-emoji-items;
+    in-out property <int> m1-emoji-group;
+    in-out property <string> m1-emoji-search;
+    in-out property <string> m1-given;
+    in-out property <bool> m1-sheet;
+    in-out property <[float]> m1-bars;
+    in-out property <float> m1-pos;
+    in-out property <bool> m1-playing;
+    in-out property <bool> m1-revealed;
+    in-out property <bool> m1-loaded;
+    in-out property <bool> m1-words;
+    in-out property <[MediaItem]> m1-media;
+    in-out property <bool> m1-choosing;
+    in-out property <bool> m1-look;
+    in-out property <color> m1-theirs;
+    in-out property <color> m1-theirs-words;
+    in-out property <color> m1-mine;
+    in-out property <color> m1-mine-words;
+    callback m1-emoji-changed();
+    callback m1-emoji-picked(string);
+    callback m1-media-tapped(int, bool);
+    callback m1-look-changed();
+    callback m1-ask(string);
+    // a sync clash side by side (Plenty Core 0.35.0's ClashCompare, shown in the sample from 0.35.1)
+    in-out property <string> m1-clash-title;
+    in-out property <string> m1-clash-explain;
+    in-out property <string> m1-clash-after;
+    in-out property <string> m1-clash-keep;
+    in-out property <ClashSide> m1-clash-mine;
+    in-out property <ClashSide> m1-clash-theirs;
+    in-out property <int> m1-clash-chosen;
+    callback m1-clash-picked(int);
+    callback m1-clash-open();
+    if root.screen == 64: m1page := Rectangle {
+        background: PlentyTheme.page;
+        property <int> secs: round(root.m1-pos * 42);
+        PersonGlow { width: parent.width; height: parent.height; on: root.m1-look; colour: root.m1-theirs; }
+        Timer {
+            interval: 250ms;
+            running: root.m1-playing;
+            triggered => {
+                root.m1-pos = min(1, root.m1-pos + 0.25 / 42);
+                if (root.m1-pos >= 1) { root.m1-playing = false; root.m1-pos = 0; }
+            }
+        }
+        VerticalLayout {
+            TopBar { title: "Core 0.35.1 pieces"; back: true; go-back => { root.screen = 1; root.take-back-focus(); } }
+            PinchTextSize {
+                vertical-stretch: 1;
+                chosen(size) => { PlentyTheme.text-size = size; root.m1-said = "Text size " + round(size * 100) + "%"; }
+                ScrollView {
+                    width: parent.width;
+                    height: parent.height;
+                    VerticalLayout {
+                        alignment: start;
+                        padding: 16px;
+                        spacing: 12px;
+                        Text { text: root.m1-said; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-live-region: polite; }
+                        Card {
+                            SwitchRow {
+                                label: "A look for Ava";
+                                line: "Her bubbles sky blue, yours orange, a soft glow behind. Off by default";
+                                on: root.m1-look;
+                                toggled(b) => { root.m1-look = b; root.m1-look-changed(); root.m1-said = b ? "Ava's look: on" : "Ava's look: off"; }
+                            }
+                        }
+                        TimelineList {
+                            items: [
+                                { kind: 0, text: "Today" },
+                                { kind: 1, text: "Are we still on for lunch?", time: "12:01 pm", ink: #4C8DF6 },
+                                { kind: 2, text: "Yes, see you at one", time: "12:03 pm" },
+                            ];
+                            own-look: root.m1-look;
+                            theirs-colour: root.m1-theirs;
+                            theirs-words: root.m1-theirs-words;
+                            mine-colour: root.m1-mine;
+                            mine-words: root.m1-mine-words;
+                            tapped(i) => { root.m1-said = "Tapped message " + (i + 1); }
+                            held(i) => { root.m1-said = "Held message " + (i + 1); }
+                        }
+                        Reactions {
+                            items: [
+                                { glyph: "👍", count: 1, mine: true, spoken: "Thumbs up from you" },
+                                { glyph: "😂", count: 2, mine: false, spoken: "Tears of joy from Sam and Jordan" },
+                            ];
+                            tapped(g) => { root.m1-said = "Tapped the reaction " + g; }
+                        }
+                        HorizontalLayout {
+                            alignment: center;
+                            ReactionStrip {
+                                spoken: root.m1-quick-spoken;
+                                given: root.m1-given;
+                                picked(e) => { root.m1-emoji-picked(e); }
+                                more() => { root.m1-emoji-group = 0; root.m1-emoji-search = ""; root.m1-emoji-changed(); root.m1-sheet = true; }
+                            }
+                        }
+                        Bubble { text: root.m1-text; time: "9:22 am"; tapped => { root.m1-said = "Tapped the text"; } }
+                        SuggestionChips { chips: root.m1-chips; chosen(id) => { root.m1-said = "Suggestion: " + id; } }
+                        PreviewCard {
+                            site: "cafeplenty.example";
+                            title: "Cafe Plenty · Bayside";
+                            line: "Breakfast and lunch on the water, open 7 am to 3 pm";
+                            tapped => { root.m1-said = "Opened cafeplenty.example"; }
+                        }
+                        if !root.m1-loaded: LoadPreviewCard {
+                            line: "Off for unknown senders: loading it tells that website you opened this text.";
+                            load => { root.m1-loaded = true; root.m1-said = "Preview loaded once"; }
+                            why => { root.m1-said = "Why previews are off here"; }
+                        }
+                        if root.m1-loaded: PreviewCard {
+                            site: "tides.example";
+                            title: "Bayside rock pools: tide times";
+                            line: "Low tide 10:42 am, high tide 4:58 pm";
+                            tapped => { root.m1-said = "Opened tides.example"; }
+                        }
+                        Rectangle {
+                            background: PlentyTheme.card.mix(#8FB8FF, 0.78);
+                            border-radius: PlentyTheme.bubble-corner;
+                            VerticalLayout {
+                                padding: 14px;
+                                VoiceMessage {
+                                    bars: root.m1-bars;
+                                    position: root.m1-pos;
+                                    playing: root.m1-playing;
+                                    time-words: "" + floor(m1page.secs / 60) + ":" + (mod(m1page.secs, 60) < 10 ? "0" : "") + mod(m1page.secs, 60) + " / 0:42";
+                                    spoken: "Voice message from Jordan, 42 seconds";
+                                    words: root.m1-words ? "Yep no worries, I'll bring the chairs and the big umbrella." : "";
+                                    can-turn: !root.m1-words;
+                                    play => { root.m1-playing = true; root.m1-said = "Playing"; }
+                                    pause => { root.m1-playing = false; root.m1-said = "Paused"; }
+                                    seek(f) => { root.m1-pos = f; }
+                                    nudge(n) => { root.m1-pos = max(0, min(1, root.m1-pos + n * 5 / 42)); }
+                                    turn => { root.m1-words = true; root.m1-said = "Turned into words on this phone"; }
+                                }
+                            }
+                        }
+                        SectionTitle { text: "Swipe a row: right archives, left shows Delete"; }
+                        Card {
+                            SwipeRow {
+                                right-label: "Archive";
+                                right-icon: @image-url("../../../crates/plenty-ui/ui/icons/archive.svg");
+                                left-label: "Delete";
+                                left-icon: @image-url("../../../crates/plenty-ui/ui/icons/bin.svg");
+                                revealed <=> root.m1-revealed;
+                                right-done => { root.m1-said = "Cafe Plenty archived · Undo"; }
+                                left-tapped => { root.m1-revealed = false; root.m1-ask("delete"); }
+                                Row { label: "Cafe Plenty"; line: "See you at 7!"; clicked => { root.m1-said = "Opened Cafe Plenty"; } }
+                            }
+                        }
+                        Button { label: "A question inside an\u{a0}answer"; tonal: true; clicked => { root.m1-ask("nested"); } }
+                        Button { label: "A sync clash, side by\u{a0}side"; tonal: true; clicked => { root.m1-clash-open(); } }
+                        SectionTitle { text: "Photos, links and files"; }
+                        MediaGrid {
+                            title: "December";
+                            items: root.m1-media;
+                            choosing: root.m1-choosing;
+                            tapped(i) => { root.m1-media-tapped(i, false); }
+                            held(i) => { root.m1-media-tapped(i, true); }
+                        }
+                    }
+                }
+            }
+        }
+        if root.m1-sheet: EmojiSheet {
+            width: parent.width;
+            height: parent.height;
+            groups: root.m1-groups;
+            title-shown: root.m1-emoji-title;
+            items: root.m1-emoji-items;
+            group <=> root.m1-emoji-group;
+            search <=> root.m1-emoji-search;
+            group-chosen(g) => { root.m1-emoji-changed(); }
+            searched(t) => { root.m1-emoji-changed(); }
+            picked(e) => { root.m1-emoji-picked(e); }
+            closed => { root.m1-sheet = false; }
+        }
+    }
+    if root.screen == 65: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar { title: "A sync clash"; back: true; go-back => { root.screen = 64; root.take-back-focus(); } }
+            ClashCompare {
+                vertical-stretch: 1;
+                title: root.m1-clash-title;
+                explain: root.m1-clash-explain;
+                mine: root.m1-clash-mine;
+                theirs: root.m1-clash-theirs;
+                chosen <=> root.m1-clash-chosen;
+                after: root.m1-clash-after;
+                keep-label: root.m1-clash-keep;
+                picked(i) => { root.m1-clash-picked(i); }
+                keep(i) => { root.m1-said = i == 0 ? "Kept this phone's version" : "Kept the other phone's version"; root.screen = 64; root.take-back-focus(); }
+                keep-both => { root.m1-said = "Kept both: the other as a copy"; root.screen = 64; root.take-back-focus(); }
             }
         }
     }

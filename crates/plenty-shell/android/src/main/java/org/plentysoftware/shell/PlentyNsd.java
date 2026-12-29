@@ -86,6 +86,36 @@ public final class PlentyNsd {
         }
     }
 
+    /**
+     * Holds the Wi-Fi's multicast lock until releaseMulticast(handle), so mDNS answers reach this app while it looks
+     * (Plenty Core 0.35.1: plenty-cast finding TVs). 0 when the phone has no Wi-Fi manager or refused.
+     */
+    public static synchronized int holdMulticast(Context c, String tag) {
+        try {
+            WifiManager wifi = (WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wifi == null) return 0;
+            WifiManager.MulticastLock lock = wifi.createMulticastLock(tag);
+            lock.setReferenceCounted(false);
+            lock.acquire();
+            int handle = next++;
+            LOCKS.put(handle, lock);
+            return handle;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /** Lets go of a lock holdMulticast gave. */
+    public static synchronized void releaseMulticast(int handle) {
+        WifiManager.MulticastLock lock = LOCKS.remove(handle);
+        if (lock != null) {
+            try {
+                lock.release();
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
     /** Looks for the names for up to ms: each found as "name\nhost\nport". */
     @SuppressWarnings("deprecation")
     public static String[] look(Context c, String[] names, long ms) {

@@ -48,6 +48,48 @@ impl Drop for Advertised {
     }
 }
 
+/// The Wi-Fi's multicast lock, held until dropped (Plenty Core 0.35.1): Android drops mDNS answers to an app that
+/// doesn't hold it, so `plenty_cast::Caster::find` holds one while it looks for TVs. The app's manifest declares
+/// `android.permission.CHANGE_WIFI_MULTICAST_STATE` (a normal permission, as for Other ways to sync).
+pub struct Multicast {
+    phone: Phone,
+    handle: i32,
+}
+
+impl Multicast {
+    /// Takes the lock, tagged `tag` (Android's own list shows it); none when the phone has no Wi-Fi or refused.
+    pub fn hold(phone: &Phone, tag: &str) -> Option<Multicast> {
+        let handle = phone
+            .with("the multicast lock couldn't be taken", |env, c| {
+                let cls = class(env, c, CLASS)?;
+                let t = env.new_string(tag)?;
+                env.call_static_method(
+                    &cls,
+                    "holdMulticast",
+                    "(Landroid/content/Context;Ljava/lang/String;)I",
+                    &[JValue::Object(c), JValue::Object(&t)],
+                )?
+                .i()
+            })
+            .unwrap_or(0);
+        let phone = phone.without_screen().ok()?;
+        (handle > 0).then_some(Multicast { phone, handle })
+    }
+}
+
+impl Drop for Multicast {
+    fn drop(&mut self) {
+        let h = self.handle;
+        let _ = self
+            .phone
+            .with("the multicast lock couldn't be let go", |env, c| {
+                let cls = class(env, c, CLASS)?;
+                env.call_static_method(&cls, "releaseMulticast", "(I)V", &[JValue::Int(h)])?;
+                Ok(())
+            });
+    }
+}
+
 fn names_array<'a>(
     env: &mut jni::JNIEnv<'a>,
     names: &[String],
