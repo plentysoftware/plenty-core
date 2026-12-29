@@ -1144,6 +1144,30 @@ def contrast_problems(root, pixels, hidden=()):
                     page[c] = page.get(c, 0) + 1
             if page and max(page.items(), key=lambda kv: kv[1])[0] == bar_colour:
                 bar_colour = None
+    if band is None or band[1] >= 0.15 * h:
+        # a bar whose title is a button (Pay's "Pay. Change", a switcher): the first words on screen are then the page's
+        # ("Answers", further down), not the bar's, and a Stepper's round − and + scrolled up under the bar, their bottom edges
+        # showing below its curve, were measured against the bar (1.9:1, Plenty Core 0.35.0 round 12). The bar is
+        # then found from its first piece, at the top of the screen; what's after it and reaches below it may be
+        # under it, and the bar's own buttons (wholly in its band) are measured as ever
+        first = next((m for m in drawn if bounds(m) and label(m) and bounds(m)[1] < 0.15 * h), None)
+        if first is not None:
+            fb = bounds(first)
+            ring = {}
+            for x in range(max(fb[0], 0), min(fb[2], w), 4):
+                for y in (max(fb[1], 0) + 2, min(fb[3], h) - 3):
+                    c = px(x, y)
+                    ring[c] = ring.get(c, 0) + 1
+            colour = max(ring.items(), key=lambda kv: kv[1])[0] if ring else None
+            page = {}
+            for y in range(min(fb[3] + (h - fb[3]) // 2, h - 1), h, 6):
+                for x in range(0, w, 12):
+                    c = px(x, y)
+                    page[c] = page.get(c, 0) + 1
+            if (colour is not None and page and max(page.items(), key=lambda kv: kv[1])[0] != colour
+                    and (heading is None or drawn.index(first) < drawn.index(heading))):
+                bar_colour, band = colour, fb
+                after_heading = {m for m in drawn[drawn.index(first) + 1:] if bounds(m) and bounds(m)[3] > fb[3]}
 
     def bar_end(x, lo, hi):
         """The last row from `lo` down to `hi` in column `x` still the bar's colour (below `lo`), else None."""
@@ -1261,7 +1285,70 @@ def contrast_problems(root, pixels, hidden=()):
             hexb = "#{:02X}{:02X}{:02X}".format(*bg)
             found.append(f"'{name}' is {r:.1f}:1 ({hexc} on {hexb}), under {line}:1 for "
                          f"{'an icon' if icon else 'words'} (the contrast rule, DES-05)")
+    found += words_past_box(drawn, later, hidden, px, w, h)
     return found
+
+
+def words_past_box(drawn, later, hidden, px, w, h):
+    """Words drawn past the bottom of their own box, over what's under it: Android's box is the piece's, not what's
+    drawn, so two boxes side by side say nothing of words running out of one into the next (Plenty Core 0.35.0 round
+    12, large text: Pay's Weekly "$1,235.00" drawn over Fortnightly's row, and "Each person, weekly $617.50" past the
+    card's bottom; the rows stayed one touch high). Read from the pixels: the box's own background along its bottom
+    edge, and strokes of the same colour crossing it, in several places, a line inside and two below (one glyph's
+    strokes; a border or a filled shape along the edge is one long run, not several short ones). One line per box."""
+    out = []
+    for n in drawn:
+        name, b = label(n), bounds(n)
+        if not name or not b or n.get("enabled") == "false":
+            continue
+        if (n.get("class") or "") in ("android.widget.SeekBar", "android.widget.ProgressBar",
+                                      "android.widget.ImageView"):
+            continue
+        if any(overlaps(b, o) for o in hidden) or any(overlaps(b, o) for o in later[id(n)]):
+            continue
+        x0, y0, x1, y1 = b
+        if x0 < 0 or y0 < 0 or x1 > w or y1 + 4 > h or x1 - x0 < 24 or y1 - y0 < 16 or (x1 - x0) * (y1 - y0) > 0.4 * w * h:
+            continue
+        counts = {}
+        for y in range(y0 + (y1 - y0) // 2, y1, 2):
+            for x in range(x0, x1, 2):
+                c = px(x, y)
+                counts[c] = counts.get(c, 0) + 1
+        bg = max(counts.items(), key=lambda kv: kv[1])[0]
+        top = {}
+        for y in range(y0, y0 + (y1 - y0) // 2, 2):
+            for x in range(x0, x1, 2):
+                c = px(x, y)
+                top[c] = top.get(c, 0) + 1
+        if max(top.items(), key=lambda kv: kv[1])[0] != bg:
+            # not one background top to bottom: something else is drawn over its lower part (the keyboard, a panel)
+            continue
+        edge = [px(x, y1 - 1) for x in range(x0 + 4, x1 - 4)]
+        if sum(1 for c in edge if c == bg) < 0.5 * len(edge):
+            # its own background doesn't reach its bottom edge (a list's edge, a shape, a picture): nothing to read
+            continue
+
+        def alike(a, c):
+            return all(abs(a[i] - c[i]) < 40 for i in range(3))
+        # runs of crossing columns, (first, length); one at either end of the edge is a rounded shape's corner (a
+        # pill's, with the page beyond it), not a stroke
+        runs, start = [], None
+        for i, x in enumerate(range(x0 + 4, x1 - 4)):
+            a, c = edge[i], px(x, y1 + 2)
+            if (contrast_ratio(a, bg) >= CONTRAST_ICON and contrast_ratio(c, bg) >= CONTRAST_ICON and alike(a, c)
+                    and alike(px(x, y1 - 3), a)):
+                start = i if start is None else start
+            elif start is not None:
+                runs.append((start, i - start))
+                start = None
+        if start is not None:
+            runs.append((start, len(edge) - start))
+        runs = [(i, n) for i, n in runs if i > 0 and i + n < len(edge)]
+        strokes = [n for _, n in runs if n <= 12]
+        if len(strokes) >= 2 and len(strokes) == len(runs):
+            out.append(f"'{name}': its words run past the bottom of its box, over what's under it ({len(strokes)} "
+                       f"strokes cross its edge at y {y1})")
+    return out
 
 
 def windows_over(root):

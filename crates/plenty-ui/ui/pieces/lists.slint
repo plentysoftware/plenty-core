@@ -294,7 +294,10 @@ export component AnswersCard inherits VerticalLayout {
     Text { text: root.label; color: PlentyTheme.quiet; font-size: 1.0rem; font-weight: 700; accessible-role: AccessibleRole.text; }
     Card {
         for r[i] in root.rows: row := Rectangle {
-            min-height: PlentyTheme.touch + 12px;
+            // as tall as its words need, side by side or one under the other (at a large text size "Each person, weekly
+            // $617.50" ran out past the card's bottom, over the words under it: the row stayed one touch high, Plenty
+            // Core 0.35.0 round 12); the card grows with its rows
+            min-height: max(PlentyTheme.touch + 12px, row.stacked ? over.min-height : beside.min-height);
             accessible-role: button;
             accessible-label: r.label + ": " + r.value;
             accessible-description: root.copy-hint;
@@ -307,7 +310,8 @@ export component AnswersCard inherits VerticalLayout {
             label-words := Text { visible: false; text: r.label; font-size: 1.143rem; accessible-role: none; }
             value-words := Text { visible: false; text: r.value; font-size: r.main ? 1.857rem : 1.286rem; font-weight: 700; accessible-role: none; }
             if i > 0: Rectangle { y: 0; x: 16px; width: parent.width - 32px; height: 1px; background: PlentyTheme.line; }
-            if !row.stacked: HorizontalLayout {
+            beside := HorizontalLayout {
+                visible: !row.stacked;
                 padding-left: 16px;
                 padding-right: 16px;
                 padding-top: 10px;
@@ -316,7 +320,8 @@ export component AnswersCard inherits VerticalLayout {
                 Text { text: r.label; color: PlentyTheme.quiet; font-size: 1.143rem; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; accessible-role: none; }
                 Text { text: r.value; min-width: 0px; color: r.main ? PlentyTheme.text-accent : PlentyTheme.text; font-size: r.main ? 1.857rem : 1.286rem; font-weight: 700; vertical-alignment: center; horizontal-alignment: right; accessible-role: none; }
             }
-            if row.stacked: VerticalLayout {
+            over := VerticalLayout {
+                visible: row.stacked;
                 padding-left: 16px;
                 padding-right: 16px;
                 padding-top: 10px;

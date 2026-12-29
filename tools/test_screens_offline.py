@@ -515,6 +515,48 @@ def contrast_chosen_swatch(s):
         check(bool(found) == fails, f"contrast: a chosen swatch's ring {what} {'fails' if fails else 'passes'} ({found})")
 
 
+def words_past_box(s):
+    """Words drawn past the bottom of their own box are a problem (Plenty Core 0.35.0 round 12, large text: Pay's
+    Weekly "$1,235.00" drawn over Fortnightly's row, "Each person, weekly $617.50" past the card; Android's boxes,
+    side by side, never overlapped). The real look says both, and nothing else: the Stepper's round − and + scrolled
+    under the bar (whose title is a button, "Pay. Change") aren't measured against the bar. Made up: words inside
+    their row pass; the same words a few pixels lower, crossing into the next row, fail; a pill whose round corners
+    reach its box's edge passes."""
+    folder = os.path.join(LOOKS, "contrast")
+    root = ET.parse(os.path.join(folder, "r12-answers-spill.xml")).getroot()
+    found = s.contrast_problems(root, s.raw_pixels(png_pixels(os.path.join(folder, "r12-answers-spill.png"))))
+    said = " | ".join(found)
+    check(any(f.startswith("'Weekly: $1,235.00': its words run past") for f in found),
+          f"words past their box: Weekly's value over Fortnightly ({said})")
+    check(any(f.startswith("'Each person, weekly: $617.50': its words run past") for f in found),
+          f"words past their box: Each person past the card ({said})")
+    check(len(found) == 2, f"words past their box: nothing else on Pay's look, not the Stepper under the bar ({said})")
+    card, white = (0x1C, 0x1C, 0x1E), (0xF2, 0xF5, 0xF9)
+    for drop, fails in ((0, False), (12, True)):
+        def pixel(x, y):
+            return text_like(card, white, x, y - drop) if 8 <= x < 192 and y < 40 else card
+        rows = (f"<node class='android.widget.Button' package='{PKG}' text='Weekly' clickable='true' "
+                f"bounds='[0,0][200,20]'/><node class='android.widget.Button' package='{PKG}' text='Fortnightly' "
+                f"clickable='true' bounds='[0,20][200,40]'/>")
+        root = ET.fromstring(f"<hierarchy rotation='0'><node class='android.view.View' package='{PKG}' "
+                             f"bounds='[0,0][200,120]'>{rows}</node></hierarchy>")
+        found = s.contrast_problems(root, s.raw_pixels(raw(200, 120, pixel)))
+        check(any("'Weekly': its words run past" in f for f in found) == fails,
+              f"words past their box: words {drop} px down {'fail' if fails else 'pass'} ({found})")
+    page, orange = (0x26, 0x27, 0x2A), (0xF4, 0x9A, 0x4A)
+
+    def pill(x, y):
+        # a pill as tall as its box, its ends round: the page shows at the box's bottom corners
+        r = 14
+        cx = min(max(x, 20 + r), 100 - r)
+        return orange if 20 <= x < 100 and (x - cx) ** 2 + (y - 14) ** 2 <= r * r + 2 else page
+    root = ET.fromstring(f"<hierarchy rotation='0'><node class='android.view.View' package='{PKG}' "
+                         f"bounds='[0,0][120,80]'><node class='android.widget.Button' package='{PKG}' text='Use' "
+                         f"clickable='true' bounds='[16,0][104,28]'/></node></hierarchy>")
+    found = s.contrast_problems(root, s.raw_pixels(raw(120, 80, pill)))
+    check(not any("run past" in f for f in found), f"words past their box: a pill's round corners pass ({found})")
+
+
 def contrast_still_fails(s):
     """Real faint words still fail, at every size the variants draw them (normal, large text, the tablet's bold
     headings) and on dark and light: the old hint grey #87898C on the field (3.7:1), and #767676 on white (4.5:1
@@ -740,6 +782,7 @@ def main():
         contrast_real_looks(s3)
         contrast_still_fails(s3)
         contrast_chosen_swatch(s3)
+        words_past_box(s3)
         why_gone(s3)
         five_shards(s3)
         s4 = load_screens(out)
