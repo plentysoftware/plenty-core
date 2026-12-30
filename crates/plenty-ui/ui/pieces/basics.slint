@@ -101,6 +101,53 @@ export component IconButton inherits Rectangle {
     area := TouchArea { clicked => { root.clicked(); } }
 }
 
+// The round × at the end of a form's row (Plenty Core 0.35.2; the redesign's page 89, `.formcard .xbtn`): takes a
+// value away (a phone number, an email). A 36px circle, quiet, in the touch size; spoken as `label` ("Remove Mobile,
+// 0491 570 110").
+export component XButton inherits Rectangle {
+    in property <string> label;
+    callback clicked;
+    width: PlentyTheme.touch;
+    height: PlentyTheme.touch;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        width: 36px;
+        height: 36px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: self.width / 2;
+        background: xa.pressed ? PlentyTheme.field : transparent;
+        Image { source: @image-url("../icons/close.svg"); colorize: PlentyTheme.quiet; width: 20px; height: 20px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+    }
+    xa := TouchArea { clicked => { root.clicked(); } }
+}
+
+// The round icon at the end of a people row (Plenty Core 0.35.2; the redesign's pages 81 and 97, `.prow .trail`):
+// a 44px circle one step lighter than the card (PlentyTheme.field) with the icon in the accent's words colour on it
+// (field-accent, 4.5:1), in the touch size. Call, Text, Restore.
+export component TrailButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    callback clicked;
+    width: PlentyTheme.touch;
+    height: PlentyTheme.touch;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        width: 44px;
+        height: 44px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: self.width / 2;
+        background: ta.pressed ? PlentyTheme.field.mix(PlentyTheme.text, 0.85) : PlentyTheme.field;
+        Image { source: root.icon; colorize: PlentyTheme.field-accent; width: 22px; height: 22px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+    }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
 // Around every text box (Plenty Core 0.31.1): the box takes the focus, and the keyboard comes up, only on a real tap.
 // On Android, Slint's text box takes the focus when the finger lifts, so a drag or scroll that started on a box opened
 // the keyboard as if it had been tapped (found in Little Joey's Add a child, where nothing scrolled). A finger that

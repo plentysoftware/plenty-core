@@ -17,6 +17,7 @@ mod core0350_pages;
 mod core0350_shell;
 mod core0350_sync;
 mod core0351;
+mod core0352;
 mod moving;
 mod notes_pieces;
 mod pairing;
@@ -160,6 +161,7 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
     core034::wire(w);
     core0347::wire_sample_lock(w);
     core0351::wire(w);
+    core0352::wire(w);
     let weak = w.as_weak();
     w.on_mp_open(move |from| {
         if let Some(w) = weak.upgrade() {
@@ -534,6 +536,15 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     id: core0351::ROW,
                     ..
                 }) => core0351::open(&w),
+                Some(Row::Action {
+                    id: core0352::ROW,
+                    ..
+                }) => core0352::open(&w),
+                // Core 0.35.2's Widgets, tiles and shortcuts: the widget's settings, and asking for the tile
+                Some(Row::Action { id, .. }) if core0352::answers(id) => {
+                    let st = st.clone();
+                    core0352::tapped(&w, id, move |w| show_settings(w, &st.borrow()));
+                }
                 Some(Row::Action {
                     id: "sample_people",
                     ..

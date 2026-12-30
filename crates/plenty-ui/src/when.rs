@@ -111,6 +111,23 @@ pub fn time(at: i64, offset: i64, h24: bool) -> String {
     )
 }
 
+/// The day short, for a chart's labels (Plenty Core 0.35.2, the statistics' week strip): "30 Nov".
+///
+/// ```
+/// assert_eq!(plenty_ui::when::short_day(1_796_938_200_000, 0), "10 Dec");
+/// ```
+pub fn short_day(at: i64, offset: i64) -> String {
+    let (_, m, d) = civil(local_day(at, offset));
+    let month: String = MONTHS
+        .get((m as usize).saturating_sub(1))
+        .copied()
+        .unwrap_or("")
+        .chars()
+        .take(3)
+        .collect();
+    format!("{d} {month}")
+}
+
 /// The day: "Thursday 10 December", with the year when it isn't this year's.
 pub fn day(at: i64, now: i64, offset: i64) -> String {
     let d = local_day(at, offset);

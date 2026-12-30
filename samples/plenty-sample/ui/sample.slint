@@ -8,6 +8,10 @@ export { WhatsNewRow, MeterPart }
 // Plenty Core 0.35.1's Messages pieces
 import { MediaItem, MediaGrid, PreviewCard, LoadPreviewCard, SwipeRow, VoiceMessage, PinchTextSize, ReactionStrip, ReactionCount, Reactions, EmojiItem, EmojiGroup, EmojiSheet, SuggestionChip, SuggestionChips, PersonGlow, Bubble, ClashLine, ClashSide, ClashCompare } from "@plenty/plenty.slint";
 export { MediaItem, EmojiItem, EmojiGroup, SuggestionChip, ClashLine, ClashSide }
+// Plenty Core 0.35.2's pieces: widgets and their settings page, the statistics bars, the scanner frame, the form's
+// round ×, the pages made to print and the safety page
+import { WidgetLook, WidgetFrame, WidgetSettings, FoundOutline, Viewfinder, SheetLineData, SheetGroupData, EmergencySheetPage, LetterLineData, LetterCard, SafetySource, SafetyCards, StatNumber, StatNumbers, WeekBars, StatBarRow, StatBars, FormValueRow, RowLine } from "@plenty/plenty.slint";
+export { WidgetLook, FoundOutline, SheetLineData, SheetGroupData, LetterLineData, SafetySource, StatNumber, StatBarRow }
 // Plenty Calendar's pieces (branch calendar-core), compiled here so a mistake in them shows in Check
 import { MonthGrid, TimeGrid, YearGrid, EventCard, ActionBar, CalDay, CalChip, CalHead, CalBlock, CalAllDay, CalMonth, CalEvent } from "@plenty/calendar.slint";
 // Plenty Talk's people and call pieces (branch talk-core), compiled here for the same reason
@@ -22,7 +26,7 @@ export component SampleWindow inherits PlentyWindow {
     page: "" + root.screen + "/" + root.settings-title;
     // Back: a dialog first, then the page (Settings goes back a page at a time)
     // Join Plenty Connect (Plenty Core 0.33.0) is over everything while it's open
-    depth: (PlentyJoin.open ? 1 : 0) + (root.menu-open ? 1 : 0) + (root.c4-menu != 0 ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 25 || root.screen == 26 || root.screen == 27 || root.screen == 28 || root.screen == 29 || root.screen == 30 || root.screen == 31 || root.screen == 32 || root.screen == 33 || root.screen == 34 || (root.screen >= 35 && root.screen <= 49) ? 1 : 0) + (root.screen == 34 ? 1 : 0) + (root.screen == 28 && root.cm-panel ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 3 && root.bin-selecting ? 1 : 0) + (root.screen == 46 && root.pc-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0) + (root.screen == 49 ? 1 : 0) + (root.screen == 48 && root.lk-sheet ? 1 : 0) + (root.screen >= 60 && root.screen <= 63 ? 1 : 0) + (root.screen >= 61 && root.screen <= 63 ? 1 : 0) + (root.screen == 62 ? 1 : 0) + (root.screen == 64 || root.screen == 65 ? 1 : 0) + (root.screen == 64 && root.m1-sheet ? 1 : 0) + (root.screen == 65 ? 1 : 0);
+    depth: (PlentyJoin.open ? 1 : 0) + (root.menu-open ? 1 : 0) + (root.c4-menu != 0 ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 25 || root.screen == 26 || root.screen == 27 || root.screen == 28 || root.screen == 29 || root.screen == 30 || root.screen == 31 || root.screen == 32 || root.screen == 33 || root.screen == 34 || (root.screen >= 35 && root.screen <= 49) ? 1 : 0) + (root.screen == 34 ? 1 : 0) + (root.screen == 28 && root.cm-panel ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 3 && root.bin-selecting ? 1 : 0) + (root.screen == 46 && root.pc-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0) + (root.screen == 49 ? 1 : 0) + (root.screen == 48 && root.lk-sheet ? 1 : 0) + (root.screen >= 60 && root.screen <= 63 ? 1 : 0) + (root.screen >= 61 && root.screen <= 63 ? 1 : 0) + (root.screen == 62 ? 1 : 0) + (root.screen == 64 || root.screen == 65 ? 1 : 0) + (root.screen == 64 && root.m1-sheet ? 1 : 0) + (root.screen == 65 ? 1 : 0) + (root.screen >= 66 && root.screen <= 73 ? 1 : 0) + (root.screen >= 67 && root.screen <= 73 ? 1 : 0);
     go-back => {
         if (PlentyJoin.open) { PlentyJoin.tapped("back"); }
         else if (root.menu-open) { root.menu-open = false; }
@@ -55,6 +59,9 @@ export component SampleWindow inherits PlentyWindow {
         else if (root.screen == 62) { root.screen = 61; root.take-back-focus(); }
         else if (root.screen == 61 || root.screen == 63) { root.screen = 60; root.take-back-focus(); }
         else if (root.screen == 60) { root.screen = 1; root.take-back-focus(); }
+        // Core 0.35.2's pieces: each page goes back to the pieces, the pieces to Settings
+        else if (root.screen >= 67 && root.screen <= 73) { root.screen = root.screen == 67 ? root.k2-from : 66; root.take-back-focus(); }
+        else if (root.screen == 66) { root.screen = 1; root.take-back-focus(); }
         // Core 0.35.1's pieces: the emoji sheet first, then the page
         else if (root.screen == 65) { root.screen = 64; root.take-back-focus(); }
         else if (root.screen == 64 && root.m1-sheet) { root.m1-sheet = false; }
@@ -1427,6 +1434,301 @@ export component SampleWindow inherits PlentyWindow {
                 picked(i) => { root.m1-clash-picked(i); }
                 keep(i) => { root.m1-said = i == 0 ? "Kept this phone's version" : "Kept the other phone's version"; root.screen = 64; root.take-back-focus(); }
                 keep-both => { root.m1-said = "Kept both: the other as a copy"; root.screen = 64; root.take-back-focus(); }
+            }
+        }
+    }
+    // Plenty Core 0.35.2's pieces (screens 66 to 73): a widget's settings page, the statistics bars, the scanner
+    // frame, a contact's form with the round ×, the emergency sheet and the letter as they print, and the safety page.
+    // The words come from plenty_ui (src/core0352.rs); what a tap did shows at the bottom (tried-say).
+    callback k2-say(string);
+    k2-say(t) => { root.tried-say(t); }
+    in-out property <WidgetLook> k2-look;
+    in-out property <[string]> k2-styles;
+    in-out property <int> k2-style;
+    in-out property <string> k2-style-line;
+    in-out property <bool> k2-sees-through;
+    in-out property <float> k2-see-through: 40;
+    in-out property <string> k2-see-words;
+    in-out property <string> k2-colours;
+    in-out property <bool> k2-has-colours: true;
+    in-out property <string> k2-size;
+    in-out property <int> k2-across: 4;
+    in-out property <int> k2-down: 1;
+    in-out property <string> k2-corners;
+    in-out property <bool> k2-names: true;
+    in-out property <string> k2-preview;
+    // where the widget's page was opened from: the pieces (66) or Widgets, tiles and shortcuts in Settings (1)
+    in-out property <int> k2-from: 66;
+    in-out property <[string]> k2-labels: ["Style", "See-through", "Colours", "Size and layout", "Corners", "Add to home screen"];
+    callback k2-style-picked(int);
+    callback k2-see-moved(float);
+    callback k2-colours-tapped();
+    callback k2-size-tapped();
+    callback k2-corners-tapped();
+    callback k2-names-toggled(bool);
+    in-out property <[StatNumber]> k2-numbers;
+    in-out property <string> k2-numbers-spoken;
+    in-out property <[float]> k2-week-heights;
+    in-out property <[string]> k2-week-labels;
+    in-out property <string> k2-week-spoken;
+    in-out property <[StatBarRow]> k2-top;
+    in-out property <[FoundOutline]> k2-found;
+    in-out property <string> k2-found-said;
+    in-out property <string> k2-read-here;
+    callback k2-found-tapped(int);
+    in-out property <bool> k2-has-mobile: true;
+    in-out property <bool> k2-has-email: true;
+    in-out property <bool> k2-has-web: true;
+    in-out property <string> k2-sheet-title;
+    in-out property <string> k2-sheet-spoken;
+    in-out property <[SheetGroupData]> k2-sheet;
+    callback k2-print-sheet();
+    in-out property <string> k2-letter-title;
+    in-out property <string> k2-letter-spoken;
+    in-out property <[LetterLineData]> k2-letter;
+    callback k2-print-letter();
+    in-out property <string> k2-safety-title: "Safety";
+    in-out property <string> k2-safety-intro;
+    in-out property <[string]> k2-warnings;
+    in-out property <[SafetySource]> k2-sources;
+    in-out property <[string]> k2-headings: ["Please read", "Where the facts come from", "From Plenty Software"];
+    in-out property <string> k2-statement;
+    if root.screen == 66: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar { title: "Core 0.35.2 pieces"; back: true; go-back => { root.screen = 1; root.take-back-focus(); } }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    padding: 16px;
+                    spacing: 12px;
+                    Card {
+                        Row { label: "A widget's settings"; line: "Solid, Tinted, Glass or Clear, with a live preview"; opens: true; clicked => { root.k2-from = 66; root.screen = 67; } }
+                        RowLine { }
+                        Row { label: "Statistics"; line: "Big numbers, the week strip and bars"; opens: true; clicked => { root.screen = 68; } }
+                        RowLine { }
+                        Row { label: "The scanner frame"; line: "A made-up business card, each line found outlined"; opens: true; clicked => { root.screen = 69; } }
+                        RowLine { }
+                        Row { label: "A contact's form"; line: "The round × on each value, and a people row's round icon"; opens: true; clicked => { root.screen = 70; } }
+                        RowLine { }
+                        Row { label: "The emergency sheet"; line: "As it prints, on white paper"; opens: true; clicked => { root.screen = 71; } }
+                        RowLine { }
+                        Row { label: "The admin's letter"; line: "What happened in the household this month"; opens: true; clicked => { root.screen = 72; } }
+                        RowLine { }
+                        Row { label: "Safety"; line: "Warnings, sources and the family statement"; opens: true; clicked => { root.screen = 73; } }
+                    }
+                    Text { text: "Widgets, tiles and shortcuts: Settings › Make it yours."; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; }
+                }
+            }
+        }
+    }
+    if root.screen == 67: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar { title: "Up next widget"; back: true; go-back => { root.screen = root.k2-from; root.take-back-focus(); } }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    padding: 16px;
+                    padding-bottom: PlentyTheme.room-under-action;
+                    WidgetSettings {
+                        preview-spoken: root.k2-preview;
+                        style-label: root.k2-labels[0];
+                        see-through-label: root.k2-labels[1];
+                        colours-label: root.k2-labels[2];
+                        size-label: root.k2-labels[3];
+                        corners-label: root.k2-labels[4];
+                        add-label: root.k2-labels[5];
+                        styles: root.k2-styles;
+                        style <=> root.k2-style;
+                        style-line: root.k2-style-line;
+                        sees-through: root.k2-sees-through;
+                        see-through <=> root.k2-see-through;
+                        see-through-words: root.k2-see-words;
+                        colours-value: root.k2-colours;
+                        has-colours: root.k2-has-colours;
+                        size-value: root.k2-size;
+                        corners-value: root.k2-corners;
+                        show-label: "Show times";
+                        show <=> root.k2-names;
+                        style-picked(i) => { root.k2-style-picked(i); }
+                        see-through-moved(v) => { root.k2-see-moved(v); }
+                        colours => { root.k2-colours-tapped(); }
+                        size => { root.k2-size-tapped(); }
+                        corners => { root.k2-corners-tapped(); }
+                        show-toggled(b) => { root.k2-names-toggled(b); }
+                        add => { root.tried-say("Asked Android to place Up next on the home screen (the app's own; drawn only here)"); }
+                        HorizontalLayout {
+                            alignment: center;
+                            WidgetFrame {
+                                look: root.k2-look;
+                                width: root.k2-across == 2 ? 168px : 300px;
+                                height: root.k2-down == 2 ? 168px : 84px;
+                                HorizontalLayout {
+                                    spacing: 12px;
+                                    Rectangle { width: 6px; border-radius: 3px; background: root.k2-look.accent; accessible-role: none; }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        spacing: 2px;
+                                        Text { text: "Dentist"; color: root.k2-look.words; font-size: 1.143rem; font-weight: 700; overflow: elide; accessible-role: none; }
+                                        if root.k2-names: Text { text: "Today · 3:30 pm"; color: root.k2-look.quiet; font-size: 0.929rem; overflow: elide; accessible-role: none; }
+                                        if root.k2-down == 2: Text { text: "Then: Footy, Saturday"; color: root.k2-look.quiet; font-size: 0.929rem; overflow: elide; accessible-role: none; }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if root.screen == 68: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar { title: "Statistics"; back: true; go-back => { root.screen = 66; root.take-back-focus(); } }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    padding: 16px;
+                    spacing: 12px;
+                    Card { StatNumbers { numbers: root.k2-numbers; spoken: root.k2-numbers-spoken; } }
+                    SectionTitle { text: "Time on calls, by week"; }
+                    Card {
+                        VerticalLayout {
+                            padding-top: 16px;
+                            padding-bottom: 16px;
+                            WeekBars { heights: root.k2-week-heights; labels: root.k2-week-labels; spoken: root.k2-week-spoken; }
+                        }
+                    }
+                    SectionTitle { text: "Most this month"; }
+                    Card { StatBars { rows: root.k2-top; } }
+                    Text { text: "Counted on this phone from made-up calls."; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; }
+                }
+            }
+        }
+    }
+    if root.screen == 69: Viewfinder {
+        title: "Scan a card";
+        found: root.k2-found;
+        said: root.k2-found-said;
+        read-here: root.k2-read-here;
+        picture-width: 1600;
+        picture-height: 1000;
+        go-back => { root.screen = 66; root.take-back-focus(); }
+        shutter => { root.tried-say("Opens the phone's camera app for a photo (drawn only: the made-up card stays)"); }
+        gallery => { root.tried-say("Opens Gallery to choose a photo (drawn only)"); }
+        tapped(i) => { root.k2-found-tapped(i); }
+        // the made-up business card, drawn where its photo would be
+        Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: #FFFFFF;
+            border-radius: 12px;
+            accessible-role: none;
+            Text { x: parent.width * 0.075; y: parent.height * 0.15; text: "Jordan Lee"; color: #13233F; font-size: parent.height * 0.08; font-weight: 700; accessible-role: none; }
+            Text { x: parent.width * 0.075; y: parent.height * 0.27; text: "Plenty Garden Supplies"; color: #3D4A5C; font-size: parent.height * 0.05; accessible-role: none; }
+            Text { x: parent.width * 0.075; y: parent.height * 0.52; text: "0491 570 110"; color: #13233F; font-size: parent.height * 0.055; accessible-role: none; }
+            Text { x: parent.width * 0.075; y: parent.height * 0.62; text: "jordan@example.com"; color: #13233F; font-size: parent.height * 0.055; accessible-role: none; }
+            Text { x: parent.width * 0.075; y: parent.height * 0.72; text: "plentygarden.example"; color: #13233F; font-size: parent.height * 0.055; accessible-role: none; }
+        }
+    }
+    if root.screen == 70: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar { title: "Edit contact"; back: true; go-back => { root.screen = 66; root.take-back-focus(); } }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    padding: 16px;
+                    spacing: 12px;
+                    Text { text: "Read from the card: check the ringed values before saving."; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; }
+                    Card {
+                        FormValueRow { label: "Name"; value: "Jordan Lee"; removable: false; read: true; read-word: "read from the card"; tapped => { root.tried-say("Edit Name (drawn only)"); } }
+                        if root.k2-has-mobile: RowLine { }
+                        if root.k2-has-mobile: FormValueRow { label: "Mobile"; value: "0491 570 110"; read: true; read-word: "read from the card"; tapped => { root.tried-say("Edit Mobile (drawn only)"); } removed => { root.k2-has-mobile = false; root.tried-say("Removed Mobile"); } }
+                        if root.k2-has-email: RowLine { }
+                        if root.k2-has-email: FormValueRow { label: "Email"; value: "jordan@example.com"; tapped => { root.tried-say("Edit Email (drawn only)"); } removed => { root.k2-has-email = false; root.tried-say("Removed Email"); } }
+                        if root.k2-has-web: RowLine { }
+                        if root.k2-has-web: FormValueRow { label: "Website"; value: "plentygarden.example"; tapped => { root.tried-say("Edit Website (drawn only)"); } removed => { root.k2-has-web = false; root.tried-say("Removed Website"); } }
+                    }
+                    if !root.k2-has-mobile || !root.k2-has-email || !root.k2-has-web: Button {
+                        label: "Put them back";
+                        clicked => { root.k2-has-mobile = true; root.k2-has-email = true; root.k2-has-web = true; root.tried-say("Put back what was taken away"); }
+                    }
+                    SectionTitle { text: "In your contacts"; }
+                    Card {
+                        PeopleRow {
+                            initial: "J";
+                            colour: #4C8DF6;
+                            title: "Jordan Lee";
+                            line: "Mobile · 0491 570 110";
+                            has-action: true;
+                            action-icon: @image-url("../../../crates/plenty-ui/ui/icons/call.svg");
+                            action-label: "Call Jordan Lee";
+                            tapped => { root.tried-say("Opens Jordan Lee (drawn only)"); }
+                            action => { root.tried-say("Calls Jordan Lee (drawn only)"); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if root.screen == 71: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar { title: "Emergency sheet"; back: true; go-back => { root.screen = 66; root.take-back-focus(); } }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    padding: 16px;
+                    spacing: 12px;
+                    EmergencySheetPage { title: root.k2-sheet-title; groups: root.k2-sheet; spoken: root.k2-sheet-spoken; }
+                    Text { text: "Each person picks their own lines. Made-up household."; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; }
+                    Button { label: "Print or save as PDF"; main: true; clicked => { root.k2-print-sheet(); } }
+                }
+            }
+        }
+    }
+    if root.screen == 72: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar { title: "The admin's letter"; back: true; go-back => { root.screen = 66; root.take-back-focus(); } }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    padding: 16px;
+                    spacing: 12px;
+                    LetterCard { title: root.k2-letter-title; lines: root.k2-letter; spoken: root.k2-letter-spoken; }
+                    Button { label: "Print or save as PDF"; main: true; clicked => { root.k2-print-letter(); } }
+                }
+            }
+        }
+    }
+    if root.screen == 73: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar { title: root.k2-safety-title; back: true; go-back => { root.screen = 66; root.take-back-focus(); } }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    padding: 16px;
+                    SafetyCards {
+                        intro: root.k2-safety-intro;
+                        warnings-title: root.k2-headings[0];
+                        warnings: root.k2-warnings;
+                        sources-title: root.k2-headings[1];
+                        sources: root.k2-sources;
+                        statement-title: root.k2-headings[2];
+                        statement: root.k2-statement;
+                    }
+                }
             }
         }
     }

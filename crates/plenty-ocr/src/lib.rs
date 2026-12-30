@@ -29,7 +29,7 @@
     )
 )]
 
-use ocrs::{ImageSource, OcrEngine, OcrEngineParams};
+use ocrs::{ImageSource, OcrEngine, OcrEngineParams, TextItem};
 use rten_imageproc::RotatedRect;
 use sha2::{Digest, Sha256};
 
@@ -179,6 +179,37 @@ impl TextReader {
         height: u32,
         layout: Layout,
     ) -> Result<String, Problem> {
+        Ok(self
+            .find_grey(grey, width, height, layout)?
+            .lines
+            .into_iter()
+            .map(|l| l.text)
+            .collect::<Vec<_>>()
+            .join("\n"))
+    }
+
+    /// Reads an RGBA picture as [`TextReader::read_rgba`] does, keeping where each line is (Plenty Core 0.35.2, the
+    /// scanner frame's outlines: `plenty_ui::viewfinder`). The places are in the picture as read, which
+    /// [`prepare`] may have made smaller: [`Found`] says its size.
+    pub fn find_rgba(
+        &self,
+        rgba: &[u8],
+        width: u32,
+        height: u32,
+        layout: Layout,
+    ) -> Result<Found, Problem> {
+        let (w, h, grey) = prepare(rgba, width, height);
+        self.find_grey(&grey, w, h, layout)
+    }
+
+    /// Reads a grey picture made by [`prepare`], keeping where each line is.
+    pub fn find_grey(
+        &self,
+        grey: &[u8],
+        width: u32,
+        height: u32,
+        layout: Layout,
+    ) -> Result<Found, Problem> {
         if width == 0
             || height == 0
             || u64::try_from(grey.len()).ok() != Some(u64::from(width) * u64::from(height))
@@ -202,14 +233,58 @@ impl TextReader {
             .engine
             .recognize_text(&input, &lines)
             .map_err(|_| Problem::Reading)?;
-        Ok(text
+        let found = text
             .into_iter()
             .flatten()
-            .map(|l| l.to_string().trim().to_string())
-            .filter(|l| !l.is_empty())
-            .collect::<Vec<_>>()
-            .join("\n"))
+            .filter_map(|l| {
+                let words = l.to_string().trim().to_string();
+                if words.is_empty() {
+                    return None;
+                }
+                let r = l.bounding_rect();
+                let at = |v: i32| u32::try_from(v.max(0)).unwrap_or(0);
+                Some(FoundLine {
+                    text: words,
+                    left: at(r.left()),
+                    top: at(r.top()),
+                    width: at(r.width()),
+                    height: at(r.height()),
+                })
+            })
+            .collect();
+        Ok(Found {
+            width,
+            height,
+            lines: found,
+        })
     }
+}
+
+/// What [`TextReader::find_rgba`] read: the lines, each with where it is, in a picture `width` × `height` (the
+/// picture as read: [`prepare`] makes a big one smaller).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Found {
+    /// The read picture's width.
+    pub width: u32,
+    /// Its height.
+    pub height: u32,
+    /// The lines, in reading order.
+    pub lines: Vec<FoundLine>,
+}
+
+/// One line read, and where: its box in the read picture's pixels.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FoundLine {
+    /// The words.
+    pub text: String,
+    /// From the left edge.
+    pub left: u32,
+    /// From the top.
+    pub top: u32,
+    /// Wide.
+    pub width: u32,
+    /// High.
+    pub height: u32,
 }
 
 /// A picture made ready for reading: grey (from RGBA), no bigger than [`MAX_SIDE`], and its contrast stretched so
@@ -476,5 +551,17 @@ mod tests {
             .unwrap();
         assert!(text.to_uppercase().contains("WOOLWORTHS"), "{text}");
         assert!(text.contains("3.40"), "{text}");
+        // the same lines, each with where it is in the picture as read
+        let found = reader
+            .find_rgba(img.as_raw(), img.width(), img.height(), Layout::Rows)
+            .unwrap();
+        let joined: Vec<&str> = found.lines.iter().map(|l| l.text.as_str()).collect();
+        assert_eq!(joined.join("\n"), text);
+        assert!(found.width <= MAX_SIDE && found.height <= MAX_SIDE);
+        for l in &found.lines {
+            assert!(l.width > 0 && l.height > 0, "{l:?}");
+            assert!(l.left + l.width <= found.width + 2, "{l:?}");
+            assert!(l.top + l.height <= found.height + 2, "{l:?}");
+        }
     }
 }

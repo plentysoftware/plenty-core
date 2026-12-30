@@ -8,7 +8,7 @@
 // re-exports every piece here; apps may still import this file ("@plenty/people.slint"). plenty_ui::people works out
 // initials, letters, text colours and the hang-up colour.
 import { PlentyTheme } from "pieces/theme.slint";
-import { Chip, IconButton, CountBadge } from "pieces/basics.slint";
+import { Chip, IconButton, CountBadge, TrailButton } from "pieces/basics.slint";
 
 // A person's picture: their photo inside a ring of their colour, or their initial on a circle of it. `ink` is the
 // text colour that reads on the colour (plenty_ui::people::ink).
@@ -244,7 +244,7 @@ export component PeopleRow inherits Rectangle {
     }
     lay := HorizontalLayout {
         padding-left: root.side + PlentyTheme.gap;
-        padding-right: root.side + (root.has-action ? 0px : PlentyTheme.page-pad);
+        padding-right: root.side + (root.has-action ? 8px : PlentyTheme.page-pad);
         padding-top: root.above + 8px * PlentyTheme.space;
         padding-bottom: root.above + 8px * PlentyTheme.space;
         spacing: PlentyTheme.gap;
@@ -282,9 +282,10 @@ export component PeopleRow inherits Rectangle {
                 CountBadge { count: root.count; }
             }
         }
+        // the round trailing icon (Plenty Core 0.35.2; the redesign's `.prow .trail`): a filled circle, not a bare icon
         if root.has-action: VerticalLayout {
             alignment: center;
-            IconButton { icon: root.action-icon; label: root.action-label; tint: PlentyTheme.text-accent; clicked => { root.action(); } }
+            TrailButton { icon: root.action-icon; label: root.action-label; clicked => { root.action(); } }
         }
     }
 }

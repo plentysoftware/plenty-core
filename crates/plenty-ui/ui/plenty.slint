@@ -8,20 +8,25 @@
 export { PlentyTheme, TilePalette, PlentyBusy, MenuItem, GroupedItem, MenuPlace, PlentyBackdrop, PlentyMenuHost, PlentyAskHost, PlentyChooseHost, PlentyChooseKind, PlentyChooseRow, PlentyDrag, PlentyQrHost, PlentyLockHost } from "pieces/theme.slint";
 export { PlentyWindow } from "pieces/window.slint";
 export { ChooseScreen } from "pieces/choose.slint";
-export { IconButton, Card, Row, Switch, SwitchRow, Button, MainAction, Chip, SectionTitle, Spinner, Icon, DragArea, PlentyScroll, ChoiceCircle, CountBadge, RowLine, IconTile } from "pieces/basics.slint";
+export { IconButton, Card, Row, Switch, SwitchRow, Button, MainAction, Chip, SectionTitle, Spinner, Icon, DragArea, PlentyScroll, ChoiceCircle, CountBadge, RowLine, IconTile, XButton, TrailButton } from "pieces/basics.slint";
 export { SearchBar, Tab, BottomBar, TopBar, BarKind, TopAction, SelectBar, BarAction, PeriodSwitcher, FormatRow, FindBar, MoreChip, ChipsWithMore } from "pieces/bars.slint";
 export { SharePlace, SharePerson, ShareSheet, Menu, PlentyMenu, PickerChip, PickerTile, PickerLine, ModePicker, GroupedMenu, QuickRowData, QuickPanel, ChipsMenu } from "pieces/menus.slint";
 export { LockScreen, Dialog, Choice, ChoiceDialog, Message, EmptyScreen, NeedRow, NeedsYou, BigChoices, ActionAndMessage, ScreenshotBlocked, WarningCard, ProgressBar, ActionCard, ProgressRow, LoadingBar, Backdrop, PullToRefresh } from "pieces/feedback.slint";
-export { TextBox, Field, Wheel, ServerForm, PasswordFields, NumberItem, NumbersRow, ColourPicker, Stepper, Segmented, DayData, DayCircles, PlentySlider, NumberKeypad, TimePicker, DatePicker, ChoiceCard, ChoiceScreen, FormScreen, StepScreen, RadioCard, TickRowData, TickList, WriteYourOwn, SwatchPicker, ThingLookPicker, MarkdownEditor, SliderRow, TagRow, TagChips, TagPicker, NumbersUnitsRow } from "pieces/forms.slint";
+export { TextBox, Field, Wheel, ServerForm, PasswordFields, NumberItem, NumbersRow, ColourPicker, Stepper, Segmented, DayData, DayCircles, PlentySlider, NumberKeypad, TimePicker, DatePicker, ChoiceCard, ChoiceScreen, FormScreen, StepScreen, RadioCard, TickRowData, TickList, WriteYourOwn, SwatchPicker, ThingLookPicker, MarkdownEditor, SliderRow, TagRow, TagChips, TagPicker, NumbersUnitsRow, FormValueRow } from "pieces/forms.slint";
 export { BinItem, RecycleBin, AnswerRowData, AnswersCard, PinnedItem, PinnedItems, GroupLabel, GridCard, ArrangeGrid, ListDetail, ListPane, DetailPane, ListPickItem, ListPickAction, ListPicker, ArrangeRow, Tile, TileGrid, CardList, ListRow } from "pieces/lists.slint";
 export { Point, FirstOpen, JoinScreen, PlentyJoin, JoinStart, QrCode, SendOnceDialog } from "pieces/join.slint";
-export { SettingsPage, SettingsRowData, SettingsSectionData, SettingsList, ChooserScreen, HelpItem, HelpScreen, FeedbackScreen } from "pieces/settings.slint";
+export { SettingsPage, SettingsRowData, SettingsSectionData, SettingsList, ChooserScreen, HelpItem, HelpScreen, FeedbackScreen, SafetySource, SafetyCards } from "pieces/settings.slint";
 export { ZoomPicture, WordBox, Timeline, MapTile, MapPicker, ReceiptTileData, ReceiptTile, ReceiptGrid, ReceiptViewer, ScanScreen, MdBlock, MarkdownView, MiniPlayer, SeekBar, PlayerControls, Pill, Waveform, RoundButton, ContactActions, PlayerCard, ReaderView, ReaderPanel, PinMap } from "pieces/media.slint";
-export { ChartBar, ChartMark, LineBarChart, LineChart, RangeBar, Meter, ColumnBars, DonutSlice, DonutChart, BarRowData, BarRows, BandChart } from "pieces/charts.slint";
+export { ChartBar, ChartMark, LineBarChart, LineChart, RangeBar, Meter, ColumnBars, DonutSlice, DonutChart, BarRowData, BarRows, BandChart, StatNumber, StatNumbers, WeekBars, StatBarRow, StatBars } from "pieces/charts.slint";
 export { NeedCard, NeedsPage } from "pieces/needs.slint";
 // a sync clash, the two versions side by side (Plenty Core 0.35.0, K8)
 export { ClashLine, ClashSide, ClashCompare } from "pieces/clash.slint";
 export { AddToCalendarSheet } from "pieces/add_to_calendar.slint";
+// Plenty Core 0.35.2: widgets in the new look and their settings page (N2, T29), the scanner frame (T18), and the
+// pages made to print (the emergency sheet and the letter, K15 and K18)
+export { WidgetLook, WidgetFrame, WidgetWallpaper, WidgetSettings } from "pieces/widgets.slint";
+export { FoundOutline, Viewfinder } from "pieces/viewfinder.slint";
+export { SheetLineData, SheetGroupData, EmergencySheetPage, LetterLineData, LetterCard } from "pieces/printed.slint";
 // Edition 5's new pieces (Plenty Core 0.34.8, the new look): the history list, the timeline and its bubbles, the sheet
 // and the progress card
 export { HistoryItem, HistoryDay, HistoryRow, HistoryList, DayPill, Bubble, TimelineItem, TimelineList, Sheet, ProgressCard } from "pieces/look.slint";
