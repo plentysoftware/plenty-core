@@ -2,8 +2,8 @@ name: App screens
 # Plenty Core's screens check (tools/screens.py) for an app, shared by every app (each app's screens.yml calls this,
 # pinned to the same Plenty Core commit as its plenty-core submodule), and by Plenty Core's own sample.
 #
-#   prep    the app built once for the emulator (x86_64), with its Rust cached (rust-cache for crates.io, sccache for
-#           Slint and Plenty Core, which are path dependencies), and the list of walks;
+#   prep    the app built once for the emulator (x86_64), with its Rust cached (rust-cache, the whole target folder,
+#           Slint and Plenty Core's path crates too), and the list of walks;
 #   walk    one emulator per app × screen × shard, side by side: each walks first open, Join Plenty Connect, the tabs
 #           and its share of Settings' top-level rows (PLENTY_SCREENS_SHARD=k/n), from a cached clean emulator
 #           snapshot; the pictures go to the run's downloads (screens-<app>-<screen>-<k>-pictures, 14 days);
@@ -179,18 +179,16 @@ jobs:
         with:
           key: screens-ndk-${{ steps.rust.outputs.ndk }}${{ inputs.selftest && '-selftest' || '' }}
           workspaces: ${{ inputs.rust-workspaces }}
+          # Slint and Plenty Core are path crates: kept in the cache too (Plenty Core 0.35.2; they were sccache's, whose
+          # thousand small entries a run pushed the repo past GitHub's 10 GB and evicted the bigger caches)
+          cache-workspace-crates: true
       - name: cargo-ndk
         run: cargo install cargo-ndk --locked
-      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
-      - name: The build's environment (sccache for Slint and Plenty Core, the one NDK, the app's own)
+      - name: The build's environment (the one NDK, the app's own)
         env:
           RUST_ENV: ${{ inputs.rust-env }}
         run: |
           {
-            echo "SCCACHE_GHA_ENABLED=true"
-            echo "RUSTC_WRAPPER=sccache"
-            # a cache that can't be reached builds without it, never stops the build
-            echo "SCCACHE_IGNORE_SERVER_IO_ERROR=1"
             echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME"
             echo "ANDROID_NDK_ROOT=$ANDROID_NDK_LATEST_HOME"
             echo "ANDROID_JAR=$ANDROID_HOME/platforms/android-36/android.jar"
@@ -212,7 +210,6 @@ jobs:
         run: |
           set -o pipefail
           bash -c "$BUILD_LIB" 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
-          sccache --show-stats | tail -20 || true
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
           gradle-version: ${{ inputs.gradle-version }}

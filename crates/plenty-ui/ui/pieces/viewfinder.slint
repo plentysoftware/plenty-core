@@ -5,7 +5,7 @@
 // phone's camera app takes the picture.
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
 import { PlentyTheme } from "theme.slint";
-import { IconButton } from "basics.slint";
+import { IconButton, Chip } from "basics.slint";
 
 // One outline on the photo (plenty_ui::viewfinder::Outline): where, as fractions of the photo, how far its tappable
 // box may grow above and below it (half the way to the next line), what a screen reader hears, and whether it's
@@ -87,11 +87,10 @@ export component Viewfinder inherits Rectangle {
                 width: f.w * area.dw;
                 y: area.dy + f.y * area.dh - self.up;
                 height: self.line-h + self.up + self.down;
-                accessible-role: button;
-                accessible-label: f.spoken;
-                accessible-checkable: true;
-                accessible-checked: f.chosen;
-                accessible-action-default => { root.tapped(i); }
+                // drawn on the photo and tappable there, but not a node of its own: the photo's words inside it aren't
+                // the app's words to measure (Screens 52778683197 read the card's own words as this box's, under
+                // 4.5:1 and past its edge). Each line is also a chip under the photo, the way a screen reader reaches it
+                accessible-role: none;
                 Rectangle {
                     x: 0px;
                     y: parent.up;
@@ -103,9 +102,31 @@ export component Viewfinder inherits Rectangle {
                     // photo's words stay most of the box; chosen, it's the full accent, otherwise softer
                     border-width: 2px;
                     border-color: f.chosen ? PlentyTheme.accent : PlentyTheme.accent.with-alpha(0.6);
+                    accessible-role: none;
                     background: transparent;
                 }
                 TouchArea { clicked => { root.tapped(i); } }
+            }
+        }
+        // every line found, as a chip in a strip that scrolls sideways (never widening the page): a tap chooses it,
+        // as a tap on its outline does; chosen is filled. "plenty-clip": chips scrolled out of sight aren't read
+        if root.found.length > 0: Rectangle {
+            height: found-chips.preferred-height;
+            min-width: 0px;
+            accessible-role: groupbox;
+            accessible-id: "plenty-clip";
+            Flickable {
+                width: parent.width;
+                height: parent.height;
+                viewport-width: max(self.width, found-chips.preferred-width);
+                viewport-height: self.height;
+                found-chips := HorizontalLayout {
+                    alignment: start;
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    spacing: 8px;
+                    for f[i] in root.found: Chip { label: f.spoken; chosen: f.chosen; clicked => { root.tapped(i); } }
+                }
             }
         }
         HorizontalLayout {

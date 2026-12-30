@@ -82,6 +82,9 @@ export component ImOkScreen inherits Rectangle {
                 // it was out of sight at large text and sideways (Screens 52746105359)
                 Button {
                     label: root.answered != "" ? root.answered : root.ok-label;
+                    // answered once a day: after the tap it says what happened and can't be pressed again (it seemed
+                    // to do nothing on a second tap, Screens 52778683197)
+                    enabled: root.answered == "";
                     main: true;
                     min-height: max(96px, PlentyTheme.touch * 2);
                     max-height: max(120px, PlentyTheme.touch * 2.5);

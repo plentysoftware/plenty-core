@@ -1567,7 +1567,9 @@ export component SampleWindow inherits PlentyWindow {
                             alignment: center;
                             WidgetFrame {
                                 look: root.k2-look;
-                                width: root.k2-across == 2 ? 168px : 300px;
+                                // never wider than the page: a 300px preview took the page past a small phone's edge
+                                // (Screens 52778683197); the wide one fills the room up to 300px
+                                max-width: root.k2-across == 2 ? 168px : 300px;
                                 height: root.k2-down == 2 ? 168px : 84px;
                                 HorizontalLayout {
                                     spacing: 12px;
