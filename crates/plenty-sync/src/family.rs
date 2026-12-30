@@ -313,6 +313,77 @@ pub trait Door {
     fn family_store(&self) -> Option<crate::family_store::Shared<'_>> {
         None
     }
+    /// The person's My card, for [`MY_CARD`] (Plenty Core 0.35.2, CODE-S-01). None: this app keeps none.
+    fn my_card(&self) -> Option<MyCard> {
+        None
+    }
+}
+
+/// The door's question for the person's My card (Plenty Core 0.35.2): one My card across the apps, kept by Contacts
+/// (Talk, T24), which every other Plenty app reads instead of keeping its own (outside review CODE-S-01).
+pub const MY_CARD: &str = "my-card";
+
+/// The person's My card as the door gives it to the other Plenty apps on the phone: the same person, on their own
+/// phone, so the name, the numbers and the emails they put on it. Only apps signed with the family's key can ask
+/// ([`trusts`]); nothing else of Contacts goes through.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct MyCard {
+    /// The name on the card.
+    pub name: String,
+    /// The phone numbers on it, as written.
+    pub phones: Vec<String>,
+    /// The emails on it.
+    pub emails: Vec<String>,
+}
+
+/// The most of each list the door gives.
+const MY_CARD_MOST: usize = 10;
+
+impl MyCard {
+    /// The card as the door's answer.
+    pub fn to_bundle(&self) -> Bundle {
+        let mut b = Bundle::new();
+        b.insert(
+            "name".into(),
+            Value::Text(self.name.chars().take(200).collect()),
+        );
+        let clip = |v: &[String]| -> Vec<String> {
+            v.iter()
+                .take(MY_CARD_MOST)
+                .map(|s| s.chars().take(200).collect())
+                .collect()
+        };
+        b.insert("phones".into(), Value::List(clip(&self.phones)));
+        b.insert("emails".into(), Value::List(clip(&self.emails)));
+        b
+    }
+
+    /// The card from the door's answer; `None` for no card (an empty name, or an app that keeps none).
+    pub fn from_bundle(b: Option<&Bundle>) -> Option<MyCard> {
+        let b = b?;
+        let name = text(b, "name")?.trim().to_string();
+        if name.is_empty() {
+            return None;
+        }
+        let list = |k: &str| -> Vec<String> {
+            match b.get(k) {
+                Some(Value::List(v)) => v.iter().take(MY_CARD_MOST).cloned().collect(),
+                _ => Vec::new(),
+            }
+        };
+        Some(MyCard {
+            name,
+            phones: list("phones"),
+            emails: list("emails"),
+        })
+    }
+}
+
+/// The first My card among the answers of the apps asked (Talk's first, as [`candidates`] lists them).
+pub fn my_card_from(answers: Vec<(String, Option<Bundle>)>) -> Option<MyCard> {
+    answers
+        .into_iter()
+        .find_map(|(_, b)| MyCard::from_bundle(b.as_ref()))
 }
 
 /// One of an app's pairings, as another Plenty app on the phone sees it (the Kotlin `PairFamily.pairsJson`).
@@ -482,6 +553,10 @@ pub fn answer(
             }
         }
         STATE => state_bundle(&door.state()?),
+        MY_CARD => match door.my_card() {
+            Some(card) => card.to_bundle(),
+            None => problem("This app keeps no My card."),
+        },
         "code" => {
             if !joined {
                 problem("not joined")
@@ -831,6 +906,58 @@ mod tests {
         fn interval(&self, minutes: i32) {
             self.log.borrow_mut().push(format!("interval {minutes}"));
         }
+    }
+
+    struct WithCard;
+
+    impl Door for WithCard {
+        fn status(&self) -> Status {
+            Status::default()
+        }
+        fn can_sync_now(&self) -> bool {
+            false
+        }
+        fn sync(&self, _resync: bool) -> Started {
+            Started::Queued
+        }
+        fn code(&self, _app: &str) -> Result<Option<String>, String> {
+            Ok(None)
+        }
+        fn join(
+            &self,
+            _link: &JoinLink,
+            _device: &str,
+            _interval: Option<i32>,
+        ) -> Result<(), String> {
+            Ok(())
+        }
+        fn leave(&self) {}
+        fn interval(&self, _minutes: i32) {}
+        fn my_card(&self) -> Option<MyCard> {
+            Some(MyCard {
+                name: "Alex Rivers".into(),
+                phones: vec!["0400 555 123".into()],
+                emails: vec!["alex@example.com".into()],
+            })
+        }
+    }
+
+    #[test]
+    fn one_my_card_through_the_door() {
+        let asker = "org.plentysoftware.wallet";
+        let got = answer(&WithCard, MY_CARD, None, &Bundle::new(), asker);
+        let card = MyCard::from_bundle(got.as_ref()).unwrap();
+        assert_eq!(card.name, "Alex Rivers");
+        assert_eq!(card.phones, vec!["0400 555 123".to_string()]);
+        // an app that keeps none says so, and the asker moves on to the next
+        let none = answer(&Fake::default(), MY_CARD, None, &Bundle::new(), asker);
+        assert!(MyCard::from_bundle(none.as_ref()).is_none());
+        let first = my_card_from(vec![
+            ("org.plentysoftware.notes".into(), none),
+            ("org.plentysoftware.talk".into(), got),
+        ]);
+        assert_eq!(first.map(|c| c.name), Some("Alex Rivers".to_string()));
+        assert!(my_card_from(Vec::new()).is_none());
     }
 
     #[test]

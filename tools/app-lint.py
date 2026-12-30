@@ -9,6 +9,8 @@ It fails (exit 1, each finding a line) when:
 - the app ships its own Settings icon (Standard §5.4, look-book answer 2: Core's gear.svg is the one Settings cog in
   every app, always last in the top bar; Camera's cam_settings.svg was the last of its own): a picture file whose name
   says settings, gear or cog, or a .slint file that loads one.
+- `docs/STATUS.md` is over 40 lines (Plenty Core 0.35.2, outside review DOC-04): STATUS says where the app is now;
+  its history goes in `docs/HISTORY.md`.
 
 Plenty Core's own folder (the plenty-core submodule), build output and `docs` (screenshots) are never looked at.
 """
@@ -21,6 +23,21 @@ SETTINGS_ICON = re.compile(r"(^|[^a-z])(settings?|gear|cog)([^a-z]|$)", re.I)
 LOADS = re.compile(r"@image-url\(\s*\"([^\"]+)\"\s*\)")
 # `docs`: pictures of the app's own screens there (a Settings page's screenshot, "settings.png") aren't icons
 SKIP_DIRS = {".git", "plenty-core", "target", "build", ".gradle", "node_modules", "jniLibs", "docs"}
+# docs/STATUS.md's most lines (DOC-04)
+STATUS_MOST = 40
+
+
+def status_findings(top):
+    path = os.path.join(top, "docs", "STATUS.md")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            lines = sum(1 for _ in fh)
+    except OSError:
+        return []
+    if lines <= STATUS_MOST:
+        return []
+    return [f"docs/STATUS.md: {lines} lines, over {STATUS_MOST} (it says where the app is now; move its history "
+            f"to docs/HISTORY.md)"]
 
 
 def findings(top):
@@ -46,7 +63,7 @@ def findings(top):
                     if SETTINGS_ICON.search(stem) and "plenty-core" not in url:
                         out.append(f"{shown}: loads its own Settings icon {url} (TopBar's settings action draws "
                                    f"Core's gear, Standard §5.4)")
-    return out
+    return out + status_findings(top)
 
 
 def main():

@@ -13,6 +13,7 @@ pub mod csv;
 pub mod everything;
 pub mod lan;
 pub mod schedule;
+pub mod send;
 pub mod settings;
 pub mod unpack;
 pub mod vcard;

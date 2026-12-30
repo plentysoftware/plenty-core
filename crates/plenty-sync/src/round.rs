@@ -79,6 +79,11 @@ pub trait SyncApp: Send + Sync + 'static {
     fn family_store(&self) -> Option<crate::family_store::Shared<'_>> {
         None
     }
+    /// The person's My card, for the other Plenty apps on the phone to read through Core's door (Plenty Core 0.35.2;
+    /// one My card across the apps, kept by Contacts: T24, outside review CODE-S-01). Default: none; Talk answers it.
+    fn my_card(&self) -> Option<crate::family::MyCard> {
+        None
+    }
     /// What came down but can't go into the phone yet, in the app's words (Plenty Core 0.34.6; Talk: "120 texts from
     /// Plenty Connect are waiting. Make Talk your texting app to bring them in."). Read after every round and by
     /// [`refresh_waiting`]; the join's Got it page and the Plenty Connect page show it until it's None. Default: none.

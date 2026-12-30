@@ -55,6 +55,11 @@ allow = [
 # one list for the whole family: a licence no Core crate uses yet is no fault
 unused-allowed-license = "allow"
 
+# SQLCipher's source (Plenty Core 0.35.2, C4): SQLite's own blessing and LibTomCrypt's WTFPL, for this crate only
+exceptions = [
+    { allow = ["blessing", "WTFPL"], crate = "sqlcipher-src" },
+]
+
 [licenses.private]
 # the sample app (publish = false): GPL-3.0-or-later, as Core
 ignore = true

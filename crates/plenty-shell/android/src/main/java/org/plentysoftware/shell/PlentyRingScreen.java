@@ -87,16 +87,26 @@ public class PlentyRingScreen extends Activity {
         root.setFitsSystemWindows(true);
         root.setPadding(dp(24), dp(48), dp(24), dp(32));
 
-        root.addView(text(r.optString("title"), 28, fg, true));
-        TextView time = text(DateFormat.getTimeFormat(this).format(new Date()), 72, fg, true);
-        root.addView(time);
+        // a lost phone being rung (plenty_shell::alarm::RingLook::Found, Plenty Core 0.35.2, K10): no time, the finder's
+        // line big, and only Stop ringing, which works without unlocking
+        boolean found = "found".equals(r.optString("look"));
         String line = r.optString("text");
-        if (!line.isEmpty()) root.addView(text(line, 22, fg, false));
+        if (found) {
+            View top = new View(this);
+            root.addView(top, new LinearLayout.LayoutParams(1, 0, 1f));
+            root.addView(text(r.optString("title"), 22, fg, false));
+            if (!line.isEmpty()) root.addView(text(line, 32, fg, true));
+        } else {
+            root.addView(text(r.optString("title"), 28, fg, true));
+            TextView time = text(DateFormat.getTimeFormat(this).format(new Date()), 72, fg, true);
+            root.addView(time);
+            if (!line.isEmpty()) root.addView(text(line, 22, fg, false));
+        }
 
         View space = new View(this);
         root.addView(space, new LinearLayout.LayoutParams(1, 0, 1f));
 
-        String snooze = r.optString("snooze");
+        String snooze = found ? "" : r.optString("snooze");
         if (!snooze.isEmpty()) {
             root.addView(button(snooze, Color.TRANSPARENT, fg, fg, v -> {
                 PlentyRing.answer(this, "snooze");

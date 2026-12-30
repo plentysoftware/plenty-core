@@ -19,6 +19,13 @@ jobs:
       - run: python3 tools/test_screens_merge.py
       # the app template's lint (tools/app-lint.py: no app's own Settings icon), on made-up app folders
       - run: python3 tools/test_app_lint.py
+      # Plenty Core 0.35.2 (outside review DOC-04): Core's own STATUS says where Core is now, in 40 lines at most; its
+      # history is in docs/HISTORY.md (the same rule app-lint.py holds every app to)
+      - name: docs/STATUS.md is 40 lines at most
+        run: |
+          n=$(wc -l < docs/STATUS.md)
+          if [ "$n" -gt 40 ]; then echo "::error::docs/STATUS.md is $n lines, over 40: move its history to docs/HISTORY.md"; exit 1; fi
+          echo "docs/STATUS.md is $n lines."
       # the shared Build's permission and backup check (tools/apk_check.py), on made-up aapt2 output
       - run: python3 tools/test_apk_check.py
       # the shared Restore's check (tools/restore_check.py): rows read, records matched and counted, flags, the spec, on made-up content query output
@@ -189,6 +196,20 @@ jobs:
       - name: The shell's Java and resources (lint off), and the sample's Android app without its Rust library
         working-directory: samples/android-sample
         run: bash ../../tools/gradle-retry.sh "gradle -q -p . :shell:assembleRelease :shell-camera:assembleRelease :shell-map:assembleRelease :shell-smb:assembleRelease :app:assembleDebug"
+      # Plenty Core 0.35.2 (outside review ENG-04): Android Lint on the shell's four libraries, failing on any error or
+      # warning. Only the checks that ask Maven and Google what's newest are off: they change by themselves, not with
+      # this code (each library's build.gradle.kts says which)
+      - name: Android Lint on the shell's Java and resources
+        if: ${{ !cancelled() }}
+        working-directory: samples/android-sample
+        run: bash ../../tools/gradle-retry.sh "gradle -p . :shell:lintRelease :shell-camera:lintRelease :shell-map:lintRelease :shell-smb:lintRelease --continue"
+      - name: The Lint reports
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: shell-lint-reports
+          path: crates/plenty-shell/android*/build/reports/lint-results-release.*
+          retention-days: 7
       - name: Each reminder delivered once for each time it's due (PlentyOnce, on made-up deliveries)
         if: ${{ !cancelled() }}
         run: |

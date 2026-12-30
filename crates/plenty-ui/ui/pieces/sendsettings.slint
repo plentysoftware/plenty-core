@@ -1,0 +1,82 @@
+// Send my settings (Plenty Core 0.35.2; feature C14, the redesign's page 23): settings only, group by group, to another
+// of my phones, someone at home or a file; and the other side's "Use these settings?". The groups, what goes and what's
+// taken are plenty_backup::send; these pages only draw them.
+// Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
+import { PlentyTheme } from "theme.slint";
+import { Button, SectionTitle } from "basics.slint";
+import { FormScreen, RadioCard, TickList, TickRowData } from "forms.slint";
+
+// Send my settings: the line that it's settings only, Copy to (Another of my phones · Someone at home · A file, one
+// chosen), Which settings (each group ticked or not; privacy groups start unticked), and the main button that says how
+// many ("Copy 2 groups", plenty_backup::send::button_words). go-back() is the back arrow; send() the button.
+export component SendSettingsPage inherits FormScreen {
+    in property <string> line: "Settings only. Contacts, calls and texts stay here";
+    in property <[string]> to-titles: ["Another of my phones", "Someone at home", "A file"];
+    in property <[string]> to-lines: ["Through Plenty Connect", "They choose whether to use them", ""];
+    // which Copy to is chosen (0, 1 or 2); -1 for none yet
+    in-out property <int> chosen-to: 0;
+    // a Copy to that can't be used now (not joined to Plenty Connect: the first two): its line says so and a tap does
+    // nothing (never dimmed: faded words would fail the contrast rule)
+    in property <[bool]> to-off: [false, false, false];
+    in property <string> off-line: "Join Plenty Connect first";
+    in property <[TickRowData]> groups;
+    callback group-toggled(int);
+    callback send();
+    title: "Send my settings";
+    save-label: "Copy";
+    save => { root.send(); }
+    Text {
+        text: root.line;
+        color: PlentyTheme.quiet;
+        font-size: 1.143rem;
+        wrap: word-wrap;
+        accessible-role: AccessibleRole.text;
+    }
+    SectionTitle { text: "Copy to"; }
+    for t[i] in root.to-titles: RadioCard {
+        title: t;
+        line: root.to-off[i] ? root.off-line : root.to-lines[i];
+        chosen: root.chosen-to == i;
+        clicked => {
+            if (!root.to-off[i]) {
+                root.chosen-to = i;
+            }
+        }
+    }
+    SectionTitle { text: "Which settings"; }
+    TickList {
+        rows: root.groups;
+        toggled(i) => { root.group-toggled(i); }
+    }
+}
+
+// The other side (Plenty Core 0.35.2, C14): "Alex sent you Talk's settings", what came (each group ticked to start, so
+// the person sees all of it), Use them (the main button, saying how many) and Don't use them. Nothing changes until
+// Use is tapped; each setting then goes through the settings rules (plenty_backup::send::take).
+export component TakeSettingsPage inherits FormScreen {
+    in property <string> line;
+    in property <[TickRowData]> groups;
+    in property <string> decline-label: "Don't use them";
+    callback group-toggled(int);
+    callback use-them();
+    callback decline();
+    title: "Settings sent to you";
+    save-label: "Use them";
+    save => { root.use-them(); }
+    Text {
+        text: root.line;
+        color: PlentyTheme.text;
+        font-size: 1.214rem;
+        wrap: word-wrap;
+        accessible-role: AccessibleRole.text;
+    }
+    SectionTitle { text: "What came"; }
+    TickList {
+        rows: root.groups;
+        toggled(i) => { root.group-toggled(i); }
+    }
+    Button {
+        label: root.decline-label;
+        clicked => { root.decline(); }
+    }
+}

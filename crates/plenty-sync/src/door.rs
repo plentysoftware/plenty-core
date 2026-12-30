@@ -159,6 +159,10 @@ impl Door for CoreDoor {
     fn family_store(&self) -> Option<crate::family_store::Shared<'_>> {
         self.app.family_store()
     }
+
+    fn my_card(&self) -> Option<crate::family::MyCard> {
+        self.app.my_card()
+    }
 }
 
 #[cfg(test)]

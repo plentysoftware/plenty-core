@@ -53,6 +53,15 @@ class AppLint(unittest.TestCase):
             make(t, {"crates/app/ui/icons/cogwheel_art.svg": "<svg/>", "crates/app/ui/icons/recognise.svg": "<svg/>"})
             self.assertEqual(lint.findings(t), [])
 
+    def test_a_long_status_fails_and_a_short_one_passes(self):
+        with tempfile.TemporaryDirectory() as t:
+            make(t, {"docs/STATUS.md": "line\n" * 40, "docs/HISTORY.md": "old\n" * 500})
+            self.assertEqual(lint.findings(t), [])
+            make(t, {"docs/STATUS.md": "line\n" * 41})
+            found = lint.findings(t)
+            self.assertEqual(len(found), 1)
+            self.assertIn("docs/STATUS.md: 41 lines, over 40", found[0])
+
     def test_build_output_and_core_are_not_looked_at(self):
         with tempfile.TemporaryDirectory() as t:
             make(t, {"target/x/settings.svg": "", "plenty-core/samples/settings.svg": "", "android/build/gear.png": ""})

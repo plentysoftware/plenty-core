@@ -565,6 +565,32 @@ pub fn sweep(phone: &Phone) {
     }
 }
 
+/// Empties the shared folder whatever its files' age (Plenty Core 0.35.2, C4): when Lock the data on this phone
+/// goes on, no plain copy made for another app stays behind. Never fails.
+pub fn clear_shared(phone: &Phone) {
+    let Some(dir) = shared_dir(phone) else { return };
+    let Ok(list) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in list.flatten() {
+        let p = e.path();
+        let _ = if p.is_dir() {
+            std::fs::remove_dir_all(p)
+        } else {
+            std::fs::remove_file(p)
+        };
+    }
+}
+
+/// The shared folder itself (the cache's `plenty` folder), made when missing: where [`plenty_store::Store::plain_copy`]
+/// puts a kept file's plain copy for another app (Plenty Core 0.35.2). Older shared files are swept first.
+pub fn shared_folder(phone: &Phone) -> Option<std::path::PathBuf> {
+    sweep(phone);
+    let dir = shared_dir(phone)?;
+    std::fs::create_dir_all(&dir).ok()?;
+    Some(dir)
+}
+
 /// A file in the shared folder (the cache's `plenty` folder), ready to write and then share with [`share_file`]. Its
 /// name keeps only letters, digits, `.`, `_` and `-`, as the Kotlin's. Older shared files are swept first.
 pub fn shared_file(phone: &Phone, name: &str) -> Option<std::path::PathBuf> {
