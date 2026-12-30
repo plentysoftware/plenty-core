@@ -49,7 +49,7 @@ Bundle 5's Core pieces, the rest of Lock the data on this phone (C4), the emerge
   and later; before that the button opens the app, which Android shows only once unlocked). For I'm OK: never
   answered from over the lock screen, never in the way of unlocking.
 - `ImOkScreen`: the full-screen I'm OK the notice opens (large text, the huge I'm OK, I'd like a call, when it asks
-  again, and what happened once tapped).
+  again, and what happened once tapped). Once answered, its buttons say so and can't be tapped again.
 
 ### One My card across the apps (CODE-S-01)
 
@@ -68,6 +68,10 @@ Bundle 5's Core pieces, the rest of Lock the data on this phone (C4), the emerge
   suppressed carries its reason in a comment beside it.
 - **StrictMode in debug builds** (ENG-04): `PlentyActivity` logs disk and network work on the screen's thread and
   leaks; release builds are untouched.
+- **Screens walks in nine shards, thirteen for the long screens** (was seven and ten; 0.35.2's pages took shards to
+  108 minutes): round 5's longest ran 98 minutes, under the unchanged limits.
+- **Screens' prep caches Core's own crates** with the Rust cache instead of sccache, whose thousands of small
+  entries filled GitHub's 10 GB cache for the repo and pushed out Sample APK's (app-screens.yml).
 - **STATUS at most 40 lines** (DOC-04): Check fails Core's longer one, and `tools/app-lint.py` every app's; the
   history goes in `docs/HISTORY.md` (Core's moved there).
 
@@ -86,7 +90,8 @@ Bundle 5's Core pieces, the rest of Lock the data on this phone (C4), the emerge
 - **The scanner frame (T18; `plenty_ui::viewfinder`, `Viewfinder`, `FoundOutline`):** the camera app's photo in the
   frame, each line the text reader found outlined and tappable, what was found in words, and "Read on this phone.
   Nothing is sent anywhere." `plenty_ocr::find_rgba` and `find_grey` say where each line is (`read_grey` uses them).
-  A live camera preview is left for Plenty Scan.
+  A live camera preview is left for Plenty Scan. Each outline is a ring only, and what was found is also a row of
+  chips under the picture, each one choosing its line, so every line can be reached without the picture.
 - **Forms and people rows:** a value on a form has a round × to remove it, and a ring when it was read from a picture
   (`FormValueRow`, `XButton`). A people row's action is a round filled button (`TrailButton`).
 - **Lists (DES-03):** every `CardList` leaves room under its last row (`has-main-action` is now true to start), and
