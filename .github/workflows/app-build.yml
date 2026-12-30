@@ -183,7 +183,7 @@ jobs:
         run: |
           cargo ndk --platform 26 ${{ inputs.abis }} -o jniLibs build --release --locked ${{ inputs.ndk-args }}
           sccache --show-stats | tail -20 || true
-      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-read-only: false
       # tried again only when a download failed (Maven Central's 429), never for a real fault (Plenty Core 0.34.3)
