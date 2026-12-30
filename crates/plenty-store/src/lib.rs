@@ -18,11 +18,13 @@ pub mod extras;
 /// Every change kept for a while, so any of it can be undone (Plenty Core 0.35.0, C2).
 pub mod history;
 pub mod rekey;
+/// The whole of the data on this phone locked: the database file and the kept files (Plenty Core 0.35.2, C4).
+pub mod sealing;
 pub mod takeover;
 pub mod tree;
 
 use std::fs;
-use std::io::{Read, Write};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
@@ -45,7 +47,7 @@ const DAY_MS: i64 = 86_400_000;
 pub enum StoreError {
     /// The database couldn't be read or written.
     #[error("the app's storage couldn't be read or written")]
-    Database(#[from] rusqlite::Error),
+    Database(rusqlite::Error),
     /// A file couldn't be read or written.
     #[error("a file couldn't be read or written")]
     File(#[from] std::io::Error),
@@ -77,6 +79,60 @@ fn open_sealed(key: &Key, coll: &str, id: &str, text: &str) -> Result<String, St
         Err(StoreError::Damaged)
     } else {
         Ok(plain)
+    }
+}
+
+impl From<rusqlite::Error> for StoreError {
+    /// An encrypted database read without its key says "not a database": that's the data locked (Plenty Core
+    /// 0.35.2, C4), not damage.
+    fn from(e: rusqlite::Error) -> StoreError {
+        match e.sqlite_error_code() {
+            Some(rusqlite::ErrorCode::NotADatabase) => StoreError::Locked,
+            _ => StoreError::Database(e),
+        }
+    }
+}
+
+/// What every kept file is sealed with, tied to (Plenty Core 0.35.2, C4). A new file's hash is only known once it's
+/// all read, after its pieces are sealed, so the hash itself can't be the label.
+const KEPT_LABEL: &str = "plenty-kept-file";
+
+/// Reads what's given, working out its SHA-256 and size on the way, and stops past `max` bytes.
+struct Tee<'a> {
+    inner: &'a mut dyn Read,
+    sha: Sha256,
+    total: u64,
+    max: u64,
+    over: bool,
+}
+
+impl Read for Tee<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let n = self.inner.read(buf)?;
+        self.total += n as u64;
+        if self.total > self.max {
+            self.over = true;
+            return Err(io::Error::other("the file is too big"));
+        }
+        self.sha.update(buf.get(..n).unwrap_or(&[]));
+        Ok(n)
+    }
+}
+
+/// A kept file to read a piece at a time: as it is, or opened as it's read when the data on this phone is locked.
+pub struct KeptFile(Kept);
+
+enum Kept {
+    Plain(fs::File),
+    Sealed(Box<sealing::SealedReader<fs::File>>),
+}
+
+impl Read for KeptFile {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        match &mut self.0 {
+            Kept::Plain(f) => f.read(buf),
+            Kept::Sealed(r) => r.read(buf),
+        }
     }
 }
 
@@ -135,6 +191,8 @@ pub const LOCK_STEP: usize = 400;
 /// One app's store.
 pub struct Store {
     db: Mutex<Connection>,
+    /// `store.db`'s path: encrypted whole while the data on this phone is locked (Plenty Core 0.35.2).
+    path: PathBuf,
     files: PathBuf,
     /// The app's data key while Lock the data on this phone is on (Plenty Core 0.35.0, C4): every record's data is
     /// kept sealed under it. Never kept by the store itself.
@@ -142,10 +200,51 @@ pub struct Store {
 }
 
 impl Store {
-    /// Opens (or makes) the store in `dir`: `store.db` and a `files` folder.
+    /// Opens (or makes) the store in `dir`: `store.db` and a `files` folder. When the data on this phone is locked
+    /// (the file is encrypted, Plenty Core 0.35.2), every read says [`StoreError::Locked`] until
+    /// [`Store::set_data_key`] gives the key, so call that (or `plenty_shell::secret::apply_data_lock`) straight
+    /// after opening, before anything is read. A swap a phone stopped part-way through is finished first.
     pub fn open(dir: &Path) -> Result<Store, StoreError> {
         fs::create_dir_all(dir.join("files"))?;
-        let db = Connection::open(dir.join("store.db"))?;
+        let path = dir.join("store.db");
+        sealing::settle(&path)?;
+        let db = Self::open_conn(&path, None)?;
+        Ok(Store {
+            db: Mutex::new(db),
+            path,
+            files: dir.join("files"),
+            key: Mutex::new(None),
+        })
+    }
+
+    /// Opens the database file: an encrypted one with `key` (refused as [`StoreError::Damaged`] when it doesn't open
+    /// with it; left locked without one), a plain one as it is. Its tables are made when missing.
+    fn open_conn(path: &Path, key: Option<&Key>) -> Result<Connection, StoreError> {
+        let db = Connection::open(path)?;
+        if sealing::db_sealed(path) {
+            let Some(k) = key else {
+                // locked: every read says so until the key comes
+                return Ok(db);
+            };
+            db.execute_batch(&format!("PRAGMA key = \"{}\";", sealing::key_spec(k)))?;
+            // the wrong key shows at the first read
+            let first = db.query_row("SELECT count(*) FROM sqlite_master", [], |r| {
+                r.get::<_, i64>(0)
+            });
+            if let Err(e) = first {
+                return Err(match StoreError::from(e) {
+                    StoreError::Locked => StoreError::Damaged,
+                    other => other,
+                });
+            }
+            db.execute_batch("PRAGMA secure_delete = ON")?;
+        }
+        Self::setup(&db)?;
+        Ok(db)
+    }
+
+    /// Makes the store's tables when they're missing.
+    fn setup(db: &Connection) -> Result<(), StoreError> {
         db.execute_batch(
             "PRAGMA journal_mode = WAL;
              CREATE TABLE IF NOT EXISTS records (
@@ -159,12 +258,13 @@ impl Store {
              CREATE TABLE IF NOT EXISTS counter (one INTEGER PRIMARY KEY CHECK (one = 1), n INTEGER NOT NULL);
              INSERT OR IGNORE INTO counter (one, n) VALUES (1, 0);",
         )?;
-        history::ensure(&db)?;
-        Ok(Store {
-            db: Mutex::new(db),
-            files: dir.join("files"),
-            key: Mutex::new(None),
-        })
+        history::ensure(db)?;
+        Ok(())
+    }
+
+    /// Whether the database file is encrypted whole (Lock the data on this phone, Plenty Core 0.35.2).
+    pub fn database_sealed(&self) -> bool {
+        sealing::db_sealed(&self.path)
     }
 
     /// Opens the store with the app's data key (Lock the data on this phone, Plenty Core 0.35.0, C4), before anything
@@ -184,10 +284,21 @@ impl Store {
 
     /// Sets (or with None forgets) the data key without changing anything kept: what's sealed opens with it, and
     /// what's written from now on is sealed. Turning the lock on is [`Store::lock_data`]; off, [`Store::unlock_data`].
+    /// An encrypted database is opened again with the key (Plenty Core 0.35.2): a key it doesn't open with is
+    /// refused ([`StoreError::Damaged`]) and nothing changes; None leaves it locked.
     pub fn set_data_key(&self, key: Option<Key>) -> Result<(), StoreError> {
-        if key.is_some() {
-            // what's overwritten or deleted from now on is cleared on the file, never left readable in a free page
-            self.db().execute_batch("PRAGMA secure_delete = ON")?;
+        {
+            let mut db = self.db();
+            if sealing::db_sealed(&self.path) {
+                *db = match &key {
+                    Some(k) => Self::open_conn(&self.path, Some(k))?,
+                    None => Connection::open(&self.path)?,
+                };
+            }
+            if key.is_some() {
+                // what's overwritten or deleted from now on is cleared on the file, never left readable in a free page
+                db.execute_batch("PRAGMA secure_delete = ON")?;
+            }
         }
         *self.key.lock().unwrap_or_else(|e| e.into_inner()) = key;
         Ok(())
@@ -213,8 +324,10 @@ impl Store {
 
     /// Lock the data on this phone (Plenty Core 0.35.0, C4): sets the data key and seals every record kept plain,
     /// [`LOCK_STEP`] at a time, each step its own transaction, so a phone that stops part-way loses nothing (what's
-    /// sealed opens, what isn't yet is read as it is) and the next call carries on. Then the old plain pages are
-    /// cleared from the file. Returns how many records it sealed.
+    /// sealed opens, what isn't yet is read as it is) and the next call carries on. Since 0.35.2 the kept files and
+    /// thumbnails are sealed too, and the whole database file is encrypted: names, dates and sync records with it
+    /// (made beside the old file and swapped in once whole; the old file is overwritten before it goes). Returns how
+    /// many records it sealed.
     pub fn lock_data(&self, key: Key) -> Result<usize, StoreError> {
         self.set_data_key(Some(key.clone()))?;
         let mut done = 0;
@@ -227,8 +340,135 @@ impl Store {
         }
         // the change history is sealed too (Plenty Core 0.35.0, C2), so no earlier version stays readable
         let versions = history::seal_all(&self.db(), &key)?;
-        if done > 0 || versions > 0 {
+        self.reseal_files(Some(&key))?;
+        if !sealing::db_sealed(&self.path) {
+            // the whole file encrypted: a fresh copy, so no old page of it stays readable either
+            self.export(Some(&key))?;
+        } else if done > 0 || versions > 0 {
             self.clear_old_pages()?;
+        }
+        Ok(done)
+    }
+
+    /// Copies the database into a new file, encrypted under `key` (or plain with None), and swaps it in once it's
+    /// whole (Plenty Core 0.35.2). Whatever happens, the store is opened again from the file in place.
+    fn export(&self, key: Option<&Key>) -> Result<(), StoreError> {
+        let next = sealing::next_path(&self.path);
+        sealing::shred(&next)?;
+        let mut db = self.db();
+        db.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
+        let spec = key.map(sealing::key_spec).unwrap_or_default();
+        db.execute(
+            "ATTACH DATABASE ?1 AS plenty_next KEY ?2",
+            params![next.to_string_lossy().to_string(), spec],
+        )?;
+        let copied = db.query_row("SELECT sqlcipher_export('plenty_next')", [], |_| Ok(()));
+        let detached = db.execute_batch("DETACH DATABASE plenty_next");
+        if let Err(e) = copied
+            .map_err(StoreError::from)
+            .and(detached.map_err(StoreError::from))
+        {
+            drop(db);
+            let _ = sealing::shred(&next);
+            return Err(e);
+        }
+        // the old file closed, then the new one swapped in
+        *db = Connection::open_in_memory()?;
+        let swapped = sealing::swap_in(&self.path);
+        sealing::settle(&self.path)?;
+        let k = key.cloned().or_else(|| self.data_key());
+        *db = Self::open_conn(&self.path, k.as_ref())?;
+        swapped?;
+        Ok(())
+    }
+
+    /// Seals (with a key) or opens (with None, using the data key) every kept file and thumbnail, one at a time: a
+    /// file is written anew beside the old one, the old one moved aside, the new one put in its place, then the old
+    /// one overwritten and removed. Anything a phone stopped part-way through is finished first.
+    fn reseal_files(&self, seal_with: Option<&Key>) -> Result<usize, StoreError> {
+        let key = match seal_with {
+            Some(k) => k.clone(),
+            None => match self.data_key() {
+                Some(k) => k,
+                None => return Ok(0),
+            },
+        };
+        let mut done = 0;
+        let Ok(list) = fs::read_dir(&self.files) else {
+            return Ok(0);
+        };
+        let mut names = Vec::new();
+        for e in list.flatten() {
+            names.push(e.file_name().to_string_lossy().to_string());
+        }
+        // what a phone stopped part-way through: an old copy aside, or a half-made new one
+        for n in &names {
+            if let Some(hash) = n.strip_prefix('.').and_then(|m| m.strip_suffix(".aside")) {
+                let kept = self.files.join(hash);
+                if kept.is_file() {
+                    sealing::shred(&self.files.join(n))?;
+                } else {
+                    fs::rename(self.files.join(n), kept)?;
+                }
+            } else if n.starts_with('.') && n.ends_with(".reseal.part") {
+                sealing::shred(&self.files.join(n))?;
+            }
+        }
+        // the folder again, with what came back from aside
+        let names: Vec<String> = fs::read_dir(&self.files)?
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
+        for n in &names {
+            let Some(hash) = FileHash::parse(n) else {
+                continue;
+            };
+            let path = self.file_path(&hash);
+            if !path.is_file() || sealing::file_is_sealed(&path) == seal_with.is_some() {
+                continue;
+            }
+            let tmp = self.files.join(format!(".{n}.reseal.part"));
+            let aside = self.files.join(format!(".{n}.aside"));
+            {
+                let mut from = fs::File::open(&path)?;
+                let mut out = fs::File::create(&tmp)?;
+                if seal_with.is_some() {
+                    sealing::seal_stream(&key, KEPT_LABEL, &mut from, &mut out)?;
+                } else {
+                    let mut r = sealing::SealedReader::new(from, key.clone(), KEPT_LABEL)?;
+                    io::copy(&mut r, &mut out)?;
+                }
+                out.sync_all()?;
+            }
+            fs::rename(&path, &aside)?;
+            fs::rename(&tmp, &path)?;
+            sealing::shred(&aside)?;
+            done += 1;
+        }
+        // thumbnails can be made again, so each is simply written anew
+        if let Ok(thumbs) = fs::read_dir(self.files.join("thumbs")) {
+            for t in thumbs.flatten() {
+                let name = t.file_name().to_string_lossy().to_string();
+                if name.ends_with(".part") {
+                    continue;
+                }
+                let Ok(bytes) = fs::read(t.path()) else {
+                    continue;
+                };
+                let sealed = bytes.starts_with(sealing::THUMB_MAGIC);
+                if sealed == seal_with.is_some() {
+                    continue;
+                }
+                let new = if seal_with.is_some() {
+                    sealing::seal_thumb(&key, &name, &bytes)
+                } else {
+                    sealing::open_thumb(Some(&key), &name, bytes)
+                };
+                sealing::shred(&t.path())?;
+                if let Some(b) = new {
+                    fs::write(t.path(), b)?;
+                }
+            }
         }
         Ok(done)
     }
@@ -292,6 +532,11 @@ impl Store {
             done += sealed.len();
         }
         history::open_all(&self.db(), &key)?;
+        // the kept files opened, and the database file made plain again (Plenty Core 0.35.2)
+        self.reseal_files(None)?;
+        if sealing::db_sealed(&self.path) {
+            self.export(None)?;
+        }
         *self.key.lock().unwrap_or_else(|e| e.into_inner()) = None;
         Ok(done)
     }
@@ -547,25 +792,55 @@ impl Store {
         data: &mut dyn Read,
     ) -> Result<(), StoreError> {
         let tmp = self.files.join(format!(".{}.part", hash.as_str()));
-        let mut out = fs::File::create(&tmp)?;
-        let mut sha = Sha256::new();
-        let mut buf = vec![0u8; 64 * 1024];
-        loop {
-            let n = data.read(&mut buf)?;
-            if n == 0 {
-                break;
+        let got = match self.write_kept(data, &tmp, u64::MAX) {
+            Ok((got, _)) => got,
+            Err(e) => {
+                let _ = fs::remove_file(&tmp);
+                return Err(e);
             }
-            let piece = buf.get(..n).unwrap_or(&[]);
-            sha.update(piece);
-            out.write_all(piece)?;
-        }
-        out.sync_all()?;
-        if URL_SAFE_NO_PAD.encode(sha.finalize()) != hash.as_str() {
+        };
+        if got != hash.as_str() {
             let _ = fs::remove_file(&tmp);
             return Err(StoreError::WrongFile);
         }
         fs::rename(&tmp, self.file_path(hash))?;
         Ok(())
+    }
+
+    /// Writes what `data` gives into `tmp`, sealed while the data on this phone is locked, never past `max` bytes:
+    /// the SHA-256 (as a hash's text) and size of what was given.
+    fn write_kept(
+        &self,
+        data: &mut dyn Read,
+        tmp: &Path,
+        max: u64,
+    ) -> Result<(String, u64), StoreError> {
+        let mut tee = Tee {
+            inner: data,
+            sha: Sha256::new(),
+            total: 0,
+            max,
+            over: false,
+        };
+        let key = self.data_key();
+        let written = (|| -> io::Result<()> {
+            let mut out = fs::File::create(tmp)?;
+            match &key {
+                Some(k) => {
+                    sealing::seal_stream(k, KEPT_LABEL, &mut tee, &mut out)?;
+                }
+                None => {
+                    io::copy(&mut tee, &mut out)?;
+                }
+            }
+            out.flush()?;
+            out.sync_all()
+        })();
+        if tee.over {
+            return Err(StoreError::TooBig);
+        }
+        written?;
+        Ok((URL_SAFE_NO_PAD.encode(tee.sha.finalize()), tee.total))
     }
 
     /// Notes that a record is on the server at `rev` exactly as it is here (restore moved it): nothing to send.
@@ -642,29 +917,10 @@ impl Store {
             std::process::id(),
             NEXT_PART.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         ));
-        let result = (|| {
-            let mut out = fs::File::create(&tmp)?;
-            let mut sha = Sha256::new();
-            let mut buf = vec![0u8; 64 * 1024];
-            let mut total: u64 = 0;
-            loop {
-                let n = data.read(&mut buf)?;
-                if n == 0 {
-                    break;
-                }
-                total += n as u64;
-                if total > max {
-                    return Err(StoreError::TooBig);
-                }
-                let piece = buf.get(..n).unwrap_or(&[]);
-                sha.update(piece);
-                out.write_all(piece)?;
-            }
-            out.sync_all()?;
-            let text = URL_SAFE_NO_PAD.encode(sha.finalize());
+        let result = self.write_kept(data, &tmp, max).and_then(|(text, total)| {
             let hash = FileHash::parse(&text).ok_or(StoreError::WrongFile)?;
             Ok((hash, total))
-        })();
+        });
         match result {
             Ok((hash, total)) => {
                 let path = self.file_path(&hash);
@@ -682,19 +938,55 @@ impl Store {
         }
     }
 
-    /// A kept file, to read a piece at a time.
-    pub fn open_kept(&self, hash: &FileHash) -> Result<fs::File, StoreError> {
-        Ok(fs::File::open(self.file_path(hash))?)
+    /// A kept file, to read a piece at a time: opened as it's read when it's sealed (which needs the data key,
+    /// [`StoreError::Locked`] without it).
+    pub fn open_kept(&self, hash: &FileHash) -> Result<KeptFile, StoreError> {
+        let path = self.file_path(hash);
+        let f = fs::File::open(&path)?;
+        if sealing::file_is_sealed(&path) {
+            let key = self.data_key().ok_or(StoreError::Locked)?;
+            let r = sealing::SealedReader::new(f, key, KEPT_LABEL)?;
+            return Ok(KeptFile(Kept::Sealed(Box::new(r))));
+        }
+        Ok(KeptFile(Kept::Plain(f)))
     }
 
-    /// A kept file's size in bytes, or `None` when it isn't here.
+    /// A kept file's size in bytes (as it was given, sealed or not), or `None` when it isn't here.
     pub fn file_size(&self, hash: &FileHash) -> Option<u64> {
-        fs::metadata(self.file_path(hash)).ok().map(|m| m.len())
+        let path = self.file_path(hash);
+        let len = fs::metadata(&path).ok()?.len();
+        if sealing::file_is_sealed(&path) {
+            sealing::plain_size(len)
+        } else {
+            Some(len)
+        }
     }
 
-    /// A kept file's path, for handing to the shell (opening it in another app, drawing a PDF's pages).
+    /// A kept file's path as it's kept: sealed while the data on this phone is locked (Plenty Core 0.35.2), so to
+    /// hand a file to the shell (opening it in another app, drawing a PDF's pages) use [`Store::plain_copy`].
     pub fn kept_path(&self, hash: &FileHash) -> PathBuf {
         self.file_path(hash)
+    }
+
+    /// A plain copy of a kept file in `dir`, for handing to the shell or another app: put it in the shell's shared
+    /// folder (`plenty_shell::files`), which is emptied after a day and when the lock goes on. A file that isn't
+    /// sealed is given as it's kept, with no copy.
+    pub fn plain_copy(&self, hash: &FileHash, dir: &Path) -> Result<PathBuf, StoreError> {
+        let path = self.file_path(hash);
+        if !sealing::file_is_sealed(&path) {
+            return Ok(path);
+        }
+        fs::create_dir_all(dir)?;
+        let out_path = dir.join(hash.as_str());
+        let tmp = dir.join(format!(".{}.part", hash.as_str()));
+        {
+            let mut from = self.open_kept(hash)?;
+            let mut out = fs::File::create(&tmp)?;
+            io::copy(&mut from, &mut out)?;
+            out.sync_all()?;
+        }
+        fs::rename(&tmp, &out_path)?;
+        Ok(out_path)
     }
 
     fn thumb_path(&self, hash: &FileHash, side: u32) -> PathBuf {
@@ -703,9 +995,15 @@ impl Store {
             .join(format!("{}-{side}", hash.as_str()))
     }
 
-    /// A file's thumbnail, made once and kept by the file's hash (branch `warranty-core`); `None` until made.
+    /// A file's thumbnail, made once and kept by the file's hash (branch `warranty-core`); `None` until made (or
+    /// while it's sealed and the data key isn't here).
     pub fn thumb(&self, hash: &FileHash, side: u32) -> Option<Vec<u8>> {
-        fs::read(self.thumb_path(hash, side)).ok()
+        let kept = fs::read(self.thumb_path(hash, side)).ok()?;
+        sealing::open_thumb(
+            self.data_key().as_ref(),
+            &format!("{}-{side}", hash.as_str()),
+            kept,
+        )
     }
 
     /// Keeps a file's thumbnail (made by `plenty_ui::receipts`).
@@ -715,7 +1013,14 @@ impl Store {
             fs::create_dir_all(dir)?;
         }
         let tmp = path.with_extension("part");
-        fs::write(&tmp, bytes)?;
+        match self.data_key() {
+            Some(k) => {
+                let name = format!("{}-{side}", hash.as_str());
+                let sealed = sealing::seal_thumb(&k, &name, bytes).ok_or(StoreError::Damaged)?;
+                fs::write(&tmp, sealed)?;
+            }
+            None => fs::write(&tmp, bytes)?,
+        }
         fs::rename(tmp, path)?;
         Ok(())
     }
@@ -884,9 +1189,8 @@ impl SyncSource for Store {
     }
 
     fn open_file(&self, hash: &FileHash) -> Result<Box<dyn Read + Send>, SourceError> {
-        Ok(Box::new(
-            fs::File::open(self.file_path(hash)).map_err(StoreError::from)?,
-        ))
+        // opened as it's read when sealed: the server gets the file itself, never this phone's sealed copy
+        Ok(Box::new(self.open_kept(hash)?))
     }
 
     fn save_file(&self, hash: &FileHash, data: &mut dyn Read) -> Result<(), SourceError> {
@@ -1083,6 +1387,17 @@ mod tests {
         let bytes = raw(dir.path());
         assert!(!has(&bytes, "pudding"), "plain words left in the files");
         assert!(!has(&bytes, "quince"));
+        // since 0.35.2 the whole file is encrypted: no collection names, ids, or SQLite's own header either
+        assert!(
+            !has(&bytes, "notes"),
+            "a collection's name left in the files"
+        );
+        assert!(!has(&bytes, "n123") && !has(&bytes, "n899"));
+        assert!(!has(&bytes, "SQLite format 3"));
+        assert!(!has(&bytes, "CREATE TABLE"));
+        for left in ["store.db.next", "store.db.old"] {
+            assert!(!dir.path().join(left).exists(), "{left} left behind");
+        }
         // opened again with the key, everything reads; without it, nothing does and nothing changes
         let s = Store::open_with_key(dir.path(), Some(key.clone())).unwrap();
         assert_eq!(
@@ -1091,25 +1406,149 @@ mod tests {
         );
         assert_eq!(s.list("notes").unwrap().len(), 900);
         assert_eq!(s.pending("notes").unwrap().len(), 900);
+        assert!(s.database_sealed());
         drop(s);
         let s = Store::open(dir.path()).unwrap();
         assert!(matches!(s.get("notes", "n0"), Err(StoreError::Locked)));
         assert!(s.pending("notes").is_err());
-        // the wrong key opens nothing
-        s.set_data_key(Some(Key::from_slice(&[8; 32]).unwrap()))
-            .unwrap();
-        assert!(matches!(s.get("notes", "n0"), Err(StoreError::Damaged)));
-        assert!(s.unlock_data().is_err());
-        assert!(s.data_locked(), "the key is kept when unlocking stops");
+        assert!(matches!(s.data_counts(), Err(StoreError::Locked)));
+        // the wrong key opens nothing, is refused, and changes nothing
+        assert!(matches!(
+            s.set_data_key(Some(Key::from_slice(&[8; 32]).unwrap())),
+            Err(StoreError::Damaged)
+        ));
+        assert!(
+            !s.data_locked(),
+            "a key the file doesn't open with isn't kept"
+        );
+        assert!(matches!(s.get("notes", "n0"), Err(StoreError::Locked)));
+        assert_eq!(
+            s.unlock_data().unwrap(),
+            0,
+            "nothing to unlock without the key"
+        );
+        assert!(s.database_sealed());
         // turning it off with the right key brings everything back plain
         s.set_data_key(Some(key)).unwrap();
         assert_eq!(s.unlock_data().unwrap(), 900);
         assert!(!s.data_locked());
+        assert!(!s.database_sealed());
         assert_eq!(s.data_counts().unwrap(), (900, 0));
         assert_eq!(
             s.get("notes", "n5").unwrap().unwrap().data["title"],
             "Grandma June's pudding 5"
         );
+        drop(s);
+        // plain again, it opens without a key
+        let s = Store::open(dir.path()).unwrap();
+        assert_eq!(s.list("notes").unwrap().len(), 900);
+    }
+
+    #[test]
+    fn locked_data_seals_the_kept_files_and_thumbnails_too() {
+        let dir = tempfile::tempdir().unwrap();
+        let key = Key::from_slice(&[6; 32]).unwrap();
+        let big: Vec<u8> = b"Riley's school photo "
+            .iter()
+            .cycle()
+            .take(3 * sealing::PIECE + 5)
+            .copied()
+            .collect();
+        let s = Store::open(dir.path()).unwrap();
+        let (before, _) = s.keep_file(&mut &big[..], 1 << 30).unwrap();
+        s.keep_thumb(&before, 360, b"thumb of Riley").unwrap();
+        s.lock_data(key.clone()).unwrap();
+        // one kept after locking is sealed as it's written, with the same hash it would have had plain
+        let (after, n) = s.keep_file(&mut &b"Sam's receipt"[..], 1000).unwrap();
+        assert_eq!(n, 13);
+        assert_eq!(
+            after.as_str(),
+            URL_SAFE_NO_PAD.encode(Sha256::digest(b"Sam's receipt"))
+        );
+        s.keep_thumb(&after, 360, b"thumb of Sam").unwrap();
+        // nothing readable in any file the store keeps
+        let mut every = Vec::new();
+        for folder in [dir.path().join("files"), dir.path().join("files/thumbs")] {
+            for e in fs::read_dir(folder).unwrap().flatten() {
+                if e.path().is_file() {
+                    every.extend(fs::read(e.path()).unwrap());
+                }
+            }
+        }
+        for word in ["Riley", "Sam", "school photo", "receipt", "thumb of"] {
+            assert!(!has(&every, word), "{word} readable in the kept files");
+        }
+        // each reads back whole, with its size as given
+        let mut back = Vec::new();
+        s.open_kept(&before)
+            .unwrap()
+            .read_to_end(&mut back)
+            .unwrap();
+        assert_eq!(back, big);
+        assert_eq!(s.file_size(&before), Some(big.len() as u64));
+        assert_eq!(s.file_size(&after), Some(13));
+        assert_eq!(s.thumb(&after, 360).unwrap(), b"thumb of Sam");
+        assert_eq!(s.thumb(&before, 360).unwrap(), b"thumb of Riley");
+        // what sync sends the server is the file itself, never the sealed copy
+        let mut up = Vec::new();
+        s.open_file(&after).unwrap().read_to_end(&mut up).unwrap();
+        assert_eq!(up, b"Sam's receipt");
+        // a plain copy for the shell, outside the store's folder
+        let out = tempfile::tempdir().unwrap();
+        let copy = s.plain_copy(&after, out.path()).unwrap();
+        assert!(copy.starts_with(out.path()));
+        assert_eq!(fs::read(&copy).unwrap(), b"Sam's receipt");
+        // the same hash given again is refused when the bytes don't match, sealed or not
+        assert!(matches!(
+            s.save_file_checked(&after, &mut &b"something else"[..]),
+            Err(StoreError::WrongFile)
+        ));
+        // without the key nothing opens
+        drop(s);
+        let locked = Store::open(dir.path()).unwrap();
+        assert!(matches!(locked.open_kept(&after), Err(StoreError::Locked)));
+        assert!(locked.thumb(&after, 360).is_none());
+        drop(locked);
+        // turning the lock off opens every file again
+        let s = Store::open_with_key(dir.path(), Some(key)).unwrap();
+        s.unlock_data().unwrap();
+        assert!(!sealing::file_is_sealed(&s.kept_path(&before)));
+        assert_eq!(fs::read(s.kept_path(&after)).unwrap(), b"Sam's receipt");
+        assert_eq!(s.thumb(&before, 360).unwrap(), b"thumb of Riley");
+        assert_eq!(
+            s.plain_copy(&after, out.path()).unwrap(),
+            s.kept_path(&after)
+        );
+    }
+
+    #[test]
+    fn a_file_sealing_stopped_part_way_is_finished_next_time() {
+        let dir = tempfile::tempdir().unwrap();
+        let key = Key::from_slice(&[7; 32]).unwrap();
+        let s = Store::open(dir.path()).unwrap();
+        let (h, _) = s.keep_file(&mut &b"Nan's letter"[..], 1000).unwrap();
+        // stopped after moving the plain file aside, before the sealed one went in: it comes back, then is sealed
+        let files = dir.path().join("files");
+        fs::rename(
+            s.kept_path(&h),
+            files.join(format!(".{}.aside", h.as_str())),
+        )
+        .unwrap();
+        fs::write(files.join(format!(".{}.reseal.part", h.as_str())), b"half").unwrap();
+        s.lock_data(key).unwrap();
+        assert!(sealing::file_is_sealed(&s.kept_path(&h)));
+        let names: Vec<String> = fs::read_dir(&files)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
+        assert!(
+            names.iter().all(|n| !n.starts_with('.')),
+            "left behind: {names:?}"
+        );
+        let mut back = String::new();
+        s.open_kept(&h).unwrap().read_to_string(&mut back).unwrap();
+        assert_eq!(back, "Nan's letter");
     }
 
     #[test]
