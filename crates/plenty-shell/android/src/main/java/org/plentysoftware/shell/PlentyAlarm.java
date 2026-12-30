@@ -1,5 +1,7 @@
 package org.plentysoftware.shell;
 
+import android.annotation.SuppressLint;
+
 import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
@@ -208,6 +210,8 @@ public class PlentyAlarm extends BroadcastReceiver {
         }
     }
 
+    // canExact() asks canScheduleExactAlarms() first and falls back to an inexact alarm; the app declares the permission
+    @SuppressLint("MissingPermission")
     private static void setDue(Context c, JSONObject d) {
         if (d == null) return;
         String id = d.optString("id");
@@ -285,6 +289,8 @@ public class PlentyAlarm extends BroadcastReceiver {
 
     // ---------------------------------------------------------------- Android's alarm clock
 
+    // canExact() asks canScheduleExactAlarms() first and falls back to an inexact alarm; the app declares the permission
+    @SuppressLint("MissingPermission")
     private static void setOne(Context c, JSONObject r) {
         if (r == null) return;
         String id = r.optString("id");

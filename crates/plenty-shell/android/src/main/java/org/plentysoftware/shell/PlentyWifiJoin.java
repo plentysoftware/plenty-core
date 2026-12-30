@@ -1,5 +1,9 @@
 package org.plentysoftware.shell;
 
+import android.annotation.SuppressLint;
+
+import androidx.annotation.ChecksSdkIntAtLeast;
+
 import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.LinkProperties;
@@ -34,6 +38,7 @@ public final class PlentyWifiJoin {
     private static ConnectivityManager.NetworkCallback callback;
 
     /** Whether this phone can join without typing (Android 10 and newer). */
+    @ChecksSdkIntAtLeast(api = 29)
     public static boolean canJoin() {
         return Build.VERSION.SDK_INT >= 29;
     }
@@ -57,6 +62,8 @@ public final class PlentyWifiJoin {
             state = JOINING;
             callback = new ConnectivityManager.NetworkCallback() {
                 @Override
+                // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+                @SuppressLint("MissingPermission")
                 public void onAvailable(Network n) {
                     // the app's own connections use the link while joined
                     cm.bindProcessToNetwork(n);

@@ -1,5 +1,7 @@
 package org.plentysoftware.shell;
 
+import android.annotation.SuppressLint;
+
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -136,6 +138,8 @@ public class PlentySpeak extends Service {
         return START_NOT_STICKY;
     }
 
+    // the <service> and its foregroundServiceType are in each app's own manifest, which the library's Lint can't see
+    @SuppressLint("ForegroundServiceType")
     private void foreground(JSONObject r) {
         String channel = r.optString("channel", "readout");
         NotificationManager nm = getSystemService(NotificationManager.class);

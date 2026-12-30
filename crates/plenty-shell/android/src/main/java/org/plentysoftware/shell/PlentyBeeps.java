@@ -1,5 +1,7 @@
 package org.plentysoftware.shell;
 
+import android.annotation.SuppressLint;
+
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -43,8 +45,7 @@ public class PlentyBeeps extends Service {
         Intent i = new Intent(c, PlentyBeeps.class).putExtra("run", json);
         i.setComponent(PlentyParts.find(c, PlentyBeeps.class, PlentyParts.SERVICE));
         try {
-            if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i);
-            else c.startService(i);
+            c.startForegroundService(i);
         } catch (Throwable t) {
             Log.w(TAG, "the beeps couldn't start", t);
         }
@@ -160,7 +161,7 @@ public class PlentyBeeps extends Service {
             long until = s.optLong("until");
             if (until > 0 && step < steps.length() - 1) {
                 b.setWhen(until).setShowWhen(true).setUsesChronometer(true);
-                if (Build.VERSION.SDK_INT >= 24) b.setChronometerCountDown(true);
+                b.setChronometerCountDown(true);
             }
         }
         Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
@@ -187,6 +188,8 @@ public class PlentyBeeps extends Service {
         return id;
     }
 
+    // the <service> and its foregroundServiceType are in each app's own manifest, which the library's Lint can't see
+    @SuppressLint("ForegroundServiceType")
     private void foreground(Notification n) {
         if (Build.VERSION.SDK_INT >= 34) {
             int[] tries = {

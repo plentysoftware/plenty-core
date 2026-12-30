@@ -1,5 +1,7 @@
 package org.plentysoftware.shell;
 
+import android.annotation.SuppressLint;
+
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
@@ -45,6 +47,8 @@ public final class PlentyEmergency {
     }
 
     /** Every emergency number known on this phone: the three always, then Android's for the SIM (a JSON list). */
+    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    @SuppressLint("MissingPermission")
     public static String numbers(Context c) {
         Set<String> all = new LinkedHashSet<>();
         for (String n : ALWAYS) all.add(n);
@@ -121,7 +125,7 @@ public final class PlentyEmergency {
 
     private static SharedPreferences prefs(Context c) {
         Context a = c.getApplicationContext() != null ? c.getApplicationContext() : c;
-        Context store = Build.VERSION.SDK_INT >= 24 ? a.createDeviceProtectedStorageContext() : a;
+        Context store = a.createDeviceProtectedStorageContext();
         return store.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 }

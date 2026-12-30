@@ -1,5 +1,7 @@
 package org.plentysoftware.shell;
 
+import android.annotation.SuppressLint;
+
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -240,6 +242,8 @@ public class PlentyRing extends Service {
         return START_NOT_STICKY;
     }
 
+    // the <service> and its foregroundServiceType are in each app's own manifest, which the library's Lint can't see
+    @SuppressLint("ForegroundServiceType")
     private void foreground(Notification n) {
         if (Build.VERSION.SDK_INT >= 34) {
             int[] tries = {
@@ -284,6 +288,8 @@ public class PlentyRing extends Service {
         if (running == this) running = null;
     }
 
+    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    @SuppressLint("MissingPermission")
     private void quiet() {
         handler.removeCallbacksAndMessages(null);
         if (player != null) {
@@ -464,6 +470,8 @@ public class PlentyRing extends Service {
 
     // ---------------------------------------------------------------- vibration
 
+    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    @SuppressLint("MissingPermission")
     private void vibrate(JSONObject v) {
         if (v == null) return;
         JSONArray t = v.optJSONArray("timings");
@@ -496,6 +504,8 @@ public class PlentyRing extends Service {
     }
 
     @SuppressWarnings("deprecation")
+    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    @SuppressLint("MissingPermission")
     private static void vibrateOld(Vibrator vib, VibrationEffect e) {
         vib.vibrate(e, ALARM);
     }
@@ -562,6 +572,8 @@ public class PlentyRing extends Service {
         return new Intent().setComponent(PlentyParts.find(this, PlentyRingScreen.class, PlentyParts.ACTIVITY));
     }
 
+    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    @SuppressLint("MissingPermission")
     private Notification notification(JSONObject r) {
         Intent show = screen(r).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION);
         PendingIntent full = PendingIntent.getActivity(this, 2, show,
@@ -609,6 +621,8 @@ public class PlentyRing extends Service {
     }
 
     /** The app's plenty_notification drawable, else its icon, else Android's (as notify.rs). */
+    // the name is one of the app's own resources, looked up at run time: the shell is a library and can't see the app's R
+    @SuppressLint("DiscouragedApi")
     static int icon(Context c) {
         int own = c.getResources().getIdentifier("plenty_notification", "drawable", c.getPackageName());
         if (own != 0) return own;

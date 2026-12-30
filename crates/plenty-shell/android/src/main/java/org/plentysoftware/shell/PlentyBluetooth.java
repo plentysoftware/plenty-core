@@ -68,6 +68,7 @@ public final class PlentyBluetooth {
     /** Waits for the other phone: listens, and announces `token` (6 bytes from the QR code) with the channel. */
     @SuppressWarnings("MissingPermission")
     public static synchronized boolean listen(Context c, final byte[] token) {
+        if (Build.VERSION.SDK_INT < 29) return false;
         if (!ready(c) || token == null || token.length != 6) return false;
         close();
         try {
@@ -149,6 +150,7 @@ public final class PlentyBluetooth {
                 new Thread(new Runnable() {
                     @Override
                     public void run() {
+                        if (Build.VERSION.SDK_INT < 29) return;
                         try {
                             BluetoothSocket s = dev.createInsecureL2capChannel(psm);
                             s.connect();

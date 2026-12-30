@@ -1,5 +1,7 @@
 package org.plentysoftware.shell;
 
+import android.annotation.SuppressLint;
+
 import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.NotificationManager;
@@ -239,6 +241,8 @@ public class PlentyReminder extends BroadcastReceiver {
 
     // ---------------------------------------------------------------- Android's alarms
 
+    // canExact() asks canScheduleExactAlarms() first and falls back to an inexact alarm; the app declares the permission
+    @SuppressLint("MissingPermission")
     private static void setOne(Context c, JSONObject r) {
         if (r == null) return;
         String id = r.optString("id");
@@ -270,6 +274,8 @@ public class PlentyReminder extends BroadcastReceiver {
 
     // ---------------------------------------------------------------- the notification
 
+    // the name is one of the app's own resources, looked up at run time: the shell is a library and can't see the app's R
+    @SuppressLint("DiscouragedApi")
     private static int smallIcon(Context c) {
         int own = c.getResources().getIdentifier("plenty_notification", "drawable", c.getPackageName());
         if (own != 0) return own;

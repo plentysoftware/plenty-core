@@ -41,6 +41,7 @@ public final class PlentyMessages {
 
     /** A Person from Rust's {"name", "uri", "key", "starred"} (Android 9 and later). */
     static Person person(JSONObject p) {
+        if (Build.VERSION.SDK_INT < 28) return null;
         Person.Builder b = new Person.Builder().setName(p.optString("name"));
         String uri = p.optString("uri");
         if (!uri.isEmpty()) b.setUri(uri);

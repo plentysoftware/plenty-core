@@ -1,5 +1,7 @@
 package org.plentysoftware.shell;
 
+import android.annotation.SuppressLint;
+
 import android.content.Context;
 import android.location.Location;
 import android.location.LocationListener;
@@ -43,6 +45,8 @@ public final class PlentyLocation {
     }
 
     /** Every position the phone already has, one per source. */
+    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    @SuppressLint("MissingPermission")
     public static String[] last(Context c) {
         LocationManager m = manager(c);
         if (m == null) return new String[0];
@@ -63,6 +67,8 @@ public final class PlentyLocation {
      * without Google's location service (GrapheneOS, CalyxOS with network location off) GPS is the only source, and a
      * first fix indoors can take a minute: plenty_shell::location::fix_now waits up to 60 seconds.
      */
+    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    @SuppressLint("MissingPermission")
     public static String[] current(Context c, long waitMs) {
         LocationManager m = manager(c);
         if (m == null) return new String[0];

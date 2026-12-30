@@ -1,5 +1,7 @@
 package org.plentysoftware.shell;
 
+import android.annotation.SuppressLint;
+
 import android.content.Context;
 import android.os.BatteryManager;
 import android.net.ConnectivityManager;
@@ -14,6 +16,8 @@ public final class PlentyNetwork {
     private PlentyNetwork() {}
 
     /** 1 Wi-Fi or Ethernet, 2 mobile data, 0 neither or not known. */
+    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    @SuppressLint("MissingPermission")
     public static int kind(Context c) {
         try {
             ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);

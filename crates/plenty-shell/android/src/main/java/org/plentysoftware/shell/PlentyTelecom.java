@@ -1,5 +1,7 @@
 package org.plentysoftware.shell;
 
+import androidx.annotation.RequiresApi;
+
 import android.annotation.SuppressLint;
 import android.app.role.RoleManager;
 import android.content.ContentValues;
@@ -78,6 +80,7 @@ public final class PlentyTelecom {
     }
 
     /** Whether this app holds a role (Android 10 and newer). */
+    @RequiresApi(29)
     private static boolean held(Context c, String role) {
         try {
             RoleManager rm = c.getSystemService(RoleManager.class);

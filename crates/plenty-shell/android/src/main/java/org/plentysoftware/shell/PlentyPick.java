@@ -143,10 +143,8 @@ public final class PlentyPick extends Activity {
             }
         } else if ("openmany".equals(kind)) {
             // one or several files at once (Plenty Warranty's Choose a file)
-            i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-            i.addCategory(Intent.CATEGORY_OPENABLE);
-            i.setType(mime != null ? mime : "*/*");
-            i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(mime != null ? mime : "*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         } else if ("permission".equals(kind)) {
             // one permission (Plenty Core 0.34.0, plan 3.1): Android's own question for the ones the app declares,
             // then "after" (location all the time: Android 11 and newer open the app's location page for it)

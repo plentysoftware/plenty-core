@@ -269,6 +269,8 @@ public class PlentyInCall extends InCallService {
     }
 
     /** Something changed: tells Rust, then shows what it says. */
+    // USE_FULL_SCREEN_INTENT: Talk, the only app with calls, declares it; without it Android shows a plain notice
+    @SuppressLint("MissingPermission")
     private void changed() {
         JSONObject a = PlentyTelecom.answer(this, "calls", snapshot());
         NotificationManager nm = getSystemService(NotificationManager.class);
@@ -437,6 +439,8 @@ public class PlentyInCall extends InCallService {
     // ---------------------------------------------------------------- what Rust (and the notification) asks for
 
     /** Does something to a call: answer, decline, reply (a text, as `key`), end, hold, unhold, merge, swap, split, keydown (with a key), keyup, silence (the ringing), sim (the SIM chosen, its phone account id as `key`). */
+    // the default phone app may read its call accounts and quiet the ringer (READ_PHONE_STATE is Talk's; the dialer role covers the ringer); each in a try
+    @SuppressLint("MissingPermission")
     public static boolean act(String id, String what, String key) {
         Call c = byId(id);
         PlentyInCall s = live;

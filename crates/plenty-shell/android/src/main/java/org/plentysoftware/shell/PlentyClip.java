@@ -32,7 +32,7 @@ public final class PlentyClip {
             cm.setPrimaryClip(clip);
             ourLabel = label;
             ClipDescription d = cm.getPrimaryClipDescription();
-            ourStamp = (d != null && Build.VERSION.SDK_INT >= 26) ? d.getTimestamp() : 0;
+            ourStamp = d != null ? d.getTimestamp() : 0;
             return true;
         } catch (Throwable t) {
             return false;
@@ -51,7 +51,7 @@ public final class PlentyClip {
             ClipDescription d = cm.getPrimaryClipDescription();
             if (d == null) return cm.hasPrimaryClip() ? -1 : 0;
             boolean ours = ourLabel.contentEquals(d.getLabel() == null ? "" : d.getLabel())
-                    && (Build.VERSION.SDK_INT < 26 || ourStamp == 0 || d.getTimestamp() == ourStamp);
+                    && (ourStamp == 0 || d.getTimestamp() == ourStamp);
             if (!ours) {
                 ourLabel = null;
                 return 0;

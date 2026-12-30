@@ -1,5 +1,7 @@
 package org.plentysoftware.shell;
 
+import android.annotation.SuppressLint;
+
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.graphics.Bitmap;
@@ -93,6 +95,8 @@ public class PlentyWidget extends AppWidgetProvider {
     }
 
     /** Asks Rust for the widget's view (after a tap on key, or null) and draws it. */
+    // the name is one of the app's own resources, looked up at run time: the shell is a library and can't see the app's R
+    @SuppressLint("DiscouragedApi")
     static void show(Context context, AppWidgetManager manager, int id, String tap) {
         String[] lines = ask(context, id, tap);
         if (lines == null || lines.length == 0) return;
@@ -138,7 +142,6 @@ public class PlentyWidget extends AppWidgetProvider {
 
     /** Whether the home screen can be asked to place a widget. */
     public static boolean canPin(Context context) {
-        if (Build.VERSION.SDK_INT < 26) return false;
         try {
             return AppWidgetManager.getInstance(context).isRequestPinAppWidgetSupported();
         } catch (RuntimeException e) {
@@ -169,6 +172,8 @@ public class PlentyWidget extends AppWidgetProvider {
     }
 
     /** One instruction on the widget, or (inRow) on one row of its list. */
+    // the name is one of the app's own resources, looked up at run time: the shell is a library and can't see the app's R
+    @SuppressLint("DiscouragedApi")
     static void apply(Context context, RemoteViews v, String[] p, int id, AppWidgetManager manager, boolean inRow) {
         String pkg = context.getPackageName();
         int view = context.getResources().getIdentifier(p[1], "id", pkg);

@@ -131,8 +131,14 @@ public final class PlentyCamera {
      * which a NativeActivity window never applies (it draws no views), so the picture came out squashed into a
      * landscape box at the top with black below (Plenty Camera 0.21.0). Here the view's own size is the picture's.
      */
+    // the one live picture on the one screen, let go in close() when the screen goes
+    @SuppressLint("StaticFieldLeak")
     private static SurfaceView view;
+    // the one live picture on the one screen, let go in close() when the screen goes
+    @SuppressLint("StaticFieldLeak")
     private static Feed feed;
+    // the one live picture on the one screen, let go in close() when the screen goes
+    @SuppressLint("StaticFieldLeak")
     private static Activity viewOf;
     /** Timings (tag PlentyCamTime, milliseconds only): the shutter, the camera binding, for measuring speed. */
     private static final String TIME = "PlentyCamTime";
@@ -148,6 +154,8 @@ public final class PlentyCamera {
     private static ImageAnalysis analysis;
     private static Recording recording;
     private static OrientationEventListener turning;
+    // the camera's lifecycle for the one screen: it follows that screen and is made again when the camera opens
+    @SuppressLint("StaticFieldLeak")
     private static Owner owner;
     private static int rotation = Surface.ROTATION_0;
     private static Preview preview;
@@ -180,6 +188,8 @@ public final class PlentyCamera {
     private static boolean lapseMuxing;
     private static String lapseFile, lapseName;
     private static boolean lapseToCamera;
+    // the application context, which lives as long as the app
+    @SuppressLint("StaticFieldLeak")
     private static Context lapseApp;
 
     // the newest grey frame, for Rust
@@ -346,8 +356,8 @@ public final class PlentyCamera {
                 }).build();
             }
             String ext = o.optString("extension");
-            int mode = "night".equals(ext) ? ExtensionMode.NIGHT : "portrait".equals(ext) ? ExtensionMode.BOKEH : -1;
-            if (mode >= 0 && extensions != null && extensions.isExtensionAvailable(selector, mode)) {
+            int mode = "night".equals(ext) ? ExtensionMode.NIGHT : "portrait".equals(ext) ? ExtensionMode.BOKEH : ExtensionMode.NONE;
+            if (mode != ExtensionMode.NONE && extensions != null && extensions.isExtensionAvailable(selector, mode)) {
                 selector = extensions.getExtensionEnabledCameraSelector(selector, mode);
             }
             using = o.optString("use", "photo");
@@ -356,8 +366,8 @@ public final class PlentyCamera {
             lapseEveryMs = Math.max(100, o.optLong("lapse_every_ms", 1000));
             boolean wide = "video".equals(using) || "lapse".equals(using);
             Preview.Builder pb = new Preview.Builder();
-            if (physical != null) new Camera2Interop.Extender<>(pb).setPhysicalCameraId(physical);
-            if (!wide && !"slow".equals(using) && mode < 0) {
+            if (physical != null && Build.VERSION.SDK_INT >= 28) new Camera2Interop.Extender<>(pb).setPhysicalCameraId(physical);
+            if (!wide && !"slow".equals(using) && mode == ExtensionMode.NONE) {
                 // a smooth picture in dim light: the camera's default lets it drop to 15 a second (16.7 measured on
                 // the Pixel 9a indoors in the evening); 24 to 30 keeps it smooth (Plenty Camera 0.21.1)
                 new Camera2Interop.Extender<>(pb).setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, new Range<>(24, 30));
@@ -371,7 +381,7 @@ public final class PlentyCamera {
             // one capture callback on the live picture: what the camera used (Pro's read-back), and the faces when
             // asked. Not with the phone maker's modes, whose sessions are their own
             final boolean wantFaces = o.optBoolean("faces") && !"slow".equals(using);
-            if (wantFaces || (mode < 0 && !"slow".equals(using))) {
+            if (wantFaces || (mode == ExtensionMode.NONE && !"slow".equals(using))) {
                 Camera2Interop.Extender<Preview> ex = new Camera2Interop.Extender<>(pb);
                 if (wantFaces) {
                     ex.setCaptureRequestOption(CaptureRequest.STATISTICS_FACE_DETECT_MODE, CameraMetadata.STATISTICS_FACE_DETECT_MODE_SIMPLE);
@@ -422,7 +432,7 @@ public final class PlentyCamera {
                 Recorder recorder = new Recorder.Builder()
                     .setQualitySelector(QualitySelector.from(q, FallbackStrategy.lowerQualityOrHigherThan(q)))
                     .build();
-                if (physical != null) {
+                if (physical != null && Build.VERSION.SDK_INT >= 28) {
                     VideoCapture.Builder<Recorder> vb = new VideoCapture.Builder<>(recorder);
                     new Camera2Interop.Extender<>(vb).setPhysicalCameraId(physical);
                     video = vb.build();
@@ -436,7 +446,7 @@ public final class PlentyCamera {
                     .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                     .setJpegQuality(Math.max(60, Math.min(100, o.optInt("quality", 92))))
                     .setTargetRotation(rotation);
-                if (physical != null) new Camera2Interop.Extender<>(cb).setPhysicalCameraId(physical);
+                if (physical != null && Build.VERSION.SDK_INT >= 28) new Camera2Interop.Extender<>(cb).setPhysicalCameraId(physical);
                 if (o.optBoolean("ultra_hdr") && Build.VERSION.SDK_INT >= 34) {
                     try {
                         if (ImageCapture.getImageCaptureCapabilities(provider.getCameraInfo(selector)).getSupportedOutputFormats()
@@ -447,7 +457,7 @@ public final class PlentyCamera {
                         // a plain JPEG then
                     }
                 }
-                if (raw && !o.optBoolean("ultra_hdr") && mode < 0) {
+                if (raw && !o.optBoolean("ultra_hdr") && mode == ExtensionMode.NONE) {
                     try {
                         if (ImageCapture.getImageCaptureCapabilities(provider.getCameraInfo(selector)).getSupportedOutputFormats()
                                 .contains(ImageCapture.OUTPUT_FORMAT_RAW_JPEG)) {
@@ -793,7 +803,7 @@ public final class PlentyCamera {
                 usedNs = -1;
                 usedIso = -1;
                 if (provider != null) provider.unbindAll();
-                    camera = null;
+                camera = null;
                 capture = null;
                 video = null;
                 analysis = null;
@@ -1847,6 +1857,8 @@ public final class PlentyCamera {
      * Turns the JPEG at {@code from} into a HEIC at {@code to} (Android 9 and later), upright, at {@code quality}
      * (50 to 100). False if it couldn't, and nothing is left behind (the JPEG is kept then).
      */
+    // Android's own ExifInterface reads the turn (Android 9 and newer here, past the old bugs; no androidx.exifinterface in the camera library); close() is HeifWriter's own, which the 1.1.0 metadata marks on its base class
+    @SuppressLint({"ExifInterface", "RestrictedApi"})
     public static boolean heic(String from, String to, int quality) {
         if (Build.VERSION.SDK_INT < 28) return false;
         Bitmap bmp = null;

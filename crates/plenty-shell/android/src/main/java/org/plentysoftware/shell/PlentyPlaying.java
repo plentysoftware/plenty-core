@@ -1,5 +1,7 @@
 package org.plentysoftware.shell;
 
+import android.annotation.SuppressLint;
+
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -124,7 +126,7 @@ public class PlentyPlaying extends MediaBrowserServiceCompat {
             if (me == null) return;
             Intent i = new Intent().setComponent(me);
             try {
-                if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
+                c.startForegroundService(i);
             } catch (Exception ignored) {
                 // Android refuses a start from the background on some phones: the next play from the app starts it
             }
@@ -279,7 +281,7 @@ public class PlentyPlaying extends MediaBrowserServiceCompat {
         Intent button = new Intent(Intent.ACTION_MEDIA_BUTTON).setClass(this, getClass());
         mediaButtons(PendingIntent.getForegroundService(this, 5, button, PendingIntent.FLAG_IMMUTABLE));
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm != null && Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
+        if (nm != null && nm.getNotificationChannel(CHANNEL) == null) {
             NotificationChannel ch = new NotificationChannel(CHANNEL, "What's playing", NotificationManager.IMPORTANCE_LOW);
             ch.setShowBadge(false);
             nm.createNotificationChannel(ch);
@@ -340,11 +342,13 @@ public class PlentyPlaying extends MediaBrowserServiceCompat {
         dropFocus();
         noisy(false);
         if (session != null) session.release();
-        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE); else stopForeground(true);
+        stopForeground(STOP_FOREGROUND_REMOVE);
         send(this, "service", "stopped", 0);
         super.onDestroy();
     }
 
+    // the <service> and its foregroundServiceType are in each app's own manifest, which the library's Lint can't see
+    @SuppressLint("ForegroundServiceType")
     private void apply() {
         boolean playing = state.optBoolean("playing");
         MediaMetadata.Builder m = new MediaMetadata.Builder()
@@ -390,7 +394,7 @@ public class PlentyPlaying extends MediaBrowserServiceCompat {
             else startForeground(NOTE, n);
         } else {
             // paused: the notification stays, but Android may close the service
-            if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_DETACH); else stopForeground(false);
+            stopForeground(STOP_FOREGROUND_DETACH);
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) nm.notify(NOTE, n);
         }
@@ -401,8 +405,10 @@ public class PlentyPlaying extends MediaBrowserServiceCompat {
         return PendingIntent.getService(this, code, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
+    // the name is one of the app's own resources, looked up at run time: the shell is a library and can't see the app's R
+    @SuppressLint("DiscouragedApi")
     private Notification notification(boolean playing) {
-        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
+        Notification.Builder b = new Notification.Builder(this, CHANNEL);
         int icon = getResources().getIdentifier("plenty_notification", "drawable", getPackageName());
         b.setSmallIcon(icon != 0 ? icon : android.R.drawable.ic_media_play)
             .setContentTitle(state.optString("title"))
@@ -435,15 +441,13 @@ public class PlentyPlaying extends MediaBrowserServiceCompat {
         if (audio == null || focus != null) return;
         AudioAttributes attrs = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
-        if (Build.VERSION.SDK_INT >= 26) {
-            focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(attrs)
-                .setOnAudioFocusChangeListener(focusChange).setWillPauseWhenDucked(false).build();
-            audio.requestAudioFocus(focus);
-        }
+        focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(attrs)
+            .setOnAudioFocusChangeListener(focusChange).setWillPauseWhenDucked(false).build();
+        audio.requestAudioFocus(focus);
     }
 
     private void dropFocus() {
-        if (audio != null && focus != null && Build.VERSION.SDK_INT >= 26) audio.abandonAudioFocusRequest(focus);
+        if (audio != null && focus != null) audio.abandonAudioFocusRequest(focus);
         focus = null;
     }
 
@@ -516,6 +520,8 @@ public class PlentyPlaying extends MediaBrowserServiceCompat {
 
     /** Bluetooth devices connecting and going (car mode, Play when headphones connect): the app subclasses this
      *  under its old receiver name and declares it with ACL_CONNECTED and ACL_DISCONNECTED. */
+    // BLUETOOTH_CONNECT: the app that declares this receiver declares it too; the names are read in a try that copes without it
+    @SuppressLint("MissingPermission")
     public static class Bluetooth extends BroadcastReceiver {
         @Override
         public void onReceive(Context c, Intent i) {

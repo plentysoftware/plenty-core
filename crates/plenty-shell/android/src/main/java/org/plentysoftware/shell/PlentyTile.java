@@ -1,5 +1,7 @@
 package org.plentysoftware.shell;
 
+import android.annotation.SuppressLint;
+
 import android.app.PendingIntent;
 import android.content.Intent;
 import android.os.Build;
@@ -105,6 +107,8 @@ public class PlentyTile extends TileService {
     }
 
     @SuppressWarnings("deprecation")
+    // called only before Android 14 (the caller checks), where the PendingIntent form doesn't exist
+    @SuppressLint("StartActivityAndCollapseDeprecated")
     private void startActivityAndCollapseCompat(Intent o) {
         startActivityAndCollapse(o);
     }

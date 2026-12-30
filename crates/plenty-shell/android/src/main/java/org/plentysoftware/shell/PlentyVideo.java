@@ -47,7 +47,7 @@ public final class PlentyVideo extends Activity {
         view.setOnPreparedListener(mp -> {
             mp.setLooping(loop);
             if (mute) mp.setVolume(0f, 0f);
-            if (Build.VERSION.SDK_INT >= 23 && speed > 0f && speed != 1f) {
+            if (speed > 0f && speed != 1f) {
                 try {
                     PlaybackParams p = mp.getPlaybackParams();
                     mp.setPlaybackParams(p.setSpeed(speed));
