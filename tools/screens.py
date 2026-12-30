@@ -60,7 +60,8 @@ Since the faster checks (20 Dec 2026: one Screens run took two hours, half of it
 - PLENTY_SCREENS_SHARD=k/n (1 ≤ k ≤ n): this run walks only its share of Settings' top-level rows, dealt by how
   long each took to walk (shard_of and ROW_MINUTES, Plenty Core 0.34.7), so n emulators walk one screen side by side. Every shard still goes through first open,
   Join Plenty Connect and the tabs; the PLENTY_SCREENS_ALSO pages are walked in shard 1. The sample's own checks
-  (the look and App lock, the bulk delete, Lock again after with the reminder, the big bin) each run in a shard of
+  (the look and App lock, the bulk delete, Lock again after with the reminder, the big bin, and from Plenty Core
+  0.35.3 the swipe row around a row that holds, swipe_check) each run in a shard of
   their own, from the last back (special_shard). PLENTY_SCREENS_BUDGET_MIN (app-screens.yml sets it 20 minutes
   inside the job's limit; 100 if unset): past it, a shard stops before its next top-level row and names it, so its
   report is kept (Plenty Core 0.34.9). A top-level row not in the
@@ -2765,6 +2766,59 @@ def bulk_check(mode):
     problem(f"{mode}: {BULK_ROW} never said \"3,000 deleted\" within 30 seconds ({len(counted)} counts seen)")
 
 
+# Plenty Core 0.35.3: a swipe row around a row that holds (Talk's conversation list on the Pixel 6a: the row's own
+# TouchArea took the press at once, so Slint's swipe handler was never asked about the moves after it; a fast swipe
+# opened the row, a slow one held it, and the row never moved). In the sample, Settings › Swipe a row that holds
+# (samples/plenty-sample/src/core0353.rs): a swipe left, fast and slow, must move the row and show its Delete, and
+# neither open nor hold it
+SWIPE_ROW = "Swipe a row that holds"
+SWIPE_PERSON = "Sam Lee"
+swipe_checked = [False]
+
+
+def swipe_check(mode):
+    """In the sample, Settings › Swipe a row that holds (Plenty Core 0.35.3): a swipe left with `input swipe`, fast
+    (150 ms) and slow (700 ms, past the 550 ms hold), moves the row and shows its Delete, without opening or holding
+    it; a tap on the row then closes it again. Once a walk, in its own shard (special_shard)."""
+    if not PKG.startswith("org.plentysoftware.sample") or SHARD_K != special_shard("swipe") or swipe_checked[0]:
+        return
+    swipe_checked[0] = True
+    if not open_settings(mode):
+        return
+    row = find_row(SWIPE_ROW)
+    if row is None:
+        problem(f"{mode}: Settings has no {SWIPE_ROW} (Plenty Core 0.35.3's swipe check)")
+        return
+    tap(row)
+    for speed, ms in (("fast", 150), ("slow", 700)):
+        root = wait_still()
+        person = next((n for name, n in tappables(root) if name.startswith(SWIPE_PERSON)), None)
+        if person is None:
+            problem(f"{mode}: {SWIPE_ROW} shows no {SWIPE_PERSON} row to swipe")
+            return
+        b = bounds(person)
+        y, across = (b[1] + b[3]) // 2, b[2] - b[0]
+        shell(f"input swipe {b[0] + across * 85 // 100} {y} {b[0] + across * 30 // 100} {y} {ms}")
+        after = wait_still(least=0.8)
+        moved = next((n for name, n in tappables(after) if name.startswith(SWIPE_PERSON)), None)
+        shown = any(name == "Delete" for name, _ in tappables(after))
+        said = [label(n) for n in nodes(after)]
+        opened = any(t.startswith(f"Opened {SWIPE_PERSON}") for t in said)
+        held = any(t.startswith(f"Held {SWIPE_PERSON}") for t in said)
+        nb = bounds(moved) if moved is not None else None
+        shift = max(abs(nb[0] - b[0]), abs(nb[2] - b[2])) if nb and b else 0
+        if moved is None or opened or held or not shown or shift < 20:
+            what = ("opened the row" if opened else "held the row" if held else
+                    "left the row where it was" if shift < 20 else "showed no Delete")
+            problem(f"{mode}: {SWIPE_ROW}: a {speed} swipe left {what} (a swipe row around a row that holds must "
+                    f"move and show its action, Plenty Core 0.35.3)")
+            shot(f"{mode}: {SWIPE_ROW}, {speed} swipe")
+            return
+        report.append(f"  - {SWIPE_ROW}: a {speed} swipe left moved the row {shift} px and showed Delete")
+        # a tap on the open row closes it, without opening it
+        shell(f"input tap {b[0] + across * 15 // 100} {y}")
+
+
 # Plenty Core 0.34.8's new look, checked in the sample: one width for every dialog and menu, the share menu's roomy
 # rows, the QR code's logo, and the screenshot notice's three choices with Allow screenshot once
 NOTICE_ROW = "The screenshot notice"
@@ -3677,58 +3731,69 @@ GONE_WITH_IT = DIALOG_BUTTONS | {"Undo", "Dismiss", "Retry", "Try again"}
 # its 120; with 0.35.0's new rows counted as 4 minutes each (Core 0.35.0 pages took 31), two shards ran past 100.
 # Round 6 (Screens 52220566001): the longest rows weighed by the long screens, where they take longest (sideways:
 # Core 0.34.0 pieces 51, Core 0.35.0 pages 47, Core 0.33.0 pieces 36, Core 0.34.8 pieces 24; A sync clash 10 to 12).
+# Plenty Core 0.35.3: measured again from 0.35.2's round 5 (Screens 52814406884, all 75 shards), each row from its
+# walk line to the next; a shard's last row less that screen's usual time after the rows (the old table had put the
+# time after the rows, about 14 minutes in every shard, on whichever row came last: "Keep changes for" 14.5, "Fetch a
+# home address from outside" 16.5, each really under a minute, so the shards holding them got too little and shard 8
+# of every nine ran 95 to 98 minutes while shard 6 ran 63). The median over the seven screens; where the long screens
+# take over half as long again, halfway between.
 ROW_MINUTES = {
-    'Core 0.34.0 pieces': 40.0,
-    'Core 0.35.0 pages': 38.0,
-    'Core 0.33.0 pieces': 30.0,
-    'A sync clash: two versions': 18.0,
+    'Core 0.34.0 pieces': 30.5,
+    'Core 0.35.0 pages': 27.5,
     'Weather pieces': 20.5,
-    'People and calls': 18.5,
-    'Fetch a home address from outside': 16.5,
+    'People and calls': 19.0,
+    'Core 0.33.0 pieces': 18.5,
+    "Core 0.35.2 settings and I'm OK": 15.5,
     'To Do pieces': 15.0,
-    'Keep changes for': 14.5,
-    'Mode picker': 14.5,
-    'Send once: a long recipe': 14.5,
-    'A new password that seals data': 14.0,
-    "A transcript's language": 13.5,
-    'Warranty pieces': 12.0,
-    'Budget pieces': 11.5,
-    'Tool screen: Pay': 14.0,
+    'Core 0.35.1 pieces': 14.0,
+    'Mode picker': 14.0,
+    'Tool screen: Pay': 13.5,
+    'Warranty pieces': 13.0,
+    'Budget pieces': 12.5,
+    'Core 0.35.2 pieces': 12.5,
     'Your data': 11.0,
-    'Clock pieces': 10.0,
-    'Notes pieces': 9.5,
+    'Clock pieces': 10.5,
     'Plants pieces': 9.5,
-    'Core 0.34.8 pieces': 15.0,
+    'Notes pieces': 9.0,
+    'Accessibility': 8.5,
+    'A sync clash: two versions': 8.0,
+    'Core 0.34.8 pieces': 8.0,
     'Voice Recorder pieces': 8.0,
-    'Accessibility': 7.5,
-    'The screenshot notice': 7.5,
-    'The screenshot notice, twice': 6.5,
-    'Wallet pieces': 6.5,
+    'Make it yours': 7.5,
+    'The screenshot notice': 7.0,
+    'The screenshot notice, twice': 7.0,
+    'Other ways to sync': 6.5,
     'Music pieces': 6.0,
-    'Make it yours': 5.5,
-    'Other ways to sync': 5.5,
+    'Wallet pieces': 6.0,
     'Recipes pieces': 5.5,
-    'Format': 4.0,
-    'About': 3.5,
-    'Language and region': 3.5,
+    'Recycle bin': 5.5,
+    'Format': 5.0,
+    'Permissions': 4.5,
+    'About': 4.0,
+    'Privacy and security': 3.5,
     'Backups': 3.0,
-    'Look for TVs': 3.0,
-    'Permissions': 3.0,
-    'Privacy and security': 3.0,
-    'Recycle bin': 3.0,
+    'Language and region': 2.5,
     'Notifications': 2.5,
-    'Plenty Connect': 2.0,
-    'Camera pieces': 1.5,
-    'Lock the data on this phone': 1.0,
-    'Pick a date': 1.0,
-    'Send once: a note': 1.0,
+    'Camera pieces': 2.0,
+    'Share a test file': 2.0,
+    'Pick a date': 1.5,
+    'Plenty Connect': 1.5,
+    'Send once: a note': 1.5,
+    'Share a contact': 1.5,
+    'Swipe a row that holds': 1.5,
+    'Switching guide': 2.0,
+    'Emergency numbers': 1.0,
+    'A new password that seals data': 0.5,
+    "A transcript's language": 0.5,
     "App lock's waits": 0.5,
-    'Emergency numbers': 0.5,
+    'Fetch a home address from outside': 0.5,
     'Help': 0.5,
+    'Keep changes for': 0.5,
+    'Lock the data on this phone': 0.5,
+    'Look for TVs': 0.5,
     'Plenty Software': 0.5,
     'Push apps for instant sync': 0.5,
-    'Share a contact': 0.5,
-    'Share a test file': 0.5,
+    'Send once: a long recipe': 0.5,
     'Share sheet': 0.5,
 }
 UNKNOWN_MINUTES = 4
@@ -3740,7 +3805,10 @@ FIRST_EXTRA = 10
 # (round 3, Screens 52173784662, against the shards' other rows: the look took 21 to 24 minutes, the relock 25, about
 # half before the rows and half after; its shard ran 108 to 111 of its 120 minutes on four screens)
 # (round 8, Screens 52269820550: the big bin took 27, 13 before the rows and 14 after; its shard ran 102 to 105)
-SPECIAL_MINUTES = (("look", 22), ("bulk", 8), ("relock", 25), ("big bin", 27))
+# Plenty Core 0.35.3, from round 5's shards (each special shard's time before and after its rows, beyond the others'):
+# the look 24, the bulk delete 5, the relock 18, the big bin 14; and the swipe check (a swipe row around a row that
+# holds) about 2
+SPECIAL_MINUTES = (("look", 24), ("bulk", 5), ("relock", 18), ("big bin", 14), ("swipe", 2))
 
 
 def special_shard(name):
@@ -3878,6 +3946,7 @@ def run(mode):
     bulk_check(mode)
     look_check(mode)
     lock_and_bin_checks(mode)
+    swipe_check(mode)
     launch()
     join_first(mode)
     first_open(mode)

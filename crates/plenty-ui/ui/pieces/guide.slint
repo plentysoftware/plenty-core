@@ -1,0 +1,257 @@
+// The switching guide (Plenty Core 0.35.3; feature X14, the redesign's page 29): "Switching from Google or Microsoft",
+// opened from Bring in from other apps. The guide is a list of steps, ticked as each part is done, each opening its
+// app's import; one step is numbered, short instructions with the action at the bottom (pick the file, or open the
+// page). The words are the app's (the same guide is on plentysoftware.org and each app's GitHub page). Part of the
+// Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
+import { PlentyTheme } from "theme.slint";
+import { Card, Button, PlentyScroll } from "basics.slint";
+import { TopBar } from "bars.slint";
+
+// One part of the guide: its name ("Contacts"), where it comes from ("Google Contacts or Outlook") and whether it's
+// done (a tick instead of its number)
+export struct GuideStep {
+    title: string,
+    line: string,
+    done: bool,
+}
+
+// One instruction of a step: what to do ("Open contacts.google.com") and a line under it ("On a computer or this
+// phone's browser")
+export struct GuideInstruction {
+    title: string,
+    line: string,
+}
+
+// A step's mark: a tick in the accent once it's done, else its number in an accent ring
+component GuideMark inherits Rectangle {
+    in property <int> number;
+    in property <bool> done;
+    width: 32px;
+    height: 32px;
+    border-radius: 16px;
+    background: root.done ? PlentyTheme.accent : transparent;
+    border-width: root.done ? 0px : 2px;
+    border-color: PlentyTheme.accent;
+    accessible-role: none;
+    if root.done: Image {
+        source: @image-url("../icons/check.svg");
+        colorize: PlentyTheme.on-accent;
+        width: 20px;
+        height: 20px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        accessible-role: none;
+    }
+    if !root.done: Text {
+        text: root.number;
+        color: PlentyTheme.text-accent;
+        font-size: 1.0rem;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        width: parent.width;
+        height: parent.height;
+        accessible-role: none;
+    }
+}
+
+// The guide (X14): under a top bar with Back, the heading ("Bring your things to Plenty"), a line ("About 20 minutes.
+// Your old account keeps working until you're ready."), "Steps" and a card of steps, each a button that opens it
+// (open(i)); a done step shows a tick and is spoken with `done-word`. The footnote goes under the card ("Also on
+// plentysoftware.org and each app's GitHub page.").
+export component GuideScreen inherits Rectangle {
+    in property <string> title;
+    in property <string> heading;
+    in property <string> line;
+    in property <string> steps-title: "Steps";
+    in property <[GuideStep]> steps;
+    in property <string> footnote;
+    in property <string> step-word: "Step";
+    in property <string> done-word: "done";
+    callback open(int);
+    callback go-back();
+    background: PlentyTheme.page;
+    VerticalLayout {
+        padding-bottom: PlentyTheme.inset-bottom;
+        TopBar {
+            title: root.title;
+            back: true;
+            go-back => { root.go-back(); }
+        }
+        PlentyScroll {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                padding: PlentyTheme.page-pad;
+                spacing: PlentyTheme.gap;
+                VerticalLayout {
+                    spacing: PlentyTheme.gap-small;
+                    Text {
+                        text: root.heading;
+                        color: PlentyTheme.text;
+                        font-size: 1.5rem;
+                        font-weight: 700;
+                        wrap: word-wrap;
+                        accessible-role: AccessibleRole.text;
+                    }
+                    if root.line != "": Text {
+                        text: root.line;
+                        color: PlentyTheme.quiet;
+                        font-size: 1.0rem;
+                        wrap: word-wrap;
+                        accessible-role: AccessibleRole.text;
+                    }
+                }
+                Text {
+                    text: root.steps-title;
+                    color: PlentyTheme.text-accent;
+                    font-size: 0.929rem;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                    accessible-role: AccessibleRole.text;
+                }
+                Card {
+                    for s[i] in root.steps: Rectangle {
+                        min-height: max(PlentyTheme.touch, step-lay.min-height);
+                        background: step-ta.pressed ? PlentyTheme.card.mix(PlentyTheme.text, 0.88) : transparent;
+                        accessible-role: AccessibleRole.button;
+                        accessible-label: (s.done ? s.title + ", " + root.done-word : root.step-word + " " + (i + 1) + ": " + s.title) + (s.line != "" ? ". " + s.line : "");
+                        accessible-action-default => { root.open(i); }
+                        step-lay := HorizontalLayout {
+                            padding-left: 16px;
+                            padding-right: 16px;
+                            padding-top: 12px;
+                            padding-bottom: 12px;
+                            spacing: 14px;
+                            VerticalLayout {
+                                alignment: center;
+                                GuideMark { number: i + 1; done: s.done; }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 2px;
+                                horizontal-stretch: 1;
+                                Text {
+                                    text: s.title;
+                                    color: PlentyTheme.text;
+                                    font-size: 1.071rem;
+                                    font-weight: 700;
+                                    wrap: word-wrap;
+                                    accessible-role: none;
+                                }
+                                if s.line != "": Text {
+                                    text: s.line;
+                                    color: PlentyTheme.quiet;
+                                    font-size: 0.929rem;
+                                    wrap: word-wrap;
+                                    accessible-role: none;
+                                }
+                            }
+                        }
+                        step-ta := TouchArea { clicked => { root.open(i); } }
+                    }
+                }
+                if root.footnote != "": Text {
+                    text: root.footnote;
+                    color: PlentyTheme.quiet;
+                    font-size: 0.929rem;
+                    wrap: word-wrap;
+                    accessible-role: AccessibleRole.text;
+                }
+            }
+        }
+    }
+}
+
+// One step of the guide (X14): under a top bar with Back, its numbered instructions, a note ("Talk only adds people
+// who aren't already here, and tells you how many came in.") and the step's action at the bottom: the main button
+// (main(), "Pick the file") and, when there's one, a second (second(), "Open contacts.google.com").
+export component GuideStepScreen inherits Rectangle {
+    in property <string> title;
+    in property <[GuideInstruction]> instructions;
+    in property <string> note;
+    in property <string> main-label;
+    in property <string> second-label;
+    callback main();
+    callback second();
+    callback go-back();
+    background: PlentyTheme.page;
+    VerticalLayout {
+        padding-bottom: PlentyTheme.inset-bottom;
+        TopBar {
+            title: root.title;
+            back: true;
+            go-back => { root.go-back(); }
+        }
+        PlentyScroll {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                padding: PlentyTheme.page-pad;
+                spacing: PlentyTheme.gap;
+                Card {
+                    for s[i] in root.instructions: Rectangle {
+                        min-height: max(PlentyTheme.touch, ins-lay.min-height);
+                        accessible-role: AccessibleRole.text;
+                        accessible-label: "" + (i + 1) + ". " + s.title + (s.line != "" ? ". " + s.line : "");
+                        ins-lay := HorizontalLayout {
+                            padding-left: 16px;
+                            padding-right: 16px;
+                            padding-top: 12px;
+                            padding-bottom: 12px;
+                            spacing: 14px;
+                            VerticalLayout {
+                                alignment: center;
+                                GuideMark { number: i + 1; }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 2px;
+                                horizontal-stretch: 1;
+                                Text {
+                                    text: s.title;
+                                    color: PlentyTheme.text;
+                                    font-size: 1.071rem;
+                                    font-weight: 700;
+                                    wrap: word-wrap;
+                                    accessible-role: none;
+                                }
+                                if s.line != "": Text {
+                                    text: s.line;
+                                    color: PlentyTheme.quiet;
+                                    font-size: 0.929rem;
+                                    wrap: word-wrap;
+                                    accessible-role: none;
+                                }
+                            }
+                        }
+                    }
+                }
+                if root.note != "": Text {
+                    text: root.note;
+                    color: PlentyTheme.quiet;
+                    font-size: 0.929rem;
+                    wrap: word-wrap;
+                    accessible-role: AccessibleRole.text;
+                }
+            }
+        }
+        VerticalLayout {
+            padding-left: PlentyTheme.page-pad;
+            padding-right: PlentyTheme.page-pad;
+            padding-bottom: PlentyTheme.page-pad;
+            padding-top: PlentyTheme.gap-small;
+            spacing: PlentyTheme.gap-small;
+            if root.main-label != "": Button {
+                label: root.main-label;
+                main: true;
+                clicked => { root.main(); }
+            }
+            if root.second-label != "": Button {
+                label: root.second-label;
+                tonal: true;
+                clicked => { root.second(); }
+            }
+        }
+    }
+}

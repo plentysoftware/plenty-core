@@ -8,7 +8,7 @@
 /// Links handed in by other apps: refused when they point into the app's own storage or providers.
 pub mod inbound;
 
-/// This phone's address on the Wi-Fi.
+/// This phone's address on the Wi-Fi, and a link's preview card (fetched only when the person taps to load it).
 pub mod net;
 
 /// The crash note: what went wrong, kept on the phone and offered once.

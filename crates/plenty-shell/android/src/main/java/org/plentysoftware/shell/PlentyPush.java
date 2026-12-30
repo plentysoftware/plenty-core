@@ -20,7 +20,8 @@ import java.util.concurrent.Executors;
  * Instant sync (Plenty Core 0.35.0, C1; docs/SHELL.md "Instant sync"): UnifiedPush's connector side, spoken
  * directly (no Google, no library). The app registers with a distributor on the phone (ntfy, the Plenty Connect
  * app, any UnifiedPush distributor) with its instance token; the distributor answers this receiver with the
- * endpoint (NEW_ENDPOINT), each ping (MESSAGE, acknowledged), UNREGISTERED or REGISTRATION_FAILED. Each goes to the
+ * endpoint (NEW_ENDPOINT), each ping (MESSAGE, acknowledged once Rust has taken it as this app's), UNREGISTERED or
+ * REGISTRATION_FAILED. Each goes to the
  * app's Rust (plenty_shell::push), on one worker thread, with the token; Rust drops any whose token isn't the
  * app's. A ping has nothing in it: Rust starts a sync. No logic here.
  */
@@ -66,16 +67,16 @@ public class PlentyPush extends BroadcastReceiver {
         final String v = value == null ? "" : value;
         final String k = kind;
         Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
-        if (MESSAGE.equals(action)) {
-            String id = intent.getStringExtra("id");
-            if (id != null) ack(app, token, id);
-        }
+        // acknowledged only once Rust has taken it as this app's (Plenty Core 0.35.3, the review of exported
+        // components): the receiver is exported, so another app's made-up ping never makes this app broadcast
+        final String messageId = MESSAGE.equals(action) ? intent.getStringExtra("id") : null;
         PendingResult pending = goAsync();
         try {
             WORKER.execute(() -> {
                 try {
                     PlentyRust.load(app);
-                    event(app, k, token, v);
+                    boolean mine = event(app, k, token, v);
+                    if (mine && messageId != null) ack(app, token, messageId);
                 } catch (Throwable t) {
                     Log.w(TAG, "a push message couldn't be handed on: " + t.getClass().getSimpleName());
                 } finally {

@@ -15,7 +15,8 @@
 set -euo pipefail
 REV=a7e339888d0b4067f283789df3dc60b3f446e124
 # what's in the folder: the source and Plenty's patches (a folder from before a patch is made again)
-MARK="$REV gl-context-warm swipe-no-delay"
+# (swipe-no-delay-2 from Plenty Core 0.35.3: the handler stays asked about the moves under a row that holds)
+MARK="$REV gl-context-warm swipe-no-delay-2"
 SHA=db4cfb48af49db3b717be18ac5c778db4ca66bc21262413992828c5fe4abf79b
 here="$(cd "$(dirname "$0")/.." && pwd)"
 top="$(git -C "$here" rev-parse --show-superproject-working-tree 2>/dev/null || true)"

@@ -111,6 +111,12 @@ on:
         description: The runner for every job ("" uses the organisation's PLENTY_RUNNER variable, or ubuntu-latest)
         type: string
         default: ''
+      max-parallel:
+        # Plenty Core 0.35.2: the organisation runs at most 60 jobs at once, and Core's own 75 walks once took all of
+        # them; Core sets 40 so the apps always keep runners. The default (256, GitHub's most) leaves an app's walks as before
+        description: The most walk jobs at once (the shards wait their turn; no walk, shard or time limit changes)
+        type: number
+        default: 256
       keep-apk-days:
         description: Days the built APK (screens-apk) stays in the run's downloads (Plenty Core keeps the sample's 7, for the phone trials)
         type: number
@@ -247,6 +253,7 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
+      max-parallel: ${{ inputs.max-parallel }}
       matrix: ${{ fromJSON(needs.prep.outputs.walks) }}
     env:
       EMULATOR_OPTIONS: ${{ inputs.emulator-options }}

@@ -1,5 +1,6 @@
 //! This phone's address on the Wi-Fi (the Kotlin `PlentyLan.localAddress`), for pairing, Move and Send once: Wi-Fi
-//! first, then the phone's own hotspot, then anything else that's up; only a private IPv4 address.
+//! first, then the phone's own hotspot, then anything else that's up; only a private IPv4 address. And a link's
+//! preview card ([`preview`], Plenty Core 0.35.3, Talk's T3), fetched only when the person taps to load it.
 //!
 //! ```
 //! use plenty_shell::net::pick;
@@ -11,6 +12,13 @@
 //! ```
 
 use std::net::IpAddr;
+
+mod link_preview;
+pub use link_preview::{
+    check_address, next_address, picture_kind, preview, preview_in_background, read_page, Picture,
+    PictureKind, Preview, PreviewError, LINE_MOST, MOST_REDIRECTS, PAGE_MOST, PAGE_TIME,
+    PICTURE_MOST, PICTURE_TIME, SITE_MOST, TITLE_MOST,
+};
 
 /// The address to offer, from each interface that's up (not loopback or virtual) with its addresses.
 pub fn pick(interfaces: &[(String, Vec<IpAddr>)]) -> Option<IpAddr> {

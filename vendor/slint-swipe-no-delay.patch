@@ -7,18 +7,18 @@
 -                InputEventFilterResult::DelayForwarding(
 -                    super::flickable::FORWARD_DELAY.as_millis() as _
 -                )
-+                // Plenty (Plenty Core 0.34.3): a handler that takes only sideways swipes (between places or tabs,
-+                // around a page that scrolls) lets the press go straight on. Held back here, the Flickable inside only
-+                // had it replayed, so it never held it back itself, and a fast swipe up or down never scrolled
-+                // (sideways Weather on a Pixel 3a). A sideways swipe past the threshold is still taken, by Intercept
-+                // on the moves. A handler that takes swipes up or down holds the press back as before: pull to
-+                // refresh needs it, and Core's TapToType (a drag that starts on a text box is only a drag).
++                // Plenty (Plenty Core 0.34.3): a handler that takes only sideways swipes lets the press go straight on
++                // (held back, a Flickable inside only had it replayed and a fast swipe up or down never scrolled), and
++                // stays asked about the moves after it (0.35.3): a row's TouchArea under it takes the grab at once,
++                // and with ForwardEvent the handler was never asked again, so a SwipeRow around a PeopleRow with a
++                // hold never moved. A sideways swipe past the threshold is taken by Intercept on the moves. Swipes up
++                // or down hold the press back as before (pull to refresh, Core's TapToType).
 +                if self.handle_swipe_up() || self.handle_swipe_down() {
 +                    InputEventFilterResult::DelayForwarding(
 +                        super::flickable::FORWARD_DELAY.as_millis() as _
 +                    )
 +                } else {
-+                    InputEventFilterResult::ForwardEvent
++                    InputEventFilterResult::ForwardAndInterceptGrab
 +                }
              }
              MouseEvent::Exit => {

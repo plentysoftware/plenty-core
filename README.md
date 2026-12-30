@@ -2,7 +2,7 @@
 
 The Rust workspace every [Plenty Software](https://plentysoftware.org) app and the Plenty Connect server are built on: sync, the encrypted link, backups, the shared data shapes, storage on the phone and the Plenty look. We write each of these once and use it on Android, iPhone and the server.
 
-**Status: 0.35.2 (beta), in its checks: the whole of an app's data on the phone encrypted while Lock the data is on (its database, kept files and thumbnails), Send my settings, a lost phone's ringing screen, I'm OK asking for the phone's unlock first, one My card for every app, widgets in the new look, tiles and shortcuts, statistics, the scanner frame, the emergency sheet and the admin's letter, the safety page, and Android Lint as a failing check. 0.35.1 (released 30 Dec): what Plenty Talk was waiting on and the Messages pieces.**
+**Status: 0.35.3 (beta), in its checks: link previews for Talk (fetched only when tapped, names out on the internet only), a swipe row that swipes around a row that holds, the switching guide's pages, every exported component reviewed, and Screens leaving runners for the apps. 0.35.2 (released 31 Dec): the whole of an app's data on the phone encrypted while Lock the data is on, Send my settings, a lost phone's ringing screen, I'm OK, one My card, widgets in the new look, statistics, the scanner frame and the pages made to print.**
 
 There are 32 apps in the family list (`crates/plenty-model/family.toml`), counting the three Kotlin apps Plenty Talk replaced. 0.32.0's work came out as 0.33.0 (there is no `v0.32.0` tag). Each app keeps its app ID, its data and everything it did; they all line up at 1.0, when the apps leave beta.
 

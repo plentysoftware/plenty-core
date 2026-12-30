@@ -2,6 +2,50 @@
 
 Every Plenty Core release, newest first, with what changed and the code changes an app makes when it moves past that release; an app on an older Core reads every section above its own version.
 
+## 0.35.3 (December 2026)
+
+The first of bundle 6's Core pieces (the switching guide), link previews for Talk, a swipe row that swipes around a row that holds, the review of every exported component (ENG-04's last part), and Screens fairer to the apps and to itself.
+
+### Link previews (T3)
+
+- **`plenty_shell::net::preview(url)`** gives a link's `Preview` (the site's name, the title, one line, the picture, and the host and address it was read from), fetched only when the person taps to load it (Talk's `LoadPreviewCard`; nothing runs by itself). It waits for the network: `preview_in_background(url, done)` runs it on a thread of its own.
+- **Only names out on the internet:** https only, every redirect too (at most 3, each next address checked again: `next_address`); an IP address written as the host is refused (`PreviewError::NotAName`, the odd forms such as `0x7f.1` and `2130706433` too: `plenty_sync::net::is_ip_literal`), so is a home or private name, and a name that looks up to anything not out on the internet is refused as it's looked up for the connection itself, at every hop (`plenty_sync::http::fetch_outside_hop`).
+- **Nothing kept and little sent:** no cookies, no cache, the plain User-Agent "Plenty", no language and no referrer; the first 256 KB of the page (`PAGE_MOST`), about 5 seconds for the page and its redirects (`PAGE_TIME`), and the picture on its own limits (1 MB, 5 seconds) and only a PNG, JPEG, WebP or GIF whose first bytes say so and match its type (`picture_kind`). Offline mode, the proxy or Tor and What this app sent as for every outside fetch.
+- **The page's words, safely:** `og:title`, `og:description`, `og:site_name` and `og:image` (Twitter's names next), falling back to `<title>` and the description (`read_page`); scripts, styles and comments are skipped, and direction-changing and hidden characters are dropped, so a title can't reorder what's around it. The card shows `Preview::host` beside the site's own name.
+- Unit tests on made-up pages and addresses; nothing in the checks goes to the network.
+
+### Outside fetches refuse nobody's addresses
+
+- **`plenty_sync::net::is_public_ip`**: an address out on the internet, not a home or private one and none of the addresses that aren't anyone's (`0.0.0.0/8`, which reaches the phone itself, multicast, broadcast, the documentation, benchmarking and reserved ranges; IPv6 forms with an IPv4 address inside judged by it). `fetch_outside`'s look-up now refuses anything that isn't (it refused only home and private ones: `https://0.0.0.0/` would have reached the phone).
+
+### A swipe row around a row that holds
+
+- **Swiping works over a row with a hold** (Talk's conversation list on a Pixel 6a: a fast swipe opened the row, a slow one held it, and the row never moved). Core's swipe handler that lets the press go straight on (0.34.3) now stays asked about the moves after it (`ForwardAndInterceptGrab`, `vendor/slint-swipe-no-delay.patch`): the row's own TouchArea took the grab at once, and the handler was never asked again. A sideways swipe past the threshold is taken as before; swipes up and down are unchanged. `tools/slint.sh`'s mark is `swipe-no-delay-2`, so a Slint folder from before is made again.
+- **Checked by Screens:** the sample's Settings › Swipe a row that holds (a `SwipeRow` around a `PeopleRow` with `has-hold`); the walk swipes it left with `input swipe`, fast and slow, and fails unless the row moves and shows its Delete without opening or holding (`swipe_check`, in a shard of its own).
+
+### The switching guide (X14)
+
+- **`GuideScreen`** (`pieces/guide.slint`; the redesign's page 29): "Switching from Google or Microsoft", the heading and its line, the steps (`GuideStep`: a tick once done, else its number; each a button that opens it) and the footnote. **`GuideStepScreen`**: one step's numbered instructions (`GuideInstruction`), its note and its action at the bottom (the main button, and a second). The words are the app's (Talk 0.25.3 first); the sample's Settings › Switching guide shows both with the design's words.
+
+### Exported components, reviewed (ENG-04)
+
+- Every exported component in the shell's manifests and the app template's, with what guards it, is in `SECURITY.md` ("What other apps can reach"). Three fixed:
+  - **A widget's button** counted a `WIDGET_TAP` broadcast from any app (the widget receiver is exported, as Android's widget host needs): a tap now counts only with this install's random check, which only the app's own widgets carry (`PlentyWidget.tapCheck`).
+  - **Setting up a widget** (`PlentyWidgetSetup`, exported for the widget host) takes only a widget placed for this app.
+  - **Instant sync's ping** is acknowledged to the push app only once Rust has taken it as this app's (it was acknowledged first).
+
+### Checks
+
+- **Core's own Screens walks at most 40 shards at once** (`max-parallel`, a new input of `app-screens.yml`; 256 for the apps, as before), so the organisation's 60 runners always leave the apps about 20 (0.35.2's 75 walks and the self-test took them all). No walk, shard or time limit changed.
+- **Screens' shards dealt by what each row really takes** (`ROW_MINUTES` and `SPECIAL_MINUTES`, measured from 0.35.2's round 5): the old table had put the time after a shard's rows on whichever row came last, so shard 8 of every nine ran 95 to 98 minutes while shard 6 ran 63.
+
+### For app makers moving to 0.35.3
+
+- **Nothing to change** for 0.35.3's pieces; Talk's preview card calls `plenty_shell::net::preview_in_background` from its Load button, and shows `host` beside `site`.
+- **`fetch_outside` refuses more addresses** (`0.0.0.0`, multicast and the other addresses that aren't anyone's); nothing out on the internet is affected.
+- **Slint is made again** on the first build (`tools/slint.sh`'s new mark), with the swipe fix.
+- **A widget button's tap needs the shell's check:** an app that builds its own `WIDGET_TAP` intents (none does) adds `PlentyWidget.tapCheck`.
+
 ## 0.35.2 (December 2026)
 
 Bundle 5's Core pieces, the rest of Lock the data on this phone (C4), the emergency sheet and the letter (pulled in from 0.35.3), and four items from the outside review (DES-03, DOC-04, HEALTH-01, ENG-04).

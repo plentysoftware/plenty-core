@@ -523,6 +523,24 @@ impl State {
                             danger: false,
                             icon: None,
                         },
+                        // Plenty Core 0.35.3: a swipe row around a people row that holds (the walk's swipe check)
+                        Row::Action {
+                            title: "Swipe a row that holds".into(),
+                            info: None,
+                            id: crate::core0353::ROW,
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
+                        // Plenty Core 0.35.3: the switching guide (X14) and one of its steps
+                        Row::Action {
+                            title: "Switching guide".into(),
+                            info: None,
+                            id: crate::core0353::GUIDE_ROW,
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
                         Row::Action {
                             title: "Music pieces".into(),
                             info: None,

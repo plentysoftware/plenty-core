@@ -15,6 +15,17 @@ Plenty Core holds the family's encryption and sync code. It never holds a phone'
 - **Android's own backup and device transfer are off** for every app (the shell's manifest: `allowBackup`, `fullBackupContent` and `dataExtractionRules`, 0.34.2). A person's data leaves the phone only the family's ways: Plenty Connect, Transfer between devices and Bring in.
 - **Only the permissions an app needs:** each app lists its permissions with a reason (`android/permissions.txt`), and its Build fails on any other.
 
+## What other apps can reach
+
+Reviewed one by one in Plenty Core 0.35.3 (the outside review's ENG-04). Everything else in the shell's manifest is not exported: only the app itself, or its own notifications and widgets, can reach it.
+
+- **The family door** (`PlentyFamily`, `content://<app>.plentyconnect`): exported, so the Plenty apps and Restock can ask. Rust answers only a caller whose package matches Android's uid for it and that is signed with this app's key (Restock with its pinned key).
+- **The family door's sign, join once and pairing** (`PlentyFamilyDoor`, `PlentyJoinOnce`, `PlentyPair`): behind the Plenty apps' own `signature` permissions, and Rust checks the caller's key again.
+- **Instant sync** (`PlentyPush`): exported, as UnifiedPush needs. Rust drops anything not sent with this app's own token, a ping carries nothing but "sync", and a ping is acknowledged only once Rust has taken it as this app's (0.35.3).
+- **Widgets** (`PlentyWidget` and an app's own): exported, as Android's widget host needs. A tap on a widget's button counts only with this install's random check, which only the app's own widgets carry (0.35.3), so another app can't press it. Setting up a widget (`PlentyWidgetSetup`) takes only a widget placed for this app (0.35.3).
+- **The Plenty account** (`PlentyAuthService`): only Android's account system, which alone holds `ACCOUNT_MANAGER`; it hands out nothing.
+- **An app's own:** its launcher screen takes links and shared files, and refuses any that point into its own storage (`plenty_shell::inbound`); its Quick Settings tile and screen saver are bound only by Android (`BIND_QUICK_SETTINGS_TILE`, `BIND_DREAM_SERVICE`); a table another app reads (To Do's today door) is behind a `signature` permission.
+
 ## How it's kept
 
 - **Libraries:** `cargo deny` checks every crate on every push and every week (`deny.toml`, `tools/deny.sh`): a RustSec vulnerability or a yanked crate fails the check, as does an unmaintained crate Core uses directly; an ignored advisory needs a reason and a review date. 0.34.2 raised `p256` to 0.14 (`crypto-bigint` 0.7, RUSTSEC-2026-0387), `rusqlite` to 0.41 (`libsqlite3-sys` 0.39, RUSTSEC-2026-0459) and `quick-xml` to 0.41 (RUSTSEC-2026-0194 and -0195).

@@ -2,6 +2,7 @@ package org.plentysoftware.shell;
 
 import android.app.Activity;
 import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProviderInfo;
 import android.content.Intent;
 import android.os.Bundle;
 
@@ -16,7 +17,11 @@ public class PlentyWidgetSetup extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         int id = getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
-        if (id == AppWidgetManager.INVALID_APPWIDGET_ID) {
+        // exported, as Android's widget host needs: any app could start it, so only a widget placed for this app is
+        // set up (Plenty Core 0.35.3, the review of exported components)
+        AppWidgetProviderInfo info = id == AppWidgetManager.INVALID_APPWIDGET_ID
+            ? null : AppWidgetManager.getInstance(this).getAppWidgetInfo(id);
+        if (info == null || info.provider == null || !getPackageName().equals(info.provider.getPackageName())) {
             setResult(RESULT_CANCELED);
             finish();
             return;

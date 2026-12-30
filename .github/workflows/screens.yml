@@ -69,6 +69,9 @@ jobs:
       # five since Plenty Core 0.35.0 (0.34.9's three ran 2 h 47 m, its longest shard near its limit), with the same
       # planted problems, the same judge over every shard and the same time limit
       selftest-shards: 5
+      # Plenty Core 0.35.2: 40 walks at once, so the apps keep about 20 of the organisation's 60 runners (round 5's 75
+      # walks and the self-test took them all); the walks, shards and time limits are unchanged
+      max-parallel: 40
       core: .
       # the sample's rows that rightly do nothing when tapped, each with its reason (every other one is a dead button)
       inert: samples/plenty-sample/screens-inert.txt

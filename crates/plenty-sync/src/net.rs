@@ -142,6 +142,95 @@ pub fn is_local_ip(ip: IpAddr) -> bool {
     }
 }
 
+/// An IP address out on the internet (Plenty Core 0.35.3): not one of [`is_local_ip`]'s, and none of the addresses
+/// that aren't really anyone's: "this network" (`0.0.0.0/8`, which reaches the phone itself), multicast, broadcast,
+/// the documentation, benchmarking and reserved ranges, and IPv6 forms that carry an IPv4 address inside (IPv4-mapped
+/// and -compatible, NAT64's `64:ff9b::/96`, 6to4's `2002::/16`), judged by that address; Teredo (`2001::/32`) and
+/// the discard range (`100::/64`) never. What an outside fetch ([`crate::http::fetch_outside`]) connects to.
+///
+/// ```
+/// use plenty_sync::net::is_public_ip;
+/// assert!(is_public_ip("93.184.216.34".parse().unwrap()));
+/// assert!(!is_public_ip("0.0.0.0".parse().unwrap()));
+/// assert!(!is_public_ip("64:ff9b::a00:1".parse().unwrap()));
+/// ```
+pub fn is_public_ip(ip: IpAddr) -> bool {
+    if is_local_ip(ip) {
+        return false;
+    }
+    match ip {
+        IpAddr::V4(v4) => {
+            let [a, b, c, _] = v4.octets();
+            let nobodys = a == 0
+                || a >= 224 // multicast, the reserved 240/4 and broadcast
+                || (a == 192 && b == 0 && (c == 0 || c == 2)) // IETF protocol, TEST-NET-1
+                || (a == 198 && (b & 0xfe) == 18) // benchmarking
+                || (a == 198 && b == 51 && c == 100) // TEST-NET-2
+                || (a == 203 && b == 0 && c == 113); // TEST-NET-3
+            !nobodys
+        }
+        IpAddr::V6(v6) => {
+            let [s0, s1, s2, s3, s4, s5, s6, s7] = v6.segments();
+            let inner = |hi: u16, lo: u16| {
+                let [a, b] = hi.to_be_bytes();
+                let [c, d] = lo.to_be_bytes();
+                IpAddr::V4(std::net::Ipv4Addr::new(a, b, c, d))
+            };
+            if v6.is_unspecified() || (s0 & 0xff00) == 0xff00 {
+                return false; // nothing, or multicast
+            }
+            if s0 == 0 && s1 == 0 && s2 == 0 && s3 == 0 && s4 == 0 && s5 == 0 {
+                return is_public_ip(inner(s6, s7)); // IPv4-compatible (the old form)
+            }
+            if s0 == 0x64 && s1 == 0xff9b && s2 == 0 && s3 == 0 && s4 == 0 && s5 == 0 {
+                return is_public_ip(inner(s6, s7)); // NAT64
+            }
+            if s0 == 0x2002 {
+                return is_public_ip(inner(s1, s2)); // 6to4
+            }
+            let nobodys = (s0 == 0x2001 && s1 == 0) // Teredo
+                || (s0 == 0x2001 && s1 == 0x0db8) // documentation
+                || (s0 == 0x0100 && s1 == 0 && s2 == 0 && s3 == 0); // discard
+            !nobodys
+        }
+    }
+}
+
+/// A host written as a number rather than a name (Plenty Core 0.35.3): an IPv4 or IPv6 address, with or without
+/// brackets, and the short and odd forms a name look-up still reads as one (`127.1`, `2130706433`, `0x7f.1`,
+/// `0177.0.0.1`). Link previews only go to names.
+///
+/// ```
+/// use plenty_sync::net::is_ip_literal;
+/// assert!(is_ip_literal("[2606:4700::1]"));
+/// assert!(is_ip_literal("0x7f.1"));
+/// assert!(!is_ip_literal("example.org"));
+/// ```
+pub fn is_ip_literal(host: &str) -> bool {
+    let h = host
+        .trim()
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .trim_end_matches('.')
+        .to_ascii_lowercase();
+    if h.is_empty() {
+        return false;
+    }
+    if h.contains(':') || h.parse::<IpAddr>().is_ok() {
+        return true;
+    }
+    // inet_aton's forms: every part a decimal, octal (0…) or hex (0x…) number
+    h.split('.').all(|part| {
+        let digits = part.strip_prefix("0x").unwrap_or(part);
+        !part.is_empty()
+            && if part.starts_with("0x") {
+                digits.bytes().all(|b| b.is_ascii_hexdigit())
+            } else {
+                part.bytes().all(|b| b.is_ascii_digit())
+            }
+    })
+}
+
 /// True for https, and for http to an address on your own network.
 pub fn safe_to_use(url: &str) -> bool {
     match parse_url(url) {
@@ -192,6 +281,79 @@ pub fn safe_to_connect(url: &str, resolve: &Resolver) -> bool {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn public_addresses_only() {
+        let ip = |s: &str| s.parse::<IpAddr>().unwrap();
+        for public in [
+            "93.184.216.34",
+            "1.1.1.1",
+            "2606:4700::1111",
+            "2002:5db8:d822::1",
+            "64:ff9b::5db8:d822",
+        ] {
+            assert!(is_public_ip(ip(public)), "{public}");
+        }
+        for not in [
+            "0.0.0.0",
+            "0.1.2.3",
+            "127.0.0.1",
+            "10.0.0.1",
+            "172.16.5.4",
+            "192.168.1.1",
+            "169.254.169.254",
+            "100.64.0.1",
+            "192.0.0.8",
+            "192.0.2.1",
+            "198.18.0.1",
+            "198.51.100.1",
+            "203.0.113.1",
+            "224.0.0.1",
+            "240.0.0.1",
+            "255.255.255.255",
+            "::",
+            "::1",
+            "::127.0.0.1",
+            "::ffff:10.0.0.1",
+            "64:ff9b::a00:1",
+            "2002:c0a8:101::1",
+            "2001::1",
+            "2001:db8::1",
+            "100::1",
+            "fe80::1",
+            "fd00::1",
+            "ff02::1",
+        ] {
+            assert!(!is_public_ip(ip(not)), "{not}");
+        }
+    }
+
+    #[test]
+    fn numbers_written_as_hosts() {
+        for literal in [
+            "93.184.216.34",
+            "[2606:4700::1]",
+            "2606:4700::1",
+            "127.1",
+            "2130706433",
+            "0x7f.1",
+            "0x7F000001",
+            "0177.0.0.1",
+            "10.0.0.1.",
+        ] {
+            assert!(is_ip_literal(literal), "{literal}");
+        }
+        for name in [
+            "example.org",
+            "1password.com",
+            "x.0x",
+            "123.example",
+            "a1.b2",
+            "",
+        ] {
+            assert!(!is_ip_literal(name), "{name}");
+        }
+    }
 
     #[test]
     fn local_and_not() {

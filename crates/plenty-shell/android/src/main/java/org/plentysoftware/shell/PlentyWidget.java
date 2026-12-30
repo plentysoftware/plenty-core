@@ -9,6 +9,7 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -18,6 +19,9 @@ import android.util.Log;
 import android.view.View;
 import android.widget.RemoteViews;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -59,12 +63,43 @@ public class PlentyWidget extends AppWidgetProvider {
         if (TAP.equals(intent.getAction())) {
             int id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
             String key = intent.getStringExtra("key");
+            // the receiver is exported (Android's widget host needs it): a tap counts only with this install's check,
+            // which only the app's own widgets carry, so another app's broadcast never presses a widget's button
+            if (!fromOurWidget(context, intent)) return;
             if (id != AppWidgetManager.INVALID_APPWIDGET_ID && key != null) {
                 show(context, AppWidgetManager.getInstance(context), id, key);
             }
             return;
         }
         super.onReceive(context, intent);
+    }
+
+    /**
+     * The check every tap from this app's own widgets carries (Plenty Core 0.35.3, the review of exported components):
+     * random, made once for this install and kept in the app's own preferences; only the app's own PendingIntents
+     * (immutable, so no other app can read them) hold it.
+     */
+    static String tapCheck(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences("plenty_widget", Context.MODE_PRIVATE);
+        String check = prefs.getString("tap_check", null);
+        if (check == null) {
+            byte[] made = new byte[16];
+            new SecureRandom().nextBytes(made);
+            StringBuilder hex = new StringBuilder();
+            for (byte b : made) {
+                hex.append(Character.forDigit((b >> 4) & 0xf, 16)).append(Character.forDigit(b & 0xf, 16));
+            }
+            check = hex.toString();
+            prefs.edit().putString("tap_check", check).apply();
+        }
+        return check;
+    }
+
+    /** Whether a tap came from one of this app's own widgets (it carries this install's check). */
+    static boolean fromOurWidget(Context context, Intent intent) {
+        String check = intent.getStringExtra("check");
+        return check != null && MessageDigest.isEqual(check.getBytes(StandardCharsets.UTF_8),
+            tapCheck(context).getBytes(StandardCharsets.UTF_8));
     }
 
     /** Redraws every one of this app's widgets of this kind. */
@@ -241,6 +276,7 @@ public class PlentyWidget extends AppWidgetProvider {
                     }
                     Intent t = new Intent(context, PlentyWidget.class).setAction(TAP)
                         .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).putExtra("key", p[2])
+                        .putExtra("check", tapCheck(context))
                         .setData(Uri.parse("plenty-widget://" + id + "/" + p[1]));
                     t.setComponent(new ComponentName(context, receiverFor(manager, id)));
                     v.setOnClickPendingIntent(view, PendingIntent.getBroadcast(context, 0, t,

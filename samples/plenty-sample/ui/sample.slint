@@ -12,6 +12,9 @@ export { MediaItem, EmojiItem, EmojiGroup, SuggestionChip, ClashLine, ClashSide 
 // round ×, the pages made to print and the safety page
 import { WidgetLook, WidgetFrame, WidgetSettings, FoundOutline, Viewfinder, SheetLineData, SheetGroupData, EmergencySheetPage, LetterLineData, LetterCard, SafetySource, SafetyCards, StatNumber, StatNumbers, WeekBars, StatBarRow, StatBars, FormValueRow, RowLine } from "@plenty/plenty.slint";
 import { SendSettingsPage, TakeSettingsPage, ImOkScreen } from "@plenty/plenty.slint";
+// Plenty Core 0.35.3: the switching guide (X14)
+import { GuideStep, GuideInstruction, GuideScreen, GuideStepScreen } from "@plenty/plenty.slint";
+export { GuideStep, GuideInstruction }
 export { WidgetLook, FoundOutline, SheetLineData, SheetGroupData, LetterLineData, SafetySource, StatNumber, StatBarRow }
 // Plenty Calendar's pieces (branch calendar-core), compiled here so a mistake in them shows in Check
 import { MonthGrid, TimeGrid, YearGrid, EventCard, ActionBar, CalDay, CalChip, CalHead, CalBlock, CalAllDay, CalMonth, CalEvent } from "@plenty/calendar.slint";
@@ -65,6 +68,10 @@ export component SampleWindow inherits PlentyWindow {
         else if (root.screen == 66) { root.screen = 1; root.take-back-focus(); }
         else if (root.screen >= 81 && root.screen <= 83) { root.screen = 80; root.take-back-focus(); }
         else if (root.screen == 80) { root.screen = 1; root.take-back-focus(); }
+        // Core 0.35.3's swipe row around a row that holds
+        else if (root.screen == 84) { root.screen = 1; root.take-back-focus(); }
+        else if (root.screen == 86) { root.screen = 85; root.take-back-focus(); }
+        else if (root.screen == 85) { root.screen = 1; root.take-back-focus(); }
         // Core 0.35.1's pieces: the emoji sheet first, then the page
         else if (root.screen == 65) { root.screen = 64; root.take-back-focus(); }
         else if (root.screen == 64 && root.m1-sheet) { root.m1-sheet = false; }
@@ -1753,6 +1760,101 @@ export component SampleWindow inherits PlentyWindow {
     callback m2-decline();
     callback m2-ok();
     callback m2-call-me();
+    // Plenty Core 0.35.3: a swipe row around a people row that holds (Talk's conversation list, where a swipe opened
+    // or held the row instead of moving it); the screens walk swipes it (tools/screens.py, swipe_check)
+    in-out property <string> s3-said;
+    if root.screen == 84: s3page := Rectangle {
+        property <bool> revealed;
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar { title: "Swipe a row that holds"; back: true; go-back => { root.screen = 1; root.take-back-focus(); } }
+            PlentyScroll {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    padding: PlentyTheme.gap + 4px;
+                    spacing: PlentyTheme.gap;
+                    Text { text: "Swipe right to archive, left to show Delete. A tap opens the conversation, a hold shows its menu."; color: PlentyTheme.text; font-size: 1.0rem; wrap: word-wrap; }
+                    Card {
+                        SwipeRow {
+                            right-label: "Archive";
+                            right-icon: @image-url("../../../crates/plenty-ui/ui/icons/archive.svg");
+                            left-label: "Delete";
+                            left-icon: @image-url("../../../crates/plenty-ui/ui/icons/bin.svg");
+                            revealed <=> s3page.revealed;
+                            right-done => { root.s3-said = "Sam Lee archived · Undo"; }
+                            left-tapped => { s3page.revealed = false; root.s3-said = "Delete Sam Lee? Asked first"; }
+                            PeopleRow {
+                                title: "Sam Lee";
+                                initial: "S";
+                                value: "9:41";
+                                line: "See you at 7!";
+                                has-hold: true;
+                                tapped => { root.s3-said = "Opened Sam Lee"; }
+                                held => { root.s3-said = "Held Sam Lee: Pin, Mute, Archive, Delete"; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if root.s3-said != "": Message {
+            text: root.s3-said;
+            x: 12px;
+            width: parent.width - 24px;
+            y: parent.height - self.height - 24px - PlentyTheme.inset-bottom;
+            gone => { root.s3-said = ""; }
+        }
+    }
+    // Plenty Core 0.35.3: the switching guide (X14; made-up steps, the redesign's page 29's words) and one of its steps
+    in-out property <[GuideStep]> s3-steps;
+    in-out property <string> s3-step-title;
+    in-out property <[GuideInstruction]> s3-instructions;
+    in-out property <string> s3-note;
+    callback s3-open-step(int);
+    callback s3-pick();
+    callback s3-open-page();
+    if root.screen == 85: Rectangle {
+        GuideScreen {
+            width: parent.width;
+            height: parent.height;
+            title: "Switching from Google or Microsoft";
+            heading: "Bring your things to Plenty";
+            line: "About 20 minutes. Your old account keeps working until you're ready.";
+            steps: root.s3-steps;
+            footnote: "Also on plentysoftware.org and each app's GitHub page.";
+            open(i) => { root.s3-open-step(i); }
+            go-back => { root.screen = 1; root.take-back-focus(); }
+        }
+        if root.s3-said != "": Message {
+            text: root.s3-said;
+            x: 12px;
+            width: parent.width - 24px;
+            y: parent.height - self.height - 24px - PlentyTheme.inset-bottom;
+            gone => { root.s3-said = ""; }
+        }
+    }
+    if root.screen == 86: Rectangle {
+        GuideStepScreen {
+            width: parent.width;
+            height: parent.height;
+            title: root.s3-step-title;
+            instructions: root.s3-instructions;
+            note: root.s3-note;
+            main-label: "Pick the file";
+            second-label: "Open contacts.google.com";
+            main => { root.s3-pick(); }
+            second => { root.s3-open-page(); }
+            go-back => { root.screen = 85; root.take-back-focus(); }
+        }
+        if root.s3-said != "": Message {
+            text: root.s3-said;
+            x: 12px;
+            width: parent.width - 24px;
+            y: parent.height - self.height - 24px - PlentyTheme.inset-bottom;
+            gone => { root.s3-said = ""; }
+        }
+    }
     if root.screen == 80: Rectangle {
         background: PlentyTheme.page;
         VerticalLayout {

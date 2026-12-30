@@ -810,8 +810,9 @@ fn limited_call(
     })
 }
 
-/// The name lookup for [`fetch_outside`]: every address a name has must be outside the home and private networks
-/// (`net::is_local_ip`), each hop and each redirect, as it's looked up for the connection itself (so a name can't
+/// The name lookup for [`fetch_outside`]: every address a name has must be out on the internet (`net::is_public_ip`:
+/// never a home or private network, and since Plenty Core 0.35.3 never `0.0.0.0`, multicast or the other addresses
+/// that aren't anyone's), each hop and each redirect, as it's looked up for the connection itself (so a name can't
 /// answer one way to a check and another to the connection). The proxy's own address is looked up as always.
 #[cfg(feature = "http")]
 #[derive(Debug)]
@@ -837,7 +838,7 @@ impl ureq::unversioned::resolver::Resolver for OutsideOnly {
             .trim_end_matches(']')
             .to_ascii_lowercase();
         let is_proxy = self.proxy_host.as_deref() == Some(host.as_str());
-        if self.on && !is_proxy && found.iter().any(|a| crate::net::is_local_ip(a.ip())) {
+        if self.on && !is_proxy && found.iter().any(|a| !crate::net::is_public_ip(a.ip())) {
             return Err(ureq::Error::Io(std::io::Error::new(
                 std::io::ErrorKind::PermissionDenied,
                 "a home network address",
@@ -867,6 +868,77 @@ pub fn fetch_outside(
         return Err(FetchError::Status(response.status().as_u16()));
     }
     read_limited(response, limits)
+}
+
+/// One hop of an outside fetch that doesn't follow redirects (Plenty Core 0.35.3, for Talk's link previews,
+/// `plenty_shell::net::preview`): as [`fetch_outside`] (https only, never a local address, at the look-up too; offline
+/// mode and the proxy), but a redirect is handed back exactly as given, so the caller checks every next address
+/// itself. With `first_part`, a longer answer is cut at `limits.max_bytes` instead of refused (a page's head is
+/// enough for its preview); without it, a longer answer is [`FetchError::TooBig`].
+///
+/// ```
+/// use plenty_sync::http::{fetch_outside_hop, FetchError, FetchLimits};
+/// assert_eq!(fetch_outside_hop("https://10.0.0.1/", FetchLimits::WEATHER, &[], true), Err(FetchError::Local));
+/// ```
+#[cfg(feature = "http")]
+pub fn fetch_outside_hop(
+    url: &str,
+    limits: FetchLimits,
+    headers: &[(&str, &str)],
+    first_part: bool,
+) -> Result<Hop, FetchError> {
+    let response = limited_call(url.trim(), limits, headers, 0, false, true)?;
+    let status = response.status().as_u16();
+    if (300..400).contains(&status) {
+        let next = response
+            .headers()
+            .get("location")
+            .and_then(|v| v.to_str().ok())
+            .map(|l| l.trim().to_string())
+            .filter(|l| !l.is_empty())
+            .ok_or(FetchError::Status(status))?;
+        return Ok(Hop::Redirect(next));
+    }
+    if !response.status().is_success() {
+        return Err(FetchError::Status(status));
+    }
+    let content_type = response
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_string();
+    let body = if first_part {
+        read_first(response, limits)?
+    } else {
+        read_limited(response, limits)?
+    };
+    Ok(Hop::Page { body, content_type })
+}
+
+/// The first `limits.max_bytes` of an answer, the rest left unread.
+#[cfg(feature = "http")]
+fn read_first(
+    response: ureq::http::Response<ureq::Body>,
+    limits: FetchLimits,
+) -> Result<Vec<u8>, FetchError> {
+    use std::io::Read;
+    let mut body = Vec::new();
+    response
+        .into_body()
+        .into_reader()
+        .take(limits.max_bytes)
+        .read_to_end(&mut body)
+        .map_err(|e| {
+            if e.kind() == std::io::ErrorKind::TimedOut
+                || e.to_string().to_lowercase().contains("timeout")
+            {
+                FetchError::TooLong
+            } else {
+                FetchError::CutShort
+            }
+        })?;
+    Ok(body)
 }
 
 /// The proxy for outside fetches ([`crate::outside`]), as ureq takes it.
@@ -963,6 +1035,31 @@ mod fetch_tests {
             inner: Default::default(),
         };
         assert!(off.resolve(&uri, &config, wait).is_ok());
+    }
+
+    #[test]
+    fn nobodys_addresses_are_refused_as_they_are_looked_up() {
+        // Plenty Core 0.35.3: 0.0.0.0 reaches the phone itself, and isn't on any home network's list
+        use ureq::unversioned::resolver::Resolver;
+        let config = ureq::config::Config::default();
+        let wait = ureq::unversioned::transport::NextTimeout::default();
+        let outside = super::OutsideOnly {
+            on: true,
+            proxy_host: None,
+            inner: Default::default(),
+        };
+        for url in [
+            "https://0.0.0.0:443/",
+            "https://[::]:443/",
+            "https://224.0.0.1:443/",
+        ] {
+            let uri: ureq::http::Uri = url.parse().unwrap();
+            assert!(outside.resolve(&uri, &config, wait).is_err(), "{url}");
+        }
+        assert_eq!(
+            super::fetch_outside_hop("https://localhost/", super::FetchLimits::WEATHER, &[], true),
+            Err(super::FetchError::Local)
+        );
     }
 
     #[test]
