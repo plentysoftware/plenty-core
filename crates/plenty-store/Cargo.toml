@@ -13,8 +13,8 @@ plenty-model = { path = "../plenty-model" }
 plenty-crypto = { path = "../plenty-crypto" }
 # Lock the data on this phone (Plenty Core 0.35.2, C4): SQLCipher, so the whole file is encrypted when the lock is
 # on (a plain file opens as before). Its crypto is OpenSSL built from source: rusqlite has no cipher build without
-# it (SQLite3 Multiple Ciphers isn't offered; SQLCipher's own LibTomCrypt isn't wired up in libsqlite3-sys 0.39)
-rusqlite = { version = "0.41", default-features = false, features = ["bundled-sqlcipher-vendored-openssl", "fallible_uint"] }
+# it (SQLite3 Multiple Ciphers isn't offered; SQLCipher's own LibTomCrypt isn't wired up in libsqlite3-sys 0.40)
+rusqlite = { version = "0.43", default-features = false, features = ["bundled-sqlcipher-vendored-openssl", "fallible_uint"] }
 serde_json = "1"
 sha2 = "0.10"
 base64 = "0.22"
