@@ -3,9 +3,8 @@
 // asks for the phone's own unlock first: never answered from over the lock screen, never in the way of unlocking);
 // this page only opens once the phone is unlocked. Large text, centred, impossible to miss.
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
-import { ScrollView } from "std-widgets.slint";
 import { PlentyTheme } from "theme.slint";
-import { Button, IconButton } from "basics.slint";
+import { Button, IconButton, PlentyScroll } from "basics.slint";
 
 // I'm OK, full screen: the person's initials in their colour, "Good morning, Rose", the line ("Tap to let Ava and Sam
 // know you're OK today"), the huge I'm OK, "I'd like a call" (it tells the chosen family to ring, without alarm), and
@@ -37,7 +36,7 @@ export component ImOkScreen inherits Rectangle {
                 clicked => { root.go-back(); }
             }
         }
-        ScrollView {
+        PlentyScroll {
             vertical-stretch: 1;
             VerticalLayout {
                 alignment: center;
