@@ -1,5 +1,7 @@
 package org.plentysoftware.shell;
 
+import android.annotation.SuppressLint;
+
 import android.appwidget.AppWidgetManager;
 import android.content.Context;
 import android.content.Intent;
@@ -71,6 +73,8 @@ public class PlentyWidgetRows extends RemoteViewsService {
         }
 
         @Override
+        // the name is one of the app's own resources, looked up at run time: the shell is a library and can't see the app's R
+        @SuppressLint("DiscouragedApi")
         public RemoteViews getViewAt(int position) {
             String pkg = context.getPackageName();
             int res = layout == null ? 0 : context.getResources().getIdentifier(layout, "layout", pkg);

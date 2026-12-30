@@ -139,13 +139,16 @@
             android:windowSoftInputMode="adjustResize" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
         <activity android:name="org.plentysoftware.shell.PlentyPick" android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-        <!-- the camera for QR codes turns with the phone, as in the Kotlin apps -->
+        <!-- the camera for QR codes turns with the phone, as in the Kotlin apps (fullSensor follows the phone, so Android
+             16's note about fixed orientations doesn't apply) -->
         <activity android:name="com.journeyapps.barcodescanner.CaptureActivity"
-            android:screenOrientation="fullSensor" tools:replace="android:screenOrientation" />
+            android:screenOrientation="fullSensor" tools:replace="android:screenOrientation"
+            tools:ignore="DiscouragedApi" />
         <!-- the family door, at the same address as the Kotlin apps' (content://<package>.plentyconnect): Rust lets in
-             only Plenty apps signed with this app's key, or Restock with its pinned key -->
+             only Plenty apps signed with this app's key, or Restock with its pinned key (so exported on purpose) -->
         <provider android:name="org.plentysoftware.shell.PlentyFamily"
-            android:authorities="${applicationId}.plentyconnect" android:exported="true" />
+            android:authorities="${applicationId}.plentyconnect" android:exported="true"
+            tools:ignore="ExportedContentProvider" />
         <!-- sharing a file with another app, from the cache's plenty folder, at the Kotlin apps' address -->
         <provider android:name="org.plentysoftware.shell.PlentyFiles"
             android:authorities="${applicationId}.plentyfiles" android:exported="false"
@@ -162,7 +165,8 @@
         </receiver>
         <!-- instant sync (Plenty Core 0.35.0, C1): UnifiedPush's answers from the phone's push app. Exported, as the
              spec needs; Rust drops anything whose token isn't this app's, and a ping carries nothing but "sync" -->
-        <receiver android:name="org.plentysoftware.shell.PlentyPush" android:exported="true">
+        <receiver android:name="org.plentysoftware.shell.PlentyPush" android:exported="true"
+            tools:ignore="ExportedReceiver">
             <intent-filter>
                 <action android:name="org.unifiedpush.android.connector.NEW_ENDPOINT" />
                 <action android:name="org.unifiedpush.android.connector.MESSAGE" />
@@ -182,8 +186,10 @@
             </intent-filter>
         </activity>
         <!-- the Plenty account (Plenty Core 0.34.9, plenty_shell::accounts): Android asks this for the local account
-             a Plenty app may keep its contacts under; it has no password and syncs nothing -->
-        <service android:name="org.plentysoftware.shell.PlentyAuthService" android:exported="true">
+             a Plenty app may keep its contacts under; it has no password and syncs nothing. Exported, as Android's
+             account system binds to it; it hands out nothing -->
+        <service android:name="org.plentysoftware.shell.PlentyAuthService" android:exported="true"
+            tools:ignore="ExportedService">
             <intent-filter>
                 <action android:name="android.accounts.AccountAuthenticator" />
             </intent-filter>

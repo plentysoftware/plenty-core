@@ -1,5 +1,7 @@
 package org.plentysoftware.shell;
 
+import android.annotation.SuppressLint;
+
 import android.Manifest;
 import android.app.Activity;
 import android.app.usage.StorageStatsManager;
@@ -129,6 +131,8 @@ public final class PlentyStorage {
     }
 
     /** One of Android's pages: "storage" (Eject safely), "defaults" (default apps), "clear_cache" (temporary files). */
+    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    @SuppressLint("MissingPermission")
     public static boolean openPage(Activity a, String page) {
         try {
             Intent i;

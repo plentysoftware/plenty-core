@@ -1,5 +1,7 @@
 package org.plentysoftware.shell;
 
+import android.annotation.SuppressLint;
+
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ShortcutInfo;
@@ -61,6 +63,8 @@ public final class PlentyShortcut {
         }
     }
 
+    // the name is one of the app's own resources, looked up at run time: the shell is a library and can't see the app's R
+    @SuppressLint("DiscouragedApi")
     private static ShortcutInfo build(Context c, JSONObject o, int rank) {
         Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
         if (open == null) return null;

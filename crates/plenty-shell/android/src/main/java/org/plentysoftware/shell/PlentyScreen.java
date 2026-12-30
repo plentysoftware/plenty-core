@@ -1,5 +1,9 @@
 package org.plentysoftware.shell;
 
+import java.lang.ref.WeakReference;
+
+import androidx.annotation.ChecksSdkIntAtLeast;
+
 import android.app.Activity;
 import android.os.Build;
 import android.view.WindowManager;
@@ -13,11 +17,11 @@ public final class PlentyScreen {
     private PlentyScreen() {}
 
     private static volatile boolean tried;
-    private static Activity watching;
+    private static WeakReference<Activity> watching = new WeakReference<>(null);
 
     /** Starts noticing screenshots on this screen (Android 14 and newer; a no-op before). */
     public static void watch(final Activity a) {
-        if (Build.VERSION.SDK_INT < 34 || watching == a) return;
+        if (Build.VERSION.SDK_INT < 34 || watching.get() == a) return;
         a.runOnUiThread(new Runnable() {
             @Override
             public void run() {
@@ -28,7 +32,7 @@ public final class PlentyScreen {
                             tried = true;
                         }
                     });
-                    watching = a;
+                    watching = new WeakReference<>(a);
                 } catch (RuntimeException e) {
                     // the permission is missing or the screen is going: nothing to notice
                 }
@@ -44,6 +48,7 @@ public final class PlentyScreen {
     }
 
     /** Whether this Android can say when a screenshot is tried (Android 14 and newer). */
+    @ChecksSdkIntAtLeast(api = 34)
     public static boolean canNotice() {
         return Build.VERSION.SDK_INT >= 34;
     }

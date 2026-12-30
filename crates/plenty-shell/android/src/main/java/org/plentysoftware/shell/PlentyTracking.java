@@ -205,13 +205,15 @@ public class PlentyTracking extends Service implements LocationListener, SensorE
     }
 
     @Override
+    // the <service> and its foregroundServiceType are in each app's own manifest, which the library's Lint can't see
+    @SuppressLint("ForegroundServiceType")
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (!isOn(this)) {
             stopSelf();
             return START_NOT_STICKY;
         }
         try {
-            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTE, note(ask()), LOCATION_TYPE);
+            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTE, note(ask()), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
             else startForeground(NOTE, note(ask()));
         } catch (Throwable t) {
             // Android 12+ refuses a location service started from the background without the permission

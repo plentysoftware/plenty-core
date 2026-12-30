@@ -1,5 +1,7 @@
 package org.plentysoftware.shell;
 
+import android.annotation.SuppressLint;
+
 import android.app.Activity;
 import android.app.KeyguardManager;
 import android.content.DialogInterface;
@@ -36,6 +38,8 @@ public final class PlentyBiometric {
 
     private static native void answered(int request, int answer);
 
+    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    @SuppressLint("MissingPermission")
     public static void ask(final Activity a, final int request, final String title, final String cancel) {
         loadRust(a);
         if (Build.VERSION.SDK_INT < 28) {
@@ -89,6 +93,8 @@ public final class PlentyBiometric {
      * -1 no screen lock on this phone.
      */
     @SuppressWarnings("deprecation")
+    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    @SuppressLint("MissingPermission")
     public static void unlock(final Activity a, final int request, final String title, final String subtitle) {
         loadRust(a);
         if (Build.VERSION.SDK_INT < 29 || !hasLock(a)) {

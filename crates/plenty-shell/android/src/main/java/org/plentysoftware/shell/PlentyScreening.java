@@ -26,7 +26,8 @@ public class PlentyScreening extends CallScreeningService {
         long start = SystemClock.elapsedRealtime();
         CallResponse.Builder r = new CallResponse.Builder();
         try {
-            boolean incoming = Build.VERSION.SDK_INT < 29 || details.getCallDirection() == Call.Details.DIRECTION_INCOMING;
+            boolean incoming = true;
+            if (Build.VERSION.SDK_INT >= 29) incoming = details.getCallDirection() == Call.Details.DIRECTION_INCOMING;
             if (incoming) {
                 Uri h = details.getHandle();
                 String number = h == null ? "" : h.getSchemeSpecificPart();

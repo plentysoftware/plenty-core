@@ -27,6 +27,8 @@ public final class PlentyWebPage {
     private PlentyWebPage() {}
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    // one off-screen WebView made with the application context, let go when its page is done
+    @SuppressLint("StaticFieldLeak")
     private static WebView web;
     private static volatile String site = "";
     private static volatile boolean finished = true;
@@ -45,7 +47,7 @@ public final class PlentyWebPage {
         s.setAllowFileAccess(false);
         s.setGeolocationEnabled(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        if (android.os.Build.VERSION.SDK_INT >= 26) s.setSafeBrowsingEnabled(false);
+        s.setSafeBrowsingEnabled(false);
         s.setMediaPlaybackRequiresUserGesture(true);
         CookieManager.getInstance().setAcceptCookie(true);
         // shops' "are you a person" checks come from another site
@@ -154,6 +156,8 @@ public final class PlentyWebPage {
      * The phone's connection: "online|unmetered", each "1" or "0" (online: Android checked it reaches the internet;
      * unmetered: Wi-Fi or another connection not charged by the amount). Needs ACCESS_NETWORK_STATE.
      */
+    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    @SuppressLint("MissingPermission")
     public static String network(Context c) {
         try {
             android.net.ConnectivityManager cm = c.getSystemService(android.net.ConnectivityManager.class);

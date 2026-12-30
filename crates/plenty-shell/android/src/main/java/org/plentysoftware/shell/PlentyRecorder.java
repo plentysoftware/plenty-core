@@ -1,5 +1,7 @@
 package org.plentysoftware.shell;
 
+import android.annotation.SuppressLint;
+
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -120,6 +122,8 @@ public class PlentyRecorder extends Service {
      * (0: the phone's choice), the call source for a Bluetooth headset (`call`), Android's effects if asked. Returns
      * "" when it's running, else what went wrong (in Android's words, for the log).
      */
+    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    @SuppressLint("MissingPermission")
     public static String startMic(int rate, int channels, int deviceId, boolean call, boolean noise, boolean agc, Context c) {
         loadRust(c);
         stopMic();
@@ -409,8 +413,9 @@ public class PlentyRecorder extends Service {
                             tell("noisy");
                         }
                     };
-                    c.getApplicationContext().registerReceiver(noisy,
-                        new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), Context.RECEIVER_EXPORTED);
+                    androidx.core.content.ContextCompat.registerReceiver(c.getApplicationContext(), noisy,
+                        new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+                        androidx.core.content.ContextCompat.RECEIVER_EXPORTED);
                 }
                 return am.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
             }
@@ -432,6 +437,8 @@ public class PlentyRecorder extends Service {
     }
 
     @Override
+    // the <service> and its foregroundServiceType are in each app's own manifest, which the library's Lint can't see
+    @SuppressLint("ForegroundServiceType")
     public int onStartCommand(Intent intent, int flags, int startId) {
         loadRust(this);
         if (intent != null && STOP.equals(intent.getAction())) {
@@ -488,7 +495,7 @@ public class PlentyRecorder extends Service {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         }
         try {
-            if (Build.VERSION.SDK_INT >= 30) startForeground(NOTE, b.build(), MICROPHONE);
+            if (Build.VERSION.SDK_INT >= 30) startForeground(NOTE, b.build(), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
             else startForeground(NOTE, b.build());
         } catch (Throwable t) {
             Log.w(TAG, "the recording couldn't go to the foreground", t);

@@ -1,5 +1,7 @@
 package org.plentysoftware.shell;
 
+import android.annotation.SuppressLint;
+
 import android.app.Activity;
 import android.appwidget.AppWidgetManager;
 import android.content.Intent;
@@ -12,6 +14,8 @@ import android.os.Bundle;
  */
 public class PlentyWidgetTap extends Activity {
     @Override
+    // PlentyWidget.show runs on the main thread from every caller, the widget provider too; moving it is a change of its own (Later improvements)
+    @SuppressLint("ThreadConstraint")
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         Intent in = getIntent();

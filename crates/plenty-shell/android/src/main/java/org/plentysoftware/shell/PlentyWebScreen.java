@@ -52,11 +52,14 @@ public final class PlentyWebScreen extends Activity {
             paint.setStrokeJoin(Paint.Join.ROUND);
         }
 
+        private final Path arrow = new Path();
+
         @Override
         protected void onDraw(Canvas c) {
             float w = getWidth(), h = getHeight(), s = Math.min(w, h) * 0.36f;
             paint.setStrokeWidth(s * 0.22f);
-            Path p = new Path();
+            Path p = arrow;
+            p.reset();
             p.moveTo(w / 2 + s, h / 2);
             p.lineTo(w / 2 - s, h / 2);
             p.moveTo(w / 2 - s * 0.1f, h / 2 - s);

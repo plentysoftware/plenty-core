@@ -1,5 +1,7 @@
 package org.plentysoftware.shell.map;
 
+import android.annotation.SuppressLint;
+
 import android.app.Activity;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -42,6 +44,8 @@ public final class PlentyMap {
     private PlentyMap() {}
 
     private static final ConcurrentLinkedQueue<String> events = new ConcurrentLinkedQueue<>();
+    // the one map on the one screen, let go in close() when the screen goes
+    @SuppressLint("StaticFieldLeak")
     private static MapView view;
     private static MapLibreMap map;
     private static Style style;
@@ -125,6 +129,8 @@ public final class PlentyMap {
         return false;
     }
 
+    // the shell logs with Android's own Log, as every Plenty library does; Timber is MapLibre's choice, not ours
+    @SuppressLint("LogNotTimber")
     private static void applyColours(Style s) {
         String rules = colourRules;
         if (rules == null) return;

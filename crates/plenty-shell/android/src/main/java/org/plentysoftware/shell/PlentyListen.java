@@ -1,5 +1,7 @@
 package org.plentysoftware.shell;
 
+import android.annotation.SuppressLint;
+
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -76,6 +78,8 @@ public class PlentyListen extends Service {
     }
 
     @Override
+    // the <service> and its foregroundServiceType are in each app's own manifest, which the library's Lint can't see
+    @SuppressLint("ForegroundServiceType")
     public int onStartCommand(Intent intent, int flags, int startId) {
         SharedPreferences prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         if (!prefs.getBoolean("on", false)) {
@@ -109,7 +113,7 @@ public class PlentyListen extends Service {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         }
         try {
-            if (Build.VERSION.SDK_INT >= 34) startForeground(NOTE, b.build(), SPECIAL_USE);
+            if (Build.VERSION.SDK_INT >= 34) startForeground(NOTE, b.build(), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
             else startForeground(NOTE, b.build());
         } catch (Throwable t) {
             Log.w(TAG, "listening couldn't go to the foreground", t);

@@ -1,5 +1,7 @@
 package org.plentysoftware.shell;
 
+import android.annotation.SuppressLint;
+
 import android.app.WallpaperManager;
 import android.content.ContentUris;
 import android.content.ContentValues;
@@ -223,6 +225,8 @@ public final class PlentyMedia {
     }
 
     /** Sets the wallpaper from a picture file: which 1 the home screen, 2 the lock screen, 3 both. */
+    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    @SuppressLint("MissingPermission")
     public static boolean wallpaper(Context c, String path, int which) {
         try (InputStream in = new FileInputStream(path)) {
             int flags = 0;
@@ -404,6 +408,8 @@ public final class PlentyMedia {
     }
 
     /** On a connection that isn't metered (Wi-Fi, Ethernet): big downloads wait for one unless the person allows mobile data. */
+    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    @SuppressLint("MissingPermission")
     public static boolean unmetered(Context c) {
         try {
             android.net.ConnectivityManager cm = (android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
