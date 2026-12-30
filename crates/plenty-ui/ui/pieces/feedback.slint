@@ -260,9 +260,11 @@ export component Dialog inherits Rectangle {
     Rectangle {
         x: (parent.width - self.width) / 2;
         width: root.wide;
-        // above the on-screen keyboard while it's up (a password typed twice), what's inside scrolling if need be
+        // above the on-screen keyboard while it's up (a password typed twice), what's inside scrolling if need be; with
+        // the keyboard up, sideways leaves little room, so the gap round the card is a third of what it is otherwise
+        property <length> room: parent.height - (PlentyTheme.keyboard > 0px ? 16px : 48px) - PlentyTheme.inset-top - root.bottom;
         y: PlentyTheme.inset-top + (parent.height - PlentyTheme.inset-top - root.bottom - self.height) / 2;
-        height: min(box.preferred-height, parent.height - 48px - PlentyTheme.inset-top - root.bottom);
+        height: min(head.preferred-height + box.preferred-height, self.room);
         background: PlentyTheme.raised;
         border-radius: PlentyTheme.popup-corner;
         drop-shadow-blur: 24px;
@@ -270,13 +272,50 @@ export component Dialog inherits Rectangle {
         drop-shadow-color: #00000059;
         // a tap on the card itself isn't a tap outside
         TouchArea { }
+        // the icon and the title stay at the top, in view, whatever scrolls under them: sideways with the keyboard up,
+        // the whole card scrolled to the password box and took "Password for backups" out of sight (Screens
+        // 52637341732)
+        head := VerticalLayout {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: self.preferred-height;
+            padding-left: 24px;
+            padding-right: 24px;
+            padding-top: root.sideways ? 16px : 24px;
+            spacing: 14px;
+            if root.has-icon: HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 52px;
+                    height: 52px;
+                    border-radius: 26px;
+                    background: PlentyTheme.raised.mix(PlentyTheme.accent, 0.84);
+                    accessible-role: none;
+                    Image { source: root.icon; colorize: PlentyTheme.text-accent; width: 26px; height: 26px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+                }
+            }
+            // the lone-word check's sizes (the Standard 5.0.0 §0c B12, tools/layout_rules.py)
+            title-words := Text {
+                text: root.title;
+                color: PlentyTheme.text;
+                font-size: 1.571rem;
+                font-weight: 700;
+                horizontal-alignment: root.has-icon ? TextHorizontalAlignment.center : TextHorizontalAlignment.left;
+                wrap: word-wrap;
+                accessible-role: AccessibleRole.text;
+                accessible-id: "plenty-wrap:" + Math.round(self.preferred-width / 1phx) + ":" + Math.round(self.width / 1phx);
+            }
+        }
         // sideways (Plenty Core 0.35.1, C-T6: Talk's "Leave Plenty Connect?" on a phone held sideways showed two and a
         // half lines of its question, the rest scrolled inside it): the question shows in full and the buttons come
-        // under it, the whole card scrolling when it's taller than the room. Upright, the title and buttons stay in
-        // view and a long list scrolls between them, as before
+        // under it, all of it under the title scrolling when it's taller than the room. Upright, the buttons stay in
+        // view and a long list scrolls between the title and them, as before
         whole := ScrollView {
+            x: 0px;
+            y: head.height;
             width: parent.width;
-            height: parent.height;
+            height: max(0px, parent.height - head.height);
             accessible-role: groupbox;
             accessible-id: "plenty-clip";
             viewport-width: self.visible-width;
@@ -286,31 +325,9 @@ export component Dialog inherits Rectangle {
                 height: whole.viewport-height;
                 padding-left: 24px;
                 padding-right: 24px;
-                padding-top: 24px;
+                padding-top: 14px;
                 padding-bottom: 20px;
                 spacing: 14px;
-                if root.has-icon: HorizontalLayout {
-                    alignment: center;
-                    Rectangle {
-                        width: 52px;
-                        height: 52px;
-                        border-radius: 26px;
-                        background: PlentyTheme.raised.mix(PlentyTheme.accent, 0.84);
-                        accessible-role: none;
-                        Image { source: root.icon; colorize: PlentyTheme.text-accent; width: 26px; height: 26px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
-                    }
-                }
-                // the lone-word check's sizes (the Standard 5.0.0 §0c B12, tools/layout_rules.py)
-                title-words := Text {
-                    text: root.title;
-                    color: PlentyTheme.text;
-                    font-size: 1.571rem;
-                    font-weight: 700;
-                    horizontal-alignment: root.has-icon ? TextHorizontalAlignment.center : TextHorizontalAlignment.left;
-                    wrap: word-wrap;
-                    accessible-role: AccessibleRole.text;
-                    accessible-id: "plenty-wrap:" + Math.round(self.preferred-width / 1phx) + ":" + Math.round(self.width / 1phx);
-                }
                 // a long list (Calculator's 18 groups) scrolls; the title and buttons stay in view. What shows of it is
                 // marked for Plenty Core's AccessKit (Plenty Core 0.34.7): a row scrolled out of it is out of sight for
                 // TalkBack and the screens walk too, not over the dialog's buttons (sideways, the sound chooser's Wired
