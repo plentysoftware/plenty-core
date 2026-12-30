@@ -182,11 +182,14 @@ public final class PlentyPick extends Activity {
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         } else {
-            i = new Intent("create".equals(kind) ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
-            i.addCategory(Intent.CATEGORY_OPENABLE);
-            i.setType(mime != null ? mime : "*/*");
+            // its own variable: Lint followed `i` from the branches above that give it a file's address, and read
+            // setType here as clearing one (IntentReset); this intent never has an address
+            Intent doc = new Intent("create".equals(kind) ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
+            doc.addCategory(Intent.CATEGORY_OPENABLE);
+            doc.setType(mime != null ? mime : "*/*");
             String name = in.getStringExtra("name");
-            if (name != null) i.putExtra(Intent.EXTRA_TITLE, name);
+            if (name != null) doc.putExtra(Intent.EXTRA_TITLE, name);
+            i = doc;
         }
         try {
             startActivityForResult(i, 1);
