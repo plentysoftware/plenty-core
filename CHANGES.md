@@ -23,7 +23,7 @@ What Talk was waiting on (C-T1 to C-T9), then the pieces the Messages bundle nee
   rows is not saved, and says which op it was.
 - **A question sideways** (C-T6): held sideways, the question dialog's words show in full with the buttons under
   them, all of it under the title scrolling when it's taller than the room (it showed two and a half lines); a long
-  list is at most half the screen tall and scrolls there. Every dialog's icon and title stay at its top, in view,
+  list scrolls between the title and the buttons, as upright. Every dialog's icon and title stay at its top, in view,
   and with the keyboard up the card keeps less of a gap round it.
 - **A question from inside an answer** (C-T7): `open_confirm` inside another question's `then` opens the next
   question; it stopped the app ("Callback Handler set while called").
