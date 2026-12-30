@@ -936,7 +936,7 @@ mod tests {
         fn my_card(&self) -> Option<MyCard> {
             Some(MyCard {
                 name: "Alex Rivers".into(),
-                phones: vec!["0400 555 123".into()],
+                phones: vec!["0491 570 006".into()],
                 emails: vec!["alex@example.com".into()],
             })
         }
@@ -948,7 +948,7 @@ mod tests {
         let got = answer(&WithCard, MY_CARD, None, &Bundle::new(), asker);
         let card = MyCard::from_bundle(got.as_ref()).unwrap();
         assert_eq!(card.name, "Alex Rivers");
-        assert_eq!(card.phones, vec!["0400 555 123".to_string()]);
+        assert_eq!(card.phones, vec!["0491 570 006".to_string()]);
         // an app that keeps none says so, and the asker moves on to the next
         let none = answer(&Fake::default(), MY_CARD, None, &Bundle::new(), asker);
         assert!(MyCard::from_bundle(none.as_ref()).is_none());

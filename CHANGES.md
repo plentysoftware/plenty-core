@@ -2,6 +2,115 @@
 
 Every Plenty Core release, newest first, with what changed and the code changes an app makes when it moves past that release; an app on an older Core reads every section above its own version.
 
+## 0.35.2 (December 2026)
+
+Bundle 5's Core pieces, the rest of Lock the data on this phone (C4), the emergency sheet and the letter (pulled in from 0.35.3), and four items from the outside review (DES-03, DOC-04, HEALTH-01, ENG-04).
+
+### Lock the data on this phone, the whole of it (C4, SEC-05)
+
+- **The whole database is encrypted** while the lock is on: SQLite is now SQLCipher (rusqlite's
+  `bundled-sqlcipher-vendored-openssl`; OpenSSL 3.6 built from source, as rusqlite has no cipher build without it),
+  under the app's own data key, given raw. Record names, ids, dates, sync records and the change history go with
+  it; each record's data stays sealed on its own as since 0.35.0. A plain file opens as before.
+- **Turning it on or off copies the file** into a new one beside it (`sqlcipher_export`), swapped in only once it's
+  whole: a phone that stops part-way keeps the old file and starts again (`plenty_store::sealing::settle`, run by
+  every `Store::open`). The old file is overwritten with zeros before it's removed (on flash storage that can't
+  promise every old block is gone; Android's own file encryption covers those).
+- **Kept files and thumbnails are sealed too** (`plenty_store::sealing`): files in 64 KiB pieces, each AES-256-GCM
+  with its number and whether it's the last, so a piece changed, moved, dropped or cut off never opens; thumbnails as
+  one sealed blob tied to their name. A file kept while locked is sealed as it's written, with the same hash it
+  would have had. What sync sends the server is the file itself (`SyncSource::open_file` reads it opened).
+- **The shared folder is emptied** when the lock goes on (`plenty_shell::files::clear_shared`), so no plain copy made
+  for another app stays behind; `files::shared_folder` is where `Store::plain_copy` puts one.
+- **Not sealed:** map tiles in the cache (the public map's pictures, kept 7 days as OpenStreetMap asks); Android's own
+  file encryption covers them.
+- A test reads every byte of `store.db`, its write-ahead log and every kept file after locking, and finds no words,
+  no collection names, no ids and no SQLite header; another stops a file's sealing part-way and finishes it.
+
+### Send my settings (C14)
+
+- `plenty_backup::send`: an app's settings only, group by group (`Group`, privacy groups unticked to start:
+  `ticked_to_start`), as a pack (`pack`) to another of my phones through Plenty Connect (`to_my_phone`, private), to
+  someone at home (`to_someone`, view only, they choose) or to a file (`file_name`). Secrets, this phone's own
+  settings and anything not in a group never go. The other side reads it (`unpack`, `incoming`) and takes only the
+  groups it chooses, each setting through the settings file rules (`take`): a crafted pack can't set a PIN, a server,
+  a setting the app doesn't have, or turn a privacy switch off. The main button says how many (`button_words`).
+- The pages: `SendSettingsPage` (Copy to, Which settings, "Copy 2 groups") and `TakeSettingsPage` ("Use them",
+  "Don't use them").
+
+### Ring a lost phone, and I'm OK (K10, X13)
+
+- `alarm::Ring::found` and `RingLook::Found`: a lost phone rung at full volume straight away on the alarm stream,
+  buzzing, its plain ringing screen over the lock screen with the title, the finder's line big ("Found it? Ring Alex
+  on 0491 570 006") and one big Stop ringing, which works without unlocking. Never a Snooze; it stops by itself
+  after 5 minutes (`FOUND_STOP_AFTER_MIN`).
+- `notify::Notice::unlock_first`: every button asks for the phone's own unlock before it does anything (Android 12
+  and later; before that the button opens the app, which Android shows only once unlocked). For I'm OK: never
+  answered from over the lock screen, never in the way of unlocking.
+- `ImOkScreen`: the full-screen I'm OK the notice opens (large text, the huge I'm OK, I'd like a call, when it asks
+  again, and what happened once tapped).
+
+### One My card across the apps (CODE-S-01)
+
+- The family door answers `my-card` (`family::MY_CARD`, `MyCard`, `my_card_from`): the person's own My card, kept by
+  Contacts (Talk answers it through `SyncApp::my_card`), for the other Plenty apps on the phone, which read it instead
+  of keeping their own. Only apps signed with the family's key can ask.
+
+### Checks
+
+- **Android Lint fails Check** (ENG-04): the shell's four libraries, on any error or warning; only the checks that ask
+  what's newest upstream are off. Every fault Core had is fixed, none baselined.
+- **StrictMode in debug builds** (ENG-04): `PlentyActivity` logs disk and network work on the screen's thread and
+  leaks; release builds are untouched.
+- **STATUS at most 40 lines** (DOC-04): Check fails Core's longer one, and `tools/app-lint.py` every app's; the
+  history goes in `docs/HISTORY.md` (Core's moved there).
+
+### Pieces
+
+- **Widgets in the new look (N2, T29; `plenty_ui::widget_look`, `pieces/widgets.slint`):** each widget can be
+  Solid, Tinted, Glass or Clear, in the app's colours, the theme's, matched to the wallpaper, or one colour, with
+  round, soft or square corners. Its own settings page has a live preview on a wallpaper and Add to home screen.
+  Words always read at 4.5:1: a widget that's too see-through is made less so (`draw`). Glass is see-through with a
+  faint edge: neither Slint nor Android's widget views can blur what's behind.
+- **Widgets, tiles and shortcuts (C6; `plenty_ui::reach`):** one page in Make it yours lists the app's widgets, its
+  Quick Settings tiles (Added or Not added; on Android 13 and later a tap asks first) and its long-press shortcuts,
+  with how to add each. Pinning a widget and adding a tile are the app's callbacks.
+- **Statistics (T26; `plenty_ui::stats`, `StatNumbers`, `WeekBars`, `StatBars`):** big numbers, a week strip and
+  bars for the top few, counted on the phone.
+- **The scanner frame (T18; `plenty_ui::viewfinder`, `Viewfinder`, `FoundOutline`):** the camera app's photo in the
+  frame, each line the text reader found outlined and tappable, what was found in words, and "Read on this phone.
+  Nothing is sent anywhere." `plenty_ocr::find_rgba` and `find_grey` say where each line is (`read_grey` uses them).
+  A live camera preview is left for Plenty Scan.
+- **Forms and people rows:** a value on a form has a round × to remove it, and a ring when it was read from a picture
+  (`FormValueRow`, `XButton`). A people row's action is a round filled button (`TrailButton`).
+- **Lists (DES-03):** every `CardList` leaves room under its last row (`has-main-action` is now true to start), and
+  `ArrangeGrid`'s room under it allows for Android's bottom bar, so the round + never covers a row.
+- **The safety page (HEALTH-01; `plenty_ui::safety`, `SafetyCards`):** one shared page in Settings › About for apps
+  that give health, child-care or safety information: the app's warnings, where its facts come from with dates, and
+  the family statement.
+- **The emergency sheet and the admin's letter (K15, K18; `plenty_ui::printed`, `pieces/printed.slint`):** shown as
+  they print, and made into A4 PDFs (`plenty_pdf::sheet`) for Print or save as PDF.
+
+### For app makers moving to 0.35.2
+
+- **Open the store, then apply the lock, before reading anything.** An encrypted `store.db` reads nothing
+  (`StoreError::Locked`) until `secret::apply_data_lock` (or `Store::set_data_key`) has run; a key it doesn't open
+  with is refused (`StoreError::Damaged`). The first start on 0.35.2 with the lock on encrypts the file.
+- **`Store::open_kept` gives a `KeptFile`** (it reads like a file); `kept_path` is the file as kept, sealed while the
+  lock is on: hand another app or the PDF reader `Store::plain_copy(hash, &files::shared_folder(phone)?)`.
+- **`notify::Notice` has `unlock_first`**: a `Notice { … }` written out in full needs it (`..Notice::default()` is
+  enough).
+- **`alarm::Ring` has `look`**: the same.
+- **The app's `docs/STATUS.md` must be 40 lines or fewer** (app-lint), its history in `docs/HISTORY.md`.
+- **cargo deny**: copy the template's `deny.toml` exception for `sqlcipher-src` (SQLite's blessing and LibTomCrypt's
+  WTFPL).
+- **Lists, people rows and grids look different** without a change: `CardList` leaves room under its last row (set
+  `has-main-action: false` only where nothing could ever sit over it), a `PeopleRow`'s action is a round button,
+  and `ArrangeGrid` leaves more room at the bottom.
+- **Two `Found` types:** `plenty_ocr`'s and `plenty_ui::viewfinder`'s; copy the fields across for now.
+- **Bigger builds**: OpenSSL is built for each phone type; the APK grows and Build takes longer (the numbers are in
+  STATUS).
+
 ## 0.35.1 (December 2026)
 
 What Talk was waiting on (C-T1 to C-T9), then the pieces the Messages bundle needs.

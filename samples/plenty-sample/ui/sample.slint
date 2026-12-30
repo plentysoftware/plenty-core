@@ -11,6 +11,7 @@ export { MediaItem, EmojiItem, EmojiGroup, SuggestionChip, ClashLine, ClashSide 
 // Plenty Core 0.35.2's pieces: widgets and their settings page, the statistics bars, the scanner frame, the form's
 // round ×, the pages made to print and the safety page
 import { WidgetLook, WidgetFrame, WidgetSettings, FoundOutline, Viewfinder, SheetLineData, SheetGroupData, EmergencySheetPage, LetterLineData, LetterCard, SafetySource, SafetyCards, StatNumber, StatNumbers, WeekBars, StatBarRow, StatBars, FormValueRow, RowLine } from "@plenty/plenty.slint";
+import { SendSettingsPage, TakeSettingsPage, ImOkScreen } from "@plenty/plenty.slint";
 export { WidgetLook, FoundOutline, SheetLineData, SheetGroupData, LetterLineData, SafetySource, StatNumber, StatBarRow }
 // Plenty Calendar's pieces (branch calendar-core), compiled here so a mistake in them shows in Check
 import { MonthGrid, TimeGrid, YearGrid, EventCard, ActionBar, CalDay, CalChip, CalHead, CalBlock, CalAllDay, CalMonth, CalEvent } from "@plenty/calendar.slint";
@@ -26,7 +27,7 @@ export component SampleWindow inherits PlentyWindow {
     page: "" + root.screen + "/" + root.settings-title;
     // Back: a dialog first, then the page (Settings goes back a page at a time)
     // Join Plenty Connect (Plenty Core 0.33.0) is over everything while it's open
-    depth: (PlentyJoin.open ? 1 : 0) + (root.menu-open ? 1 : 0) + (root.c4-menu != 0 ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 25 || root.screen == 26 || root.screen == 27 || root.screen == 28 || root.screen == 29 || root.screen == 30 || root.screen == 31 || root.screen == 32 || root.screen == 33 || root.screen == 34 || (root.screen >= 35 && root.screen <= 49) ? 1 : 0) + (root.screen == 34 ? 1 : 0) + (root.screen == 28 && root.cm-panel ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 3 && root.bin-selecting ? 1 : 0) + (root.screen == 46 && root.pc-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0) + (root.screen == 49 ? 1 : 0) + (root.screen == 48 && root.lk-sheet ? 1 : 0) + (root.screen >= 60 && root.screen <= 63 ? 1 : 0) + (root.screen >= 61 && root.screen <= 63 ? 1 : 0) + (root.screen == 62 ? 1 : 0) + (root.screen == 64 || root.screen == 65 ? 1 : 0) + (root.screen == 64 && root.m1-sheet ? 1 : 0) + (root.screen == 65 ? 1 : 0) + (root.screen >= 66 && root.screen <= 73 ? 1 : 0) + (root.screen >= 67 && root.screen <= 73 ? 1 : 0);
+    depth: (PlentyJoin.open ? 1 : 0) + (root.menu-open ? 1 : 0) + (root.c4-menu != 0 ? 1 : 0) + (root.dialog != 0 ? 1 : 0) + (root.screen == 1 || root.screen == 3 || root.screen == 5 || root.screen == 6 || root.screen == 7 || root.screen == 8 || root.screen == 9 || root.screen == 10 || root.screen == 11 || root.screen == 12 || root.screen == 13 || root.screen == 14 || root.screen == 15 || root.screen == 16 || root.screen == 17 || root.screen == 18 || root.screen == 19 || root.screen == 20 || root.screen == 21 || root.screen == 22 || root.screen == 23 || root.screen == 24 || root.screen == 25 || root.screen == 26 || root.screen == 27 || root.screen == 28 || root.screen == 29 || root.screen == 30 || root.screen == 31 || root.screen == 32 || root.screen == 33 || root.screen == 34 || (root.screen >= 35 && root.screen <= 49) ? 1 : 0) + (root.screen == 34 ? 1 : 0) + (root.screen == 28 && root.cm-panel ? 1 : 0) + (root.screen == 23 && (root.nt-finding || root.nt-menu || root.nt-formatted) ? 1 : 0) + (root.screen == 24 && root.rp-menu ? 1 : 0) + (root.screen == 9 && root.td-selecting ? 1 : 0) + (root.screen == 3 && root.bin-selecting ? 1 : 0) + (root.screen == 46 && root.pc-selecting ? 1 : 0) + (root.screen == 11 && root.td-asking ? 1 : 0) + (root.screen == 49 ? 1 : 0) + (root.screen == 48 && root.lk-sheet ? 1 : 0) + (root.screen >= 60 && root.screen <= 63 ? 1 : 0) + (root.screen >= 61 && root.screen <= 63 ? 1 : 0) + (root.screen == 62 ? 1 : 0) + (root.screen == 64 || root.screen == 65 ? 1 : 0) + (root.screen == 64 && root.m1-sheet ? 1 : 0) + (root.screen == 65 ? 1 : 0) + (root.screen >= 66 && root.screen <= 73 ? 1 : 0) + (root.screen >= 67 && root.screen <= 73 ? 1 : 0) + (root.screen >= 80 && root.screen <= 83 ? 1 : 0) + (root.screen >= 81 && root.screen <= 83 ? 1 : 0);
     go-back => {
         if (PlentyJoin.open) { PlentyJoin.tapped("back"); }
         else if (root.menu-open) { root.menu-open = false; }
@@ -62,6 +63,8 @@ export component SampleWindow inherits PlentyWindow {
         // Core 0.35.2's pieces: each page goes back to the pieces, the pieces to Settings
         else if (root.screen >= 67 && root.screen <= 73) { root.screen = root.screen == 67 ? root.k2-from : 66; root.take-back-focus(); }
         else if (root.screen == 66) { root.screen = 1; root.take-back-focus(); }
+        else if (root.screen >= 81 && root.screen <= 83) { root.screen = 80; root.take-back-focus(); }
+        else if (root.screen == 80) { root.screen = 1; root.take-back-focus(); }
         // Core 0.35.1's pieces: the emoji sheet first, then the page
         else if (root.screen == 65) { root.screen = 64; root.take-back-focus(); }
         else if (root.screen == 64 && root.m1-sheet) { root.m1-sheet = false; }
@@ -1731,6 +1734,73 @@ export component SampleWindow inherits PlentyWindow {
                 }
             }
         }
+    }
+    // ---- Plenty Core 0.35.2: Send my settings and I'm OK (core0352_send.rs) ----
+    in-out property <string> m2-said;
+    in-out property <[TickRowData]> m2-groups;
+    in-out property <string> m2-send-label: "Copy";
+    in-out property <int> m2-to: 0;
+    in-out property <string> m2-take-line;
+    in-out property <[TickRowData]> m2-take-groups;
+    in-out property <string> m2-ok-answered;
+    callback m2-open(int);
+    callback m2-group-toggled(int);
+    callback m2-send();
+    callback m2-take-toggled(int);
+    callback m2-use-them();
+    callback m2-decline();
+    callback m2-ok();
+    callback m2-call-me();
+    if root.screen == 80: Rectangle {
+        background: PlentyTheme.page;
+        VerticalLayout {
+            TopBar { title: "Core 0.35.2: settings, I'm OK"; back: true; go-back => { root.screen = 1; root.take-back-focus(); } }
+            PlentyScroll {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    padding: PlentyTheme.gap + 4px;
+                    spacing: PlentyTheme.gap;
+                    Button { label: "Send my settings"; clicked => { root.m2-open(1); } }
+                    Button { label: "Settings sent to you"; clicked => { root.m2-open(2); } }
+                    Button { label: "I'm OK, full screen"; clicked => { root.m2-open(3); } }
+                }
+            }
+        }
+        if root.m2-said != "": Message {
+            text: root.m2-said;
+            x: 12px;
+            width: parent.width - 24px;
+            y: parent.height - self.height - 24px - PlentyTheme.inset-bottom;
+            gone => { root.m2-said = ""; }
+        }
+    }
+    if root.screen == 81: SendSettingsPage {
+        groups: root.m2-groups;
+        chosen-to <=> root.m2-to;
+        save-label: root.m2-send-label;
+        go-back => { root.screen = 80; root.take-back-focus(); }
+        group-toggled(i) => { root.m2-group-toggled(i); }
+        send => { root.m2-send(); }
+    }
+    if root.screen == 82: TakeSettingsPage {
+        line: root.m2-take-line;
+        groups: root.m2-take-groups;
+        go-back => { root.screen = 80; root.take-back-focus(); }
+        group-toggled(i) => { root.m2-take-toggled(i); }
+        use-them => { root.m2-use-them(); }
+        decline => { root.m2-decline(); }
+    }
+    if root.screen == 83: ImOkScreen {
+        initials: "RS";
+        colour: #F2C94C;
+        greeting: "Good morning, Rose";
+        line: "Tap to let Ava and Sam know you're OK today";
+        next: "Asked again tomorrow at 8:00 am";
+        answered: root.m2-ok-answered;
+        go-back => { root.screen = 80; root.take-back-focus(); }
+        ok => { root.m2-ok(); }
+        call-me => { root.m2-call-me(); }
     }
     if root.screen == 61: WhatsNewScreen {
         title: root.c35-title;

@@ -514,6 +514,15 @@ impl State {
                             danger: false,
                             icon: None,
                         },
+                        // Plenty Core 0.35.2's Send my settings, its other side and the full-screen I'm OK
+                        Row::Action {
+                            title: "Core 0.35.2 settings and I'm OK".into(),
+                            info: None,
+                            id: crate::core0352_send::ROW,
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
                         Row::Action {
                             title: "Music pieces".into(),
                             info: None,

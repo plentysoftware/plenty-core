@@ -175,7 +175,7 @@ pub enum RingLook {
     #[default]
     Alarm,
     /// A lost phone being rung (Plenty Connect's "Ring a phone", K10; the redesign's page 39): the title ("Plenty
-    /// Connect is ringing this phone"), the finder's line big ("Found it? Ring Alex on 0400 555 123") and one big
+    /// Connect is ringing this phone"), the finder's line big ("Found it? Ring Alex on 0491 570 006") and one big
     /// Stop ringing, which works without unlocking. Never a Snooze.
     Found,
 }
@@ -309,7 +309,7 @@ impl Ring {
     /// alarm stream (so through silent and Do Not Disturb, once the person has allowed the channel to), a steady
     /// buzz, the [`RingLook::Found`] screen over the lock screen with one big Stop (`stop`, "Stop ringing"), which
     /// works without unlocking. It stops by itself after [`FOUND_STOP_AFTER_MIN`] minutes. The words are the app's:
-    /// `title` ("Plenty Connect is ringing this phone") and `line` ("Found it? Ring Alex on 0400 555 123").
+    /// `title` ("Plenty Connect is ringing this phone") and `line` ("Found it? Ring Alex on 0491 570 006").
     pub fn found(id: &str, at: i64, title: &str, line: &str, stop: &str) -> Ring {
         Ring {
             title: title.into(),
@@ -825,7 +825,7 @@ mod tests {
             "find-1",
             1_000,
             "Plenty Connect is ringing this phone",
-            "Found it? Ring Alex on 0400 555 123",
+            "Found it? Ring Alex on 0491 570 006",
             "Stop ringing",
         );
         r.snooze = "Snooze".into();
