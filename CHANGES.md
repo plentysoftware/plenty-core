@@ -22,7 +22,9 @@ What Talk was waiting on (C-T1 to C-T9), then the pieces the Messages bundle nee
   `rows::batch_done` gives each op's new address and rows changed. `batch_why` uses it: an update that changed no
   rows is not saved, and says which op it was.
 - **A question sideways** (C-T6): held sideways, the question dialog's words show in full with the buttons under
-  them, the whole card scrolling when it's taller than the room (it showed two and a half lines).
+  them, all of it under the title scrolling when it's taller than the room (it showed two and a half lines); a long
+  list is at most half the screen tall and scrolls there. Every dialog's icon and title stay at its top, in view,
+  and with the keyboard up the card keeps less of a gap round it.
 - **A question from inside an answer** (C-T7): `open_confirm` inside another question's `then` opens the next
   question; it stopped the app ("Callback Handler set while called").
 - **Hide from screenshots switched off lasts** (C-T8): it came back on at the next start in every app.
@@ -56,8 +58,8 @@ sample's new page (Settings › Core 0.35.1 pieces) with made-up data.
   (`pinch::font_size_for`). The first update only sets where the fingers start.
 - **Reactions** (T30; `ReactionStrip`, `Reactions`, `ReactionCount`, `EmojiSheet`, `plenty_ui::emoji`): the strip of
   six quick reactions and +, the reactions under a bubble with their counts, and the any-emoji sheet (search, the
-  groups, "Used lately" first, about 440 emoji, each with its spoken name). `emoji::Recent` keeps Used lately as one
-  line; `emoji::for_sheet` gives what the sheet shows.
+  groups as line icons, "Used lately" first, about 440 emoji, each with its spoken name). `emoji::Recent` keeps Used
+  lately as one line; `emoji::for_sheet` gives what the sheet shows.
 - **Suggestion chips** (X11; `SuggestionChips`, `plenty_ui::suggest`): a day or time gives Add to Calendar, an
   address Open in Maps, a thing to do Add to To Do, a one-time code Copy and Save to Notes, a long message Save to
   Notes. Found on the phone, never sent anywhere; each found piece says where it is in the words. Side by side

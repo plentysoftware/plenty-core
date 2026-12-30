@@ -33,6 +33,7 @@ help, home, import, info, key, language, lock, message, person, send, shield, so
 | `edit.svg` | Edit | A pencil (the same) |
 | `stop.svg` | Stop (a timer, a job) | A rounded square, the partner of `play` and `pause` (the same) |
 | `format-attach`, `format-heading`, `format-bold`, `format-italic`, `format-strikethrough`, `format-bullet-list`, `format-checkbox`, `format-numbered-list`, `format-table`, `format-quote`, `format-code`, `format-dividing-line`, `format-link` | The formatting row (`FormatRow`), in that order: Add a photo or file, then the 12 Markdown tools | Drawn by the Plenty Notes design (handover 1.1.0 §15), for every app with a Markdown editor (Notes, Recipes, Plants; branch `notes-core`) |
+| `smile.svg` | The any-emoji sheet's Smileys group (`EmojiSheet`) | A plain face: circle of radius 9 at the centre, two dots for eyes, a curved mouth; the sheet's groups are line icons, as Used lately's clock, since a colour emoji there failed the contrast rule (Plenty Core 0.35.1) |
 
 ## Stand-ins
 

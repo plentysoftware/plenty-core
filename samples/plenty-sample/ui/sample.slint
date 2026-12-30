@@ -1279,7 +1279,6 @@ export component SampleWindow inherits PlentyWindow {
                         alignment: start;
                         padding: 16px;
                         spacing: 12px;
-                        Text { text: root.m1-said; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-live-region: polite; }
                         Card {
                             SwitchRow {
                                 label: "A look for Ava";
@@ -1382,6 +1381,19 @@ export component SampleWindow inherits PlentyWindow {
                             held(i) => { root.m1-media-tapped(i, true); }
                         }
                     }
+                }
+            }
+            // what the last tap did, always in sight under the page: written at its top, a tap far down the page
+            // (Add to Calendar, a photo) changed nothing on screen (Screens 52637347955, "did nothing twice")
+            Rectangle {
+                vertical-stretch: 0;
+                background: PlentyTheme.card;
+                VerticalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    padding-top: 10px;
+                    padding-bottom: 10px + PlentyTheme.inset-bottom;
+                    Text { text: root.m1-said; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; accessible-live-region: polite; }
                 }
             }
         }
