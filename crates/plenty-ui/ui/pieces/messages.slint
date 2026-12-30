@@ -503,10 +503,20 @@ export component ReactionStrip inherits Rectangle {
         for e[i] in root.emoji: Rectangle {
             width: root.cell;
             height: PlentyTheme.touch;
-            border-radius: min(self.width, self.height) / 2;
-            background: root.given == e ? PlentyTheme.accent-tint : transparent;
-            border-width: root.given == e ? 2px : 0px;
-            border-color: PlentyTheme.text-accent;
+            // the one you gave: a round mark, its ring 3px in the accent's words colour, so the ring (not the soft fill
+            // inside it) is what shows against the strip or the page beside it (a 2px ring read as its fill, 1.7:1
+            // against the page, on the tablet and the small phone at large text, Screens 52637341732)
+            if root.given == e: Rectangle {
+                width: min(parent.width, parent.height);
+                height: self.width;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                border-radius: self.width / 2;
+                background: PlentyTheme.accent-tint;
+                border-width: 3px;
+                border-color: PlentyTheme.text-accent;
+                accessible-role: none;
+            }
             accessible-role: button;
             accessible-label: i < root.spoken.length ? root.spoken[i] : e;
             accessible-checkable: true;
