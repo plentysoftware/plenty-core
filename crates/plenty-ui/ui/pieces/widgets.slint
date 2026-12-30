@@ -75,17 +75,30 @@ export component WidgetSettings inherits VerticalLayout {
     callback show-toggled(bool);
     callback add();
     spacing: PlentyTheme.gap;
+    changed style => {
+        styles-first.chosen = root.style < 2 ? root.style : -1;
+        styles-second.chosen = root.style >= 2 ? root.style - 2 : -1;
+    }
     WidgetWallpaper {
         accessible-role: image;
         accessible-label: root.preview-spoken;
         @children
     }
     SectionTitle { text: root.style-label; }
-    Segmented {
-        options: root.styles;
-        chosen <=> root.style;
+    // two rows of two: the four styles side by side were wider than a small phone at the normal text size, and the
+    // whole page ran past the screen's right edge (Screens 52746105359, normal and dark)
+    // a tap sets the row's own choice (Segmented's chosen is in-out), so each row is set from `style` whenever it
+    // changes, and a tap on one row clears the other
+    styles-first := Segmented {
+        options: [root.styles[0], root.styles[1]];
+        chosen: root.style < 2 ? root.style : -1;
+        picked(i) => { styles-second.chosen = -1; root.style = i; root.style-picked(i); }
+    }
+    styles-second := Segmented {
+        options: [root.styles[2], root.styles[3]];
+        chosen: root.style >= 2 ? root.style - 2 : -1;
         line: root.style-line;
-        picked(i) => { root.style-picked(i); }
+        picked(i) => { styles-first.chosen = -1; root.style = i + 2; root.style-picked(i + 2); }
     }
     if root.sees-through: Card {
         VerticalLayout {

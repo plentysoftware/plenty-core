@@ -98,9 +98,12 @@ export component Viewfinder inherits Rectangle {
                     width: parent.width;
                     height: parent.line-h;
                     border-radius: 6px;
+                    // only a ring, never a tint over the line: a tint in the accent over the photo's words took
+                    // them under 4.5:1 (Screens 52746105359, tablet: 'Jordan Lee' 2.0:1). The ring stays thin so the
+                    // photo's words stay most of the box; chosen, it's the full accent, otherwise softer
                     border-width: 2px;
-                    border-color: PlentyTheme.accent;
-                    background: PlentyTheme.accent.with-alpha(f.chosen ? 0.32 : 0.14);
+                    border-color: f.chosen ? PlentyTheme.accent : PlentyTheme.accent.with-alpha(0.6);
+                    background: transparent;
                 }
                 TouchArea { clicked => { root.tapped(i); } }
             }

@@ -61,6 +61,11 @@ Bundle 5's Core pieces, the rest of Lock the data on this phone (C4), the emerge
 
 - **Android Lint fails Check** (ENG-04): the shell's four libraries, on any error or warning; only the checks that ask
   what's newest upstream are off. Every fault Core had is fixed, none baselined.
+- **What Lint found, fixed:** the shell checks each permission before the call that needs it and gives its usual "can't"
+  answer without it (location, the microphone, Bluetooth names, the phone's state, vibration, the full-screen ring
+  and call screens, exact alarms and more), holds the camera's and the map's views weakly, guards the Plenty account's
+  service with Android's ACCOUNT_MANAGER permission, and draws a widget tap off the main thread. What stays
+  suppressed carries its reason in a comment beside it.
 - **StrictMode in debug builds** (ENG-04): `PlentyActivity` logs disk and network work on the screen's thread and
   leaks; release builds are untouched.
 - **STATUS at most 40 lines** (DOC-04): Check fails Core's longer one, and `tools/app-lint.py` every app's; the

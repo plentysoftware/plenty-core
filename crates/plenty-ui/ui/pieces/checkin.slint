@@ -78,8 +78,10 @@ export component ImOkScreen inherits Rectangle {
                     wrap: word-wrap;
                     accessible-role: AccessibleRole.text;
                 }
+                // once answered, the button itself says what happened ("Ava and Sam know you're OK"): a line under
+                // it was out of sight at large text and sideways (Screens 52746105359)
                 Button {
-                    label: root.ok-label;
+                    label: root.answered != "" ? root.answered : root.ok-label;
                     main: true;
                     min-height: max(96px, PlentyTheme.touch * 2);
                     max-height: max(120px, PlentyTheme.touch * 2.5);
@@ -89,16 +91,6 @@ export component ImOkScreen inherits Rectangle {
                     label: root.call-label;
                     min-height: max(64px, PlentyTheme.touch);
                     clicked => { root.call-me(); }
-                }
-                if root.answered != "": Text {
-                    text: root.answered;
-                    color: PlentyTheme.text-accent;
-                    font-size: 1.429rem;
-                    font-weight: 700;
-                    horizontal-alignment: center;
-                    wrap: word-wrap;
-                    accessible-role: AccessibleRole.text;
-                    accessible-live-region: polite;
                 }
                 if root.next != "": Text {
                     text: root.next;
