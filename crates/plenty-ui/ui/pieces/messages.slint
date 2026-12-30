@@ -224,6 +224,8 @@ export component SwipeRow inherits Rectangle {
     clip: true;
     min-height: lay.min-height;
     preferred-height: lay.preferred-height;
+    // as narrow as its row, never the measured button's words (see SuggestionChips)
+    min-width: lay.min-width;
     // the revealed button's words, measured (the button itself is only there while it shows)
     Rectangle {
         width: 0px;
@@ -572,7 +574,8 @@ export component Reactions inherits HorizontalLayout {
 // One emoji on the any-emoji sheet: what's drawn and its name (spoken).
 export struct EmojiItem { glyph: string, name: string }
 
-// A group's button on the any-emoji sheet: its emoji and its name (spoken).
+// A group's button on the any-emoji sheet: its name (spoken) and its emoji (for an app's own list of groups; the sheet
+// draws each group's line icon, EmojiSheet's group-icons).
 export struct EmojiGroup { glyph: string, name: string }
 
 // The any-emoji sheet (T30; handover §4.6): "Choose any emoji", the search box "Search emoji", the groups' buttons
@@ -580,6 +583,16 @@ export struct EmojiGroup { glyph: string, name: string }
 // emoji. The app fills `title-shown` and `items` (plenty_ui::emoji::for_sheet) from `group` and `search`; one tap
 // sends the reaction (picked(glyph)); ✕, a tap outside or a pull down closes it (closed()). Lay it over the window.
 export component EmojiSheet inherits Rectangle {
+    // the groups' icons, in plenty_ui::emoji::Group::ALL's order (smileys, people, animals, food, sport, travel, symbols)
+    in property <[image]> group-icons: [
+        @image-url("../icons/smile.svg"),
+        @image-url("../icons/people.svg"),
+        @image-url("../icons/thing-paw.svg"),
+        @image-url("../icons/food.svg"),
+        @image-url("../icons/thing-trophy.svg"),
+        @image-url("../icons/travel.svg"),
+        @image-url("../icons/heart.svg"),
+    ];
     in property <string> title: "Choose any emoji";
     in property <string> hint: "Search emoji";
     in property <string> close-label: "Close";
@@ -605,6 +618,8 @@ export component EmojiSheet inherits Rectangle {
             edited(t) => { root.searched(t); }
             cleared => { root.search = ""; root.searched(""); }
         }
+        // each group's button is a line icon in the colours Used lately's clock has, in plenty_ui::emoji::Group's order:
+        // a colour emoji there (🍔, 🚗) read 4.0:1 and 2.5:1 on the sheet, under the contrast rule (Screens 52637347955)
         if root.search == "": groups-row := Rectangle {
             property <int> count: root.groups.length + 1;
             property <length> cell: min(PlentyTheme.touch, self.width / max(1, self.count));
@@ -634,7 +649,7 @@ export component EmojiSheet inherits Rectangle {
                 accessible-checkable: true;
                 accessible-checked: root.group == i + 1;
                 accessible-action-default => { root.group = i + 1; root.group-chosen(i + 1); }
-                Text { text: g.glyph; font-size: 1.3rem; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+                Image { source: root.group-icons[i]; colorize: root.group == i + 1 ? PlentyTheme.text-accent : PlentyTheme.quiet; width: 22px; height: 22px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
                 TouchArea { clicked => { root.group = i + 1; root.group-chosen(i + 1); } }
             }
         }
@@ -715,6 +730,10 @@ export component SuggestionChips inherits Rectangle {
     property <bool> fits: measure.preferred-width <= root.width;
     min-height: root.fits ? side.min-height : stack.min-height;
     preferred-height: root.fits ? side.preferred-height : stack.preferred-height;
+    // as narrow as one chip, never the measured line of them all: left to Slint, it took the hidden measure's width
+    // (even inside its box of no size), and "Add to Calendar" beside "Open in Maps" made the sample's page wider than
+    // the phone at every text size (Screens 52637341732)
+    min-width: stack.min-width;
     // measured only, never drawn
     Rectangle {
         width: 0px;

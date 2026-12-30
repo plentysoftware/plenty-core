@@ -257,6 +257,10 @@ export component Row inherits Rectangle {
     property <bool> value-under: root.value != "" && root.room < 6rem + min(12rem, value-measure.preferred-width) + 12px;
     // measured only, never drawn
     value-measure := Text { visible: false; text: root.value; font-size: 1.143rem; accessible-role: none; }
+    // its narrowest is the narrowest of its two arrangements, never the measured value's one line: left to Slint, a
+    // row is as narrow as its widest child, the hidden measure included (even inside a box of no size), and at large
+    // text whole Settings pages grew wider than the phone (Format, Who can see my things; Screens 52637341732)
+    min-width: max(lay.min-width, under.min-width);
     accessible-role: button;
     accessible-label: (value == "" ? label : label + ", " + value) + (line == "" ? "" : ". " + line);
     accessible-action-default => { clicked(); }

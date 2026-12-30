@@ -354,6 +354,7 @@ const ICONS: &[(&str, &[u8])] = &[
     ("screenshot", include_bytes!("../ui/icons/screenshot.svg")),
     ("shortcut", include_bytes!("../ui/icons/shortcut.svg")),
     ("simple", include_bytes!("../ui/icons/simple.svg")),
+    ("smile", include_bytes!("../ui/icons/smile.svg")),
     ("sos", include_bytes!("../ui/icons/sos.svg")),
     ("sparkle", include_bytes!("../ui/icons/sparkle.svg")),
     ("text-size", include_bytes!("../ui/icons/text-size.svg")),

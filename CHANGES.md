@@ -56,8 +56,8 @@ sample's new page (Settings › Core 0.35.1 pieces) with made-up data.
   (`pinch::font_size_for`). The first update only sets where the fingers start.
 - **Reactions** (T30; `ReactionStrip`, `Reactions`, `ReactionCount`, `EmojiSheet`, `plenty_ui::emoji`): the strip of
   six quick reactions and +, the reactions under a bubble with their counts, and the any-emoji sheet (search, the
-  groups, "Used lately" first, about 440 emoji, each with its spoken name). `emoji::Recent` keeps Used lately as one
-  line; `emoji::for_sheet` gives what the sheet shows.
+  groups as line icons, "Used lately" first, about 440 emoji, each with its spoken name). `emoji::Recent` keeps Used
+  lately as one line; `emoji::for_sheet` gives what the sheet shows.
 - **Suggestion chips** (X11; `SuggestionChips`, `plenty_ui::suggest`): a day or time gives Add to Calendar, an
   address Open in Maps, a thing to do Add to To Do, a one-time code Copy and Save to Notes, a long message Save to
   Notes. Found on the phone, never sent anywhere; each found piece says where it is in the words. Side by side
