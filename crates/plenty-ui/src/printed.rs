@@ -398,12 +398,27 @@ mod tests {
         }
     }
 
+    /// Every line of words drawn on the pages, one after another.
+    fn drawn(pages: &[Sheet]) -> String {
+        pages
+            .iter()
+            .flat_map(|p| p.marks.iter())
+            .filter_map(|m| match m {
+                Mark::Text { text, .. } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
     #[test]
     fn the_sheet_prints_its_words() {
         let s = rivers();
         let pdf = s.pdf().unwrap();
         assert_eq!(plenty_pdf::page_count(&pdf), Some(1));
-        let text = String::from_utf8_lossy(&pdf);
+        // what's drawn on the page: a PDF writes a line with a · or an accent as hex, so its words aren't in the
+        // file's bytes as they are
+        let text = drawn(&s.sheets());
         for w in [
             "The Rivers",
             "CALL FIRST",

@@ -8,7 +8,7 @@ _At most 40 lines (Check fails a longer one: outside review DOC-04). Earlier rou
 - **0.35.0 released (29 Dec) as a pre-release, `v0.35.0` on `83d2c2e`:** bundle 3 of the work plan (instant sync, Undo, clashes, the privacy pages, App lock's waits, the data lock for records).
 
 ## C4's cipher build (0.35.2)
-- rusqlite 0.41 offers no cipher build without OpenSSL: SQLite3 Multiple Ciphers isn't an option, and SQLCipher's own LibTomCrypt isn't compiled by libsqlite3-sys 0.39 (0.41 has only a custom-provider hook set through an environment variable). So `bundled-sqlcipher-vendored-openssl`: SQLCipher 4.19.0 on OpenSSL 3.6.3, built from source for each phone type.
+- rusqlite offers no cipher build without OpenSSL: SQLite3 Multiple Ciphers isn't an option, and SQLCipher's own LibTomCrypt isn't compiled by libsqlite3-sys 0.39 or 0.40 (0.41 has only a custom-provider hook set through an environment variable). So `bundled-sqlcipher-vendored-openssl`: SQLCipher 4.20.0 on SQLite 3.54.1 (rusqlite 0.43; round 1's SQLCipher 4.19 had SQLite 3.53.4, RUSTSEC-2026-0502) and OpenSSL 3.6.3, built from source for each phone type.
 - APK size and Build time: measured on this round's Sample APK run (filled in when it's green).
 
 ## Left for later
