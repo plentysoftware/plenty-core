@@ -288,7 +288,7 @@ public class PlentyRing extends Service {
         if (running == this) running = null;
     }
 
-    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    // checked above (checkSelfPermission); Lint still wants the library's own manifest to declare it, which each app that uses this does
     @SuppressLint("MissingPermission")
     private void quiet() {
         handler.removeCallbacksAndMessages(null);
@@ -306,7 +306,7 @@ public class PlentyRing extends Service {
             tone = null;
         }
         if (vibrator != null) {
-            vibrator.cancel();
+            if (this.checkSelfPermission(android.Manifest.permission.VIBRATE) == android.content.pm.PackageManager.PERMISSION_GRANTED) vibrator.cancel();
             vibrator = null;
         }
         if (sensors != null && watcher != null) sensors.unregisterListener(watcher);
@@ -470,10 +470,11 @@ public class PlentyRing extends Service {
 
     // ---------------------------------------------------------------- vibration
 
-    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    // checked above (checkSelfPermission); Lint still wants the library's own manifest to declare it, which each app that uses this does
     @SuppressLint("MissingPermission")
+    @SuppressWarnings("deprecation")
     private void vibrate(JSONObject v) {
-        if (v == null) return;
+        if (v == null || this.checkSelfPermission(android.Manifest.permission.VIBRATE) != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
         JSONArray t = v.optJSONArray("timings");
         if (t == null || t.length() == 0) return;
         long[] timings = new long[t.length()];
@@ -495,19 +496,12 @@ public class PlentyRing extends Service {
             if (Build.VERSION.SDK_INT >= 33) {
                 vib.vibrate(e, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM));
             } else {
-                vibrateOld(vib, e);
+                vib.vibrate(e, ALARM);
             }
             vibrator = vib;
         } catch (Throwable t2) {
             Log.w(TAG, "the vibration couldn't start", t2);
         }
-    }
-
-    @SuppressWarnings("deprecation")
-    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
-    @SuppressLint("MissingPermission")
-    private static void vibrateOld(Vibrator vib, VibrationEffect e) {
-        vib.vibrate(e, ALARM);
     }
 
     // ---------------------------------------------------------------- flip and shake
@@ -572,7 +566,7 @@ public class PlentyRing extends Service {
         return new Intent().setComponent(PlentyParts.find(this, PlentyRingScreen.class, PlentyParts.ACTIVITY));
     }
 
-    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    // checked above (checkSelfPermission); Lint still wants the library's own manifest to declare it, which each app that uses this does
     @SuppressLint("MissingPermission")
     private Notification notification(JSONObject r) {
         Intent show = screen(r).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION);
@@ -584,10 +578,15 @@ public class PlentyRing extends Service {
             .setContentText(r.optString("text"))
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setFullScreenIntent(full, true)
             .setContentIntent(full)
             .setColor(0xFF000000 | r.optInt("accent", 0xFFC107))
             .setOngoing(true);
+        // the full-screen ringing screen where Android allows it (Android 14 asks the person); else a plain notice
+        NotificationManager fsm = getSystemService(NotificationManager.class);
+        if (this.checkSelfPermission(android.Manifest.permission.USE_FULL_SCREEN_INTENT) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            && (Build.VERSION.SDK_INT < 34 || (fsm != null && fsm.canUseFullScreenIntent()))) {
+            b.setFullScreenIntent(full, true);
+        }
         String snooze = r.optString("snooze");
         if (!snooze.isEmpty()) b.addAction(new Notification.Action.Builder(null, snooze, action(SNOOZE, 11)).build());
         String stop = r.optString("stop");

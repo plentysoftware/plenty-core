@@ -16,9 +16,10 @@ public final class PlentyNetwork {
     private PlentyNetwork() {}
 
     /** 1 Wi-Fi or Ethernet, 2 mobile data, 0 neither or not known. */
-    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    // checked above (checkSelfPermission); Lint still wants the library's own manifest to declare it, which each app that uses this does
     @SuppressLint("MissingPermission")
     public static int kind(Context c) {
+        if (c.checkSelfPermission(android.Manifest.permission.ACCESS_NETWORK_STATE) != android.content.pm.PackageManager.PERMISSION_GRANTED) return 0;
         try {
             ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
             if (cm == null) return 0;

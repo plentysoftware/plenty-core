@@ -131,7 +131,7 @@ public final class PlentyStorage {
     }
 
     /** One of Android's pages: "storage" (Eject safely), "defaults" (default apps), "clear_cache" (temporary files). */
-    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    // clear_cache is guarded by isExternalStorageManager(); kept in case Lint reads only the manifest for MANAGE_EXTERNAL_STORAGE
     @SuppressLint("MissingPermission")
     public static boolean openPage(Activity a, String page) {
         try {
@@ -141,7 +141,7 @@ public final class PlentyStorage {
                     i = new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS);
                     break;
                 case "clear_cache":
-                    if (Build.VERSION.SDK_INT < 30) return false;
+                    if (Build.VERSION.SDK_INT < 30 || !android.os.Environment.isExternalStorageManager()) return false;
                     i = new Intent(StorageManager.ACTION_CLEAR_APP_CACHE);
                     a.startActivityForResult(i, 7302);
                     return true;

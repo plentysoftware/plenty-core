@@ -122,11 +122,12 @@ public class PlentyRecorder extends Service {
      * (0: the phone's choice), the call source for a Bluetooth headset (`call`), Android's effects if asked. Returns
      * "" when it's running, else what went wrong (in Android's words, for the log).
      */
-    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    // checked above (checkSelfPermission); Lint still wants the library's own manifest to declare it, which each app that uses this does
     @SuppressLint("MissingPermission")
     public static String startMic(int rate, int channels, int deviceId, boolean call, boolean noise, boolean agc, Context c) {
         loadRust(c);
         stopMic();
+        if (c.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) return "refused";
         int chMask = channels == 2 ? AudioFormat.CHANNEL_IN_STEREO : AudioFormat.CHANNEL_IN_MONO;
         int min = AudioRecord.getMinBufferSize(rate, chMask, AudioFormat.ENCODING_PCM_16BIT);
         if (min <= 0) return "unsupported";

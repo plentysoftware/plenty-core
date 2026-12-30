@@ -36,9 +36,10 @@ public final class PlentyHotspot {
 
     /** Starts the link. False when this phone can't (before Android 8, or no Wi-Fi). */
     @SuppressWarnings("deprecation")
-    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
-    @SuppressLint("MissingPermission")
     public static synchronized boolean start(Context c) {
+        if (Build.VERSION.SDK_INT >= 33
+            ? c.checkSelfPermission(android.Manifest.permission.NEARBY_WIFI_DEVICES) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            : c.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) return false;
         WifiManager wm = (WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
         if (wm == null) return false;
         stop();

@@ -38,10 +38,14 @@ public final class PlentyBiometric {
 
     private static native void answered(int request, int answer);
 
-    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    // checked above (checkSelfPermission); Lint still wants the library's own manifest to declare it, which each app that uses this does
     @SuppressLint("MissingPermission")
     public static void ask(final Activity a, final int request, final String title, final String cancel) {
         loadRust(a);
+        if (a.checkSelfPermission(android.Manifest.permission.USE_BIOMETRIC) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            answered(request, -1);
+            return;
+        }
         if (Build.VERSION.SDK_INT < 28) {
             answered(request, -1);
             return;
@@ -93,10 +97,14 @@ public final class PlentyBiometric {
      * -1 no screen lock on this phone.
      */
     @SuppressWarnings("deprecation")
-    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    // checked above (checkSelfPermission); Lint still wants the library's own manifest to declare it, which each app that uses this does
     @SuppressLint("MissingPermission")
     public static void unlock(final Activity a, final int request, final String title, final String subtitle) {
         loadRust(a);
+        if (a.checkSelfPermission(android.Manifest.permission.USE_BIOMETRIC) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            answered(request, -1);
+            return;
+        }
         if (Build.VERSION.SDK_INT < 29 || !hasLock(a)) {
             answered(request, -1);
             return;

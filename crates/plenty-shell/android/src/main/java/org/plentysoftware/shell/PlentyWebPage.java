@@ -156,9 +156,10 @@ public final class PlentyWebPage {
      * The phone's connection: "online|unmetered", each "1" or "0" (online: Android checked it reaches the internet;
      * unmetered: Wi-Fi or another connection not charged by the amount). Needs ACCESS_NETWORK_STATE.
      */
-    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    // checked above (checkSelfPermission); Lint still wants the library's own manifest to declare it, which each app that uses this does
     @SuppressLint("MissingPermission")
     public static String network(Context c) {
+        if (c.checkSelfPermission(android.Manifest.permission.ACCESS_NETWORK_STATE) != android.content.pm.PackageManager.PERMISSION_GRANTED) return "1|1";
         try {
             android.net.ConnectivityManager cm = c.getSystemService(android.net.ConnectivityManager.class);
             android.net.NetworkCapabilities caps = cm.getNetworkCapabilities(cm.getActiveNetwork());

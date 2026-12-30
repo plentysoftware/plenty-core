@@ -1,5 +1,7 @@
 package org.plentysoftware.shell.map;
 
+import java.lang.ref.WeakReference;
+
 import android.annotation.SuppressLint;
 
 import android.app.Activity;
@@ -44,9 +46,8 @@ public final class PlentyMap {
     private PlentyMap() {}
 
     private static final ConcurrentLinkedQueue<String> events = new ConcurrentLinkedQueue<>();
-    // the one map on the one screen, let go in close() when the screen goes
-    @SuppressLint("StaticFieldLeak")
-    private static MapView view;
+    // held weakly: the window holds the map's view while it's on screen
+    private static WeakReference<MapView> view = new WeakReference<>(null);
     private static MapLibreMap map;
     private static Style style;
     private static GeoJsonSource pins;
@@ -72,12 +73,13 @@ public final class PlentyMap {
     public static void open(Activity a, String styleUrl, double lat, double lon, double zoom) {
         a.runOnUiThread(() -> {
             try {
-                if (view != null) {
+                if (view.get() != null) {
                     go(a, lat, lon, zoom);
                     return;
                 }
                 MapLibre.getInstance(a.getApplicationContext());
-                view = new MapView(a);
+                MapView view = new MapView(a);
+                PlentyMap.view = new WeakReference<>(view);
                 view.onCreate(null);
                 a.addContentView(view, new FrameLayout.LayoutParams(1, 1));
                 view.onStart();
@@ -255,7 +257,7 @@ public final class PlentyMap {
     /** Where the map goes on screen, in pixels. */
     public static void place(Activity a, int x, int y, int w, int h) {
         a.runOnUiThread(() -> {
-            MapView v = view;
+            MapView v = view.get();
             if (v == null) return;
             ViewGroup.LayoutParams lp = v.getLayoutParams();
             lp.width = Math.max(1, w);
@@ -270,8 +272,8 @@ public final class PlentyMap {
     /** Closes the map. */
     public static void close(Activity a) {
         a.runOnUiThread(() -> {
-            MapView v = view;
-            view = null;
+            MapView v = view.get();
+            view = new WeakReference<>(null);
             map = null;
             style = null;
             pins = null;

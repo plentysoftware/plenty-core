@@ -241,7 +241,7 @@ public class PlentyReminder extends BroadcastReceiver {
 
     // ---------------------------------------------------------------- Android's alarms
 
-    // canExact() asks canScheduleExactAlarms() first and falls back to an inexact alarm; the app declares the permission
+    // canScheduleExactAlarms() is tested just before (with a fallback to an inexact alarm); kept in case Lint reads only the manifest
     @SuppressLint("MissingPermission")
     private static void setOne(Context c, JSONObject r) {
         if (r == null) return;
@@ -252,7 +252,7 @@ public class PlentyReminder extends BroadcastReceiver {
         if (am == null) return;
         PendingIntent fire = fire(c, id);
         try {
-            if (canExact(c)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, fire);
+            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, fire);
             else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, fire);
         } catch (SecurityException e) {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, fire);

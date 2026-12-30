@@ -1,9 +1,9 @@
 package org.plentysoftware.shell;
 
-import android.annotation.SuppressLint;
 
 import android.app.Activity;
 import android.appwidget.AppWidgetManager;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 
@@ -14,8 +14,6 @@ import android.os.Bundle;
  */
 public class PlentyWidgetTap extends Activity {
     @Override
-    // PlentyWidget.show runs on the main thread from every caller, the widget provider too; moving it is a change of its own (Later improvements)
-    @SuppressLint("ThreadConstraint")
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         Intent in = getIntent();
@@ -23,7 +21,11 @@ public class PlentyWidgetTap extends Activity {
         String key = in.getStringExtra("key");
         String open = in.getStringExtra("open");
         if (id != AppWidgetManager.INVALID_APPWIDGET_ID && key != null) {
-            PlentyWidget.show(getApplicationContext(), AppWidgetManager.getInstance(this), id, key);
+            // drawn off the main thread (Rust's answer and the widget's views), as the list's rows already are; this
+            // screen closes straight away as before
+            final Context app = getApplicationContext();
+            final AppWidgetManager m = AppWidgetManager.getInstance(app);
+            new Thread(new Draw(app, m, id, key), "plenty-widget-tap").start();
         } else if (open != null) {
             Intent o = getPackageManager().getLaunchIntentForPackage(getPackageName());
             if (o != null) {
@@ -33,5 +35,25 @@ public class PlentyWidgetTap extends Activity {
         }
         finish();
         overridePendingTransition(0, 0);
+    }
+
+    /** Draws one widget after a tap, on its own thread. */
+    private static final class Draw implements Runnable {
+        private final Context app;
+        private final AppWidgetManager m;
+        private final int id;
+        private final String key;
+
+        Draw(Context app, AppWidgetManager m, int id, String key) {
+            this.app = app;
+            this.m = m;
+            this.id = id;
+            this.key = key;
+        }
+
+        @Override
+        public void run() {
+            PlentyWidget.show(app, m, id, key);
+        }
     }
 }

@@ -62,12 +62,12 @@ public final class PlentyWifiJoin {
             state = JOINING;
             callback = new ConnectivityManager.NetworkCallback() {
                 @Override
-                // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+                // checked above (checkSelfPermission); Lint still wants the library's own manifest to declare it, which each app that uses this does
                 @SuppressLint("MissingPermission")
                 public void onAvailable(Network n) {
                     // the app's own connections use the link while joined
                     cm.bindProcessToNetwork(n);
-                    gateway = gatewayOf(cm.getLinkProperties(n));
+                    gateway = gatewayOf(c.checkSelfPermission(android.Manifest.permission.ACCESS_NETWORK_STATE) == android.content.pm.PackageManager.PERMISSION_GRANTED ? cm.getLinkProperties(n) : null);
                     state = JOINED;
                 }
 

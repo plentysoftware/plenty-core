@@ -47,12 +47,12 @@ public final class PlentyEmergency {
     }
 
     /** Every emergency number known on this phone: the three always, then Android's for the SIM (a JSON list). */
-    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    // checked above (checkSelfPermission); Lint still wants the library's own manifest to declare it, which each app that uses this does
     @SuppressLint("MissingPermission")
     public static String numbers(Context c) {
         Set<String> all = new LinkedHashSet<>();
         for (String n : ALWAYS) all.add(n);
-        if (Build.VERSION.SDK_INT >= 29) {
+        if (Build.VERSION.SDK_INT >= 29 && c.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
             try {
                 TelephonyManager t = c.getSystemService(TelephonyManager.class);
                 Map<Integer, List<EmergencyNumber>> m = t == null ? null : t.getEmergencyNumberList();

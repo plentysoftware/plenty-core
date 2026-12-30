@@ -520,7 +520,7 @@ public class PlentyPlaying extends MediaBrowserServiceCompat {
 
     /** Bluetooth devices connecting and going (car mode, Play when headphones connect): the app subclasses this
      *  under its old receiver name and declares it with ACL_CONNECTED and ACL_DISCONNECTED. */
-    // BLUETOOTH_CONNECT: the app that declares this receiver declares it too; the names are read in a try that copes without it
+    // BLUETOOTH_CONNECT is checked in onReceive; Lint still wants the library's own manifest to declare it, which the app with this receiver does
     @SuppressLint("MissingPermission")
     public static class Bluetooth extends BroadcastReceiver {
         @Override
@@ -529,7 +529,8 @@ public class PlentyPlaying extends MediaBrowserServiceCompat {
             if (d == null) return;
             String name = "";
             boolean car = false;
-            try {
+            boolean may = Build.VERSION.SDK_INT < 31 || c.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            if (may) try {
                 name = d.getName() == null ? "" : d.getName();
                 android.bluetooth.BluetoothClass k = d.getBluetoothClass();
                 car = k != null && (k.getDeviceClass() == android.bluetooth.BluetoothClass.Device.AUDIO_VIDEO_CAR_AUDIO

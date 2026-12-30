@@ -45,9 +45,11 @@ public final class PlentyLocation {
     }
 
     /** Every position the phone already has, one per source. */
-    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    // checked above (checkSelfPermission); Lint still wants the library's own manifest to declare it, which each app that uses this does
     @SuppressLint("MissingPermission")
     public static String[] last(Context c) {
+        if (c.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            && c.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) return new String[0];
         LocationManager m = manager(c);
         if (m == null) return new String[0];
         List<String> out = new ArrayList<>();
@@ -67,9 +69,11 @@ public final class PlentyLocation {
      * without Google's location service (GrapheneOS, CalyxOS with network location off) GPS is the only source, and a
      * first fix indoors can take a minute: plenty_shell::location::fix_now waits up to 60 seconds.
      */
-    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    // checked above (checkSelfPermission); Lint still wants the library's own manifest to declare it, which each app that uses this does
     @SuppressLint("MissingPermission")
     public static String[] current(Context c, long waitMs) {
+        if (c.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            && c.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) return new String[0];
         LocationManager m = manager(c);
         if (m == null) return new String[0];
         List<String> sources = new ArrayList<>();

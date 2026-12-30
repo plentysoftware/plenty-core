@@ -1,5 +1,7 @@
 package org.plentysoftware.shell.camera;
 
+import java.lang.ref.WeakReference;
+
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.Application;
@@ -131,15 +133,12 @@ public final class PlentyCamera {
      * which a NativeActivity window never applies (it draws no views), so the picture came out squashed into a
      * landscape box at the top with black below (Plenty Camera 0.21.0). Here the view's own size is the picture's.
      */
-    // the one live picture on the one screen, let go in close() when the screen goes
-    @SuppressLint("StaticFieldLeak")
-    private static SurfaceView view;
-    // the one live picture on the one screen, let go in close() when the screen goes
-    @SuppressLint("StaticFieldLeak")
-    private static Feed feed;
-    // the one live picture on the one screen, let go in close() when the screen goes
-    @SuppressLint("StaticFieldLeak")
-    private static Activity viewOf;
+    // held weakly: the window holds the view while it's on screen (and the view its Feed, as the holder's callback)
+    private static WeakReference<SurfaceView> view = new WeakReference<>(null);
+    // held weakly: the window holds the view while it's on screen (and the view its Feed, as the holder's callback)
+    private static WeakReference<Feed> feed = new WeakReference<>(null);
+    // held weakly: the window holds the view while it's on screen (and the view its Feed, as the holder's callback)
+    private static WeakReference<Activity> viewOf = new WeakReference<>(null);
     /** Timings (tag PlentyCamTime, milliseconds only): the shutter, the camera binding, for measuring speed. */
     private static final String TIME = "PlentyCamTime";
     /** The tag the live picture's measurements are logged under (sizes only, nothing personal). */
@@ -154,9 +153,8 @@ public final class PlentyCamera {
     private static ImageAnalysis analysis;
     private static Recording recording;
     private static OrientationEventListener turning;
-    // the camera's lifecycle for the one screen: it follows that screen and is made again when the camera opens
-    @SuppressLint("StaticFieldLeak")
-    private static Owner owner;
+    // held weakly: Android's activity callbacks hold it until end()
+    private static WeakReference<Owner> owner = new WeakReference<>(null);
     private static int rotation = Surface.ROTATION_0;
     private static Preview preview;
     /** What's bound: "photo", "video", "scan", "slow" (high-speed) or "lapse" (time-lapse). */
@@ -283,12 +281,13 @@ public final class PlentyCamera {
                 JSONObject o = new JSONObject(json);
                 // see-through: the Rust screen lets the picture under it show
                 a.getWindow().setFormat(PixelFormat.TRANSLUCENT);
-                if (view == null) {
-                    view = new SurfaceView(a);
-                    view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-                    feed = new Feed(view);
-                    viewOf = a;
-                    a.addContentView(view, new FrameLayout.LayoutParams(1, 1));
+                if (view.get() == null) {
+                    SurfaceView sv = new SurfaceView(a);
+                    sv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                    feed = new WeakReference<>(new Feed(sv));
+                    view = new WeakReference<>(sv);
+                    viewOf = new WeakReference<>(a);
+                    a.addContentView(sv, new FrameLayout.LayoutParams(1, 1));
                 }
                 using = o.optString("use", "photo");
                 // until the camera says, the picture takes the shape it's sure to be close to (4:3 for photos,
@@ -298,9 +297,10 @@ public final class PlentyCamera {
                 shown = o.optInt("h", 1) >= o.optInt("w", 1) ? 1f / guess : guess;
                 bufTurn = -1;
                 placeNow(o.optInt("x"), o.optInt("y"), o.optInt("w", 1), o.optInt("h", 1));
-                if (owner == null || owner.activity != a) {
-                    if (owner != null) owner.end();
-                    owner = new Owner(a);
+                Owner was = owner.get();
+                if (was == null || was.activity != a) {
+                    if (was != null) was.end();
+                    owner = new WeakReference<>(new Owner(a));
                 }
                 listenTurning(a);
                 com.google.common.util.concurrent.ListenableFuture<ProcessCameraProvider> f = ProcessCameraProvider.getInstance(a);
@@ -407,7 +407,8 @@ public final class PlentyCamera {
             }
             if (!wantFaces) faceCount = -1;
             preview = pb.build();
-            preview.setSurfaceProvider(ContextCompat.getMainExecutor(a), feed);
+            Feed fd = feed.get();
+            if (fd != null) preview.setSurfaceProvider(ContextCompat.getMainExecutor(a), fd);
             if ("slow".equals(using)) {
                 bindSlow(selector, o.optInt("slow_fps", 120));
                 return;
@@ -513,7 +514,9 @@ public final class PlentyCamera {
      */
     private static Camera bindAll(CameraSelector selector, List<UseCase> use) {
         provider.unbindAll();
-        Camera c = provider.bindToLifecycle(owner, selector, use.toArray(new UseCase[0]));
+        Owner o = owner.get();
+        if (o == null) throw new IllegalStateException("the camera's screen has gone");
+        Camera c = provider.bindToLifecycle(o, selector, use.toArray(new UseCase[0]));
         Log.i(TIME, "bound " + using + " in " + (SystemClock.uptimeMillis() - bindStarted) + " ms");
         return c;
     }
@@ -560,7 +563,9 @@ public final class PlentyCamera {
             }
             HighSpeedVideoSessionConfig session = new HighSpeedVideoSessionConfig(video, preview, pick, true);
             provider.unbindAll();
-            camera = provider.bindToLifecycle(owner, selector, session);
+            Owner o = owner.get();
+            if (o == null) throw new IllegalStateException("the camera's screen has gone");
+            camera = provider.bindToLifecycle(o, selector, session);
             opened();
         } catch (Throwable t) {
             video = null;
@@ -624,6 +629,7 @@ public final class PlentyCamera {
         askY = y;
         askW = Math.max(1, w);
         askH = Math.max(1, h);
+        SurfaceView view = PlentyCamera.view.get();
         if (view == null) return;
         // the picture keeps its own shape and covers the place, centred: what spills over is cut off by the screen
         // (or covered by the app's own black where it shows a shape); the view itself is never stretched, so the
@@ -658,8 +664,8 @@ public final class PlentyCamera {
     /** Logs the live picture's sizes (tag PlentyCamLayout): what was asked, and what the views really are once laid out. */
     private static void measure(String what) {
         Log.i(LAYOUT, what + " using " + using + " shown " + shown);
-        final SurfaceView v = view;
-        final Activity a = viewOf;
+        final SurfaceView v = view.get();
+        final Activity a = viewOf.get();
         if (v == null || a == null) return;
         v.post(() -> {
             try {
@@ -722,7 +728,7 @@ public final class PlentyCamera {
                 bufH = want.getHeight();
                 bufTurn = info.getRotationDegrees();
                 Log.i(LAYOUT, "transformation turn " + info.getRotationDegrees() + " crop " + info.getCropRect().toShortString());
-                if (view == sv) fitPicture();
+                if (view.get() == sv) fitPicture();
             });
             sv.getHolder().setFixedSize(want.getWidth(), want.getHeight());
             give();
@@ -812,12 +818,13 @@ public final class PlentyCamera {
                 frame = null;
                 if (turning != null) turning.disable();
                 turning = null;
-                if (view != null) {
-                    ViewGroup parent = (ViewGroup) view.getParent();
-                    if (parent != null) parent.removeView(view);
-                    view = null;
-                    feed = null;
-                    viewOf = null;
+                SurfaceView sv = view.get();
+                if (sv != null) {
+                    ViewGroup parent = (ViewGroup) sv.getParent();
+                    if (parent != null) parent.removeView(sv);
+                    view = new WeakReference<>(null);
+                    feed = new WeakReference<>(null);
+                    viewOf = new WeakReference<>(null);
                     bufW = 0;
                     bufH = 0;
                     bufTurn = -1;
@@ -1318,6 +1325,7 @@ public final class PlentyCamera {
     /** Focuses and meters at a spot ({@code x}, {@code y} from 0 to 1 across and down the place the picture was given). */
     public static void focus(float x, float y) {
         try {
+            SurfaceView view = PlentyCamera.view.get();
             if (camera == null || view == null) return;
             // x and y are across and down the place Rust gave; the view is bigger (it keeps the picture's shape)
             float vx = askX + x * askW - picX, vy = askY + y * askH - picY;

@@ -225,9 +225,10 @@ public final class PlentyMedia {
     }
 
     /** Sets the wallpaper from a picture file: which 1 the home screen, 2 the lock screen, 3 both. */
-    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    // checked above (checkSelfPermission); Lint still wants the library's own manifest to declare it, which each app that uses this does
     @SuppressLint("MissingPermission")
     public static boolean wallpaper(Context c, String path, int which) {
+        if (c.checkSelfPermission(android.Manifest.permission.SET_WALLPAPER) != android.content.pm.PackageManager.PERMISSION_GRANTED) return false;
         try (InputStream in = new FileInputStream(path)) {
             int flags = 0;
             if ((which & 1) != 0) flags |= WallpaperManager.FLAG_SYSTEM;
@@ -408,9 +409,10 @@ public final class PlentyMedia {
     }
 
     /** On a connection that isn't metered (Wi-Fi, Ethernet): big downloads wait for one unless the person allows mobile data. */
-    // the app that uses this declares the permission (the shell's manifest asks only for what every app needs); the call copes without it
+    // checked above (checkSelfPermission); Lint still wants the library's own manifest to declare it, which each app that uses this does
     @SuppressLint("MissingPermission")
     public static boolean unmetered(Context c) {
+        if (c.checkSelfPermission(android.Manifest.permission.ACCESS_NETWORK_STATE) != android.content.pm.PackageManager.PERMISSION_GRANTED) return false;
         try {
             android.net.ConnectivityManager cm = (android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
             return cm != null && cm.getActiveNetwork() != null && !cm.isActiveNetworkMetered();

@@ -186,10 +186,10 @@
             </intent-filter>
         </activity>
         <!-- the Plenty account (Plenty Core 0.34.9, plenty_shell::accounts): Android asks this for the local account
-             a Plenty app may keep its contacts under; it has no password and syncs nothing. Exported, as Android's
-             account system binds to it; it hands out nothing -->
+             a Plenty app may keep its contacts under; it has no password and syncs nothing. Exported for Android's
+             account system, which alone holds ACCOUNT_MANAGER; it hands out nothing -->
         <service android:name="org.plentysoftware.shell.PlentyAuthService" android:exported="true"
-            tools:ignore="ExportedService">
+            android:permission="android.permission.ACCOUNT_MANAGER">
             <intent-filter>
                 <action android:name="android.accounts.AccountAuthenticator" />
             </intent-filter>

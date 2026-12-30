@@ -269,7 +269,7 @@ public class PlentyInCall extends InCallService {
     }
 
     /** Something changed: tells Rust, then shows what it says. */
-    // USE_FULL_SCREEN_INTENT: Talk, the only app with calls, declares it; without it Android shows a plain notice
+    // checked above (checkSelfPermission); Lint still wants the library's own manifest to declare it, which each app that uses this does
     @SuppressLint("MissingPermission")
     private void changed() {
         JSONObject a = PlentyTelecom.answer(this, "calls", snapshot());
@@ -316,7 +316,11 @@ public class PlentyInCall extends InCallService {
             .setOnlyAlertOnce(true)
             .setContentIntent(openPi);
         boolean ringing = a.optBoolean("ringing");
-        if (ringing) b.setFullScreenIntent(openPi, true);
+        // the call screen over everything where Android allows it (Android 14 asks the person); else a plain notice
+        if (ringing && this.checkSelfPermission(android.Manifest.permission.USE_FULL_SCREEN_INTENT) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            && (Build.VERSION.SDK_INT < 34 || (nm != null && nm.canUseFullScreenIntent()))) {
+            b.setFullScreenIntent(openPi, true);
+        }
         // the caller as a person (Plenty Core 0.34.5; AOSP's dialer does the same): under Do Not Disturb Android lets
         // a call notice through by who's calling, so a starred caller's call screen isn't held back. The contact's
         // lookup address from Rust, else the call's own tel: address
@@ -439,7 +443,7 @@ public class PlentyInCall extends InCallService {
     // ---------------------------------------------------------------- what Rust (and the notification) asks for
 
     /** Does something to a call: answer, decline, reply (a text, as `key`), end, hold, unhold, merge, swap, split, keydown (with a key), keyup, silence (the ringing), sim (the SIM chosen, its phone account id as `key`). */
-    // the default phone app may read its call accounts and quiet the ringer (READ_PHONE_STATE is Talk's; the dialer role covers the ringer); each in a try
+    // READ_PHONE_STATE and the ringer's right are checked in their cases; Lint still wants the library's own manifest to declare them
     @SuppressLint("MissingPermission")
     public static boolean act(String id, String what, String key) {
         Call c = byId(id);
@@ -459,7 +463,7 @@ public class PlentyInCall extends InCallService {
             case "end": c.disconnect(); return true;
             case "sim": {
                 // the SIM for a call in "choose_sim": `key` is its phone account id (plenty_shell::telecom::sims)
-                if (key == null || key.isEmpty()) return false;
+                if (key == null || key.isEmpty() || s.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) != android.content.pm.PackageManager.PERMISSION_GRANTED) return false;
                 android.telecom.TelecomManager tm = s.getSystemService(android.telecom.TelecomManager.class);
                 if (tm == null) return false;
                 try {
@@ -490,6 +494,15 @@ public class PlentyInCall extends InCallService {
                 // call's tone too. The call is marked, so the screen stays up and says so (Plenty Core 0.34.1)
                 try {
                     android.telecom.TelecomManager tm = s.getSystemService(android.telecom.TelecomManager.class);
+                    // only the default phone app (or one Android lets change the phone's state) may quiet the ringer
+                    boolean dialer = s.checkSelfPermission(android.Manifest.permission.MODIFY_PHONE_STATE) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+                    if (!dialer && Build.VERSION.SDK_INT >= 29) {
+                        android.app.role.RoleManager rm = s.getSystemService(android.app.role.RoleManager.class);
+                        dialer = rm != null && rm.isRoleHeld(android.app.role.RoleManager.ROLE_DIALER);
+                    } else if (!dialer && tm != null) {
+                        dialer = s.getPackageName().equals(tm.getDefaultDialerPackage());
+                    }
+                    if (!dialer) return false;
                     if (tm != null) tm.silenceRinger();
                     synchronized (PlentyInCall.class) {
                         SILENCED.add(idOf(c));
@@ -515,7 +528,8 @@ public class PlentyInCall extends InCallService {
     public static void route(String to) {
         PlentyInCall s = live;
         if (s == null) return;
-        if (to != null && to.startsWith("bluetooth:") && Build.VERSION.SDK_INT >= 28) {
+        if (to != null && to.startsWith("bluetooth:") && Build.VERSION.SDK_INT >= 28
+            && (Build.VERSION.SDK_INT < 31 || s.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED)) {
             String address = to.substring("bluetooth:".length());
             CallAudioState a = s.getCallAudioState();
             if (a != null && a.getSupportedBluetoothDevices() != null) {
