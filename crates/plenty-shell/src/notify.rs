@@ -134,6 +134,12 @@ pub struct Notice {
     pub full_screen: bool,
     /// No sound or buzz, even on a channel that has them.
     pub silent: bool,
+    /// Every button asks for the phone's own unlock before it does anything (Plenty Core 0.35.2; "I'm OK", X13:
+    /// never answered from over the lock screen, and never in the way of unlocking). On Android 12 and later Android
+    /// asks for the unlock, then the button comes back to the app as usual; before that, each button opens the app
+    /// at `open` instead, which Android only does once the phone is unlocked. Say so in the words ("You'll unlock
+    /// your phone first").
+    pub unlock_first: bool,
 }
 
 impl From<&Note> for Notice {
@@ -431,6 +437,27 @@ fn show_with(
         // the buttons: each a broadcast to the shell's PlentyNotice, told apart by its action string
         let buttons = 3 - usize::from(reply.is_some());
         for (i, (id, words)) in (0..).zip(note.actions.iter().take(buttons)) {
+            if note.unlock_first && sdk < 31 {
+                // Android 11 and earlier can't ask for the unlock on a button: it opens the app at its place, which
+                // Android only shows once the phone is unlocked
+                let place = (!note.open.is_empty()).then_some(note.open.as_str());
+                let intent = open_intent(env, c, place, &format!("{}/u{i}", note.id))?;
+                if intent.is_null() {
+                    continue;
+                }
+                // PendingIntent.FLAG_IMMUTABLE | FLAG_UPDATE_CURRENT
+                let flags = 0x0400_0000 | 0x0800_0000;
+                let request = note.id.wrapping_mul(8).wrapping_add(i);
+                let pi = env
+                    .call_static_method("android/app/PendingIntent", "getActivity", "(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;", &[JValue::Object(c), JValue::Int(request), JValue::Object(&intent), JValue::Int(flags)])?
+                    .l()?;
+                let label = env.new_string(words)?;
+                let icon = env.call_static_method("android/graphics/drawable/Icon", "createWithResource", "(Landroid/content/Context;I)Landroid/graphics/drawable/Icon;", &[JValue::Object(c), JValue::Int(small)])?.l()?;
+                let ab = env.new_object("android/app/Notification$Action$Builder", "(Landroid/graphics/drawable/Icon;Ljava/lang/CharSequence;Landroid/app/PendingIntent;)V", &[JValue::Object(&icon), JValue::Object(&label), JValue::Object(&pi)])?;
+                let action = env.call_method(&ab, "build", "()Landroid/app/Notification$Action;", &[])?.l()?;
+                env.call_method(&b, "addAction", format!("(Landroid/app/Notification$Action;){ret}"), &[JValue::Object(&action)])?;
+                continue;
+            }
             let receiver = class(env, c, "org.plentysoftware.shell.PlentyNotice")?;
             let intent = env.new_object("android/content/Intent", "(Landroid/content/Context;Ljava/lang/Class;)V", &[JValue::Object(c), JValue::Object(&receiver)])?;
             let tag = env.new_string(format!("org.plentysoftware.shell.NOTICE.{}.{id}", note.id))?;
@@ -448,6 +475,10 @@ fn show_with(
             let label = env.new_string(words)?;
             let icon = env.call_static_method("android/graphics/drawable/Icon", "createWithResource", "(Landroid/content/Context;I)Landroid/graphics/drawable/Icon;", &[JValue::Object(c), JValue::Int(small)])?.l()?;
             let ab = env.new_object("android/app/Notification$Action$Builder", "(Landroid/graphics/drawable/Icon;Ljava/lang/CharSequence;Landroid/app/PendingIntent;)V", &[JValue::Object(&icon), JValue::Object(&label), JValue::Object(&pi)])?;
+            if note.unlock_first {
+                // Android 12 and later: the phone's unlock is asked for before the button does anything
+                env.call_method(&ab, "setAuthenticationRequired", "(Z)Landroid/app/Notification$Action$Builder;", &[JValue::Bool(1)])?;
+            }
             let action = env.call_method(&ab, "build", "()Landroid/app/Notification$Action;", &[])?.l()?;
             env.call_method(&b, "addAction", format!("(Landroid/app/Notification$Action;){ret}"), &[JValue::Object(&action)])?;
         }

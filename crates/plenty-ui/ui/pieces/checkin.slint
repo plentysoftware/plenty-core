@@ -1,0 +1,115 @@
+// The "I'm OK" check (Plenty Core 0.35.2; feature X13, the redesign's page 95): the full-screen version a tap on the
+// daily notice opens. The notice itself is Android's (plenty_shell::notify::Notice with unlock_first, so its I'm OK
+// asks for the phone's own unlock first: never answered from over the lock screen, never in the way of unlocking);
+// this page only opens once the phone is unlocked. Large text, centred, impossible to miss.
+// Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
+import { ScrollView } from "std-widgets.slint";
+import { PlentyTheme } from "theme.slint";
+import { Button, IconButton } from "basics.slint";
+
+// I'm OK, full screen: the person's initials in their colour, "Good morning, Rose", the line ("Tap to let Ava and Sam
+// know you're OK today"), the huge I'm OK, "I'd like a call" (it tells the chosen family to ring, without alarm), and
+// when it asks again. After a tap, `answered` shows the words that say what happened ("Ava and Sam know you're OK").
+export component ImOkScreen inherits Rectangle {
+    in property <string> initials;
+    in property <color> colour: #8D99AE;
+    in property <color> ink: #000000;
+    in property <string> greeting;
+    in property <string> line;
+    in property <string> ok-label: "I'm OK";
+    in property <string> call-label: "I'd like a call";
+    in property <string> next;
+    in property <string> answered;
+    callback ok();
+    callback call-me();
+    callback go-back();
+    background: PlentyTheme.page;
+    VerticalLayout {
+        padding-top: PlentyTheme.inset-top;
+        padding-bottom: PlentyTheme.inset-bottom;
+        HorizontalLayout {
+            padding: 8px;
+            alignment: start;
+            IconButton {
+                icon: @image-url("../icons/back.svg");
+                label: "Back";
+                tint: PlentyTheme.text;
+                clicked => { root.go-back(); }
+            }
+        }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: center;
+                padding: 24px;
+                spacing: 20px;
+                HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 96px;
+                        height: 96px;
+                        border-radius: 48px;
+                        background: root.colour;
+                        accessible-role: none;
+                        Text {
+                            text: root.initials;
+                            color: root.ink;
+                            font-size: 2.286rem;
+                            font-weight: 700;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                            accessible-role: none;
+                        }
+                    }
+                }
+                Text {
+                    text: root.greeting;
+                    color: PlentyTheme.text;
+                    font-size: 2.571rem;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                    accessible-role: AccessibleRole.text;
+                }
+                if root.line != "": Text {
+                    text: root.line;
+                    color: PlentyTheme.text;
+                    font-size: 1.571rem;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                    accessible-role: AccessibleRole.text;
+                }
+                Button {
+                    label: root.ok-label;
+                    main: true;
+                    min-height: max(96px, PlentyTheme.touch * 2);
+                    max-height: max(120px, PlentyTheme.touch * 2.5);
+                    clicked => { root.ok(); }
+                }
+                Button {
+                    label: root.call-label;
+                    min-height: max(64px, PlentyTheme.touch);
+                    clicked => { root.call-me(); }
+                }
+                if root.answered != "": Text {
+                    text: root.answered;
+                    color: PlentyTheme.text-accent;
+                    font-size: 1.429rem;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                    accessible-role: AccessibleRole.text;
+                    accessible-live-region: polite;
+                }
+                if root.next != "": Text {
+                    text: root.next;
+                    color: PlentyTheme.quiet;
+                    font-size: 1.143rem;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                    accessible-role: AccessibleRole.text;
+                }
+            }
+        }
+    }
+}

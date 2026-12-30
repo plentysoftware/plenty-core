@@ -162,7 +162,26 @@ pub struct Ring {
     /// can't, or the phone hasn't been unlocked since it started (the other app can't run before), the ring's own
     /// sound plays instead: never silence. A snooze tells the other app to pause.
     pub hand_over: Option<HandOver>,
+    /// How the shell's plain ringing screen looks (Plenty Core 0.35.2): an alarm's (the time, big), or a lost
+    /// phone's (K10: no time, the finder's line big, one big Stop ringing, no Snooze).
+    pub look: RingLook,
 }
+
+/// The shell's plain ringing screen's look (Plenty Core 0.35.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RingLook {
+    /// An alarm or a timer: the title, the time big, the line, Snooze and Stop.
+    #[default]
+    Alarm,
+    /// A lost phone being rung (Plenty Connect's "Ring a phone", K10; the redesign's page 39): the title ("Plenty
+    /// Connect is ringing this phone"), the finder's line big ("Found it? Ring Alex on 0400 555 123") and one big
+    /// Stop ringing, which works without unlocking. Never a Snooze.
+    Found,
+}
+
+/// How long a lost phone rings before it stops by itself (Plenty Core 0.35.2, K10), in minutes.
+pub const FOUND_STOP_AFTER_MIN: u32 = 5;
 
 /// How long a ring waits for the app it handed its sound to before ringing its own sound.
 pub const HAND_OVER_WAIT_SECS: u32 = 15;
@@ -264,6 +283,7 @@ impl Default for Ring {
             app_screen: false,
             stop_opens: false,
             hand_over: None,
+            look: RingLook::Alarm,
         }
     }
 }
@@ -282,6 +302,28 @@ impl Ring {
             id: id.into(),
             at,
             ..Ring::default()
+        }
+    }
+
+    /// A lost phone rung now (Plenty Core 0.35.2; K10, the redesign's page 39): full volume straight away on the
+    /// alarm stream (so through silent and Do Not Disturb, once the person has allowed the channel to), a steady
+    /// buzz, the [`RingLook::Found`] screen over the lock screen with one big Stop (`stop`, "Stop ringing"), which
+    /// works without unlocking. It stops by itself after [`FOUND_STOP_AFTER_MIN`] minutes. The words are the app's:
+    /// `title` ("Plenty Connect is ringing this phone") and `line` ("Found it? Ring Alex on 0400 555 123").
+    pub fn found(id: &str, at: i64, title: &str, line: &str, stop: &str) -> Ring {
+        Ring {
+            title: title.into(),
+            text: line.into(),
+            stop: stop.into(),
+            fade_secs: 0,
+            fade_from: 1.0,
+            vibration: Vibration {
+                timings: vec![0, 900, 500],
+                amplitudes: Vec::new(),
+            },
+            stop_after_min: FOUND_STOP_AFTER_MIN,
+            look: RingLook::Found,
+            ..Ring::new(id, at)
         }
     }
 
@@ -311,6 +353,10 @@ impl Ring {
         r.stop = clip(&r.stop);
         if r.stop.trim().is_empty() {
             r.stop = "Stop".into();
+        }
+        if r.look == RingLook::Found {
+            // a lost phone is never snoozed
+            r.snooze.clear();
         }
         r.background &= 0xFF_FF_FF;
         r.accent &= 0xFF_FF_FF;
@@ -772,6 +818,30 @@ pub use android::{
 )]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_lost_phone_rings_loud_with_one_stop_and_never_a_snooze() {
+        let mut r = Ring::found(
+            "find-1",
+            1_000,
+            "Plenty Connect is ringing this phone",
+            "Found it? Ring Alex on 0400 555 123",
+            "Stop ringing",
+        );
+        r.snooze = "Snooze".into();
+        let c = r.checked().unwrap();
+        assert_eq!(c.look, RingLook::Found);
+        assert!(c.snooze.is_empty(), "a lost phone is never snoozed");
+        assert_eq!(c.stop, "Stop ringing");
+        assert_eq!(c.volume_at(0.0), 1.0, "full volume straight away");
+        assert_eq!(c.stop_after_min, FOUND_STOP_AFTER_MIN);
+        assert!(!c.vibration.is_none());
+        let j = c.to_json();
+        assert!(j.contains("\"look\":\"found\""), "{j}");
+        // an older plan's ring, without a look, is an alarm
+        let old: Ring = serde_json::from_str("{\"id\":\"a\",\"at\":5}").unwrap();
+        assert_eq!(old.look, RingLook::Alarm);
+    }
 
     #[test]
     fn quiet_wake_ups_keep_one_per_id_soonest_first() {

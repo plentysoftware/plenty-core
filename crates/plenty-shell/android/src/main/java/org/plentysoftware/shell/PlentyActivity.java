@@ -4,7 +4,9 @@ import android.app.NativeActivity;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.os.Bundle;
+import android.os.StrictMode;
 import android.view.KeyEvent;
 
 /**
@@ -24,9 +26,21 @@ public class PlentyActivity extends NativeActivity {
 
     @Override
     protected void onCreate(Bundle saved) {
+        strictWhenDebug();
         // opened by the call notice's Answer (Plenty Core 0.34.5): the ringing call answered as the screen opens
         if (saved == null) PlentyInCall.answerFrom(getIntent());
         super.onCreate(saved);
+    }
+
+    /**
+     * StrictMode in debug builds only (Plenty Core 0.35.2, outside review ENG-04): disk and network work on the screen's
+     * thread, leaked closeables and the rest written to the log (logcat's StrictMode lines), never stopping the app.
+     * Release builds are untouched.
+     */
+    private void strictWhenDebug() {
+        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) == 0) return;
+        StrictMode.setThreadPolicy(new StrictMode.ThreadPolicy.Builder().detectAll().penaltyLog().build());
+        StrictMode.setVmPolicy(new StrictMode.VmPolicy.Builder().detectAll().penaltyLog().build());
     }
 
     @Override
