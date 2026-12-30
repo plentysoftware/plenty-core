@@ -336,9 +336,11 @@ export component Dialog inherits Rectangle {
                     vertical-stretch: 1;
                     accessible-role: groupbox;
                     accessible-id: "plenty-clip";
-                    // nothing inside (a dialog that's only its question): no gap; sideways, all of it, never scrolled
-                    // inside the card (the card scrolls instead)
-                    min-height: root.sideways ? inner.preferred-height : 0px;
+                    // nothing inside (a dialog that's only its question): no gap; sideways, all of a question, never
+                    // scrolled inside the card (the card scrolls instead), but a long list (the 250 regions) at most half
+                    // the screen, scrolling there with the buttons under it: all of it made the walk take each region
+                    // for a page and run past its time (Screens 52637341732, sideways 8/10)
+                    min-height: root.sideways ? min(inner.preferred-height, root.height / 2) : 0px;
                     preferred-height: inner.preferred-height;
                     inner := VerticalLayout {
                         spacing: 12px;
