@@ -257,6 +257,11 @@ export component Dialog inherits Rectangle {
     property <length> wide: max(0px, min(root.width - 2 * PlentyTheme.popup-sides, PlentyTheme.popup-most));
     // held sideways: wider than tall (Plenty Core 0.35.1, C-T6)
     property <bool> sideways: root.width > root.height;
+    // sideways, a question and its buttons scroll together in the card; a long list (the 250 regions) doesn't: it
+    // scrolls between the title and the buttons, as upright, so Cancel stays in view. All in the card, the list showed
+    // five regions and no Cancel, and the screens walk took each region for a row of the page underneath and ran out
+    // of time (Screens 52637341732 and 52675188623, sideways 8/10)
+    property <bool> whole-scrolls: root.sideways && inner.preferred-height <= root.height / 2;
     Rectangle {
         x: (parent.width - self.width) / 2;
         width: root.wide;
@@ -319,7 +324,7 @@ export component Dialog inherits Rectangle {
             accessible-role: groupbox;
             accessible-id: "plenty-clip";
             viewport-width: self.visible-width;
-            viewport-height: root.sideways ? max(self.visible-height, box.preferred-height) : self.visible-height;
+            viewport-height: root.whole-scrolls ? max(self.visible-height, box.preferred-height) : self.visible-height;
             box := VerticalLayout {
                 width: whole.viewport-width;
                 height: whole.viewport-height;
@@ -337,10 +342,8 @@ export component Dialog inherits Rectangle {
                     accessible-role: groupbox;
                     accessible-id: "plenty-clip";
                     // nothing inside (a dialog that's only its question): no gap; sideways, all of a question, never
-                    // scrolled inside the card (the card scrolls instead), but a long list (the 250 regions) at most half
-                    // the screen, scrolling there with the buttons under it: all of it made the walk take each region
-                    // for a page and run past its time (Screens 52637341732, sideways 8/10)
-                    min-height: root.sideways ? min(inner.preferred-height, root.height / 2) : 0px;
+                    // scrolled inside the card (the card scrolls instead)
+                    min-height: root.whole-scrolls ? inner.preferred-height : 0px;
                     preferred-height: inner.preferred-height;
                     inner := VerticalLayout {
                         spacing: 12px;

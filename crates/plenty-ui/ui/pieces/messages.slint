@@ -500,40 +500,48 @@ export component ReactionStrip inherits Rectangle {
         padding-right: 6px;
         padding-top: 4px;
         padding-bottom: 4px;
+        // each reaction is a round button, as wide as it is tall, in the middle of its cell (the whole cell takes the
+        // tap): a cell narrower than tall was read as words, and the red heart's 3.5:1 failed the words' 4.5:1, where a
+        // round button's picture is held to an icon's 3:1 (Screens 52675188623, normal and dark 3/7)
         for e[i] in root.emoji: Rectangle {
             width: root.cell;
             height: PlentyTheme.touch;
-            // the one you gave: a round mark, its ring 3px in the accent's words colour, so the ring (not the soft fill
-            // inside it) is what shows against the strip or the page beside it (a 2px ring read as its fill, 1.7:1
-            // against the page, on the tablet and the small phone at large text, Screens 52637341732)
-            if root.given == e: Rectangle {
+            Rectangle {
                 width: min(parent.width, parent.height);
                 height: self.width;
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
                 border-radius: self.width / 2;
-                background: PlentyTheme.accent-tint;
-                border-width: 3px;
+                // the one you gave: its ring 3px in the accent's words colour, so the ring (not the soft fill inside
+                // it) shows against the strip or the page beside it (a 2px ring read as its fill, 1.7:1, on the tablet
+                // and the small phone at large text, Screens 52637341732)
+                background: root.given == e ? PlentyTheme.accent-tint : transparent;
+                border-width: root.given == e ? 3px : 0px;
                 border-color: PlentyTheme.text-accent;
-                accessible-role: none;
+                accessible-role: button;
+                accessible-label: i < root.spoken.length ? root.spoken[i] : e;
+                accessible-checkable: true;
+                accessible-checked: root.given == e;
+                accessible-action-default => { root.picked(e); }
+                Text { text: e; font-size: 1.4rem; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
             }
-            accessible-role: button;
-            accessible-label: i < root.spoken.length ? root.spoken[i] : e;
-            accessible-checkable: true;
-            accessible-checked: root.given == e;
-            accessible-action-default => { root.picked(e); }
-            Text { text: e; font-size: 1.4rem; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
             TouchArea { clicked => { root.picked(e); } }
         }
         Rectangle {
             width: root.cell;
             height: PlentyTheme.touch;
-            border-radius: min(self.width, self.height) / 2;
-            background: PlentyTheme.card;
-            accessible-role: button;
-            accessible-label: root.more-label;
-            accessible-action-default => { root.more(); }
-            Image { source: @image-url("../icons/plus.svg"); colorize: PlentyTheme.text; width: 22px; height: 22px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+            Rectangle {
+                width: min(parent.width, parent.height);
+                height: self.width;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                border-radius: self.width / 2;
+                background: PlentyTheme.card;
+                accessible-role: button;
+                accessible-label: root.more-label;
+                accessible-action-default => { root.more(); }
+                Image { source: @image-url("../icons/plus.svg"); colorize: PlentyTheme.text; width: 22px; height: 22px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; accessible-role: none; }
+            }
             TouchArea { clicked => { root.more(); } }
         }
     }
