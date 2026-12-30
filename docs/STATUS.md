@@ -9,7 +9,7 @@ _At most 40 lines (Check fails a longer one: outside review DOC-04). Earlier rou
 
 ## C4's cipher build (0.35.2)
 - rusqlite offers no cipher build without OpenSSL: SQLite3 Multiple Ciphers isn't an option, and SQLCipher's own LibTomCrypt isn't compiled by libsqlite3-sys 0.39 or 0.40 (0.41 has only a custom-provider hook set through an environment variable). So `bundled-sqlcipher-vendored-openssl`: SQLCipher 4.20.0 on SQLite 3.54.1 (rusqlite 0.43; round 1's SQLCipher 4.19 had SQLite 3.53.4, RUSTSEC-2026-0502) and OpenSSL 3.6.3, built from source for each phone type.
-- APK size and Build time: measured on this round's Sample APK run (filled in when it's green).
+- The sample's arm64 APK: 46.3 MB → 51.3 MB (+5.0 MB, all in its native library; 0.35.2's new pieces are in that too). Sample APK's build: 8 min 46 s → 14 min 43 s, its first build of OpenSSL and SQLCipher (no cache yet for them). Sample APK 52703014588 (0.35.1) and 52746098948 (0.35.2, `f52a5b7`).
 
 ## Left for later
 - Colour emoji and the pinch, checked on the phone once Talk uses these pieces.
