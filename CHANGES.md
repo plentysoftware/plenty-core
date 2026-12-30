@@ -109,6 +109,7 @@ Bundle 5's Core pieces, the rest of Lock the data on this phone (C4), the emerge
   `has-main-action: false` only where nothing could ever sit over it), a `PeopleRow`'s action is a round button,
   and `ArrangeGrid` leaves more room at the bottom.
 - **Two `Found` types:** `plenty_ocr`'s and `plenty_ui::viewfinder`'s; copy the fields across for now.
+- **rusqlite 0.43**: an app that names rusqlite itself moves to 0.43 with the same features (one SQLite in the build).
 - **Bigger builds**: OpenSSL is built for each phone type; the APK grows and Build takes longer (the numbers are in
   STATUS).
 
