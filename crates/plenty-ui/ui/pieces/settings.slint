@@ -473,3 +473,61 @@ export component FeedbackScreen inherits Rectangle {
         }
     }
 }
+
+// One of the safety page's sources: its name, and the line under it (plenty_ui::safety::Source::line: "2006 · The
+// growth chart's lines").
+export struct SafetySource { name: string, line: string }
+
+// The shared safety page's cards (Plenty Core 0.35.2; HEALTH-01), for Settings › About › Safety in an app that gives
+// health, medical, child-care or safety information: the app's own words at the top, its warnings (Please read), where
+// its facts come from with their dates, and the family statement. The app supplies every word (plenty_ui::safety).
+// Put it inside a SettingsPage (title "Safety").
+export component SafetyCards inherits VerticalLayout {
+    in property <string> intro;
+    in property <string> warnings-title: "Please read";
+    in property <[string]> warnings;
+    in property <string> sources-title: "Where the facts come from";
+    in property <[SafetySource]> sources;
+    in property <string> statement-title: "From Plenty Software";
+    in property <string> statement;
+    spacing: PlentyTheme.gap;
+    if root.intro != "": Text { text: root.intro; color: PlentyTheme.text; font-size: 1.071rem; wrap: word-wrap; }
+    SectionTitle { text: root.warnings-title; }
+    Card {
+        VerticalLayout {
+            padding: 16px;
+            spacing: 12px;
+            for w in root.warnings: HorizontalLayout {
+                spacing: 12px;
+                accessible-role: AccessibleRole.text;
+                accessible-label: w;
+                Image { source: @image-url("../icons/warning.svg"); colorize: PlentyTheme.text-accent; width: 22px; height: 22px; accessible-role: none; }
+                Text { text: w; color: PlentyTheme.text; font-size: 1.0rem; wrap: word-wrap; horizontal-stretch: 1; accessible-role: none; }
+            }
+        }
+    }
+    if root.sources.length > 0: SectionTitle { text: root.sources-title; }
+    if root.sources.length > 0: Card {
+        for s[i] in root.sources: VerticalLayout {
+            if i > 0: RowLine { }
+            VerticalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 12px;
+                padding-bottom: 12px;
+                spacing: 2px;
+                accessible-role: AccessibleRole.text;
+                accessible-label: s.line != "" ? s.name + ", " + s.line : s.name;
+                Text { text: s.name; color: PlentyTheme.text; font-size: 1.071rem; font-weight: 600; wrap: word-wrap; accessible-role: none; }
+                if s.line != "": Text { text: s.line; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: none; }
+            }
+        }
+    }
+    SectionTitle { text: root.statement-title; }
+    Card {
+        VerticalLayout {
+            padding: 16px;
+            Text { text: root.statement; color: PlentyTheme.text; font-size: 1.0rem; wrap: word-wrap; }
+        }
+    }
+}

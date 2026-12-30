@@ -329,3 +329,106 @@ export component BandChart inherits VerticalLayout {
         Rectangle { horizontal-stretch: 1; }
     }
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Statistics (Plenty Core 0.35.2; T26, the redesign's page 81): the big numbers across the top, the week strip and
+// bars for the top few, counted on the phone (plenty_ui::stats works them out and says them in words).
+
+// One of the big numbers: the number in words and what it counts ("14 h 20 min", "on calls").
+export struct StatNumber { value: string, label: string }
+
+// The big numbers across the top, each in its own third (or quarter, for four), centred. A screen reader hears
+// `spoken` (plenty_ui::stats::big_spoken) once for all of them.
+export component StatNumbers inherits HorizontalLayout {
+    in property <[StatNumber]> numbers;
+    in property <string> spoken;
+    padding-top: 16px;
+    padding-bottom: 16px;
+    padding-left: 8px;
+    padding-right: 8px;
+    spacing: 4px;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.spoken;
+    for n in root.numbers: VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: start;
+        spacing: 2px;
+        Text { text: n.value; color: PlentyTheme.text; font-size: 1.714rem; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }
+        Text { text: n.label; color: PlentyTheme.quiet; font-size: 0.893rem; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }
+    }
+}
+
+// The week strip: a bar for each week (plenty_ui::stats::weeks: heights 0 to 1 of the tallest, a week of nothing a
+// thin line) with its first day under it ("30 Nov"), rounded on top. A screen reader hears `spoken`
+// (plenty_ui::stats::weeks_spoken).
+export component WeekBars inherits VerticalLayout {
+    in property <[float]> heights;
+    in property <[string]> labels;
+    in property <string> spoken;
+    in property <length> tall: 96px;
+    padding-left: 18px;
+    padding-right: 18px;
+    spacing: 6px;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.spoken;
+    HorizontalLayout {
+        height: root.tall;
+        spacing: 10px;
+        for h in root.heights: Rectangle {
+            horizontal-stretch: 1;
+            Rectangle {
+                y: parent.height - self.height;
+                height: max(4px, parent.height * clamp(h, 0, 1));
+                border-radius: min(8px, self.height / 2);
+                background: PlentyTheme.accent;
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        for l in root.labels: Text {
+            text: l;
+            horizontal-stretch: 1;
+            color: PlentyTheme.quiet;
+            font-size: 0.821rem;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+    }
+}
+
+// One row of the top few: whose, the amount in words, its bar's length (0 to 1 of the first) and what a screen
+// reader hears ("Ava Nguyen, 5 h 2 min").
+export struct StatBarRow { name: string, value: string, fraction: float, spoken: string }
+
+// Bars for the top few (`.bars`): the name, the bar on a faint track, the amount at the end; each row is read as its
+// `spoken`. The name keeps a fixed third of the row so the bars start in line; a long name ends in "…" on screen.
+export component StatBars inherits VerticalLayout {
+    in property <[StatBarRow]> rows;
+    padding: 16px;
+    spacing: 10px;
+    for r in root.rows: HorizontalLayout {
+        spacing: 10px;
+        accessible-role: AccessibleRole.text;
+        accessible-label: r.spoken;
+        Text { text: r.name; width: 30%; color: PlentyTheme.text; font-size: 0.964rem; vertical-alignment: center; wrap: word-wrap; overflow: elide; accessible-role: none; }
+        Rectangle {
+            horizontal-stretch: 1;
+            Rectangle {
+                y: (parent.height - self.height) / 2;
+                height: 12px;
+                border-radius: 6px;
+                background: PlentyTheme.line;
+                Rectangle {
+                    x: 0;
+                    width: max(12px, parent.width * clamp(r.fraction, 0, 1));
+                    height: parent.height;
+                    border-radius: 6px;
+                    background: PlentyTheme.accent;
+                }
+            }
+        }
+        Text { text: r.value; color: PlentyTheme.quiet; font-size: 0.964rem; vertical-alignment: center; horizontal-alignment: right; wrap: no-wrap; accessible-role: none; }
+    }
+}

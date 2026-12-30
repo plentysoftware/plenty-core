@@ -555,8 +555,9 @@ export component ArrangeGrid inherits Rectangle {
     in property <string> earlier-label: "Move earlier";
     in property <string> later-label: "Move later";
     in property <string> selected-word: "Selected";
-    // room under the last card, so the main action never covers it
-    in property <length> bottom-space: 96px;
+    // room under the last card, so the main action never covers it (Plenty Core 0.35.2, DES-03: at least the foot,
+    // which counts Android's bottom bar; 96px alone left the last card under the round + with a tall bar)
+    in property <length> bottom-space: max(96px, PlentyTheme.foot);
     callback opened(int);
     callback held(int);
     callback toggled(int);
@@ -1036,7 +1037,9 @@ export component TileGrid inherits Rectangle {
 // It scrolls; put the cards (Card, ListRow, anything) inside. It holds still while a wheel or slider inside it is
 // dragged (plan 2.7).
 export component CardList inherits Rectangle {
-    in property <bool> has-main-action;
+    // on by default (Plenty Core 0.35.2, DES-03): most lists have the round +, and the room it needs under the last
+    // card costs nothing on a list without one; give false only where a page-pad end matters
+    in property <bool> has-main-action: true;
     // scrolled to the top (for PullToRefresh's at-top)
     out property <bool> at-top: scroll.content-y >= 0px;
     scroll := PlentyScroll {

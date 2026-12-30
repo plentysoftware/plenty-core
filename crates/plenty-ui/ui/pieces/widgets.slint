@@ -1,0 +1,116 @@
+// Home-screen widgets in the new look (Plenty Core 0.35.2; N2 and T29, the redesign's pages 22, 30 and 81): the
+// widget's frame in its four styles, its live preview on a wallpaper, and its own settings page in Make it yours.
+// plenty_ui::widget_look works out the colours (`WidgetLook`, always 4.5:1 for the words) and keeps each widget's
+// look; Android draws the placed widget from the same colours (plenty_shell::widget).
+// Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
+import { PlentyTheme } from "theme.slint";
+import { Card, Row, RowLine, SwitchRow, Button, SectionTitle } from "basics.slint";
+import { Segmented, SliderRow } from "forms.slint";
+
+// How a widget is drawn (plenty_ui::widget_look::Drawn): its fill and how much of it covers the wallpaper (0 Clear
+// to 1 Solid), the words, the quieter words, the accent for its marks, the faint edge (Glass), and its corner.
+export struct WidgetLook { fill: color, cover: float, words: color, quiet: color, accent: color, edge: color, has-edge: bool, corner: length }
+
+// A widget's frame: its fill at its cover, its corners, Glass's faint edge, and what the app puts in it (children).
+// Clear has no fill and less padding: the words sit straight on the wallpaper.
+export component WidgetFrame inherits Rectangle {
+    in property <WidgetLook> look;
+    border-radius: root.look.corner;
+    background: root.look.fill.with-alpha(root.look.cover);
+    border-width: root.look.has-edge ? 1px : 0px;
+    border-color: root.look.edge;
+    clip: true;
+    accessible-role: none;
+    VerticalLayout {
+        padding: root.look.cover > 0 ? 14px : 6px;
+        spacing: 10px;
+        @children
+    }
+}
+
+// The made-up wallpaper a widget's preview sits on (the redesign's `.wallpaper`): deep blue, lighter at the top.
+export component WidgetWallpaper inherits Rectangle {
+    background: @radial-gradient(circle, #3B6EA8 0%, #152A45 45%, #0A0F1A 85%);
+    border-radius: PlentyTheme.card-corner;
+    clip: true;
+    accessible-role: none;
+    VerticalLayout {
+        padding: 18px;
+        alignment: center;
+        @children
+    }
+}
+
+// A widget's settings page (Make it yours, per widget; page 30): the live preview on a wallpaper at the top (the
+// app's widget drawn in a WidgetFrame, its children), then Style (Solid, Tinted, Glass, Clear), how see-through
+// (Tinted and Glass only), Colours, Size and layout, Corners, the app's Show switch, and Add to home screen at the
+// bottom. Every word is the app's (plenty_ui::widget_look gives them). Colours, Size and Corners open the app's
+// choices; Add to home screen asks Android to pin the widget (the app's add()).
+export component WidgetSettings inherits VerticalLayout {
+    in property <string> preview-spoken;
+    in property <string> style-label: "Style";
+    in property <[string]> styles;
+    in-out property <int> style;
+    in property <string> style-line;
+    in property <bool> sees-through;
+    in property <string> see-through-label: "See-through";
+    in-out property <float> see-through;
+    in property <float> most-see-through: 80;
+    in property <string> see-through-words;
+    in property <string> colours-label: "Colours";
+    in property <string> colours-value;
+    in property <bool> has-colours: true;
+    in property <string> size-label: "Size and layout";
+    in property <string> size-value;
+    in property <string> corners-label: "Corners";
+    in property <string> corners-value;
+    in property <string> show-label;
+    in-out property <bool> show;
+    in property <string> add-label: "Add to home screen";
+    callback style-picked(int);
+    callback see-through-moved(float);
+    callback colours();
+    callback size();
+    callback corners();
+    callback show-toggled(bool);
+    callback add();
+    spacing: PlentyTheme.gap;
+    WidgetWallpaper {
+        accessible-role: image;
+        accessible-label: root.preview-spoken;
+        @children
+    }
+    SectionTitle { text: root.style-label; }
+    Segmented {
+        options: root.styles;
+        chosen <=> root.style;
+        line: root.style-line;
+        picked(i) => { root.style-picked(i); }
+    }
+    if root.sees-through: Card {
+        VerticalLayout {
+            padding-top: 12px;
+            padding-bottom: 4px;
+            SliderRow {
+                label: root.see-through-label;
+                value-text: root.see-through-words;
+                minimum: 0;
+                maximum: root.most-see-through;
+                step: 5;
+                value <=> root.see-through;
+                moved(v) => { root.see-through-moved(v); }
+                released(v) => { root.see-through-moved(v); }
+            }
+        }
+    }
+    Card {
+        if root.has-colours: Row { label: root.colours-label; value: root.colours-value; opens: true; clicked => { root.colours(); } }
+        if root.has-colours: RowLine { }
+        Row { label: root.size-label; value: root.size-value; opens: true; clicked => { root.size(); } }
+        RowLine { }
+        Row { label: root.corners-label; value: root.corners-value; opens: true; clicked => { root.corners(); } }
+        if root.show-label != "": RowLine { }
+        if root.show-label != "": SwitchRow { label: root.show-label; on <=> root.show; toggled(v) => { root.show-toggled(v); } }
+    }
+    Button { label: root.add-label; main: true; clicked => { root.add(); } }
+}

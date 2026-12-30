@@ -1,0 +1,86 @@
+// Pages made to print (Plenty Core 0.35.2; K15 and K18, the redesign's pages 39 and 40): the family emergency sheet
+// as it prints, on white paper with dark words whatever the theme (`.sheetpage`), and the admin's letter as a card
+// (`.letter`). plenty_ui::printed gives the words, says each in words for a screen reader, and makes the same pages
+// as an A4 PDF for Print or save as PDF.
+// Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
+import { PlentyTheme } from "theme.slint";
+
+// One line of the sheet: what it is on the left, the detail on the right (plenty_ui::printed::SheetLine).
+export struct SheetLineData { left: string, right: string }
+
+// One group: its heading in capitals, a short note after it ("each person chose") and its lines.
+export struct SheetGroupData { heading: string, note: string, lines: [SheetLineData] }
+
+// The emergency sheet's printable preview: the title ("The Rivers · emergency sheet"), then each group. Paper
+// colours in every theme, as it prints. A screen reader hears `spoken` (plenty_ui::printed::EmergencySheet::spoken)
+// for the whole sheet.
+export component EmergencySheetPage inherits Rectangle {
+    in property <string> title;
+    in property <[SheetGroupData]> groups;
+    in property <string> empty-line: "Nothing yet";
+    in property <string> spoken;
+    background: #FFFFFF;
+    border-radius: 20px;
+    min-width: lay.min-width;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.spoken;
+    lay := VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 14px;
+        padding-bottom: 14px;
+        spacing: 6px;
+        Text { text: root.title; color: #13233F; font-size: 1.071rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
+        for g in root.groups: VerticalLayout {
+            spacing: 2px;
+            Text {
+                text: g.note == "" ? g.heading : g.heading + " (" + g.note + ")";
+                color: #5B6475;
+                font-size: 0.821rem;
+                font-weight: 700;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+            if g.lines.length == 0: Text { text: root.empty-line; color: #5B6475; font-size: 0.893rem; wrap: word-wrap; accessible-role: none; }
+            for l in g.lines: VerticalLayout {
+                HorizontalLayout {
+                    padding-top: 2px;
+                    padding-bottom: 2px;
+                    spacing: 8px;
+                    Text { text: l.left; color: #13233F; font-size: 0.893rem; font-weight: 600; wrap: word-wrap; horizontal-stretch: 1; accessible-role: none; }
+                    if l.right != "": Text { text: l.right; color: #13233F; font-size: 0.893rem; horizontal-alignment: right; wrap: word-wrap; horizontal-stretch: 1; accessible-role: none; }
+                }
+                Rectangle { height: 1px; background: #13233F14; accessible-role: none; }
+            }
+        }
+    }
+}
+
+// One line of the admin's letter: what it's about, in bold, then what happened (plenty_ui::printed::LetterLine).
+export struct LetterLineData { lead: string, text: string }
+
+// The admin's letter as a card (`.letter`): its title ("The Rivers · December 2026") and a line each, the lead in
+// the theme's words and the rest quieter. A screen reader hears `spoken` (plenty_ui::printed::Letter::spoken).
+export component LetterCard inherits Rectangle {
+    in property <string> title;
+    in property <[LetterLineData]> lines;
+    in property <string> spoken;
+    background: PlentyTheme.card;
+    border-radius: PlentyTheme.card-corner;
+    min-width: lay.min-width;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.spoken;
+    lay := VerticalLayout {
+        padding: 16px;
+        spacing: 8px;
+        Text { text: root.title; color: PlentyTheme.text; font-size: 1.214rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
+        for l in root.lines: HorizontalLayout {
+            spacing: 8px;
+            Rectangle {
+                width: 6px;
+                Rectangle { x: 0px; y: 0.5rem; width: 6px; height: 6px; border-radius: 3px; background: PlentyTheme.quiet; }
+            }
+            Text { text: l.lead + ": " + l.text; color: PlentyTheme.quiet; font-size: 1.0rem; wrap: word-wrap; horizontal-stretch: 1; accessible-role: none; }
+        }
+    }
+}

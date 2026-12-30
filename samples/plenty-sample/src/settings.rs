@@ -37,7 +37,8 @@ pub fn app() -> App {
         help_page: None,
         version: "0.1 (sample)".into(),
         home_assistant: false,
-        widgets: Vec::new(),
+        // Widgets, tiles and shortcuts (Plenty Core 0.35.2, C6): the sample's made-up widget and tile
+        widgets: vec![plenty_ui::reach::row("Plenty sample")],
         bottom_bar: true,
         export: Default::default(),
     }
@@ -247,6 +248,8 @@ impl State {
                 true,
                 false,
             ),
+            // Core 0.35.2's Widgets, tiles and shortcuts (Make it yours)
+            id if crate::core0352::owns(id) => crate::core0352::page(id),
             // Core 0.35.0's privacy pages, with made-up people
             id if crate::core0350_pages::owns(id) => crate::core0350_pages::page(id),
             #[cfg(feature = "selftest")]
@@ -497,6 +500,16 @@ impl State {
                             title: "Core 0.35.1 pieces".into(),
                             info: None,
                             id: crate::core0351::ROW,
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
+                        // Plenty Core 0.35.2's pieces: widgets' settings, statistics, the scanner frame, the
+                        // form's round ×, the pages made to print and the safety page
+                        Row::Action {
+                            title: "Core 0.35.2 pieces".into(),
+                            info: None,
+                            id: crate::core0352::ROW,
                             value: None,
                             danger: false,
                             icon: None,

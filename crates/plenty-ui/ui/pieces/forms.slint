@@ -2,9 +2,52 @@
 // Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
 import { ScrollView, Slider } from "std-widgets.slint";
 import { PlentyTheme, PlentyFieldFocus, PlentyDrag } from "theme.slint";
-import { IconButton, TapToType, Row, Button, PlentyScroll, DragArea } from "basics.slint";
+import { IconButton, TapToType, Row, Button, PlentyScroll, DragArea, XButton } from "basics.slint";
 import { TopBar } from "bars.slint";
 import { Dialog, Choice, Message } from "feedback.slint";
+
+// A value on a form's card with the round × to take it away (Plenty Core 0.35.2; the redesign's page 89,
+// `.formcard`): what it is above, small and quiet ("Mobile"), the value under it, and × at the end. A tap on the row
+// edits it (tapped); × is removed. `read` draws the soft accent ring inside it (`.readby`, page 91): a value the
+// scanner read from a picture, to be checked before saving; `read-word` is what a screen reader hears for it ("read
+// from the card"). Put rows in a Card with RowLine between them.
+export component FormValueRow inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <bool> removable: true;
+    in property <string> remove-label: "Remove " + root.label;
+    in property <bool> read;
+    in property <string> read-word;
+    callback tapped;
+    callback removed;
+    min-height: max(56px, lay.min-height);
+    min-width: lay.min-width;
+    border-radius: PlentyTheme.row-corner;
+    border-width: root.read ? 2px : 0px;
+    border-color: PlentyTheme.text-accent.with-alpha(0.7);
+    background: ra.pressed ? #80808020 : transparent;
+    accessible-role: button;
+    accessible-label: root.label + ", " + root.value + (root.read && root.read-word != "" ? ". " + root.read-word : "");
+    accessible-action-default => { root.tapped(); }
+    ra := TouchArea { clicked => { root.tapped(); } }
+    lay := HorizontalLayout {
+        padding-left: 16px;
+        padding-right: root.removable ? 4px : 16px;
+        padding-top: 6px * PlentyTheme.space;
+        padding-bottom: 6px * PlentyTheme.space;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: root.label; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; overflow: elide; accessible-role: none; }
+            Text { text: root.value; color: PlentyTheme.text; font-size: 1.214rem; wrap: word-wrap; overflow: elide; accessible-role: none; }
+        }
+        if root.removable: VerticalLayout {
+            alignment: center;
+            XButton { label: root.remove-label; clicked => { root.removed(); } }
+        }
+    }
+}
 
 // A bare one-line text box (Plenty Core 0.34.0, plan 2.4), for the few places a whole TextBox doesn't fit (a
 // title typed in place, an amount in a row): no label or frame until it has the focus, then the 2px accent outline;

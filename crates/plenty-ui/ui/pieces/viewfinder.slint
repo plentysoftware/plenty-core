@@ -1,0 +1,172 @@
+// The scanner frame (Plenty Core 0.35.2; T18, the redesign's page 91): the photo of a business card or sign, taken
+// with the phone's own camera app, in the frame, every line Core's one text reader found outlined, the words saying
+// what it found, the line that it was read on the phone, and the shutter for another photo (or one from Gallery).
+// plenty_ui::viewfinder turns the reader's lines into outlines and says what was found. No live camera here: the
+// phone's camera app takes the picture.
+// Part of the Plenty look (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
+import { PlentyTheme } from "theme.slint";
+import { IconButton } from "basics.slint";
+
+// One outline on the photo (plenty_ui::viewfinder::Outline): where, as fractions of the photo, how far its tappable
+// box may grow above and below it (half the way to the next line), what a screen reader hears, and whether it's
+// chosen (a tap chooses it, for the app's form).
+export struct FoundOutline { x: float, y: float, w: float, h: float, room-above: float, room-below: float, spoken: string, chosen: bool }
+
+// The frame, full screen on black. With no photo yet (has-photo false) the children are drawn in the photo's place
+// (the sample's made-up card); `picture-width` and `picture-height` give its shape then. A tap on an outline is
+// tapped(i); the shutter asks for a photo (shutter()), the Gallery button for one already taken (gallery()).
+export component Viewfinder inherits Rectangle {
+    in property <string> title;
+    in property <string> back-label: "Back";
+    in property <image> photo;
+    in property <bool> has-photo;
+    in property <float> picture-width: 1600;
+    in property <float> picture-height: 1000;
+    in property <[FoundOutline]> found;
+    in property <string> said;
+    in property <string> read-here;
+    in property <string> shutter-label: "Take a photo";
+    in property <string> gallery-label: "Choose a photo";
+    callback go-back;
+    callback shutter;
+    callback gallery;
+    callback tapped(int);
+    background: #000000;
+    property <float> pw: root.has-photo ? root.photo.width : root.picture-width;
+    property <float> ph: root.has-photo ? root.photo.height : root.picture-height;
+    VerticalLayout {
+        padding-top: PlentyTheme.inset-top;
+        padding-bottom: PlentyTheme.inset-bottom + 16px;
+        spacing: 12px;
+        HorizontalLayout {
+            padding-left: 4px;
+            padding-right: 16px;
+            spacing: 4px;
+            IconButton { icon: @image-url("../icons/back.svg"); label: root.back-label; tint: #FFFFFF; clicked => { root.go-back(); } }
+            Text { text: root.title; color: #FFFFFF; font-size: 1.286rem; font-weight: 700; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
+        }
+        area := Rectangle {
+            vertical-stretch: 1;
+            min-height: 160px;
+            property <length> room-w: self.width - 48px;
+            property <length> room-h: self.height - 24px;
+            // the photo's place: as big as fits, its own shape kept
+            property <length> scale: root.pw > 0 && root.ph > 0 ? min(self.room-w / root.pw, self.room-h / root.ph) : 0px;
+            property <length> dw: root.pw * self.scale;
+            property <length> dh: root.ph * self.scale;
+            property <length> dx: (self.width - self.dw) / 2;
+            property <length> dy: (self.height - self.dh) / 2;
+            Rectangle {
+                x: area.dx;
+                y: area.dy;
+                width: area.dw;
+                height: area.dh;
+                clip: true;
+                accessible-role: none;
+                @children
+                if root.has-photo: Image { source: root.photo; width: parent.width; height: parent.height; image-fit: fill; accessible-role: none; }
+            }
+            // the frame round it (`.frame`): the accent, 3px, round corners
+            Rectangle {
+                x: area.dx - 10px;
+                y: area.dy - 10px;
+                width: area.dw + 20px;
+                height: area.dh + 20px;
+                border-radius: 24px;
+                border-width: 3px;
+                border-color: PlentyTheme.accent;
+                accessible-role: none;
+            }
+            // each line found, outlined (`.found`), tappable up to the touch size round it, never over the next line's
+            for f[i] in root.found: Rectangle {
+                property <length> line-h: f.h * area.dh;
+                property <length> grow: max(0px, (PlentyTheme.touch - self.line-h) / 2);
+                property <length> up: min(self.grow, f.room-above * area.dh);
+                property <length> down: min(self.grow, f.room-below * area.dh);
+                x: area.dx + f.x * area.dw;
+                width: f.w * area.dw;
+                y: area.dy + f.y * area.dh - self.up;
+                height: self.line-h + self.up + self.down;
+                accessible-role: button;
+                accessible-label: f.spoken;
+                accessible-checkable: true;
+                accessible-checked: f.chosen;
+                accessible-action-default => { root.tapped(i); }
+                Rectangle {
+                    x: 0px;
+                    y: parent.up;
+                    width: parent.width;
+                    height: parent.line-h;
+                    border-radius: 6px;
+                    border-width: 2px;
+                    border-color: PlentyTheme.accent;
+                    background: PlentyTheme.accent.with-alpha(f.chosen ? 0.32 : 0.14);
+                }
+                TouchArea { clicked => { root.tapped(i); } }
+            }
+        }
+        HorizontalLayout {
+            padding-left: 24px;
+            padding-right: 24px;
+            Text {
+                text: root.said;
+                color: #FFFFFF;
+                font-size: 1.071rem;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+        HorizontalLayout {
+            alignment: center;
+            padding-left: 24px;
+            padding-right: 24px;
+            Rectangle {
+                border-radius: self.height / 2;
+                border-width: 2px;
+                border-color: PlentyTheme.accent.with-alpha(0.7);
+                HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 14px;
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+                    Text { text: root.read-here; color: #FFFFFF; font-size: 0.929rem; horizontal-alignment: center; wrap: word-wrap; }
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: space-around;
+            padding-left: 16px;
+            padding-right: 16px;
+            IconButton { icon: @image-url("../icons/photos.svg"); label: root.gallery-label; tint: #FFFFFF; clicked => { root.gallery(); } }
+            // the shutter (`.shutter`): white, ringed black then white
+            Rectangle {
+                width: 90px;
+                height: 90px;
+                border-radius: 45px;
+                background: #FFFFFF;
+                accessible-role: button;
+                accessible-label: root.shutter-label;
+                accessible-action-default => { root.shutter(); }
+                Rectangle {
+                    width: 82px;
+                    height: 82px;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 41px;
+                    background: #000000;
+                    Rectangle {
+                        width: 76px;
+                        height: 76px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 38px;
+                        background: sa.pressed ? #D9D9D9 : #FFFFFF;
+                    }
+                }
+                sa := TouchArea { clicked => { root.shutter(); } }
+            }
+            // keeps the shutter in the middle
+            Rectangle { width: PlentyTheme.touch; height: PlentyTheme.touch; accessible-role: none; }
+        }
+    }
+}
