@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use plenty_backup::send::{self, Group};
 use plenty_backup::settings::Setting;
 use serde_json::Value;
-use slint::{ModelRc, VecModel};
+use slint::{ComponentHandle, ModelRc, VecModel};
 
 use crate::{SampleWindow, TickRowData};
 
