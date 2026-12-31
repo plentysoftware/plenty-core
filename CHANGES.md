@@ -51,6 +51,7 @@ The first of bundle 6's Core pieces (the switching guide), link previews for Tal
 
 - **Core's own Screens walks at most 40 shards at once** (`max-parallel`, a new input of `app-screens.yml`; 256 for the apps, as before), so the organisation's 60 runners always leave the apps about 20 (0.35.2's 75 walks and the self-test took them all). No walk, shard or time limit changed.
 - **Screens' shards dealt by what each row really takes** (`ROW_MINUTES` and `SPECIAL_MINUTES`, measured from 0.35.2's round 5): the old table had put the time after a shard's rows on whichever row came last, so shard 8 of every nine ran 95 to 98 minutes while shard 6 ran 63.
+- **A row that leaves the app no longer ends its page's walk early** (Weather pieces' Add the widget to the home screen put the home screen's pin question in front; back on the page, Through Do Not Disturb sat under the page's header with the page's end pulls already used, and was "seen, never walked": Screens 52916499439, small-phone+large-text 4/13). Back on the page from another app, the walk sweeps it again from its top and its end gets its pulls afresh; a row still not walked fails as before. `tools/test_screens_offline.py` walks a page with such a row first and last.
 - **Lint's text report gone from the shell's four Gradle modules** (`textReport` and `textOutput = file("stdout")`, deprecated, wrote a file named "stdout"): Lint still stops the build on any warning, and Check keeps its HTML and XML reports when it fails.
 
 ### For app makers moving to 0.35.3

@@ -27,6 +27,9 @@ Check, so a change to the walk is tried in seconds, not in a two-hour Screens ro
 - Settings' rows read to the end when one scroll leaves the list where it was (Talk's Screens on 2d2202d: sideways,
   5 rows of 20).
 - The self-test's five shards: every Settings row dealt to one of them, the sample's own checks spread from the last.
+- A row that leaves the app (Weather pieces' Add the widget to the home screen: the home screen's pin question in
+  front, Screens 52916499439), first on its page and last: the app comes back on the page scrolled elsewhere, and
+  every other row is still walked, with nothing "seen, never walked" and no problem.
 
 Usage: python3 tools/test_screens_offline.py
 """
@@ -768,6 +771,59 @@ def other_shards_rows(s):
     check(rows[-1] in walked, f"other shards' rows: this shard's row past 29 of theirs is walked ({sorted(walked)[:3]})")
 
 
+def leave_app_both_orders(out):
+    """A row that leaves the app, walked before the page's other rows and after them (Plenty Core 0.35.3): the app is
+    brought back by Back, on the page but scrolled elsewhere (to its end after the first, its top after the last), and
+    every row is still walked, nothing seen and never walked, no problem."""
+    base = look("sideways-weather-top.xml")
+    rows = [f"Row {i}" for i in range(1, 11)]
+    # ("leave" is in the walk's skip list: the rows say what Weather's does)
+    for leave, order, come_back in (("Put the widget on the home screen first", [None] + rows, -1),
+                                    ("Put the widget on the home screen last", rows + [None], 0)):
+        s = load_screens(out)
+        names = [leave if r is None else r for r in order]
+        # one row further down at each look, so a long swipe (two looks) passes none
+        looks = [page_of(base, "Leaving page", names[i:i + 5]) for i in range(len(names) - 4)]
+        phone = Phone({"leaving": looks}, {leave: None}, "leaving")
+        away = [False]
+        other = look("lock-up.xml")
+
+        def sh(*args, timeout=60, phone=phone, away=away, leave=leave, come_back=come_back, other=other):
+            cmd = " ".join(str(a) for a in args)
+            if away[0]:
+                if "topResumedActivity" in cmd:
+                    return "topResumedActivity=ActivityRecord{2 u0 com.android.launcher3/.Launcher t1}"
+                if "uiautomator" in cmd:
+                    # the home screen's own question: nothing of the app's
+                    out = ET.fromstring(ET.tostring(other))
+                    for n in out.iter("node"):
+                        n.set("package", "com.android.launcher3")
+                    return ("<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>"
+                            + ET.tostring(out, encoding="unicode") + "UI hierchary dumped to: /dev/tty")
+                if "input keyevent" in cmd:
+                    # Back closes the question: the app again, on its page, scrolled elsewhere
+                    away[0] = False
+                    phone.stack[-1][1] = come_back % len(phone.pages["leaving"])
+                    return ""
+                if "input" in cmd:
+                    return ""
+            got = phone.sh(*args, timeout=timeout)
+            if "input tap" in cmd and phone.taps and phone.taps[-1] == leave and not away[0]:
+                phone.taps.append("(left)")
+                away[0] = True
+            return got
+        s.sh = sh
+        s.explore("sideways", ["Settings", "Leaving page"], 2, set(), ("Settings", "Leaving page"), ("Settings",),
+                  (("Settings", "Leaving page"),))
+        walked = {w.rsplit(" › ", 1)[-1] for w in s.walked if w.startswith("sideways: Settings › Leaving page › ")}
+        missing = sorted(set(names) - walked)
+        check(not missing, f"{leave}: every row of the page walked (missing: {missing or 'none'})")
+        check("(left)" in phone.taps, f"{leave}: the row left the app and the app was brought back")
+        left = s.unwalked("sideways")
+        check(not left, f"{leave}: nothing seen and never walked ({left[:3]})")
+        check(not [p for p in s.problems if "Leaving page" in p], f"{leave}: no problem on the page ({s.problems[:2]})")
+
+
 def main():
     with tempfile.TemporaryDirectory() as out:
         s = load_screens(out)
@@ -790,6 +846,7 @@ def main():
         adb_glitch(load_screens(out), out)
         squeezed_pixels(load_screens(out), out)
         other_shards_rows(load_screens(out))
+        leave_app_both_orders(out)
     if failures:
         print(f"{len(failures)} failed")
         sys.exit(1)

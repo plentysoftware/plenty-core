@@ -2104,6 +2104,8 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                     if found:
                         scrolls = deferred = tapped = 0
                         continue
+                    if missing and slow_pulls[0] >= 12:
+                        note(f"(the page's end used its 12 slow pulls; still not found: {', '.join(sorted(missing)[:3])})")
                     if any(w is None and ln.startswith(here) and " › " not in ln[len(here):] and ln not in rows_walked
                            for ln, w in rows_seen.items()):
                         name_ = re.sub(r"[^A-Za-z0-9]+", "-", f"{shot_no[0]:03d} end {page}").strip("-")
@@ -2203,6 +2205,17 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                              f"{title(dump()) or 'nothing'}, not {page}")):
                     return
                 scrolls = deferred = 0
+            else:
+                # back on this page from another app or Android's own screen (Weather pieces' Add the widget to the
+                # home screen put the home screen's pin question in front: Screens 52916499439, small-phone+large-text
+                # 4/13). The page can come back scrolled elsewhere with rows it showed before still waiting (Through Do
+                # Not Disturb was seen and never walked), so it's swept again from its top for the rows not walked yet,
+                # and its end gets its pulls afresh. A row still not walked fails as before
+                note(f"(back on {page} from another app: swept again from its top for the rows not walked yet)")
+                scroll_to_top()
+                slow_pulls[0] = 0
+                pulled = 0
+                scrolls = deferred = tapped = 0
             continue
         if android_picker(after):
             # Android's own date or time picker (the sample's Pick a date, Calendar's): pictured, then OK pressed on it

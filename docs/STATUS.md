@@ -14,6 +14,7 @@ _At most 40 lines (Check fails a longer one: outside review DOC-04). Earlier rou
 ## Left for later
 - **0.35.4: T12, offline numbering and places for every country** (Talk): its own piece, from libphonenumber's metadata, with a size budget and a README list of what it can't do.
 - **0.35.4, for Connect:** a `SetupSteps` piece (Set-up rerun's "Walk through every option again", a stepper over every set-up choice), and a join-progress hook for "Getting your things": each app reports "1,204 of 1,330 things" while its first sync after joining runs, so Connect shows "3 of 4 apps joined" with one bar.
+- **0.35.4:** settings.slint's Fixed row spoken without its empty parts (it reads "Running, ." with no value), with a test that a row without a value or a line has no stray punctuation.
 - Colour emoji and the pinch, checked on the phone once Talk uses these pieces.
 - Map tiles in the cache stay unsealed (the public map's pictures; Android's file encryption covers them).
 - Scan's live viewfinder (CameraX under the Slint screen) goes with Scan's own list.
