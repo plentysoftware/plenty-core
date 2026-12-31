@@ -2594,7 +2594,7 @@ def find_row(start, tries=20):
         row = next((n for name, n in tappables(root) if name.startswith(start) and not covered(root, n)), None)
         if row is not None:
             return row
-        moved = scroll_moved(signature(root))
+        moved = scroll_moved_patient(signature(root))
         after = dump()
         if not moved:
             # the page's end: a last short scroll keeps the same words but can bring a cut-off last row wholly on
@@ -2611,7 +2611,7 @@ def find_named(name, tries=20):
         row = next((n for label_, n in tappables(root) if label_ == name and not covered(root, n)), None)
         if row is not None:
             return row
-        moved = scroll_moved(signature(root))
+        moved = scroll_moved_patient(signature(root))
         after = dump()
         if not moved:
             # the page's end, with one more look (find_row)
@@ -3647,6 +3647,24 @@ def scroll_moved(before):
     time.sleep(0.8)
     scroll()
     return signature(dump()) != before
+
+
+def scroll_moved_patient(before, more=2):
+    """scroll_moved for a search that ends at the page's end (find_row, find_named): a scroll that moved nothing gets
+    the screen settled and up to `more` scrolls again before it counts as the end. The emulator's screen can stall
+    after "bad color buffer handle": the swipe check's search stopped at Settings' "end" with its row on the screen a
+    moment later (Plenty Core 0.35.3, Screens 53015177275, sideways 9/13, picture 024). A row that isn't there still
+    ends the search, at most `more` scrolls later."""
+    if scroll_moved(before):
+        return True
+    for _ in range(more):
+        wait_still(least=1.0)
+        now = signature(dump())
+        if now != before:
+            return True
+        if scroll_moved(now):
+            return True
+    return False
 
 
 def settings_rows():

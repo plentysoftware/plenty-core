@@ -897,6 +897,40 @@ def leave_after_end_pulls(out):
     check(not left, f"pulls shared: nothing seen and never walked ({left[:3]})")
 
 
+def frozen_scroll(out):
+    """A search for a row (find_row) when the emulator's screen stalls for one scroll (Plenty Core 0.35.3, Screens
+    53015177275, sideways 9/13: "Settings has no Swipe a row that holds" after "bad color buffer handle", the row on
+    picture 024): the looks stay as they were for a few seconds while the list still scrolls, and the row, on the
+    page's last look, is still found. A row that isn't on the page is still not found."""
+    base = look("sideways-weather-top.xml")
+    names = [f"Row {i}" for i in range(1, 15)]
+    for missing in (False, True):
+        rows = names + ([] if missing else ["Swipe a row that holds"])
+        looks = [page_of(base, "Settings", rows[i:i + 5]) for i in range(len(rows) - 4)]
+        s = load_screens(out)
+        phone = Phone({"settings": looks}, {}, "settings")
+        frozen = {"look": None, "until": 0.0, "done": False}
+
+        def sh(*args, timeout=60, phone=phone, frozen=frozen, s=s):
+            cmd = " ".join(str(a) for a in args)
+            if "input swipe" in cmd and not frozen["done"] and phone.stack[-1][1] >= 4:
+                # the screen stalls from this scroll on, for 4 seconds; the list still moves under it
+                frozen["done"] = True
+                frozen["look"] = ET.tostring(phone.root(), encoding="unicode")
+                frozen["until"] = s.time.now + 4.0
+            if "uiautomator" in cmd and frozen["look"] is not None and s.time.now < frozen["until"]:
+                return ("<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>" + frozen["look"]
+                        + "UI hierchary dumped to: /dev/tty")
+            return phone.sh(*args, timeout=timeout)
+        s.sh = sh
+        row = s.find_row("Swipe a row that holds")
+        if missing:
+            check(row is None, "frozen scroll: a row not on the page is still not found")
+        else:
+            check(row is not None and frozen["done"], "frozen scroll: the row on the page's last look found after "
+                  "the screen stalled for a scroll")
+
+
 def other_app_not_responding(out):
     """Android's "isn't responding" about another app (its permission controller, Plenty Core 0.35.3: over the join
     check's camera question, small-phone+large-text 6/13, Screens 52951039782): Wait is pressed and logged each time
@@ -966,6 +1000,7 @@ def main():
         other_shards_rows(load_screens(out))
         leave_app_both_orders(out)
         leave_after_end_pulls(out)
+        frozen_scroll(out)
         other_app_not_responding(out)
     if failures:
         print(f"{len(failures)} failed")
