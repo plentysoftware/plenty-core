@@ -523,7 +523,10 @@ export component ReactionStrip inherits Rectangle {
                 accessible-checkable: true;
                 accessible-checked: root.given == e;
                 accessible-action-default => { root.picked(e); }
-                Text { text: e; font-size: 1.4rem; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+                // the emoji at most 42% of its round button, so the soft fill and the ring show round it at large text
+                // too (large text's 1.4rem heart nearly filled the button, and its own two reds were read as picture and
+                // ground, 1.6:1: Screens 52855466210, large-text 3/13)
+                Text { text: e; font-size: min(1.4rem, parent.width * 0.42); horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
             }
             TouchArea { clicked => { root.picked(e); } }
         }

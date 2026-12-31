@@ -149,6 +149,11 @@
         <provider android:name="org.plentysoftware.shell.PlentyFamily"
             android:authorities="${applicationId}.plentyconnect" android:exported="true"
             tools:ignore="ExportedContentProvider" />
+        <!-- gets the screen's start ready (Plenty Core 0.35.3): finds the app's Rust library in its APK on its own
+             thread before the screen does, so the screen's thread doesn't read the APK; made first, serves nothing -->
+        <provider android:name="org.plentysoftware.shell.PlentyStart"
+            android:authorities="${applicationId}.plentystart" android:exported="false"
+            android:initOrder="1000" />
         <!-- sharing a file with another app, from the cache's plenty folder, at the Kotlin apps' address -->
         <provider android:name="org.plentysoftware.shell.PlentyFiles"
             android:authorities="${applicationId}.plentyfiles" android:exported="false"

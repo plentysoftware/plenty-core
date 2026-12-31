@@ -74,9 +74,11 @@ pub fn wire(w: &SampleWindow) {
         };
         OPEN.with(|o| *o.borrow_mut() = i);
         let steps = [
+            // the web address in the quieter line: a long word in the bold title is wider than a small phone's
+            // row at large text, and widened the whole page past its margins (round 1's Screens)
             (
-                "Open contacts.google.com",
-                "On a computer or this phone's browser",
+                "Open Google Contacts",
+                "contacts.google.com, on a computer or this phone's browser",
             ),
             ("Export › vCard", "Choose \"Contacts\", then Export"),
             (

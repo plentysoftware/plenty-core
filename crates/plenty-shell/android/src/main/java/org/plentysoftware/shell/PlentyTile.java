@@ -36,12 +36,27 @@ public class PlentyTile extends TileService {
      * (older Android: the person adds it by editing Quick Settings) or "failed". No logic here.
      */
     public static void requestAdd(android.app.Activity a, String label, int request) {
+        requestAdd(a, null, label, request);
+    }
+
+    /**
+     * The same for one of the app's tiles by its class (Plenty Core 0.35.3, Talk's New text tile): the full name
+     * ("org.plentysoftware.talk.NewTextTile"), the name after the package (".NewTextTile") or the bare class name
+     * ("NewTextTile"). Only a tile in this app's manifest that is a PlentyTile counts; any other name answers
+     * "failed". Null or empty: the app's first tile, as requestAdd(a, label, request).
+     */
+    public static void requestAdd(android.app.Activity a, String tile, String label, int request) {
         if (Build.VERSION.SDK_INT < 33) {
             PlentyPick.deliver(request, "unsupported");
             return;
         }
         try {
-            android.content.ComponentName cn = PlentyParts.find(a, PlentyTile.class, PlentyParts.SERVICE);
+            android.content.ComponentName cn = tile == null || tile.isEmpty()
+                ? PlentyParts.find(a, PlentyTile.class, PlentyParts.SERVICE) : named(a, tile);
+            if (cn == null) {
+                PlentyPick.deliver(request, "failed");
+                return;
+            }
             android.content.pm.PackageManager pm = a.getPackageManager();
             android.content.pm.ServiceInfo si = pm.getServiceInfo(cn, 0);
             CharSequence name = label != null && !label.isEmpty() ? label : si.loadLabel(pm);
@@ -64,6 +79,28 @@ public class PlentyTile extends TileService {
         } catch (Throwable t) {
             PlentyPick.deliver(request, "failed");
         }
+    }
+
+    /** The app's tile named `tile` (full, ".Name" or "Name"), only a PlentyTile in this app's manifest; else null. */
+    private static android.content.ComponentName named(android.content.Context c, String tile) {
+        String pkg = c.getPackageName();
+        try {
+            android.content.pm.PackageInfo info = c.getPackageManager().getPackageInfo(pkg,
+                android.content.pm.PackageManager.GET_SERVICES
+                    | android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS);
+            if (info.services == null) return null;
+            for (android.content.pm.ServiceInfo si : info.services) {
+                String n = si.name;
+                boolean same = n.equals(tile) || (tile.startsWith(".") && n.equals(pkg + tile))
+                    || (!tile.contains(".") && n.endsWith("." + tile));
+                if (!same) continue;
+                Class<?> k = Class.forName(n, false, c.getClassLoader());
+                if (PlentyTile.class.isAssignableFrom(k)) return new android.content.ComponentName(pkg, n);
+            }
+        } catch (Throwable t) {
+            // not found: the answer is "failed"
+        }
+        return null;
     }
 
     @Override

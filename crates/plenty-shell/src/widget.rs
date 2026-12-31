@@ -299,7 +299,8 @@ pub enum TileAnswer {
     NotAdded,
     /// Android 12 or older (or no status bar to ask): the person adds it by editing Quick Settings; say how.
     Unsupported,
-    /// Android couldn't ask (another question was showing, or the app wasn't in front).
+    /// Android couldn't ask (another question was showing, or the app wasn't in front), or `request_tile_named`'s
+    /// name isn't one of the app's tiles.
     Failed,
 }
 
@@ -756,16 +757,30 @@ mod android {
         label: &str,
         then: impl FnOnce(super::TileAnswer) + Send + 'static,
     ) -> Result<(), String> {
+        request_tile_named(phone, "", label, then)
+    }
+
+    /// The same for one of the app's tiles, by its class (Plenty Core 0.35.3, for an app with two: Talk's New text
+    /// tile): the full name (`org.plentysoftware.talk.NewTextTile`), the name after the package (`.NewTextTile`) or
+    /// the bare class name (`NewTextTile`). Only a `PlentyTile` in the app's own manifest counts; another name gets
+    /// [`TileAnswer::Failed`]. `""` is the app's first tile, as [`request_tile`].
+    pub fn request_tile_named(
+        phone: &Phone,
+        tile: &str,
+        label: &str,
+        then: impl FnOnce(super::TileAnswer) + Send + 'static,
+    ) -> Result<(), String> {
         let request =
             crate::files::waiting(move |a| then(super::TileAnswer::from_word(a.as_deref())));
         let out = phone.with_screen("the tile couldn't be offered", |env, a| {
             let t = crate::phone::class(env, a, "org.plentysoftware.shell.PlentyTile")?;
+            let k = env.new_string(tile)?;
             let l = env.new_string(label)?;
             env.call_static_method(
                 &t,
                 "requestAdd",
-                "(Landroid/app/Activity;Ljava/lang/String;I)V",
-                &[a.into(), (&l).into(), request.into()],
+                "(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;I)V",
+                &[a.into(), (&k).into(), (&l).into(), request.into()],
             )?;
             Ok(())
         });
@@ -849,7 +864,7 @@ mod android {
 pub use android::{
     can_pin, done_setting_up, opened_action, opened_at, opened_component, opened_link,
     opened_stream, opened_subject, opened_text, provider_of, refresh, refresh_all, request_pin,
-    request_tile, set_shortcuts, set_tile, took_new_intent,
+    request_tile, request_tile_named, set_shortcuts, set_tile, took_new_intent,
 };
 
 #[cfg(test)]

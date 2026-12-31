@@ -747,6 +747,22 @@ mod android {
         jcall::run(phone, IN_CALL, "screenShown", false, &[Arg::B(shown)]);
     }
 
+    /// What the phone's moves do while a call rings (Plenty Core 0.35.3, Talk's T15), both off until the app says:
+    /// `face_down` silences the ring when the phone is turned face down (face up first, then face down for most of a
+    /// second); `pocket` rings louder in a pocket or bag (the proximity sensor covered for a second while the phone
+    /// isn't lying face down raises the ring's volume to the top, only when it rings out loud, and puts it back when
+    /// the ringing stops). The sensors are listened to only while a call rings, and let go as soon as none does. Call
+    /// it as the app starts and whenever either setting changes.
+    pub fn ringing_moves(phone: &Phone, face_down: bool, pocket: bool) {
+        jcall::run(
+            phone,
+            "org.plentysoftware.shell.PlentyRinging",
+            "moves",
+            false,
+            &[Arg::B(face_down), Arg::B(pocket)],
+        );
+    }
+
     /// Called by the shell's Java (`PlentyTelecom.event`) for every Talk family event: hands it to the app and gives
     /// back its answer.
     // The name Android's JNI looks for. Reviewed (docs/SHELL.md "PlentyTelecom.event"): only reads what JNI hands
@@ -840,8 +856,8 @@ pub use android::{
     act, add_call, add_calls, ask_role, block, blocked, blocking_paused, call_log,
     call_screen_shown, calls, carrier, delete_calls, emergency_numbers, fetch_voicemail, holds,
     is_blocked, is_emergency, keep_mms_notice, last_emergency_call, missed_seen, mute,
-    open_default_apps, place_call, role_available, roles_changed, route, sim_country, sims,
-    voicemail_number,
+    open_default_apps, place_call, ringing_moves, role_available, roles_changed, route, sim_country,
+    sims, voicemail_number,
 };
 
 /// The emergency numbers always counted, whatever Android says (Plenty Core 0.35.0, TALK-08; the Standard 5.0.1):

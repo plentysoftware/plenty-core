@@ -153,7 +153,27 @@ mod android {
         })
     }
 
-    /// Stops reading.
+    /// Reads `reading` over the ringing call's ring (Plenty Core 0.35.3, Talk's T14: who's calling): on the ring's
+    /// stream, so it follows the ring's volume and silent mode; no notification and no Stop reading button (the
+    /// reading's `channel`, `title` and `stop` aren't used); the ringtone ducked where Android lets it; and it stops
+    /// by itself when the call is answered, declined, silenced or ends. The app hears "spoken" when it's done or
+    /// stopped, as for [`speak`]. An error when no call rings (only the default phone app's calls count).
+    pub fn speak_over_ring(phone: &Phone, reading: &Reading) -> Result<(), String> {
+        let json = reading.to_json();
+        if crate::jcall::yes(
+            phone,
+            "org.plentysoftware.shell.PlentyRinging",
+            "speak",
+            true,
+            &[crate::jcall::Arg::S(&json)],
+        ) {
+            Ok(())
+        } else {
+            Err("no call is ringing".into())
+        }
+    }
+
+    /// Stops reading (a reading over the ring too).
     pub fn stop(phone: &Phone) -> Result<(), String> {
         phone.with("reading aloud couldn't be stopped", |env, c| {
             let cls = class(env, c, SPEAK)?;
@@ -167,7 +187,7 @@ mod android {
         })
     }
 
-    /// Whether it's reading now.
+    /// Whether it's reading now (over the ring too).
     pub fn speaking(phone: &Phone) -> bool {
         phone
             .with("reading aloud couldn't be checked", |env, c| {
@@ -179,7 +199,7 @@ mod android {
 }
 
 #[cfg(target_os = "android")]
-pub use android::{speak, speaking, stop, voices};
+pub use android::{speak, speak_over_ring, speaking, stop, voices};
 
 #[cfg(test)]
 #[allow(

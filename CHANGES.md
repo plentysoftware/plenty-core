@@ -4,7 +4,7 @@ Every Plenty Core release, newest first, with what changed and the code changes 
 
 ## 0.35.3 (December 2026)
 
-The first of bundle 6's Core pieces (the switching guide), link previews for Talk, a swipe row that swipes around a row that holds, the review of every exported component (ENG-04's last part), and Screens fairer to the apps and to itself.
+The first of bundle 6's Core pieces (the switching guide), link previews for Talk, face down, pocket mode and reading over a ringing call for Talk, a swipe row that swipes around a row that holds, the review of every exported component (ENG-04's last part), and Screens fairer to the apps and to itself.
 
 ### Link previews (T3)
 
@@ -34,14 +34,28 @@ The first of bundle 6's Core pieces (the switching guide), link previews for Tal
   - **Setting up a widget** (`PlentyWidgetSetup`, exported for the widget host) takes only a widget placed for this app.
   - **Instant sync's ping** is acknowledged to the push app only once Rust has taken it as this app's (it was acknowledged first).
 
+### A quicker start for every app's screen
+
+- **The screen's thread no longer reads the APK to find the app's library** (StrictMode in Plenty Connect's debug build: ten disk reads at its start, all from `NativeActivity.onCreate` looking for the Rust library inside the APK, about 270 ms of the screen's start). `PlentyStart`, a provider that serves nothing (not exported, made first), finds the library on a thread of its own as the app's process starts, and the class loader keeps the APK's list of files, so the screen's lookup a moment later reads nothing. The rest of the 1,085 lines in that log were other apps' (the emulator's Google apps). It comes with the shell's manifest: an app adds nothing.
+
+### While a call rings (Plenty Talk's T14 and T15)
+
+- **`telecom::ringing_moves(phone, face_down, pocket)`**: turning the phone face down silences the ring (face up first, then face down for most of a second), and pocket mode rings louder in a pocket or bag (the proximity sensor covered for a second while the phone isn't lying face down raises the ring's volume to the top, only when it rings out loud, never from silent or vibrate, and puts it back when the ringing stops unless the person changed it). Both off until the app turns them on. The sensors are listened to only while a call rings and let go as soon as none does (`PlentyRinging`).
+- **`speech::speak_over_ring(phone, reading)`**: reads aloud over the ringing call's ring (who's calling), on the ring's stream, with no notification and no Stop reading button; it asks Android to duck the ringtone and stops by itself when the call is answered, declined, silenced or ends. An error when no call rings. `speech::stop` and `speech::speaking` cover it too.
+
+### A second Quick Settings tile
+
+- **`widget::request_tile_named(phone, tile, label, then)`** asks Android to add one of the app's tiles by its class (the full name, `.NewTextTile` or `NewTextTile`), so an app with two tiles can offer either (Talk's New text tile). Only a `PlentyTile` in the app's own manifest counts; another name answers `TileAnswer::Failed`. `request_tile` is unchanged: the app's first tile.
+
 ### Checks
 
 - **Core's own Screens walks at most 40 shards at once** (`max-parallel`, a new input of `app-screens.yml`; 256 for the apps, as before), so the organisation's 60 runners always leave the apps about 20 (0.35.2's 75 walks and the self-test took them all). No walk, shard or time limit changed.
 - **Screens' shards dealt by what each row really takes** (`ROW_MINUTES` and `SPECIAL_MINUTES`, measured from 0.35.2's round 5): the old table had put the time after a shard's rows on whichever row came last, so shard 8 of every nine ran 95 to 98 minutes while shard 6 ran 63.
+- **Lint's text report gone from the shell's four Gradle modules** (`textReport` and `textOutput = file("stdout")`, deprecated, wrote a file named "stdout"): Lint still stops the build on any warning, and Check keeps its HTML and XML reports when it fails.
 
 ### For app makers moving to 0.35.3
 
-- **Nothing to change** for 0.35.3's pieces; Talk's preview card calls `plenty_shell::net::preview_in_background` from its Load button, and shows `host` beside `site`.
+- **Nothing to change** for 0.35.3's pieces (`PlentyStart` comes with the shell's manifest; `ringing_moves`, `speak_over_ring` and `request_tile_named` are new calls, nothing old changed); Talk's preview card calls `plenty_shell::net::preview_in_background` from its Load button, and shows `host` beside `site`.
 - **`fetch_outside` refuses more addresses** (`0.0.0.0`, multicast and the other addresses that aren't anyone's); nothing out on the internet is affected.
 - **Slint is made again** on the first build (`tools/slint.sh`'s new mark), with the swipe fix.
 - **A widget button's tap needs the shell's check:** an app that builds its own `WIDGET_TAP` intents (none does) adds `PlentyWidget.tapCheck`.

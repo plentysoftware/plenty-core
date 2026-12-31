@@ -60,12 +60,14 @@ public class PlentySpeak extends Service {
     }
 
     public static void stopReading(Context c) {
+        // and a reading over a ringing call's ring (PlentyRinging, Plenty Core 0.35.3)
+        PlentyRinging.stopReading();
         final PlentySpeak s = running;
         if (s != null) new Handler(Looper.getMainLooper()).post(() -> s.finish(true));
     }
 
     public static boolean isSpeaking() {
-        return speaking;
+        return speaking || PlentyRinging.isSpeaking();
     }
 
     /** The phone's voices as a JSON list (plenty_shell::speech::Voice); waits up to five seconds for the engine. */

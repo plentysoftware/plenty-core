@@ -168,6 +168,7 @@ public class PlentyInCall extends InCallService {
     public void onDestroy() {
         if (live == this) live = null;
         releaseEar();
+        PlentyRinging.update(this, null, false);
         super.onDestroy();
     }
 
@@ -273,6 +274,9 @@ public class PlentyInCall extends InCallService {
     @SuppressLint("MissingPermission")
     private void changed() {
         JSONObject a = PlentyTelecom.answer(this, "calls", snapshot());
+        // face down, pocket mode and reading over the ring run only while a call rings (Plenty Core 0.35.3)
+        String rings = ringingId();
+        PlentyRinging.update(this, rings, rings != null && silenced(rings));
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (getCalls().isEmpty() || a.optString("title").isEmpty()) {
             if (nm != null) nm.cancel(NOTE);

@@ -3751,6 +3751,8 @@ ROW_MINUTES = {
     'Warranty pieces': 13.0,
     'Budget pieces': 12.5,
     'Core 0.35.2 pieces': 12.5,
+    # the guide and its five step pages, each about 2 minutes (0.35.3 round 1's Screens, before its Back fault)
+    'Switching guide': 11.0,
     'Your data': 11.0,
     'Clock pieces': 10.5,
     'Plants pieces': 9.5,
@@ -3781,7 +3783,6 @@ ROW_MINUTES = {
     'Send once: a note': 1.5,
     'Share a contact': 1.5,
     'Swipe a row that holds': 1.5,
-    'Switching guide': 2.0,
     'Emergency numbers': 1.0,
     'A new password that seals data': 0.5,
     "A transcript's language": 0.5,
