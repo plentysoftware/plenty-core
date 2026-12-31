@@ -824,6 +824,124 @@ def leave_app_both_orders(out):
         check(not [p for p in s.problems if "Leaving page" in p], f"{leave}: no problem on the page ({s.problems[:2]})")
 
 
+def leave_after_end_pulls(out):
+    """A row that leaves the app, found by the page's end pulls (Plenty Core 0.35.3, Weather pieces' Through Do Not
+    Disturb after Add the widget, Screens 52916499439): the page's 12 slow pulls are shared by the whole page, and 3
+    went on finding the leaving row; back from the home screen at the page's end, the row still to walk needs 11. The
+    walk must sweep the page again with its end pulls afresh; with the pulls left over from before it left, the row
+    is "seen, never walked"."""
+    base = look("sideways-weather-top.xml")
+    leave, hidden = "Put the widget on the home screen", "Through Do Not Disturb"
+
+    def with_row(root, words_, top):
+        app = [n for n in root.iter("node") if n.get("class") == "android.view.View"
+               and n.get("bounds") == "[0,0][1920,1080]"][-1]
+        ET.SubElement(app, "node", {"text": words_, "class": "android.widget.Button", "package": PKG,
+                                    "content-desc": "", "clickable": "true", "enabled": "true", "scrollable": "false",
+                                    "checkable": "false", "checked": "false",
+                                    "bounds": f"[31,{top}][1888,{top + 126}]"})
+        return root
+    # 13 looks one slow pull apart; the walk down takes the even ones (a swipe moves two looks), so a row in an odd
+    # look only is passed: seen in the look before it under Android's gesture bar, gone in the look after it, back in
+    # sight only by pulls from the page's end (12 to 9 for the leaving row, 12 to 1 for the other)
+    looks = []
+    for k in range(13):
+        root = page_of(base, "Pulled page", [f"Row {k}"] if k % 2 == 0 else [])
+        if k == 8:
+            with_row(root, leave, 1000)
+        if k == 9:
+            with_row(root, leave, 520)
+        if k == 0:
+            with_row(root, hidden, 1000)
+        if k == 1:
+            with_row(root, hidden, 520)
+        looks.append(root)
+    s = load_screens(out)
+    phone = Phone({"pulled": looks}, {leave: None}, "pulled")
+    away = [False]
+    other = look("lock-up.xml")
+    swipes = {"pulls": 0}
+
+    def sh(*args, timeout=60):
+        cmd = " ".join(str(a) for a in args)
+        if away[0]:
+            if "topResumedActivity" in cmd:
+                return "topResumedActivity=ActivityRecord{2 u0 com.android.launcher3/.Launcher t1}"
+            if "uiautomator" in cmd:
+                o = ET.fromstring(ET.tostring(other))
+                for n in o.iter("node"):
+                    n.set("package", "com.android.launcher3")
+                return ("<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>"
+                        + ET.tostring(o, encoding="unicode") + "UI hierchary dumped to: /dev/tty")
+            if "input keyevent" in cmd:
+                # Back closes the home screen's question: the app again, at the page's end
+                away[0] = False
+                phone.stack[-1][1] = len(looks) - 1
+                return ""
+            if "input" in cmd:
+                return ""
+        if "input swipe" in cmd and cmd.endswith(" 600"):
+            swipes["pulls"] += 1
+        got = phone.sh(*args, timeout=timeout)
+        if "input tap" in cmd and phone.taps and phone.taps[-1] == leave and not away[0]:
+            phone.taps.append("(left)")
+            away[0] = True
+        return got
+    s.sh = sh
+    s.explore("sideways", ["Settings", "Pulled page"], 2, set(), ("Settings", "Pulled page"), ("Settings",),
+              (("Settings", "Pulled page"),))
+    walked = {w.rsplit(" › ", 1)[-1] for w in s.walked if w.startswith("sideways: Settings › Pulled page › ")}
+    check("(left)" in phone.taps, f"pulls shared: {leave} found by the end pulls, and the app was brought back")
+    check(hidden in walked, f"pulls shared: {hidden} walked after coming back (end pulls: {swipes['pulls']})")
+    left = s.unwalked("sideways")
+    check(not left, f"pulls shared: nothing seen and never walked ({left[:3]})")
+
+
+def other_app_not_responding(out):
+    """Android's "isn't responding" about another app (its permission controller, Plenty Core 0.35.3: over the join
+    check's camera question, small-phone+large-text 6/13, Screens 52951039782): Wait is pressed and logged each time
+    and the walk carries on once it's gone; still asking after the set time is a problem; the app under test frozen
+    is a problem at once."""
+    base = look("sideways-weather-top.xml")
+    asking = page_of(base, "Permission controller isn't responding", ["Close app", "Wait"])
+    for n in asking.iter("node"):
+        if n.get("package") == PKG:
+            n.set("package", "com.google.android.permissioncontroller")
+    page = page_of(base, "Join Plenty Connect", ["Scan the QR code", "Paste"])
+    for who, waits, most in (("com.google.android.permissioncontroller", 2, None),
+                             ("com.google.android.permissioncontroller", None, 30), (PKG, None, None)):
+        s = load_screens(out)
+        phone = Phone({"join": [page]}, {}, "join")
+        state = {"waits": 0}
+
+        def sh(*args, timeout=60, phone=phone, state=state, waits=waits, who=who):
+            cmd = " ".join(str(a) for a in args)
+            up = waits is None or state["waits"] < waits
+            if up and "uiautomator" in cmd:
+                return ("<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>"
+                        + ET.tostring(asking, encoding="unicode") + "UI hierchary dumped to: /dev/tty")
+            if up and "Application Not Responding" in cmd:
+                return f"  mAppNotResponding: Application Not Responding: {who}"
+            if up and "input tap" in cmd:
+                state["waits"] += 1
+                return ""
+            return phone.sh(*args, timeout=timeout)
+        s.sh = sh
+        what = f"{who} frozen" + (f", gone after {waits} Waits" if waits else ", never gone")
+        got = s.wait_out_others(most) if most else s.wait_out_others()
+        froze = [p for p in s.problems if "isn't responding" in p]
+        if who == PKG:
+            check(not got and any("the app froze" in p for p in froze), f"{what}: a problem at once ({froze[:1]})")
+            continue
+        logged = [r for r in s.report if "another app: Wait" in r]
+        check(len(logged) == state["waits"] and logged, f"{what}: each Wait in the report ({len(logged)} of "
+              f"{state['waits']})")
+        if waits:
+            check(got and not froze, f"{what}: waited out, the walk carries on, no problem ({froze[:1]})")
+        else:
+            check(not got and any("didn't recover" in p for p in froze), f"{what}: a problem after {most} s ({froze[:1]})")
+
+
 def main():
     with tempfile.TemporaryDirectory() as out:
         s = load_screens(out)
@@ -847,6 +965,8 @@ def main():
         squeezed_pixels(load_screens(out), out)
         other_shards_rows(load_screens(out))
         leave_app_both_orders(out)
+        leave_after_end_pulls(out)
+        other_app_not_responding(out)
     if failures:
         print(f"{len(failures)} failed")
         sys.exit(1)

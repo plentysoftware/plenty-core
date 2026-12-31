@@ -1503,15 +1503,51 @@ def answer_not_responding():
         return False
     # the app under test itself frozen is a problem, never waved through (speed and freezes are checks of their own,
     # the coordinator, 23 Dec 2026): Android names the frozen app's package in its question's window
-    if PKG in shell("dumpsys window | grep -m3 'Application Not Responding'") or PKG in asked[0]:
+    ours = ours_frozen(asked[0])
+    if ours:
         problem(f"the app froze: Android asked \"{asked[0]}\" (after {walked[-1] if walked else 'the start'})")
     for m in root.iter("node"):
         if (m.get("text") or "").strip() == "Wait" and bounds(m):
+            if not ours:
+                # another app's freeze (Android's permission controller): each Wait in the log and the report
+                # (Plenty Core 0.35.3), so a run that waited says so
+                print(f"WAIT: Android asked \"{asked[0]}\" (not the app under test): Wait", flush=True)
+                note(f"(Android asked \"{asked[0]}\", another app: Wait)")
             b = bounds(m)
             shell(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
             time.sleep(3)
             return True
     return False
+
+
+def ours_frozen(asked):
+    """Whether Android's "isn't responding" question is about the app under test."""
+    return PKG in shell("dumpsys window | grep -m3 'Application Not Responding'") or PKG in asked
+
+
+# how long another app's "isn't responding" is waited out before it's a problem (Plenty Core 0.35.3: Android's
+# permission controller hung over the join check's camera question, small-phone+large-text 6/13, Screens 52951039782)
+OTHER_FREEZE_MOST = 120
+
+
+def wait_out_others(most=OTHER_FREEZE_MOST):
+    """Android's "isn't responding" about another app (its permission controller), waited out: Wait each time it
+    asks, for `most` seconds at most. True once it has gone; False when it's still asking then (a problem: it didn't
+    recover), or when the app under test is the one frozen (answer_not_responding's problem)."""
+    start = time.monotonic()
+    while True:
+        asked = [m.get("text") for m in dump().iter("node") if "isn't responding" in (m.get("text") or "")]
+        if not asked:
+            return True
+        if ours_frozen(asked[0]):
+            answer_not_responding()
+            return False
+        if time.monotonic() - start > most:
+            problem(f"Android asked \"{asked[0]}\" for {most} s of Wait: it didn't recover (after "
+                    f"{walked[-1] if walked else 'the start'})")
+            return False
+        if not answer_not_responding():
+            time.sleep(3)
 
 
 def bring_back():
@@ -2625,7 +2661,8 @@ def join_camera(mode, where):
     tap(here["Continue"])
     said = False
     denied = 0
-    for _ in range(12):
+    tries = 0
+    while tries < 12:
         time.sleep(1.5)
         root = dump()
         if scanner_error(root):
@@ -2634,11 +2671,17 @@ def join_camera(mode, where):
             shell("input keyevent KEYCODE_BACK")
             return
         # Android's own permission app hung (normal 2/6, Screens 51867704996, picture 015: "Permission controller
-        # isn't responding" after Don't allow took no tap): answered as everywhere else (the app itself frozen is
-        # still a problem there); the app must still say the camera was refused below
+        # isn't responding" after Don't allow took no tap): waited out for up to OTHER_FREEZE_MOST seconds without
+        # using up the tries for the app's answer (small-phone+large-text 6/13, Screens 52951039782: eight Waits
+        # took all twelve tries), the app brought back if it went behind; still asking then is a problem. The app
+        # itself frozen is a problem as everywhere; the app must still say the camera was refused below
         if answer_not_responding():
-            note("(Android's permission controller wasn't responding: Wait)")
+            if not wait_out_others():
+                return
+            if not in_front():
+                bring_back()
             continue
+        tries += 1
         # Android's own question: refused, as a person who says no
         deny = next((n for n in root.iter("node") if re.match(r"^(Don.t allow|Deny)$", label(n), re.I)), None)
         if deny is not None:
@@ -3974,6 +4017,11 @@ def run(mode):
         first_open(mode)
     shot(f"{mode}: main screen")
     walk_tabs(mode)
+    # another app's "isn't responding" left over (the join check's permission controller) waited out first, and the
+    # app brought back if it went behind: the main screen's Settings was looked for on the home screen (Screens
+    # 52951039782). Not recovering is a problem of its own (wait_out_others)
+    if wait_out_others() and not in_front():
+        bring_back()
     root = dump()
     settings = [n for name, n in tappables(root) if name == "Settings"]
     if settings:
