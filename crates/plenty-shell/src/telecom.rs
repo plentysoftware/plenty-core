@@ -856,8 +856,8 @@ pub use android::{
     act, add_call, add_calls, ask_role, block, blocked, blocking_paused, call_log,
     call_screen_shown, calls, carrier, delete_calls, emergency_numbers, fetch_voicemail, holds,
     is_blocked, is_emergency, keep_mms_notice, last_emergency_call, missed_seen, mute,
-    open_default_apps, place_call, ringing_moves, role_available, roles_changed, route, sim_country,
-    sims, voicemail_number,
+    open_default_apps, place_call, ringing_moves, role_available, roles_changed, route,
+    sim_country, sims, voicemail_number,
 };
 
 /// The emergency numbers always counted, whatever Android says (Plenty Core 0.35.0, TALK-08; the Standard 5.0.1):

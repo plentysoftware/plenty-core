@@ -48,7 +48,8 @@ public final class PlentyRinging {
     /** The ringing call's id, or null (set on Android's main thread). */
     private static volatile String ringId;
     private static boolean silencedNow;
-    private static Context app;
+    /** The app's context, held weakly (never a screen's: always the application's, given by the in-call service). */
+    private static java.lang.ref.WeakReference<Context> app = new java.lang.ref.WeakReference<>(null);
 
     private static SensorManager sensors;
     private static SensorEventListener watcher;
@@ -97,7 +98,7 @@ public final class PlentyRinging {
         ringId = id;
         silencedNow = silenced;
         if (id == null) return;
-        app = c.getApplicationContext();
+        app = new java.lang.ref.WeakReference<>(c.getApplicationContext());
         if (silenced) lowerBack();
         watch();
     }
@@ -113,14 +114,15 @@ public final class PlentyRinging {
     // ---------------------------------------------------------------- face down and pocket
 
     private static void watch() {
-        boolean wanted = ringId != null && !silencedNow && app != null && (faceDownSilences || pocketLouder);
+        Context a = app.get();
+        boolean wanted = ringId != null && !silencedNow && a != null && (faceDownSilences || pocketLouder);
         if (!wanted) {
             unwatch();
             if (!pocketLouder) lowerBack();
             return;
         }
         if (watcher != null) return;
-        SensorManager m = app.getSystemService(SensorManager.class);
+        SensorManager m = a.getSystemService(SensorManager.class);
         Sensor accel = m == null ? null : m.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
         if (accel == null) return;
         final Sensor near = m.getDefaultSensor(Sensor.TYPE_PROXIMITY);
@@ -172,8 +174,9 @@ public final class PlentyRinging {
     }
 
     private static void louder() {
-        if (raisedTo >= 0 || app == null) return;
-        AudioManager am = app.getSystemService(AudioManager.class);
+        Context a = app.get();
+        if (raisedTo >= 0 || a == null) return;
+        AudioManager am = a.getSystemService(AudioManager.class);
         if (am == null || am.getRingerMode() != AudioManager.RINGER_MODE_NORMAL) return;
         int now = am.getStreamVolume(AudioManager.STREAM_RING), most = am.getStreamMaxVolume(AudioManager.STREAM_RING);
         if (now <= 0 || now >= most) return;
@@ -187,8 +190,9 @@ public final class PlentyRinging {
     }
 
     private static void lowerBack() {
-        if (raisedTo < 0 || app == null) return;
-        AudioManager am = app.getSystemService(AudioManager.class);
+        Context a = app.get();
+        if (raisedTo < 0 || a == null) return;
+        AudioManager am = a.getSystemService(AudioManager.class);
         try {
             if (am != null && am.getStreamVolume(AudioManager.STREAM_RING) == raisedTo) {
                 am.setStreamVolume(AudioManager.STREAM_RING, ringBefore, 0);
@@ -283,11 +287,12 @@ public final class PlentyRinging {
             tts.shutdown();
             tts = null;
         }
-        if (focus != null && app != null) {
-            AudioManager am = app.getSystemService(AudioManager.class);
+        Context a = app.get();
+        if (focus != null && a != null) {
+            AudioManager am = a.getSystemService(AudioManager.class);
             if (am != null) am.abandonAudioFocusRequest(focus);
         }
         focus = null;
-        if (tell && was && app != null) PlentyAlarm.tell(app, "spoken", "", 0);
+        if (tell && was && a != null) PlentyAlarm.tell(a, "spoken", "", 0);
     }
 }
