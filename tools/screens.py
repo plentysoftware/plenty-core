@@ -2587,8 +2587,15 @@ bulk_checked = [False]
 deepest = [(), ""]
 
 
-def find_row(start, tries=20):
-    """A row whose words start with `start`, scrolling down for it; None at the page's end."""
+# how many scrolls a search for a row may take before it gives up short of the page's end: the sample's Settings has
+# 57 rows, and sideways one scroll moved about two, so 20 stopped with Swipe a row that holds (row 45) just brought on
+# screen and never looked at (Plenty Core 0.35.3, Screens 53015177275 and 53040983420, sideways 9/13, picture 024)
+FIND_TRIES = 80
+
+
+def find_row(start, tries=FIND_TRIES):
+    """A row whose words start with `start`, scrolling down for it; None at the page's end. The look after the last
+    scroll is looked at too."""
     for _ in range(tries):
         root = dump()
         row = next((n for name, n in tappables(root) if name.startswith(start) and not covered(root, n)), None)
@@ -2600,10 +2607,11 @@ def find_row(start, tries=20):
             # the page's end: a last short scroll keeps the same words but can bring a cut-off last row wholly on
             # screen (wide large text's "Core 0.34.8 pieces", Screens 51886662565), so it gets one more look
             return next((n for name, n in tappables(after) if name.startswith(start) and not covered(after, n)), None)
-    return None
+    root = dump()
+    return next((n for name, n in tappables(root) if name.startswith(start) and not covered(root, n)), None)
 
 
-def find_named(name, tries=20):
+def find_named(name, tries=FIND_TRIES):
     """The button or row called exactly `name`, scrolling down for it till it's wholly on screen; None at the page's
     end."""
     for _ in range(tries):
@@ -2616,7 +2624,8 @@ def find_named(name, tries=20):
         if not moved:
             # the page's end, with one more look (find_row)
             return next((n for label_, n in tappables(after) if label_ == name and not covered(after, n)), None)
-    return None
+    root = dump()
+    return next((n for label_, n in tappables(root) if label_ == name and not covered(root, n)), None)
 
 
 def on_page(here, name):

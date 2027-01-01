@@ -931,6 +931,29 @@ def frozen_scroll(out):
                   "the screen stalled for a scroll")
 
 
+def long_page_search(out):
+    """A search for a row far down a long page (Plenty Core 0.35.3, Screens 53015177275 and 53040983420, sideways
+    9/13: the sample's Settings has 57 rows, one scroll moved about two, and 20 scrolls stopped with Swipe a row that
+    holds, row 45, just brought on screen and never looked at): found however many scrolls it takes to the page's end,
+    and a row that isn't on the page is still not found."""
+    base = look("sideways-weather-top.xml")
+    names = [f"Row {i}" for i in range(1, 58)]
+    for missing in (False, True):
+        rows = list(names)
+        if not missing:
+            rows[44] = "Swipe a row that holds"
+        # looks one row apart: a scroll (a far swipe) moves two rows
+        looks = [page_of(base, "Settings", rows[i:i + 5]) for i in range(len(rows) - 4)]
+        s = load_screens(out)
+        phone = Phone({"settings": looks}, {}, "settings")
+        s.sh = phone.sh
+        row = s.find_row("Swipe a row that holds")
+        if missing:
+            check(row is None, "long page: a row not on it is still not found")
+        else:
+            check(row is not None, "long page: row 45 of 57 found, two rows a scroll")
+
+
 def other_app_not_responding(out):
     """Android's "isn't responding" about another app (its permission controller, Plenty Core 0.35.3: over the join
     check's camera question, small-phone+large-text 6/13, Screens 52951039782): Wait is pressed and logged each time
@@ -1001,6 +1024,7 @@ def main():
         leave_app_both_orders(out)
         leave_after_end_pulls(out)
         frozen_scroll(out)
+        long_page_search(out)
         other_app_not_responding(out)
     if failures:
         print(f"{len(failures)} failed")
