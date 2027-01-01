@@ -2,6 +2,38 @@
 
 Every Plenty Core release, newest first, with what changed and the code changes an app makes when it moves past that release; an app on an older Core reads every section above its own version.
 
+## 0.35.4 (January 2027)
+
+Where's this number from? for Talk (T12), and two pieces Plenty Connect waits on: Settings › Set-up, rerun (A14) and the join-progress hook for Getting your things (A23). Every Settings row is spoken without its empty parts.
+
+### Where's this number from? (T12)
+
+- **`plenty-numbers`**, a crate of its own: `look_up(number, home)` gives a phone number's kind (`Kind`: mobile, landline, landline or mobile, free call, premium rate, shared cost, internet phone, personal, pager, company, voicemail) and where it's from (its region, country and, for a landline at home, its place), with `line()` for a list ("Mobile · Australia", "Landline · London"), `said()` for the number's page ("A mobile number from Australia. Worked out on this phone, from the number alone."), `written()` and `international()` ("0491 570 156", "+61 491 570 156") and `e164()`.
+- **Every country libphonenumber has:** its numbering (calling codes, prefixes, each kind's pattern, how numbers are written) and its English places for landline ranges, from libphonenumber 9.0.46 (Apache-2.0; `data/SOURCE`, `data/LICENSE-libphonenumber`). Packed with zlib and unpacked on the phone (the numbering once, one calling code's places at a time): 37 KB and 1.1 MB, inside `NUMBERING_BUDGET` (64 KB) and `PLACES_BUDGET` (1.5 MB), which a test holds. `tools/numbers_data.py` makes the data again from a libphonenumber release; the same release gives the same files.
+- **Nothing goes out:** no lookup service, no carrier names (a ported number's carrier would be wrong), no crowd-sourced caller names. The README lists what it can't do, with why.
+- Unit tests on made-up numbers only (ACMA's and Ofcom's ranges for drama, the US's 555-01xx); every pattern is read and every calling code's places unpack in order.
+
+### Settings › Set-up, rerun (K24, Connect's A14)
+
+- **`SetupRerunScreen`** (`pieces/foundations.slint`; the redesign's page 41): "Walk through every option again. Changes nothing". The step's words over a bar for each step ("Step 4 of 8 · Away from home"), the eye note ("You're looking, not starting again." "Nothing changes unless you change it."), **What you have** and **New since you set up** (`SetupChoice`, each a button that opens the choice, the new ones marked New), and Back and Next at the foot.
+- **`plenty_ui::setup_steps`**: `Rerun` over the app's `Step`s and `Choice`s (each with the version it came in), what's new since the version it was set up with (`newer`), Next and Back (leaving at either end; Next says Done on the last step), the words and the Settings row's words (`row_words`). Walking it changes nothing.
+- **Checked by Screens:** the sample's Settings › Set-up, rerun walks made-up steps of Connect's set-up.
+
+### Getting your things: the join-progress hook (Connect's A23)
+
+- **Each app keeps how far its first pull after joining has got** (`plenty_sync::state::Getting`: so far, of how many once the server counts them, done), written by the round every 200 things and at its end; a new join starts it again. The family door's `state` answer carries it (`gettingSoFar`, `gettingOf`, `gettingDone`; an older app answers without them, and an older asker ignores them).
+- **`plenty_sync::join_progress`**: each app's place (`app_join`: not here yet, not joined, getting, stopped with its words, joined with what came down) and the one card over them all (`joining`: "3 of 4 apps joined", the things so far and in all, the bar's fraction). **`plenty_ui::joining`** has the words for `ProgressCard` ("1,204 of 1,330 things", "About 20 s left") and each app's line ("Joined · 212 contacts", "Installing… joins by itself").
+- **Checked by Screens:** the sample's Settings › Getting your things draws the card over made-up apps.
+
+### Spoken without empty parts
+
+- **Settings' Fixed row** read "Running, ." when it had no value (`title + ", " + value + ". " + line`); it now says only the parts it has. The address row no longer says "Server address: " without its value, a What's new change without a line no longer ends in ". ", and the storage meter's parts are spoken the same way.
+- **`tools/test_slint_labels.py`** (run by Check) reads every Settings row's and set-up choice's screen-reader words in the pieces, works each out with every part empty or not, and fails on a stray comma, full stop or colon.
+
+### For app makers moving to 0.35.4
+
+- **Nothing to change.** Talk adds `plenty-numbers` to show where an unknown number is from; Connect uses `SetupRerunScreen` with `plenty_ui::setup_steps` for Settings › Set-up, and asks each app's door for `state` to draw Getting your things with `ProgressCard` and `plenty_ui::joining`.
+
 ## 0.35.3 (December 2026)
 
 The first of bundle 6's Core pieces (the switching guide), link previews for Talk, face down, pocket mode and reading over a ringing call for Talk, a swipe row that swipes around a row that holds, the review of every exported component (ENG-04's last part), and Screens fairer to the apps and to itself.

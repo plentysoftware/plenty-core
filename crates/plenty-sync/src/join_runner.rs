@@ -71,6 +71,8 @@ pub fn join_and_sync(
     SyncState::update(&app.dir(), |s| {
         s.removed = false;
         s.first_pull_for = None;
+        // a new join's first pull counts from nothing (the join-progress hook, Plenty Core 0.35.4)
+        s.getting = None;
     });
     // the first pull fetches everything of yours, whatever an earlier join had fetched
     let names = crate::kinds::in_order(&app.collections());

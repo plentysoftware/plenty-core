@@ -4,7 +4,7 @@
 // (plenty.slint re-exports every public piece; apps import plenty.slint, not this file).
 import { ScrollView } from "std-widgets.slint";
 import { PlentyTheme } from "theme.slint";
-import { Card, Button, IconTile } from "basics.slint";
+import { Card, Button, IconTile, RowLine, PlentyScroll, Icon } from "basics.slint";
 import { TopBar } from "bars.slint";
 
 // One row of What's new: a version's heading (the full list only) or a change on its rounded-square icon tile
@@ -81,7 +81,7 @@ export component WhatsNewScreen inherits Rectangle {
                     for r in root.rows: Rectangle {
                         min-height: max(PlentyTheme.touch, row-lay.min-height);
                         accessible-role: AccessibleRole.text;
-                        accessible-label: r.heading ? r.title : r.title + ". " + r.line;
+                        accessible-label: r.heading || r.line == "" ? r.title : r.title + ". " + r.line;
                         row-lay := HorizontalLayout {
                             padding-left: 16px;
                             padding-right: 16px;
@@ -311,7 +311,7 @@ export component StorageMeter inherits Rectangle {
         for p in root.parts: Rectangle {
             min-height: leg-lay.min-height;
             accessible-role: AccessibleRole.text;
-            accessible-label: p.label + ", " + p.value;
+            accessible-label: p.value == "" ? p.label : p.label + ", " + p.value;
             leg-lay := HorizontalLayout {
             spacing: 10px;
             VerticalLayout {
@@ -338,6 +338,181 @@ export component StorageMeter inherits Rectangle {
                 horizontal-alignment: right;
                 accessible-role: none;
             }
+            }
+        }
+    }
+}
+
+// One of the set-up's choices as it is today (Set-up, rerun; K24): its name ("Away address"), today's value
+// ("Tailscale · working") and whether it came after this household was set up (marked New).
+export struct SetupChoice {
+    title: string,
+    value: string,
+    new: bool,
+}
+
+// A card of set-up choices: each a button that opens the choice (open(i)), its name over today's value, and a small
+// "New" mark on the right for a choice newer than the set-up. Spoken "Away address, Tailscale · working", with ", New".
+component SetupChoices inherits VerticalLayout {
+    in property <[SetupChoice]> choices;
+    in property <string> new-word;
+    callback open(int);
+    Card {
+        for c[i] in root.choices: VerticalLayout {
+            if i > 0: RowLine {}
+            Rectangle {
+                min-height: max(PlentyTheme.touch, choice-lay.min-height);
+                background: choice-ta.pressed ? PlentyTheme.card.mix(PlentyTheme.text, 0.88) : transparent;
+                accessible-role: AccessibleRole.button;
+                accessible-label: c.title + (c.value != "" ? ", " + c.value : "") + (c.new ? ", " + root.new-word : "");
+                accessible-action-default => { root.open(i); }
+                choice-lay := HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    padding-top: 12px;
+                    padding-bottom: 12px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 2px;
+                        horizontal-stretch: 1;
+                        Text { text: c.title; color: PlentyTheme.text; font-size: 1.071rem; font-weight: 700; wrap: word-wrap; accessible-role: none; }
+                        if c.value != "": Text { text: c.value; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: none; }
+                    }
+                    if c.new: VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 0;
+                        Rectangle {
+                            background: PlentyTheme.accent;
+                            border-radius: self.height / 2;
+                            width: new-lay.min-width;
+                            height: new-lay.min-height;
+                            accessible-role: none;
+                            new-lay := HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                padding-top: 3px;
+                                padding-bottom: 3px;
+                                Text { text: root.new-word; color: PlentyTheme.on-accent; font-size: 0.786rem; font-weight: 700; vertical-alignment: center; accessible-role: none; }
+                            }
+                        }
+                    }
+                }
+                choice-ta := TouchArea { clicked => { root.open(i); } }
+            }
+        }
+    }
+}
+
+// Settings › Set-up, rerun (K24; Plenty Connect's A14, the redesign's page 41: "Walk through every option again.
+// Changes nothing"): every set-up step again with today's values. Under a top bar with Back: the step's words
+// ("Step 4 of 8 · Away from home", spoken with `spoken`) over a bar for each step; the eye note ("You're looking, not
+// starting again." and "Nothing changes unless you change it."); What you have, then New since you set up (marked
+// New), each choice a button that opens it (open-have(i), open-new(i)); Back and Next at the foot (Next says Done on
+// the last step). The words and the steps are plenty_ui::setup_steps's; the piece only draws them and changes nothing.
+export component SetupRerunScreen inherits Rectangle {
+    in property <string> title: "Set-up";
+    in property <int> step: 1;
+    in property <int> steps: 1;
+    in property <string> step-words;
+    in property <string> spoken;
+    in property <string> note: "You're looking, not starting again.";
+    in property <string> note-line: "Nothing changes unless you change it.";
+    in property <string> have-title: "What you have";
+    in property <[SetupChoice]> have;
+    in property <string> new-title: "New since you set up";
+    in property <[SetupChoice]> new-since;
+    in property <string> new-word: "New";
+    in property <string> back-label: "Back";
+    in property <string> next-label: "Next";
+    callback open-have(int);
+    callback open-new(int);
+    callback back();
+    callback next();
+    callback go-back();
+    background: PlentyTheme.page;
+    VerticalLayout {
+        padding-bottom: PlentyTheme.inset-bottom;
+        TopBar {
+            title: root.title;
+            back: true;
+            go-back => { root.go-back(); }
+        }
+        PlentyScroll {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                padding: PlentyTheme.page-pad;
+                spacing: PlentyTheme.gap;
+                VerticalLayout {
+                    spacing: 8px;
+                    accessible-role: AccessibleRole.text;
+                    accessible-label: root.spoken != "" ? root.spoken : root.step-words;
+                    Text { text: root.step-words; color: PlentyTheme.text-accent; font-size: 0.929rem; font-weight: 600; wrap: word-wrap; accessible-role: none; }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        accessible-role: none;
+                        for n[i] in root.steps: Rectangle {
+                            height: 6px;
+                            horizontal-stretch: 1;
+                            border-radius: 3px;
+                            background: i < root.step ? PlentyTheme.accent : PlentyTheme.quiet.with-alpha(0.3);
+                            accessible-role: none;
+                        }
+                    }
+                }
+                Rectangle {
+                    background: PlentyTheme.card;
+                    border-radius: PlentyTheme.card-corner;
+                    min-height: note-lay.min-height;
+                    accessible-role: AccessibleRole.text;
+                    accessible-label: root.note + (root.note-line != "" ? " " + root.note-line : "");
+                    note-lay := HorizontalLayout {
+                        padding: 16px;
+                        spacing: 12px;
+                        VerticalLayout {
+                            alignment: start;
+                            Icon { source: @image-url("../icons/eye.svg"); colour: PlentyTheme.text-accent; }
+                        }
+                        VerticalLayout {
+                            spacing: 2px;
+                            horizontal-stretch: 1;
+                            Text { text: root.note; color: PlentyTheme.text; font-size: 1.0rem; font-weight: 600; wrap: word-wrap; accessible-role: none; }
+                            if root.note-line != "": Text { text: root.note-line; color: PlentyTheme.quiet; font-size: 0.929rem; wrap: word-wrap; accessible-role: none; }
+                        }
+                    }
+                }
+                if root.have.length > 0: Text { text: root.have-title; color: PlentyTheme.text-accent; font-size: 0.929rem; font-weight: 600; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                if root.have.length > 0: SetupChoices {
+                    choices: root.have;
+                    new-word: root.new-word;
+                    open(i) => { root.open-have(i); }
+                }
+                if root.new-since.length > 0: Text { text: root.new-title; color: PlentyTheme.text-accent; font-size: 0.929rem; font-weight: 600; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                if root.new-since.length > 0: SetupChoices {
+                    choices: root.new-since;
+                    new-word: root.new-word;
+                    open(i) => { root.open-new(i); }
+                }
+            }
+        }
+        HorizontalLayout {
+            padding-left: PlentyTheme.page-pad;
+            padding-right: PlentyTheme.page-pad;
+            padding-bottom: PlentyTheme.page-pad;
+            padding-top: PlentyTheme.gap-small;
+            spacing: PlentyTheme.gap-small;
+            Button {
+                label: root.back-label;
+                tonal: true;
+                horizontal-stretch: 1;
+                clicked => { root.back(); }
+            }
+            Button {
+                label: root.next-label;
+                main: true;
+                horizontal-stretch: 1;
+                clicked => { root.next(); }
             }
         }
     }

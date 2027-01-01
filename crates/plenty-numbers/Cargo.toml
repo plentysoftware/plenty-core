@@ -1,0 +1,17 @@
+[package]
+name = "plenty-numbers"
+description = "Where's this number from? (T12): a phone number's kind (mobile, landline, free call) and where it's from, worked out on the phone from libphonenumber's numbering and English places for every country that data has. Nothing goes out."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+# the numbering's patterns (already in the workspace through rxing and dateparser)
+regex = "1"
+# the packed data, unpacked in Rust (already in the workspace through zip)
+flate2 = "1"
+
+[lints]
+workspace = true

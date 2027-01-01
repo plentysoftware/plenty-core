@@ -32,6 +32,9 @@ jobs:
       - run: python3 tools/test_restore_check.py
       # the layout dump's rules (tools/layout_rules.py, Plenty Core 0.34.7): words cut short or running over, on made-up looks
       - run: python3 tools/test_layout_rules.py
+      # every Settings row and set-up choice spoken without its empty parts (Plenty Core 0.35.4: the Fixed row read
+      # "Running, ." with no value), read from the pieces' own words
+      - run: python3 tools/test_slint_labels.py
       # Gradle tried again only on a failed download, never on a real fault (tools/gradle-retry.sh)
       - run: bash tools/test_gradle_retry.sh
       # the ci-results report's tidy (tools/ci-result.sh --tidy --dry-run), on a made-up ci-results tree

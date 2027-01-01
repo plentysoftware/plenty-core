@@ -246,6 +246,16 @@ pub fn state_bundle(s: &crate::state::SyncState) -> Bundle {
     if let Some(p) = &s.restore_problem {
         b.insert("restoreProblem".into(), Value::Text(p.clone()));
     }
+    // the join-progress hook (Plenty Core 0.35.4): how far the first pull after joining has got; -1 for a total the
+    // server doesn't count. An older asker doesn't read these, and an older app doesn't answer them.
+    if let Some(g) = s.getting {
+        b.insert("gettingSoFar".into(), n(g.so_far));
+        b.insert(
+            "gettingOf".into(),
+            Value::Long(g.of.map_or(-1, |m| i64::try_from(m).unwrap_or(i64::MAX))),
+        );
+        b.insert("gettingDone".into(), Value::Bool(g.done));
+    }
     b
 }
 
@@ -274,6 +284,13 @@ pub fn state_from(b: Option<&Bundle>) -> Option<crate::state::SyncState> {
         restore_problem: text(b, "restoreProblem"),
         every: long(b, "every"),
         removed: flag(b, "removed"),
+        getting: b
+            .contains_key("gettingSoFar")
+            .then(|| crate::state::Getting {
+                so_far: count("gettingSoFar"),
+                of: usize::try_from(long(b, "gettingOf")).ok(),
+                done: flag(b, "gettingDone"),
+            }),
         ..crate::state::SyncState::default()
     })
 }
@@ -1190,6 +1207,31 @@ mod tests {
         // an older app's answer to `state` is nothing; a `status` answer isn't a state
         assert!(state_from(None).is_none());
         assert!(state_from(Some(&Status::default().to_bundle())).is_none());
+    }
+
+    #[test]
+    fn the_join_progress_goes_through_the_door() {
+        // Plenty Core 0.35.4: how far the first pull has got, with a total the server counts or doesn't
+        for of in [Some(1330), None] {
+            let s = crate::state::SyncState {
+                syncing: true,
+                last_ok: 1,
+                getting: Some(crate::state::Getting {
+                    so_far: 1204,
+                    of,
+                    done: false,
+                }),
+                ..crate::state::SyncState::default()
+            };
+            let back = state_from(Some(&state_bundle(&s))).unwrap();
+            assert_eq!(back.getting, s.getting);
+        }
+        // an app from before 0.35.4 says nothing of it
+        let old = crate::state::SyncState {
+            last_ok: 1,
+            ..crate::state::SyncState::default()
+        };
+        assert_eq!(state_from(Some(&state_bundle(&old))).unwrap().getting, None);
     }
 
     fn fixture_value(v: &serde_json::Value) -> Value {

@@ -230,7 +230,8 @@ export component SettingsList inherits VerticalLayout {
                     padding-top: 10px;
                     padding-bottom: 10px;
                     accessible-role: AccessibleRole.text;
-                    accessible-label: r.title + ": " + r.value;
+                    // spoken without an empty part's mark: "Server address" alone, never "Server address: " (Plenty Core 0.35.4)
+                    accessible-label: r.value == "" ? r.title : (r.title == "" ? r.value : r.title + ": " + r.value);
                     Text { text: r.title; color: PlentyTheme.text; font-size: 1.214rem; font-weight: PlentyTheme.weight; wrap: word-wrap; accessible-role: none; }
                     Text { text: r.value; color: PlentyTheme.text-accent; font-size: 1.071rem; wrap: word-wrap; accessible-role: none; }
                 }
@@ -242,7 +243,9 @@ export component SettingsList inherits VerticalLayout {
                     // as tall as its words need (large text on the small phone: a wrapped line overlapped the next row)
                     min-height: max(56px, 3.4rem, info-lay.min-height);
                     accessible-role: AccessibleRole.text;
-                    accessible-label: r.title + ", " + r.value + (r.line == "" ? "" : ". " + r.line);
+                    // spoken without its empty parts (Plenty Core 0.35.4): a row with no value read "Running, ." before;
+                    // tools/test_slint_labels.py reads every row's words with each part empty
+                    accessible-label: r.title + (r.value == "" ? "" : (r.title == "" ? "" : ", ") + r.value) + (r.line == "" ? "" : (r.title == "" && r.value == "" ? "" : ". ") + r.line);
                     accessible-description: r.info;
                     info-lay := HorizontalLayout {
                         padding-left: 16px;

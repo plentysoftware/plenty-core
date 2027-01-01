@@ -20,6 +20,7 @@ mod core0351;
 mod core0352;
 mod core0352_send;
 mod core0353;
+mod core0354;
 mod moving;
 mod notes_pieces;
 mod pairing;
@@ -166,6 +167,7 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
     core0352::wire(w);
     core0352_send::wire(w);
     core0353::wire(w);
+    core0354::wire(w);
     let weak = w.as_weak();
     w.on_mp_open(move |from| {
         if let Some(w) = weak.upgrade() {
@@ -556,6 +558,14 @@ pub fn run(w: &SampleWindow, client: Option<std::sync::Arc<connect::Phone>>) {
                     id: core0353::GUIDE_ROW,
                     ..
                 }) => core0353::open_guide(&w),
+                Some(Row::Action {
+                    id: core0354::RERUN_ROW,
+                    ..
+                }) => core0354::open_rerun(&w),
+                Some(Row::Action {
+                    id: core0354::GETTING_ROW,
+                    ..
+                }) => core0354::open_getting(&w),
                 // Core 0.35.2's Widgets, tiles and shortcuts: the widget's settings, and asking for the tile
                 Some(Row::Action { id, .. }) if core0352::answers(id) => {
                     let st = st.clone();

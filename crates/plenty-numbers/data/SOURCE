@@ -1,0 +1,4 @@
+libphonenumber 9.0.46 (github.com/google/libphonenumber, Apache-2.0):
+resources/PhoneNumberMetadata.xml and resources/geocoding/en, made by tools/numbers_data.py.
+4048952caff7bbe766fbde70b246dbf86f38cc1b91cda685af4d8a74cae5ac4c  numbering.z
+2197a4cf5e3729585b6be5b076627bd674f5d60ec8cc2bbd9201b37fd714b033  places.z

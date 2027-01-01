@@ -44,6 +44,19 @@ impl Counts {
     }
 }
 
+/// How far this install's first pull after joining has got (Plenty Core 0.35.4, the join-progress hook): kept by
+/// the round while it runs, and answered through the family door, so the Plenty Connect app shows "3 of 4 apps
+/// joined" and "1,204 of 1,330 things" over every app on the phone (`join_progress`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Getting {
+    /// Things brought down so far.
+    pub so_far: usize,
+    /// How many there are in all, once the server counts them (None from an older server).
+    pub of: Option<usize>,
+    /// The first pull has finished: `so_far` is what came down.
+    pub done: bool,
+}
+
 /// The kept state.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SyncState {
@@ -76,6 +89,9 @@ pub struct SyncState {
     /// What came down but can't go into the phone yet, in the app's words (Plenty Core 0.34.6;
     /// `round::SyncApp::waiting`).
     pub waiting: Option<String>,
+    /// How far the first pull after joining has got (Plenty Core 0.35.4); None before joining, and for an install
+    /// that joined before 0.35.4.
+    pub getting: Option<Getting>,
 }
 
 fn path(dir: &Path) -> PathBuf {
@@ -176,6 +192,14 @@ impl SyncState {
             first_pull_for: text(v, "firstPullFor"),
             removed: v.get("removed").and_then(Value::as_bool) == Some(true),
             waiting: text(v, "waiting"),
+            getting: v.get("getting").filter(|g| g.is_object()).map(|g| Getting {
+                so_far: count(g, "soFar"),
+                of: g
+                    .get("of")
+                    .and_then(Value::as_u64)
+                    .and_then(|n| usize::try_from(n).ok()),
+                done: g.get("done").and_then(Value::as_bool) == Some(true),
+            }),
         }
     }
 
@@ -198,6 +222,7 @@ impl SyncState {
             "firstPullFor": self.first_pull_for,
             "removed": self.removed,
             "waiting": self.waiting,
+            "getting": self.getting.map(|g| json!({ "soFar": g.so_far, "of": g.of, "done": g.done })),
         })
     }
 
@@ -294,6 +319,11 @@ mod tests {
             first_pull_for: Some("dev_12345678".into()),
             removed: true,
             waiting: Some("3 texts are waiting.".into()),
+            getting: Some(Getting {
+                so_far: 1204,
+                of: Some(1330),
+                done: false,
+            }),
         };
         s.write(d.path()).unwrap();
         assert_eq!(SyncState::read(d.path()), s);
@@ -329,5 +359,24 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         std::fs::write(d.path().join(FILE), b"{half").unwrap();
         assert_eq!(SyncState::read(d.path()), SyncState::default());
+    }
+
+    #[test]
+    fn a_file_from_before_the_join_progress_has_none() {
+        // Plenty Core 0.35.3's file: no "getting"; and one whose total isn't known yet
+        let old = SyncState::from_json(&json!({ "lastOk": 5, "firstPullFor": "dev_1" }));
+        assert_eq!(old.getting, None);
+        let s = SyncState::from_json(
+            &json!({ "getting": { "soFar": 400, "of": null, "done": false } }),
+        );
+        assert_eq!(
+            s.getting,
+            Some(Getting {
+                so_far: 400,
+                of: None,
+                done: false
+            })
+        );
+        assert_eq!(SyncState::from_json(&s.to_json()), s);
     }
 }

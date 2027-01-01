@@ -33,6 +33,8 @@ pub mod family_store;
 pub mod files;
 pub mod http;
 pub mod identity;
+/// Getting your things: every app's first pull after joining as one card (Plenty Core 0.35.4, the join-progress hook).
+pub mod join_progress;
 pub mod join_runner;
 /// Kept on this phone after a delete from Plenty Connect only (`gone: "kept"`, Plenty Core 0.34.7).
 pub mod kept_here;

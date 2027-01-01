@@ -541,6 +541,24 @@ impl State {
                             danger: false,
                             icon: None,
                         },
+                        // Plenty Core 0.35.4: Settings › Set-up, rerun (K24) and Getting your things (the join-progress
+                        // hook's card)
+                        Row::Action {
+                            title: "Set-up, rerun".into(),
+                            info: None,
+                            id: crate::core0354::RERUN_ROW,
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
+                        Row::Action {
+                            title: "Getting your things".into(),
+                            info: None,
+                            id: crate::core0354::GETTING_ROW,
+                            value: None,
+                            danger: false,
+                            icon: None,
+                        },
                         Row::Action {
                             title: "Music pieces".into(),
                             info: None,

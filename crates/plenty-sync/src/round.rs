@@ -238,6 +238,12 @@ pub fn run_claimed(
                 s.waiting.clone_from(&out.waiting);
                 if out.first_pull_done {
                     s.first_pull_for.clone_from(&device);
+                    // the first pull after joining is done: what came down is kept, for "Joined · 212 contacts"
+                    if let Some(g) = s.getting.as_mut().filter(|g| !g.done) {
+                        g.so_far = g.so_far.max(out.counts().brought_down());
+                        g.of = Some(g.so_far);
+                        g.done = true;
+                    }
                 }
             }
             Err(e) => {
@@ -336,6 +342,16 @@ fn round(app: &dyn SyncApp, why: Why) -> Result<Outcome, SyncError> {
 
     let device = client.device_id();
     let first_done = SyncState::read(&app.dir()).first_pull_done(device.as_deref());
+    // the join-progress hook (Plenty Core 0.35.4): a first pull says it's getting things from its start, so the
+    // Plenty Connect app's "Getting your things" counts this app in at once
+    let dir = app.dir();
+    if !first_done {
+        SyncState::update(&dir, |s| {
+            if s.getting.is_none_or(|g| g.done) {
+                s.getting = Some(crate::state::Getting::default());
+            }
+        });
+    }
     // Things go before the pull; Single after this install's first pull; Merged only after each pull, merged
     let sends_before_pull = |c: &str| match kind_of(c) {
         Kind::Things => true,
@@ -374,7 +390,18 @@ fn round(app: &dyn SyncApp, why: Why) -> Result<Outcome, SyncError> {
             let (seen, of) = engine.so_far();
             let n = direct.get() + seen;
             let of = of.map(|m| m + direct.get()).or(direct_of.get());
-            app.progress_of(n, of.map(|m| m.max(n)));
+            let of = of.map(|m| m.max(n));
+            app.progress_of(n, of);
+            // and keeps how far it's got, for the family door's `state` (the join-progress hook)
+            if !first_done {
+                SyncState::update(&dir, |s| {
+                    s.getting = Some(crate::state::Getting {
+                        so_far: n,
+                        of,
+                        done: false,
+                    });
+                });
+            }
         }
         if removed_here
             .get(&r.c)
@@ -966,6 +993,32 @@ mod tests {
         assert_eq!(a.source.all("notes").len(), 450, "{o:?}");
         let heard = a.heard.lock().unwrap().clone();
         assert_eq!(heard, [(200, Some(450)), (400, Some(450))]);
+    }
+
+    #[test]
+    fn the_first_pull_keeps_how_far_it_has_got_for_the_door() {
+        // the join-progress hook (Plenty Core 0.35.4): the kept state says how far the first pull has got, and once
+        // it's done, what came down; a later round leaves it as it is
+        let server = FakeServer::new("Declan");
+        for i in 0..450 {
+            server.put("notes", &format!("other.{i}"), json!({ "n": i }));
+        }
+        let a = joined(&server, "pixel", notes());
+        assert_eq!(
+            SyncState::read(&a.dir()).getting,
+            None,
+            "not before the first round"
+        );
+        run(&a, Why::Joined).unwrap();
+        let done = crate::state::Getting {
+            so_far: 450,
+            of: Some(450),
+            done: true,
+        };
+        assert_eq!(SyncState::read(&a.dir()).getting, Some(done));
+        server.put("notes", "other.new", json!({ "n": 451 }));
+        run(&a, Why::SyncNow).unwrap();
+        assert_eq!(SyncState::read(&a.dir()).getting, Some(done));
     }
 
     #[test]
