@@ -194,7 +194,7 @@ jobs:
           mapfile -t apks < <(find "${{ inputs.android-dir }}/app/build/outputs/apk" -name '*.apk' -path '*debug*' | sort)
           [ "${#apks[@]}" -gt 0 ] || { echo "::error::No debug APK under ${{ inputs.android-dir }}/app/build/outputs/apk"; exit 1; }
           python3 "${{ inputs.core }}/tools/apk_check.py" "${{ inputs.android-dir }}/permissions.txt" "${apks[@]}"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.artifact }}
           path: ${{ inputs.android-dir }}/app/build/outputs/apk/debug/*.apk
