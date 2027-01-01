@@ -1053,6 +1053,51 @@ def slow_back(out):
           f"({'left the app' if state['gone'] else 'in the app'}, {lost_said[:1]})")
 
 
+def pull_inside_list(out):
+    """The page's end pulls when the side margin is outside the list (Plenty Core 0.35.3, Screens 53103994719, small
+    phone at large text, 4/13: 12 pulls in the margin moved nothing, and Weather pieces' last three rows, passed under
+    the card on the way down, were seen, never walked): a drag that begins left of the rows moves nothing here, and
+    the row passed on the way down is still brought out and walked."""
+    base = look("sideways-weather-top.xml")
+    hidden = "Through Do Not Disturb"
+
+    def with_row(root, top):
+        app = [n for n in root.iter("node") if n.get("class") == "android.view.View"
+               and n.get("bounds") == "[0,0][1920,1080]"][-1]
+        ET.SubElement(app, "node", {"text": hidden, "class": "android.widget.Button", "package": PKG,
+                                    "content-desc": "", "clickable": "true", "enabled": "true", "scrollable": "false",
+                                    "checkable": "false", "checked": "false",
+                                    "bounds": f"[31,{top}][1888,{top + 126}]"})
+        return root
+    # 9 looks one pull apart; the walk down takes the even ones, so the row, under Android's gesture bar in look 6 and
+    # gone in look 8, is in sight only in look 7: one pull from the page's end
+    looks = []
+    for k in range(9):
+        root = page_of(base, "Pulled page", [f"Row {k}"] if k % 2 == 0 else [])
+        if k == 6:
+            with_row(root, 1000)
+        if k == 7:
+            with_row(root, 520)
+        looks.append(root)
+    s = load_screens(out)
+    phone = Phone({"pulled": looks}, {}, "pulled")
+
+    def sh(*args, timeout=60):
+        cmd = " ".join(str(a) for a in args)
+        if "input swipe" in cmd and int(cmd.split("input swipe", 1)[1].split()[0]) < 24:
+            # left of the list's rows (they begin at 31): nothing takes the drag
+            return ""
+        return phone.sh(*args, timeout=timeout)
+    s.sh = sh
+    s.explore("sideways", ["Settings", "Pulled page"], 2, set(), ("Settings", "Pulled page"), ("Settings",),
+              (("Settings", "Pulled page"),))
+    walked = {w.rsplit(" › ", 1)[-1] for w in s.walked if w.startswith("sideways: Settings › Pulled page › ")}
+    check(hidden in walked, f"pull inside the list: {hidden} brought out and walked")
+    left = s.unwalked("sideways")
+    check(not left, f"pull inside the list: nothing seen and never walked ({left[:3]})")
+    check(any("pulled again inside the list" in r for r in s.report), "pull inside the list: the report says so")
+
+
 def other_app_not_responding(out):
     """Android's "isn't responding" about another app (its permission controller, Plenty Core 0.35.3: over the join
     check's camera question, small-phone+large-text 6/13, Screens 52951039782): Wait is pressed and logged each time
@@ -1127,6 +1172,7 @@ def main():
         first_open_behind_other_app(out)
         row_under_card(load_screens(out))
         slow_back(out)
+        pull_inside_list(out)
         other_app_not_responding(out)
     if failures:
         print(f"{len(failures)} failed")

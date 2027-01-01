@@ -1809,10 +1809,23 @@ def pull_down_a_little():
     # in the page's side margin, left of every button and row, never on a control that takes the drag for itself:
     # from the middle, sideways Weather's pull began on the radar's timeline, which took it as a seek, and Play stayed
     # under the header (Screens 52065478333, sideways 5/8)
-    lefts = [b[0] for _, n in tappables(dump()) for b in [bounds(n)] if b and b[0] > 0]
+    root = dump()
+    was = layout(root)
+    lefts = [b[0] for _, n in tappables(root) for b in [bounds(n)] if b and b[0] > 0]
     x = max(4, min(lefts) // 2) if lefts else w // 2
     shell(f"input swipe {x} {int(h * 0.72)} {x} {int(h * 0.92)} 600")
     time.sleep(0.8)
+    if layout(dump()) == was:
+        # the margin can be outside the list (small phone at large text: the Back button's half-way mark, 4 px in,
+        # left of the list; 12 pulls there moved nothing, and Weather pieces' last three rows stayed under the card,
+        # seen, never walked, Plenty Core 0.35.3, Screens 53103994719, 4/13): once more from just inside the list's
+        # rows, at their left edge, away from any control in their middle
+        rows = [b for _, n in tappables(root) for b in [bounds(n)] if b and (b[2] - b[0]) >= 0.7 * w]
+        if rows:
+            x2 = min(b[0] for b in rows) + 10
+            note(f"(a pull in the margin at x {x} moved nothing: pulled again inside the list at x {x2})")
+            shell(f"input swipe {x2} {int(h * 0.72)} {x2} {int(h * 0.92)} 600")
+            time.sleep(0.8)
 
 
 def layout(root):
