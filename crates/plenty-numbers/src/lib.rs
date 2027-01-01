@@ -42,6 +42,16 @@ const NUMBERING: &[u8] = include_bytes!("../data/numbering.z");
 /// line), then one zlib stream per calling code of sorted "prefix|place" lines (the prefix after the code).
 const PLACES: &[u8] = include_bytes!("../data/places.z");
 
+/// The credit Settings › About shows in every app that uses this crate (libphonenumber's data is Apache-2.0:
+/// `data/LICENSE-libphonenumber` and `data/NOTICE`). Added by itself the first time the data is read, and by
+/// [`register_credit`], which an app calls as it starts so About shows it before any number is looked up.
+pub const CREDIT: &str = "libphonenumber data (Google), Apache License 2.0";
+
+/// Adds [`CREDIT`] to Settings › About's credits (`plenty_model::credits`); calling it again changes nothing.
+pub fn register_credit() {
+    plenty_model::credits::add(CREDIT);
+}
+
 /// The most the packed numbering may take (it's about 38 KB).
 pub const NUMBERING_BUDGET: usize = 64 * 1024;
 /// The most the packed places may take (about 1.1 MB for every country libphonenumber has places for).
@@ -454,7 +464,10 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 fn regions() -> &'static [Region] {
     static R: OnceLock<Vec<Region>> = OnceLock::new();
-    R.get_or_init(|| inflate(NUMBERING).map(|t| parse(&t)).unwrap_or_default())
+    R.get_or_init(|| {
+        register_credit();
+        inflate(NUMBERING).map(|t| parse(&t)).unwrap_or_default()
+    })
 }
 
 fn parse(text: &str) -> Vec<Region> {
@@ -498,9 +511,12 @@ fn parse(text: &str) -> Vec<Region> {
     all
 }
 
+/// Each pattern as it's been made, by its words and whether it must match all of the digits.
+type Made = HashMap<(String, bool), Option<Regex>>;
+
 /// The pattern made once (whole: it must match all of the digits; else only their start).
 fn compiled(pattern: &str, whole: bool) -> Option<Regex> {
-    static MADE: OnceLock<Mutex<HashMap<(String, bool), Option<Regex>>>> = OnceLock::new();
+    static MADE: OnceLock<Mutex<Made>> = OnceLock::new();
     let mut made = lock(MADE.get_or_init(Mutex::default));
     made.entry((pattern.to_string(), whole))
         .or_insert_with(|| {
@@ -525,6 +541,7 @@ fn starts(pattern: &str, digits: &str) -> Option<usize> {
 
 /// The places of one calling code, unpacked ("prefix|place" lines, sorted); the last one looked at is kept.
 fn places_of(code: &str) -> Option<String> {
+    register_credit();
     let nl = PLACES.iter().position(|b| *b == b'\n')?;
     let head = std::str::from_utf8(PLACES.get(..nl)?).ok()?;
     let body = PLACES.get(nl + 1..)?;
@@ -698,6 +715,13 @@ mod tests {
     fn an_extension_isnt_part_of_the_number() {
         let n = look_up("(07) 5550 1234 x 22", "AU").unwrap();
         assert_eq!(n.national, "755501234");
+    }
+
+    #[test]
+    fn about_credits_the_data() {
+        let _ = look_up("0491 570 156", "AU");
+        assert!(plenty_model::credits::all().contains(&CREDIT));
+        assert_eq!(CREDIT, "libphonenumber data (Google), Apache License 2.0");
     }
 
     #[test]

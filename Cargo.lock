@@ -3136,6 +3136,7 @@ name = "plenty-numbers"
 version = "0.35.4"
 dependencies = [
  "flate2",
+ "plenty-model",
  "regex",
 ]
 

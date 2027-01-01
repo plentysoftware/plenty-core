@@ -35,6 +35,9 @@ jobs:
       # every Settings row and set-up choice spoken without its empty parts (Plenty Core 0.35.4: the Fixed row read
       # "Running, ." with no value), read from the pieces' own words
       - run: python3 tools/test_slint_labels.py
+      # the clean emulator snapshot step in app-screens.yml keeps its own limit, its second try and its plain failure
+      # (Plenty Core 0.35.4: Talk's Screens hung there for 90 minutes), tried on a made-up emulator
+      - run: python3 tools/test_snapshot_step.py
       # Gradle tried again only on a failed download, never on a real fault (tools/gradle-retry.sh)
       - run: bash tools/test_gradle_retry.sh
       # the ci-results report's tidy (tools/ci-result.sh --tidy --dry-run), on a made-up ci-results tree

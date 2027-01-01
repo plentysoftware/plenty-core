@@ -1331,6 +1331,15 @@ pub fn about(app: &App, licence: &str, credits: &[&str]) -> Page {
     credit_rows.extend(credits.iter().map(|c| Row::Note {
         text: (*c).to_string(),
     }));
+    // then what the Core crates the app uses bring with them (Plenty Core 0.35.4: plenty-numbers' libphonenumber
+    // data), each once
+    for c in plenty_model::credits::all() {
+        if !credits.contains(&c) {
+            credit_rows.push(Row::Note {
+                text: c.to_string(),
+            });
+        }
+    }
     Page {
         id: ids::ABOUT.into(),
         title: w("plenty_about"),

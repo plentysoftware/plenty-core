@@ -1,0 +1,20 @@
+plenty-numbers' data (numbering.z and places.z) is made from libphonenumber
+(https://github.com/google/libphonenumber), release 9.0.46:
+resources/PhoneNumberMetadata.xml and resources/geocoding/en/*.txt.
+
+Copyright (C) 2009 The Libphonenumber Authors, and the copyright lines in each
+of those files. Licensed under the Apache License, Version 2.0 (the "License");
+you may not use these files except in compliance with the License. A copy is in
+LICENSE-libphonenumber beside this file, and at
+http://www.apache.org/licenses/LICENSE-2.0
+
+Changed by Plenty Software: the files were reduced to what looking up a number
+needs (each region's calling code, prefixes, the patterns of each kind of
+number and how numbers are written; each landline range's English place) and
+packed with zlib, by tools/numbers_data.py in Plenty Core. Nothing was added to
+the data. Country names come from Plenty Core's own region table.
+
+Unless required by applicable law or agreed to in writing, the data is
+distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+either express or implied. See the License for the specific language governing
+permissions and limitations under the License.

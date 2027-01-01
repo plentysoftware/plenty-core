@@ -300,8 +300,57 @@ jobs:
             ~/.android/avd/*
             ~/.android/adb*
           key: avd-${{ inputs.api-level }}-google_apis-x86_64-v1
-      - name: The clean emulator snapshot (only when it isn't cached yet)
+      # the emulator runner closes its emulator with "adb emu kill", which also saves the snapshot; Talk's Screens
+      # 53168088409 (1 Jan 2027) hung there after "OK: killing emulator, bye bye" for the walk's whole 90 minutes. So
+      # the script closes the emulator itself, with limits: 90 s for "adb emu kill", then 60 s for the emulator to
+      # go. If it hangs, the emulator is stopped, its half-made snapshot thrown away, and it's booted cold and closed
+      # once more; hung twice, the step fails plainly, by name, and nothing is cached. The step takes 58 to 80 s (23
+      # runs of Talk's and Core's Screens, Dec 2026 to Jan 2027), and about 9 minutes when both tries hang, so 12 minutes
+      # is its outer limit
+      # (tools/test_snapshot_step.py checks the limits are there and tries the script on a made-up emulator)
+      - name: The clean emulator snapshot's script
         if: steps.avd.outputs.cache-hit != 'true'
+        run: |
+          cat > "$RUNNER_TEMP/snapshot.sh" <<'EOF'
+          #!/usr/bin/env bash
+          # closes the clean emulator the runner booted, which saves its snapshot; once more from a cold boot if that hangs
+          set -u
+          port="${EMULATOR_PORT:-5554}"
+          serial="emulator-$port"
+          snapshots="${ANDROID_AVD_HOME:-$HOME/.android/avd}/test.avd/snapshots"
+          kill_s="${PLENTY_SNAPSHOT_KILL_S:-90}"
+          gone_s="${PLENTY_SNAPSHOT_GONE_S:-60}"
+          boot_s="${PLENTY_SNAPSHOT_BOOT_S:-180}"
+          running() { pgrep -f -- "-avd test( |$)" > /dev/null; }
+          stop() { pkill -9 -f -- "-avd test( |$)"; sleep 2; rm -rf "$snapshots"; }
+          close() {
+            timeout "$kill_s" adb -s "$serial" emu kill || echo "adb emu kill didn't finish within $kill_s s"
+            for _ in $(seq "$gone_s"); do running || return 0; sleep 1; done
+            return 1
+          }
+          echo "The clean emulator is up: closing it saves its snapshot."
+          if close; then echo "The clean emulator snapshot is made."; exit 0; fi
+          echo "The emulator didn't close: it's stopped, and the snapshot is made once more from a cold boot."
+          stop
+          # shellcheck disable=SC2086
+          "$ANDROID_HOME/emulator/emulator" -port "$port" -avd test $EMULATOR_OPTIONS > "$RUNNER_TEMP/snapshot-emulator.log" 2>&1 &
+          booted() { [ "$(adb -s "$serial" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; }
+          for _ in $(seq $(( boot_s / 2 ))); do booted && break; sleep 2; done
+          if ! booted; then
+            echo "::error::The clean emulator snapshot step hung: the emulator didn't close, and booted again it didn't finish booting within $boot_s s."
+            stop
+            exit 1
+          fi
+          adb -s "$serial" shell input keyevent 82
+          if close; then echo "The clean emulator snapshot is made (the second time)."; exit 0; fi
+          stop
+          echo "::error::The clean emulator snapshot step hung: the emulator didn't close (adb emu kill) within $kill_s s and go within $gone_s s more, twice. Nothing is cached and no walk started."
+          exit 1
+          EOF
+      - name: The clean emulator snapshot (only when it isn't cached yet)
+        id: snapshot
+        if: steps.avd.outputs.cache-hit != 'true'
+        timeout-minutes: 12
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: ${{ inputs.api-level }}
@@ -310,7 +359,12 @@ jobs:
           force-avd-creation: false
           disable-animations: false
           emulator-options: ${{ env.EMULATOR_OPTIONS }}
-          script: echo "The clean emulator snapshot is made."
+          script: bash "$RUNNER_TEMP/snapshot.sh"
+      - name: The clean emulator snapshot wasn't made
+        if: failure() && steps.snapshot.outcome == 'failure'
+        run: |
+          echo "::error::The clean emulator snapshot step hung or failed (its limit is 12 minutes; it takes about 1). Nothing is cached, so the next run makes it again."
+          exit 1
       - name: The walk's script
         env:
           BEFORE: ${{ inputs.before }}

@@ -209,6 +209,9 @@ TAPPABLE = ("android.widget.Button", "android.widget.CheckBox", "android.widget.
 looks = [0]
 # the look taken when the screen settled (D.9), handed to the next dump() if nothing was done on the phone since
 kept_look = [None]
+# the last look taken at the screen, for where a swipe begins (swipe: a header over the screen's middle), without a
+# look of its own before every swipe
+last_look = [None]
 # the first look after the last tap, taken before the screen settled, and whether a toast was up then: a message
 # that came and went while it settled (Copy's 4-second "Copied") still answered the tap
 first_look = [None]
@@ -341,6 +344,7 @@ def fresh_dump():
     if out.lstrip().startswith("<?xml") and end > 0:
         try:
             root = ET.fromstring(out[:end + len("</hierarchy>")])
+            last_look[0] = root
             return root
         except ET.ParseError:
             pass
@@ -350,7 +354,8 @@ def fresh_dump():
         xml = shell("cat /sdcard/plenty-screens.xml")
         shell("rm -f /sdcard/plenty-screens.xml")
         try:
-            return ET.fromstring(xml)
+            last_look[0] = ET.fromstring(xml)
+            return last_look[0]
         except ET.ParseError:
             time.sleep(1)
     return ET.fromstring("<hierarchy/>")
@@ -470,8 +475,8 @@ def on_screen(root, n):
     return True
 
 
-def under_header(root, n):
-    """Whether `n`'s middle is under the page's own header, which its list scrolls under (sideways Weather: the rows
+def under_header(root, n, at_y=None):
+    """Whether `n`'s middle (or the point of it at height `at_y`) is under the page's own header, which its list scrolls under (sideways Weather: the rows
     slide up under the place, the temperature and the place dots; Slint marks no list as scrollable, so the list's box
     isn't known). Drawn before the list, the header comes first, and a tap on a row's middle under it lands on the
     header: on the dot for the place already showing, "did nothing twice" (Screens 51360360429). Over the row: a button
@@ -481,7 +486,7 @@ def under_header(root, n):
     whole = extent(root)
     if not b or not whole:
         return False
-    x, y = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+    x, y = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2 if at_y is None else at_y
     parent = {c: p for p in root.iter("node") for c in p}
     mine = set(n.iter("node"))
     up = parent.get(n)
@@ -1707,10 +1712,10 @@ def first_open(mode):
             shot(f"{mode}: first open {i + 1}")
             pictured = True
             for _ in range(6):
-                before = signature(dump())
+                before = dump()
                 scroll()
                 go = choice(i)
-                if go is not None or signature(dump()) == before:
+                if go is not None or not list_moved(before, dump()):
                     break
         if go is None:
             return
@@ -1729,9 +1734,9 @@ def first_open(mode):
             # tap it there (the sample's large-text first open never got past its second page)
             # (the words alone may not change on the last swipes, so three are always made)
             for k in range(8):
-                still = signature(dump())
+                still = dump()
                 scroll()
-                if k >= 2 and signature(dump()) == still:
+                if k >= 2 and not list_moved(still, dump()):
                     break
             go = choice(i)
             if go is not None:
@@ -1773,7 +1778,46 @@ def swipe(up):
     # down from the middle: a swipe from 30% down began on the top bar's search box on the sideways screen (1080
     # high), so the list never moved and every "from the top again" sweep stayed where it was (faster checks 6.3)
     a, b = (int(h * 0.7), int(h * 0.3)) if up else (int(h * 0.5), int(h * 0.9))
+    # a page's own header over the screen's middle, above the list's rows in sight: the swipe begins on those rows,
+    # the same length. From y 320 of 640, large text's Weather pieces' sweep to its top began on the header (it
+    # reaches 410), moved nothing, and the page's top counted as reached (Plenty Core 0.35.4, Screens 53170669793)
+    rows = drag_rows(last_look[0]) if last_look[0] is not None else []
+    if rows and a < min(r[1] for r in rows):
+        length = abs(b - a)
+        mids = [(r[1] + r[3]) // 2 for r in rows]
+        a = max(mids) if up else min(mids)
+        b = max(0, a - length) if up else min(h - 1, a + length)
     shell(f"input swipe {w // 2} {a} {w // 2} {b} 250")
+
+
+def drag_rows(root):
+    """The boxes of the list's rows in sight: as wide as most of the screen, on it, and clear of the page's header at
+    their middle (where a drag can begin and the list take it)."""
+    d = dict(tappables(root))
+    return [b for nm, b in wide_rows(root) if nm in d and on_screen(root, d[nm]) and not under_header(root, d[nm])]
+
+
+def list_moved(before, after):
+    """Whether the page moved between two looks: something with words in a new place, a row with new words, or new
+    words anywhere but above the list's rows in sight. Words that change where they are in the page's header don't
+    count (Weather pieces' header says how long ago it was updated, so every look differed and a pull that moved
+    nothing looked as if it had moved, Plenty Core 0.35.4, Screens 53170669793); lower down they still do (a long
+    row's words moving on under a still row). Two looks with no words at all: whether they differ at all."""
+    def where(root):
+        return sorted(n.get("bounds") or "" for n in nodes(root) if label(n))
+
+    def row_words(root):
+        return [nm for nm, _ in tappables(root)]
+
+    def words_low(root):
+        rows = drag_rows(root)
+        top = min(r[1] for r in rows) if rows else -1
+        return [(label(n), n.get("bounds")) for n in nodes(root)
+                if label(n) and (bounds(n) or (0, 0, 0, 0))[3] > top]
+    if not where(before) and not where(after):
+        return signature(before) != signature(after)
+    return (where(before) != where(after) or row_words(before) != row_words(after)
+            or words_low(before) != words_low(after))
 
 
 def scroll_to_top():
@@ -1784,12 +1828,12 @@ def scroll_to_top():
     # sweep from the top stayed where the list was, and Open Alerts, scrolled out by a retry, was never walked: four
     # runs, Screens 51222639234)
     for _ in range(40):
-        before = signature(dump())
+        before = dump()
         swipe(False)
         wait_still(least=0.3)
-        if signature(dump()) == before:
+        if not list_moved(before, dump()):
             scroll_from_higher(up=False)
-            if signature(dump()) == before:
+            if not list_moved(before, dump()):
                 return
 
 
@@ -1845,6 +1889,55 @@ def settle_list(most=8):
         if now == was:
             return
         was = now
+
+
+def wide_rows(root):
+    """The list's rows in the look, by their words and boxes: the buttons as wide as most of the screen (a header's
+    place dots and Back aren't), wherever they are."""
+    whole = extent(root) or (0, 0, 0, 0)
+    return [(nm, bounds(m)) for nm, m in tappables(root)
+            if bounds(m) and (bounds(m)[2] - bounds(m)[0]) >= 0.7 * (whole[2] - whole[0])]
+
+
+def clear_of_header(root, n):
+    """Whether the whole of row `n` is in sight to be tapped: on the screen, nothing over its middle, and neither its
+    top nor its bottom under the page's own header."""
+    b = bounds(n)
+    return (bool(b) and not covered(root, n)
+            and not any(under_header(root, n, at_y) for at_y in (b[1] + 2, b[3] - 2)))
+
+
+# the steps up a page's end may take for its rows seen and not walked (see step_up), over the whole page
+STEP_UPS = 60
+
+
+def step_up(root):
+    """The list pulled down about a third of its height, slowly, from inside it: the drag begins on the highest of its
+    rows in sight (never on the page's header, which doesn't scroll: large text's Weather pieces' header reaches 64%
+    down a normal phone, Plenty Core 0.35.4, Screens 53170669793, 4/13), at the rows' left edge, and once more in the
+    page's side margin if that moved nothing. True when the list's rows moved; False at the page's top, or with no
+    row in sight to begin on. The looks after it are the walk's to read, not this."""
+    whole = extent(root)
+    rows = [b for nm, b in wide_rows(root) for m in [dict(tappables(root)).get(nm)]
+            if m is not None and on_screen(root, m) and not under_header(root, m)]
+    if not whole or not rows:
+        return False
+    if keyboard_up():
+        shell("input keyevent KEYCODE_BACK")
+        time.sleep(0.8)
+    top = min((b[1] + b[3]) // 2 for b in rows)
+    bottom = max(min(b[3], whole[3]) for b in rows)
+    height = bottom - min(max(b[1], whole[1]) for b in rows)
+    to = min(top + max(24, height // 3), bottom)
+    was = wide_rows(root)
+    lefts = [b[0] for _, n in tappables(root) for b in [bounds(n)] if b and b[0] > 0]
+    for x in (min(b[0] for b in rows) + 10, max(4, min(lefts) // 2) if lefts else whole[2] // 2):
+        shell(f"input swipe {x} {top} {x} {to} 600")
+        time.sleep(0.8)
+        settle_list()
+        if wide_rows(dump()) != was:
+            return True
+    return False
 
 
 def scroll_from_higher(up=True):
@@ -1926,14 +2019,13 @@ def reopen(parent, name, page):
             if title(dump()) != parent:
                 back()
             return None
-        before = signature(root)
         scroll()
-        if signature(dump()) == before:
+        if not list_moved(root, dump()):
             # a swipe the page didn't take (still settling, or a message at the bottom took it): once more before
             # this is the page's end
             time.sleep(1.5)
             scroll()
-            if signature(dump()) == before:
+            if not list_moved(root, dump()):
                 note(f"(finding {name} again: not on {parent} from its top to its end)")
                 return None
     note(f"(finding {name} again: not found in 40 swipes)")
@@ -2049,6 +2141,8 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
     forced = set()
     # slow pulls from inside the list's lower part, at the page's end, for rows seen and not walked (see below)
     slow_pulls = [0]
+    # steps up from the page's end for rows seen and not walked (step_up), STEP_UPS at most over the page
+    step_ups = [0]
     # rows the page's end left under the page's own header: the list pulled down a little for them, twice at most
     pulled = 0
     # times the keyboard was found up at the page's end and closed (see there)
@@ -2100,18 +2194,16 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
         if todo and waiting and deferred < 20:
             mid = lambda m: (bounds(m)[1] + bounds(m)[3]) // 2
             if mid(todo[0][1]) >= min(mid(m) for m in waiting):
-                before = signature(root)
                 scroll()
                 deferred += 1
-                if signature(dump()) != before:
+                if list_moved(root, dump()):
                     continue
         if not todo:
-            before = signature(root)
             scroll()
             scrolls += 1
-            if signature(dump()) == before:
+            if not list_moved(root, dump()):
                 scroll_from_higher()
-            if signature(dump()) == before or scrolls >= 15:
+            if not list_moved(root, dump()) or scrolls >= 15:
                 if not LENIENT[0]:
                     # the page's end: once more, with rows under Android's own bars counted as on the screen
                     LENIENT[0] = True
@@ -2181,6 +2273,29 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                         continue
                     if missing and slow_pulls[0] >= 12:
                         note(f"(the page's end used its 12 slow pulls; still not found: {', '.join(sorted(missing)[:3])})")
+                    # then, whatever held them (Weather pieces' last rows beat the walk four rounds running, each time
+                    # another way; Plenty Core 0.35.4, Screens 53170669793, large text 4/13: passed under the header
+                    # on the way down, and a pull in the margin, outside the list, moved nothing while the header's
+                    # words changed, so the pull inside the list never came): up from the page's end a third of the
+                    # list at a time, looking after every step, until a row seen and not walked is wholly clear of
+                    # the header, to be walked, or the page's top. A row still not walked stays a problem
+                    ups = 0
+                    while missing and step_ups[0] < STEP_UPS and not found:
+                        look_now = dump()
+                        clear = [nm for nm, m in tappables(look_now) if nm in missing and clear_of_header(look_now, m)]
+                        if clear:
+                            note(f"(stepping up from the page's end, {ups} steps: {', '.join(clear[:3])} in sight)")
+                            found = True
+                            break
+                        step_ups[0] += 1
+                        ups += 1
+                        if not step_up(look_now):
+                            note(f"(stepped up {ups} times from the page's end to its top; still not found: "
+                                 f"{', '.join(sorted(missing)[:3])})")
+                            break
+                    if found:
+                        scrolls = deferred = tapped = 0
+                        continue
                     if any(w is None and ln.startswith(here) and " › " not in ln[len(here):] and ln not in rows_walked
                            for ln, w in rows_seen.items()):
                         name_ = re.sub(r"[^A-Za-z0-9]+", "-", f"{shot_no[0]:03d} end {page}").strip("-")
@@ -2289,6 +2404,7 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
                 note(f"(back on {page} from another app: swept again from its top for the rows not walked yet)")
                 scroll_to_top()
                 slow_pulls[0] = 0
+                step_ups[0] = 0
                 pulled = 0
                 scrolls = deferred = tapped = 0
             continue
@@ -2395,9 +2511,9 @@ def explore(mode, path, depth, done, opener=None, above=(), route=()):
             # (and a moment for the list to stop: a tap on a list still moving only stops it, sideways Backups did
             # nothing twice at a shard's start, Screens 51055714902)
             if lower:
-                was = signature(dump())
+                was = dump()
                 scroll()
-                if signature(dump()) == was:
+                if not list_moved(was, dump()):
                     scroll_from_higher()
             else:
                 swipe(False)
@@ -2647,7 +2763,7 @@ def find_row(start, tries=FIND_TRIES):
         row = next((n for name, n in tappables(root) if name.startswith(start) and not covered(root, n)), None)
         if row is not None:
             return row
-        moved = scroll_moved_patient(signature(root))
+        moved = scroll_moved_patient(root)
         after = dump()
         if not moved:
             # the page's end: a last short scroll keeps the same words but can bring a cut-off last row wholly on
@@ -2665,7 +2781,7 @@ def find_named(name, tries=FIND_TRIES):
         row = next((n for label_, n in tappables(root) if label_ == name and not covered(root, n)), None)
         if row is not None:
             return row
-        moved = scroll_moved_patient(signature(root))
+        moved = scroll_moved_patient(root)
         after = dump()
         if not moved:
             # the page's end, with one more look (find_row)
@@ -2785,7 +2901,7 @@ def joined_page():
         root = dump()
         if signs(root):
             return True
-        if not scroll_moved(signature(root)):
+        if not scroll_moved(root):
             return signs(dump())
     return False
 
@@ -3692,16 +3808,16 @@ def walk_tabs(mode):
 
 
 def scroll_moved(before):
-    """One scroll down from a look whose signature is `before`: True when the screen changed. A scroll that changes
+    """One scroll down from the look `before`: True when the page moved (list_moved). A scroll that changes
     nothing gets a short settle and one more try before the page counts as ended: sideways, one scroll sometimes left
     the list where it was (Talk's Screens on 2d2202d read Settings as 5 rows of 20; Plenty Core 0.35.0's round 3 had
     two of Settings' last rows "not found on Settings from its top to its end")."""
     scroll()
-    if signature(dump()) != before:
+    if list_moved(before, dump()):
         return True
     time.sleep(0.8)
     scroll()
-    return signature(dump()) != before
+    return list_moved(before, dump())
 
 
 def scroll_moved_patient(before, more=2):
@@ -3714,8 +3830,8 @@ def scroll_moved_patient(before, more=2):
         return True
     for _ in range(more):
         wait_still(least=1.0)
-        now = signature(dump())
-        if now != before:
+        now = dump()
+        if list_moved(before, now):
             return True
         if scroll_moved(now):
             return True
@@ -3734,7 +3850,7 @@ def settings_rows():
             if name not in names:
                 names.append(name)
         # the end is two unchanged scrolls in a row (scroll_moved)
-        if not scroll_moved(signature(root)):
+        if not scroll_moved(root):
             break
     return [n for n in names if n not in ("Back", "Search settings") and n not in bar and not skipped(n)]
 
@@ -3809,10 +3925,10 @@ def walk_missed(mode, page, done, name):
                         break
                     back()
                 return None
-            if not scroll_moved(signature(root)):
+            if not scroll_moved(root):
                 return why
             continue
-        if not scroll_moved(signature(root)):
+        if not scroll_moved(root):
             return None if (page, name) in done else "not found on Settings from its top to its end"
     return "not reached in 40 swipes"
 
@@ -4119,10 +4235,10 @@ def run(mode):
             time.sleep(1.5)
             w, h = screen()
             for _ in range(40):
-                before = signature(dump())
+                before = dump()
                 shell(f"input swipe {w // 2} {int(h * 0.5)} {w // 2} {int(h * 0.9)} 250")
                 time.sleep(0.8)
-                if signature(dump()) == before:
+                if not list_moved(before, dump()):
                     break
             time.sleep(1.5)
             if SHARD_ORDER[0] in [name for name, _ in tappables(dump())]:
@@ -4197,7 +4313,7 @@ def also(mode, name):
         row = next((n for label_, n in tappables(root) if label_ == name and not covered(root, n)), None)
         if row is not None:
             break
-        if not scroll_moved(signature(root)):
+        if not scroll_moved(root):
             break
     if row is None:
         problem(f"{mode}: Settings › {name} wasn't found")

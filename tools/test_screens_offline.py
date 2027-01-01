@@ -30,6 +30,10 @@ Check, so a change to the walk is tried in seconds, not in a two-hour Screens ro
 - A row that leaves the app (Weather pieces' Add the widget to the home screen: the home screen's pin question in
   front, Screens 52916499439), first on its page and last: the app comes back on the page scrolled elsewhere, and
   every other row is still walked, with nothing "seen, never walked" and no problem.
+- Rows passed under a tall header on the way down (large text's Weather pieces on a normal phone, Screens
+  53170669793, from that job's last look): a drag on the header or in the margin moves nothing while the header's
+  words change with every look, and stepping up from the page's end a third of the list at a time still walks them;
+  the sweep to the page's top begins its swipes on the rows, not the header, and reaches the top.
 
 Usage: python3 tools/test_screens_offline.py
 """
@@ -1098,6 +1102,118 @@ def pull_inside_list(out):
     check(any("pulled again inside the list" in r for r in s.report), "pull inside the list: the report says so")
 
 
+def step_up_from_end(out):
+    """Rows passed under the header on the way down, brought back by stepping up from the page's end (Plenty Core
+    0.35.4, Screens 53170669793, large text on a normal phone, 4/13, this job's last look at Weather pieces): the
+    header (the place, its temperature in large words, the place dots) reaches 410 of the screen's 640, and the list's
+    rows show only below it; a drag that begins on the header, or in the margin left of the rows, moves nothing, and
+    the header's words change with every look, so a pull that moved nothing looked as if it had. Rough location, once
+    and Through Do Not Disturb, seen and passed on the way down, must be walked, with nothing "seen, never walked"."""
+    end = look("large-text-weather-end.xml")
+    top_of_list, bottom = 410, 640
+    # the list's rows from Open Alerts to the last line, as the page lays them out at large text (56 to 73 px, 12
+    # apart), placed so that at the page's end What was shared in is where this job's look has it (418)
+    names = ["Open Alerts", "Play", "Pick on a map", "Rough location, once", "Through Do Not Disturb",
+             "Add the widget to the home screen", "What was shared in", "A notice with Open radar"]
+    heights = [56, 56, 56, 56, 56, 73, 56, 73]
+    tops, y = [], 0
+    for hgt in heights:
+        tops.append(y)
+        y += hgt + 12
+    # how far the list is scrolled: most at the page's end
+    most = tops[names.index("What was shared in")] - 418 + top_of_list
+    state = {"at": most, "looks": 0, "opened": None}
+    app = [n for n in end.iter("node") if n.get("class") == "android.view.View"
+           and n.get("bounds") == "[0,0][320,640]"][-1]
+    rows = [n for n in app if (n.get("bounds") or "").startswith("[12,")]
+    header = [n for n in app if n not in rows]
+    temp = [n for n in header if words(n).startswith("33°")][0]
+
+    def drawn():
+        """The page's look at the list's place: the header as the job saw it, its words a second on each time, and
+        the rows below it (a row whose top is under the header is gone from Android's tree, as in the job's look)."""
+        o = ET.fromstring(ET.tostring(end))
+        host = [n for n in o.iter("node") if n.get("class") == "android.view.View"
+                and n.get("bounds") == "[0,0][320,640]"][-1]
+        for c in list(host):
+            host.remove(c)
+        for n in header:
+            c = ET.fromstring(ET.tostring(n))
+            if n is temp:
+                c.set("text", f"{words(n)} Updated {state['looks']} s ago")
+                c.set("content-desc", "")
+            host.append(c)
+        for name, t, hgt in zip(names, tops, heights):
+            at = t - state["at"] + top_of_list
+            if top_of_list <= at < bottom:
+                ET.SubElement(host, "node", {"text": name, "class": "android.widget.Button", "package": PKG,
+                                             "content-desc": "", "clickable": "true", "enabled": "true",
+                                             "scrollable": "false", "checkable": "false", "checked": "false",
+                                             "bounds": f"[12,{at}][309,{at + hgt}]"})
+        state["looks"] += 1
+        return o
+
+    other = page_of(look("sideways-weather-top.xml"), "Opened page", [])
+
+    def sh(*args, timeout=60):
+        cmd = " ".join(str(a) for a in args)
+        if "uiautomator" in cmd:
+            root = other if state["opened"] else drawn()
+            return ("<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>"
+                    + ET.tostring(root, encoding="unicode") + "UI hierchary dumped to: /dev/tty")
+        if "input swipe" in cmd:
+            x1, y1, x2, y2 = (int(v) for v in cmd.split("input swipe", 1)[1].split()[:4])
+            if state["opened"] or x1 < 12 or y1 < top_of_list:
+                # on the header or left of the list: nothing takes the drag
+                return ""
+            state["at"] = max(0, min(most, state["at"] - (y2 - y1)))
+            return ""
+        if "input tap" in cmd:
+            x, y_ = (int(v) for v in cmd.split("input tap", 1)[1].split()[:2])
+            if state["opened"]:
+                if y_ < 189:
+                    state["opened"] = None
+                return ""
+            if y_ >= top_of_list:
+                # a row opens a page of its own; the header takes a tap on it (nothing here opens from there)
+                hit = [n for n in drawn().iter("node") if n.get("clickable") == "true"
+                       for b in [boxes(n)] if b[1] >= top_of_list and b[0] <= x < b[2] and b[1] <= y_ < b[3]]
+                if hit:
+                    state["opened"] = words(hit[-1])
+            return ""
+        if "input keyevent" in cmd:
+            state["opened"] = None
+            return ""
+        return phone.sh(*args, timeout=timeout)
+
+    s = load_screens(out)
+    s.current[0] = "large-text"
+    phone = Phone({"p": [drawn()]}, {}, "p", size=(320, 640))
+    s.sh = sh
+    path = ["Settings", "Weather pieces"]
+    # what this shard walked before the page's end, and the two rows it saw on the way down and passed
+    done = {("My location", w) for w in ("Canberra", "Cairns", "London, showing", "London. Your places", "Open Alerts",
+                                         "Play", "Pick on a map", "Add the widget to the home screen",
+                                         "What was shared in", "A notice with Open radar")}
+    for w in ("Rough location, once", "Through Do Not Disturb"):
+        s.rows_seen[f"large-text: Settings › Weather pieces › {w}"] = None
+    s.explore("large-text", path, 2, done, ("Settings", "Weather pieces"), ("Settings",),
+              (("Settings", "Weather pieces"),))
+    walked = {w.rsplit(" › ", 1)[-1] for w in s.walked if w.startswith("large-text: Settings › Weather pieces › ")}
+    for w in ("Rough location, once", "Through Do Not Disturb"):
+        check(w in walked, f"step up from the end: {w} walked")
+    left = s.unwalked("large-text")
+    check(not left, f"step up from the end: nothing seen and never walked ({left[:3]})")
+    check(any("stepping up from the page's end" in r for r in s.report), "step up from the end: the report says so")
+    # the sweep to the page's top: its swipe from the screen's middle (320) would begin on the header, so it begins
+    # on the rows in sight, and the header's changing words aren't taken for the list moving
+    state["at"], state["opened"] = most, None
+    check(not s.list_moved(drawn(), drawn()), "header's words: two looks a second apart aren't the list moving")
+    s.dump()
+    s.scroll_to_top()
+    check(state["at"] == 0, f"header over the middle: the sweep to the top reaches it (left {state['at']} px down)")
+
+
 def other_app_not_responding(out):
     """Android's "isn't responding" about another app (its permission controller, Plenty Core 0.35.3: over the join
     check's camera question, small-phone+large-text 6/13, Screens 52951039782): Wait is pressed and logged each time
@@ -1173,6 +1289,7 @@ def main():
         row_under_card(load_screens(out))
         slow_back(out)
         pull_inside_list(out)
+        step_up_from_end(out)
         other_app_not_responding(out)
     if failures:
         print(f"{len(failures)} failed")

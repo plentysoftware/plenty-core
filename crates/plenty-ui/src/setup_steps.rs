@@ -13,12 +13,12 @@
 //!     Choice::new("instant", "Instant sync", "On · changes arrive in seconds", "0.36.0"),
 //! ]);
 //! let mut r = Rerun::new(vec![Step::new("Region", vec![]), away], "0.35.2");
-//! assert!(r.next());
+//! assert!(r.next_step());
 //! assert_eq!(r.step_words(), "Step 2 of 2 · Away from home");
 //! assert_eq!(r.have().len(), 2);
 //! assert_eq!(r.new_since()[0].title, "Instant sync");
 //! assert_eq!(r.next_label(), "Done");
-//! assert!(!r.next(), "the last step's Next leaves");
+//! assert!(!r.next_step(), "the last step's Next leaves");
 //! ```
 
 use crate::words::{fill, word};
@@ -180,7 +180,7 @@ impl Rerun {
     }
 
     /// Next: true when there's another step (now showing), false on the last (Done: the rerun ends).
-    pub fn next(&mut self) -> bool {
+    pub fn next_step(&mut self) -> bool {
         if self.at + 1 < self.steps.len() {
             self.at += 1;
             true
@@ -190,7 +190,7 @@ impl Rerun {
     }
 
     /// Back: true when there's a step before (now showing), false on the first (the rerun ends, back to Settings).
-    pub fn back(&mut self) -> bool {
+    pub fn back_step(&mut self) -> bool {
         if self.at > 0 {
             self.at -= 1;
             true
@@ -260,12 +260,12 @@ mod tests {
         assert_eq!(r.step_words(), "Step 1 of 3 · Region");
         assert_eq!(r.spoken(), "Step 1 of 3: Region");
         assert_eq!(r.next_label(), "Next");
-        assert!(!r.back(), "Back on the first step leaves");
-        assert!(r.next() && r.next());
+        assert!(!r.back_step(), "Back on the first step leaves");
+        assert!(r.next_step() && r.next_step());
         assert_eq!(r.step_words(), "Step 3 of 3 · Backups");
         assert_eq!(r.next_label(), "Done");
-        assert!(!r.next());
-        assert!(r.back());
+        assert!(!r.next_step());
+        assert!(r.back_step());
         assert_eq!(r.at, 1);
         // walking it is a look: the steps and their values are as they were
         assert_eq!(r.steps, before);
@@ -274,7 +274,7 @@ mod tests {
     #[test]
     fn what_came_after_the_set_up_is_marked_new() {
         let mut r = Rerun::new(steps(), "0.35.2");
-        r.next();
+        r.next_step();
         let have: Vec<&str> = r.have().iter().map(|c| c.id.as_str()).collect();
         let new: Vec<&str> = r.new_since().iter().map(|c| c.id.as_str()).collect();
         assert_eq!((have, new), (vec!["away"], vec!["instant"]));
@@ -290,7 +290,7 @@ mod tests {
         let mut r = Rerun::new(Vec::new(), "0.35.2");
         assert_eq!(r.step_words(), "Step 1 of 1");
         assert!(r.have().is_empty() && r.new_since().is_empty());
-        assert!(!r.next() && !r.back());
+        assert!(!r.next_step() && !r.back_step());
         assert_eq!(
             row_words(),
             (

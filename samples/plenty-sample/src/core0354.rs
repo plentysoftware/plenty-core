@@ -143,7 +143,7 @@ pub fn wire(w: &SampleWindow) {
     let weak = w.as_weak();
     w.on_s4_next(move || {
         let Some(w) = weak.upgrade() else { return };
-        if WALK.with(|r| r.borrow_mut().next()) {
+        if WALK.with(|r| r.borrow_mut().next_step()) {
             w.set_s4_said("".into());
             show(&w);
         } else {
@@ -154,7 +154,7 @@ pub fn wire(w: &SampleWindow) {
     let weak = w.as_weak();
     w.on_s4_back(move || {
         let Some(w) = weak.upgrade() else { return };
-        if WALK.with(|r| r.borrow_mut().back()) {
+        if WALK.with(|r| r.borrow_mut().back_step()) {
             w.set_s4_said("".into());
             show(&w);
         } else {
