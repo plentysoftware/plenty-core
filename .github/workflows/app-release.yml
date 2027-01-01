@@ -178,7 +178,7 @@ jobs:
           while IFS= read -r kv; do [ -n "$kv" ] && export "$kv"; done < <(printf '%s\n' "$RUST_ENV" | grep -E '^[A-Za-z_][A-Za-z0-9_]*=' || true)
           export ANDROID_JAR="$ANDROID_HOME/platforms/android-36/android.jar" ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           bash -c "$BUILD_LIB"
-      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           gradle-version: ${{ inputs.gradle-version }}
       - name: The release APKs, unsigned
