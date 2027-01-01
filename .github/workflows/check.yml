@@ -77,7 +77,7 @@ jobs:
           git diff --exit-code --stat Cargo.lock || {
             echo "::error::Cargo.lock is out of date: commit the run's workspace-cargo-lock download"
             exit 1; }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
           name: workspace-cargo-lock
@@ -171,7 +171,7 @@ jobs:
           git diff --exit-code --stat samples/plenty-sample/Cargo.lock || {
             echo "::error::samples/plenty-sample/Cargo.lock is out of date: commit the run's sample-cargo-lock download"
             exit 1; }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
           name: sample-cargo-lock
@@ -205,7 +205,7 @@ jobs:
         run: bash ../../tools/gradle-retry.sh "gradle -p . :shell:lintRelease :shell-camera:lintRelease :shell-map:lintRelease :shell-smb:lintRelease --continue"
       - name: The Lint reports
         if: ${{ failure() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: shell-lint-reports
           path: crates/plenty-shell/android*/build/reports/lint-results-release.*
