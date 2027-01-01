@@ -999,6 +999,60 @@ def first_open_behind_other_app(out):
         check(len(logged) == 3, f"first open behind another app's question: each Wait in the report ({len(logged)})")
 
 
+def row_under_card(s):
+    """A row slid under the header's card (Plenty Core 0.35.3, Screens 53084433735, small phone at large text,
+    picture 077: Through Do Not Disturb hidden under Weather pieces' card, the place dots inside its box, its middle on
+    the header's words, which are narrower than the row): held back as under the header, never tapped; the row below
+    the card is still free."""
+    root = look("small-phone-weather-under-card.xml")
+    rows = dict(s.tappables(root))
+    check(s.under_header(root, rows["Through Do Not Disturb"]), "under the card: Through Do Not Disturb is under the "
+          "header")
+    check(not s.under_header(root, rows["Add the widget to the home screen"]), "under the card: the row below the "
+          "card is free")
+
+
+def slow_back(out):
+    """Back from a page below Settings to Settings on a slow emulator (Plenty Core 0.35.3, Screens 53084433735,
+    large-text, picture 075: the Backs from Weather pieces went past Settings and out of the app): each Back shows 3 s
+    after it's pressed, and the walk stops on Settings."""
+    base = look("sideways-weather-top.xml")
+    settings = page_of(base, "Settings", ["Weather pieces", "Your data"])
+    weather = page_of(base, "My location", ["Rough location, once"])
+    s = load_screens(out)
+    phone = Phone({"settings": [settings], "weather": [weather]}, {}, "settings")
+    phone.stack.append(["weather", 0])
+    state = {"due": [], "gone": False}
+
+    def sh(*args, timeout=60):
+        cmd = " ".join(str(a) for a in args)
+        while state["due"] and state["due"][0] <= s.time.now:
+            state["due"].pop(0)
+            if len(phone.stack) > 1:
+                phone.stack.pop()
+            else:
+                state["gone"] = True
+        if state["gone"]:
+            if "topResumedActivity" in cmd:
+                return "topResumedActivity=ActivityRecord{2 u0 com.android.launcher3/.Launcher t1}"
+            if "uiautomator" in cmd:
+                o = ET.fromstring(ET.tostring(look("lock-up.xml")))
+                for n in o.iter("node"):
+                    n.set("package", "com.android.launcher3")
+                return ("<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>"
+                        + ET.tostring(o, encoding="unicode") + "UI hierchary dumped to: /dev/tty")
+            return ""
+        if "input keyevent" in cmd:
+            state["due"].append(s.time.now + 3.0)
+            return ""
+        return phone.sh(*args, timeout=timeout)
+    s.sh = sh
+    lost_said = []
+    ok = s.settle("large-text", "Settings", (), lambda what: lost_said.append(what) or False)
+    check(ok and not state["gone"] and not lost_said, f"slow Back: stopped on Settings, still in the app "
+          f"({'left the app' if state['gone'] else 'in the app'}, {lost_said[:1]})")
+
+
 def other_app_not_responding(out):
     """Android's "isn't responding" about another app (its permission controller, Plenty Core 0.35.3: over the join
     check's camera question, small-phone+large-text 6/13, Screens 52951039782): Wait is pressed and logged each time
@@ -1071,6 +1125,8 @@ def main():
         frozen_scroll(out)
         long_page_search(out)
         first_open_behind_other_app(out)
+        row_under_card(load_screens(out))
+        slow_back(out)
         other_app_not_responding(out)
     if failures:
         print(f"{len(failures)} failed")

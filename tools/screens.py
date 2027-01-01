@@ -495,6 +495,13 @@ def under_header(root, n):
         if m in mine:
             continue
         o = bounds(m)
+        # a row as wide as a list's with a button of the header's wholly inside its box, drawn before it: the row has
+        # slid under the header's card (small phone at large text: Weather pieces' place dots inside Through Do Not
+        # Disturb's box, the row hidden under the card, its middle on the header's words, 584 px wide to the row's
+        # 672: "did nothing twice", Plenty Core 0.35.3, Screens 53084433735, picture 077)
+        if (wide and o and o != b and (m.get("clickable") == "true" or (m.get("class") or "") in TAPPABLE)
+                and b[0] <= o[0] and b[1] <= o[1] and o[2] <= b[2] and o[3] <= b[3]):
+            return True
         if not o or not (o[0] <= x < o[2] and o[1] <= y < o[3]):
             continue
         tappable = m.get("clickable") == "true" or (m.get("class") or "") in TAPPABLE
@@ -2562,7 +2569,14 @@ def settle(mode, page, above, lost):
     for _ in range(4):
         if not in_front() or title(dump()) == page:
             break
+        was = title(dump())
         back()
+        # a Back the emulator hasn't shown yet isn't pressed again at once: up to 6 s for the page to change first (the
+        # large-text walk's Backs from Weather pieces went past Settings and out of the app, Plenty Core 0.35.3,
+        # Screens 53084433735, picture 075)
+        until = time.monotonic() + 6
+        while in_front() and title(dump()) == was and time.monotonic() < until:
+            time.sleep(1)
     if in_front() and title(dump()) == page:
         note(f"(Back brought the walk to {page} again: carrying on)")
         return True
