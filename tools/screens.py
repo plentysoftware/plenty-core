@@ -1731,6 +1731,25 @@ def first_open(mode):
                 tap(go)
 
 
+def pass_first_open(mode, most=60):
+    """First open passed for the speed check (tools/screens-timing.sh), which measures nothing here: another app's
+    "isn't responding" in front waited out first (wait_out_others, each Wait logged), then up to `most` seconds for the
+    app to draw something to tap, then first open, then another app's question waited out again. Round 7's timing
+    (Screens 53063699724) found nothing of the sample's on the screen for over a minute, though it drew its frames, and
+    gave up. The page's title, or None; False when the app under test froze or another app's question never went."""
+    until = time.monotonic() + most
+    while True:
+        if not wait_out_others():
+            return False
+        if tappables(dump()) or time.monotonic() > until:
+            break
+        time.sleep(2)
+    first_open(mode)
+    if not wait_out_others():
+        return False
+    return title(dump())
+
+
 def screen():
     """The screen's width and height in pixels (the phone 1080 by 2424, CI's emulator smaller)."""
     m = re.search(r"(\d+)x(\d+)", shell("wm size").split("Override size:")[-1])

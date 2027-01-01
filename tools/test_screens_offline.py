@@ -954,6 +954,51 @@ def long_page_search(out):
             check(row is not None, "long page: row 45 of 57 found, two rows a scroll")
 
 
+def first_open_behind_other_app(out):
+    """The speed check's first open (tools/screens-timing.sh through screens.py's pass_first_open) with another app's
+    "isn't responding" in front at the start (Plenty Core 0.35.3: round 7's timing, Screens 53063699724, saw nothing
+    of the sample's for over a minute and gave up at first open): Wait pressed and logged, then first open passed to
+    the tab page. The app under test frozen still fails."""
+    base = look("sideways-weather-top.xml")
+    asking = page_of(base, "System UI isn't responding", ["Close app", "Wait"])
+    for n in asking.iter("node"):
+        if n.get("package") == PKG:
+            n.set("package", "com.android.systemui")
+    welcome = page_of(base, "Welcome", ["Let's start"])
+    # the tab page: its title the tab chosen, and a Settings button (first open ends where Settings is)
+    tabs = page_of(base, "Done", ["Things", "Later", "Settings"])
+    for who in ("com.android.systemui", PKG):
+        s = load_screens(out)
+        s.shot = lambda name: None
+        phone = Phone({"welcome": [welcome], "tabs": [tabs]}, {"Let's start": "tabs"}, "welcome")
+        state = {"waits": 0}
+
+        def sh(*args, timeout=60, phone=phone, state=state, who=who):
+            cmd = " ".join(str(a) for a in args)
+            up = state["waits"] < 3
+            if up and "uiautomator" in cmd:
+                return ("<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>"
+                        + ET.tostring(asking, encoding="unicode") + "UI hierchary dumped to: /dev/tty")
+            if up and "Application Not Responding" in cmd:
+                return f"  mAppNotResponding: Application Not Responding: {who}"
+            if up and "input tap" in cmd:
+                state["waits"] += 1
+                return ""
+            return phone.sh(*args, timeout=timeout)
+        s.sh = sh
+        # 0.35.3's timing passed first open with first_open alone
+        run = getattr(s, "pass_first_open", None) or (lambda mode: (s.first_open(mode), s.title(s.dump()))[1])
+        got = run("normal")
+        if who == PKG:
+            check(got is False and any("the app froze" in p for p in s.problems),
+                  f"first open behind a question: the app itself frozen fails ({s.problems[:1]})")
+            continue
+        logged = [r for r in s.report if "another app: Wait" in r]
+        check(got == "Done" and "Let's start" in phone.taps, f"first open behind another app's question: passed to "
+              f"the tab page (on {got!r}, taps {phone.taps})")
+        check(len(logged) == 3, f"first open behind another app's question: each Wait in the report ({len(logged)})")
+
+
 def other_app_not_responding(out):
     """Android's "isn't responding" about another app (its permission controller, Plenty Core 0.35.3: over the join
     check's camera question, small-phone+large-text 6/13, Screens 52951039782): Wait is pressed and logged each time
@@ -1025,6 +1070,7 @@ def main():
         leave_after_end_pulls(out)
         frozen_scroll(out)
         long_page_search(out)
+        first_open_behind_other_app(out)
         other_app_not_responding(out)
     if failures:
         print(f"{len(failures)} failed")

@@ -480,6 +480,18 @@ jobs:
           disable-animations: true
           emulator-options: -no-snapshot ${{ env.EMULATOR_OPTIONS }}
           script: bash "$RUNNER_TEMP/timing.sh"
+      # the look and picture the tabs were looked for on, when they weren't found (Plenty Core 0.35.3: round 7's timing,
+      # Screens 53063699724, kept neither, so what was in front couldn't be told)
+      - name: Keep the timing's last look
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: timing-${{ matrix.name }}-look
+          path: |
+            ${{ runner.temp }}/plenty-timing.xml
+            ${{ runner.temp }}/plenty-timing.png
+          retention-days: 14
+          if-no-files-found: ignore
 
   report:
     needs: [prep, walk]

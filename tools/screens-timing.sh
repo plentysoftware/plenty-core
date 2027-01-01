@@ -64,19 +64,45 @@ settled() {
 # no made-up data to open it with: its first open is passed the way the screens walk passes it (the plain choice
 # each time, tools/screens.py's first_open), so it's on its main screen and its tabs (Plenty Core 0.35.0: the
 # sample's own timing, Core's baseline). Nothing is tapped when the app is on its main screen already.
-pass_first_open() {
-  python3 -I - "$(dirname "$0")/screens.py" "$pkg" <<'PY' || true
+# Another app's "isn't responding" in front (Android's System UI or Permission controller) is waited out first, each Wait
+# logged, and the app is given up to 60 s to draw something to tap (screens.py's pass_first_open; round 7's timing,
+# Screens 53063699724, saw nothing of the sample's for over a minute). None of this is inside a measured time: the
+# starts are timed from Android's START line to the app's own "time:" line. The app under test frozen, or another
+# app's question still up after 2 minutes, fails the check.
+screens_py() {
+  python3 -I - "$(dirname "$0")/screens.py" "$pkg" "$1" <<'PY'
 import importlib.util, sys, tempfile
-path, pkg = sys.argv[1], sys.argv[2]
+path, pkg, what = sys.argv[1], sys.argv[2], sys.argv[3]
 sys.argv = ["screens.py", pkg, tempfile.mkdtemp()]
 spec = importlib.util.spec_from_file_location("screens_walk", path)
 s = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(s)
 s.shot = lambda name: None
 s.current[0] = "normal"
-s.first_open("normal")
-print("first open passed: on", s.title(s.dump()) or "a page with no title")
+if what == "first-open":
+    got = s.pass_first_open("normal")
+    if got is False:
+        sys.exit(3)
+    print("first open passed: on", got or "a page with no title")
+elif not s.wait_out_others():
+    sys.exit(3)
 PY
+}
+pass_first_open() {
+  local rc=0
+  screens_py first-open || rc=$?
+  if [ "$rc" = 3 ]; then
+    echo "first open: the app froze, or another app's \"isn't responding\" never went (above)"
+    exit 1
+  fi
+}
+wait_others() {
+  local rc=0
+  screens_py others || rc=$?
+  if [ "$rc" = 3 ]; then
+    echo "the tabs: the app froze, or another app's \"isn't responding\" never went (above)"
+    exit 1
+  fi
 }
 
 # the made-up data, past first open (only a debug build takes it)
@@ -138,7 +164,10 @@ fi
 [ -n "$seed" ] || pass_first_open
 look="${RUNNER_TEMP:-/tmp}/plenty-timing.xml"
 places=()
-for _ in 1 2 3 4 5 6; do
+# up to 30 s for the tabs themselves (15 looks, 2 s apart; another app's question in front waited out between looks).
+# Only this look for the tabs waits: no measured time (the starts above, each tab switch below) includes it
+for k in $(seq 1 15); do
+  [ "$k" = 1 ] || wait_others
   adb exec-out uiautomator dump /dev/tty > "$look" 2>/dev/null || true
   if ! grep -q '</hierarchy>' "$look"; then
     adb shell uiautomator dump /sdcard/plenty-timing.xml >/dev/null 2>&1 || true
@@ -192,11 +221,34 @@ EOF
   if [ "${#places[@]}" -gt 0 ] && [[ "${places[0]}" != missing* ]]; then break; fi
   sleep 2
 done
+# what the last look held, when the tabs weren't found: each app's words on the screen, and a picture beside the look
+# (the timing job keeps both), so the next failure says what was in front
+what_was_there() {
+  adb exec-out screencap -p > "${RUNNER_TEMP:-/tmp}/plenty-timing.png" 2>/dev/null || true
+  echo "the last look, by app (kept as plenty-timing.xml and plenty-timing.png):"
+  python3 -I - "$look" <<'LOOK' || true
+import sys
+import xml.etree.ElementTree as ET
+text = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+if "</hierarchy>" not in text:
+    print("  no look at all")
+    sys.exit(0)
+root = ET.fromstring(text[text.find("<?xml") if "<?xml" in text else 0:text.rindex("</hierarchy>") + 12])
+by = {}
+for n in root.iter("node"):
+    w = (n.get("text") or n.get("content-desc") or "").strip()
+    by.setdefault(n.get("package") or "?", []).append(w)
+for pkg, ws in by.items():
+    said = [w for w in ws if w]
+    print(f"  {pkg}: {len(ws)} nodes; words: {', '.join(said[:12]) or 'none'}")
+LOOK
+}
 if [ "${#places[@]}" -gt 0 ] && [[ "${places[0]}" == missing* ]]; then
   echo "the tabs named (PLENTY_TIMING_TABS: ${PLENTY_TIMING_TABS:-}) aren't all on the screen: ${places[0]}"
+  what_was_there
   exit 1
 fi
-[ "${#places[@]}" -gt 0 ] || { echo "no tabs found at the bottom"; exit 1; }
+[ "${#places[@]}" -gt 0 ] || { echo "no tabs found at the bottom"; what_was_there; exit 1; }
 names=()
 chosen=0
 declare -A pos tab_times
