@@ -5,6 +5,9 @@
 //! changed, by the app's own page for it. The rules are here; `SetupRerunScreen` (`pieces/foundations.slint`)
 //! draws them.
 //!
+//! Leaving (Plenty Core 0.35.5): Android's Back and the top bar's back arrow leave the rerun from any step, back to
+//! Settings, since it changes nothing; only the foot's Back button walks back a step ([`Rerun::back_step`]).
+//!
 //! ```
 //! use plenty_ui::setup_steps::{Choice, Rerun, Step};
 //! let away = Step::new("Away from home", vec![

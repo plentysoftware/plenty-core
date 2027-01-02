@@ -623,8 +623,9 @@ def five_shards(s):
     dealt = [s.shard_of(i) for i in range(len(rows))]
     check(all(1 <= k <= 5 for k in dealt), "five shards: every row dealt to one of the five")
     check(set(dealt) == {1, 2, 3, 4, 5}, "five shards: every shard walks some rows")
-    check([s.special_shard(n) for n, _ in s.SPECIAL_MINUTES] == [5, 4, 3, 2, 1],
-          "five shards: the look, bulk, relock, big bin and swipe checks in shards 5, 4, 3, 2 and 1")
+    check([s.special_shard(n) for n, _ in s.SPECIAL_MINUTES] == [5, 4, 3, 2, 1, 1],
+          "five shards: the look, bulk, relock, big bin and swipe checks in shards 5, 4, 3, 2 and 1, and the rerun's "
+          "Back check (Plenty Core 0.35.5) with the swipe in shard 1")
     load = {k: 0.0 for k in range(1, 6)}
     load[1] += s.FIRST_EXTRA
     for n, m in s.SPECIAL_MINUTES:

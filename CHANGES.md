@@ -19,21 +19,39 @@ Every store sealed on the phone by default, for everyone, with a key lost for go
   - joined, "This phone's key for your data changed… getting everything again from Plenty Connect", with Got it;
   - not joined, Bring in a backup as the main button.
 - **The old copy stays until the person removes it:** Settings › Your data lists each one (`data_lock::kept_aside`, "Old copy from 2 Jan 2027"), and removing it asks first (`remove_question`, then `Store::remove_kept_aside`, which removes nothing but an `unopened-…` folder beside the store).
-- **Open-time cost:** Check's new step "How long a store takes to open, plain and sealed" times open and a first whole read for 0, 1,000 and 10,000 made-up records in a release build (`open_cost`). The numbers are in SECURITY.md.
+- **Open-time cost:** Check's new step "How long a store takes to open, plain and sealed" times open and a first whole read for 0, 1,000 and 10,000 made-up records in a release build (`open_cost`). Sealed costs about 40% more than plain: 3 ms against 2 ms for 1,000 records, and 28 ms against 20 ms for 10,000. Sealing 10,000 records once took 140 ms. The table is in SECURITY.md.
 - **Checked:**
   - unit tests: a lost key keeps the old copy whole and openable with the old key, a swap stopped part-way moves aside whole and never becomes the new store, only a key gone for good starts again, and the words;
-  - the sample's Lock the data check on an emulator: the Keystore's answer, and a made-up store started again, its copy kept and then removed.
-
-**For apps:** call `apply_data_lock_checked(phone, &store, data_lock::is_on(kept, joined))` after `Store::open`. On `Applied::StartedAgain`, show `data_lock::started_again(app, joined)` once ("bring_in_backup" opens the app's Bring in), and start a full pull when joined. Add `data_lock::kept_aside(&stamps)` to Your data, the stamps coming from `Store::kept_aside(dir)`. An app that didn't seal by default before now seals once at its first open after moving, so run it off the screen's thread, as before.
+  - the sample's own store opens the way every app's will, through `apply_data_lock_checked` at start with the default on, so Screens walks a store sealed on its first open; a start that had to start again says `started_again` once;
+  - the sample's Lock the data check on an emulator: the Keystore's answer, and a made-up store sealed under a made-up key that's then taken as gone (the same `datakey::step`), started again with the words it shows, its copy kept and then removed.
 
 ### The restore check: a store the app keeps sealed
 
 - **`"kind": "log"`** in an app's `tools/restore.json`: for a store only the app can read (sealed, so `content query` can't), the check reads the last line the app wrote to the phone's log that matches the store's `line` ("restore: contacts (?P<n>\d+) in Talk, (?P<pinned>\d+) pinned"). Its `n` must be every record sent, and each other group the records sent with its `counts` field set. A short count, or no line at all, is a problem; more than were sent counts as twice. `check_spec` refuses a line without its groups.
 - Unit tests on made-up log lines (`tools/test_restore_check.py`): right, short, a lost pin, no line, more.
 
+### Restore and Household wait for the test server
+
+- **`app-restore.yml` and `app-household.yml` wait for Plenty Connect's test server twice before anything starts:**
+  - on the runner, for its health page;
+  - inside the emulator, for a 200 from 10.0.2.2:18990 through the emulator's own `nc`, before the app is installed.
+- Each wait is up to 3 minutes, with the tries logged. Until now the runner waited 25 s and then went on without a word, and nothing waited inside the emulator, so a walk could start against a server the emulator couldn't reach yet (Talk's Household once did).
+- A server that doesn't answer fails plainly: "Test server didn't start", naming the address, with the end of the server's log.
+
+### Set-up, rerun: Android's Back leaves it
+
+- **Android's Back now leaves Settings › Set-up, rerun from any step, back to Settings**, the same as the top bar's back arrow (as Plenty Connect 0.36.7). The rerun changes nothing, so leaving is right. The foot's Back button still steps back a step, and leaves on the first. `SetupRerunScreen` and `plenty_ui::setup_steps` say so, and the sample does it.
+- **Checked by Screens:** in the sample, Next twice reaches step 3, the foot's Back goes to step 2, and Next goes to step 3 again. Then Android's Back must land on Settings, with the Set-up, rerun row in sight and no step words (`rerun_back_check`, in a shard of its own).
+
 ### The big title folds once
 
 - **`TopBar`'s large title folds into the bar at 72 px and unfolds only back at 4 px** (from Talk 0.25.8). Until now it did both at 24 px, and it flickered near the top, because the bar's own change of height moves the list under it. `plenty_ui::topbar::title_folded` does the same in Rust, with Talk's test of a slow drag under bars 0 to 60 px shorter: it folds once and unfolds once.
+
+### For app makers moving to 0.35.5
+
+- Call `apply_data_lock_checked(phone, &store, data_lock::is_on(kept, joined))` after `Store::open`. On `Applied::StartedAgain`, show `data_lock::started_again(app, joined)` once ("bring_in_backup" opens the app's Bring in), and start a full pull when joined. Add `data_lock::kept_aside(&stamps)` to Your data, the stamps coming from `Store::kept_aside(dir)`. An app that didn't seal by default before now seals once at its first open after moving, so run it off the screen's thread, as before.
+- Send Android's Back on Settings › Set-up, rerun to the same place as `SetupRerunScreen`'s `go-back`, which leaves for Settings, not to `back`, which steps back a step.
+- An app with a `"log"` store in its `tools/restore.json` writes that line to the phone's log once its first pull has brought the records in, and again at each open.
 
 ## 0.35.4 (January 2027)
 

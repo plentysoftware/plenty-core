@@ -410,6 +410,9 @@ component SetupChoices inherits VerticalLayout {
 // starting again." and "Nothing changes unless you change it."); What you have, then New since you set up (marked
 // New), each choice a button that opens it (open-have(i), open-new(i)); Back and Next at the foot (Next says Done on
 // the last step). The words and the steps are plenty_ui::setup_steps's; the piece only draws them and changes nothing.
+// Leaving: the top bar's back arrow (go-back) and Android's Back both leave the rerun from any step, back to Settings
+// (Plenty Core 0.35.5, as Plenty Connect 0.36.7): the app's window sends Android's Back to the same place as go-back.
+// Only the foot's Back button (back) steps back a step, and leaves on the first.
 export component SetupRerunScreen inherits Rectangle {
     in property <string> title: "Set-up";
     in property <int> step: 1;

@@ -56,6 +56,13 @@ pub fn sync_app(_phone: &plenty_shell::phone::Phone) -> Option<Arc<dyn SyncApp>>
 }
 
 static PHONE: OnceLock<Option<Arc<Phone>>> = OnceLock::new();
+/// Whether the store started again at this start because the data key was lost for good (Plenty Core 0.35.5).
+static STARTED_AGAIN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether the store started again at this start, once: the window says so the first time it's asked.
+pub fn take_started_again() -> bool {
+    STARTED_AGAIN.swap(false, std::sync::atomic::Ordering::Relaxed)
+}
 static LINK: Mutex<Option<JoinLink>> = Mutex::new(None);
 
 pub fn set(p: Option<Arc<Phone>>) {
@@ -71,6 +78,20 @@ impl Phone {
     pub fn new(app: &slint::android::AndroidApp) -> Option<Arc<Phone>> {
         let dir = app.internal_data_path()?.join("connect");
         let store = Arc::new(Store::open(&dir).ok()?);
+        // every store sealed by default (Plenty Core 0.35.5): the sample's own store opens the way every app's does,
+        // sealed at its first open, and started again (its old copy kept) if this phone's data key was lost for good
+        if let Some(shell) = crate::system::phone() {
+            let on = plenty_ui::data_lock::is_on(None, false);
+            let said = match plenty_shell::secret::apply_data_lock_checked(shell, &store, on) {
+                Ok(plenty_shell::secret::Applied::Done(n)) => format!("on at start, {n} sealed"),
+                Ok(plenty_shell::secret::Applied::StartedAgain { .. }) => {
+                    STARTED_AGAIN.store(true, std::sync::atomic::Ordering::Relaxed);
+                    "the key was lost, started again with the old copy kept".to_string()
+                }
+                Err(e) => format!("not applied at start: {e}"),
+            };
+            crate::core0347::phone_log(&format!("data lock: {said}"));
+        }
         let install = match plenty_model::source::Ledger::get(store.as_ref(), "sample.install")
             .ok()
             .flatten()

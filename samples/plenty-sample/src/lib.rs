@@ -819,6 +819,11 @@ fn android_main(app: slint::android::AndroidApp) {
     start_mark("sync job");
     if let Ok(w) = SampleWindow::new() {
         start_mark("window");
+        // the data key was lost for good at this start: say so once (plenty_ui::data_lock::started_again)
+        if connect::take_started_again() {
+            let (title, body, _) = plenty_ui::data_lock::started_again("Sample", false);
+            w.set_message(format!("{title}. {body}").into());
+        }
         // the start work the first screen doesn't need waits for its first frame (Plenty Core 0.34.4), and each time
         // marked (the start, a tab chosen) goes to the log once its frame is drawn, for Screens' speed check: the
         // sample's own times, Plenty Core's baseline (plenty_ui::timing, Plenty Core 0.35.0). One rendering notifier

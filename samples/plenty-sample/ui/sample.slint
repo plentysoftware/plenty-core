@@ -76,7 +76,9 @@ export component SampleWindow inherits PlentyWindow {
         else if (root.screen == 86) { root.screen = 85; root.take-back-focus(); }
         else if (root.screen == 85) { root.screen = 1; root.take-back-focus(); }
         // Core 0.35.4's set-up rerun goes back a step, then to Settings; Getting your things to Settings
-        else if (root.screen == 87) { root.s4-back(); }
+        // Android's Back leaves the rerun from any step, as the top bar's arrow does (Plenty Core 0.35.5, as Connect
+        // 0.36.7): it changes nothing, so leaving is safe; the page's own Back button still steps back a step
+        else if (root.screen == 87) { root.screen = 1; root.take-back-focus(); }
         else if (root.screen == 88) { root.screen = 1; root.take-back-focus(); }
         // Core 0.35.1's pieces: the emoji sheet first, then the page
         else if (root.screen == 65) { root.screen = 64; root.take-back-focus(); }

@@ -169,7 +169,20 @@ jobs:
           HOUSEHOLD: ${{ inputs.household }}
         run: |
           PLENTY_TEST_FIXTURES=1 NODE_ENV=test nohup node --disable-warning=ExperimentalWarning test/blackbox/start-node.mjs 18990 > "$GITHUB_WORKSPACE/server.log" 2>&1 &
-          for i in $(seq 1 50); do curl -sf http://127.0.0.1:18990/api/v1/health > /dev/null && break; sleep 0.5; done
+          # the server answers on the runner before the household is made (Plenty Core 0.35.5: a silent short wait let a
+          # walk start against a server that wasn't up): up to 3 minutes, the tries logged, a plain failure otherwise
+          tries=0; up=; end=$((SECONDS + 180))
+          while [ "$SECONDS" -lt "$end" ]; do
+            tries=$((tries + 1))
+            curl -sf --max-time 2 http://127.0.0.1:18990/api/v1/health > /dev/null && { up=1; break; }
+            sleep 1
+          done
+          if [ -z "$up" ]; then
+            echo "::error::Test server didn't start: http://127.0.0.1:18990/api/v1/health didn't answer in 3 minutes ($tries tries)"
+            tail -50 "$GITHUB_WORKSPACE/server.log"
+            exit 1
+          fi
+          echo "The test server answered on the runner after $tries tries."
           # the web page's sign-in is kept for the walk after a reinstall, which asks for a new code (a code joins once
           # and lasts 15 minutes)
           echo "PLENTY_HOUSEHOLD_STATE=$GITHUB_WORKSPACE/.household-state.json" >> "$GITHUB_ENV"
@@ -229,6 +242,20 @@ jobs:
             PLENTY_SCREEN_VARIANTS=normal python3 -u "$CORE/tools/screens.py" "$PKG" "$1" 2>&1 | tee -a build.log
             return "${PIPESTATUS[0]}"
           }
+          # the server answers from inside the emulator before anything is installed or walked (Plenty Core 0.35.5, as
+          # Talk's Household): its health page through the emulator's own nc, up to 3 minutes
+          tries=0; up=; end=$((SECONDS + 180))
+          while [ "$SECONDS" -lt "$end" ]; do
+            tries=$((tries + 1))
+            adb shell 'printf "GET /api/v1/health HTTP/1.0\r\n\r\n" | nc -w 3 10.0.2.2 18990' 2>/dev/null | grep -q " 200 " && { up=1; break; }
+            sleep 2
+          done
+          if [ -z "$up" ]; then
+            echo "::error::Test server didn't start: the emulator got no answer from 10.0.2.2:18990 in 3 minutes ($tries tries)"
+            tail -50 server.log
+            exit 1
+          fi
+          echo "The test server answered from the emulator (10.0.2.2:18990) after $tries tries."
           walk out || { why; exit 1; }
           # uninstalled, installed again and joined again with a new code for the same person (the server knows the
           # phone as the same device by its group and install; its own records come back), then walked again

@@ -3066,6 +3066,68 @@ def swipe_check(mode):
         shell(f"input tap {b[0] + across * 15 // 100} {y}")
 
 
+# Plenty Core 0.35.5: Settings › Set-up, rerun, left by Android's Back from any step, as by the top bar's arrow (as
+# Plenty Connect 0.36.7): the rerun changes nothing, so leaving is right; the foot's Back button still steps back
+RERUN_ROW = "Set-up, rerun"
+rerun_checked = [False]
+
+
+def step_said(root):
+    """The rerun's "Step N of M" words on the screen, or None."""
+    return next((t for t in (label(n) for n in nodes(root)) if t.startswith("Step ") and " of " in t), None)
+
+
+def rerun_back_check(mode):
+    """In the sample, Settings › Set-up, rerun (Plenty Core 0.35.5): Next twice reaches step 3; the foot's Back goes
+    to step 2, Next to step 3 again; then Android's Back leaves the rerun for Settings at once (its row in sight, no
+    step words). Once a walk, in its own shard (special_shard)."""
+    if not PKG.startswith("org.plentysoftware.sample") or SHARD_K != special_shard("rerun back") or rerun_checked[0]:
+        return
+    rerun_checked[0] = True
+    if not open_settings(mode):
+        return
+    row = find_row(RERUN_ROW)
+    if row is None:
+        problem(f"{mode}: Settings has no {RERUN_ROW} (Plenty Core 0.35.5's rerun Back check)")
+        return
+    tap(row)
+    wait_still()
+    for _ in range(2):
+        if not tap_named("Next", last=True):
+            problem(f"{mode}: {RERUN_ROW} has no Next at its foot")
+            return
+        wait_still()
+    said = step_said(dump())
+    if not (said or "").startswith("Step 3 of"):
+        problem(f"{mode}: {RERUN_ROW}: Next twice showed {said!r}, not step 3")
+        shot(f"{mode}: {RERUN_ROW}, after Next twice")
+        return
+    if not tap_named("Back", last=True):
+        problem(f"{mode}: {RERUN_ROW} has no Back at its foot")
+        return
+    said = step_said(wait_still())
+    if not (said or "").startswith("Step 2 of"):
+        problem(f"{mode}: {RERUN_ROW}: the foot's Back on step 3 showed {said!r}, not step 2")
+        shot(f"{mode}: {RERUN_ROW}, the foot's Back")
+        return
+    tap_named("Next", last=True)
+    said = step_said(wait_still())
+    if not (said or "").startswith("Step 3 of"):
+        problem(f"{mode}: {RERUN_ROW}: Next from step 2 showed {said!r}, not step 3")
+        return
+    shell("input keyevent KEYCODE_BACK")
+    after = wait_still(least=0.8)
+    left = step_said(after)
+    back_in_settings = any(name.startswith(RERUN_ROW) for name, _ in tappables(after))
+    if left is not None or not back_in_settings:
+        problem(f"{mode}: {RERUN_ROW}: Android's Back on step 3 "
+                + (f"stayed in the rerun ({left})" if left else "didn't come back to Settings")
+                + " (it leaves the rerun from any step, Plenty Core 0.35.5)")
+        shot(f"{mode}: {RERUN_ROW}, Android's Back on step 3")
+        return
+    report.append(f"  - {RERUN_ROW}: the foot's Back stepped back a step; Android's Back on step 3 came back to Settings")
+
+
 # Plenty Core 0.34.8's new look, checked in the sample: one width for every dialog and menu, the share menu's roomy
 # rows, the QR code's logo, and the screenshot notice's three choices with Allow screenshot once
 NOTICE_ROW = "The screenshot notice"
@@ -4074,7 +4136,7 @@ FIRST_EXTRA = 10
 # Plenty Core 0.35.3, from round 5's shards (each special shard's time before and after its rows, beyond the others'):
 # the look 24, the bulk delete 5, the relock 18, the big bin 14; and the swipe check (a swipe row around a row that
 # holds) about 2
-SPECIAL_MINUTES = (("look", 24), ("bulk", 5), ("relock", 18), ("big bin", 14), ("swipe", 2))
+SPECIAL_MINUTES = (("look", 24), ("bulk", 5), ("relock", 18), ("big bin", 14), ("swipe", 2), ("rerun back", 1))
 
 
 def special_shard(name):
@@ -4213,6 +4275,7 @@ def run(mode):
     look_check(mode)
     lock_and_bin_checks(mode)
     swipe_check(mode)
+    rerun_back_check(mode)
     launch()
     join_first(mode)
     first_open(mode)

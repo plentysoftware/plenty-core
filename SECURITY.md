@@ -22,7 +22,15 @@ From Plenty Core **0.35.5**, everything an app keeps on the phone is sealed by d
 - **What it protects against:** someone who gets a copy of the app's files without the phone's Keystore: a file copied or pulled off the phone, storage taken out or read another way, a backup image, or a copy restored onto another phone. None of them can read anything.
 - **What it doesn't:** someone using the phone while it's unlocked, or anything running as the app itself. The key opens the first time the phone is unlocked after a restart and stays open until it next restarts, so reminders and syncing keep working while the phone is locked. App lock (a PIN, a pattern or the phone's own unlock) is what keeps another person out of the app on an unlocked phone.
 - **A key lost for good** (a new phone, a restore, a factory reset) never loses or damages data: the old copy is kept whole, still sealed, beside the store until the person removes it in Settings › Your data. The app starts again empty and gets everything back from Plenty Connect, or from a backup when it isn't joined. A Keystore that's only failing for the moment changes nothing.
-- **What it costs:** opening a store and reading a whole collection takes, in Check's release build (x86-64), the times its "How long a store takes to open, plain and sealed" step prints: they're given here once 0.35.5's Check has measured them. Sealing an existing store happens once, off the screen's thread.
+- **What it costs:** little. Measured by Check's "How long a store takes to open, plain and sealed" step (0.35.5, a release build on GitHub's x86-64 runner; a phone is slower, in proportion), opening a store and reading a whole collection took:
+
+  | Records | Plain | Sealed | Sealing it once |
+  | --- | --- | --- | --- |
+  | 0 | 0 ms | 0 ms | 8 ms |
+  | 1,000 | 2 ms | 3 ms | 22 ms |
+  | 10,000 | 20 ms | 28 ms | 140 ms |
+
+  Sealing an existing store happens once, off the screen's thread.
 
 ## What other apps can reach
 

@@ -114,10 +114,23 @@ fn again_keeps_the_old_copy(dir: &std::path::Path) -> String {
     if store.put("notes", "n1", serde_json::json!({ "title": "Sam's made-up note" }), 0).is_err() {
         return "starting again: a note wasn't kept".to_string();
     }
+    // a made-up key gone for good: the same decision the app's start makes, then the words it shows once
+    use plenty_store::datakey::{step, KeyState, Step};
+    let sealed = match plenty_crypto::keys::Key::from_slice(&[5; 32]) {
+        Ok(made_up) => store.lock_data(made_up).is_ok(),
+        Err(_) => false,
+    };
+    if !sealed || step(KeyState::Gone, store.holds_sealed()) != Step::StartAgain {
+        return "a lost key didn't start again".to_string();
+    }
     let aside = match store.start_again("20270102-101500") {
         Ok(a) => a,
         Err(e) => return format!("didn't start again: {e}"),
     };
+    let (title, _, (button, _)) = plenty_ui::data_lock::started_again("Sample", false);
+    if title.is_empty() || button != "Bring in a backup" {
+        return "the lost key's words are missing".to_string();
+    }
     let empty = store.list("notes").map(|l| l.is_empty()).unwrap_or(false);
     let whole = aside.join("store.db").exists();
     let listed = plenty_store::Store::kept_aside(&inner).len() == 1;
