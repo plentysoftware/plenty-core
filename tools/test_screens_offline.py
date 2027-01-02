@@ -33,7 +33,12 @@ Check, so a change to the walk is tried in seconds, not in a two-hour Screens ro
 - Rows passed under a tall header on the way down (large text's Weather pieces on a normal phone, Screens
   53170669793, from that job's last look): a drag on the header or in the margin moves nothing while the header's
   words change with every look, and stepping up from the page's end a third of the list at a time still walks them;
-  the sweep to the page's top begins its swipes on the rows, not the header, and reaches the top.
+  the sweep to the page's top tries again from between the rows when a swipe on the header moves nothing, and
+  reaches the top.
+- A swipe never begins on a row (first open's privacy step at large text, Screens 53203558639): its second scroll
+  must not land on Read the full privacy policy, and first open reaches the main screen.
+- Back from another app (round 2's self-test, Screens 53203569254): the page is swept from its top and no swipe
+  begins on the row that left, so the walk doesn't leave again and again ("lost its place 40 times").
 
 Usage: python3 tools/test_screens_offline.py
 """
@@ -1214,6 +1219,134 @@ def step_up_from_end(out):
     check(state["at"] == 0, f"header over the middle: the sweep to the top reaches it (left {state['at']} px down)")
 
 
+def swipe_off_rows(out):
+    """A swipe never begins on a row (Plenty Core 0.35.4, round 2's large-text 4/13, Screens 53203558639): first open's
+    privacy step at large text on a normal phone is cards of words with nothing to tap, then Read the full privacy
+    policy (which opens the browser) and I agree, carry on below them. With the swipe moved onto the list's rows
+    whenever they sat below the screen's middle, the second scroll began on Read the full privacy policy, the browser
+    came in front, and the walk never got past first open ("no Settings button on the main screen", four times). The
+    swipe must begin where it always has, and first open must get to the main screen without leaving the app."""
+    frame = look("large-text-weather-end.xml")
+
+    def page(nodes_):
+        o = ET.fromstring(ET.tostring(frame))
+        host = [n for n in o.iter("node") if n.get("class") == "android.view.View"
+                and n.get("bounds") == "[0,0][320,640]"][-1]
+        for c in list(host):
+            host.remove(c)
+        for cls, (x0, y0, x1, y1), w in nodes_:
+            ET.SubElement(host, "node", {"text": w, "class": cls, "package": PKG, "content-desc": "",
+                                         "clickable": "true" if cls.endswith("Button") else "false",
+                                         "enabled": "true", "scrollable": "false", "checkable": "false",
+                                         "checked": "false", "bounds": f"[{x0},{y0}][{x1},{y1}]"})
+        return o
+    text, button = "android.widget.TextView", "android.widget.Button"
+    read, agree = "Read the full privacy policy", "I agree, carry on"
+    looks = [
+        page([(text, (20, 40, 300, 140), "Your privacy, in plain words"),
+              (text, (20, 225, 300, 425), "It stays on your phone"), (text, (20, 441, 300, 600), "No ads, no tracking")]),
+        page([(text, (20, 20, 300, 200), "It stays on your phone"), (text, (20, 216, 300, 376), "No ads, no tracking"),
+              (text, (20, 392, 300, 544), "Nothing leaves without you"), (button, (20, 560, 300, 610), read)]),
+        page([(text, (20, 100, 300, 280), "Nothing leaves without you"), (button, (20, 300, 300, 350), read),
+              (button, (20, 380, 300, 430), agree)]),
+    ]
+    main = page([(text, (20, 40, 300, 140), "Plenty sample"), (button, (240, 24, 300, 80), "Settings")])
+    s = load_screens(out)
+    s.current[0] = "large-text"
+    phone = Phone({"first": looks, "main": [main]}, {agree: "main", read: None}, "first", size=(320, 640))
+    away = [False]
+
+    def sh(*args, timeout=60):
+        cmd = " ".join(str(a) for a in args)
+        if away[0]:
+            if "topResumedActivity" in cmd:
+                return "topResumedActivity=ActivityRecord{2 u0 com.android.browser/.Browser t3}"
+            if "uiautomator" in cmd:
+                return ("<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation=\"0\"/>"
+                        "UI hierchary dumped to: /dev/tty")
+            return ""
+        if "input swipe" in cmd:
+            x1, y1 = (int(v) for v in cmd.split("input swipe", 1)[1].split()[:2])
+            n = phone.node_at(x1, y1)
+            if n is not None and words(n) == read:
+                # a drag begun on the link, taken for a tap on it: the browser in front
+                away[0] = True
+                return ""
+            # any other swipe moves the page one look (the long cards: one swipe brings the link, the next I agree)
+            y2 = int(cmd.split("input swipe", 1)[1].split()[3])
+            name, at = phone.stack[-1]
+            phone.stack[-1][1] = max(0, min(len(phone.pages[name]) - 1, at + (1 if y2 < y1 else -1)))
+            return ""
+        return phone.sh(*args, timeout=timeout)
+    s.sh = sh
+    s.first_open("large-text")
+    check(not away[0], "swipe off rows: no swipe began on Read the full privacy policy (the browser never came in front)")
+    check("Settings" in dict(s.tappables(s.dump())), "swipe off rows: first open got to the main screen at large text")
+
+
+def back_from_other_app(out):
+    """Back from another app, the walk's swipes never tap the row that left (Plenty Core 0.35.4, round 2's self-test,
+    Screens 53203569254: Make it yours › Widgets, tiles and shortcuts, Weather pieces › Through Do Not Disturb and the
+    Switching guide's Open contacts.google.com each "went away", then "lost its place 40 times"). A page whose only row
+    is the one that leaves the app (Android's own page in front), below long words: the row is walked once, the app
+    brought back, the page swept from its top, and no swipe begins on that row, which would take the walk away again."""
+    frame = look("large-text-weather-end.xml")
+    leave = "Add the widget to the home screen"
+    o = ET.fromstring(ET.tostring(frame))
+    host = [n for n in o.iter("node") if n.get("class") == "android.view.View"
+            and n.get("bounds") == "[0,0][320,640]"][-1]
+    for c in list(host):
+        host.remove(c)
+    for cls, (x0, y0, x1, y1), w in (("android.widget.Button", (4, 24, 60, 80), "Back"),
+                                      ("android.widget.TextView", (60, 24, 300, 80), "Widgets, tiles and shortcuts"),
+                                      ("android.widget.TextView", (20, 96, 300, 480), "Ways to reach the app without "
+                                                                                     "opening it, in long words"),
+                                      ("android.widget.Button", (12, 500, 309, 560), leave)):
+        ET.SubElement(host, "node", {"text": w, "class": cls, "package": PKG, "content-desc": "",
+                                     "clickable": "true" if cls.endswith("Button") else "false", "enabled": "true",
+                                     "scrollable": "false", "checkable": "false", "checked": "false",
+                                     "bounds": f"[{x0},{y0}][{x1},{y1}]"})
+    s = load_screens(out)
+    s.current[0] = "normal"
+    phone = Phone({"widgets": [o]}, {leave: None}, "widgets", size=(320, 640))
+    away = [False]
+    left = [0]
+    other = look("lock-up.xml")
+
+    def sh(*args, timeout=60):
+        cmd = " ".join(str(a) for a in args)
+        if away[0]:
+            if "topResumedActivity" in cmd:
+                return "topResumedActivity=ActivityRecord{2 u0 com.android.launcher3/.Launcher t1}"
+            if "uiautomator" in cmd:
+                x = ET.fromstring(ET.tostring(other))
+                for n in x.iter("node"):
+                    n.set("package", "com.android.launcher3")
+                return ("<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>"
+                        + ET.tostring(x, encoding="unicode") + "UI hierchary dumped to: /dev/tty")
+            if "input keyevent" in cmd or "am start" in cmd or "monkey" in cmd:
+                away[0] = False
+            return ""
+        if "input swipe" in cmd or "input tap" in cmd:
+            x1, y1 = (int(v) for v in cmd.split("input ", 1)[1].split()[1:3])
+            n = phone.node_at(x1, y1)
+            if n is not None and words(n) == leave:
+                # a tap on the row, or a drag begun on it taken for one: Android's own page in front
+                away[0] = True
+                left[0] += 1
+                if "input tap" in cmd:
+                    phone.taps.append(leave)
+                return ""
+        return phone.sh(*args, timeout=timeout)
+    s.sh = sh
+    s.explore("normal", ["Settings", "Widgets"], 2, set(), ("Settings", "Widgets"), ("Settings",),
+              (("Settings", "Widgets"),))
+    gone = [p for p in s.problems if "went away" in p or "lost its place" in p]
+    check(left[0] == 1, f"back from another app: the row that leaves was tapped once, no swipe began on it ({left[0]})")
+    check(not gone, f"back from another app: the walk never lost its place ({gone[:2]})")
+    check(any(w.endswith(leave) for w in s.walked), "back from another app: the row was walked")
+
+
 def other_app_not_responding(out):
     """Android's "isn't responding" about another app (its permission controller, Plenty Core 0.35.3: over the join
     check's camera question, small-phone+large-text 6/13, Screens 52951039782): Wait is pressed and logged each time
@@ -1290,6 +1423,8 @@ def main():
         slow_back(out)
         pull_inside_list(out)
         step_up_from_end(out)
+        swipe_off_rows(out)
+        back_from_other_app(out)
         other_app_not_responding(out)
     if failures:
         print(f"{len(failures)} failed")

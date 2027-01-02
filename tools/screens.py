@@ -1778,16 +1778,28 @@ def swipe(up):
     # down from the middle: a swipe from 30% down began on the top bar's search box on the sideways screen (1080
     # high), so the list never moved and every "from the top again" sweep stayed where it was (faster checks 6.3)
     a, b = (int(h * 0.7), int(h * 0.3)) if up else (int(h * 0.5), int(h * 0.9))
-    # a page's own header over the screen's middle, above the list's rows in sight: the swipe begins on those rows,
-    # the same length. From y 320 of 640, large text's Weather pieces' sweep to its top began on the header (it
-    # reaches 410), moved nothing, and the page's top counted as reached (Plenty Core 0.35.4, Screens 53170669793)
-    rows = drag_rows(last_look[0]) if last_look[0] is not None else []
-    if rows and a < min(r[1] for r in rows):
-        length = abs(b - a)
-        mids = [(r[1] + r[3]) // 2 for r in rows]
-        a = max(mids) if up else min(mids)
-        b = max(0, a - length) if up else min(h - 1, a + length)
+    before = last_look[0]
     shell(f"input swipe {w // 2} {a} {w // 2} {b} 250")
+    # the swipe began above every list row in sight: it may have begun on the page's own header, which doesn't
+    # scroll (from y 320 of 640, large text's Weather pieces' sweep to its top began on the header, which reaches 410,
+    # moved nothing, and the page's top counted as reached: Plenty Core 0.35.4, Screens 53170669793). If the page
+    # didn't move, once more from between two of those rows, the same length, never on a row: a drag begun on a row
+    # can be taken for a tap on it (first open's Read the full privacy policy, below the cards, would open the
+    # browser; the first try here began on it and the large-text walk never got past first open, round 2's 4/13)
+    rows = drag_rows(before) if before is not None else []
+    if rows and a < min(r[1] for r in rows):
+        gap = gap_between(rows)
+        time.sleep(0.3)
+        if gap is not None and not list_moved(before, fresh_dump()):
+            length = abs(b - a)
+            shell(f"input swipe {w // 2} {gap} {w // 2} {max(0, gap - length) if up else min(h - 1, gap + length)} 250")
+
+
+def gap_between(rows):
+    """The height halfway across the first gap (4 px or more) between two of the row boxes `rows`, top to bottom:
+    where a drag is inside the list and on no row. None when no two rows have a gap between them."""
+    rs = sorted(rows, key=lambda r: r[1])
+    return next(((p[3] + q[1]) // 2 for p, q in zip(rs, rs[1:]) if q[1] - p[3] >= 4), None)
 
 
 def drag_rows(root):
@@ -1912,10 +1924,12 @@ STEP_UPS = 60
 
 
 def step_up(root):
-    """The list pulled down about a third of its height, slowly, from inside it: the drag begins on the highest of its
+    """The list pulled down about a third of its height, slowly, from inside it: the drag begins between two of its
     rows in sight (never on the page's header, which doesn't scroll: large text's Weather pieces' header reaches 64%
-    down a normal phone, Plenty Core 0.35.4, Screens 53170669793, 4/13), at the rows' left edge, and once more in the
-    page's side margin if that moved nothing. True when the list's rows moved; False at the page's top, or with no
+    down a normal phone, Plenty Core 0.35.4, Screens 53170669793, 4/13), then in the page's side margin, until one
+    moves the list. Never on a row: a drag begun on a row can be taken for a tap on it (round 2's self-test: Add the
+    widget, Through Do Not Disturb and Open contacts.google.com, each tapped again by a swipe begun on it, took the
+    walk to another app 40 times running). True when the list's rows moved; False at the page's top, or with no
     row in sight to begin on. The looks after it are the walk's to read, not this."""
     whole = extent(root)
     rows = [b for nm, b in wide_rows(root) for m in [dict(tappables(root)).get(nm)]
@@ -1931,8 +1945,14 @@ def step_up(root):
     to = min(top + max(24, height // 3), bottom)
     was = wide_rows(root)
     lefts = [b[0] for _, n in tappables(root) for b in [bounds(n)] if b and b[0] > 0]
-    for x in (min(b[0] for b in rows) + 10, max(4, min(lefts) // 2) if lefts else whole[2] // 2):
-        shell(f"input swipe {x} {top} {x} {to} 600")
+    gap = gap_between(rows)
+    starts = ([((whole[0] + whole[2]) // 2, gap, min(gap + max(24, height // 3), whole[3] - 1))] if gap is not None
+              else [])
+    margin = max(4, min(lefts) // 2) if lefts else 4
+    if not any(r[0] <= margin < r[2] and r[1] <= top < r[3] for r in rows):
+        starts.append((margin, top, to))
+    for x, y0, y1 in starts:
+        shell(f"input swipe {x} {y0} {x} {y1} 600")
         time.sleep(0.8)
         settle_list()
         if wide_rows(dump()) != was:
