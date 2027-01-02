@@ -41,7 +41,9 @@ pub fn waits(w: &SampleWindow) {
 /// Lock the data on this phone (Plenty Core 0.35.0, C4), proved on a made-up store of the sample's own: 200 made-up
 /// notes kept plain, then locked with this phone's data key from the Keystore (`apply_data_lock`), then the store's
 /// files read byte by byte for the notes' words. The message line says how many were sealed and whether any plain
-/// words were left; the phone's log says it too ("data lock: …"). Off the screen's thread.
+/// words were left; the phone's log says it too ("data lock: …"). Since Plenty Core 0.35.5 it also says what the
+/// Keystore says of the key (open, once made) and starts the made-up store again as a lost key would, checking the old
+/// copy is kept whole beside it and removed only when asked. Off the screen's thread.
 pub fn data_lock(w: &SampleWindow) {
     let Some(phone) = crate::system::phone() else {
         w.set_message("No phone here".into());
@@ -89,10 +91,39 @@ fn locked_store(phone: &'static plenty_shell::phone::Phone, dir: &std::path::Pat
         }
     }
     let plain = bytes.windows(6).any(|w| w == b"quince");
+    let state = plenty_shell::secret::data_key_state(phone);
+    let kept = again_keeps_the_old_copy(dir);
     let _ = std::fs::remove_dir_all(dir);
     match (plain, back) {
-        (false, true) => format!("{sealed} made-up notes locked, no plain words left in the files"),
+        (false, true) => {
+            format!("{sealed} made-up notes locked, no plain words left in the files; the key is {state:?}; {kept}")
+        }
         (true, _) => "Plain words were left in the files".to_string(),
         (false, false) => "Locked, but a note didn't read back".to_string(),
+    }
+}
+
+/// The made-up store started again as a lost key would (`Store::start_again`; the app's own key is never touched):
+/// the store empty, its old copy kept whole beside it and listed, then removed as Settings › Your data would.
+fn again_keeps_the_old_copy(dir: &std::path::Path) -> String {
+    let inner = dir.join("again");
+    let store = match plenty_store::Store::open(&inner) {
+        Ok(s) => s,
+        Err(e) => return format!("starting again didn't open: {e}"),
+    };
+    if store.put("notes", "n1", serde_json::json!({ "title": "Sam's made-up note" }), 0).is_err() {
+        return "starting again: a note wasn't kept".to_string();
+    }
+    let aside = match store.start_again("20270102-101500") {
+        Ok(a) => a,
+        Err(e) => return format!("didn't start again: {e}"),
+    };
+    let empty = store.list("notes").map(|l| l.is_empty()).unwrap_or(false);
+    let whole = aside.join("store.db").exists();
+    let listed = plenty_store::Store::kept_aside(&inner).len() == 1;
+    let removed = plenty_store::Store::remove_kept_aside(&inner, &aside).is_ok() && !aside.exists();
+    match (empty, whole, listed, removed) {
+        (true, true, true, true) => "a lost key keeps the old copy whole".to_string(),
+        _ => format!("starting again went wrong (empty {empty}, kept {whole}, listed {listed}, removed {removed})"),
     }
 }

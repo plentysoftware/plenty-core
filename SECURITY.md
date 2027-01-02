@@ -15,6 +15,15 @@ Plenty Core holds the family's encryption and sync code. It never holds a phone'
 - **Android's own backup and device transfer are off** for every app (the shell's manifest: `allowBackup`, `fullBackupContent` and `dataExtractionRules`, 0.34.2). A person's data leaves the phone only the family's ways: Plenty Connect, Transfer between devices and Bring in.
 - **Only the permissions an app needs:** each app lists its permissions with a reason (`android/permissions.txt`), and its Build fails on any other.
 
+## What's sealed on the phone
+
+From Plenty Core **0.35.5**, everything an app keeps on the phone is sealed by default, for everyone: its records, its database file (SQLCipher, whole), its kept files and its thumbnails (AES-256-GCM, `plenty-store::sealing`). The key is 32 random bytes made on the phone at the first open, wrapped by an Android Keystore key (AES-256-GCM, in the phone's TEE; StrongBox isn't needed). It asks for no passphrase and no unlock of its own, and it never leaves the phone: not to Plenty Connect, not in a backup. The person can turn it off in Settings › Privacy and security, after a question.
+
+- **What it protects against:** someone who gets a copy of the app's files without the phone's Keystore: a file copied or pulled off the phone, storage taken out or read another way, a backup image, or a copy restored onto another phone. None of them can read anything.
+- **What it doesn't:** someone using the phone while it's unlocked, or anything running as the app itself. The key opens the first time the phone is unlocked after a restart and stays open until it next restarts, so reminders and syncing keep working while the phone is locked. App lock (a PIN, a pattern or the phone's own unlock) is what keeps another person out of the app on an unlocked phone.
+- **A key lost for good** (a new phone, a restore, a factory reset) never loses or damages data: the old copy is kept whole, still sealed, beside the store until the person removes it in Settings › Your data. The app starts again empty and gets everything back from Plenty Connect, or from a backup when it isn't joined. A Keystore that's only failing for the moment changes nothing.
+- **What it costs:** opening a store and reading a whole collection takes, in Check's release build (x86-64), the times its "How long a store takes to open, plain and sealed" step prints: they're given here once 0.35.5's Check has measured them. Sealing an existing store happens once, off the screen's thread.
+
 ## What other apps can reach
 
 Reviewed one by one in Plenty Core 0.35.3 (the outside review's ENG-04). Everything else in the shell's manifest is not exported: only the app itself, or its own notifications and widgets, can reach it.

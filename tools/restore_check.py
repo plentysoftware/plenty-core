@@ -32,6 +32,12 @@ The spec (the app's tools/restore.json; Talk's is templates/app/tools/restore.js
                  "time" (within 1000 ms); `flags`, each {"column", "field", "on", "off"} (default "1" and "0"):
                  every row matched must carry the sent flag; `empty_before`: nothing of this kind may be written
                  before the roles are given
+                 A store the app keeps to itself, sealed on the phone (Plenty Core 0.35.5: `content query` can't read
+                 it), is `"kind": "log"` instead, with `name`, `sent`, and `line`: a pattern for the line the app
+                 writes to the phone's log once it has brought them in ("restore: contacts (?P<n>\\d+) in Talk,
+                 (?P<pinned>\\d+) pinned"), whose group `n` counts every record; `counts` names a sent field for
+                 each other group ({"pinned": "pinned"}: the records sent with it set). The last such line counts:
+                 short, or no line at all, is a problem; more than were sent is twice
   first_open     null, or {"start": "Start fresh", "step": "Make it my", "ask": "set as default"}: step 7
 
 A field is a dotted path into the record's data ("name.display").
@@ -124,6 +130,48 @@ def count(store, sent, rows):
     return out
 
 
+def log_count(store, sent, text):
+    """A "log" store's one entry, from the phone's log `text` (the last line that matches its `line`): (its label,
+    1 when every count is what was sent, 0 when one is short or there's no such line, 2 when there are more), and
+    the counts that are wrong (as count gives its wrong flags)."""
+    records = sent.get(store["sent"], [])
+    want = {"n": len(records)}
+    for group, name in (store.get("counts") or {}).items():
+        want[group] = sum(1 for r in records if field(r.get("data", {}), name))
+    lab = f"{store['name']} ({len(records)} sent)"
+    if not records:
+        return []
+    found = [m for m in (re.search(store["line"], line) for line in text.splitlines()) if m]
+    if not found:
+        return [(lab, 0, [f"no line in the phone's log like {store['line']!r}"])]
+    m = found[-1]
+    got = {g: int(m.group(g)) for g in want}
+    short = [f"{g} {got[g]}, sent {want[g]}" for g in want if got[g] < want[g]]
+    more = [f"{g} {got[g]}, sent {want[g]}" for g in want if got[g] > want[g]]
+    if short:
+        return [(lab, 0, short)]
+    if more:
+        return [(lab, 2, more)]
+    return [(lab, 1, [])]
+
+
+def check_log_store(s):
+    """A "log" store's mistakes, as lines."""
+    wrong = []
+    name = s.get("name", "?")
+    for k in ("name", "sent", "line"):
+        if k not in s:
+            wrong.append(f"spec: store {name} has no {k}")
+    try:
+        groups = re.compile(s.get("line", "")).groupindex
+    except re.error as e:
+        return wrong + [f"spec: store {name}: its line isn't a pattern ({e})"]
+    for g in ["n"] + list((s.get("counts") or {}).keys()):
+        if g not in groups:
+            wrong.append(f"spec: store {name}: its line has no (?P<{g}>...) group")
+    return wrong
+
+
 def check_spec(spec):
     """The spec's mistakes, as lines (an empty list when it's right)."""
     wrong = []
@@ -131,6 +179,12 @@ def check_spec(spec):
         if not isinstance(spec.get(k), list):
             wrong.append(f"spec: {k} must be a list")
     for s in spec.get("stores") or []:
+        if s.get("kind") == "log":
+            wrong += check_log_store(s)
+            continue
+        if s.get("kind", "content") != "content":
+            wrong.append(f"spec: store {s.get('name', '?')}: kind {s.get('kind')!r} isn't content or log")
+            continue
         for k in ("name", "sent", "uri", "projection", "match"):
             if k not in s:
                 wrong.append(f"spec: store {s.get('name', '?')} has no {k}")
@@ -232,8 +286,10 @@ def main(argv):
         return parse_rows(text)
 
     def counts():
-        """{store: [(label, n, wrong flags)]}"""
-        return {s["name"]: count(s, sent, read(s)) for s in stores}
+        """{store: [(label, n, wrong flags)]}; the phone's log read once for the "log" stores"""
+        logged = adb("logcat", "-d") if any(s.get("kind") == "log" for s in stores) else ""
+        return {s["name"]: log_count(s, sent, logged) if s.get("kind") == "log" else count(s, sent, read(s))
+                for s in stores}
 
     def show(c):
         return "; ".join(f"{k} " + ", ".join(f"{lab}×{n}" for lab, n, _ in v) for k, v in c.items())

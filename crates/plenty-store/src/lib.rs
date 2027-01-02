@@ -14,6 +14,7 @@
 //! ```
 
 pub mod binfile;
+pub mod datakey;
 pub mod extras;
 /// Every change kept for a while, so any of it can be undone (Plenty Core 0.35.0, C2).
 pub mod history;
@@ -184,6 +185,20 @@ pub struct TakenIn {
     pub data: Value,
 }
 
+/// The start of the name of a folder a store's old copy is kept in after its data key was lost for good
+/// (`unopened-<stamp>`, beside `store.db`; [`Store::start_again`]).
+pub const ASIDE: &str = "unopened-";
+
+/// `path` with `suffix` after its whole name (`store.db` and `-wal`: `store.db-wal`).
+fn with_name(path: &Path, suffix: &str) -> PathBuf {
+    let mut name = path
+        .file_name()
+        .map(|n| n.to_os_string())
+        .unwrap_or_default();
+    name.push(suffix);
+    path.with_file_name(name)
+}
+
 /// How many records one step of locking or unlocking the data changes, each step its own transaction (Plenty Core
 /// 0.35.0, C4): a phone that stops part-way keeps every step it finished, and the rest is done next time.
 pub const LOCK_STEP: usize = 400;
@@ -307,6 +322,92 @@ impl Store {
     /// Whether the data key is set (Lock the data on this phone is on here).
     pub fn data_locked(&self) -> bool {
         self.data_key().is_some()
+    }
+
+    /// Whether anything here was sealed under a data key: the database file encrypted whole, or a record sealed (an
+    /// older 0.35.0 store). A store that isn't opens with any key, so a lost key loses nothing.
+    pub fn holds_sealed(&self) -> bool {
+        self.database_sealed()
+            || match self.data_counts() {
+                Ok((_, sealed)) => sealed > 0,
+                Err(_) => true,
+            }
+    }
+
+    /// Starts this store again, empty, after its data key is gone for good (Plenty Core 0.35.5: the Keystore key
+    /// missing or invalidated, a new phone, a restore or a reset). Nothing is deleted: the database (and its
+    /// `-wal`, `-shm` and any swap left part-way) and the kept files move, whole, into a folder beside it named
+    /// `unopened-<stamp>` ([`ASIDE`]), which stays until the person removes it ([`Store::remove_kept_aside`]). The
+    /// store forgets its key; the app then gets everything again from Plenty Connect or a backup. Gives the folder.
+    pub fn start_again(&self, stamp: &str) -> Result<PathBuf, StoreError> {
+        let dir = self
+            .path
+            .parent()
+            .map(Path::to_path_buf)
+            .ok_or_else(|| StoreError::File(io::Error::other("the store has no folder")))?;
+        let mut name = format!("{ASIDE}{stamp}");
+        let mut n = 1;
+        while dir.join(&name).exists() {
+            n += 1;
+            name = format!("{ASIDE}{stamp}-{n}");
+        }
+        let aside = dir.join(&name);
+        let mut db = self.db();
+        // let go of the file first: nothing reads or writes it while it moves
+        *db = Connection::open_in_memory()?;
+        fs::create_dir_all(&aside)?;
+        for from in [
+            self.path.clone(),
+            with_name(&self.path, "-wal"),
+            with_name(&self.path, "-shm"),
+            sealing::next_path(&self.path),
+            sealing::old_path(&self.path),
+        ] {
+            if from.exists() {
+                if let Some(file) = from.file_name() {
+                    fs::rename(&from, aside.join(file))?;
+                }
+            }
+        }
+        if self.files.exists() {
+            fs::rename(&self.files, aside.join("files"))?;
+        }
+        fs::create_dir_all(&self.files)?;
+        *db = Self::open_conn(&self.path, None)?;
+        drop(db);
+        *self.key.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        Ok(aside)
+    }
+
+    /// The copies [`Store::start_again`] kept beside the store in `dir`, oldest first: each its folder and stamp.
+    pub fn kept_aside(dir: &Path) -> Vec<(PathBuf, String)> {
+        let mut out: Vec<(PathBuf, String)> = fs::read_dir(dir)
+            .map(|list| {
+                list.flatten()
+                    .filter_map(|e| {
+                        let name = e.file_name().to_string_lossy().into_owned();
+                        let stamp = name.strip_prefix(ASIDE)?.to_string();
+                        e.path().is_dir().then(|| (e.path(), stamp))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        out.sort_by(|a, b| a.1.cmp(&b.1));
+        out
+    }
+
+    /// Removes a copy [`Store::start_again`] kept, when the person asks to (Settings › Your data): only a folder named
+    /// `unopened-…` right beside the store in `dir`, never anything else.
+    pub fn remove_kept_aside(dir: &Path, folder: &Path) -> Result<(), StoreError> {
+        let beside = folder.parent() == Some(dir);
+        let named = folder
+            .file_name()
+            .is_some_and(|n| n.to_string_lossy().starts_with(ASIDE));
+        if !beside || !named {
+            return Err(StoreError::File(io::Error::other("not a copy kept aside")));
+        }
+        fs::remove_dir_all(folder)?;
+        Ok(())
     }
 
     /// How many records are kept plain, and how many sealed.
@@ -1861,5 +1962,147 @@ mod tests {
         assert_eq!(s.list("todo").unwrap().len(), 1);
         Ledger::remove(&s, "server-key").unwrap();
         assert_eq!(Ledger::get(&s, "server-key").unwrap(), None);
+    }
+
+    #[test]
+    fn a_lost_key_starts_again_and_keeps_the_old_copy_whole() {
+        let dir = tempfile::tempdir().unwrap();
+        let old = Key::from_slice(&[4; 32]).unwrap();
+        let s = Store::open(dir.path()).unwrap();
+        assert!(
+            !s.holds_sealed(),
+            "a new store holds nothing sealed, so a lost key loses nothing"
+        );
+        s.put(
+            "notes",
+            "n1",
+            json!({ "title": "Riley's made-up quince jam" }),
+            1,
+        )
+        .unwrap();
+        let (hash, _) = s
+            .keep_file(&mut &b"Sam's made-up receipt"[..], 1000)
+            .unwrap();
+        s.lock_data(old.clone()).unwrap();
+        assert!(s.holds_sealed());
+        // the key is gone for good (a new phone): the store starts again, empty, and nothing is deleted
+        let aside = s.start_again("20270102-1015").unwrap();
+        assert!(!s.data_locked(), "the old key is forgotten");
+        assert!(
+            s.list("notes").unwrap().is_empty(),
+            "the store starts empty"
+        );
+        assert!(!s.has_file(&hash));
+        assert!(
+            aside.join("store.db").exists() && aside.join("files").join(hash.as_str()).exists()
+        );
+        assert!(
+            !s.database_sealed(),
+            "the new store.db is a new, plain file until it's locked"
+        );
+        // it works as a new store, sealed under the new key
+        let new = Key::from_slice(&[5; 32]).unwrap();
+        s.lock_data(new).unwrap();
+        s.put(
+            "notes",
+            "n2",
+            json!({ "title": "Back from Plenty Connect" }),
+            2,
+        )
+        .unwrap();
+        assert_eq!(s.list("notes").unwrap().len(), 1);
+        // the copy kept aside is whole: with the old key (were it ever found) it opens, note and file
+        let back = Store::open_with_key(&aside, Some(old)).unwrap();
+        let note = back.get("notes", "n1").unwrap().unwrap();
+        assert_eq!(note.data["title"], "Riley's made-up quince jam");
+        let mut bytes = Vec::new();
+        back.open_kept(&hash)
+            .unwrap()
+            .read_to_end(&mut bytes)
+            .unwrap();
+        assert_eq!(bytes, b"Sam's made-up receipt");
+        drop(back);
+        // listed for Settings › Your data, a second start the same minute gets its own folder
+        let again = s.start_again("20270102-1015").unwrap();
+        assert_ne!(again, aside);
+        let kept = Store::kept_aside(dir.path());
+        assert_eq!(kept.len(), 2);
+        assert_eq!(kept[0].1, "20270102-1015");
+        // only a kept copy beside the store is ever removed
+        assert!(Store::remove_kept_aside(dir.path(), &dir.path().join("files")).is_err());
+        assert!(Store::remove_kept_aside(dir.path(), &aside.join("files")).is_err());
+        assert!(dir.path().join("files").exists());
+        Store::remove_kept_aside(dir.path(), &aside).unwrap();
+        assert!(!aside.exists());
+        assert_eq!(Store::kept_aside(dir.path()).len(), 1);
+    }
+
+    #[test]
+    fn a_swap_stopped_part_way_moves_aside_whole() {
+        // a phone that stopped mid-swap leaves store.db.next beside the store: starting again moves it too, so no
+        // half-sealed file is ever left behind or taken for the new store
+        let dir = tempfile::tempdir().unwrap();
+        let s = Store::open(dir.path()).unwrap();
+        s.lock_data(Key::from_slice(&[4; 32]).unwrap()).unwrap();
+        fs::write(
+            sealing::next_path(&dir.path().join("store.db")),
+            b"half of a swap",
+        )
+        .unwrap();
+        let aside = s.start_again("20270102-1016").unwrap();
+        assert!(!sealing::next_path(&dir.path().join("store.db")).exists());
+        let moved = aside.join(
+            sealing::next_path(Path::new("store.db"))
+                .file_name()
+                .unwrap(),
+        );
+        assert_eq!(fs::read(moved).unwrap(), b"half of a swap");
+        drop(s);
+        // and the new store opens plain and clean
+        let s = Store::open(dir.path()).unwrap();
+        assert!(!s.database_sealed());
+        assert!(s.list("notes").unwrap().is_empty());
+    }
+
+    /// How long opening takes, plain and sealed (Plenty Core 0.35.5: every store sealed by default), for 0, 1,000
+    /// and 10,000 made-up records: open, then the first read of a whole collection. Run by Check in a release
+    /// build with its numbers printed (`cargo test -p plenty-store --release -- --ignored --nocapture open_cost`);
+    /// CHANGES.md and SECURITY.md carry them.
+    #[test]
+    #[ignore]
+    fn open_cost() {
+        use std::time::Instant;
+        let key = Key::from_slice(&[7; 32]).unwrap();
+        for n in [0usize, 1_000, 10_000] {
+            let dir = tempfile::tempdir().unwrap();
+            {
+                let s = Store::open(dir.path()).unwrap();
+                for i in 0..n {
+                    let data = json!({ "title": format!("Made-up note {i}"), "body": "Riley and Sam's made-up words" });
+                    s.put("notes", &format!("n{i}"), data, 1).unwrap();
+                }
+            }
+            let t = Instant::now();
+            let s = Store::open(dir.path()).unwrap();
+            let got = s.list("notes").unwrap().len();
+            let plain = t.elapsed();
+            assert_eq!(got, n);
+            let t = Instant::now();
+            s.lock_data(key.clone()).unwrap();
+            let sealing = t.elapsed();
+            drop(s);
+            let t = Instant::now();
+            let s = Store::open(dir.path()).unwrap();
+            s.set_data_key(Some(key.clone())).unwrap();
+            let got = s.list("notes").unwrap().len();
+            let sealed = t.elapsed();
+            assert_eq!(got, n);
+            println!(
+                "open cost: {n} records: plain open and read {} ms, sealed open and read {} ms, sealing once {} ms",
+                plain.as_millis(),
+                sealed.as_millis(),
+                sealing.as_millis()
+            );
+        }
     }
 }

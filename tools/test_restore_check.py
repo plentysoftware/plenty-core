@@ -92,6 +92,28 @@ def main():
         print("right: an unknown match stops")
     else:
         raise SystemExit("an unknown match was taken")
+    # a store the app keeps to itself, sealed: counted from the line it writes to the phone's log (Core 0.35.5)
+    talk = {"name": "contacts in Talk", "kind": "log", "sent": "contacts",
+            "line": r"restore: contacts (?P<n>\d+) in Talk, (?P<pinned>\d+) pinned", "counts": {"pinned": "starred"}}
+    expect(rc.check_spec({**SPEC, "stores": [talk]}), [], "a log store's spec")
+    logged = ("01-02 10:15:00.000 I plenty: restore: contacts 1 in Talk, 0 pinned\n"
+              "01-02 10:15:04.000 I plenty: restore: contacts 2 in Talk, 1 pinned\n")
+    expect(rc.log_count(talk, SENT, logged), [("contacts in Talk (2 sent)", 1, [])], "the last line, every count right")
+    expect(rc.log_count(talk, SENT, logged.splitlines()[0]),
+           [("contacts in Talk (2 sent)", 0, ["n 1, sent 2", "pinned 0, sent 1"])], "a short count fails")
+    expect(rc.log_count(talk, SENT, "01-02 10:15:00.000 I plenty: restore: contacts 2 in Talk, 0 pinned"),
+           [("contacts in Talk (2 sent)", 0, ["pinned 0, sent 1"])], "a lost pin fails")
+    missing = rc.log_count(talk, SENT, "01-02 10:15:00.000 I plenty: joined\n")
+    expect([n for _, n, _ in missing], [0], "no line fails")
+    expect("no line in the phone's log" in missing[0][2][0], True, "and says so")
+    expect([n for _, n, _ in rc.log_count(talk, SENT, "restore: contacts 4 in Talk, 1 pinned")], [2], "more is twice")
+    expect(rc.log_count(talk, {}, logged), [], "nothing sent of a kind")
+    wrong = rc.check_spec({**SPEC, "stores": [{**talk, "line": "restore: contacts (\\d+)"},
+                                              {"name": "x", "kind": "files", "sent": "x"}]})
+    for part in ("no (?P<n>...) group", "no (?P<pinned>...) group", "kind 'files'"):
+        if not any(part in w for w in wrong):
+            raise SystemExit(f"check_spec didn't refuse {part}: {wrong}")
+    print("right: a broken log store refused")
     print("restore_check.py's pure parts: right")
 
 

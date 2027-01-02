@@ -6,10 +6,14 @@ import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
 
+import android.security.keystore.KeyPermanentlyInvalidatedException;
+
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
+import java.security.UnrecoverableEntryException;
 import java.util.Arrays;
 
+import javax.crypto.AEADBadTagException;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
@@ -123,6 +127,68 @@ public final class PlentySecret {
         if (sealed == null) return null;
         if (!p.edit().putString("plenty_data_key", Base64.encodeToString(sealed, Base64.NO_WRAP)).commit()) return null;
         return k;
+    }
+
+    /** dataKeyState: the kept data key opens. */
+    public static final int KEY_OPEN = 0;
+    /** dataKeyState: no data key kept yet (dataKey makes one). */
+    public static final int KEY_FRESH = 1;
+    /** dataKeyState: gone for good (the Keystore key missing or invalidated: a new phone, a restore, a reset). */
+    public static final int KEY_GONE = 2;
+    /** dataKeyState: the Keystore failed just now for another reason; try again later, change nothing. */
+    public static final int KEY_FAILING = 3;
+
+    /**
+     * Whether the kept data key opens, without making anything (dataKey makes a Keystore key when it's missing).
+     * Only KEY_GONE means the key can never open again.
+     */
+    public static int dataKeyState(Context c) {
+        String kept = prefs(c, "plenty_secrets").getString("plenty_data_key", null);
+        if (kept == null) return KEY_FRESH;
+        byte[] sealed;
+        try {
+            sealed = Base64.decode(kept, Base64.NO_WRAP);
+        } catch (IllegalArgumentException e) {
+            return KEY_GONE;
+        }
+        if (sealed.length < 28) return KEY_GONE;
+        try {
+            KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+            ks.load(null);
+            if (!ks.containsAlias("plenty_data_lock")) return KEY_GONE;
+            KeyStore.Entry e = ks.getEntry("plenty_data_lock", null);
+            if (!(e instanceof KeyStore.SecretKeyEntry)) return KEY_GONE;
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, ((KeyStore.SecretKeyEntry) e).getSecretKey(),
+                    new GCMParameterSpec(128, sealed, 0, 12));
+            byte[] k = cipher.doFinal(sealed, 12, sealed.length - 12);
+            Arrays.fill(k, (byte) 0);
+            return KEY_OPEN;
+        } catch (KeyPermanentlyInvalidatedException | AEADBadTagException | UnrecoverableEntryException e) {
+            return KEY_GONE;
+        } catch (Exception e) {
+            return KEY_FAILING;
+        }
+    }
+
+    /**
+     * After KEY_GONE: the kept data key moved aside (plenty_data_key_old_<stamp>, never deleted) and the dead
+     * Keystore key removed, so the next dataKey makes a new one. False if that couldn't be kept.
+     */
+    public static boolean dataKeyStartAgain(Context c, String stamp) {
+        SharedPreferences p = prefs(c, "plenty_secrets");
+        String kept = p.getString("plenty_data_key", null);
+        SharedPreferences.Editor ed = p.edit();
+        if (kept != null) ed.putString("plenty_data_key_old_" + stamp, kept);
+        if (!ed.remove("plenty_data_key").commit()) return false;
+        try {
+            KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+            ks.load(null);
+            if (ks.containsAlias("plenty_data_lock")) ks.deleteEntry("plenty_data_lock");
+        } catch (Exception e) {
+            return false;
+        }
+        return true;
     }
 
     /** Opens what sealBytes made, or null. */

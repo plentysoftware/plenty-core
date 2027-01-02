@@ -109,12 +109,137 @@ pub fn data_key(phone: &Phone) -> Result<plenty_crypto::keys::Key, String> {
         .map_err(|_| "The data key isn't whole.".to_string())
 }
 
+/// What the Keystore says of the kept data key, without making anything (Plenty Core 0.35.5): see
+/// [`plenty_store::datakey::KeyState`]. A failure to ask at all is taken as failing, which changes nothing.
+pub fn data_key_state(phone: &Phone) -> plenty_store::datakey::KeyState {
+    let code = phone.with("the data key's state couldn't be read", |env, c| {
+        let cls = class(env, c, CLASS)?;
+        env.call_static_method(
+            &cls,
+            "dataKeyState",
+            "(Landroid/content/Context;)I",
+            &[JValue::Object(c)],
+        )?
+        .i()
+    });
+    plenty_store::datakey::KeyState::from_code(code.unwrap_or(-1))
+}
+
+/// What [`apply_data_lock_checked`] did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Applied {
+    /// Locked or opened as asked: how many records changed.
+    Done(usize),
+    /// The data key was gone for good (a new phone, a restore, a factory reset) and the store held what it sealed:
+    /// the old copy is kept whole in `kept` (never deleted; Settings › Your data removes it when the person asks),
+    /// the store started again empty under a new key, and everything comes back from Plenty Connect or a backup.
+    /// Show `plenty_ui::data_lock::started_again`.
+    StartedAgain {
+        /// The folder the old copy is kept in.
+        kept: std::path::PathBuf,
+    },
+}
+
+/// Lock the data on this phone, on or off, for an app's store, saying what it did (Plenty Core 0.35.5; see
+/// [`apply_data_lock`]). Before anything, the Keystore is asked whether the kept key still opens
+/// ([`data_key_state`]): failing just now, nothing changes and it says to try again later; gone for good with
+/// nothing sealed, a new key is made; gone with the store holding what it sealed, the store starts again
+/// ([`plenty_store::Store::start_again`]: the old copy kept whole beside it) under a new key.
+pub fn apply_data_lock_checked(
+    phone: &Phone,
+    store: &plenty_store::Store,
+    on: bool,
+) -> Result<Applied, String> {
+    use plenty_store::datakey::{step, Step};
+    if !on && !store.holds_sealed() {
+        // off, with nothing sealed: plain as it is, no key asked for
+        return store
+            .set_data_key(None)
+            .map(|()| Applied::Done(0))
+            .map_err(|e| e.to_string());
+    }
+    let mut kept = None;
+    match step(data_key_state(phone), store.holds_sealed()) {
+        Step::UseKey => {}
+        Step::TryLater => {
+            return Err(plenty_ui::words::word("plenty_core_data_key_later").to_string())
+        }
+        Step::NewKey => forget_data_key(phone)?,
+        Step::StartAgain => {
+            let stamp = stamp_now();
+            let folder = store.start_again(&stamp).map_err(|e| e.to_string())?;
+            forget_data_key(phone)?;
+            kept = Some(folder);
+        }
+    }
+    let n = apply_data_lock(phone, store, on)?;
+    Ok(match kept {
+        Some(kept) => Applied::StartedAgain { kept },
+        None => Applied::Done(n),
+    })
+}
+
+/// The dead data key moved aside in the preferences (never deleted) and its Keystore key removed, so the next
+/// [`data_key`] makes a new one.
+fn forget_data_key(phone: &Phone) -> Result<(), String> {
+    let stamp = stamp_now();
+    let ok = phone.with("the old data key couldn't be set aside", |env, c| {
+        let cls = class(env, c, CLASS)?;
+        let st = env.new_string(&stamp)?;
+        env.call_static_method(
+            &cls,
+            "dataKeyStartAgain",
+            "(Landroid/content/Context;Ljava/lang/String;)Z",
+            &[JValue::Object(c), JValue::Object(&st)],
+        )?
+        .z()
+    })?;
+    if ok {
+        Ok(())
+    } else {
+        Err("This phone's key store didn't make a new data key.".into())
+    }
+}
+
+/// Now as a folder stamp, in UTC: `20270102-101500`.
+fn stamp_now() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let days = i64::try_from(secs / 86_400).unwrap_or(0);
+    let rest = secs % 86_400;
+    let (y, m, d) = civil(days);
+    format!(
+        "{y:04}{m:02}{d:02}-{:02}{:02}{:02}",
+        rest / 3600,
+        rest % 3600 / 60,
+        rest % 60
+    )
+}
+
+/// Days since 1970-01-01 as (year, month, day) (Howard Hinnant's days-from-civil, backwards).
+fn civil(days: i64) -> (i64, u32, u32) {
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = u32::try_from(doy - (153 * mp + 2) / 5 + 1).unwrap_or(1);
+    let m = u32::try_from(if mp < 10 { mp + 3 } else { mp - 9 }).unwrap_or(1);
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    (y, m, d)
+}
+
 /// Lock the data on this phone, on or off, for an app's store (Plenty Core 0.35.0, C4; the whole of it since
-/// 0.35.2): on, the data key is set, everything kept plain is sealed (a step at a time, so stopping part-way loses
-/// nothing), the kept files with it, and the database file is encrypted whole; the shared folder's plain copies for
-/// other apps are emptied. Off, everything is opened back to plain. Call it straight after `Store::open`, before
-/// anything is read (an encrypted file reads nothing until it has run), and again when the switch changes; run it
-/// off the screen's thread (sealing thousands takes a moment). Gives how many records changed.
+/// 0.35.2; on by default for everyone since 0.35.5, `plenty_ui::data_lock::is_on`): on, the data key is set,
+/// everything kept plain is sealed (a step at a time, so stopping part-way loses nothing), the kept files with it,
+/// and the database file is encrypted whole; the shared folder's plain copies for other apps are emptied. Off,
+/// everything is opened back to plain. Call it straight after `Store::open`, before anything is read (an encrypted
+/// file reads nothing until it has run), and again when the switch changes; run it off the screen's thread (sealing
+/// thousands takes a moment). Gives how many records changed. [`apply_data_lock_checked`] also starts the store
+/// again, keeping the old copy, when the key was lost for good: use that one at the app's start.
 pub fn apply_data_lock(
     phone: &Phone,
     store: &plenty_store::Store,

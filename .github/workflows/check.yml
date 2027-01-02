@@ -28,7 +28,8 @@ jobs:
           echo "docs/STATUS.md is $n lines."
       # the shared Build's permission and backup check (tools/apk_check.py), on made-up aapt2 output
       - run: python3 tools/test_apk_check.py
-      # the shared Restore's check (tools/restore_check.py): rows read, records matched and counted, flags, the spec, on made-up content query output
+      # the shared Restore's check (tools/restore_check.py): rows read, records matched and counted, flags, the spec, on made-up content query output,
+      # and a store the app keeps sealed counted from its line in the phone's log (Plenty Core 0.35.5)
       - run: python3 tools/test_restore_check.py
       # the layout dump's rules (tools/layout_rules.py, Plenty Core 0.34.7): words cut short or running over, on made-up looks
       - run: python3 tools/test_layout_rules.py
@@ -113,6 +114,11 @@ jobs:
         run: |
           tools/ocr-models.sh "$RUNNER_TEMP/ocr-models"
           PLENTY_OCR_MODELS="$RUNNER_TEMP/ocr-models" cargo test -p plenty-ocr
+      # every store sealed by default (Plenty Core 0.35.5): how long opening takes, plain and sealed, for 0, 1,000 and
+      # 10,000 made-up records, in the phone's release build (the numbers CHANGES.md and SECURITY.md give)
+      - name: How long a store takes to open, plain and sealed
+        if: ${{ !cancelled() }}
+        run: cargo test -p plenty-store --release -- --ignored --nocapture open_cost
   # the native parts, built on GitHub (they're heavy): whisper.cpp (through whisper-rs) and LAME on this computer,
   # with FUTO's English-39 writing down whisper.cpp's JFK sample (as Plenty Voice Recorder 0.20.3's Native check); then
   # the shell, plenty-audio and plenty-transcribe built for Android (arm64 and 32-bit ARM, Android 8), whisper.cpp and

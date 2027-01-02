@@ -2,6 +2,39 @@
 
 Every Plenty Core release, newest first, with what changed and the code changes an app makes when it moves past that release; an app on an older Core reads every section above its own version.
 
+## 0.35.5 (January 2027)
+
+Every store sealed on the phone by default, for everyone, with a key lost for good handled without losing anything; the restore check counts a store the app keeps sealed; the big title folds without flickering.
+
+### Every store sealed by default
+
+- **Lock the data on this phone is on for everyone** (Declan, 2 Jan 2027: "all the Plenty apps, all the data should be encrypted within the app"). `plenty_ui::data_lock::is_on(None, _)` is now true whether or not the phone is joined (until 0.35.5 it was on only when joined). The switch's line reads "On, as it is for everyone"; the person can still turn it off, after the same question.
+- **Nothing new to seal with:** at the first open the app's data key is made (32 random bytes, wrapped by an Android Keystore AES-256-GCM key with no passphrase and no user authentication, in the phone's TEE; StrongBox isn't needed). `apply_data_lock` seals the store's records step by step, its kept files and thumbnails, and then the database file whole. An existing plain store is sealed once this way: the new file is swapped in only when it's whole, and a phone that stops part-way keeps the old one (`sealing::settle` at the next open).
+- **`plenty_shell::secret::apply_data_lock_checked`** (use it at the app's start, in place of `apply_data_lock`) first asks the Keystore whether the kept key still opens (`data_key_state`, `PlentySecret.dataKeyState`). There are four answers (`plenty_store::datakey::KeyState`), and only a key gone for good ever starts again:
+  - **open**: the key is used;
+  - **fresh**: the first open, so a key is made;
+  - **gone**: the Keystore key is missing or invalidated, as on a new phone, after a restore from a backup or after a factory reset;
+  - **failing**: the Keystore isn't answering just now, so nothing changes and the app says to try again later.
+- **A key gone for good never loses data:** with nothing sealed, a new key is simply made. With the store sealed (or sealed with no key kept), **`Store::start_again`** moves the database, its `-wal` and `-shm`, any swap left part-way and the kept files, whole, into `unopened-<stamp>` beside the store. Nothing is deleted. The old wrapped key is kept in the preferences beside it (`plenty_data_key_old_<stamp>`), and the store starts empty under a new key. The app shows `plenty_ui::data_lock::started_again`:
+  - joined, "This phone's key for your data changed… getting everything again from Plenty Connect", with Got it;
+  - not joined, Bring in a backup as the main button.
+- **The old copy stays until the person removes it:** Settings › Your data lists each one (`data_lock::kept_aside`, "Old copy from 2 Jan 2027"), and removing it asks first (`remove_question`, then `Store::remove_kept_aside`, which removes nothing but an `unopened-…` folder beside the store).
+- **Open-time cost:** Check's new step "How long a store takes to open, plain and sealed" times open and a first whole read for 0, 1,000 and 10,000 made-up records in a release build (`open_cost`). The numbers are in SECURITY.md.
+- **Checked:**
+  - unit tests: a lost key keeps the old copy whole and openable with the old key, a swap stopped part-way moves aside whole and never becomes the new store, only a key gone for good starts again, and the words;
+  - the sample's Lock the data check on an emulator: the Keystore's answer, and a made-up store started again, its copy kept and then removed.
+
+**For apps:** call `apply_data_lock_checked(phone, &store, data_lock::is_on(kept, joined))` after `Store::open`. On `Applied::StartedAgain`, show `data_lock::started_again(app, joined)` once ("bring_in_backup" opens the app's Bring in), and start a full pull when joined. Add `data_lock::kept_aside(&stamps)` to Your data, the stamps coming from `Store::kept_aside(dir)`. An app that didn't seal by default before now seals once at its first open after moving, so run it off the screen's thread, as before.
+
+### The restore check: a store the app keeps sealed
+
+- **`"kind": "log"`** in an app's `tools/restore.json`: for a store only the app can read (sealed, so `content query` can't), the check reads the last line the app wrote to the phone's log that matches the store's `line` ("restore: contacts (?P<n>\d+) in Talk, (?P<pinned>\d+) pinned"). Its `n` must be every record sent, and each other group the records sent with its `counts` field set. A short count, or no line at all, is a problem; more than were sent counts as twice. `check_spec` refuses a line without its groups.
+- Unit tests on made-up log lines (`tools/test_restore_check.py`): right, short, a lost pin, no line, more.
+
+### The big title folds once
+
+- **`TopBar`'s large title folds into the bar at 72 px and unfolds only back at 4 px** (from Talk 0.25.8). Until now it did both at 24 px, and it flickered near the top, because the bar's own change of height moves the list under it. `plenty_ui::topbar::title_folded` does the same in Rust, with Talk's test of a slow drag under bars 0 to 60 px shorter: it folds once and unfolds once.
+
 ## 0.35.4 (January 2027)
 
 Where's this number from? for Talk (T12), and two pieces Plenty Connect waits on: Settings › Set-up, rerun (A14) and the join-progress hook for Getting your things (A23). Every Settings row is spoken without its empty parts.
@@ -46,7 +79,7 @@ Where's this number from? for Talk (T12), and two pieces Plenty Connect waits on
 
 - **Nothing to change.** About shows the credits Core crates bring with them (`plenty_model::credits`) after the app's own. Talk adds `plenty-numbers` (and calls `plenty_numbers::register_credit()` at start) to show where an unknown number is from; Connect uses `SetupRerunScreen` with `plenty_ui::setup_steps` for Settings › Set-up, and asks each app's door for `state` to draw Getting your things with `ProgressCard` and `plenty_ui::joining`.
 
-## 0.35.3 (December 2026)
+## 0.35.3 (January 2027)
 
 The first of bundle 6's Core pieces (the switching guide), link previews for Talk, face down, pocket mode and reading over a ringing call for Talk, a swipe row that swipes around a row that holds, the review of every exported component (ENG-04's last part), and Screens fairer to the apps and to itself.
 

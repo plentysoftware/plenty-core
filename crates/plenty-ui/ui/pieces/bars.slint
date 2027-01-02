@@ -270,7 +270,14 @@ export component TopBar inherits Rectangle {
     // bar (large false, the default)
     in property <bool> large;
     in property <length> scrolled;
-    property <bool> big-title: root.large && !root.back && !root.switcher && root.scrolled < 24px;
+    // folded at 72px and unfolded only back at 4px (Plenty Core 0.35.5, from Talk 0.25.8; plenty_ui::topbar::
+    // title_folded, with its test): the bar's own change of height moves the list under it, so one point (24px until
+    // 0.35.5) folded and unfolded it again and again near the top
+    property <bool> folded;
+    changed scrolled => {
+        root.folded = root.folded ? root.scrolled > 4px : root.scrolled >= 72px;
+    }
+    property <bool> big-title: root.large && !root.back && !root.switcher && !root.folded;
     // filter chips under the title and search bar (layout sheet page 2 item 5; Clock's All · Work week · Night
     // shift): the chosen one filled white, the rest outlined; they scroll sideways when they don't all fit. None by
     // default. chip-chosen(i) on a tap; with chips-hold, a hold calls chip-held(i) (Clock: Rename · Remove group),
