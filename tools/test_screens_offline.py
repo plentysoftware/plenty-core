@@ -1022,6 +1022,29 @@ def row_under_card(s):
           "card is free")
 
 
+def two_backs(s):
+    """The rerun's foot Back under the top bar's own Back (Plenty Core 0.35.5, round 2: small phone 4/9 and two
+    large-text shards): tappables keeps one button per name, the top bar's, so the check tapped it and left the rerun;
+    tap_lowest taps the foot's, the lowest with those words, and Next the same way."""
+    root = page_of(look("sideways-weather-top.xml"), "Set-up", ["What you have"])
+    app = [n for n in root.iter("node") if n.get("class") == "android.view.View"
+           and n.get("bounds") == "[0,0][1920,1080]"][-1]
+    for w, b in (("Back", "[31,950][940,1040]"), ("Next", "[980,950][1888,1040]")):
+        ET.SubElement(app, "node", {"text": w, "class": "android.widget.Button", "package": PKG, "content-desc": "",
+                                    "clickable": "true", "enabled": "true", "scrollable": "false",
+                                    "checkable": "false", "checked": "false", "bounds": b})
+    names = [w for w, _ in s.tappables(root)]
+    check(names.count("Back") == 1, "two Backs: tappables keeps one Back, the cause of round 2's miss")
+    tapped = []
+    s.dump = lambda: root
+    s.tap = lambda n: tapped.append(n.get("bounds"))
+    s.time = type("T", (), {"sleep": staticmethod(lambda _: None), "monotonic": staticmethod(lambda: 0.0)})
+    check(s.tap_lowest("Back") and tapped[-1] == "[31,950][940,1040]", "two Backs: the foot's Back is tapped, not "
+          f"the top bar's ({tapped})")
+    check(s.tap_lowest("Next") and tapped[-1] == "[980,950][1888,1040]", "two Backs: the foot's Next is tapped")
+    check(not s.tap_lowest("Skip"), "two Backs: a button that isn't there isn't tapped")
+
+
 def slow_back(out):
     """Back from a page below Settings to Settings on a slow emulator (Plenty Core 0.35.3, Screens 53084433735,
     large-text, picture 075: the Backs from Weather pieces went past Settings and out of the app): each Back shows 3 s
@@ -1421,6 +1444,7 @@ def main():
         long_page_search(out)
         first_open_behind_other_app(out)
         row_under_card(load_screens(out))
+        two_backs(load_screens(out))
         slow_back(out)
         pull_inside_list(out)
         step_up_from_end(out)

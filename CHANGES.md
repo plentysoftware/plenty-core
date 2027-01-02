@@ -41,7 +41,7 @@ Every store sealed on the phone by default, for everyone, with a key lost for go
 ### Set-up, rerun: Android's Back leaves it
 
 - **Android's Back now leaves Settings › Set-up, rerun from any step, back to Settings**, the same as the top bar's back arrow (as Plenty Connect 0.36.7). The rerun changes nothing, so leaving is right. The foot's Back button still steps back a step, and leaves on the first. `SetupRerunScreen` and `plenty_ui::setup_steps` say so, and the sample does it.
-- **Checked by Screens:** in the sample, Next twice reaches step 3, the foot's Back goes to step 2, and Next goes to step 3 again. Then Android's Back must land on Settings, with the Set-up, rerun row in sight and no step words (`rerun_back_check`, in a shard of its own).
+- **Checked by Screens:** in the sample, Next twice reaches step 3, the foot's Back goes to step 2, and Next goes to step 3 again. Then Android's Back must land on Settings, with the Set-up, rerun row in sight and no step words (`rerun_back_check`, in a shard of its own). The foot's buttons are found as the lowest with their words (`tap_lowest`), since the top bar's own Back has the same words. The list of buttons keeps one of each name, and in round 2 that was the top bar's, so the check left the rerun where it meant to step back. `tools/test_screens_offline.py` tries this on a page with both Backs.
 
 ### The big title folds once
 

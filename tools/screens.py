@@ -3077,6 +3077,18 @@ def step_said(root):
     return next((t for t in (label(n) for n in nodes(root)) if t.startswith("Step ") and " of " in t), None)
 
 
+def tap_lowest(name):
+    """Taps the lowest button with these words (the rerun's foot Back, under the top bar's own Back: tappables keeps
+    one of each name, the first, which was the top bar's on a small screen, round 2 of 0.35.5); False when none."""
+    found = [n for n in nodes(dump()) if label(n) == name and bounds(n)
+             and (n.get("clickable") == "true" or (n.get("class") or "") in TAPPABLE)]
+    if not found:
+        return False
+    tap(max(found, key=lambda n: bounds(n)[1]))
+    time.sleep(1)
+    return True
+
+
 def rerun_back_check(mode):
     """In the sample, Settings › Set-up, rerun (Plenty Core 0.35.5): Next twice reaches step 3; the foot's Back goes
     to step 2, Next to step 3 again; then Android's Back leaves the rerun for Settings at once (its row in sight, no
@@ -3093,7 +3105,7 @@ def rerun_back_check(mode):
     tap(row)
     wait_still()
     for _ in range(2):
-        if not tap_named("Next", last=True):
+        if not tap_lowest("Next"):
             problem(f"{mode}: {RERUN_ROW} has no Next at its foot")
             return
         wait_still()
@@ -3102,7 +3114,7 @@ def rerun_back_check(mode):
         problem(f"{mode}: {RERUN_ROW}: Next twice showed {said!r}, not step 3")
         shot(f"{mode}: {RERUN_ROW}, after Next twice")
         return
-    if not tap_named("Back", last=True):
+    if not tap_lowest("Back"):
         problem(f"{mode}: {RERUN_ROW} has no Back at its foot")
         return
     said = step_said(wait_still())
@@ -3110,7 +3122,7 @@ def rerun_back_check(mode):
         problem(f"{mode}: {RERUN_ROW}: the foot's Back on step 3 showed {said!r}, not step 2")
         shot(f"{mode}: {RERUN_ROW}, the foot's Back")
         return
-    tap_named("Next", last=True)
+    tap_lowest("Next")
     said = step_said(wait_still())
     if not (said or "").startswith("Step 3 of"):
         problem(f"{mode}: {RERUN_ROW}: Next from step 2 showed {said!r}, not step 3")
